@@ -20,6 +20,9 @@ from vela.scan import presets
 from vela.research.own_code import checked_code
 from vela.ui import watchlists
 from vela.web.app import STATIC_DIR, create_app
+from vela.web.assumptions import Assumptions
+from vela.web.risk_settings import RiskSettings
+from vela.web.tax_settings import TaxSettings
 from vela.web.ui_settings_api import FAVORITES_KEY, add_favorite, favorite_lists, read_settings, write_settings
 
 SWITCH = "/api/yapay-zeka-baglantisi"
@@ -79,6 +82,10 @@ def assistant(client):
 
 def history(client):
     return client.get("/api/history").json()
+
+
+def rows_of(answer):
+    return [dict(zip(answer["columns"], row, strict=True)) for row in answer["rows"]]
 
 
 def finished(assistant, answer):
@@ -170,15 +177,23 @@ def test_no_tool_deletes_overwrites_or_reaches_the_final_period():
         assert not {"period", "cutoff", "overwrite", "final"} & set(tool["inputSchema"]["properties"]), tool["name"]
         assert tool["inputSchema"].get("additionalProperties") is False
         assert not re.search("[çğıöşüÇĞİÖŞÜ]", json.dumps(tool, ensure_ascii=False)), tool["name"]  # yardımcıya İngilizce
-    assert listed["list_results"]["annotations"]["readOnlyHint"] and not listed["run_test"]["annotations"]["readOnlyHint"]
+    assert listed["list_results"]["annotations"]["readOnlyHint"] and "readOnlyHint" not in listed["run_test"]["annotations"]
 
 
 def test_default_assumptions_equal_the_screen():
     source = (STATIC_DIR / "js" / "assumptions.js").read_text(encoding="utf-8")
     screen = dict(re.findall(r"(\w+): '?([\w.]+)'?", re.search(r"DEFAULTS = \{(.*?)\}", source, re.S).group(1)))
     assert {key: str(value) for key, value in tools.SCREEN_DEFAULTS.items()} == {key: screen[key] for key in tools.SCREEN_DEFAULTS}
-    listed = next(tool for tool in tools.listing() if tool["name"] == "run_test")["inputSchema"]["$defs"]["Assumptions"]["properties"]
-    assert {key: field["default"] for key, field in listed.items()} == tools.SCREEN_DEFAULTS
+
+
+def test_settings_left_out_of_the_schema_are_in_the_guide():
+    """Ayar alanları araç tanımlarında yinelenmez (G-1555); yardımcı hepsini rehberden öğrenebilmeli."""
+    text = guide.topic_text("settings", tools.SCREEN_DEFAULTS)
+    for model in (Assumptions, RiskSettings, TaxSettings):
+        for name, spec in model.model_json_schema()["properties"].items():
+            assert name in text, name
+            for value in spec.get("enum", ()):
+                assert f'"{value}"' in text, value
 
 
 @pytest.mark.parametrize("topic", guide.TOPICS)
@@ -197,28 +212,100 @@ def test_code_in_the_guide_is_valid():
 
 def test_single_test_is_saved_counted_and_equals_the_same_test_on_screen(assistant):
     client = assistant.client
-    answer = assistant.use("run_test", code=PLAIN, symbol="^NDX", params={"n": 80}, trades=3)
+    answer = assistant.use("run_test", code=PLAIN, symbols=["^NDX"], variants=[{"n": 80}], trades=3)
     rows = history(client)
     assert [row["id"] for row in rows] == [answer["history_id"]] and rows[0]["params"] == {"n": 80}
     assert len(answer["last_trades"]) == 3 and "equity" not in answer
-    assert "2021" in answer["yearly_return_strategy_vs_benchmark"] and "2022" not in answer["yearly_return_strategy_vs_benchmark"]
+    assert "regimes" not in answer
+    detail = assistant.use("get_result", id=str(answer["history_id"]), detail=True)  # yeniden test edilmeden
+    assert "2021" in detail["yearly_return_strategy_vs_benchmark"] and "2022" not in detail["yearly_return_strategy_vs_benchmark"]
+    assert detail["regimes"] and len(history(client)) == 1
     screen = client.post("/api/strategy/test", headers=OWN, json={
         "code": PLAIN, "symbol": "^NDX", "params": {"n": 80}, "cost_bps": 10, "assumptions": tools.SCREEN_DEFAULTS}).json()
-    assert answer["metrics"]["sharpe"] == pytest.approx(screen["metrics"]["sharpe"], abs=1e-4)
+    assert answer["metrics"]["sharpe"] == pytest.approx(screen["metrics"]["sharpe"], rel=1e-3)
+
+
+def test_several_symbols_and_settings_in_one_call(assistant):
+    answer = assistant.use("run_test", code=PLAIN, symbols=["^NDX", "YOK", "^GSPC"], variants=[{"n": 50}, {"n": 100}])
+    rows = rows_of(answer)
+    assert [(row["symbol"], row["params"]["n"]) for row in rows] == [(s, n) for s in ("^NDX", "YOK", "^GSPC") for n in (50, 100)]
+    assert [bool(row["error"]) for row in rows] == [False, False, True, True, False, False]
+    assert len(history(assistant.client)) == 4 == answer["trials"]  # her birleşim ayrı deneme
+    assert "at most" in assistant.refused("run_test", code=PLAIN, symbols=["^NDX"] * 5, variants=[{"n": n} for n in range(10, 15)])
+
+
+def test_answers_stay_small(assistant):
+    """G-1555: bağlantının harcadığı metin. Sınırlar 25.12 ölçümünün biraz üstüdür; aşılıyorsa ayrıntı `detail`e taşınmalı."""
+    assert len(json.dumps(tools.listing(), ensure_ascii=False)) < 14_500
+    sizes = {"run_test": dict(code=HEDGED, symbols=["^NDX"]), "guide": dict(topic="indicators"), "scan_presets": {}, "overview": {}}
+    limits = {"run_test": 2_600, "guide": 2_600, "scan_presets": 5_000, "overview": 1_600}
+    for name, arguments in sizes.items():
+        assert len(assistant.raw(name, **arguments)["content"][0]["text"]) < limits[name], name
+
+
+def test_settings_and_prices_are_not_rounded():
+    """Yardımcı bu değerlerle yeniden test eder; yalnız ölçüler kısalır."""
+    listed = shape.table([{"params": {"level": 21345.75, "mult": 1.234567}, "close": 45123.5, "sharpe": 0.123456}], ("params", "close", "sharpe"))
+    assert shape.compact(listed)["rows"] == [[{"level": 21345.75, "mult": 1.234567}, 45123.5, 0.1235]]
+    assert shape.compact({"last_trades": [{"entry": 1.08567}], "params": {"x": 1.23456}}) == {"last_trades": [{"entry": 1.08567}], "params": {"x": 1.23456}}
+
+
+def test_shortened_notes_keep_their_first_sentence_whole():
+    first = "NG=F: Yahoo'nun fiyatı en yakın vadelerin birleşimidir; vade geçişindeki fark getiri gibi görünür ve sonuç gerçekten sapabilir"
+    assert shape.first_sentences([f"{first}. " + "Uzun açıklama. " * 20]) == [f"{first}…"]
+    mixed = shape.mix({"portfolio": {}, "notes": [f"{first}. " + "Uzun açıklama. " * 20]})
+    assert mixed["notes"][0].endswith("açıklama. ")  # karma geçmişte yok: notu burada tam
+
+
+def test_table_of_tests_says_what_belongs_to_which_row(assistant):
+    answer = assistant.use("run_test", code=PLAIN, symbols=["^NDX", "^GSPC"], tax={"tax_pct": 25}, risk={"max_drawdown_pct": 5})
+    rows = rows_of(answer)
+    assert all(row["tested_from"] < row["tested_to"] < "2022" and row["after_tax_annual_return"] is not None for row in rows)
+    assert any(row.get("halted") for row in rows)
+    done = [{"symbol": name, "params": {}, "answer": {"trials": 2, "warning": warning, "notes": ["ortak"]}} for name, warning in (("A", None), ("B", "eski veri"))]
+    assert shape.many_tests(done)["warnings"] == ["[row 2 B] eski veri"] and shape.many_tests(done)["notes"] == ["ortak"]
+
+
+def test_saved_tests_show_period_and_different_conditions(assistant):
+    ids = [assistant.use("run_test", code=PLAIN, symbols=["^NDX"], cost_bps=cost, **extra)["history_id"]
+           for cost, extra in ((10, {}), (0, {"start": "2018-01-02", "assumptions": {"costs": "fixed"}}))]
+    listed = rows_of(assistant.use("list_results"))
+    assert len({row["start"] for row in listed}) == 2 and all(row["end"] for row in listed)
+    assert "assumptions" in assistant.use("compare_results", ids=ids)["different_conditions"]
+    assert "different_conditions" not in assistant.use("compare_results", ids=[ids[0]])
+
+
+def test_details_of_another_test_are_not_shown_after_a_restore():
+    """Yedek geri yüklenince geçmiş numaraları yeniden kullanılır."""
+    metrics = {"total_return": 1.5, "sharpe": 0.5, "max_drawdown": -0.2}
+    kept = {"name": "S", "params": {"n": 50}, "symbol": "^NDX", "metrics": metrics}
+    record = {"strategy": "S", "params": {"n": 50}, "target": "^NDX", "metrics": metrics}
+    assert shape.same_test(record, kept)
+    for change in ({"params": {"n": 51}}, {"target": "^GSPC"}, {"metrics": {**metrics, "sharpe": 0.6}}):
+        assert not shape.same_test({**record, **change}, kept)
+
+
+def test_switching_off_stops_the_rest_of_a_started_call(assistant, monkeypatch):
+    keys = iter(["a", "a", "a"])  # isteğin denetimi, çağrının başı, ilk test; sonra kapalı
+    monkeypatch.setattr(tools.access, "link_key", lambda: next(keys, None))
+    monkeypatch.setattr(tools.access, "accepts", lambda _: True)
+    rows = rows_of(assistant.use("run_test", code=PLAIN, symbols=["^NDX"], variants=[{"n": n} for n in (50, 60, 70)]))
+    assert [bool(row["error"]) for row in rows] == [False, True, True] and len(history(assistant.client)) == 1
 
 
 @pytest.mark.parametrize("code", [HEDGED, STOPPED], ids=["layers", "orders"])
 def test_hedged_and_stopped_strategies_run(assistant, code):
-    answer = assistant.use("run_test", code=code, symbol="^NDX", assumptions={"execution": "close", "limits": "none"})
+    answer = assistant.use("run_test", code=code, symbols=["^NDX"], assumptions={"execution": "close", "limits": "none"})
     assert answer["metrics"]["trades"] > 0 and ("layers" in answer or "orders" in answer)
     assert history(assistant.client)[0]["id"] == answer["history_id"]
 
 
 def test_no_argument_opens_the_final_period(assistant):
     for extra in ({"period": "final"}, {"cutoff": "2023-06-01"}):
-        assert "Extra inputs" in assistant.refused("run_test", code=PLAIN, symbol="^NDX", **extra)
-    answer = assistant.use("run_test", code=PLAIN, symbol="^NDX", end="2023-12-01")  # bitiş sınırın önüne çekilir
-    assert max(answer["yearly_return_strategy_vs_benchmark"]) == "2021"
+        assert "Extra inputs" in assistant.refused("run_test", code=PLAIN, symbols=["^NDX"], **extra)
+    answer = assistant.use("run_test", code=PLAIN, symbols=["^NDX"], end="2023-12-01")  # bitiş sınırın önüne çekilir
+    detail = assistant.use("get_result", id=str(answer["history_id"]), detail=True)
+    assert max(detail["yearly_return_strategy_vs_benchmark"]) == "2021"
     assert "Extra inputs" in assistant.refused("start_search", mode="own", code=PLAIN, symbols=["^NDX"], period="final")
     assert assistant.client.get("/api/strategy/final-looks").json()["count"] == 0
 
@@ -228,17 +315,20 @@ def test_results_that_saw_the_final_period_are_hidden(assistant):
     seen = client.post("/api/strategy/test", headers=OWN, json={"code": PLAIN, "symbol": "^NDX", "period": "final"}).json()["history_id"]
     moved = client.post("/api/strategy/test", headers=OWN, json={"code": PLAIN, "symbol": "^NDX", "cutoff": "2023-06-01"}).json()["history_id"]
     for number in (seen, moved):
-        row = next(row for row in assistant.use("list_results")["results"] if row["id"] == str(number))
-        assert row["hidden"] == shape.HIDDEN and "metrics" not in row and "benchmark" not in row
-        record = assistant.use("get_result", id=str(number))
+        listed = assistant.use("list_results")
+        row = next(row for row in rows_of(listed) if row["id"] == str(number))
+        assert row["hidden"] is True and listed["why_hidden"] == shape.HIDDEN
+        assert not [name for name, value in row.items() if value is not None and ("return" in name or "sharpe" in name or name == "max_drawdown")]
+        record = assistant.use("get_result", id=str(number), detail=True)
         assert "metrics" not in record and record["hidden"] == shape.HIDDEN
         assert assistant.refused("compare_results", ids=[number]) == shape.HIDDEN
 
 
 def test_program_errors_reach_the_assistant(assistant):
-    text = assistant.refused("run_test", code="import os\n", symbol="^NDX")
+    text = assistant.refused("run_test", code="import os\n", symbols=["^NDX"])
     assert "os" in text and history(assistant.client) == []
     assert "symbol" in assistant.refused("run_test", code=PLAIN)
+    assert "Input should be" in assistant.refused("run_test", code=PLAIN, symbols=["^NDX"], assumptions={"cash": "yok"})
 
 
 def test_compare_list_and_mix(assistant):
@@ -257,15 +347,15 @@ def test_compare_list_and_mix(assistant):
 
 def test_search_runs_with_luck_test_and_shows_in_history(assistant):
     done = finished(assistant, assistant.use("start_search", mode="own", code=HEDGED, symbols=["^NDX"], note="Korumalı deneme"))
-    assert done["status"] == "bitti" and done["candidates"][0]["luck_p"] is not None
-    row = assistant.use("list_results")["results"][0]
-    assert row["id"] == f"atolye-{done['candidates'][0]['candidate_id']}"
+    assert done["status"] == "bitti" and rows_of(done["candidates"])[0]["luck_p"] is not None
+    row = rows_of(assistant.use("list_results"))[0]
+    assert row["id"] == f"atolye-{rows_of(done['candidates'])[0]['candidate_id']}"
     detail = assistant.use("get_result", id=row["id"])
     assert "vadeli" in detail["code"] and "final_period_opened" not in detail
     grid = finished(assistant, assistant.use("start_search", mode="grid", code=PLAIN, symbols=["^NDX"],
                                              ranges={"n": {"start": 40, "stop": 60, "step": 10}}))
     assert grid["evaluated"] == 3 and grid["total_trials_in_luck_test"] >= 4
-    assert f"arama-{grid['session_id']}" in {row["id"] for row in assistant.use("list_results", kind="parametre")["results"]}
+    assert f"arama-{grid['session_id']}" in {row["id"] for row in rows_of(assistant.use("list_results", kind="parametre"))}
     assert assistant.use("get_result", id=f"arama-{grid['session_id']}")["candidates_total"] == 3
     moved = finished(assistant, assistant.use("start_search", mode="own", code=PLAIN, symbols=["^GSPC"], origin=f"arama-{grid['session_id']}"))
     assert next(row for row in history(assistant.client) if row.get("session_id") == moved["session_id"])["origin"].startswith("arama-")
@@ -280,7 +370,7 @@ def test_only_own_searches_can_be_stopped(assistant):
 
 def test_slow_test_continues_as_a_job(assistant, monkeypatch):
     monkeypatch.setattr(calls, "WAIT", 0.0)
-    answer = assistant.use("run_test", code=PLAIN, symbol="^NDX")
+    answer = assistant.use("run_test", code=PLAIN, symbols=["^NDX"])
     assert answer["status"] == "running"
     monkeypatch.setattr(calls, "WAIT", 60.0)
     assert assistant.use("job_result", job_id=answer["job_id"])["history_id"] == history(assistant.client)[0]["id"]
@@ -290,7 +380,7 @@ def test_slow_test_continues_as_a_job(assistant, monkeypatch):
 
 def test_switching_off_drops_waiting_tests(assistant, monkeypatch):
     monkeypatch.setattr(calls, "WAIT", 0.0)
-    started = [assistant.raw("run_test", code=PLAIN, symbol="^NDX", params={"n": 20 + n}) for n in range(calls.MAX_RUNNING + calls.MAX_WAITING + 3)]
+    started = [assistant.raw("run_test", code=PLAIN, symbols=["^NDX"], variants=[{"n": 20 + n}]) for n in range(calls.MAX_RUNNING + calls.MAX_WAITING + 3)]
     assert "Too many tests" in started[-1]["content"][0]["text"]
     assistant.client.post(SWITCH, headers=OWN, json={"acik": False})
     monkeypatch.setattr(calls, "WAIT", 60.0)
@@ -326,7 +416,7 @@ def test_scan_cannot_measure_returns_over_the_reserved_period(assistant):
     text = assistant.refused("scan", condition="close / shift(close, 500) > 1.5", universe="DAX40")
     assert "at most" in text
     assert "at most" in assistant.refused("scan", condition="close > shift(shift(close, 200), 200)", universe="DAX40")
-    items = [item for group in assistant.use("scan_presets")["groups"] for item in group["items"]]
+    items = [item for group in presets.catalog() for item in group["items"]]
     long = [item["formula"] for item in items if tools.lookback(parse_formula(presets.render(item["id"], [spec["default"] for spec in item["params"]])).tree) > tools.SCAN_DAYS]
     assert items and long == []
 
@@ -334,7 +424,7 @@ def test_scan_cannot_measure_returns_over_the_reserved_period(assistant):
 # --- Favoriler, kayıtlı stratejiler, tarama ---
 
 def test_favorite_is_added_to_the_users_lists(assistant):
-    number = str(assistant.use("run_test", code=PLAIN, symbol="^NDX")["history_id"])
+    number = str(assistant.use("run_test", code=PLAIN, symbols=["^NDX"])["history_id"])
     assert "programı bir kez aç" in assistant.refused("add_favorite", id=number)  # ayar dosyası yokken yarım dosya kurulmaz
     write_settings({"vela.tema": "koyu", FAVORITES_KEY: json.dumps([{"name": "", "items": ["7"]}, {"name": "DAX", "items": []}])})
     assert assistant.use("add_favorite", id=number)["list"] == "Favoriler"
@@ -344,7 +434,8 @@ def test_favorite_is_added_to_the_users_lists(assistant):
     assert favorite_lists() == [{"name": "", "items": ["7", number]}, {"name": "DAX", "items": [number]}, {"name": "Yeni", "items": [number]}]
     assert read_settings()["vela.tema"] == "koyu"
     assert "Unknown id" in assistant.refused("add_favorite", id="999")
-    assert [row["id"] for row in assistant.use("list_favorites")["lists"]["DAX"]] == [number]
+    favorites = assistant.use("list_favorites")
+    assert favorites["lists"]["DAX"] == [number] and [row["id"] for row in rows_of(favorites)] == [number]
     assert assistant.use("list_results", favorites_only=True)["total"] == 1
     with pytest.raises(ValueError):
         add_favorite(number, "a/b")
@@ -360,7 +451,11 @@ def test_saved_strategy_is_never_overwritten(assistant):
 
 def test_overview_and_symbols(assistant):
     overview = assistant.use("overview")
-    assert overview["reserved_from"] == "2022-01-01" and overview["running_search"] is None and overview["universes"]
+    assert overview["reserved_from"] == "2022-01-01" and "running_search" not in overview and overview["universes"]
     found = assistant.use("find_symbols", text="nasdaq", asset_class="endeks")
     assert "^NDX" in {row["symbol"] for row in found["symbols"]}
-    assert assistant.use("scan_presets")
+    listed = assistant.use("scan_presets")["names"]
+    first = next(iter(listed.values()))[0]
+    assert "formula" in assistant.use("scan_presets", find=first)["columns"]
+    coverage = rows_of(assistant.use("data_coverage", symbols=["^NDX", "YOK"]))
+    assert coverage[0]["test_to"] == "2021-12-31" and coverage[1]["error"]
