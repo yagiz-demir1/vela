@@ -20,7 +20,10 @@ _INDEX_CURRENCIES = {"^GDAXI": "EUR", "^MDAXI": "EUR", "^STOXX50E": "EUR", "^FTS
                      # G-1510: yeni ülke endeksleri (^SOX ve ^IXIC dolar: aşağıdaki genel kural)
                      "^TECDAX": "EUR", "^SDAXI": "EUR", "^FCHI": "EUR", "^AEX": "EUR", "^IBEX": "EUR", "^STOXX": "EUR",
                      "FTSEMIB.MI": "EUR", "^SSMI": "CHF", "^HSI": "HKD", "^KS11": "KRW", "^TWII": "TWD", "^NSEI": "INR",
-                     "^BSESN": "INR", "000001.SS": "CNY", "^GSPTSE": "CAD", "^AXJO": "AUD", "^BVSP": "BRL"}
+                     "^BSESN": "INR", "000001.SS": "CNY", "^GSPTSE": "CAD", "^AXJO": "AUD", "^BVSP": "BRL",
+                     # G-1571
+                     "^ATX": "EUR", "^BFX": "EUR", "^OMXH25": "EUR", "PSI20.LS": "EUR", "^FTMC": "GBP", "^OMX": "SEK",
+                     "OSEBX.OL": "NOK", "^OMXC25": "DKK", "^MXX": "MXN", "^STI": "SGD", "^KQ11": "KRW", "^NZ50": "NZD"}
 _OWN_CURRENCIES = {"CPG.L": "USD", "IHG.L": "USD", "MTLN.L": "EUR"}  # G-1068: Londra'da sterlin dışı fiyatlananlar
 _SUFFIX_CURRENCIES = {".IS": "TRY", ".DE": "EUR", ".HM": "EUR", ".L": "GBP", ".T": "JPY"}
 

@@ -23,7 +23,15 @@ EARLY_STARTS = {"^GDAXI": "1987-12-30", "^NDX": "1985-10-01",  # Yahoo'daki ilk 
 # G-1511: Yahoo'nun daha eski günleri bozuk olan kurlar; ilk güvenilir gün (ölçüm 24.12.2026). HKD ve BRL'de 2006'ya
 # kadar 7–19 aylık boşluk var (son bilinen kur aylarca taşınırdı); TWD Ağustos 2016'ya kadar günaşırı %3–4 oynuyor ve iki
 # gün 30 yerine 1,80 ve 3,67 yazıyor. Çevrilen test bu günde başlar ve sonuçta yazar (`web.assumptions.usd_window`).
-RELIABLE_STARTS = {"HKD=X": "2003-12-01", "BRL=X": "2006-08-18", "TWD=X": "2016-08-02"}
+RELIABLE_STARTS = {"HKD=X": "2003-12-01", "BRL=X": "2006-08-18", "TWD=X": "2016-08-02",
+                   # G-1571: SEK ve NOK'ta 2003'te 7 aylık boşluk var; kronun euro kurları öncesinde %5–13 sıçrıyor
+                   "SEK=X": "2003-12-01", "NOK=X": "2003-12-01", "EURSEK=X": "2003-12-01", "EURNOK=X": "2003-12-01",
+                   # G-1570: fonun az işlem gördüğü ilk yıllar (altı aylık ortanca ciro 100 bin doların altında ya da
+                   # mumların %5'inden çoğu düz): kapanış saatler öncesinin fiyatı olabilir (ölçüm 25.12.2026)
+                   "EWM": "2001-11-14", "EWS": "2003-05-07", "EZA": "2004-02-04", "UUP": "2007-08-31",
+                   "COPX": "2010-11-05", "EIDO": "2010-11-12", "BNO": "2011-05-23", "WEAT": "2012-10-26",
+                   "KWEB": "2014-03-10", "SOYB": "2014-05-12", "ARGT": "2014-07-22", "KSA": "2017-06-07",
+                   "CANE": "2017-07-07", "BTAL": "2019-03-13", "DBMF": "2021-06-22"}
 TEST_START = "1995-01-01"  # G-1162: gün seçilmezse testin ilk günü (internetin yayılması); öncesi göstergeleri ısıtır
 DEFAULT_START_NOTE = "Test varsayılan olarak 01.01.1995'te başladı; önceki fiyatlar sadece göstergeleri ısıttı."
 SHARED_START_NOTE = ("Test varsayılan olarak 01.01.2000'de başladı: sembollerin ya da kurların hepsinde daha eski veri yok; "

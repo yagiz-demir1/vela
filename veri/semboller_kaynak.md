@@ -41,6 +41,14 @@ Bugünkü bileşenleri geçmişe uygulamak hayatta kalma yanlılığı yaratır 
 19 endeks ve 5 kur (`HKD=X`, `KRW=X`, `TWD=X`, `INR=X`, `BRL=X`) Yahoo'dan, elle eklendi. Yalnız endeksin fiyatı vardır, üye listesi yoktur.
 SDAX, TecDAX ve Bovespa performans endeksidir (temettü dahil). Ölçüm ve sınırlar: `KARARLAR.md`, 24.12.2026.
 
+## Borsa fonları, yeni endeksler ve kurlar (25.12.2026, G-1570, G-1571)
+
+- **Fonlar** (`asset_class` ve grup `fon`): ABD borsalarındaki 78 fon, Yahoo'dan. Kapanış temettü dahil düzeltilir. `sector` sütunu fonun türüdür (Endeks, Ülke, Sektör, Emtia, Tahvil, Döviz, Oynaklık, Strateji).
+- Petrol, gaz ve tahılda sürekli vadelinin (`CL=F` …) yerine `USO`, `BNO`, `UNG`, `CORN`, `WEAT`, `SOYB` kullanılabilir: sözleşme geçişinin maliyeti fonun fiyatının içindedir.
+- **Endeksler**: 13 ülke ve ABD endeksi, 4 oynaklık ölçüsü (`^VIX3M`, `^MOVE`, `^OVX`, `^GVZ`; alınıp tutulamaz).
+- **Kurlar**: 8 dolar kuru, 8 çapraz kur. ECB'nin kurlarıyla karşılaştırılıp tek günlük hatalar düzeltilir.
+- Ölçüm, elenenler ve sınırlar: `notlar/2026-12-25-g1570-yeni-araclar.md`.
+
 ## BIST 100, MDAX, S&P 100, FTSE 100, Nikkei 225 (07.12.2026)
 
 Beş liste 07.12.2026'da otomatik güncelleme betiğiyle (aşağıda) ilk kez dolduruldu; kaynak sayfalar o gün
@@ -126,7 +134,7 @@ varsa `altyapi/endeks-…` dalında öneri açar (kendiliğinden birleştirilmez
   etiketsiz kalır (07.12'den beri; geçmiş testlerde üye olduğu günlerde kullanılır). Diğer listelerde de böyledir.
 - Yeni bir liste ilk kez doldurulurken "üçte bir" kuralı uygulanmaz (liste henüz kurulu değildir).
 
-- Kripto (24.12.2026): Binance arşivindeki beş USDT çifti (`src/vela/data/binance.py`); elle yazılır, haftalık kontrol dokunmaz.
+- Kripto (24.12.2026): Binance arşivindeki on USDT çifti (`src/vela/data/binance.py`); elle yazılır, haftalık kontrol dokunmaz.
 
 Aşağıdaki bölümü betik yazar; elle değiştirilmez.
 

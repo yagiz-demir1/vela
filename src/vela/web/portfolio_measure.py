@@ -24,7 +24,7 @@ from vela.research.evaluate import NO_INTEREST_NOTE, Member, evaluate_candidate
 from vela.research.layered import Account, LayeredBook
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_free_note, cost_note, effective_cost, half_day_steps,
                                   limited_positions, measure_currency, measure_per_unit, measured, portfolio_cost,
-                                  short_interest_notes, symbol_currency, timing_notes, usd_window)
+                                  short_interest_notes, symbol_currency, symbol_notes, timing_notes, usd_window)
 from vela.web.layered_measure import account_for, layer_notes, layered_assumptions
 from vela.web.order_measure import NO_ORDERS, order_notes, order_steps, used_orders
 from vela.web.real_returns import inflation_between, real_return
@@ -283,6 +283,7 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
     notes += cash_notes
     if cash_returns is not None and legs is None:
         notes += short_interest_notes(portfolio_positions, assumptions)
+    notes += symbol_notes(measured_frames)
     futures = short_interest_symbols(measured_frames)
     result = evaluate_candidate(measured_frames, portfolio_positions, cost_bps, cash_returns=cash_returns,
                                 risk_free=risk_free, steps=steps, member=member, short_interest=futures,

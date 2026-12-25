@@ -48,6 +48,15 @@ MARKET_CLOSE = {
     "NSE": ("Asia/Kolkata", "15:30"),
     "BSE": ("Asia/Kolkata", "15:30"),
     "ASX": ("Australia/Sydney", "16:15"),
+    # G-1571
+    "VIE": ("Europe/Vienna", "17:35"),
+    "STO": ("Europe/Stockholm", "17:30"),
+    "OSL": ("Europe/Oslo", "16:30"),
+    "CPH": ("Europe/Copenhagen", "17:00"),
+    "HEL": ("Europe/Helsinki", "18:30"),
+    "BMV": ("America/Mexico_City", "15:10"),  # ABD yaz saatinde bir saat erken kapanır; geç olan yazılır
+    "SGX": ("Asia/Singapore", "17:20"),
+    "NZX": ("Pacific/Auckland", "17:00"),
 }
 FALLBACK_CLOSE = ("UTC", "23:59")
 

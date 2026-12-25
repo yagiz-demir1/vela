@@ -48,6 +48,7 @@ from vela.web.assumptions import (
     native_currency,
     short_interest_notes,
     shown_cost,
+    symbol_notes,
     timing_notes,
     usd_window,
 )
@@ -422,7 +423,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         # Motorun gerçekten kazandığı fiyat: ertesi gün açılışında gün i'nin pozisyonu i+1'in açılışında başlar.
         filled = next_open_fill(options["open_prices"], close) if options.get("execution") == "next_open" else traded
         if book is None:
-            notes += short_interest_notes({body.symbol: trade_positions}, body.assumptions)
+            notes += short_interest_notes({body.symbol: trade_positions}, body.assumptions) + symbol_notes([body.symbol])
             counted = {"trades": trade_count(trade_positions), "hit_rate": hit_rate(filled, trade_positions)}
         else:
             counted = {"trades": book.trade_count(), "hit_rate": book.win_rate()}

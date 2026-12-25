@@ -18,16 +18,17 @@ Gerçek emir gönderilmez; bunlar strateji testinin hesap seçenekleridir (çeki
   tavanda olan günde alım, tabanda olan günde satım yapılamaz; işlem ertesi güne kalır, `market_rules`).
 """
 
-from typing import Callable, Literal, NamedTuple
+from typing import Callable, Iterable, Literal, NamedTuple
 
 import numpy as np
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
 
+from vela.data.binance import HINDSIGHT
 from vela.data.cash import cash_series
 from vela.data.chart_currency import FX_SYMBOLS
 from vela.data.rates import currency_of
-from vela.data.symbols import earns_short_interest, get_symbol
+from vela.data.symbols import VOLATILITY_INDEXES, earns_short_interest, get_symbol
 from vela.engine.sessions import TIMING_TEXTS, half_days, usable_opens
 from vela.engine.market_rules import (cost_profile, describe_cost, liquidity_slippage, restrict_price_limits,
                                      restrict_shorts, trade_cost_bps, uses_liquidity)
@@ -365,6 +366,23 @@ def short_interest_notes(positions: dict[str, pd.Series], assumptions: Assumptio
     notes = ["Endeks ve emtiada açığa satış vadeliyle yapılmış sayıldı: teminat ve satış tutarı da faiz kazandı."]
     if any(get_symbol(symbol)["asset_class"] == "endeks" and symbol not in TOTAL_RETURN_INDEXES for symbol in shorted):
         notes.append("Fiyat endeksinde temettü hesapta yok: açığa satış yılda yaklaşık temettü oranı kadar olduğundan iyi görünür.")
+    return notes
+
+
+def symbol_notes(symbols: Iterable[str]) -> list[str]:
+    """G-1572: sembolün kendisinden gelen, sonucu okurken bilinmesi gereken sınırlar."""
+    symbols = list(symbols)
+    notes = []
+    fx = [symbol for symbol in symbols if symbol.endswith("=X")]
+    if fx:
+        notes.append(f"Döviz: tutulan paranın faizi hesapta yok; {', '.join(fx[:3])} testinde yüksek faizli parayı almak "
+                     "olduğundan kötü, satmak iyi görünür.")
+    if gauges := [symbol for symbol in symbols if symbol in VOLATILITY_INDEXES]:
+        notes.append(f"{', '.join(gauges)} bir oynaklık ölçüsüdür, alınıp satılamaz: bu getiri gerçekte elde edilemez "
+                     "(vadelisi ve fonu, ör. VIXY, çok farklı davranır). Göstergede kullanılabilir.")
+    if chosen := [symbol for symbol in symbols if symbol in HINDSIGHT]:
+        notes.append(f"{', '.join(chosen)} bugün büyük olduğu bilinen paralardan seçildi; geçmiş al-tut getirisi bu yüzden "
+                     "olduğundan parlak görünür.")
     return notes
 
 

@@ -156,7 +156,7 @@ def like_daily(hourly: pd.DataFrame, daily: pd.DataFrame, info: dict) -> pd.Data
     Yahoo saatlikte temettü düzeltmesi yapmıyor: 7203.T 2024 başında günlükten %8 yukarıdaydı, günlük grafikte çizilen
     çizgi saatlikte yanlış yerde duruyordu. Fitil: BARC.L 17.12.2026'da 293,4 (günün düşüğü 386,4). Son gün kırpılmaz
     (günlük mum gün içinde eski olabilir). Döviz ve emtiada gün sınırları farklı olduğundan dokunulmaz."""
-    if hourly.empty or daily.empty or info.get("asset_class") not in ("hisse", "endeks"):
+    if hourly.empty or daily.empty or info.get("asset_class") not in ("hisse", "endeks", "fon"):
         return hourly
     index = pd.DatetimeIndex(daily.index)
     daily = daily.set_axis((index.tz_localize(None) if index.tz is not None else index).normalize())
