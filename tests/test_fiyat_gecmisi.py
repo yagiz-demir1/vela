@@ -103,6 +103,13 @@ def test_known_wrong_days_get_their_return_and_old_companies_are_cut():
     assert own_days("9201.T", table(np.ones(400))).index[0] == pd.Timestamp("2012-09-19")
 
 
+def test_years_with_negative_adjusted_prices_are_cut():
+    # G-1590: Yahoo'nun temettü çarpanı eski TL ile yeni fiyatı karıştırıp eksiye düşüyor; dört yılın fiyatı eksiydi.
+    days = pd.bdate_range("2004-05-03", "2004-06-30")
+    cut = own_days("ERBOS.IS", table(np.where(days < "2004-05-31", -11607.6, 0.92), days))
+    assert cut.index[0] == pd.Timestamp("2004-05-31") and (cut["close"] > 0).all()
+
+
 def test_fixed_days_are_trading_days_after_the_first_day():
     for symbol, moves in STEP_RETURNS.items():
         for day, move in moves.items():
