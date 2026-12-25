@@ -155,9 +155,25 @@ function showAiLink(state) {
   $('ayarlar-baglanti-ac').hidden = state.acik;
   $('ayarlar-baglanti-kapat').hidden = !state.acik;
   $('ayarlar-baglanti-kurulum').hidden = !state.acik;
-  $('ayarlar-baglanti-komut').textContent = state.komut ?? '';
   $('ayarlar-baglanti-durum').textContent = state.acik ? 'Bağlantı açık.' : 'Bağlantı kapalı.';
   $('ayarlar-baglanti-son').textContent = state.son ? `Son kullanım: ${moment(state.son.an)} (${state.son.arac})` : '';
+  const choice = $('ayarlar-baglanti-program');
+  const before = choice.value;
+  choice.replaceChildren(...state.kurulum.map((item) => new Option(item.ad)));
+  if (state.kurulum.some((item) => item.ad === before)) choice.value = before;
+  const show = () => showAiSetup(state.kurulum.find((item) => item.ad === choice.value) ?? { metin: '' });
+  choice.onchange = show;
+  show();
+}
+
+function showAiSetup(item) {
+  $('ayarlar-baglanti-metin').textContent = item.metin;
+  $('ayarlar-baglanti-kaldir').textContent = item.kaldir ?? '';
+  $('ayarlar-baglanti-kaldir').hidden = !item.kaldir;
+  let step = "1. Metni kopyala. 2. Bir terminale (PowerShell) yapıştır ve Enter'a bas. 3. Yapay zeka programında yeni bir oturum aç. Velmast açıkken çalışır.";
+  if (item.dosya) step = `1. Metni kopyala. 2. ${item.dosya} dosyasına ekle (dosya yoksa oluştur). 3. Programı yeniden başlat. Velmast açıkken çalışır.`;
+  else if (!item.kaldir) step = '1. Metni kopyala. 2. Aşağıdaki adresi yapay zeka programının MCP ayarlarına ekle. 3. Programı yeniden başlat. Velmast açıkken çalışır.';
+  $('ayarlar-baglanti-adim').textContent = step;
 }
 
 function refreshAiLink() {
@@ -169,7 +185,7 @@ function setupAiLink() {
   const change = (on) => switchAiLink(on).then(showAiLink).catch((error) => { $('ayarlar-baglanti-durum').textContent = error.message; });
   $('ayarlar-baglanti-ac').addEventListener('click', () => change(true));
   $('ayarlar-baglanti-kapat').addEventListener('click', () => change(false));
-  $('ayarlar-baglanti-kopyala').addEventListener('click', () => copyText('ayarlar-baglanti-komut', 'ayarlar-baglanti-durum', 'Komut panoya kopyalandı.'));
+  $('ayarlar-baglanti-kopyala').addEventListener('click', () => copyText('ayarlar-baglanti-metin', 'ayarlar-baglanti-durum', 'Metin panoya kopyalandı.'));
 }
 
 function refreshDataState() {

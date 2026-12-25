@@ -4,6 +4,8 @@ dönemi, silme ve üstüne yazma yoktur. Kod gerçek kum havuzunda çalışır; 
 import json
 import re
 import time
+import tomllib
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -11,7 +13,10 @@ from fastapi.testclient import TestClient
 from test_layers_api import BASE, HEDGED, OWN, PLAIN, frame
 from vela import site_mode
 from vela.ai_link import calls, guide, server, shape, tools
+from vela.data import fundamentals_pit
 from vela.data.rates import _REPO_RATES_DIR
+from vela.indicators.formula import parse_formula
+from vela.scan import presets
 from vela.research.own_code import checked_code
 from vela.ui import watchlists
 from vela.web.app import STATIC_DIR, create_app
@@ -32,7 +37,7 @@ class Assistant:
         self.key = None
 
     def turn_on(self):
-        command = self.client.post(SWITCH, headers=OWN, json={"acik": True}).json()["komut"]
+        command = self.client.post(SWITCH, headers=OWN, json={"acik": True}).json()["kurulum"][0]["metin"]
         self.key = re.search(r"Bearer ([^\"]+)", command).group(1)
         return command
 
@@ -88,7 +93,7 @@ def finished(assistant, answer):
 
 def test_link_is_off_until_the_user_turns_it_on_and_off_again(client):
     assistant = Assistant(client)
-    assert client.get(SWITCH).json() == {"acik": False, "komut": None, "son": None}
+    assert client.get(SWITCH).json() == {"acik": False, "kurulum": [], "son": None}
     assert assistant.send("tools/list").status_code == 403
     command = assistant.turn_on()
     assert command.startswith("claude mcp add --scope user --transport http velmast http://127.0.0.1:8000/mcp ")
@@ -99,6 +104,20 @@ def test_link_is_off_until_the_user_turns_it_on_and_off_again(client):
     old = assistant.key
     assistant.turn_on()
     assert assistant.key != old
+
+
+def test_setup_texts_fit_their_programs(assistant):
+    """Bağlantı tek bir yapay zekâya bağlı değil: her metin aynı adresi ve anahtarı kendi programının biçiminde verir."""
+    setups = {item["ad"]: item for item in assistant.client.get(SWITCH).json()["kurulum"]}
+    url, header = "http://127.0.0.1:8000/mcp", f"Bearer {assistant.key}"
+    assert json.loads(setups["Cursor"]["metin"])["mcpServers"]["velmast"] == {"url": url, "headers": {"Authorization": header}}
+    assert tomllib.loads(setups["Codex"]["metin"])["mcp_servers"]["velmast"] == {"url": url, "http_headers": {"Authorization": header}}
+    assert all(url in item["metin"] and header in item["metin"] for item in setups.values())
+
+
+def test_key_file_cannot_be_committed():
+    ignored = (Path(__file__).parents[1] / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert "/veri/yapay_zeka_baglantisi.json" in ignored
 
 
 def test_wrong_key_web_pages_and_other_hosts_are_refused(assistant):
@@ -231,6 +250,9 @@ def test_compare_list_and_mix(assistant):
     tried = assistant.use("run_list_test", code=PLAIN, universe="Bankalar", rows=2)
     assert len(tried["rows"]) == 2 < tried["rows_total"] and tried["cross"]
     assert history(assistant.client)[0]["kind"] == "capraz"
+    saved = assistant.use("get_result", id=str(history(assistant.client)[0]["id"]), rows=1)
+    assert len(saved["rows"]) == 1 and saved["rows_total"] == tried["rows_total"]
+    assert "Extra inputs" in assistant.refused("run_mix", sleeves=[{"code": PLAIN, "symbol": "^NDX", "params": {"n": 9}}] * 2)
 
 
 def test_search_runs_with_luck_test_and_shows_in_history(assistant):
@@ -245,6 +267,8 @@ def test_search_runs_with_luck_test_and_shows_in_history(assistant):
     assert grid["evaluated"] == 3 and grid["total_trials_in_luck_test"] >= 4
     assert f"arama-{grid['session_id']}" in {row["id"] for row in assistant.use("list_results", kind="parametre")["results"]}
     assert assistant.use("get_result", id=f"arama-{grid['session_id']}")["candidates_total"] == 3
+    moved = finished(assistant, assistant.use("start_search", mode="own", code=PLAIN, symbols=["^GSPC"], origin=f"arama-{grid['session_id']}"))
+    assert next(row for row in history(assistant.client) if row.get("session_id") == moved["session_id"])["origin"].startswith("arama-")
 
 
 def test_only_own_searches_can_be_stopped(assistant):
@@ -262,6 +286,49 @@ def test_slow_test_continues_as_a_job(assistant, monkeypatch):
     assert assistant.use("job_result", job_id=answer["job_id"])["history_id"] == history(assistant.client)[0]["id"]
     assert len(history(assistant.client)) == 1
     assert "No such job" in assistant.refused("job_result", job_id="yok")
+
+
+def test_switching_off_drops_waiting_tests(assistant, monkeypatch):
+    monkeypatch.setattr(calls, "WAIT", 0.0)
+    started = [assistant.raw("run_test", code=PLAIN, symbol="^NDX", params={"n": 20 + n}) for n in range(calls.MAX_RUNNING + calls.MAX_WAITING + 3)]
+    assert "Too many tests" in started[-1]["content"][0]["text"]
+    assistant.client.post(SWITCH, headers=OWN, json={"acik": False})
+    monkeypatch.setattr(calls, "WAIT", 60.0)
+    assistant.turn_on()
+    waiting = json.loads(started[calls.MAX_RUNNING + calls.MAX_WAITING - 1]["content"][0]["text"])["job_id"]
+    assert "did not run" in assistant.refused("job_result", job_id=waiting)
+    assistant.use("job_result", job_id=json.loads(started[0]["content"][0]["text"])["job_id"])
+    assert len(history(assistant.client)) < calls.MAX_RUNNING + calls.MAX_WAITING
+
+
+def test_crash_is_written_to_the_error_log(assistant, monkeypatch):
+    def broken(*args):
+        raise RuntimeError("bozuk araç")
+    monkeypatch.setattr(guide, "topic_text", broken)
+    assert "Error log" in assistant.refused("guide", topic="code")
+    assert "bozuk araç" in json.dumps(assistant.client.get("/api/hatalar").json(), ensure_ascii=False)
+
+
+def test_missing_symbols_are_named():
+    answer = shape.mix({"portfolio": {}, "failed": {f"S{n}": "yok" for n in range(15)}, "curves": []})
+    assert answer["failed_total"] == 15 and len(answer["failed"]) == shape.NAMED
+
+
+def test_search_downloads_ratios_the_code_uses(assistant, monkeypatch):
+    seen = []
+    monkeypatch.setattr(fundamentals_pit, "want", lambda *texts: seen.append(texts))
+    code = '@strateji(ad="Ucuz", parametreler={})\ndef k(f, g, p):\n    return f.close > g.sma(20), g.fk() > 20\n'
+    finished(assistant, assistant.use("start_search", mode="own", code=code, symbols=["^NDX"]))
+    assert any("g.fk()" in text for texts in seen for text in texts)
+
+
+def test_scan_cannot_measure_returns_over_the_reserved_period(assistant):
+    text = assistant.refused("scan", condition="close / shift(close, 500) > 1.5", universe="DAX40")
+    assert "at most" in text
+    assert "at most" in assistant.refused("scan", condition="close > shift(shift(close, 200), 200)", universe="DAX40")
+    items = [item for group in assistant.use("scan_presets")["groups"] for item in group["items"]]
+    long = [item["formula"] for item in items if tools.lookback(parse_formula(presets.render(item["id"], [spec["default"] for spec in item["params"]])).tree) > tools.SCAN_DAYS]
+    assert items and long == []
 
 
 # --- Favoriler, kayıtlı stratejiler, tarama ---

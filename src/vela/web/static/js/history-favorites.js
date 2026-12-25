@@ -1,7 +1,7 @@
 // Sonuç geçmişindeki favori listeleri (G-1261): üstteki liste düğmeleri ve satırdaki yıldızın menüsü.
 // Listeler bu bilgisayarda saklanır; deneme kayıtları gibi hesapla eşitlenmez (kayıt numaraları bilgisayara özeldir).
 import { $, element, confirmFirst, setBoxStatus } from './dom.js';
-import { FAVORITES, addList, dropRecord, listError, readLists, recordKey, removeList, renameList, toggleRecord } from './history-lists.js';
+import { FAVORITES, addList, dropRecord, listError, placeRecord, readLists, recordKey, removeList, renameList } from './history-lists.js';
 
 const KEY = 'vela.gecmis.listeler';
 
@@ -18,7 +18,8 @@ export function showEverything() {
   active = null;
 }
 
-/** Listeleri ayar dosyasından yeniden okur: sayfa açıkken yapay zeka bağlantısı da kayıt ekleyebilir (G-1554). */
+/** Listeleri ayar dosyasından yeniden okur: sayfa açıkken yapay zeka bağlantısı da kayıt ekleyebilir (G-1554).
+ * Dosya okunamazsa tarayıcıdaki listeler kalır. */
 export async function refreshLists() {
   try { await window.velaAyarlariTazele?.([KEY]); } catch { /* sunucuya ulaşılamadı: tarayıcıdaki listeler */ }
   try { lists = readLists(localStorage.getItem(KEY)); } catch { /* saklama kapalı: bu oturumdaki listeler */ }
@@ -128,7 +129,7 @@ function renderMenu() {
     const box = element('input');
     box.type = 'checkbox';
     box.checked = list.items.includes(menuKey);
-    box.addEventListener('change', () => { const key = menuKey; store((now) => toggleRecord(now, list.name, key)); });
+    box.addEventListener('change', () => { const key = menuKey; const inside = box.checked; store((now) => placeRecord(now, list.name, key, inside)); });
     label.append(box, nameSpan(list));
     return label;
   });
@@ -146,7 +147,7 @@ function renderMenu() {
     note.textContent = error ?? '';
     if (error) return;
     const key = menuKey;
-    store((now) => toggleRecord(addList(now, name), name, key));
+    store((now) => placeRecord(addList(now, name), name, key, true));
     renderMenu();
     $('gecmis-liste-menusu').querySelector('input[type=text]').focus();
   });

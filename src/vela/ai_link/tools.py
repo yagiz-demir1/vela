@@ -7,6 +7,7 @@ kural seçmek deneme sayılmadan veriyi tüketirdi.
 
 from __future__ import annotations
 
+import ast
 import asyncio
 import time
 from dataclasses import dataclass
@@ -17,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from vela.ai_link import guide, shape
 from vela.ai_link.calls import WAIT, Api, Jobs, ToolError
+from vela.indicators.formula import SERIES_FUNCTIONS, parse_formula
 from vela.ui.saved_strategies import MAX_CODE
 from vela.validation.holdout import holdout_start
 from vela.web.assumptions import Assumptions
@@ -30,6 +32,7 @@ from vela.web.ui_settings_api import add_favorite, favorite_lists
 # sonucu verir. API'nin kendi varsayılanı daha eski ve faizsizdir.
 SCREEN_DEFAULTS = {"execution": "close", "borrow_bps": 0, "currency": "local", "cash": "rate", "costs": "market",
                    "shorts": "market", "limits": "market"}
+SCAN_DAYS = 260  # taramada en uzun geriye bakış (yaklaşık bir yıl)
 POLL = 1.0  # saniye: süren aramanın sorulma aralığı
 
 
@@ -85,6 +88,14 @@ class TestArgs(RiskConditions):
     trades: int = Field(default=0, ge=0, le=200, description="How many of the last trades to list")
 
 
+class MixSleeve(Sleeve):
+    model_config = ConfigDict(extra="forbid")
+
+
+class StrictRange(ParamRange):
+    model_config = ConfigDict(extra="forbid")
+
+
 class CompareItem(Args):
     code: str = Code
     params: dict[str, int | float] = {}
@@ -106,14 +117,15 @@ class ListTestArgs(RiskConditions):
 
 
 class MixArgs(RiskConditions):
-    sleeves: list[Sleeve] = Field(min_length=2, max_length=8, description="Each with code, one universe or symbol, and an optional weight")
+    sleeves: list[MixSleeve] = Field(min_length=2, max_length=8, description="Each with code, one universe or symbol, and an optional weight. "
+                                                                                 "To change parameters, change them in the code")
 
 
 class SearchArgs(Conditions):
     mode: Literal["own", "grid", "templates"] = Field(description="own: this code as it is. grid: every combination of `ranges`, each one a trial. "
                                                                   "templates: the app's ready-made strategies")
     code: str = Field(default="", max_length=MAX_CODE)
-    ranges: dict[str, ParamRange] = Field(default_factory=dict, max_length=20, description="For grid: parameter name to start, stop, step")
+    ranges: dict[str, StrictRange] = Field(default_factory=dict, max_length=20, description="For grid: parameter name to start, stop, step")
     symbols: list[str] = Field(default_factory=list, max_length=MAX_PICKED, description="One or more symbols; or give universe or asset_type")
     universe: str = ""
     on_index: bool = Field(default=False, description="Test the universe's index itself instead of its stocks")
@@ -149,6 +161,7 @@ class ResultsArgs(Args):
 class ResultArgs(Args):
     id: str = Field(max_length=40, description="Id from list_results: '12', 'atolye-7' or 'arama-3'")
     with_code: bool = True
+    rows: int = Field(default=25, ge=0, le=200, description="For a list test: how many symbols to list")
 
 
 class CompareResultsArgs(Args):
@@ -220,9 +233,19 @@ async def _compare(context: Context, args: CompareArgs) -> dict:
     return shape.comparison(await context.api.post("/api/strategy/compare", body))
 
 
+async def _origin(context: Context, key: str | None) -> str | None:
+    """Kaynağın programdaki biçimi: parametre araması (`arama-3`) o anki en iyi adayıyla yazılır (`arama-3.17`)."""
+    if key is None or not key.startswith("arama-") or "." in key:
+        return key
+    row = next((row for row in await context.api.get("/api/history", kind="parametre") if shape.record_key(row) == key), None)
+    if row is None:
+        raise ToolError("Unknown origin. Use an id from list_results.")
+    return f"{key}.{row['candidate_id']}"
+
+
 async def _list_test(context: Context, args: ListTestArgs) -> dict:
     body = {**args.common(), "code": args.code, "universe": args.universe, "params": args.params or None, "cross": True,
-            "discovery": args.exclude, "origin": args.origin}
+            "discovery": args.exclude, "origin": await _origin(context, args.origin)}
     return shape.list_test(await context.api.post("/api/strategy/batch", body), args.rows)
 
 
@@ -235,7 +258,7 @@ async def _start_search(context: Context, args: SearchArgs) -> dict:
     body = {**args.common(), "source": {"own": "kendi", "grid": "parametre", "templates": "sablon"}[args.mode], "request": args.note,
             "code": args.code, "ranges": {key: value.model_dump() for key, value in args.ranges.items()}, "symbols": args.symbols,
             "universe": args.universe, "on_index": args.on_index, "asset_type": args.asset_type, "budget": args.budget,
-            "start": args.start and args.start.isoformat(), "origin": args.origin}
+            "start": args.start and args.start.isoformat(), "origin": await _origin(context, args.origin)}
     session_id = (await context.api.post("/api/research/start", body))["session_id"]
     context.searches.add(session_id)
     return await _search_result(context, SearchResultArgs(session_id=session_id))
@@ -292,7 +315,7 @@ async def _get_result(context: Context, args: ResultArgs) -> dict:
         code = answer.pop("code")
     else:
         record = await context.api.get(f"/api/history/{number}")
-        answer, code = shape.history_record(record), record.get("code_used")
+        answer, code = shape.history_record(record, args.rows), record.get("code_used")
     return {**answer, "code": code} if args.with_code else answer
 
 
@@ -333,10 +356,28 @@ async def _save_strategy(context: Context, args: SaveArgs) -> dict:
     return await context.api.post("/api/strategies", {"code": args.code, "name": args.name, "overwrite": False})
 
 
+def lookback(node: ast.AST) -> float:
+    """Formülün en çok kaç mum geriye baktığı: iç içe çağrıların süreleri toplanır. `bars_since` ve `value_when` süresizdir,
+    sayılmaz."""
+    inner = max((lookback(child) for child in ast.iter_child_nodes(node)), default=0)
+    if not isinstance(node, ast.Call):
+        return inner
+    numeric = SERIES_FUNCTIONS[node.func.id][2] if node.func.id in SERIES_FUNCTIONS else range(len(node.args))
+    values = [node.args[index] for index in numeric if index < len(node.args)] + [item.value for item in node.keywords]
+    return inner + sum(value.value for value in values if isinstance(value, ast.Constant) and isinstance(value.value, (int, float)))
+
+
 async def _scan(context: Context, args: ScanArgs) -> dict:
+    try:
+        days = lookback(parse_formula(args.condition).tree)
+    except ValueError as error:
+        raise ToolError(str(error)) from None
+    if days > SCAN_DAYS:
+        raise ToolError(f"A scan may look back at most {SCAN_DAYS} candles (this one: {days:g}): longer ones would show returns of the "
+                        "reserved final period.")
     answer = await context.api.get("/api/scan", condition=args.condition, universe=args.universe, sector=args.sector)
     return {**answer, "results": answer["results"][: args.limit], "errors": len(answer["errors"]),
-            "note": "Today's values, not a backtest. Do not use a scan to judge or choose a trading rule."}
+            "note": "Today's values, not a backtest. It sees recent prices inside the reserved period: never use it to judge or choose a trading rule or its symbols."}
 
 
 async def _scan_presets(context: Context, args: NoArgs) -> dict:
@@ -419,5 +460,5 @@ async def call(context: Context, name: str, arguments: dict) -> dict | str:
     tool = TOOLS[name]
     args = tool.args.model_validate(arguments)
     if tool.slow:
-        return await context.jobs.run(tool.run(context, args))
+        return await context.jobs.run(lambda: tool.run(context, args))
     return await tool.run(context, args)

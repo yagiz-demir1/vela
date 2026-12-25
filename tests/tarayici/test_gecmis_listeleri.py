@@ -136,7 +136,8 @@ def test_deleted_record_leaves_lists_and_hidden_selection_is_dropped(history):
     app.page.click(delete)
     app.page.click(delete)
     app.page.wait_for_function("() => document.getElementById('gecmis-tablosu').innerText.includes('Bu liste boş')")
-    assert "15" not in app.page.evaluate("() => localStorage.getItem('vela.gecmis.listeler')")
+    # Saklama, ayar dosyası okunduktan sonra yazılır (G-1554)
+    app.page.wait_for_function("() => !localStorage.getItem('vela.gecmis.listeler').includes('15')")
     assert app.problems == []
 
 

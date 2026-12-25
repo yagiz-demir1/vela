@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  addList, dropRecord, listError, nextSort, originOf, originRow, readLists, recordKey, removeList, renameList, sortHistory, toggleRecord,
+  addList, dropRecord, listError, nextSort, originOf, originRow, placeRecord, readLists, recordKey, removeList, renameList, sortHistory,
 } from '../../src/vela/web/static/js/history-lists.js';
 
 const row = (id, created, total, extra = {}) => ({
@@ -44,9 +44,11 @@ test('listeler: kur, ekle, çıkar, adlandır, sil; "Favoriler" hep vardır', ()
   assert.deepEqual(readLists('{bozuk'), lists);
   assert.deepEqual(readLists('[{"name":"A","items":["1","1",5]},{"x":1}]'), [{ name: '', items: [] }, { name: 'A', items: ['1'] }]);
   lists = addList(lists, 'DAX adayları');
-  lists = toggleRecord(toggleRecord(lists, 'DAX adayları', '1'), '', '1');
+  lists = placeRecord(placeRecord(lists, 'DAX adayları', '1', true), '', '1', true);
   assert.deepEqual(lists, [{ name: '', items: ['1'] }, { name: 'DAX adayları', items: ['1'] }]);
-  assert.deepEqual(toggleRecord(lists, '', '1')[0].items, []);
+  assert.deepEqual(placeRecord(lists, '', '1', true), lists); // zaten içindeyse çıkmaz (G-1554)
+  assert.deepEqual(addList(lists, 'DAX adayları'), lists);
+  assert.deepEqual(placeRecord(lists, '', '1', false)[0].items, []);
   assert.deepEqual(dropRecord(lists, '1').map((list) => list.items), [[], []]);
   assert.deepEqual(renameList(lists, 'DAX adayları', 'DAX')[1], { name: 'DAX', items: ['1'] });
   assert.deepEqual(removeList(lists, 'DAX adayları'), [{ name: '', items: ['1'] }]);

@@ -8,19 +8,26 @@ numara geçersizleşir, biten testin kaydı yine Sonuç geçmişi'ndedir.
 from __future__ import annotations
 
 import asyncio
-import logging
+import traceback
 import uuid
-from typing import Awaitable
+from typing import Awaitable, Callable
+
+from vela.web import error_log
 
 WAIT = 40.0  # saniye: istemcilerin çoğu tek cevabı 60 saniye bekler
 MAX_RUNNING = 2  # birlikte çalışan uzun iş: ekrandaki kullanıcı beklemesin
 MAX_KEPT = 100  # bellekte tutulan iş
 
-log = logging.getLogger(__name__)
+MAX_WAITING = 6  # sırada bekleyen iş
 
 
 class ToolError(Exception):
     """Yardımcıya yazılacak hata (geçersiz istek, veri yok, kapalı dönem…)."""
+
+
+def record_crash(where: str, error: BaseException) -> None:
+    """Beklenmeyen hatayı Ayarlar → Hata kaydı'na yazar."""
+    error_log.record("sunucu", f"{type(error).__name__}: {error}", "".join(traceback.format_exception(error)), where=where)
 
 
 def _reason(answer) -> str:
@@ -61,15 +68,20 @@ class Jobs:
 
     def __init__(self):
         self._tasks: dict[str, asyncio.Task] = {}
+        self._waiting: set[str] = set()
         self._turn = asyncio.Semaphore(MAX_RUNNING)
 
-    async def run(self, work: Awaitable[dict]) -> dict:
+    async def run(self, work: Callable[[], Awaitable[dict]]) -> dict:
         async def in_turn() -> dict:
             async with self._turn:
-                return await work
+                self._waiting.discard(job_id)
+                return await work()
 
         self._drop_old()
+        if len(self._waiting) >= MAX_WAITING:
+            raise ToolError("Too many tests are waiting. Read the running ones with job_result first.")
         job_id = uuid.uuid4().hex[:12]
+        self._waiting.add(job_id)
         self._tasks[job_id] = asyncio.create_task(in_turn())
         return await self.result(job_id)
 
@@ -82,9 +94,18 @@ class Jobs:
         if not done:
             return {"status": "running", "job_id": job_id, "next": "Call job_result with this job_id. Do not start the same test again: "
                                                                    "it would count as another trial."}
+        if task.cancelled():
+            raise ToolError("The user switched the connection off before this test started; it did not run.")
         return task.result()
+
+    def cancel_waiting(self) -> None:
+        """Başlamamış işleri düşürür (kullanıcı bağlantıyı kapattı); başlamış olan biter."""
+        for job_id in self._waiting:
+            self._tasks[job_id].cancel()
+        self._waiting.clear()
 
     def _drop_old(self) -> None:
         for job_id in [key for key, task in self._tasks.items() if task.done()][: max(0, len(self._tasks) - MAX_KEPT)]:
-            if (error := self._tasks.pop(job_id).exception()) and not isinstance(error, ToolError):
-                log.error("Yapay zekâ bağlantısındaki iş düştü", exc_info=error)
+            task = self._tasks.pop(job_id)
+            if not task.cancelled() and (error := task.exception()) and not isinstance(error, ToolError):
+                record_crash("yapay zeka bağlantısı", error)

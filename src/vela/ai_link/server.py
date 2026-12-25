@@ -15,9 +15,8 @@ sistemindedir; programın öteki yolları da ona zaten açıktır.
 from __future__ import annotations
 
 import json
-import logging
 from datetime import UTC, datetime
-from typing import Callable, Literal
+from typing import Callable
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
@@ -25,7 +24,7 @@ from pydantic import BaseModel, ValidationError
 
 from vela import site_mode
 from vela.ai_link import access, guide, tools
-from vela.ai_link.calls import Api, Jobs, ToolError
+from vela.ai_link.calls import Api, Jobs, ToolError, record_crash
 from vela.ai_link.shape import rounded
 from vela.validation.holdout import holdout_start
 
@@ -33,8 +32,6 @@ PATH = "/mcp"
 VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26")  # el sıkışmalı sürümler; yeni istemciler bunlara geri döner
 MAX_BYTES = 2_000_000
 INVALID, UNKNOWN_METHOD, BAD_PARAMS = -32600, -32601, -32602
-
-log = logging.getLogger(__name__)
 
 
 class LinkSwitch(BaseModel):
@@ -59,6 +56,23 @@ def _refusal(request: Request, own_hosts: tuple[str, ...]) -> JSONResponse | Non
     return None
 
 
+def setups(port: int | None, key: str) -> list[dict]:
+    """Ayarlar'da gösterilen kurulum metinleri: `dosya` yoksa terminal komutu, varsa o dosyaya eklenecek metin. Bağlantı açık
+    standarttır (MCP); listede olmayan yardımcı son satırdaki adres ve başlıkla bağlanır."""
+    url, header = f"http://127.0.0.1:{port}{PATH}", f"Bearer {key}"
+    cursor = json.dumps({"mcpServers": {"velmast": {"url": url, "headers": {"Authorization": header}}}}, indent=2)
+    return [
+        {"ad": "Claude Code", "metin": f'claude mcp add --scope user --transport http velmast {url} --header "Authorization: {header}"',
+         "kaldir": "claude mcp remove velmast --scope user"},
+        {"ad": "Gemini CLI", "metin": f'gemini mcp add --scope user --transport http --header "Authorization: {header}" velmast {url}',
+         "kaldir": "gemini mcp remove velmast --scope user"},
+        {"ad": "Codex", "dosya": "~/.codex/config.toml",
+         "metin": f'[mcp_servers.velmast]\nurl = "{url}"\nhttp_headers = {{ "Authorization" = "{header}" }}'},
+        {"ad": "Cursor", "dosya": "~/.cursor/mcp.json", "metin": cursor},
+        {"ad": "MCP", "metin": f"URL: {url}\nTransport: Streamable HTTP\nAuthorization: {header}"},
+    ]
+
+
 def _initialize(params: dict) -> dict:
     asked = params.get("protocolVersion")
     return {"protocolVersion": asked if asked in VERSIONS else VERSIONS[0], "capabilities": {"tools": {}},
@@ -78,8 +92,8 @@ async def _call_tool(context: tools.Context, params: dict) -> dict:
         return _content(str(error), failed=True)
     except ValidationError as error:
         return _content("; ".join(f"{'.'.join(map(str, item['loc']))}: {item['msg']}" for item in error.errors()), failed=True)
-    except Exception:
-        log.exception("Yapay zekâ bağlantısında araç düştü: %s", params["name"])
+    except Exception as error:
+        record_crash(f"yapay zeka bağlantısı: {params['name']}", error)
         return _content("The tool failed unexpectedly; the reason is in Velmast: Settings > Error log.", failed=True)
     return _content(answer if isinstance(answer, str) else json.dumps(rounded(answer), ensure_ascii=False, separators=(",", ":")))
 
@@ -128,9 +142,7 @@ def install(app: FastAPI, *, check_own_page: Callable[[Request], None], own_host
 
     def state(request: Request) -> dict:
         key = access.link_key()
-        command = None if key is None else (f"claude mcp add --scope user --transport http velmast http://127.0.0.1:{request.url.port}{PATH} "
-                                            f'--header "Authorization: Bearer {key}"')
-        return {"acik": key is not None, "komut": command, "son": last if last["an"] else None}
+        return {"acik": key is not None, "kurulum": setups(request.url.port, key) if key else [], "son": last if last["an"] else None}
 
     @app.get("/api/yapay-zeka-baglantisi")
     def link_state(request: Request) -> dict:
@@ -138,7 +150,14 @@ def install(app: FastAPI, *, check_own_page: Callable[[Request], None], own_host
         return state(request)
 
     @app.post("/api/yapay-zeka-baglantisi")
-    def link_switch(request: Request, body: LinkSwitch) -> dict:
+    async def link_switch(request: Request, body: LinkSwitch) -> dict:
         check_own_page(request)
-        access.turn_on() if body.acik else access.turn_off()
+        if body.acik:
+            access.turn_on()
+        else:  # sıradaki testler de düşer, bağlantının süren araması durur; başlamış test biter
+            access.turn_off()
+            context.jobs.cancel_waiting()
+            active = await context.api.get("/api/research/active")
+            if active and active["session_id"] in context.searches:
+                await context.api.post(f"/api/research/{active['session_id']}/stop", {})
         return state(request)

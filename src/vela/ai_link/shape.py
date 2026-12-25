@@ -8,6 +8,7 @@ from vela.validation.holdout import holdout_start
 
 HIDDEN = ("This result saw the reserved final period. It is hidden from AI tools, because a strategy chosen with it could no "
           "longer be tested on unseen data. The user can see it in the app.")
+NAMED = 10  # adı yazılan eksik sembol
 # Tek testin cevabından atılanlar: günlük eğriler ve tekrar eden ayarlar (işlemler ayrıca istenir)
 _TEST_DROPPED = ("equity", "benchmark_equity", "trades", "range", "cutoff", "benchmark_annual")
 
@@ -66,12 +67,22 @@ def comparison(answer: dict) -> dict:
 
 def list_test(answer: dict, rows: int) -> dict:
     """Toplu ve çapraz test: en iyi satırlar; sayıları `summary`dadır."""
-    short = {key: value for key, value in answer.items() if key not in ("failed", "discovery", "data_warnings")}
+    short = {key: value for key, value in answer.items() if key not in ("failed", "discovery", "data_warnings")} | _missing(answer)
     return _filled({**short, "rows": answer["rows"][:rows], "rows_total": len(answer["rows"])})
 
 
+def _missing(answer: dict) -> dict:
+    """Hesaba girmeyen ve verisi sorunlu semboller: sayısı ve ilk `NAMED` tanesi; eksik sonuç tam görünmesin."""
+    short = {}
+    for name in ("failed", "data_warnings"):
+        if listed := answer.get(name):
+            first = dict(list(listed.items())[:NAMED]) if isinstance(listed, dict) else listed[:NAMED]
+            short |= {name: first, f"{name}_total": len(listed)}
+    return short
+
+
 def mix(answer: dict) -> dict:
-    return _filled({key: value for key, value in answer.items() if key not in ("curves", "failed")})
+    return _filled({key: value for key, value in answer.items() if key not in ("curves", "failed", "data_warnings")} | _missing(answer))
 
 
 def record_key(row: dict) -> str:
@@ -90,11 +101,14 @@ def history_row(row: dict, lists: list[dict]) -> dict:
                     "settings_tried": row.get("count")})
 
 
-def history_record(record: dict) -> dict:
-    """Tek kaydın ayrıntısı, eğriler ve ham istatistik olmadan."""
+def history_record(record: dict, rows: int) -> dict:
+    """Tek kaydın ayrıntısı, eğriler ve ham istatistik olmadan; toplu testte en çok `rows` sembol."""
     if saw_final(record):
         return {**{key: record[key] for key in ("id", "strategy", "target", "period", "start", "end")}, "hidden": HIDDEN}
-    detail = {key: value for key, value in (record.get("detail") or {}).items() if key not in ("curves", "discovery")}
+    detail = {key: value for key, value in (record.get("detail") or {}).items() if key not in ("curves", "discovery", "failed", "data_warnings")}
+    detail |= _missing(record.get("detail") or {})
+    if isinstance(detail.get("rows"), list):
+        detail |= {"rows": detail["rows"][:rows], "rows_total": len(detail["rows"])}
     short = {key: value for key, value in record.items() if key not in ("detail", "stats", "code", "seen_symbols")}
     return _filled({**short, **detail})
 
