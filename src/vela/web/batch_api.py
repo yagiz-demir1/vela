@@ -27,7 +27,7 @@ from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
 from vela.engine.risk import halt_on_drawdown
 from vela.engine.sessions import daily_result, spread_cash
 from vela.indicators.coverage import flat_notes, late_notes, roll_notes
-from vela.research.evaluate import Member, evaluate_candidate, members_only, portfolio_weights
+from vela.research.evaluate import SKIPPABLE, Member, evaluate_candidate, members_only, portfolio_weights
 from vela.results.db import log_screen_trials, screen_trials
 from vela.strategies.sandbox import check_code, run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
@@ -184,13 +184,15 @@ def measure_symbols(body: StrategyBatch, development: dict[str, pd.DataFrame], p
             raw_positions[symbol] = allowed_positions(raw_positions[symbol], symbol, body.assumptions)[0]
             # G-169: tavan/taban (seçiliyse) yerel fiyatla; risk kurallarından sonra. Portföy özeti "ertesi gün
             # açılışı"nda ertesi kapanıştan dolar: kilidi ayrı ölçülür (sembol satırı açılıştan).
+            locks: dict = {}  # G-1290: aşağıdaki çağrılar aynı fiyatlara bakar; kilitli günler bir kez hesaplanır
             summary_series = limited_positions(series, development[symbol], symbol, body.assumptions,
-                                               portfolio=True)[0]
+                                               portfolio=True, locks=locks)[0]
             raw_positions[symbol] = limited_positions(raw_positions[symbol], development[symbol], symbol,
-                                                      body.assumptions, portfolio=True)[0]
+                                                      body.assumptions, portfolio=True, locks=locks)[0]
             stepped = plain_stepped = None
             if ordered is None:
-                series, limit_note = limited_positions(series, development[symbol], symbol, body.assumptions)
+                series, limit_note = limited_positions(series, development[symbol], symbol, body.assumptions,
+                                                       locks=locks)
             else:
                 stepped = ordered.steps(body, window, close, series, symbol)
                 limit_note = stepped.run.postponed > 0
@@ -201,7 +203,7 @@ def measure_symbols(body: StrategyBatch, development: dict[str, pd.DataFrame], p
             hold = None
             if member is not None:
                 inside = member(symbol, development[symbol].index).astype(float)
-                hold = limited_positions(inside, development[symbol], symbol, body.assumptions)[0]
+                hold = limited_positions(inside, development[symbol], symbol, body.assumptions, locks=locks)[0]
             row = symbol_row(symbol, close, series, out.costs[symbol], options, risk_free, None, excess, hold,
                              stepped, window)
         except ValueError as exc:  # sembolün verisi ölçülemiyor (ör. sıfır/negatif fiyat): diğerleri sürer
@@ -289,13 +291,16 @@ def portfolio_summary(body: StrategyBatch, done: _Measured, positions: dict[str,
     futures = short_interest_symbols(done.frames)
     costs = portfolio_cost(done.frames, body.cost_bps, body.assumptions, read_daily, development)  # 07.12
 
-    def portfolio_result(chosen: dict[str, pd.Series], stepped: dict[str, OrderSteps] | None = None) -> dict:
+    def portfolio_result(chosen: dict[str, pd.Series], stepped: dict[str, OrderSteps] | None = None,
+                         only_metrics: bool = False) -> dict:
         ordered = {} if not stepped else {"steps": {symbol: item.measured for symbol, item in stepped.items()},
                                           "daily": {symbol: item.daily for symbol, item in stepped.items()}}
+        # G-1290: toplu test pencereleri, iki kat maliyeti ve fazla getiri ölçülerini okumaz; risk kuralsız
+        # karşılaştırmadan sadece ölçüler okunur. Okunmayan bölüm hesaplanmaz.
+        unread = SKIPPABLE if only_metrics else ("stats", "windows", "cost")
         return evaluate_candidate(done.frames, chosen, costs, cash_returns=cash_returns, risk_free=risk_free,
-                                  member=member, short_interest=futures, **ordered)
+                                  member=member, short_interest=futures, skip=unread, **ordered)
 
-    portfolio = portfolio_result(portfolio_positions, stepped)
     halted, without = None, None
     if body.risk.active:
         # Azami düşüş sınırı portföyün sermayesine bakar: aşıldığı günden sonra bütün semboller nakitte.
@@ -312,18 +317,16 @@ def portfolio_summary(body: StrategyBatch, done: _Measured, positions: dict[str,
         if halted is not None and stepped:
             stepped = {symbol: item.halted(halted) for symbol, item in stepped.items()}
             portfolio_positions = {symbol: item.positions for symbol, item in stepped.items()}
-            portfolio = portfolio_result(portfolio_positions, stepped)
         elif halted is not None:
             portfolio_positions = {symbol: series.where(series.index < halted, 0.0)
                                    for symbol, series in portfolio_positions.items()}
-            portfolio = portfolio_result(portfolio_positions)
         if done.plain_stepped:
             plain = portfolio_result({symbol: item.positions for symbol, item in done.plain_stepped.items()},
-                                     done.plain_stepped)["metrics"]
+                                     done.plain_stepped, only_metrics=True)["metrics"]
         else:
             plain_positions, _ = lag_for_execution({symbol: raw_positions[symbol] for symbol in portfolio_positions},
                                                    body.assumptions)
-            plain = portfolio_result(plain_positions)["metrics"]
+            plain = portfolio_result(plain_positions, only_metrics=True)["metrics"]
         without = {key: finite_or_none(plain[key]) for key in SUMMARY_KEYS}
         notes += risk_notes(body.risk, None, None)
         if body.risk.max_drawdown_pct is not None:
@@ -331,7 +334,8 @@ def portfolio_summary(body: StrategyBatch, done: _Measured, positions: dict[str,
                          "sembol satırlarında sadece zarar kes ve boyut var."
                          + (f" Sınır {halted.date().isoformat()} tarihinde aşıldı; sonrasında işlem yapılmadı."
                             if halted is not None else ""))
-    return portfolio, halted, without
+    # G-1290: portföy bir kez, son pozisyonlarla değerlendirilir (sınır aşıldıysa önceki hesap atılıyordu).
+    return portfolio_result(portfolio_positions, stepped), halted, without
 
 
 def chosen_orders(body: StrategyBatch, result: dict, development: dict[str, pd.DataFrame], symbols: list[str]) -> _Ordered | None:

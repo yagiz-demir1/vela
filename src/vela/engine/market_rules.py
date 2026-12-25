@@ -251,15 +251,22 @@ def block_locked_trades(positions: pd.Series, buy_locked: pd.Series, sell_locked
     return pd.Series(out, index=positions.index, name=positions.name), blocked
 
 
-def restrict_price_limits(positions: pd.Series, prices: pd.DataFrame, symbol: str,
-                          execution: str = "close") -> tuple[pd.Series, str | None]:
+def restrict_price_limits(positions: pd.Series, prices: pd.DataFrame, symbol: str, execution: str = "close",
+                          locks: dict | None = None) -> tuple[pd.Series, str | None]:
     """Tavan/taban sınırı olan piyasada kilitli günlerdeki işlemleri erteler; etkilenen gün varsa not döner.
 
     `prices` sembolün yerel fiyatlarıdır (tarihleri pozisyonları kapsar; önceki gün de varsa ilk gün de ölçülür).
+    `locks` (G-1290): aynı `prices` için art arda çağrıların paylaştığı sözlük (işlem anı → kilitli günler); verilirse
+    kilitli günler işlem anı başına bir kez hesaplanır. Başka fiyatlar için aynı sözlük verilmez.
     """
     if not has_price_limits(symbol) or positions.empty:
         return positions, None
-    up, down = locked_days(prices, execution)
+    if locks is None:
+        up, down = locked_days(prices, execution)
+    else:
+        if execution not in locks:
+            locks[execution] = locked_days(prices, execution)
+        up, down = locks[execution]
     limited, blocked = block_locked_trades(positions, up, down)
     if blocked == 0:
         return positions, None
