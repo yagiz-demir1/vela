@@ -141,6 +141,11 @@ def test_old_tab_of_another_person_reloads_instead_of_writing(site):
     old, url = site.page, site.url
     sign_in(old, url, "ayse@example.com")
     site.open()
+    # Eski sekmenin açılıştan kalan istekleri araya girip sekmeyi denemeden önce yenilemesin.
+    old.wait_for_load_state("networkidle")
+    refused = []
+    old.on("response", lambda answer: refused.append(answer.url) if answer.status == 409 else None)
+    old.route("**/api/**", lambda route: route.continue_() if refused or "Gizli" in route.request.url else route.abort())
     new = site.context.new_page()
     site.context.clear_cookies()
     sign_in(new, url, "bora@example.com")
