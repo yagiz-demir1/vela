@@ -26,8 +26,9 @@ Updates
 -------
 Every launch checks GitHub for the latest version. A new version is downloaded, its checksum (SHA-256) is compared with
 GitHub's, and the program reopens. Without internet the current version opens. The installed version is shown at the
-bottom of the screen. A program installed under an old name (Adiutorius or Vela) moves to the new name by itself; its
-shortcut, program folder and data folder are renamed and no data is lost.
+bottom of the screen.
+A program installed under an old name (Adiutorius or Vela) no longer updates by itself: close it, download Velmast.exe
+once and open it. Its shortcut, program folder and data folder are renamed and no data is lost.
 
 Closing
 -------
@@ -74,8 +75,8 @@ Güncelleme
 Her açılışta GitHub'daki son sürüme bakılır. Yeni sürüm varsa indirilir, özeti (SHA-256) GitHub'dakiyle
 karşılaştırılır ve program yeniden açılır.
 İnternet yoksa mevcut sürümle açılır. Kurulu sürüm ekranın altında yazar.
-Eski adıyla (Adiutorius ya da Vela) kurulu program da kendiliğinden bu ada geçer: kısayolu, program ve veri klasörü
-yeni ada taşınır; veriler kaybolmaz.
+Eski adıyla (Adiutorius ya da Vela) kurulu program artık kendiliğinden güncellenmez: onu kapatın, Velmast.exe'yi bir kez
+indirip açın. Kısayolu, program ve veri klasörü yeni ada taşınır; veriler kaybolmaz.
 
 Kapatmak
 --------

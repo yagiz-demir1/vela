@@ -1,9 +1,10 @@
-"""Gerçek geçiş denemesi (G-1335): yayımlanmış Adiutorius.exe kurulur ve kendini bu derlemeye (Velmast) günceller.
+"""Gerçek geçiş denemesi (G-1335, G-1542): yayımlanmış Adiutorius.exe'den bu derlemeye (Velmast) elle indirerek geçilir.
 
 Sadece GitHub'ın Windows makinesinde çalışır (`windows-exe.yml`, öneride): hosts dosyasını ve sertifika deposunu
 değiştirir. Eski programın koduna dokunulmaz; o `api.github.com`'a sorduğunu sanır, cevabı buradaki sunucu verir:
-"son sürüm" `dist/Velmast.exe`dir ve gerçek sürümdeki gibi `Adiutorius.exe` adıyla iner. Sonra bakılır:
-yalnız Velmast açık ve kurulu, kayıtlar yeni klasörde, eski klasör yok, kısayollar ve Windows listesi yeni programda.
+"son sürüm"de gerçek sürümdeki gibi yalnız `Velmast.exe` vardır. Önce bakılır: eski program bir şey indirmez, olduğu gibi
+çalışır ve kendini güncel sanır. Sonra kullanıcı gibi indirilen `Velmast.exe` açılır ve bakılır: yalnız Velmast açık ve
+kurulu, kayıtlar yeni klasörde, eski klasör yok, kısayollar ve Windows listesi yeni programda.
 """
 
 from __future__ import annotations
@@ -69,16 +70,17 @@ def server_port() -> int | None:
     return None
 
 
-def serve_release(folder: Path) -> http.server.ThreadingHTTPServer:
-    """`https://api.github.com`: son sürümün bilgisi ve dosyası."""
+def serve_release(folder: Path, requests: list[str]) -> http.server.ThreadingHTTPServer:
+    """`https://api.github.com`: son sürümün bilgisi ve dosyası. Gelen istekler `requests`e yazılır."""
     data = NEW_EXE.read_bytes()
     release = json.dumps({"tag_name": "v9999.01.01-deneme", "published_at": datetime.now(UTC).isoformat(), "assets": [
-        {"name": name, "browser_download_url": f"https://{HOST}/dosya/{name}", "size": len(data),
-         "digest": f"sha256:{hashlib.sha256(data).hexdigest()}"} for name in ("Velmast.exe", "Adiutorius.exe", "Vela.exe")]})
+        {"name": "Velmast.exe", "browser_download_url": f"https://{HOST}/dosya/Velmast.exe", "size": len(data),
+         "digest": f"sha256:{hashlib.sha256(data).hexdigest()}"}]})
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             print("istek:", self.path, flush=True)
+            requests.append(self.path)
             body = data if self.path.startswith("/dosya/") else release.encode()
             self.send_response(200)
             self.send_header("Content-Length", str(len(body)))
@@ -128,6 +130,20 @@ def close(name: str) -> None:
     wait_for(f"{name} kapandı", lambda: not running(name), 60)
 
 
+def check_old_stays(old: Path, new: Path, requests: list[str]) -> None:
+    """Sürümde kendi adındaki dosya olmayan eski program: hata vermez, indirmez, "güncel" der (G-1540'ın bilinen sonucu)."""
+    subprocess.Popen([str(old)], cwd=old.parent)
+    port = wait_for("eski program yeni sürümle de açılıyor", server_port, 240)
+    with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/guncelleme", timeout=30) as response:
+        answer = json.loads(response.read())
+    assert answer == {"durum": "guncel"}, answer
+    assert any(path.endswith("/releases/latest") for path in requests), requests  # gerçekten bu sürüme baktı
+    assert not any(path.startswith("/dosya/") for path in requests), requests
+    assert running("Adiutorius.exe") and old.is_file() and not new.exists()
+    close("Adiutorius.exe")
+    wait_for("eski programın sunucusu durdu", lambda: not server_port(), 60)
+
+
 def check(new: Path, marker: Path) -> None:
     processes = running("Velmast.exe")
     assert processes and all(Path(process.exe()) == new for process in processes), processes
@@ -160,11 +176,16 @@ def main() -> None:
     make_certificate(folder)
     subprocess.run(["certutil", "-addstore", "-f", "Root", str(folder / "sertifika.pem")], check=True)
     hosts = HOSTS.read_text(encoding="utf-8")
-    server = serve_release(folder)
+    requests: list[str] = []
+    server = serve_release(folder, requests)
     try:
         HOSTS.write_text(f"{hosts}\n127.0.0.1 {HOST}\n", encoding="utf-8")
-        print("Eski program açılıyor; gerisini kendisi yapmalı.", flush=True)
-        subprocess.Popen([str(old)], cwd=old.parent)
+        print("Eski program açılıyor; güncellenmemeli ama çalışmalı.", flush=True)
+        check_old_stays(old, new, requests)
+        print("Kullanıcı indirdiği Velmast.exe'yi açıyor; gerisini program yapmalı.", flush=True)
+        downloaded = folder / "Velmast.exe"
+        shutil.copy2(NEW_EXE, downloaded)
+        subprocess.Popen([str(downloaded)], cwd=folder)
         wait_for("Velmast kuruldu", new.is_file, 240)
         wait_for("Velmast'ın sunucusu çalışıyor", lambda: running("Velmast.exe") and not running("Adiutorius.exe")
                  and server_port(), 240)

@@ -1,12 +1,13 @@
 """Windows programı, kısayol, kurulum, veri ve yedek klasörü Velmast adını taşır (G-1335; önce Vela → Adiutorius, G-414).
 
-Geçiş: kurulu eski program güncellemeyi GitHub sürümünde kendi adındaki dosyada arar (`Adiutorius.exe`, `Vela.exe`).
-Sürüm bu yüzden aynı programı üç adla taşır. Eski konumdan açılan yeni program kendini `Programs\\Velmast\\Velmast.exe`'ye
-kurar, `Velmast` kısayolunu ekler, eskileri siler; veri klasörü `%LOCALAPPDATA%\\Adiutorius` (ya da `Vela`) → `Velmast`
+Geçiş: sürümler yalnız `Velmast.exe` taşır (G-1540). Eski adla kurulu program orada kendi adındaki dosyayı bulamaz ve
+güncellenmez; kullanıcı `Velmast.exe`'yi bir kez indirip açar. O da kendini `Programs\\Velmast\\Velmast.exe`'ye kurar,
+`Velmast` kısayolunu ekler, eskileri siler; veri klasörü `%LOCALAPPDATA%\\Adiutorius` (ya da `Vela`) → `Velmast`
 taşınır. Hiçbir aşamada kullanıcı verisi silinmez. Gerçek programla deneme: `.github/kontrol/ad_gecisi.py`.
 """
 
 import importlib.util
+import re
 import struct
 import sys
 from pathlib import Path
@@ -49,7 +50,8 @@ def test_installs_to_programs_velmast(tmp_path):
     assert target == tmp_path / "Programs" / "Velmast" / "Velmast.exe"
 
 
-def test_update_downloads_the_velmast_file_not_the_transition_copy():
+def test_update_downloads_the_velmast_file_not_an_old_named_copy():
+    """24–25.12 sürümleri aynı programı eski adlarla da taşır; onlar silinmedi."""
     release = {"tag_name": "v2", "published_at": "2026-12-12T10:00:00Z", "assets": [
         {"name": "Vela.exe", "browser_download_url": "https://x/Vela.exe", "size": 5},
         {"name": "Velmast.exe", "browser_download_url": "https://x/Velmast.exe", "size": 7}]}
@@ -57,16 +59,33 @@ def test_update_downloads_the_velmast_file_not_the_transition_copy():
     assert found == {"tag": "v2", "url": "https://x/Velmast.exe", "size": 7}
 
 
-def test_old_vela_exe_finds_the_transition_copy_in_the_release():
-    """Kurulu eski programlar sadece `Vela.exe`'yi tanır: sürüm iki dosyayı da yayımlamalı."""
+def test_release_carries_only_velmast_exe():
+    """G-1540: sürümde ve Artifacts'ta programın eski adlı kopyası yok."""
     workflow = WORKFLOW.read_text(encoding="utf-8")
     release = workflow.split("gh release create", 1)[1].split("\n      - ", 1)[0]
-    assert "dist\\Velmast.exe" in release and "dist\\Vela.exe" in release
-    assert "dist\\Adiutorius.exe" in release
-    assert "Copy-Item dist\\Velmast.exe dist\\Vela.exe" in workflow
-    assert "Copy-Item dist\\Velmast.exe dist\\Adiutorius.exe" in workflow
+    assert re.findall(r"dist\\(\S+)", release) == ["Velmast.exe", "BENIOKU.txt", "surum.json"]
+    assert not re.search(r"dist\\(Adiutorius|Vela)\.exe", workflow)
     assert "Velmast.exe -ArgumentList '--test'" in workflow
     assert "Programs\\Velmast\\Velmast.exe" in workflow
+
+
+def test_people_with_an_old_name_are_told_to_download_once():
+    """G-1541: eski adlı program artık kendiliğinden geçmez; metinler geçeceğini söylemesin, ne yapılacağını söylesin."""
+    release = WORKFLOW.read_text(encoding="utf-8").split("gh release create", 1)[1]
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    guide = (ROOT / "araclar" / "windows_benioku.txt").read_text(encoding="utf-8")
+    for text in (release, readme, guide):
+        assert "download Velmast.exe once" in " ".join(text.replace("`", "").split())
+    assert "Velmast.exe'yi bir kez indirip" in " ".join(guide.split())
+    assert "Adiutorius.exe" not in readme.split("## Installation", 1)[1]
+
+
+def test_real_windows_trial_offers_what_the_release_carries():
+    """G-1542: denemedeki sahte sürüm gerçek sürümle aynı dosyaları sunar; eski program yalnız onu görür."""
+    trial = (ROOT / ".github" / "kontrol" / "ad_gecisi.py").read_text(encoding="utf-8")
+    server = trial.split("def serve_release", 1)[1].split("\ndef ", 1)[0]
+    assert set(re.findall(r"\w+\.exe", server)) == {"Velmast.exe"}
+    assert "python .github/kontrol/ad_gecisi.py" in WORKFLOW.read_text(encoding="utf-8")
 
 
 def test_shortcut_is_velmast_and_old_vela_shortcut_is_removed():

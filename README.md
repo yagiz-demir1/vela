@@ -2,7 +2,7 @@
 
 ![Velmast logo](src/vela/web/static/logo.svg)
 
-Velmast was called Adiutorius until 24 December 2026, Vela until 12 December 2026 ("Vela" is a registered trademark for financial software in the US) and Strateji Laboratuvarı before that. An installed old program (Adiutorius.exe or Vela.exe) switches to Velmast.exe by itself; its data folder is moved (G-1335). The repository is still named `vela`; the old `strateji-lab` address is redirected by GitHub.
+Velmast was called Adiutorius until 24 December 2026, Vela until 12 December 2026 ("Vela" is a registered trademark for financial software in the US) and Strateji Laboratuvarı before that. A program still installed under an old name no longer updates by itself: close it, download `Velmast.exe` once and open it; it moves your records over (G-1540). The repository is still named `vela`; the old `strateji-lab` address is redirected by GitHub.
 
 ## What it is for
 
@@ -45,7 +45,7 @@ There is more: a screener (by formula or plain text), financials (ratios, quarte
 On Windows, once:
 
 1. **Find the latest version:** open the [latest release page](https://github.com/yagiz-demir1/vela/releases/latest). It always shows the newest version (every code change merged into the main branch publishes a new version automatically).
-2. **Download:** under **Assets** at the bottom of the page, click `Velmast.exe`. `Adiutorius.exe` and `Vela.exe` in the list are copies under the old names, kept so that old installations can switch over by themselves; for a new installation download `Velmast.exe`.
+2. **Download:** under **Assets** at the bottom of the page, click `Velmast.exe`.
 3. **Open:** double-click the file. You do not need to install Python or anything else. If Windows says "Windows protected your PC", choose **More info → Run anyway** (the program is not signed). To check that your download is the published file, run `Get-FileHash Velmast.exe` in PowerShell and compare the result with the SHA-256 on the release page.
 4. On first launch the program installs itself into `%LOCALAPPDATA%\Programs\Velmast` and adds a **Velmast** shortcut to the desktop and the Start menu. Open it with that shortcut from then on.
 
