@@ -1088,11 +1088,11 @@ async function loadRecords() {
     const tracked = new Set(trials.value.tracked ?? []);
     $('nd-denemeler').replaceChildren(
       element('p', 'soluk-not', 'Her sonuç kendi ailesinin deneme sayısına göre düzeltilir (taranan adaylar dahil). Aileye yeni deneme eklendikçe eski sonuçların eşiği de yükselir.'),
-      table(['#', 'Kaynak', 'Zincir', 'Not', 'Ailedeki deneme', 'Ayrım', 'Doğrulama olayı', 'Bulma p', 'Düzeltilmiş', 'Hüküm (bugün)', 'İleri test'], trials.value.rows.map((row) => [
+      table(['#', 'Kaynak', 'Zincir', 'Hüküm (bugün)', 'Not', 'Ailedeki deneme', 'Ayrım', 'Doğrulama olayı', 'Bulma p', 'Düzeltilmiş', 'İleri test'], trials.value.rows.map((row) => [
         String(row.id), t(row.source), row.cause && row.target ? `${labelOf(row.cause)} → ${labelOf(row.target)}` : '–',
+        badge(VERDICTS[row.verdict_now] ?? row.verdict_now, verdictKind(row.verdict_now)), // G-1534: zincirin yanında
         dataSpan(row.label ?? ''), Number(row.family).toLocaleString(locale()), periodText([row.split, null]).slice(0, -1),
         row.n_confirmation === null || row.n_confirmation === undefined ? '–' : String(row.n_confirmation), num(row.p_discovery), num(row.q_value),
-        badge(VERDICTS[row.verdict_now] ?? row.verdict_now, verdictKind(row.verdict_now)),
         forwardButton(row, tracked)])));
   } else {
     $('nd-denemeler').replaceChildren(element('p', 'soluk-not', trials.reason.message));

@@ -9,7 +9,8 @@ Okuyucu yoksa ya da endeks okunamazsa değerler boştur. Sembol ve zaman dilimi 
 
 Geleceğe bakmama: her mumda o mumdan önce bilinen endeks değeri kullanılır. Endeks hisseyle aynı saat diliminde işlem
 görüyorsa aynı günün kapanışı, başka bir piyasadaysa (ör. BIST hissesi ve S&P 500) bir önceki günün kapanışı (S&P aynı
-gün BIST kapandıktan sonra kapanır).
+gün BIST kapandıktan sonra kapanır). Haftalık ve aylık mumda da kural günle işler (G-1530): mumun son gününe kadar bilinen
+son günlük kapanış alınır; eskiden bir hafta (ay) öncesinin kapanışı yazıyordu.
 """
 
 from collections.abc import Callable, Iterator
@@ -21,7 +22,7 @@ import pandas as pd
 
 from vela.data.symbols import get_symbol
 from vela.indicators import coverage
-from vela.indicators.periods import INTRADAY
+from vela.indicators.periods import INTRADAY, PERIOD_RULES
 
 # Kod → (endeks sembolü, ekranda adı). 0: sembolün kendi piyasasının endeksi.
 INDEXES = {
@@ -105,9 +106,9 @@ def aligned_close(prices: pd.DataFrame, ticker: str, name: str, strict: bool = F
         return _empty(prices)
     strict = strict or getattr(loader, "strict", False)
     timeframe = prices.attrs.get("timeframe", "1d")
-    by_day = daily and timeframe in INTRADAY
+    by_day, period = daily and timeframe in INTRADAY, timeframe in PERIOD_RULES
     try:
-        bench = loader(ticker, "1d" if by_day else timeframe)
+        bench = loader(ticker, "1d" if by_day or period else timeframe)
     except Exception as exc:  # endeks indirilemedi: gösterge boş kalır, grafik bozulmaz
         if strict:
             raise ValueError(f"Endeks verisi okunamadı: {ticker}") from exc
@@ -121,10 +122,15 @@ def aligned_close(prices: pd.DataFrame, ticker: str, name: str, strict: bool = F
     fresh = getattr(loader, "fresh", False)
     if by_day:
         return on_days(prices, next_day(known), name)
-    if same_zone(prices.attrs.get("symbol"), ticker):
+    same_day = same_zone(prices.attrs.get("symbol"), ticker)
+    if period:
+        if fresh:
+            need_finished_period(prices, known, ticker, same_day)
+        return on_bars(prices, known if same_day else next_day(known), name)
+    if same_day:
         return on_bars(prices, known, name, last_day=ticker if fresh else None)
     if timeframe != "1d":
-        return on_bars(prices, known.shift(1).dropna(), name)  # başka piyasa: aynı dönemin kapanışı henüz bilinmiyor
+        return on_bars(prices, known.shift(1).dropna(), name)  # başka piyasa, gün içi: aynı mumun kapanışı henüz bilinmiyor
     if fresh:
         need_previous_day(prices, known, ticker)
     return on_bars(prices, next_day(known), name)
@@ -152,6 +158,17 @@ def need_previous_day(prices: pd.DataFrame, known: pd.Series, name: str) -> None
     wanted = bars[-1] - pd.offsets.BDay(1)
     if len(bars) > 1:
         wanted = min(wanted, bars[-2])
+    if known.empty or _naive(known.index)[-1] < wanted:
+        raise ValueError(f"{name} için {wanted:%d.%m.%Y} kapanışı henüz gelmedi.")
+
+
+def need_finished_period(prices: pd.DataFrame, known: pd.Series, name: str, same_day: bool) -> None:
+    """Takip kaydı, haftalık ve aylık mum (G-1530): son biten dönemin okunan son günü gelmiş olmalı, yoksa ValueError.
+    Mumların tarihi dönemin son takvim günüdür; içinde bulunulan dönemin (son mum) değeri bitmeden kullanılmaz."""
+    bars = bar_days(prices)
+    if len(bars) < 2:
+        return
+    wanted = pd.offsets.BDay().rollback(bars[-2]) if same_day else bars[-2] - pd.offsets.BDay(1)
     if known.empty or _naive(known.index)[-1] < wanted:
         raise ValueError(f"{name} için {wanted:%d.%m.%Y} kapanışı henüz gelmedi.")
 

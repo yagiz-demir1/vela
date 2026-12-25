@@ -30,7 +30,6 @@ from vela.engine.mixed_cash import earned, with_slots
 from vela.engine.orders import add_summaries
 from vela.engine.risk import halt_on_drawdown
 from vela.engine.portfolio import align_closes, cost_rates, equal_weight, run_portfolio
-from vela.data.history import DEFAULT_START_NOTE
 from vela.indicators.coverage import flat_notes, late_notes, roll_notes
 from vela.metrics import finite_or_none, hit_rate, trade_count
 from vela.metrics.trades import net_trade_returns, profit_factor
@@ -111,8 +110,16 @@ def sleeve_targets(sleeves: list[Sleeve]) -> tuple[list[dict], pd.DataFrame | No
     return targets, events
 
 
-def common_period(frames: dict[str, pd.DataFrame], sleeve_positions: list[dict], default_start: pd.Timestamp | None
-                  ) -> tuple[pd.DataFrame, list[str]]:
+def refusal(sentence: str, reasons: dict[str, str], keys: list[str]) -> HTTPException:
+    """G-1532: 400 cevabı; cümle ve `keys`teki ilk neden (başka farklı neden varsa sayısı); neden yoksa sadece cümle."""
+    found = list(dict.fromkeys(reasons[key] for key in keys if key in reasons))
+    if not found:
+        return HTTPException(400, f"{sentence}.")
+    return HTTPException(400, f"{sentence}: {found[0]}" + (f" (ve {len(found) - 1} hata daha)" if len(found) > 1 else ""))
+
+
+def common_period(frames: dict[str, pd.DataFrame], sleeve_positions: list[dict], default_start: pd.Timestamp | None,
+                  start_note: str | None = None) -> tuple[pd.DataFrame, list[str]]:
     """Ortak dönemin kapanışları (en geç başlayan kolun ilk gününden en erken biten kolun son gününe) ve notları."""
     closes, notes = align_closes(frames), []
     starts, ends = [], []
@@ -123,7 +130,7 @@ def common_period(frames: dict[str, pd.DataFrame], sleeve_positions: list[dict],
     start, end = max(starts), min(ends)
     if default_start is not None and start < default_start <= end:  # G-1162
         start = default_start
-        notes.append(DEFAULT_START_NOTE)
+        notes.append(start_note)
     closes = closes.loc[start:end]
     if len(closes) < 2:
         raise HTTPException(400, "Stratejilerin ortak dönemi yok: listelerin verileri aynı yıllarda değil.")
@@ -267,7 +274,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         for number, (sleeve, target) in enumerate(zip(body.sleeves, targets), start=1):
             own = {symbol: development[symbol] for symbol in target["symbols"] if symbol in development}
             if not own:
-                raise HTTPException(400, f"{number}. strateji ({sleeve.target}): geliştirme döneminde veri yok.")
+                raise refusal(f"{number}. strateji ({sleeve.target}): geliştirme döneminde veri yok", {**loaded.failed, **loaded.late}, target["symbols"])
             if warm:
                 sandbox.prewarm(len(body.sleeves) - number + 1)
             try:
@@ -313,14 +320,14 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                     locked.add(symbol)
                 positions[symbol] = series
             if not positions:
-                raise HTTPException(400, f"{number}. strateji ({sleeve.target}) hiçbir sembolde çalışmadı.")
+                raise refusal(f"{number}. strateji ({sleeve.target}) hiçbir sembolde çalışmadı", errors, [f"{number}. {s}" for s in target["symbols"]])
             sleeve_orders.append(orders)
             lagged, lag_notes = (positions, []) if by_orders else lag_for_execution(positions, body.assumptions)
             notes += [text for text in lag_notes if text not in notes]
             sleeve_positions.append(lagged)
 
         # 4) Ortak dönem; emirli kollar tek testteki gibi onun ilk gününden başlar: ilk alım o günün kapanışında.
-        closes, period_notes = common_period(measured_frames, sleeve_positions, loaded.start)
+        closes, period_notes = common_period(measured_frames, sleeve_positions, loaded.start, loaded.start_note)
         start, end = closes.index[0], closes.index[-1]
         notes[:0] = period_notes
         stepped = run_sleeve_orders(sleeve_orders, sleeve_positions, measured_frames, development, start, end, body)
