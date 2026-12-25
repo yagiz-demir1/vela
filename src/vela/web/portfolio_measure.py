@@ -17,10 +17,9 @@ from vela.data.symbols import earns_short_interest
 from vela.engine.layers import Leg
 from vela.engine.mixed_cash import MixedCash, earned
 from vela.engine.orders import Orders, add_summaries
-from vela.engine.portfolio import align_closes
 from vela.engine.sessions import spread_cash
 from vela.metrics import equity_metrics, finite_or_none, sortino
-from vela.research.evaluate import NO_INTEREST_NOTE, Member, evaluate_candidate
+from vela.research.evaluate import NO_INTEREST_NOTE, Member, evaluate_candidate, shared_closes
 from vela.research.layered import Account, LayeredBook
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_free_note, cost_note, effective_cost, half_day_steps,
                                   limited_positions, measure_currency, measure_per_unit, measured, portfolio_cost,
@@ -64,13 +63,14 @@ def portfolio_currencies(measured_frames: dict[str, pd.DataFrame], assumptions: 
 
 def portfolio_cash(measured_frames: dict[str, pd.DataFrame], assumptions: Assumptions,
                    read_daily: Callable[[str], pd.DataFrame], history: bool = True,
-                   starts: dict[str, pd.Timestamp] | None = None):
+                   starts: dict[str, pd.Timestamp] | None = None, shared: dict | None = None):
     """Portföyde boştaki nakdin getirisi ve Sharpe'ın ölçüleceği risksiz getiri: (cash_returns, risk_free, notlar).
 
     `cash="none"` ise ikisi de None. Seriler hizalanmış kapanışların (`align_closes`) tarihlerindedir.
     `history`: `cash_series`'teki gibi; kapalıyken (G-1031'den önceki adaylar) karışık listede de çoğunluğun faizi, o
     günkü hesap gibi. Para birimleri karışıksa seri yerine `MixedCash` döner (paylar `with_slots` ile verilir); risksiz
     getiri tek ölçüm parasında tek seridir. `starts`: sembollerin gerçek ilk günü (veriler döneme kesildiyse).
+    `shared` (G-1294): `evaluate_candidate`'e de verilen sözlük; hizalanmış kapanışlar ikisi arasında bir kez kurulur.
     """
     mixed = len({symbol_currency(symbol) for symbol in measured_frames}) > 1
     if assumptions.cash != "rate":
@@ -78,9 +78,9 @@ def portfolio_cash(measured_frames: dict[str, pd.DataFrame], assumptions: Assump
         return None, None, [MIXED_NOTE] if mixed and assumptions.currency == "local" else []
     if mixed and history:
         return _mixed_cash(measured_frames, assumptions, read_daily,
-                           starts or {symbol: frame.index[0] for symbol, frame in measured_frames.items()})
+                           starts or {symbol: frame.index[0] for symbol, frame in measured_frames.items()}, shared)
     notes: list[str] = []
-    aligned = align_closes(measured_frames).index
+    aligned = shared_closes(measured_frames, shared).index
     majority, currency, sample = portfolio_currencies(measured_frames, assumptions, first_listed=not history)
     cash_returns = risk_free = None
     try:
@@ -98,10 +98,10 @@ def portfolio_cash(measured_frames: dict[str, pd.DataFrame], assumptions: Assump
 
 
 def _mixed_cash(measured_frames: dict[str, pd.DataFrame], assumptions: Assumptions,
-                read_daily: Callable[[str], pd.DataFrame], starts: dict[str, pd.Timestamp]):
+                read_daily: Callable[[str], pd.DataFrame], starts: dict[str, pd.Timestamp], shared: dict | None = None):
     """Karışık para birimli portföyün nakdi (G-1400): her sembolün sütununda kendi parasının faizi, ölçüm parasında."""
     notes: list[str] = []
-    aligned = align_closes(measured_frames).index
+    aligned = shared_closes(measured_frames, shared).index
     groups: dict[str, list[str]] = {}
     for symbol in measured_frames:
         groups.setdefault(symbol_currency(symbol), []).append(symbol)
@@ -279,7 +279,8 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
     if assumptions.borrow_bps and legs is None:
         notes.append("Portföy özeti ödünç maliyetini içermez.")
 
-    cash_returns, risk_free, cash_notes = portfolio_cash(measured_frames, assumptions, read_daily)
+    shared: dict = {}  # G-1294: nakde bağlı olmayan hazırlık (hizalanmış fiyatlar, ağırlıklar …) bir kez yapılır
+    cash_returns, risk_free, cash_notes = portfolio_cash(measured_frames, assumptions, read_daily, shared=shared)
     notes += cash_notes
     if cash_returns is not None and legs is None:
         notes += short_interest_notes(portfolio_positions, assumptions)
@@ -287,7 +288,8 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
     futures = short_interest_symbols(measured_frames)
     result = evaluate_candidate(measured_frames, portfolio_positions, cost_bps, cash_returns=cash_returns,
                                 risk_free=risk_free, steps=steps, member=member, short_interest=futures,
-                                book=None if legs is None else LayeredBook(accounts, earned(cash_returns)), daily=daily)
+                                book=None if legs is None else LayeredBook(accounts, earned(cash_returns)), daily=daily,
+                                shared=shared)
     if orders is not None:
         result["orders"] = totals
     if legs is not None:
@@ -308,10 +310,11 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
                    "real": real_info})
     if compare_cash:
         other = assumptions.model_copy(update={"cash": "none" if assumptions.cash == "rate" else "rate"})
-        other_cash, other_risk_free, _ = portfolio_cash(measured_frames, other, read_daily)
+        other_cash, other_risk_free, _ = portfolio_cash(measured_frames, other, read_daily, shared=shared)
         alt = evaluate_candidate(measured_frames, portfolio_positions, cost_bps, cash_returns=other_cash,
                                  risk_free=other_risk_free, steps=steps, member=member, short_interest=futures,
-                                 daily=daily, skip=("details", "curves", "without_best"))  # G-1290: ALT_KEYS dışı okunmaz
+                                 daily=daily, skip=("details", "curves", "without_best"),  # G-1290: ALT_KEYS dışı okunmaz
+                                 shared=shared)
         for key in ("metrics", "benchmark"):
             alt[key]["real_total_return"] = real_return(alt[key].get("total_return"), inflation)
         result["alt"] = {"cash": other.cash, **{key: alt[key] for key in ALT_KEYS}}

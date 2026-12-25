@@ -239,6 +239,28 @@ def order_details(details: dict, closes: pd.DataFrame, daily: dict[str, pd.Serie
             "avg_hold_days": sum(row["days_held"] for row in symbols) / trades if trades else None}
 
 
+def _same_inputs(shared: dict | None, name: str, inputs: tuple) -> None:
+    """`shared` ilk kullanıldığı girdilere aittir (G-1294): başka nesnelerle kullanılırsa ValueError, çünkü içindeki
+    hazırlık o girdilerden kurulmuştur ve yanlış hazırlık sessizce kullanılmamalı."""
+    if shared is not None and any(old is not new for old, new in zip(shared.setdefault(name, inputs), inputs)):
+        raise ValueError(f"`shared` başka girdilerle kullanılamaz: içindeki hazırlık önceki ölçümün girdilerine ait ({name}).")
+
+
+def _once(shared: dict | None, name: str, compute: Callable):
+    """`compute()`; `shared` verilmişse sonuç orada saklanır ve yeniden istenince hesaplanmadan döner (G-1294)."""
+    if shared is None:
+        return compute()
+    if name not in shared:
+        shared[name] = compute()
+    return shared[name]
+
+
+def shared_closes(frames: dict[str, pd.DataFrame], shared: dict | None = None) -> pd.DataFrame:
+    """Hizalanmış kapanışlar (`align_closes`); `shared` verilmişse aynı adayın ölçümleri arasında bir kez kurulur."""
+    _same_inputs(shared, "frames", (frames,))
+    return _once(shared, "closes", lambda: align_closes({symbol: frames[symbol] for symbol in frames}))
+
+
 def _period_return(equity: pd.Series, dates: pd.DatetimeIndex) -> float:
     """Test penceresinin getirisi: pencereden önceki son değerden pencerenin son değerine."""
     index = equity.index
@@ -263,7 +285,7 @@ def evaluate_candidate(
     cash_returns: pd.Series | None = None, risk_free: pd.Series | None = None,
     steps: "dict[str, pd.DataFrame] | None" = None, member: Member | None = None,
     short_interest: Collection[str] = (), book: LayeredBook | None = None,
-    daily: dict[str, pd.Series] | None = None, skip: Collection[str] = ()
+    daily: dict[str, pd.Series] | None = None, skip: Collection[str] = (), shared: dict | None = None
 ) -> dict:
     """Adayın evrendeki sonucu (JSON'a hazır).
 
@@ -283,13 +305,18 @@ def evaluate_candidate(
     `layers` (katman raporu) eklenir. `positions` o zaman spot ve vadelilerin toplam hedefidir.
     `skip` (G-1290): çağıranın okumayacağı bölümler (`SKIPPABLE`'dan); hesaplanmaz ve sonuçta yer almaz. Öteki bölümler
     aynı kalır.
+    `shared` (G-1294): aynı aday birden çok kez ölçülürken (ör. iki nakit varsayımıyla) çağrılar arasında verilen
+    sözlük. Nakde bağlı olmayan hazırlık (hizalanmış fiyatlar, ağırlıklar, al-tut ağırlıkları, işlem sayısı ve
+    getirileri) ilk çağrıda oraya yazılır, sonrakiler yeniden hesaplamaz. `frames`, `positions`, `cost_bps`, `steps` ve
+    `member` her çağrıda aynı nesneler olmalıdır; değilse ValueError.
     """
     if unknown := sorted(set(skip) - set(SKIPPABLE)):
         raise ValueError(f"Atlanamayan bölüm: {', '.join(map(repr, unknown))} (atlanabilenler: {', '.join(SKIPPABLE)}).")
-    closes = align_closes({symbol: frames[symbol] for symbol in frames})
-    traded = closes if steps is None else align_closes(steps)
-    weights = portfolio_weights(members_only(traded, member, positions), positions)
-    held = equal_weight(members_only(closes, member))  # al-tut
+    closes = shared_closes(frames, shared)
+    _same_inputs(shared, "candidate", (positions, cost_bps, steps, member))
+    traded = closes if steps is None else _once(shared, "traded", lambda: align_closes(steps))
+    weights = _once(shared, "weights", lambda: portfolio_weights(members_only(traded, member, positions), positions))
+    held = _once(shared, "held", lambda: equal_weight(members_only(closes, member)))  # al-tut
 
     slots = equal_weight(members_only(traded, member, positions)) if isinstance(cash_returns, MixedCash) else None
     idle_cash = cash_returns if steps is None else spread_cash(cash_returns, traded.index)
@@ -311,12 +338,14 @@ def evaluate_candidate(
     benchmark = run_portfolio(closes, held, cost_bps=cost_bps, cash_returns=held_cash)
 
     metrics = {key: finite_or_none(value) for key, value in equity_metrics(strategy["equity"], cash_returns=sr_base).items()}
-    metrics["trades"] = int(sum(trade_count(series) for series in positions.values())) if book is None else book.trade_count()
+    metrics["trades"] = (_once(shared, "trades", lambda: int(sum(trade_count(series) for series in positions.values())))
+                         if book is None else book.trade_count())
     bench = {key: finite_or_none(value) for key, value in equity_metrics(benchmark["equity"], cash_returns=sr_base).items()}
     metrics["sortino"] = finite_or_none(sortino(strategy["equity"], sr_base))  # G-1420
     bench["sortino"] = finite_or_none(sortino(benchmark["equity"], sr_base))
-    metrics["profit_factor"] = profit_factor(net_trade_returns(traded, weights, cost_rates(cost_bps, traded)) if book is None
-                                             else book.trade_returns())
+    metrics["profit_factor"] = profit_factor(
+        _once(shared, "trade_returns", lambda: net_trade_returns(traded, weights, cost_rates(cost_bps, traded)))
+        if book is None else book.trade_returns())
 
     def stats_part() -> dict:
         excess = (strategy["returns"] - benchmark["returns"]).iloc[1:]
