@@ -34,6 +34,7 @@ button { width: 100%; padding: 11px; font: inherit; font-weight: 600; color: #0b
 input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .hata { padding: 10px 12px; color: #ffc9c4; background: #2a1514; border-radius: 6px; }
 .kod { font: 600 26px/1.2 ui-monospace, Consolas, monospace; letter-spacing: 3px; color: #fff; }
+.not { font-size: 13px; color: #a2a2a8; }
 .alt { margin-top: 18px; font-size: 14px; color: #a2a2a8; }
 a { color: #fff; }
 nav { display: flex; gap: 16px; margin-top: 28px; font-size: 13px; }
@@ -96,10 +97,14 @@ def login(t: Texts, error: str = "", email: str = "") -> str:
 <button>{t("Giriş yap")}</button></form><p class="alt">{t("Hesabın yok mu?")} <a href="{SIGN_UP}">{t("Üye ol")}</a></p>{_languages(t, LOGIN)}""")
 
 
-def sign_up(t: Texts, error: str = "", email: str = "") -> str:
+BIRTHDAY_NOTE = "Doğum tarihin üyelik kaydın için istenir; yalnız sen ve programı yöneten kişi görür."
+
+
+def sign_up(t: Texts, error: str = "", email: str = "", birthday: str = "") -> str:
     return _page(t, "Hesap aç", f"""{_error(t, error)}<form method="post" action="{SIGN_UP}">
 {_field(t, "E-posta", "eposta", "email", "username", email)}{_field(t, "Şifre", "sifre", "password", "new-password")}
 {_field(t, "Şifre (yeniden)", "sifre2", "password", "new-password")}
+{_field(t, "Doğum tarihi", "dogum", "date", "bday", birthday)}<p class="not">{t(BIRTHDAY_NOTE)}</p>
 <button>{t("Hesap aç")}</button></form><p class="alt">{t("Hesabın var mı?")} <a href="{LOGIN}">{t("Giriş yap")}</a></p>{_languages(t, SIGN_UP)}""")
 
 
