@@ -31,7 +31,7 @@ from vela.research.evaluate import SKIPPABLE, Member, evaluate_candidate, member
 from vela.results.db import log_screen_trials, screen_trials
 from vela.strategies.sandbox import check_code, run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
-from vela.ui.workshop import add_excursions, next_open_fill, trade_list
+from vela.ui.workshop import excursion_values, next_open_fill
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost,
                                   limited_positions, measure_currency, measured, portfolio_cost, short_interest_notes, symbol_notes,
                                   usd_window)
@@ -40,7 +40,7 @@ from vela.web.order_measure import (IN_CODE_AND_WINDOW, NO_ORDERS, OrderSteps, o
                                     used_orders)
 from vela.web.portfolio_measure import lag_for_execution, portfolio_cash, portfolio_currencies, short_interest_symbols
 from vela.web.real_returns import inflation_between, real_return
-from vela.web.trade_measures import paid_returns, trade_summary
+from vela.web.trade_measures import measure_summary, paid_returns, trade_summary
 from vela.web.universe import Universe, load_development, lookahead_found, member_notes, universe
 from vela.web.risk_settings import RiskSettings, risk_notes, risk_summary, sized_positions, stored_assumptions
 import vela.data.fundamentals_pit as fundamentals_pit
@@ -120,13 +120,16 @@ def _trade_measures(prices: pd.DataFrame, close: pd.Series, positions: pd.Series
                     stepped: OrderSteps | None) -> dict:
     """G-1460: sembolün işlem ölçüleri, tek testteki işlem listesiyle aynı kurallarla (`strategy_test_api`)."""
     execution = "close" if stepped is not None else options.get("execution", "close")
+    borrow_bps, next_open = options.get("borrow_bps", 0.0), execution == "next_open"
     if stepped is not None:
         filled, trades = stepped.measured["close"], stepped.trades(prices)
-    else:
-        filled = next_open_fill(options["open_prices"], close) if execution == "next_open" else close
-        trades = add_excursions(trade_list(prices, positions, execution), prices, positions, execution)
-    trades["net_getiri"] = paid_returns(filled, positions, cost_bps, options.get("borrow_bps", 0.0), execution == "next_open")
-    return {**trade_summary(trades), "hit_rate": finite_or_none(hit_rate(filled, positions))}
+        trades["net_getiri"] = paid_returns(filled, positions, cost_bps, borrow_bps, next_open)
+        summary = trade_summary(trades)
+    else:  # G-1299: satırda işlem tablosu gösterilmez; en kötü / en iyi nokta tablo kurmadan
+        filled = next_open_fill(options["open_prices"], close) if next_open else close
+        worst, best = excursion_values(prices, positions, execution)
+        summary = measure_summary(paid_returns(filled, positions, cost_bps, borrow_bps, next_open), worst, best)
+    return {**summary, "hit_rate": finite_or_none(hit_rate(filled, positions))}
 
 
 @dataclass

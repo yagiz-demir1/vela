@@ -23,6 +23,16 @@ def paid_returns(filled: pd.Series, positions: pd.Series, cost_bps: "float | pd.
 
 def trade_summary(trades: pd.DataFrame) -> dict[str, float | None]:
     """İşlem listesinden kâr faktörü ile en kötü ve en iyi noktanın işlem başına ortalaması (MAE / MFE); işlem yoksa None."""
-    return {"profit_factor": profit_factor(trades["net_getiri"]),
-            "avg_worst": float(trades["en_kotu"].mean()) if len(trades) else None,
-            "avg_best": float(trades["en_iyi"].mean()) if len(trades) else None}
+    return measure_summary(trades["net_getiri"], trades["en_kotu"], trades["en_iyi"])
+
+
+def measure_summary(net, worst, best) -> dict[str, float | None]:
+    """`trade_summary`'nin sayıları, işlem tablosu kurmadan (G-1299; toplu testte sembol başına): işlem başına net getiri
+    ile en kötü ve en iyi nokta ayrı ayrı verilir."""
+    if len(net) != len(worst):  # tablo yolunun kendisi: dolu tabloda pandas reddeder, boş tabloya boş ölçülü satır ekler
+        table = pd.DataFrame({"en_kotu": worst, "en_iyi": best})
+        table["net_getiri"] = net
+        net, worst, best = table["net_getiri"], table["en_kotu"], table["en_iyi"]
+    return {"profit_factor": profit_factor(net),
+            "avg_worst": float(pd.Series(worst).mean()) if len(worst) else None,
+            "avg_best": float(pd.Series(best).mean()) if len(best) else None}
