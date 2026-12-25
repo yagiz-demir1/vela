@@ -5,6 +5,7 @@ import json
 import re
 import time
 import tomllib
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -419,6 +420,45 @@ def test_scan_cannot_measure_returns_over_the_reserved_period(assistant):
     items = [item for group in presets.catalog() for item in group["items"]]
     long = [item["formula"] for item in items if tools.lookback(parse_formula(presets.render(item["id"], [spec["default"] for spec in item["params"]])).tree) > tools.SCAN_DAYS]
     assert items and long == []
+
+
+@pytest.mark.parametrize("condition", [
+    "shift(crosses_above(sma(close, 20), sma(close, 50)), 40) and close > shift(close, 40)",
+    "shift(sma(close, 20), 40) > shift(sma(close, 50), 40) and change(close, 40) > 0",
+    "bars_since(crosses_above(close, sma(close, 50))) > 40 and change(close, 40) > 0",
+    "40 < bars_since(close > sma(close, 50))",
+    "shift(crosses_above(close, sma(close, 50)), 10) and change(close, 10) > 0",
+    "close > 1.2 * value_when(close > sma(close, 50), close)",
+    "sum(crosses_above(close, sma(close, 50)), 60) > 0 and change(close, 60) > 0",
+    "highest(close > sma(close, 50), 60) > 0",
+    "change(sma(close, 20) - sma(close, 50), 40) > 0",
+    "shift(close, 40) > shift(close, 60) and close > shift(close, 40)",
+    "change(close, 60) > change(close, 40) and change(close, 40) > 0",
+])
+def test_scan_refuses_old_events(assistant, condition):
+    assert "describes today" in assistant.refused("scan", condition=condition, universe="DAX40")
+
+
+@pytest.mark.parametrize("condition", [
+    "rsi(close, 14) < 30 and close > sma(close, 200)", "bars_since(crosses_above(sma(close, 50), sma(close, 200))) <= 5",
+    "5 >= bars_since(close > sma(close, 50))", "change(close, 250) / shift(close, 250) > 0.2", "close >= highest(high, 252) * 0.95",
+    "sma(close, 50) > shift(sma(close, 50), 10)", "sma(rsi(close, 14), 30) > 50", "sum(crosses_above(close, sma(close, 50)), 5) > 0"])
+def test_scan_accepts_descriptions_of_today(condition):
+    tree = parse_formula(condition).tree
+    age, horizons = tools.event_age(tree), tools.price_horizons(tree)
+    assert age <= tools.RECENT and len(horizons) <= 1 and not (age > 1 and horizons)
+
+
+def test_every_ready_made_scan_still_runs():
+    for item in [item for group in presets.catalog() for item in group["items"]]:
+        assert tools._is_preset(parse_formula(presets.render(item["id"], [spec["default"] for spec in item["params"]])).tree)
+
+
+def test_year_missing_from_one_curve_is_empty():
+    def points(*pairs):
+        return [{"time": int(datetime(year, 6, 1, tzinfo=UTC).timestamp()), "value": value} for year, value in pairs]
+    rows = shape.yearly(points((2019, 1.0), (2020, 2.0), (2021, 3.0)), points((2019, 1.0), (2021, 1.5)))
+    assert rows == {"2019": [0.0, 0.0], "2020": [1.0, None], "2021": [0.5, 0.5]}
 
 
 # --- Favoriler, kayıtlı stratejiler, tarama ---

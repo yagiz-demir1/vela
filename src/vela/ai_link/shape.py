@@ -108,19 +108,19 @@ def _day(seconds: int) -> str:
     return datetime.fromtimestamp(seconds, UTC).date().isoformat()
 
 
-def yearly(equity: list[dict], benchmark: list[dict]) -> dict[str, list[float]]:
-    """Takvim yılı → [strateji, karşılaştırma] getirisi; eğri noktalarından."""
-    ends: dict[str, list[float]] = {}
+def yearly(equity: list[dict], benchmark: list[dict]) -> dict[str, list[float | None]]:
+    """Takvim yılı → [strateji, karşılaştırma] getirisi; eğri noktalarından. Eğrinin olmadığı yıl boştur."""
+    ends: dict[str, list[float | None]] = {}
     for column, points in enumerate((equity, benchmark)):
         for point in points:
             year = str(datetime.fromtimestamp(point["time"], UTC).year)
-            ends.setdefault(year, [0.0, 0.0])[column] = point["value"]
+            ends.setdefault(year, [None, None])[column] = point["value"]
     if not equity or not benchmark:
         return {}
     before, rows = [equity[0]["value"], benchmark[0]["value"]], {}
-    for year, last in ends.items():
-        rows[year] = [now / then - 1 if then > 0 else 0.0 for now, then in zip(last, before)]
-        before = last
+    for year, last in sorted(ends.items()):
+        rows[year] = [None if now is None else now / then - 1 if then > 0 else 0.0 for now, then in zip(last, before)]
+        before = [then if now is None else now for now, then in zip(last, before)]
     return rows
 
 
