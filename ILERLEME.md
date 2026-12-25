@@ -731,3 +731,4 @@ Sonuç örnekleri: "Öneri açıldı (#3)", "Testler geçmedi: veri dosyası bul
 - 2026-12-24 · G-1520 Vadeli seri uyarısı · Petrol, gaz, mısır ve buğday vadelisinde sözleşme geçişinin getiriyi yılda kaç puan saptırdığı test sonuçlarında ve grafikte yazıyor (gerçek fonla ölçüldü). Kalan: seri düzeltilmiyor, sadece uyarılıyor; soya listede yok.
 - 2026-12-24 · G-1315 Giriş sayfası İngilizce açılır · Tarayıcının diline bakılmaz; Türkçe ve Almanca sayfanın altından seçilir, seçim çerezde kalır.
 - 2026-12-25 · G-1315 Kapı, bağımsız incelemeden sonra · Kapı yalnız sade adresleri ve kutunun izinli cevap başlıklarını geçirir; ana dal alındı.
+- 2026-12-25 · G-1535 TCMB haber saati · Akış saat dilimi yazmıyor, kod da dilimsiz zamanı atıyordu (G-1244 biçimi tahmin etmişti). Artık Türkiye saati sayılır; 00:00:00 "saat girilmedi" demektir, aynı günün güncelleme saati kullanılır. Gerçek akışta 41 haberin 41'inin saati okundu.

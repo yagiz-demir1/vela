@@ -7520,3 +7520,11 @@ _18.12: "Haber arşivi" sekmesi olarak yapıldı; en yeni üstte olduğu ve "Sad
 - G-1452 `tests/test_orders_live.py`, `tests/tarayici/test_dil.py`: alarm girişte ve limit emri konurken seviyeleri, gün içinde çalışan emri kapanıştan sonra bir kez haber verir; metin İngilizce ve Almancada çevrilir.
 
 **Kapsam dışı:** Canlı (gün içi) uyarı, aracı kuruma emir, Risk penceresindeki emirleri stratejiyle kaydetmek.
+
+## [x] G-1535: TCMB haberlerinin yayın saati (G-1244'ün işe yaramayan parçası)
+
+**Hedef:** TCMB'nin iki akışındaki her haber gerçek yayın saatini (UTC) alır; kayıtlı boş ve 3 saat geç yazılmış satırlar kendiliğinden düzelir.
+
+**Bitme şartı (test):** `tests/test_eski_mum_faktor.py`: gerçek akışın biçimi (`11 Ara 2025 14:00:00`, dilimsiz) Türkiye saati sayılır; saati girilmemiş (`00:00:00`) haber gerçekte çıktığından erken bilinmez; başka kaynağın dilimsiz zamanı boş kalır.
+
+**Kapsam dışı:** Haber olay kaydının eski satırları.
