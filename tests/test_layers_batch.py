@@ -53,6 +53,11 @@ def single(client, code, symbol, **body):
     return answer.json()
 
 
+def close_to(value):
+    """Hesaplanamayan ölçü (None) iki yanda da None olmalı; pytest 9.2 `approx(None, rel=...)` kabul etmez."""
+    return None if value is None else pytest.approx(value, rel=1e-9)
+
+
 @pytest.mark.parametrize("code, assumptions", [
     (HEDGED, {"cash": "rate"}),
     (HEDGED, {"cash": "none", "execution": "next_open"}),
@@ -68,7 +73,7 @@ def test_every_symbol_gives_the_same_result_as_the_single_symbol_test(app, code,
     for row in data["rows"]:
         alone = single(client, code, row["symbol"], assumptions=assumptions)
         for key in MEASURES:
-            assert row[key] == pytest.approx(alone["metrics"][key], rel=1e-9), (row["symbol"], key)
+            assert row[key] == close_to(alone["metrics"][key]), (row["symbol"], key)
         for key in ("total_return", "sharpe"):
             assert row[f"bench_{key}"] == pytest.approx(alone["benchmark"][key], rel=1e-9), (row["symbol"], key)
         assert data["assumptions"] == alone["assumptions"]
@@ -82,7 +87,7 @@ def test_other_currency_and_market_rules_match_the_single_test_too(app):
     assert {row["symbol"] for row in data["rows"]} == {"GARAN.IS", "AKBNK.IS"}
     for row in data["rows"]:
         alone = single(client, FUTURES, row["symbol"], assumptions=options)["metrics"]
-        assert [row[key] for key in MEASURES] == pytest.approx([alone[key] for key in MEASURES], rel=1e-9)
+        assert [row[key] for key in MEASURES] == [close_to(alone[key]) for key in MEASURES]
 
 
 def test_spot_only_layer_equals_the_plain_strategy(app):
