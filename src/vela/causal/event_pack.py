@@ -63,7 +63,7 @@ import numpy as np
 import pandas as pd
 
 from vela.causal import events, headline_archive, headline_log, headlines, wiki_log
-from vela.data import pack
+from vela.data import pack, parquet_file
 from vela.data import panel as panel_mod
 from vela.data.atomic import atomic_write_text, atomic_write_with
 
@@ -268,7 +268,7 @@ def read(folder: str | os.PathLike) -> pd.DataFrame:
     path = folder / FILE
     if not path.is_file() or _sha(path) != entry.get("sha256"):
         raise headline_archive.Corrupt(f"{FILE}: özet tutmuyor ya da dosya yok")
-    return _typed(pd.read_parquet(path))
+    return _typed(parquet_file.read(path))
 
 
 def _wiki(folder: str | None) -> tuple[pd.DataFrame | None, dict]:

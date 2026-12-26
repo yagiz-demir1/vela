@@ -38,6 +38,7 @@ from pathlib import Path
 import pandas as pd
 
 from vela.causal import headline_log, headlines
+from vela.data import parquet_file
 from vela.data.atomic import atomic_write_text, atomic_write_with
 
 MANIFEST = "haber-olaylari-icerik.json"  # `-icerik.json` ile biter: `pack_sync.sync` kendiliğinden eşitler
@@ -114,7 +115,7 @@ def _write(path: Path, table: pd.DataFrame) -> None:
 
 
 def _read_file(path: Path) -> pd.DataFrame:
-    return _full(pd.read_parquet(path))
+    return _full(parquet_file.read(path))
 
 
 def add(folder: str | os.PathLike, rows: pd.DataFrame, *, now=None, complete: bool = False,

@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from vela.data import market_close
+from vela.data import market_close, parquet_file
 from vela.data.atomic import replace_patiently
 from vela.data.fx_close import ROUND_THE_CLOCK, is_rate
 from vela.data.loader import UNFINISHED, load_prices
@@ -95,7 +95,7 @@ def read_prices(symbol: str, start: str | None = None, end: str | None = None, t
     if not path.is_file():
         raise FileNotFoundError(f"Veri dosyası bulunamadı: {path}")
 
-    df = pd.read_parquet(path)
+    df = parquet_file.read(path)
     if timeframe == "1d" and UNFINISHED not in df.attrs and len(df):
         # G-1061 öncesi dosya: son gün, dosya yazılırken bitmemişse kapanışı gün içi fiyatıdır.
         written = datetime.fromtimestamp(path.stat().st_mtime, UTC)
