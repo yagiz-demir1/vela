@@ -55,7 +55,6 @@ IZINLI_YOLLAR = {
     "/api/karne": "ileri test karnesi: ekranı G-540'ta kalktı (Yağız: veriyi sakla), biriken kayıtlar bununla ölçülür",
     "/api/karne/zincirler": "ileri test karnesi (G-540)",
     "/api/forward": "ileri test günlüğünün özeti (G-540)",
-    "/api/world-events/effects": "Olaylar ekranı (G-1601) çağıracak; ekran gelince bu satır silinir",
     "/api/causal/events": "ilişki istatistiği; 25.12'deki çalışmada ele alınacak",
     "/api/causal/effect": "ilişki istatistiği; 25.12'deki çalışmada ele alınacak",
     "/api/causal/stock-view": "ilişki istatistiği; 25.12'deki çalışmada ele alınacak",
