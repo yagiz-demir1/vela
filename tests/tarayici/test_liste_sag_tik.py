@@ -89,6 +89,20 @@ def test_escape_closes_menu_and_box(app):
     assert app.problems == []
 
 
+def test_menu_keys_stay_in_the_menu_and_tab_closes_it(app):
+    own_list(app, ["AKBNK.IS"])
+    app.page.evaluate("() => { window.sizan = []; document.addEventListener('keydown', (e) => window.sizan.push(e.key)); }")
+    right_click(app, "AKBNK.IS")
+    app.page.keyboard.press("Delete")
+    app.page.keyboard.press("Escape")
+    assert app.page.evaluate("() => window.sizan") == []
+    right_click(app, "AKBNK.IS")
+    app.page.keyboard.press("Tab")
+    app.page.keyboard.press("Tab")
+    assert app.page.locator(MENU).count() == 0
+    assert app.problems == []
+
+
 def test_ready_lists_have_no_menu(app):
     app.open()
     app.page.locator(ROWS).first.click(button="right")

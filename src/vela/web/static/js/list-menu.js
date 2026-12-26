@@ -7,8 +7,9 @@ import { attachSuggestions } from './symbol-suggest.js';
 let menu = null;
 
 export function closeRowMenu() {
-  menu?.remove();
-  menu = null;
+  const open = menu;
+  menu = null; // kaldırırken çıkan "focusout" ikinci kez kaldırmasın
+  open?.remove();
 }
 
 function openMenu(x, y, actions) {
@@ -22,6 +23,17 @@ function openMenu(x, y, actions) {
     button.addEventListener('click', () => { closeRowMenu(); run(); });
     return button;
   }));
+  // Tuşlar menüde kalır: Esc ve Delete grafikteki çizime gitmez.
+  menu.addEventListener('keydown', (event) => {
+    event.stopPropagation();
+    if (event.key === 'Escape') { event.preventDefault(); closeRowMenu(); }
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const other = document.activeElement === menu.firstElementChild ? menu.lastElementChild : menu.firstElementChild;
+      other.focus();
+    }
+  });
+  menu.addEventListener('focusout', (event) => { if (menu && !menu.contains(event.relatedTarget)) closeRowMenu(); });
   document.body.append(menu);
   // Pencerenin dışına taşmaz.
   menu.style.left = `${Math.max(4, Math.min(x, window.innerWidth - menu.offsetWidth - 4))}px`;
@@ -51,6 +63,7 @@ function openAddBox(row, candidates, onPick) {
   row.before(item);
   const close = () => { if (item.isConnected) item.remove(); };
   attachSuggestions(input, list, candidates, (symbol) => { close(); onPick(symbol); });
+  input.addEventListener('input', () => item.scrollIntoView({ block: 'nearest' })); // alttaki satırda öneriler kesilmez
   // Ok tuşuyla seçilmemişse Enter ilk öneriyi ekler (seçiliyse attachSuggestions ekler).
   input.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') list.firstElementChild?.click();
@@ -80,15 +93,6 @@ export function setupRowMenu(container, { list, symbols, remove, addAbove, befor
     ]);
   });
   document.addEventListener('pointerdown', (event) => { if (!event.target.closest?.('.satir-menusu')) closeRowMenu(); });
-  window.addEventListener('keydown', (event) => {
-    if (!menu) return;
-    if (event.key === 'Escape') { event.preventDefault(); closeRowMenu(); }
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault();
-      const other = document.activeElement === menu.firstElementChild ? menu.lastElementChild : menu.firstElementChild;
-      other.focus();
-    }
-  });
   window.addEventListener('resize', closeRowMenu);
   window.addEventListener('blur', closeRowMenu);
   container.addEventListener('scroll', closeRowMenu);
