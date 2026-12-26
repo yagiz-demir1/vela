@@ -128,7 +128,7 @@ def test_factor_page_sits_right_of_the_scanner_in_scan_systems_and_left_the_stra
     assert ids.index("sayfa-faktor") == ids.index("sayfa-tarayici") + 1
     assert app.page.is_visible("#faktor") and not app.page.is_visible("#grafik")
     assert app.page.locator('[data-alt-sekme="faktor"]').count() == 0  # strateji panelinin Diğer menüsünde yok
-    app.page.click("#faktor-geri")
+    app.page.click("#sayfa-anasayfa")
     app._wait("() => document.body.dataset.sayfa === ''", None, 5_000, "Grafiğe dönülmedi")
     assert app.problems == []
 
@@ -150,7 +150,7 @@ def test_page_has_three_tabs_and_each_shows_only_its_own_controls(app):
         assert app.page.get_attribute(f'[data-faktor-sekme="{name}"]', "aria-pressed") == "true"
         assert all(app.page.is_visible(selector) for selector in visible), name
         assert all(app.page.is_hidden(selector) for selector in hidden), name
-    app.page.click("#faktor-geri")
+    app.page.click("#sayfa-anasayfa")
     app.open_market("faktor")
     assert app.page.get_attribute('[data-faktor-sekme="portfoy"]', "aria-pressed") == "true"  # açık sekme korunur
     assert app.problems == []

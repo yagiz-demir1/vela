@@ -16,7 +16,8 @@ Bu modül üç küçük dosyayı kayıt klasöründe (gizli deponun `kayit/haber
     yenilenmiş, aradaki başlıklar kaçmış olabilir (tarama aralığı o akışa yetmiyor). Ölçülen son okumaların en az
     yarısında (en az `OVERFLOW_READS` ölçüm) görülürse.
   Dosyadaki `drops`: kayıttan bilerek çıkarılan (`headline_log._reclassify`) ve henüz arşive işlenmemiş satır sayısı;
-  arşivin küçülme koruması (`headline_archive.Shrunk`) bu kadarına izin verir, arşiv yazılınca sıfırlanır.
+  arşivin küçülme koruması (`headline_archive.Shrunk`) bu kadarına izin verir, arşiv yazılınca sıfırlanır. `sent`
+  (G-1656): son yazılan içerik listesinin özeti ve kullanılan izin; o arşiv sürüme yüklenememişse izin geri gelir.
 - `haber-bosluklar.csv`: kaydın eksik olduğu dönemler (`note_gap`). İki tamamlanan tarama arası `GAP_HOURS`'u aşarsa
   satır eklenir. O dönemin başlıkları kayıtta eksiktir (akış listesinden düşenler geri gelmez): olay sayan
   istatistik bu günleri ayırmalı ya da işaretlemelidir. 15-18.12.2026 kesintisi (`KNOWN_GAPS`) dosyaya elle yazılır.
@@ -58,7 +59,8 @@ GAP_COLUMNS = ("start_utc", "end_utc", "kind", "note")
 KNOWN_GAPS = (("2026-12-15T23:01:32Z", "2026-12-18T12:23:51Z", "eksik",
                "Gemini harcama sınırı kesintisi: tarama başlık saklamadı; başlıkların yaklaşık %30'u sonradan yakalandı"),)
 RUN_COLUMNS = ("time", "status", "window_hours", "scanned", "new", "stored", "waiting", "added", "reclassified", "failed",
-               "error", "tier", "model_seconds")  # son ikisi G-814: isteklerin katmanı ve modelde geçen saniye
+               "error", "tier", "model_seconds",  # bu ikisi G-814: isteklerin katmanı ve modelde geçen saniye
+               "filtered", "unimportant")  # G-1655, G-1656: kaydedilmeyen başlık sayısı (ön filtre; model önemsiz dedi)
 
 
 def _stamp(moment) -> str:
@@ -142,7 +144,8 @@ def step(state: dict, feeds, report: dict[str, dict], now, previous: pd.Timestam
                 entry["over"] = (entry["over"] + ("1" if full and pd.Timestamp(oldest) > previous else "0"))[-HISTORY:]
         entry["status"] = _judge(entry, now, int(quiet_days))
         out[code] = entry
-    return {"time": _stamp(now), "drops": int(state.get("drops") or 0), "feeds": out}
+    return {"time": _stamp(now), "drops": int(state.get("drops") or 0),
+            **({"sent": state["sent"]} if state.get("sent") else {}), "feeds": out}
 
 
 def problems(state: dict) -> list[dict]:
@@ -202,14 +205,15 @@ def note_gap(folder: str | os.PathLike, previous: pd.Timestamp | None, now, *, w
 def log_run(folder: str | os.PathLike, summary: dict) -> None:
     """Tarama özetinden günlüğe bir satır. Durum: `hata` (tarama yarıda kaldı, dosyalar değişmedi), `bekliyor` (model
     kullanılamadı ya da batch gönderimi reddedildi; başlıklar sınıflanmadan saklandı, G-800, G-1050), `tamam`.
-    `error`: tarama, model, batch ya da arşiv hatası."""
+    `error`: tarama, model, batch, arşiv ya da ön filtre hatası."""
     path = Path(folder) / RUN_FILE
     try:
         rows = list(csv.DictReader(io.StringIO(path.read_text(encoding="utf-8"))))
     except OSError:
         rows = []
     refused = summary.get("model_error") or (summary.get("batch") or {}).get("error")
-    error = str(summary.get("error") or refused or summary.get("archive_error") or "")
+    error = str(summary.get("error") or refused or summary.get("archive_error")
+                or summary.get("filter_error") or "")
     failed = summary.get("failed")
     row = {column: summary.get(column, "") for column in RUN_COLUMNS}
     row.update(status="hata" if summary.get("error") else "bekliyor" if refused else "tamam",

@@ -79,7 +79,7 @@ def test_back_and_forward_open_and_close_pages(app):
     app.page.wait_for_selector("#tarayici", state="visible")
     assert app.page.get_attribute("#sayfa-tarayici", "aria-pressed") == "true"
 
-    app.page.click("#tarama-geri")  # sayfayı düğmeyle kapatmak da geçmişe yazılır
+    app.page.click("#sayfa-anasayfa")  # sayfayı düğmeyle kapatmak da geçmişe yazılır
     app.page.wait_for_selector("#tarayici", state="hidden")
     app.open_workshop("arastirma")
     app.page.wait_for_selector("#arastirma", state="visible")
@@ -119,7 +119,7 @@ def test_reload_keeps_the_open_page(app):
     assert app.page.get_attribute("#sayfa-gecmis", "aria-pressed") == "true"
     app.page.click("#sayfa-gecmis")  # G-853: aynı düğme grafiğe döndürmez
     assert app.page.is_visible("#gecmis")
-    app.page.click("#gecmis-geri")  # "← Grafik" döndürür; yenileyince grafik kalır
+    app.page.click("#sayfa-anasayfa")  # "Anasayfa" döndürür; yenileyince grafik kalır
     app.page.wait_for_selector("#gecmis", state="hidden")
     app.page.reload()
     app.wait_until_ready()

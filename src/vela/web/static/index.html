@@ -36,6 +36,7 @@
     <button type="button" id="gostergeler" class="dugme">ƒx Göstergeler</button>
     <div id="gosterge-menusu" class="menu"></div>
   </div>
+  <button type="button" id="sayfa-anasayfa" class="dugme" title="Grafik ekranına dön">Anasayfa</button>
   <button type="button" id="sayfa-piyasa-bakisi" class="dugme" aria-pressed="false" title="Piyasa bakışı: genel bakış (endeksler, döviz, emtia, faizler), ısı haritası, sektör gezgini ve veri sağlığı">Piyasa bakışı</button>
   <button type="button" id="sayfa-tarama-sistemleri" class="dugme" aria-pressed="false" title="Tarama sistemleri: tarayıcı ve faktör testleri">Tarama sistemleri</button>
   <button type="button" id="sayfa-atolye" class="dugme" aria-pressed="false" title="Strateji atölyesi: sonuç geçmişi, geriye dönük test, parametre arama, çapraz test, strateji karması, ilişki istatistiği">Strateji atölyesi</button>
@@ -495,10 +496,6 @@
 
 <section id="arastirma" class="arastirma" aria-label="Geriye dönük test" hidden>
   <div class="arastirma-ust">
-    <div class="arastirma-baslik-satiri">
-      <button type="button" id="arastirma-geri" class="dugme">← Grafik</button>
-      <span class="kucuk-baslik">Strateji fikri isteği</span>
-    </div>
     <div class="istek-satiri">
       <input id="arastirma-istegi" class="istek-alani" maxlength="2000" autocomplete="off" aria-label="Strateji fikri isteği"
              placeholder="ör. BIST30'da trendi takip eden, düşüşte nakde geçen stratejiler bul">
@@ -663,7 +660,6 @@
 <section id="parametre" class="arastirma" aria-label="Parametre arama" hidden>
   <div class="arastirma-ust">
     <div class="arastirma-baslik-satiri">
-      <button type="button" id="parametre-geri" class="dugme">← Grafik</button>
       <span class="kucuk-baslik">Parametre arama: stratejinin sayılarını aralıklarla dene</span>
     </div>
     <p class="soluk-not">Kayıtlı stratejini seç; her sayı için başlangıç, bitiş ve adım yaz. Bütün kombinasyonlar seçtiğin sembollerde, sadece geliştirme döneminde test edilir ve en iyiden kötüye sıralanır. Her kombinasyon bir deneme sayılır: çok kombinasyon denemek en iyisinin şansla iyi çıkma ihtimalini artırır (şans testi bunu hesaba katar). En iyisini raporda kaydedip çapraz testte ve finalde dene.</p>
@@ -714,7 +710,6 @@
 <section id="capraz" class="arastirma" aria-label="Çapraz test" hidden>
   <div class="arastirma-ust">
     <div class="arastirma-baslik-satiri">
-      <button type="button" id="capraz-geri" class="dugme">← Grafik</button>
       <span class="kucuk-baslik">Çapraz test: strateji başka sembollerde de çalışıyor mu?</span>
     </div>
     <p class="soluk-not">Bir sembolde iyi görünen strateji oraya şansla uymuş olabilir. Burada aynı kod seçtiğin listelerin her sembolünde ayrı ayrı test edilir ve al-tut'la karşılaştırılır. Sadece geliştirme dönemi kullanılır; final dönemi harcanmaz.</p>
@@ -755,7 +750,6 @@
 <section id="karma" class="arastirma" aria-label="Strateji karması" hidden>
   <div class="arastirma-ust">
     <div class="arastirma-baslik-satiri">
-      <button type="button" id="karma-geri" class="dugme">← Grafik</button>
       <span class="kucuk-baslik">Strateji karması</span>
     </div>
   </div>
@@ -793,7 +787,6 @@
 <section id="tarayici" class="arastirma" aria-label="Tarayıcı" hidden>
   <div class="arastirma-ust">
     <div class="arastirma-baslik-satiri">
-      <button type="button" id="tarama-geri" class="dugme">← Grafik</button>
       <span class="kucuk-baslik">Tarama koşulu</span>
     </div>
     <div class="istek-satiri">
@@ -861,7 +854,6 @@
 <section id="gecmis" class="arastirma" aria-label="Sonuç geçmişi" hidden>
   <div class="arastirma-ust">
     <div class="arastirma-baslik-satiri">
-      <button type="button" id="gecmis-geri" class="dugme">← Grafik</button>
       <span class="kucuk-baslik">Sonuç geçmişi</span>
       <span class="bosluk"></span>
       <button type="button" id="gecmis-karsilastir" class="dugme birincil" disabled>Karşılaştır</button>
@@ -896,7 +888,6 @@
 <section id="piyasa" class="arastirma" aria-label="Piyasa özeti" hidden>
   <div class="arastirma-ust">
     <div class="arastirma-baslik-satiri">
-      <button type="button" id="piyasa-geri" class="dugme">← Grafik</button>
       <span class="kucuk-baslik">Piyasa özeti</span>
       <span class="bosluk"></span>
       <button type="button" id="piyasa-yenile" class="dugme">Yenile</button>
@@ -911,7 +902,6 @@
 <section id="isi-haritasi" class="arastirma" aria-label="Isı haritası" hidden>
   <div class="arastirma-ust">
     <div class="arastirma-baslik-satiri">
-      <button type="button" id="isi-geri" class="dugme">← Grafik</button>
       <span class="kucuk-baslik">Isı haritası</span>
       <button type="button" id="isi-sektor-geri" class="dugme" hidden>← Bütün sektörler</button>
       <span id="isi-ozet" class="durum-satiri" role="status"></span>
@@ -938,7 +928,6 @@
 <section id="gezgin" class="arastirma" aria-label="Sektör gezgini" hidden>
   <div class="arastirma-ust">
     <div class="arastirma-baslik-satiri">
-      <button type="button" id="gezgin-geri" class="dugme">← Grafik</button>
       <span class="kucuk-baslik">Sektör gezgini</span>
       <span id="gezgin-ozet" class="durum-satiri" role="status"></span>
     </div>
@@ -973,7 +962,6 @@
 <section id="faktor" class="arastirma" aria-label="Faktör testleri" hidden>
   <div class="arastirma-ust">
     <div class="arastirma-baslik-satiri">
-      <button type="button" id="faktor-geri" class="dugme">← Grafik</button>
       <span class="kucuk-baslik">Faktör testleri</span>
       <div id="faktor-sekmeleri" class="sekme-seridi" role="group" aria-label="Faktör testleri">
         <button type="button" class="alt-sekme" data-faktor-sekme="bugun" aria-pressed="true">Bugünkü sıralama</button>
@@ -1071,7 +1059,6 @@
 <section id="veri-sagligi" class="arastirma" aria-label="Veri sağlığı" hidden>
   <div class="arastirma-ust">
     <div class="arastirma-baslik-satiri">
-      <button type="button" id="saglik-geri" class="dugme">← Grafik</button>
       <span class="kucuk-baslik">Veri sağlığı</span>
       <select id="saglik-liste" class="kucuk-kontrol" aria-label="Denetlenecek liste"></select>
       <label class="takvim-suzgec"><input type="checkbox" id="saglik-guncelle"> Önce güncelle</label>
@@ -1095,7 +1082,6 @@
 <section id="takvim" class="arastirma" aria-label="Ekonomik takvim" hidden>
   <div class="arastirma-ust">
     <div class="arastirma-baslik-satiri">
-      <button type="button" id="takvim-geri" class="dugme">← Grafik</button>
       <span class="kucuk-baslik">Ekonomik takvim</span>
       <span id="takvim-sayilar" class="soluk-not"></span>
       <span class="bosluk"></span>
@@ -1128,7 +1114,6 @@
 <section id="basliklar" class="arastirma" aria-label="Başlıklar" hidden>
   <div class="arastirma-ust">
     <div class="arastirma-baslik-satiri">
-      <button type="button" id="basliklar-geri" class="dugme">← Grafik</button>
       <span class="kucuk-baslik">Başlıklar</span>
       <span id="basliklar-sayilar" class="soluk-not"></span>
       <span class="bosluk"></span>
@@ -1155,7 +1140,6 @@
 <section id="haber-arsivi" class="arastirma" aria-label="Haber arşivi" hidden>
   <div class="arastirma-ust">
     <div class="arastirma-baslik-satiri">
-      <button type="button" id="haber-arsivi-geri" class="dugme">← Grafik</button>
       <span class="kucuk-baslik">Haber arşivi</span>
       <span id="haber-arsivi-sayilar" class="soluk-not"></span>
       <span class="bosluk"></span>
@@ -1172,7 +1156,7 @@
       <span class="bosluk"></span>
       <button type="button" id="haber-arsivi-guncelle" class="dugme yalniz-masaustu" title="Veri paketini şimdi eşitle (arşiv gizli depoda 4 saatte bir büyür; sadece değişen dosyalar iner)">Arşivi güncelle</button>
     </div>
-    <p class="soluk-not">Dünya ve Türkiye haber sitelerinden ve resmi kurumlardan toplanan başlıklar; her başlık bir kez sınıflanır (olay türü, bölge, önemli mi). En yeni üstte, her başlık kendi satırında; aynı olayın başlıkları şimdilik gruplanmaz ve satırın içi açılmaz. Başlığa tıklayınca kaynağı tarayıcıda açılır.</p>
+    <p class="soluk-not">Dünya ve Türkiye haber sitelerinden ve resmi kurumlardan toplanan başlıklar; her başlık bir kez sınıflanır (olay türü, bölge, önemli mi). 26.12.2026’dan beri önemsiz ve ilgisiz (spor, magazin vb.) başlıklar kaydedilmez. En yeni üstte, her başlık kendi satırında; aynı olayın başlıkları şimdilik gruplanmaz ve satırın içi açılmaz. Başlığa tıklayınca kaynağı tarayıcıda açılır.</p>
     <div id="haber-arsivi-saglik" class="uyari-kutusu arsiv-saglik" role="note" hidden>
       <span class="kucuk-baslik">Tarama sorunları</span>
       <div id="haber-arsivi-kaynak-sorunlari" hidden><span>Sorunlu kaynaklar</span></div>
@@ -1205,7 +1189,6 @@
 <section id="nedensellik" class="arastirma" aria-label="İlişki istatistiği" hidden>
   <div class="arastirma-ust">
     <div class="arastirma-baslik-satiri">
-      <button type="button" id="nd-geri" class="dugme">← Grafik</button>
       <span class="kucuk-baslik">İlişki istatistiği</span>
       <span id="nd-veri" class="soluk-not"></span>
       <span class="bosluk"></span>

@@ -768,7 +768,6 @@ export function setupResearchPage() {
       closeSettings();
     }
   });
-  $('arastirma-geri').addEventListener('click', () => showPage(null));
   setupReportKeys(fitChart);
   setupSavedList(openInWorkshop);
   setupSymbolPicker();

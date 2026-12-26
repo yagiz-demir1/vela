@@ -77,3 +77,27 @@ def test_wikipedia_heading_rule_matches_the_whole_heading_only(tmp_path):
         _rules(tmp_path, ("spor", "wiki", "sport*"))
     assert prefilter.heading("Sports") == "spor" and prefilter.heading("Sport") == "spor"  # depodaki kurallar
     assert prefilter.heading("Arts and culture") == "kultur" and prefilter.heading("Business and economy") == ""
+
+
+# ---------- G-1655 (26.12.2026): elenen başlık artık kaydedilmiyor; piyasa haberi olabilecek başlık korunur ----------
+
+
+def test_protected_phrase_sends_the_headline_to_the_model_whatever_rule_it_hits(tmp_path):
+    rules = _rules(tmp_path, ("hava", "baslik", "hava durumu"), ("spor", "adres", "spor"), ("hava", "koru", "hurmuz"),
+                   ("spor", "koru", "siber saldiri*"))
+    assert prefilter.category("İstanbul'da hava durumu", rules=rules) == "hava"
+    assert prefilter.category("Hürmüz Boğazı hava durumu nedeniyle kapandı", rules=rules) == ""
+    assert prefilter.category("Kulübe siber saldırıda veri çalındı", "https://x.example/spor/1", rules=rules) == ""
+    assert prefilter.category("Hürmüz kupası", "https://x.example/spor/2", rules=rules) == ""  # koruma konuya bağlı değil
+
+
+def test_repo_rules_protect_market_news_and_still_filter_plain_sport_and_weather():
+    for title, url in (("İran hava durumu nedeniyle Hürmüz Boğazı'nı gemi trafiğine kapattı", ""),
+                       ("Galatasaray'da Sportif A.Ş Bağımsız Yönetim Kurulu Üyesi istifa etti", "https://x.example/spor/1"),
+                       ("Saudi Arabia flight cancellations: airlines extend suspensions", "https://x.example/travel/1"),
+                       ("Unregulated gambling firms to be banned from sponsoring Premier League clubs", "")):
+        assert prefilter.category(title, url) == "", title
+    for title, url, topic in (("Galatasaray kupada son 16 turuna yükseldi", "https://x.example/spor/1", "spor"),
+                              ("Hava durumu: hissedilen sıcaklık düşüyor", "", "hava"),
+                              ("Queen shares new family portrait", "https://x.example/lifestyle/1", "yasam")):
+        assert prefilter.category(title, url) == topic, title

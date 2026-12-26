@@ -11,7 +11,7 @@ import { decimal, formatVolume, isMissing, isoDay, percent, tone, withPercent } 
 import { $, card, element, setBoxStatus } from './dom.js';
 import { fillScoreLists, setupScoreTab } from './factor-score.js';
 import { t } from './i18n.js';
-import { bindPageButton, showPage } from './pages.js';
+import { bindPageButton } from './pages.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { panelCurveChart } from './equity-chart.js';
 import { fitCurve } from './theme.js';
@@ -356,7 +356,6 @@ export function setupFactorTab({ getCost }) {
   });
   openTab(storedTab());
   setupScoreTab();
-  $('faktor-geri').addEventListener('click', () => showPage(null));
   $('faktor-guncel-et').addEventListener('click', runCurrent);
   state.getCost = getCost;
   $('faktor-oran').addEventListener('change', defaultDirection);

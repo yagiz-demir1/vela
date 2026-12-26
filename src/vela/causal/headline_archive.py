@@ -17,7 +17,8 @@ Kurallar:
 - `add` eski ay dosyaları yerelde olmasa da çalışır (GitHub makinesi sadece içerik listesini indirir): içerik özeti
   listedekiyle aynı olan ay atlanır. Değişen ayın dosyası yerelde yoksa o ay kayıttaki satırlardan yeniden kurulur.
 - `verify` her dosyanın bayt özetini listeyle karşılaştırır; `read` özeti tutmayan dosyayı okumaz (hata verir).
-- G-786: arşiv **bütün** başlıkları tutar (genel kayıt); `important` sütunu önemli kayıttakileri ayırır ("1" / "0").
+- G-786: arşiv genel kaydın bütün satırlarını tutar; `important` sütunu önemli kayıttakileri ayırır ("1" / "0").
+  G-1655, G-1656 (26.12.2026): gereksiz başlık artık genel kayda girmez; "0" satırlar çoğunlukla o tarihten eskidir.
   Bu sütundan önce yazılmış dosyaların bütün satırları önemlidir ("1" sayılır).
 - G-819 (önem kuralı): `orgs` sütunu satırın olayını kaç farklı kuruluşun yazdığını tutar (`headline_log.breadth`;
   olayı olmayan satırda "0"). Olay önemlidir ⇔ sayı ≥ `headline_log.IMPORTANT_ORGS`; sayı saklandığı için eşik
@@ -76,6 +77,12 @@ def _sha(path: Path) -> str:
     return digest.hexdigest()
 
 
+def manifest_sha(folder: str | os.PathLike) -> str:
+    """İçerik listesinin bayt özeti; liste yoksa boş (G-1656: yazılan liste sürüme yüklenmiş mi)."""
+    path = Path(folder) / MANIFEST
+    return _sha(path) if path.is_file() else ""
+
+
 def _content(table: pd.DataFrame) -> str:
     """Satır içeriğinin özeti (dosya baytlarından bağımsız)."""
     return hashlib.sha256(table.to_csv(index=False).encode("utf-8")).hexdigest()
@@ -111,7 +118,7 @@ def _read_file(path: Path) -> pd.DataFrame:
 
 
 def add(folder: str | os.PathLike, rows: pd.DataFrame, *, now=None, complete: bool = False,
-        status: dict | None = None, allow_shrink: int | None = None) -> list[str]:
+        status: dict | None = None, allow_shrink: int | None = None, traces: pd.DataFrame | None = None) -> list[str]:
     """Kayıt satırlarını arşive işler; yazılan dosyaların adlarını döner (içerik listesi dahil; değişiklik yoksa boş).
     Görülme zamanı okunamayan satır atlanır. `complete` (G-791): verilen satırlar o ayların **tamamıdır** (genel
     kayıttan); ay dosyası üstüne eklenmeden yeniden kurulur, böylece yeniden sınıflanan satır yeni etiketiyle yazılır
@@ -120,13 +127,14 @@ def add(folder: str | os.PathLike, rows: pd.DataFrame, *, now=None, complete: bo
     G-802: `status` (tarama durumu, `scan_health.status`) içerik listesinin `status` anahtarına yazılır; verilmezse
     listedeki korunur, değiştiyse ay dosyası değişmese de liste yeniden yazılır. `allow_shrink` verilirse bir ayın
     satır sayısı listedekinden en çok o kadar küçülebilir; fazlasında `Shrunk` (hiçbir dosya yazılmaz): sürümdeki
-    dosyanın geçmişi yoktur, kırpılmış bir kayıt dosyası arşivi sessizce küçültmesin."""
+    dosyanın geçmişi yoktur, kırpılmış bir kayıt dosyası arşivi sessizce küçültmesin. `traces` (G-1656): kaydedilmeyen
+    önemsiz başlıkların olay izleri; `orgs` sayısına katılır."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     manifest = read_manifest(folder)
     files = dict(manifest["files"])
     rows = _full(rows)
-    rows = rows.assign(**{BREADTH: headline_log.breadth(rows)})  # G-819: verilen satırların bütününde, aya bölmeden önce
+    rows = rows.assign(**{BREADTH: headline_log.breadth(rows, traces)})  # G-819: verilen satırların bütününde, aya bölmeden önce
     seen = pd.to_datetime(rows["seen_utc"], errors="coerce", utc=True)
     rows, months = rows[seen.notna().to_numpy()], seen[seen.notna()].dt.strftime("%Y-%m")
     changed = []

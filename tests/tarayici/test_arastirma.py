@@ -93,7 +93,7 @@ def test_open_in_workshop_puts_code_into_strategy_panel(app):
 
 def test_back_button_returns_to_chart(app):
     open_research(app)
-    app.page.click("#arastirma-geri")
+    app.page.click("#sayfa-anasayfa")
     assert app.page.is_visible("#grafik") and not app.page.is_visible("#arastirma")
     assert app.problems == []
 
