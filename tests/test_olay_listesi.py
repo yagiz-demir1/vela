@@ -15,7 +15,7 @@ from pathlib import Path
 LIST = Path(__file__).resolve().parents[1] / "src" / "vela" / "web" / "static" / "olaylar.json"
 LANGUAGES = {"tr", "en", "de"}
 STATUSES = {"ended", "ongoing", "lasting"}
-FIELDS = {"id", "kind", "country", "date", "start", "end", "days", "status", "title", "text", "until", "sources"}
+FIELDS = {"id", "kind", "country", "date", "known", "start", "end", "days", "status", "title", "text", "until", "sources"}
 
 # Kaynakta gün sayısı ya da başı ve sonu açıkça yazan olaylar: (olay günü, süre gün). Süre iki uç gün dahil sayılır.
 FROM_SOURCE = {
@@ -88,6 +88,15 @@ def test_only_an_elected_term_may_start_later_than_its_day():
             assert r["kind"] == "election", r["id"]
         if r.get("start", "") > content()["checked"]:
             assert r["status"] == "ongoing", r["id"]
+
+
+def test_known_moment_is_set_for_evening_results():
+    """`known`: sonucun en erken duyulduğu an (UTC). O günün kapanışından sonraysa piyasa etkisi ertesi gün başlar."""
+    for r in records():
+        if "known" in r:
+            assert re.fullmatch(re.escape(r["date"]) + r"T\d\d:\d\dZ", r["known"]), r["id"]
+        if r["kind"] == "election" and r["country"] in ("US", "GB"):  # sandıklar borsa kapandıktan sonra kapanır
+            assert r["known"][-6:] == ("23:00Z" if r["country"] == "US" else "21:00Z"), r["id"]
 
 
 def test_duration_is_the_one_in_the_source():
