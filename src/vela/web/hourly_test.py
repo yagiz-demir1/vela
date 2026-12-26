@@ -1,6 +1,6 @@
-"""Saatlik strateji testi, en küçük hâli (G-1472): kendi kodun, tek kripto çifti, sadece geliştirme dönemi.
+"""Saatlik strateji testi, en küçük hâli (G-1472; 2 ve 4 saat G-1771): kendi kodun, tek kripto çifti, sadece geliştirme dönemi.
 
-- Karar saatin kapanışında verilir, işlem sonraki saatin açılışında yapılır; her işlem maliyetini öder.
+- Karar mumun kapanışında verilir, işlem sonraki mumun açılışında yapılır; her işlem maliyetini öder.
 - Motor saatlik adımla çalışır; ölçüler (yıllık getiri, Sharpe, düşüş…) ve grafik gün sonu sermayesinden hesaplanır.
   Böylece günlük testle aynı ölçekte kalır: günde bir karar veren strateji iki testte aynı sonucu verir.
 - Gün UTC günüdür. İlk gün ölçünün başlangıcıdır (sermaye 1); ilk karar o günün son saatinde verilir, al-tut da öyle.
@@ -40,10 +40,10 @@ from vela.web.trade_measures import paid_returns, trade_summary
 if TYPE_CHECKING:
     from vela.web.strategy_test_api import StrategyTest
 
-EXECUTION = "sonraki saatin açılışı"
+EXECUTION = {"1h": "sonraki saatin açılışı", "2h": "sonraki mumun açılışı", "4h": "sonraki mumun açılışı"}
 TIMEOUT = 60.0  # yedi yıllık saatlik veri 64 bin mum: geleceğe bakma denetimi kodu onlarca kez çalıştırır
 HOURLY_NOTE = ("Saatlik test: karar saat kapanışında, işlem sonraki açılışta. Kâğıt işlem, alarm ve toplu test "
-               "günlük çalışır, bunu tekrarlamaz.")
+               "saatlik mumla çalışmaz.")
 
 
 def refuse_unsupported(body: StrategyTest) -> None:
@@ -134,7 +134,7 @@ def hourly_test(body: StrategyTest, *, read_or_download: Callable, read_daily: C
     from vela.web.strategy_test_api import sharpe_summary, single_deflated_sharpe
 
     refuse_unsupported(body)
-    table, warning = read_or_download(body.symbol, "1h")
+    table, warning = read_or_download(body.symbol, body.timeframe)
     hourly = clean_candles(table) if not table.empty else table
     if hourly.empty:
         raise HTTPException(502, f"{body.symbol} için veri yok.")
@@ -183,7 +183,7 @@ def hourly_test(body: StrategyTest, *, read_or_download: Callable, read_daily: C
 
     start, end = (day.date().isoformat() for day in (equity.index[0], equity.index[-1]))
     notes += log_screen_trials(results_db, [{
-        "ticker": body.symbol, "strategy": f"python:{result['name']}", "params": {**result["params"], "mum": "1h"},
+        "ticker": body.symbol, "strategy": f"python:{result['name']}", "params": {**result["params"], "mum": body.timeframe},
         "start": start, "end": end, "period": body.period, "source": "ekran"}])
     real, real_note = real_summary(equity, benchmark, symbol_currency(body.symbol))
     if real_note:
@@ -192,11 +192,11 @@ def hourly_test(body: StrategyTest, *, read_or_download: Callable, read_daily: C
     clean_metrics["real_total_return"] = real["total_return"] if real else None
     clean_benchmark = {key: finite_or_none(bench[key]) for key in ("total_return", "sharpe", "sortino", "max_drawdown")}
     clean_benchmark["real_total_return"] = real["benchmark_total_return"] if real else None
-    shown = {**assumptions.model_dump(), "execution_label": EXECUTION}
+    shown = {**assumptions.model_dump(), "execution_label": EXECUTION[body.timeframe]}
     lookahead = sorted({pd.Timestamp(day).date().isoformat() for day in result["lookahead"]})
     history_id = remember(
         results_db, kind="tek", strategy=result["name"], target=body.symbol, period=body.period, cost_bps=cost_bps,
-        assumptions={**shown, "timeframe": "1h", **({"final_boundary": boundary} if body.cutoff else {})}, params=result["params"],
+        assumptions={**shown, "timeframe": body.timeframe, **({"final_boundary": boundary} if body.cutoff else {})}, params=result["params"],
         metrics=clean_metrics, benchmark=clean_benchmark, start=start, end=end, code=body.code, equity=equity, risk_free=risk_free,
         detail={"curves": {"equity": weekly_points(equity), "benchmark_equity": weekly_points(benchmark)}, "lookahead": lookahead,
                 "without_best": without_best, "notes": notes, "benchmark_label": HOLD_LABEL})
@@ -205,7 +205,7 @@ def hourly_test(body: StrategyTest, *, read_or_download: Callable, read_daily: C
     held = held.groupby(held.index.normalize()).max().shift(-1, fill_value=0.0)
     return {
         "name": result["name"], "params": result["params"], "direction": result["direction"], "timing": result["timing"],
-        "timeframe": "1h", "warning": warning, "metrics": clean_metrics, "benchmark": clean_benchmark,
+        "timeframe": body.timeframe, "warning": warning, "metrics": clean_metrics, "benchmark": clean_benchmark,
         "benchmark_annual": {key: finite_or_none(bench[key]) for key in ("annual_return", "annual_volatility")},
         "without_best": without_best, "benchmark_label": HOLD_LABEL,
         "equity": series_to_points(equity), "benchmark_equity": series_to_points(benchmark),

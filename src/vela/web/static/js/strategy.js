@@ -17,6 +17,7 @@ import { setupStrategyCompare } from './strategy-compare.js';
 import { setupPortfolioTab } from './strategy-portfolio.js';
 import { setupFactorTab } from './strategy-factor.js';
 import { isMissing, percent, decimal, tone, isoDay } from './format.js';
+import { HOURLY_BARS, barLabel, barOf, editorCode, withBar } from './bar-line.js';
 import { strategyLabel } from './compare-table.js';
 import { $, element, card, statRow, confirmFirst, setBoxStatus, resultNote } from './dom.js';
 import { t, locale, languageChoice } from './i18n.js'; // G-160: grafik (tuval) seri adları sayfa çevirisine girmez
@@ -117,16 +118,31 @@ function saveCode(code) {
   }
 }
 
+function chooseBar(bar) {
+  $('strateji-mum').value = bar;
+  showTestSummary();
+}
+
 function setupEditor() {
   const editor = $('strateji-kodu');
   editor.value = loadCode();
-  editor.addEventListener('input', () => saveCode(editor.value));
+  chooseBar(barOf(editor.value) ?? '1d');
+  editor.addEventListener('input', (event) => {
+    // G-1774: kodda yazan mum seçilir. Kodu sayfa yazdıysa (Geçmiş, atölye) satırı olmayan kod günlüktür.
+    const bar = barOf(editor.value) ?? (event.isTrusted ? null : '1d');
+    if (bar) chooseBar(bar);
+    saveCode(editorCode());
+  });
+  $('strateji-mum').addEventListener('change', () => {
+    if (barOf(editor.value)) editor.value = withBar(editor.value, $('strateji-mum').value);
+    saveCode(editorCode());
+  });
   editor.addEventListener('keydown', (event) => {
     // Tab dört boşluk ekler (Python girintisi); Shift+Tab odaktan çıkar.
     if (event.key !== 'Tab' || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
     event.preventDefault();
     editor.setRangeText(INDENT, editor.selectionStart, editor.selectionEnd, 'end');
-    saveCode(editor.value);
+    saveCode(editorCode());
   });
 }
 
@@ -220,8 +236,9 @@ function showTestSummary() {
   const cost = $('strateji-maliyet').disabled ? 'piyasa maliyeti' : `${costBps()} bps`; // Varsayımlar: piyasaya göre
   const range = $('test-baslangic').value || $('test-bitis').value ? ' · tarih aralığı' : '';
   const boundary = $('test-siniri').value ? ' · final sınırı değişti' : '';
-  const hourly = $('strateji-mum').value === '1h' ? ' · saatlik' : ''; // G-1472
-  $('test-ayar-ozet').textContent = `${period}${hourly}${range}${boundary} · ${cost}${risk}`;
+  const bar = $('strateji-mum').value;
+  const barText = bar === '1d' ? '' : ` · ${barLabel(bar)}`; // G-1472
+  $('test-ayar-ozet').textContent = `${period}${barText}${range}${boundary} · ${cost}${risk}`;
 }
 
 // G-395: Test ayarları açılınca seçili sembolün varsayılan dönemleri tarih alanlarının altına yazılır.
@@ -292,7 +309,7 @@ function renderSummary(result, request) {
   const last = result.equity.at(-1)?.time;
   const range = first !== undefined ? ` ${day(first)} – ${day(last)}` : '';
   const header = `${result.name} · ${request.symbol} · ${PERIOD_NAMES[result.period]} dönemi${range} · ${result.cost_bps ?? request.cost_bps} bps · `
-    + `${assumptionsLabel({ ...result.assumptions, tax: result.after_costs?.settings })} · ${result.timeframe === '1h' ? 'saatlik' : 'günlük'}` // G-111: sonucun hangi varsayımla hesaplandığı
+    + `${assumptionsLabel({ ...result.assumptions, tax: result.after_costs?.settings })} · ${barLabel(result.timeframe)}` // G-111: sonucun hangi varsayımla hesaplandığı
     + (result.risk ? ` · ${riskLabel(result.risk.settings)}` : '');
   summary.append(element('div', 'baslik', header));
 
@@ -554,7 +571,7 @@ const REASON_COLUMN = ['Çıkış nedeni', (trade) => exitReason(trade) || '–'
 
 function renderTrades(result) {
   const table = $('islem-tablosu');
-  const base = result.timeframe === '1h' ? [...TRADE_COLUMNS.slice(0, -1), HOURS_COLUMN] : TRADE_COLUMNS;
+  const base = HOURLY_BARS.includes(result.timeframe) ? [...TRADE_COLUMNS.slice(0, -1), HOURS_COLUMN] : TRADE_COLUMNS;
   const columns = result.orders ? [...base, REASON_COLUMN] : base;
   const head = element('thead');
   const headRow = element('tr');
@@ -596,7 +613,7 @@ async function showToday(result, request) {
   }
   // bu arada başka test yapıldıysa ya da test zaten son güne kadar geldiyse (açık işlem listede) satır eklenmez
   if (panel.result !== result || (last !== undefined && new Date(last * 1000).toISOString().slice(0, 10) >= today.as_of)) return;
-  const base = result.timeframe === '1h' ? [...TRADE_COLUMNS.slice(0, -1), HOURS_COLUMN] : TRADE_COLUMNS;
+  const base = HOURLY_BARS.includes(result.timeframe) ? [...TRADE_COLUMNS.slice(0, -1), HOURS_COLUMN] : TRADE_COLUMNS;
   const columns = result.orders ? [...base, REASON_COLUMN] : base;
   const rows = today.trades.map((trade) => {
     const row = element('tr', 'bugun-satiri');
@@ -685,9 +702,9 @@ function costBps() {
 async function runTest() {
   const button = $('strateji-test-et');
   const request = {
-    code: $('strateji-kodu').value,
+    code: editorCode(),
     symbol: panel.getSymbol(),
-    timeframe: $('strateji-mum').value, // G-1472: saatlik sadece kriptoda
+    timeframe: $('strateji-mum').value, // G-1472, G-1771: saatlik sadece kriptoda
     period: $('strateji-donem').value,
     cost_bps: costBps(),
     assumptions: getAssumptions(),
@@ -764,7 +781,7 @@ async function saveCurrent() {
   const overwrite = button.dataset.onay === 'bekliyor';
   if (overwrite) confirmFirst(button);
   try {
-    const result = await saveStrategy($('strateji-kodu').value, overwrite);
+    const result = await saveStrategy(editorCode(), overwrite);
     setStatus(`Kaydedildi: ${result.name} (${result.file}.py)`, 'bilgi');
     if (!$('alt-kayitli').hidden) loadSaved();
   } catch (error) {
@@ -799,13 +816,14 @@ function writeCode(code, message) {
   if (!inserted || editor.value !== code) editor.value = code;
   editor.setSelectionRange(0, 0);
   editor.scrollTop = 0;
-  saveCode(code);
+  saveCode(editorCode());
   if (message) setStatus(message, 'bilgi');
 }
 
 async function openSaved(file) {
   try {
     const strategy = await fetchSavedStrategy(file);
+    chooseBar(barOf(strategy.code) ?? '1d'); // kayıtlı strateji ölçüldüğü mumda açılır
     writeCode(strategy.code, `Açıldı: ${strategy.name}`);
   } catch (error) {
     setStatus(error.message, 'hata');
@@ -911,12 +929,12 @@ export function setupStrategyPanel({ getSymbol, onOpenSymbol }) {
   setupRisk();
   setupMenus();
   showMeasureHints();
-  setupBatchTest({ getCode: () => $('strateji-kodu').value, getCost: costBps, onOpenSymbol });
+  setupBatchTest({ getCode: editorCode, getCost: costBps, onOpenSymbol });
   setupStrategyBuilder({ writeCode, runTest }); // G-129, G-200
   setupStrategyCompare({ // G-131 (toplu) ve 07.12 (seçili sembolde)
-    getCode: () => $('strateji-kodu').value, getCost: costBps, onOpenSymbol, getSymbol,
+    getCode: editorCode, getCost: costBps, onOpenSymbol, getSymbol,
     getPeriod: () => $('strateji-donem').value, showComparison,
   });
-  setupPortfolioTab({ getCode: () => $('strateji-kodu').value, getSymbol }); // 07.12; G-1430: atölye sayfası
+  setupPortfolioTab({ getCode: editorCode, getSymbol }); // 07.12; G-1430: atölye sayfası
   setupFactorTab({ getCost: costBps }); // G-390
 }

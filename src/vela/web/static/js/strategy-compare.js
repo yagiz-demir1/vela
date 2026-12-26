@@ -9,6 +9,7 @@ import {
   fetchSavedStrategies, fetchSavedStrategy, fetchStrategyTemplates, fetchRefusal, postStrategyBatch, postStrategyCompare,
 } from './api.js';
 import { decimal, isoDay, percent, tone } from './format.js';
+import { HOURLY_BARS, barsLabel } from './bar-line.js';
 import { $, card, element, setBoxStatus, resultNote } from './dom.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { getRisk, riskLabel } from './risk.js';
@@ -124,7 +125,7 @@ function renderMatrix(universe, results) {
   $('toplu-tablosu').hidden = true;
   const first = results[0];
   $('toplu-baslik').textContent = `Karşılaştırma · ${universe} · Geliştirme dönemi ${isoDay(first.start)} – ${isoDay(first.end)} · `
-    + `${compare.getCost()} bps · ${assumptionsLabel(first.assumptions)} · günlük`;
+    + `${compare.getCost()} bps · ${assumptionsLabel(first.assumptions)} · ${barsLabel(results.map((result) => result.timeframe))}`;
   $('toplu-ozet').replaceChildren(...results.map((result) => card(result.name,
     `${result.summary.beat}/${result.summary.tested} · ${percent(result.summary.portfolio.total_return, true)}`,
     tone(result.summary.portfolio.total_return))));
@@ -288,7 +289,7 @@ export function setupStrategyCompare({ getCode, getCost, onOpenSymbol, getSymbol
   Object.assign(compare, { getCode, getCost, onOpenSymbol, getSymbol, getPeriod, showComparison });
   $('toplu-karsilastir').addEventListener('click', () => openDialog('toplu'));
   $('strateji-karsilastir').addEventListener('click', () => {
-    if ($('strateji-mum').value === '1h') setSingleStatus('Karşılaştırma günlük mumla çalışır; Test ayarlarında mumu Günlük seç.', 'hata');
+    if (HOURLY_BARS.includes($('strateji-mum').value)) setSingleStatus('Karşılaştırma saatlik mumla çalışmaz; Test ayarlarında mumu Günlük ya da Haftalık seç.', 'hata');
     else openDialog('tek');
   });
   $('karsilastir-formu').addEventListener('submit', run);

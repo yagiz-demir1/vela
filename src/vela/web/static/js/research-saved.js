@@ -15,6 +15,7 @@ import {
 import { $, element, confirmFirst, messageRow } from './dom.js';
 import { locale } from './i18n.js';
 import { formatPrice, percent, tone, withPercent } from './format.js';
+import { barLabel } from './bar-line.js';
 import { openSavedInCrossTest } from './cross-test.js';
 import { keepPaperDetail, togglePaperDetail } from './paper-detail.js';
 
@@ -80,6 +81,11 @@ export async function loadSavedList() {
     row.dataset.kayit = item.file;
     const name = element('td', '', item.name);
     name.translate = false;
+    if (item.timeframe && item.timeframe !== '1d') { // G-1774: günlük değilse mumu
+      name.replaceChildren(element('span', '', item.name), ' ', element('span', 'soluk-not', barLabel(item.timeframe)));
+      name.translate = true;
+      name.firstChild.translate = false;
+    }
     const list = element('td', '', item.discovery_name ?? '–');
     list.translate = false;
     const actions = element('td', 'kayit-dugmeleri');

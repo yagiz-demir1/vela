@@ -5,10 +5,14 @@
 - Saatlik (yalnız kripto, yalnız geliştirme dönemi): karar mumun kapanışında, işlem sonraki mumun açılışında. Motor
   her mumun açılışında ve gün sonunda adım atar; ölçüler gün sonu (UTC) sermayesinden (G-1472 ile aynı kural).
 
+- Kayıtlı stratejinin mumu kodun başındaki yorum satırındadır (`# Mum: 1w`, G-1770): nerede çalışırsa çalışsın kendi
+  mumunu kullanır. İstekte mum seçildiyse seçim geçerlidir. Bölüm o mumu ölçemiyorsa reddeder, günlüğe dönmez.
+
 `weekly_runner` ve `hourly_runner` kodu çalıştıran işlevi sarar (`run_strategy_code_many` biçimi). Bu mumlarda ölçülemeyen
 şey sessizce yok sayılmaz, nedeniyle reddedilir.
 """
 
+import re
 from typing import Callable
 
 import numpy as np
@@ -30,11 +34,46 @@ HOURLY_NOTE = ("{name} mum: karar mumun kapanışında, işlem sonraki mumun aç
                "gün içindeki en derin düşüş görünmez.")
 
 
+TRACKING_NOTE = ("Haftalık mum: pozisyon haftanın son işlem gününün kapanışında değişir; tatille kısalan haftada bir sonraki işlem "
+                 "gününde.")
+HOURLY_REFUSED = ('Bu strateji {name} mumla çalışıyor; burada yalnız günlük ve haftalık mum var. Aynı mumla "Geriye dönük test"te '
+                  "ya da grafiğin altındaki testte dene.")
+_BAR_LINE = re.compile(r"# Mum: (1h|2h|4h|1d|1w)\s*")
+
+
+def bar_of(code: str) -> str | None:
+    """Kodun başındaki yorum satırlarında yazan mum (`# Mum: 1w`); yoksa None. Sayfada `js/bar-line.js` yazar."""
+    for line in code.splitlines():
+        if not line.startswith("#"):
+            return None
+        if match := _BAR_LINE.fullmatch(line):
+            return match[1]
+    return None
+
+
+def chosen(timeframe: str | None, code: str) -> str:
+    """Testin mumu: istekteki seçim, yoksa kodun kendi mumu, o da yoksa günlük."""
+    return timeframe or bar_of(code) or DAILY
+
+
+def daily_or_weekly(timeframe: str | None, code: str) -> str:
+    """`chosen`, saatlik mumu ölçemeyen bölümler için; saatlikse ValueError."""
+    bar = chosen(timeframe, code)
+    if bar in HOURLY:
+        raise ValueError(HOURLY_REFUSED.format(name=NAMES[bar]))
+    return bar
+
+
 def notes(timeframe: str | None) -> list[str]:
     """Raporun mum notu; günlükte yok."""
     if timeframe == WEEKLY:
         return [WEEKLY_NOTE]
     return [HOURLY_NOTE.format(name=NAMES[timeframe])] if timeframe in HOURLY else []
+
+
+def tracking_notes(code: str) -> list[str]:
+    """Kâğıt takibin mum notu; günlükte yok."""
+    return [TRACKING_NOTE] if bar_of(code) == WEEKLY else []
 
 
 def for_model(timeframe: str | None) -> list[str]:
@@ -49,15 +88,19 @@ def for_model(timeframe: str | None) -> list[str]:
     return lines
 
 
+def refusal(timing: str, layered: bool, ordered: bool) -> str | None:
+    """Günlük olmayan mumda ölçülemeyen stratejinin nedeni; ölçülebiliyorsa None."""
+    if timing != "kapanis":
+        return f'zaman="{timing}" yalnız günlük mumda kullanılabilir; kodda zaman=... kısmını sil.'
+    if layered:
+        return "Katmanlı strateji (spot, vadeli, opsiyon) yalnız günlük mumda ölçülür."
+    if ordered:
+        return "emir(...) yalnız günlük mumda ölçülür; günlük mum seç ya da çıkışı koşulla yaz."
+    return None
+
+
 def _refuse(result: dict) -> None:
-    reason = None
-    if result.get("timing", "kapanis") != "kapanis":
-        reason = f'zaman="{result["timing"]}" yalnız günlük mumda kullanılabilir; kodda zaman=... kısmını sil.'
-    elif result.get("legs"):
-        reason = "Katmanlı strateji (spot, vadeli, opsiyon) yalnız günlük mumda ölçülür."
-    elif result.get("orders"):
-        reason = "emir(...) yalnız günlük mumda ölçülür; günlük mum seç ya da çıkışı koşulla yaz."
-    if reason:
+    if reason := refusal(result.get("timing", "kapanis"), result.get("legs") is not None, result.get("orders") is not None):
         raise ValueError(reason)
 
 
@@ -72,14 +115,54 @@ def weekly_bars(prices: pd.DataFrame) -> pd.DataFrame:
     return bars
 
 
-def weekly_runner(run: Callable) -> Callable:
-    """Kodu haftalık mumlarda çalıştırır; pozisyonlar günlük mumlara yazılmış döner."""
-    def runner(code: str, frames: dict[str, pd.DataFrame]) -> dict:
-        result = run(code, {symbol: weekly_bars(frame) for symbol, frame in frames.items()})
+def _known_days(weeks: pd.DatetimeIndex, days: pd.DatetimeIndex) -> pd.DatetimeIndex:
+    """Haftanın bittiği verinin kendisinden ne zaman belli olur: tatille kısalan hafta ancak sonraki işlem gününde
+    (`weekly_bars` o hafta sondayken onu yarım sayar). Takip ve alarm kararı o gün görür, o güne yazar."""
+    usual = weeks.dayofweek.to_series().mode().iloc[-1]
+    later = days.searchsorted(weeks, side="right")
+    return pd.DatetimeIndex([days[after] if week.dayofweek < usual and after < len(days) else week
+                             for week, after in zip(weeks, later)])
+
+
+def on_days(values: pd.Series, days: pd.DatetimeIndex, live: bool = False) -> pd.Series:
+    """Haftalık kararı günlere yazar; sonraki karara kadar geçerlidir. `live`: `_known_days`."""
+    if live and len(values):
+        values = values.set_axis(_known_days(values.index, days))
+        values = values[~values.index.duplicated(keep="last")]
+    return values.reindex(days).ffill().fillna(0.0)
+
+
+def _renewed(fresh: pd.Series, days: pd.DatetimeIndex) -> pd.Series:
+    """Giriş koşulunun yenilendiği günler: yalnız haftanın karar günü."""
+    return fresh.reindex(days, fill_value=False)
+
+
+def weekly_runner(run: Callable, live: bool = False) -> Callable:
+    """Kodu haftalık mumlarda çalıştırır; pozisyonlar günlük mumlara yazılmış döner. `live`: takip kaydı."""
+    def runner(code: str, frames: dict[str, pd.DataFrame], **options) -> dict:
+        result = run(code, {symbol: weekly_bars(frame) for symbol, frame in frames.items()}, **options)
         _refuse(result)
-        positions = {symbol: held.reindex(frames[symbol].index).ffill().fillna(0.0)
-                     for symbol, held in result["positions"].items()}
-        return {**result, "positions": positions}
+        days = {symbol: frame.index for symbol, frame in frames.items()}
+        return {**result, "positions": {symbol: on_days(held, days[symbol], live) for symbol, held in result["positions"].items()},
+                "fresh": {symbol: _renewed(fresh, days[symbol]) for symbol, fresh in (result.get("fresh") or {}).items()}}
+    return runner
+
+
+def weekly_single(run: Callable, live: bool = False) -> Callable:
+    """`weekly_runner`, tek sembolün çalıştırıcısı için (`run_strategy_code` biçimi). `live`: alarm."""
+    def runner(code: str, prices: pd.DataFrame, **options) -> dict:
+        result = run(code, weekly_bars(prices), **options)
+        _refuse(result)
+        fresh = result.get("fresh")
+        return {**result, "positions": on_days(result["positions"], prices.index, live),
+                "fresh": None if fresh is None else _renewed(fresh, prices.index)}
+    return runner
+
+
+def tracking_runner(run: Callable) -> Callable:
+    """Takibin çalıştırıcısı: strateji kendi mumunda çalışır (`bar_of`)."""
+    def runner(code: str, frames: dict[str, pd.DataFrame]) -> dict:
+        return (weekly_runner(run, live=True) if daily_or_weekly(None, code) == WEEKLY else run)(code, frames)
     return runner
 
 

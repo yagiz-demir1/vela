@@ -11,6 +11,7 @@ import { bindPageButton, showPage } from './pages.js';
 import { getAssumptions } from './assumptions.js';
 import { getRisk } from './risk.js';
 import { VERDICTS } from './cross-verdicts.js';
+import { withBar } from './bar-line.js';
 import { originOf } from './history-lists.js';
 import { profitFactorText, worstBestText } from './trade-measures.js';
 import { sentFields, showSent } from './sent-test.js';
@@ -150,7 +151,7 @@ function candidateSource(candidate, session) {
     label: candidateLabel(candidate),
     origin: originOf({ kind: session.source === 'parametre' ? 'parametre' : 'atolye', id: `atolye-${candidate.id}`,
       session_id: session.id, candidate_id: candidate.id }), // G-1264: çapraz test hangi sonuçtan yapıldı
-    code: candidate.code,
+    code: withBar(candidate.code, session.timeframe),
     discovery: [...(session.universe ?? []), ...(session.former ?? [])], // G-1032: eski üyeler de görüldü
     discoveryName: session.universe_name,
   };
@@ -315,6 +316,9 @@ function notes() {
     const failed = Object.entries(data.errors ?? {});
     if (failed.length) items.push(`${list}: ${failed.length} sembol ölçülemedi (ör. ${failed[0][0]}: ${failed[0][1]})`);
     if (data.survivorship) items.push(`${list}: ${data.survivorship}`);
+  }
+  if (page.results.some((result) => result.data?.timeframe === '1w')) {
+    items.push('Haftalık mum: karar haftanın son işlem gününün kapanışında verilir; ölçüler günlük sermayeden.');
   }
   if (page.results.some((result) => result.data?.layers?.rows.some((row) => row.kind === 'opsiyon'))) {
     items.push('Opsiyon primleri tahmindir: ücretsiz geçmiş opsiyon fiyatı yok.');

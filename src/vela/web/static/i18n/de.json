@@ -4161,8 +4161,6 @@
     "saatlik": "stündlich",
     "Süre (saat)": "Dauer (Stunden)",
     "sonraki saatin açılışı": "Eröffnung der nächsten Stunde",
-    "Saatlik: karar saatin kapanışında, işlem sonraki saatin açılışında. Şimdilik sadece kripto çiftlerinde ve geliştirme döneminde.": "Stündlich: Entscheidung zum Schluss der Stunde, Handel zur Eröffnung der nächsten Stunde. Vorerst nur für Kryptopaare und im Entwicklungszeitraum.",
-    "Saatlik test: karar saat kapanışında, işlem sonraki açılışta. Kâğıt işlem, alarm ve toplu test günlük çalışır, bunu tekrarlamaz.": "Stundentest: Entscheidung zum Stundenschluss, Handel zur nächsten Eröffnung. Paper-Trading, Alarme, Sammeltest rechnen täglich.",
     "Saatlik testte saklanan (final) dönem kapalı; dönemi Geliştirme seç.": "Der zurückgehaltene (finale) Zeitraum ist im stündlichen Test gesperrt; wähle den Entwicklungszeitraum.",
     "Risk kuralları saatlik testte henüz yok; Risk penceresinden kapat.": "Risikoregeln gibt es im stündlichen Test noch nicht; schalte sie im Risiko-Fenster aus.",
     "Vergi ve fon gideri saatlik testte henüz yok; Varsayımlar penceresinden kapat.": "Steuer und Fondskosten gibt es im stündlichen Test noch nicht; schalte sie im Fenster Annahmen aus.",
@@ -4170,8 +4168,6 @@
     "Saatlik test çiftin kendi parasıyla (dolar) ölçülür; Varsayımlar'da para birimini \"yerel\" seç.": "Der stündliche Test rechnet in der eigenen Währung des Paares (Dollar); wähle in den Annahmen die Währung \"lokal\".",
     "Katman (spot, vadeli, opsiyon) döndüren strateji saatlik testte henüz ölçülemiyor.": "Eine Strategie mit Ebenen (Spot, Future, Option) kann im stündlichen Test noch nicht gemessen werden.",
     "emir(...) saatlik testte henüz yok; çıkışı koşulla yaz.": "emir(...) gibt es im stündlichen Test noch nicht; schreibe den Ausstieg als Bedingung.",
-    "Strateji testi günlük (1d) ya da kriptoda saatlik (1h) veride yapılır.": "Der Strategietest läuft mit Tagesdaten (1d) oder bei Krypto mit Stundendaten (1h).",
-    "Karşılaştırma günlük mumla çalışır; Test ayarlarında mumu Günlük seç.": "Der Vergleich nutzt Tageskerzen; wähle in den Testeinstellungen tägliche Kerzen.",
     "Saatlik test şimdilik sadece kripto çiftlerinde var: öteki piyasalarda 29.11.2024 öncesi saatlik veri yok. Bu sembolü günlük mumla test et.": "Den stündlichen Test gibt es vorerst nur für Kryptopaare: Für andere Märkte fehlen Stundendaten vor dem 29.11.2024. Teste dieses Symbol mit Tageskerzen.",
     "Bileşenler": "Zusammensetzung",
     "Endeksin bileşenleri": "Zusammensetzung des Index",
@@ -4330,10 +4326,6 @@
     "Mum formasyonları ve kırılımlar: 0'dan büyükse o mumda görülmüş demektir.": "Kerzenmuster und Ausbrüche: größer als 0 bedeutet, dass es auf dieser Kerze aufgetreten ist.",
     "Kendi göstergelerin (★) hep testin mumuyla hesaplanır.": "Deine eigenen Indikatoren (★) werden immer auf den Kerzen des Tests berechnet.",
     "Saatlik mum yalnız kriptoda var: önce kripto sembol seç.": "Stundenkerzen gibt es nur für Krypto: Wähle zuerst Krypto-Symbole.",
-    "Çapraz test günlük mumla çalışır.": "Der Kreuztest nutzt Tageskerzen.",
-    "Kaydedilen kod takipte ve çapraz testte günlük mumla çalışır; sonucu bu testten farklı çıkar.": "Nach dem Speichern läuft der Code in Verfolgung und Kreuztest auf Tageskerzen; die Ergebnisse weichen von diesem Test ab.",
-    "Parametre arama günlük mumla çalışır: önce Mum seçimini Günlük yap.": "Die Parametersuche nutzt Tageskerzen: Stelle die Kerzen zuerst auf Täglich.",
-    "Saatlik ve haftalık test sonucu başka teste gönderilemez: öteki testler günlük mumla çalışır.": "Ein stündliches oder wöchentliches Testergebnis kann nicht an einen anderen Test gesendet werden: Die anderen Tests nutzen Tageskerzen.",
     "Saatlik mumda test çiftin kendi parasıyla (dolar) ölçülür; Varsayımlar'da para birimini \"yerel\" seç.": "Der Stundentest wird in der Währung des Paares (Dollar) gemessen; wähle in den Annahmen die Währung \"lokal\".",
     "Saatlik mumda final dönemi kapalı.": "Für Stundenkerzen ist die finale Phase gesperrt.",
     "Haftalık mum: karar haftanın son işlem gününün kapanışında verilir; ölçüler günlük sermayeden.": "Wochenkerzen: Entschieden wird zum Schluss des letzten Handelstags der Woche; Kennzahlen aus dem täglichen Kapital.",
@@ -4344,7 +4336,20 @@
     "Parametre arama, çapraz test ve alarm bu kayıtları kullanır.": "Parametersuche, Kreuztest und Alarme nutzen diese Strategien.",
     "Bugün": "Heute",
     "Aynı kural son güne kadar çalıştırıldı; testin sonucuna katılmaz": "Dieselbe Regel bis zum letzten Tag ausgeführt; zählt nicht zum Testergebnis",
-    "Üstteki düğmeler katman açar: temettü ve bilanço işaretleri, dünya olayları, log ölçek.": "Die Schalter oben blenden Ebenen ein: Dividenden- und Bilanzmarken, Weltereignisse, log-Skala."
+    "Üstteki düğmeler katman açar: temettü ve bilanço işaretleri, dünya olayları, log ölçek.": "Die Schalter oben blenden Ebenen ein: Dividenden- und Bilanzmarken, Weltereignisse, log-Skala.",
+    "Saatlik: karar mumun kapanışında, işlem sonraki mumun açılışında; sadece kripto çiftlerinde ve geliştirme döneminde. Haftalık: karar haftanın son işlem gününün kapanışında.": "Stündlich: Entscheidung zum Kerzenschluss, Handel zur Eröffnung der nächsten Kerze; nur Kryptopaare und Entwicklungszeitraum. Wöchentlich: Entscheidung zum Schluss des letzten Handelstags der Woche.",
+    "2 saat (kripto)": "2 Stunden (Krypto)",
+    "4 saat (kripto)": "4 Stunden (Krypto)",
+    "2 saatlik": "2-stündlich",
+    "4 saatlik": "4-stündlich",
+    "haftalık": "wöchentlich",
+    "günlük ve haftalık": "täglich und wöchentlich",
+    "Karşılaştırma saatlik mumla çalışmaz; Test ayarlarında mumu Günlük ya da Haftalık seç.": "Der Vergleich läuft nicht mit Stundenkerzen; wähle in den Testeinstellungen tägliche oder wöchentliche Kerzen.",
+    "Çapraz test saatlik mumla çalışmaz.": "Der Kreuztest läuft nicht mit Stundenkerzen.",
+    "Saatlik strateji takibe, alarma ve çapraz teste alınamaz: orada yalnız günlük ve haftalık mum var.": "Eine Stundenstrategie kann nicht verfolgt, in Alarmen genutzt oder kreuzgetestet werden: Dort gibt es nur Tages- und Wochenkerzen.",
+    "Bu kod saatlik mumla çalışıyor: kripto sembol seç ya da Mum seçimini değiştir.": "Dieser Code läuft auf Stundenkerzen: Wähle Kryptosymbole oder ändere die Kerzengröße.",
+    "Saatlik test: karar saat kapanışında, işlem sonraki açılışta. Kâğıt işlem, alarm ve toplu test saatlik mumla çalışmaz.": "Stundentest: Entscheidung zum Stundenschluss, Handel zur nächsten Eröffnung. Paper-Trading, Alarme und Sammeltest laufen nicht mit Stundenkerzen.",
+    "Haftalık mum: pozisyon haftanın son işlem gününün kapanışında değişir; tatille kısalan haftada bir sonraki işlem gününde.": "Wochenkerzen: Die Position ändert sich zum Schluss des letzten Handelstags der Woche; in einer durch Feiertag verkürzten Woche am nächsten Handelstag."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -5280,6 +5285,9 @@
     "zaman=\"{}\" yalnız günlük mumda kullanılabilir; kodda zaman=... kısmını sil.": "zaman=\"{1}\" ist nur auf Tageskerzen nutzbar; entferne zaman=... aus dem Code.",
     "{} saatlik mumda kullanılamaz: günde bir değeri var ve günün ilk saatinde henüz bilinmiyor; test geleceğe bakardı.": "{1} ist auf Stundenkerzen nicht nutzbar: Es gibt einen Wert pro Tag, der in der ersten Stunde noch unbekannt ist; der Test sähe in die Zukunft.",
     "Saatlik mum yalnız kriptoda var ({} değil): öteki piyasalarda 29.11.2024 öncesi saatlik veri yok. Günlük ya da haftalık seç.": "Stundenkerzen gibt es nur für Krypto (nicht {1}): Für andere Märkte fehlen Stundendaten vor dem 29.11.2024. Wähle täglich oder wöchentlich.",
-    "açık · {}": "offen · {1}"
+    "açık · {}": "offen · {1}",
+    "Bu strateji {} saatlik mumla çalışıyor; burada yalnız günlük ve haftalık mum var. Aynı mumla \"Geriye dönük test\"te ya da grafiğin altındaki testte dene.": "Diese Strategie läuft auf {1}-Stunden-Kerzen; hier gibt es nur Tages- und Wochenkerzen. Teste sie mit denselben Kerzen im \"Backtest\" oder im Test unter dem Chart.",
+    "{}. strateji haftalık mumla çalıştı: karar haftanın son işlem gününün kapanışında verilir.": "Strategie {1} lief auf Wochenkerzen: Entschieden wird zum Schluss des letzten Handelstags der Woche.",
+    "Bilinmeyen mum: {}; seçenekler: {}.": "Unbekannte Kerzengröße: {1}; Optionen: {2}."
   }
 }
