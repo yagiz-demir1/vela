@@ -87,9 +87,40 @@ def test_position_today_of_a_search_candidate(assistant):
     assert "daily" in assistant.refused("position_today", id=f"atolye-{rows_of(weekly['candidates'])[0]['candidate_id']}")
 
 
+def test_position_today_of_every_setting_of_a_grid(assistant):
+    code = ALWAYS.replace("f.close > 0, f.close < 0", "f.close > p.n, f.close < p.n")
+    grid = finished(assistant, assistant.use("start_search", mode="grid", code=code, symbols=["^NDX"],
+                                             ranges={"n": {"start": 1, "stop": 1_000_001, "step": 500_000}}))
+    keys = {row["params"]["n"]: f"atolye-{row['candidate_id']}" for row in rows_of(grid["candidates"])}
+    assert assistant.use("position_today", id=keys[1])["open"] and not assistant.use("position_today", id=keys[1_000_001])["open"]
+    assert assistant.use("position_today", id=f"arama-{grid['session_id']}")["open"]
+
+
+def _changes_on_the_last_day(inside_before):
+    """`icerde`: son günde (2023-12-29) değişen koşul."""
+    return (f'    son = pd.Series(f.close.index >= pd.Timestamp("{LAST}"), f.close.index)\n    icerde = {"~son" if inside_before else "son"}\n')
+
+
+def test_layered_position_closed_on_the_last_day_is_not_open(assistant):
+    head = '@strateji(ad="Son gün", parametreler={"n": 5})\ndef k(f, g, p):\n' + _changes_on_the_last_day(True)
+    code = head + "    return [spot(1.0 * icerde), vadeli(-0.5 * icerde)]\n"
+    saved = assistant.use("run_test", code=code, symbols=["^NDX"])["history_id"]
+    assert assistant.use("position_today", id=str(saved))["open"] == []
+
+
+def test_signal_of_the_last_day_is_not_bought_yet_when_trading_at_the_next_open(assistant):
+    code = ('@strateji(ad="Son gün", parametreler={"n": 5})\ndef k(f, g, p):\n' + _changes_on_the_last_day(False)
+            + "    return icerde, ~icerde\n")
+    late = assistant.use("run_test", code=code, symbols=["^NDX"], assumptions={"execution": "next_open"})["history_id"]
+    answer = assistant.use("position_today", id=str(late))
+    assert answer["open"] == [{"side": "long", "entered": shape.NEXT_OPEN}] and answer["timing"] == shape.NEXT_OPEN_NOTE
+    same_day = assistant.use("run_test", code=code, symbols=["^NDX"], assumptions={"execution": "close"})["history_id"]
+    assert assistant.use("position_today", id=str(same_day))["open"] == [{"side": "long", "entered": LAST}]
+
+
 def test_position_today_refuses_unsaved_code_and_results_of_the_reserved_period(assistant):
     assert "Extra inputs" in assistant.refused("position_today", id="1", code=PLAIN)
-    assert "Unknown id" in assistant.refused("position_today", id="999")
+    assert "999" in assistant.refused("position_today", id="999")
     assert "Unknown id" in assistant.refused("position_today", id="yok")
     seen = assistant.client.post("/api/strategy/test", headers=OWN, json={"code": PLAIN, "symbol": "^NDX", "period": "final"}).json()
     assert assistant.refused("position_today", id=str(seen["history_id"])) == shape.HIDDEN

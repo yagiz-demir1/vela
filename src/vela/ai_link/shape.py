@@ -12,6 +12,8 @@ from vela.validation.holdout import holdout_start
 HIDDEN = ("This result saw the reserved final period. It is hidden from AI tools, because a strategy chosen with it could no "
           "longer be tested on unseen data. The user can see it in the app.")
 LONG_AGO = "more than 5 weeks ago"
+NEXT_OPEN = "not yet: enters at the next open"
+NEXT_OPEN_NOTE = "This test trades at the open after the signal: a position listed here may already have its exit signal for the next open."
 RECENT_DAYS = 36  # takvim günü: taramadaki 26 mumun karşılığı; daha eski giriş günü yazılmaz
 LAYERS = {"spot": "spot", "vadeli": "futures", "satım opsiyonu": "put option", "alım opsiyonu": "call option"}
 WEIGHT_KINDS = {"sabit": "fixed", "halka_acik": "from free-float market value", "resmi": "official", "fon": "from a fund that tracks the index",
@@ -273,13 +275,19 @@ def candidate(row: dict) -> dict:
     return _filled({**details, **summary, "session_id": row["session_id"], "code": row["code"]})
 
 
-def position(answer: dict) -> dict:
-    """Bugün açık olan: yön, katman ve yakınsa giriş günü. Getiri ve fiyat ayrılmış dönemin sonucudur, yazılmaz (G-1761)."""
+def position(answer: dict, next_open: bool) -> dict:
+    """Bugün açık olan: yön, katman ve yakınsa giriş günü. Getiri ve fiyat ayrılmış dönemin sonucudur, yazılmaz (G-1761).
+    `next_open`: işlem ertesi açılışta; son günün giriş sinyali henüz alınmamıştır."""
     today = datetime.fromisoformat(answer["as_of"])
-    return {"as_of": answer["as_of"], "open": [_filled({
+
+    def entered(day: str) -> str:
+        if next_open and day == answer["as_of"]:
+            return NEXT_OPEN
+        return day if (today - datetime.fromisoformat(day)).days <= RECENT_DAYS else LONG_AGO
+
+    return _filled({"as_of": answer["as_of"], "timing": NEXT_OPEN_NOTE if next_open else None}) | {"open": [_filled({
         "side": {"uzun": "long", "kisa": "short"}[trade["yon"]], "layer": LAYERS.get(trade.get("katman")),
-        "entered": day if (today - datetime.fromisoformat(day := trade["giris_tarihi"])).days <= RECENT_DAYS else LONG_AGO,
-    }) for trade in answer["trades"]]}
+        "entered": entered(trade["giris_tarihi"])}) for trade in answer["trades"]]}
 
 
 def world_event(event: dict, markets: list[dict], missing: list[str], before: str) -> dict:

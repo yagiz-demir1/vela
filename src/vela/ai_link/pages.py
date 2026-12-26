@@ -60,29 +60,35 @@ class ConditionArgs(Args, RulesRequest):
 
 
 async def _saved_test(context: Context, key: str) -> dict:
-    """Kaydın aynı ayarlarla yeniden sorulacak hâli: `strategy` ve `/api/strategy/today` isteği."""
+    """Kaydın aynı ayarlarla yeniden sorulacak hâli: `strategy` ve `/api/strategy/today` isteği. Parametre aramasında (`arama-3`)
+    en iyi ayar, `atolye-7` ile her ayar sorulabilir."""
     kind, _, number = key.rpartition("-")
-    if kind not in ("", "atolye") or not (number.isascii() and number.isdigit()):
+    if kind not in ("", "atolye", "arama") or not (number.isascii() and number.isdigit()):
         raise ToolError("Unknown id. Use the id of a single test or search candidate from list_results.")
-    row = next((row for row in await context.api.get("/api/history") if row["id"] == (key if kind else int(number))), None)
-    if row is None:
-        raise ToolError("Unknown id. Use an id from list_results.")
-    if shape.saw_final(row):
-        raise ToolError(shape.HIDDEN)
-    stored = row["assumptions"] or {}
-    if stored.get("timeframe") not in (None, "1d"):
-        raise ToolError("Only for daily tests: weekly and hourly candles have no position of today.")
+    if kind == "arama":
+        best = next((row for row in await context.api.get("/api/history", kind="parametre") if shape.record_key(row) == key), None)
+        if best is None:
+            raise ToolError("Unknown id. Use an id from list_results.")
+        number = best["candidate_id"]
     if kind:
         candidate = await context.api.get(f"/api/research/candidates/{number}")
         session = (await context.api.get(f"/api/research/{candidate['session_id']}"))["session"]
-        symbols, code, start = session["universe"], candidate["code"], session["start_date"]
+        name, symbols, code, params, start = candidate["name"], session["universe"], candidate["code"], {}, session["start_date"]
+        stored, cost_bps = {**(session["assumptions"] or {}), "timeframe": session.get("timeframe")}, session["cost_bps"]
+        if not candidate["result"]:
+            raise ToolError("This candidate has no result.")
     else:
         record = await context.api.get(f"/api/history/{number}")
-        symbols, code, start = [row["target"]] if row["kind"] == "tek" else [], record["code_used"], row["start"]
+        if shape.saw_final(record):
+            raise ToolError(shape.HIDDEN)
+        name, code, params, start = (record[field] for field in ("strategy", "code_used", "params", "start"))
+        symbols, stored, cost_bps = [record["target"]] if record["kind"] == "tek" else [], record["assumptions"] or {}, record["cost_bps"]
+    if stored.get("timeframe") not in (None, "1d"):
+        raise ToolError("Only for daily tests: weekly and hourly candles have no position of today.")
     if len(symbols) != 1 or not code:
         raise ToolError("Only for a test on one symbol.")
-    return {"strategy": row["strategy"], "request": {
-        "code": code, "timeframe": "1d", "symbol": symbols[0], "params": row["params"], "cost_bps": row["cost_bps"], "start": start,
+    return {"strategy": name, "request": {
+        "code": code, "timeframe": "1d", "symbol": symbols[0], "params": params, "cost_bps": cost_bps, "start": start,
         "assumptions": {name: value for name, value in stored.items() if name in Assumptions.model_fields},
         "risk": {name: value for name, value in (stored.get("risk") or {}).items() if name in RiskSettings.model_fields}}}
 
@@ -90,7 +96,7 @@ async def _saved_test(context: Context, key: str) -> dict:
 async def position_today(context: Context, args: PositionArgs) -> dict:
     saved = await _saved_test(context, args.id)
     answer = await context.api.post("/api/strategy/today", saved["request"])
-    return {"strategy": saved["strategy"], "symbol": saved["request"]["symbol"], **shape.position(answer),
+    return {"strategy": saved["strategy"], "symbol": saved["request"]["symbol"], **shape.position(answer, saved["request"]["assumptions"].get("execution") == "next_open"),
             "note": "Not a trial and not a result: do not judge or choose a strategy by it. Entry price and return are in the app."}
 
 
