@@ -1701,7 +1701,7 @@ ul.aciklama li { margin-bottom: 3px; }
 }
 :is(.dugme:not([id^="sayfa-"]), .dugme-grubu button, .arac, .simge-dugme):not(:disabled):hover { background-size: 100% 100% !important; }
 /* Zaten dolu (ana ve seçili) düğmede çizgi rengi görünmez: dolgu yazı renginden hafif bir ton olur. */
-/* Seçili düğme "Test et" gibi dolu (Yağız 26.12). `:is` en ağır seçicinin ağırlığını verir: üzerine gelme kuralları ezemez. */
+/* Seçili düğme "Test et" gibi dolu. `:is` en ağır seçicinin ağırlığını verir: üzerine gelme kuralları ezemez. */
 :is(.dugme-grubu button[aria-pressed="true"], .arac.secili, .arac[aria-pressed="true"], .dugme.acik,
   .grafik-ayarlari .ga-satir .dugme[aria-pressed="true"]) { color: var(--vurgu-yazi); background: var(--vurgu); border-color: var(--vurgu); }
 :is(.dugme.birincil, .dugme[aria-pressed="true"], .dugme.acik, .dugme-grubu button[aria-pressed="true"], .arac.secili,

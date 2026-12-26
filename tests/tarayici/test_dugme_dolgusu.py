@@ -1,4 +1,4 @@
-"""G-1715 (Yağız 26.12): düğmenin içi, üzerine gelince menü çizgisi gibi ortadan iki yana renkle dolar; imleç gidince
+"""G-1715: düğmenin içi, üzerine gelince menü çizgisi gibi ortadan iki yana renkle dolar; imleç gidince
 ortaya kapanır. Üst menüdeki sayfa düğmelerinde çizgi zaten var, onlar dolmaz."""
 
 import pytest
