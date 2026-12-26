@@ -442,10 +442,9 @@ function setupTabs() {
     renderTabs();
     if (tab === 'finansallar') loadSymbolTab();
   };
-  const grafik = $('sekme-grafik');
-  const finansallar = $('sekme-finansallar');
-  if (grafik) grafik.onclick = (event) => handle(event, 'grafik');
-  if (finansallar) finansallar.onclick = (event) => handle(event, 'finansallar');
+  $('sekme-grafik').onclick = (event) => handle(event, 'grafik');
+  $('sekme-finansallar').onclick = (event) => handle(event, 'finansallar');
+  $('sayfa-anasayfa').onclick = (e) => { showPage(null); if (state.tab !== 'grafik') handle(e, 'grafik'); }; // G-1650
 }
 
 // --- Başlangıç ----------------------------------------------------------------

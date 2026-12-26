@@ -443,7 +443,6 @@ export function setupParamSearchPage({ getEditorCode }) {
   });
   $('parametre-adim-oner').addEventListener('click', suggestSteps);
   $('parametre-hepsi').addEventListener('click', () => { page.allRows = true; render(); });
-  $('parametre-geri').addEventListener('click', () => showPage(null));
   $('parametre-strateji').addEventListener('change', () => { syncSent(); chooseStrategy(); });
   $('parametre-baslat').addEventListener('click', start);
   $('parametre-durdur').addEventListener('click', () => {

@@ -340,7 +340,7 @@ def test_search_goes_on_across_pages_and_reload_with_an_indicator(app):
     app.page.wait_for_selector("#parametre-durdur:visible")
     indicator = app.page.locator("#arama-gostergesi")
     assert indicator.is_hidden()  # kendi sayfasında gösterge yok
-    app.page.click("#parametre-geri")
+    app.page.click("#sayfa-anasayfa")
     indicator.wait_for(state="visible")
     assert indicator.inner_text().startswith("Parametre araması sürüyor ") and indicator.inner_text().endswith("/ 20")
     height = app.page.locator(".ust").bounding_box()["height"]
@@ -352,7 +352,7 @@ def test_search_goes_on_across_pages_and_reload_with_an_indicator(app):
     app._wait("() => document.body.dataset.sayfa === 'parametre'", None, 5_000, "Gösterge sayfayı açmadı")
     app._wait("() => document.getElementById('parametre-durum').textContent.includes('Kalan süre')", None, 30_000,
               "Dönüşte kalan süre görünmüyor")
-    app.page.click("#parametre-geri")
+    app.page.click("#sayfa-anasayfa")
     app._wait("() => document.getElementById('arama-gostergesi').hidden", None, RUN_TIMEOUT, "Arama bitmedi")
     app.open_workshop("parametre")
     app._wait("() => document.getElementById('parametre-durum').dataset.durum === 'bitti'", None, 10_000, "Sonuç gelmedi")

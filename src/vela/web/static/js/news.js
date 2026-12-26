@@ -3,7 +3,7 @@
 
 import { fetchNews, refreshNews } from './api.js';
 import { $, element, setBoxStatus } from './dom.js';
-import { bindPageButton, showPage } from './pages.js';
+import { bindPageButton } from './pages.js';
 import { formatMoment } from './clock.js';
 import { headlineText } from './format.js';
 import { openSignIn } from './sign-in.js';
@@ -101,7 +101,6 @@ export function setupNewsPage({ getSymbol }) {
     const data = await load();
     if (data?.stale && !$('basliklar-guncelle').disabled) refresh(); // G-1051: eski liste düğme beklemez
   });
-  $('basliklar-geri').addEventListener('click', () => showPage(null));
   $('basliklar-guncelle').addEventListener('click', refresh);
   $('basliklar-giris-gir').addEventListener('click', () => openSignIn(() => load()));
   let timer = null;

@@ -383,6 +383,5 @@ export function setupHistoryPage() {
   setupSorting();
   bindPageButton('gecmis', () => { showStorage(); return load(); });
   $('gecmis-zayiflar').addEventListener('change', refresh); // sayfa her açıldığında liste yenilenir (geri/ileri tuşuyla da)
-  $('gecmis-geri').addEventListener('click', () => showPage(null));
   $('gecmis-karsilastir').addEventListener('click', compare);
 }

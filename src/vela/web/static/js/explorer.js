@@ -197,7 +197,6 @@ async function load() {
 export function setupExplorerPage({ onOpenSymbol } = {}) {
   openSymbol = onOpenSymbol ?? (() => {});
   restore();
-  $('gezgin-geri').addEventListener('click', () => showPage(null));
   $('gezgin-ara').addEventListener('input', (event) => {
     choice.query = event.target.value;
     if (tree) renderCompanies(currentCountry());

@@ -4,7 +4,7 @@
 
 import { fetchCalendar } from './api.js';
 import { $, element, setBoxStatus, messageRow } from './dom.js';
-import { bindPageButton, showPage } from './pages.js';
+import { bindPageButton } from './pages.js';
 import { dayStart, formatMoment } from './clock.js';
 import { locale, t } from './i18n.js';
 import { withPercent } from './format.js';
@@ -164,7 +164,6 @@ async function load(refresh = false) {
 
 export function setupCalendarPage() {
   bindPageButton('takvim', () => load(false));
-  $('takvim-geri').addEventListener('click', () => showPage(null));
   $('takvim-yenile').addEventListener('click', () => load(true));
   $('takvim-ulke').addEventListener('change', (event) => { state.country = event.target.value; render(); });
   $('takvim-tur').addEventListener('change', (event) => { state.category = event.target.value; render(); });

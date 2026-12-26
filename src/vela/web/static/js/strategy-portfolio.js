@@ -15,7 +15,7 @@ import { getRisk, riskLabel, ordersRow } from './risk.js';
 import { profitFactorText } from './trade-measures.js';
 import { panelCurveChart } from './equity-chart.js';
 import { fitCurve } from './theme.js';
-import { bindPageButton, showPage } from './pages.js';
+import { bindPageButton } from './pages.js';
 
 const ROWS_KEY = 'vela.portfoy.kollar';
 const MAX_SLEEVES = 8;
@@ -342,7 +342,6 @@ async function run() {
 export function setupPortfolioTab({ getCode, getSymbol }) {
   Object.assign(state, { getCode, getSymbol });
   bindPageButton('karma', showPortfolioTab);
-  $('karma-geri').addEventListener('click', () => showPage(null));
   $('portfoy-ekle').addEventListener('click', async () => {
     if (!state.loaded) await showPortfolioTab();
     const last = readRows().at(-1);

@@ -35,7 +35,7 @@ def test_news_header_opens_economic_calendar(app):
 
     app.page.click("#sayfa-haberler")  # G-853: başlık açıkken basılırsa sayfa açık kalır
     assert app.page.is_visible("#takvim")
-    app.page.click("#takvim-geri")  # grafiğe "← Grafik" döndürür
+    app.page.click("#sayfa-anasayfa")  # grafiğe "Anasayfa" döndürür
     app.page.wait_for_selector("#takvim", state="hidden")
     assert app.page.is_hidden("#haberler-sekmeleri")
     app.page.click("#sayfa-haberler")

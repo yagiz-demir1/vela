@@ -8,7 +8,7 @@
 
 import { autoRefreshNewsArchive, fetchArchiveSummary, fetchNewsArchive, refreshNewsArchive } from './api.js';
 import { $, element, setBoxStatus } from './dom.js';
-import { bindPageButton, showPage } from './pages.js';
+import { bindPageButton } from './pages.js';
 import { newsTime } from './news.js';
 import { dayStart } from './clock.js';
 import { isoDay } from './format.js';
@@ -286,7 +286,6 @@ export function setupNewsArchivePage() {
   for (const button of document.querySelectorAll('[data-ozet-donem]')) {
     button.addEventListener('click', () => setPeriod(button.dataset.ozetDonem));
   }
-  $('haber-arsivi-geri').addEventListener('click', () => showPage(null));
   $('haber-arsivi-guncelle').addEventListener('click', refresh);
   $('haber-arsivi-daha').addEventListener('click', () => load({ more: true }));
   let timer = null;
