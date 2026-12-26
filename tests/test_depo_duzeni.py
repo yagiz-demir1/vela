@@ -253,11 +253,6 @@ SPLIT_ROUTES = {
     ("GET", "/api/watchlists"), ("PUT", "/api/watchlists/{name}"), ("DELETE", "/api/watchlists/{name}"),
     ("GET", "/api/drawings"), ("PUT", "/api/drawings"),  # chart_data_api
     ("GET", "/api/strategy/periods"), ("POST", "/api/strategy/test"),  # strategy_test_api
-    # causal_event_api
-    ("GET", "/api/causal/events"), ("POST", "/api/causal/effect"), ("POST", "/api/causal/stock-view"),
-    ("POST", "/api/causal/ask"), ("GET", "/api/causal/sections"), ("POST", "/api/causal/sections"),
-    ("POST", "/api/causal/analog"), ("GET", "/api/causal/news-log"), ("POST", "/api/causal/situation"),
-    ("GET", "/api/causal/situation/budget"), ("POST", "/api/causal/situation/budget"),
 }
 
 
@@ -268,7 +263,7 @@ def test_split_routes_are_registered_once(tmp_path):
     assert max(routes.values()) == 1  # aynı yol iki modülde tanımlanmadı
 
 
-@pytest.mark.parametrize("name, limit", [("app.py", 400), ("causal_api.py", 400), ("causal_event_api.py", 250)])
+@pytest.mark.parametrize("name, limit", [("app.py", 400)])
 def test_register_functions_stay_short(name, limit):
     """Yeni yollar `register_*_routes` modüllerine eklenir; tek bir fonksiyon bütün uygulamayı taşımaz."""
     tree = ast.parse((WEB / name).read_text(encoding="utf-8"))

@@ -1,5 +1,5 @@
 // İlk açılış rehberi (G-201): yeni kullanıcıya Vela'nın ne olduğu, veri, ilk strateji ve ilk test.
-// G-275 (11.12): tarayıcı ve Strateji atölyesi de anlatılır (G-844: parametre adımı atölyedeki Parametre aramayı açar) (12.12'den beri 12 adım; İlişki istatistiği iki adım). Bu adımlar ilgili
+// G-275 (11.12): tarayıcı ve Strateji atölyesi de anlatılır (G-844: parametre adımı atölyedeki Parametre aramayı açar). Bu adımlar ilgili
 // sayfayı açar (`page`); rehber kapanınca grafiğe dönülür. `target` bir öğe ya da öğe listesi döndürür.
 // Bir kez görünür (bilgisayarda `veri/rehber.json`, G-275; tarayıcıda ayrıca localStorage "vela.rehber"); her adımda "Geç" ya da Escape ile kapanır; Ayarlar → Detaylar yeniden açar.
 // Kart sayfayı kilitlemez: kullanıcı vurgulanan öğeyi kart açıkken deneyebilir.
@@ -109,40 +109,6 @@ const STEPS = [
     ],
     target: () => $('capraz-baslat'),
     page: 'capraz',
-  },
-  {
-    // 12.12: sekme neden-sonuç kanıtlamaz; olaydan sonra piyasaların nasıl tepki verdiğinin istatistiğini tutar.
-    // Bunu kimse kendiliğinden tahmin etmez, bu yüzden adımları tanıtımda anlatılır.
-    title: 'İlişki istatistiği nasıl çalışır?',
-    text: [
-      'Bu sekme bir olaydan sonra piyasaların nasıl tepki verdiğinin istatistiğini tutar: olay olunca hedef ne yaptı, '
-        + 'olağan günlerden farklı mı?',
-      '0. "Veriyi hazırla": semboller, faiz, makro, takvim ve jeopolitik risk 2000\'den beri tek bir tabloda '
-        + 'hizalanır; ilk sefer dakikalar sürer.',
-      '1. Bir olay seçilir (ör. TCMB faiz artırdı). Her olay gününden 1, 5 ve 20 iş günü sonra hedefin yükselip '
-        + 'yükselmediği sayılır.',
-      '2. Aynı sayım olağan günlerle (taban oran) karşılaştırılır. Ör. olaydan sonra %62 yükseldi, olağan günlerde %53.',
-      '3. Farkın şans eseri çıkıp çıkamayacağı test edilir; çok deneme yapıldıysa düzeltilir. 30\'dan az olay varsa '
-        + 'sonuç "yetersiz" yazar.',
-      '4. Sonuç ilişkidir, kanıt değil: ortak bir üçüncü neden (ör. küresel risk iştahı) aynı tabloyu üretebilir.',
-    ],
-    target: () => $('nd-hazirla'),
-    page: 'nedensellik',
-  },
-  {
-    title: 'İlişki istatistiği: soru ve zincir',
-    text: [
-      '1. Soru: sorunu yaz ve "Sor"a bas (ör. "TCMB faiz artırırsa GARAN ne olur?"). Gemini sadece soruyu sınıflar; '
-        + 'bütün sayılar ölçümdür.',
-      '2. Zincir: "Neden"i ve yanındaki ikinci kutuda olay gününü seç: fiyatta en uç %10 hareket, faiz '
-        + 'artırım/indirim, makro yükseldi/düştü, takvim.',
-      '3. "Zincir kur": yazdığın gelişmeden Gemini neden-sonuç zincirleri kurar. Mekanizma "YZ çıkarımı" diye '
-        + 'etiketlenir; sadece ölçülebilen adımlar motorla ölçülür.',
-      '4. Bütün sonuçlar geçmişteki ilişkiyi gösterir; yatırım tavsiyesi değildir. Rehber Ayarlar → Detaylar\'den '
-        + 'yeniden açılır.',
-    ],
-    target: () => [$('nd-tek-sor'), $('nd-tek-zincir')],
-    page: 'nedensellik',
   },
 ];
 

@@ -1,8 +1,8 @@
 """Haber olay kaydı (G-780, Yağız 13.12): RSS başlıkları zamanlanmış olarak bir kez sınıflanır ve kayda eklenir.
 
 Yağız'ın isteği: haber akışları günde birkaç kez taransın, her başlık **bir kez** Gemini ile sabit olay türlerine
-(`events.catalog`) çevrilsin ve olay kaydı olarak saklansın; program her seferinde yeniden sınıflamak yerine bu kaydı
-okusun ve yeterli geçmiş birikince bu olay türleri İlişki istatistiğinde neden olarak kullanılsın (sonraki parçalar).
+(`events.news_catalog`) çevrilsin ve olay kaydı olarak saklansın.
+Haberler → Haber arşivi bu kaydın arşivini gösterir.
 
 Çalıştığı yer: gizli `vela-veri` deposunda GitHub Actions (`haber-olaylari.yml`, 4 saatte bir; Yağız 13.12); kayıt `kayit/haber-olaylari`
 dalında `haber-olaylari.csv`. Bulut ortamı RSS sunucularına çıkamaz; GitHub makinesi çıkabilir.
@@ -92,7 +92,6 @@ from __future__ import annotations
 import argparse
 import datetime
 import hashlib
-import io
 import json
 import os
 import re
@@ -103,18 +102,15 @@ from pathlib import Path
 
 import pandas as pd
 
-from vela.causal import ask as ask_module, events, headlines, prefilter, scan_health, situation
-from vela.data import news, news_sync
+from vela.causal import common, events, headlines, prefilter, scan_health
+from vela.data import news
 from vela.data.atomic import atomic_write_text
 
 FILE = "haber-olaylari.csv"
 SEEN_FILE = "haber-gorulen.csv"
-RECENT_FILE = "haber-olaylari-son.csv"  # kaydın son `RECENT_DAYS` günü: program güncel durum için sadece bunu indirir (G-783)
+RECENT_FILE = "haber-olaylari-son.csv"  # kaydın son `RECENT_DAYS` günü (G-783; G-1604'ten eski programlar bunu indirir)
 RECENT_DAYS = 7
 SUMMARY_FILE = "haber-olay-ozet.json"
-DOWNLOAD_FILE = "haber-olay-indirme.json"  # programda: son indirme zamanı (G-781)
-REMOTE_URL = "https://api.github.com/repos/yagiz-demir1/vela-veri/contents/{name}?ref=kayit/haber-olaylari"
-SYNC_MINUTES = 60  # program kaydı en çok saatte bir indirir (kayıt saatte bir güncellenir)
 WAITING = "0"  # G-800: model kullanılamıyorken görülen, henüz sınıflanmamış başlığın istem sürümü
 PROMPT_VERSION = "5"  # 2 (G-786): her başlığa bir satır, `important` alanı. 3 (G-791): onaylanan haber türleri.
 # 4 (G-792): olay anahtarı (`event`). 5 (G-823): siber saldırı ve beklenti/yorum türleri, tür kuralları (`TYPE_RULES`)
@@ -157,8 +153,8 @@ THINKING = "low"  # sınıflama için düşük düşünme düzeyi yeter; reddede
 MODEL_MINUTES = 3
 BATCH = 100  # bir model çağrısına giden en çok başlık; fazlası ayrı çağrılarla sınıflanır. G-786: model her başlığa
 # satır döndüğü için 150 yerine 100 (cevap ~4 bin belirteç: çıktı sınırına takılıp kesilmesin)
-COLLECT_LIMIT = 5000  # akışlardan alınan en çok başlık (canlı taramadaki 120 sınırı burada yok)
-PER_FEED = 500  # akış başına (canlı taramadaki 15 sınırı burada yok): 4 saatte bir çalışınca akıştaki her başlık alınsın
+COLLECT_LIMIT = 5000  # akışlardan alınan en çok başlık
+PER_FEED = 500  # akış başına: 4 saatte bir çalışınca akıştaki her başlık alınsın
 COLUMNS = ("seen_utc", "published_utc", "date", "source", "topic", "region", "type", "summary", "title", "url",
            "model", "prompt_version", "event")  # event (G-792): olay kimliği; aynı olayın başlıklarında aynı, yoksa boş
 ALL_PREFIX = "haber-basliklar-"  # genel kayıt (G-786): her başlık, görüldüğü ayın dosyasında
@@ -234,7 +230,7 @@ Olay türleri (kod: anlamı):
 
 
 def sources() -> tuple[news.Source, ...]:
-    """Kayıtta okunan kaynaklar: canlı taramanın akışları (`headlines.FEEDS`) + ek akışlar (`EXTRA_FEEDS`) + resmi
+    """Kayıtta okunan kaynaklar: ana akışlar (`headlines.FEEDS`) + ek akışlar (`EXTRA_FEEDS`) + resmi
     kurumlar (`OFFICIAL`)."""
     return (*headlines.FEEDS, *headlines.EXTRA_FEEDS, *(news.SOURCES[code] for code in OFFICIAL))
 
@@ -251,7 +247,7 @@ def build_prompt(rows: list[dict], catalog: list[dict], today, open_events: dict
     """`open_events`: bu başlıkların katılabileceği olaylar, anahtar → {text, count, important} (`_listed`); en çok
     `EVENT_LIST` olay listelenir (önce önemli başlığı, sonra başlığı çok olanlar)."""
     codes = "\n".join(f"- {row['type']}: {row['title']}" for row in catalog)
-    codes += f"\n- {events.OTHER}: {situation.OTHER_TITLE}"
+    codes += f"\n- {events.OTHER}: {common.OTHER_TITLE}"
     titles = "\n".join(f"{row['n']}. [{row['date']}, {row['source']}] {row['title']}" for row in rows)
     regions = ", ".join(f"{code} ({title})" for code, title in REGIONS.items())
     listed = sorted((open_events or {}).items(), key=lambda item: (-item[1]["important"], -item[1]["count"]))
@@ -270,7 +266,7 @@ def parse(text: str, rows: list[dict], codes: set[str]) -> tuple[list[dict], int
     ama `MAX_ITEMS` doluydu; "0" yazılır, gereksiz sayılmaz."""
     by_number = {row["n"]: row for row in rows}
     labels, rejected, important = {}, 0, 0
-    for item in situation._items(text):
+    for item in common.items(text):
         if (not isinstance(item, dict) or type(item.get("n")) is not int or item["n"] not in by_number
                 or item["n"] in labels or not isinstance(item.get("type"), str)
                 or (item["type"] not in codes and item["type"] != events.OTHER)):
@@ -282,7 +278,7 @@ def parse(text: str, rows: list[dict], codes: set[str]) -> tuple[list[dict], int
         summary = " ".join(str(item.get("summary") or "").split()) or row["title"]
         key = item.get("event").strip().lower() if isinstance(item.get("event"), str) else ""
         labels[item["n"]] = {"region": item.get("region") if item.get("region") in REGIONS else "diger",
-                             "type": item["type"], "summary": summary[:situation.MAX_SUMMARY] if chosen else "",
+                             "type": item["type"], "summary": summary[:common.MAX_SUMMARY] if chosen else "",
                              "important": "1" if chosen else "0",
                              "event": key if len(key) <= EVENT_KEY_MAX and EVENT_KEY.fullmatch(key) else "",
                              **({"over": True} if item.get("important") is True and not chosen else {})}
@@ -304,7 +300,7 @@ def _confirm(ask: Callable[..., str], got: list[dict], catalog: list[dict], code
              for number, row in enumerate(rare, start=1)]
     reason, second = "ValueError: ikinci cevapta bu başlığın satırı yok", [{"type": ""}] * len(rare)
     try:
-        second = parse(ask_module._call(ask, build_prompt(again, catalog, moment), schema(codes)), again, set(codes))[0]
+        second = parse(common.call(ask, build_prompt(again, catalog, moment), schema(codes)), again, set(codes))[0]
     except Exception as error:  # noqa: BLE001 — ilk cevabın parası ödendi: öteki satırlar bu yüzden atılmaz
         reason = f"{type(error).__name__}: {error}"[:300]
     for row, check in zip(rare, second, strict=True):
@@ -324,7 +320,7 @@ def _classify(ask: Callable[..., str], rows: list[dict], catalog: list[dict], co
     kalan satır `late` alanıyla döner ve olaylara katılmaz."""
     batch = [{**row, "n": number} for number, row in enumerate(rows, start=1)]
     today = pd.Timestamp(moment).date()
-    text = ask_module._call(ask, build_prompt(batch, catalog, moment, _listed(open_events, batch, today)), schema(codes))
+    text = common.call(ask, build_prompt(batch, catalog, moment, _listed(open_events, batch, today)), schema(codes))
     got, dropped = parse(text, batch, set(codes))
     if any(row["type"] for row in got):
         _confirm(ask, got, catalog, codes, moment)
@@ -765,7 +761,7 @@ class _Backlog:
                 requests.append((f"g{number}", build_prompt(rows, catalog, moment, _listed(open_events, rows, today)),
                                  schema(codes)))
                 listed.append({"key": f"g{number}", "rows": list(group["_id"])})
-            stamp = pd.Timestamp(moment).strftime(situation.STAMP)
+            stamp = pd.Timestamp(moment).strftime(common.STAMP)
             try:
                 name = self.client.send(requests, f"haber {stamp} {start // BATCH_REQUESTS + 1}")
             except Exception as error:  # noqa: BLE001 — reddedilen gönderim taramayı durdurmaz; satırlar bekler
@@ -922,8 +918,8 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     özette `filtered` ve `unimportant`. Yeni başlıkların `FLOOD_SHARE`'inden fazlası elendiyse elenenler yine işaretli
     saklanır ve özete `filter_error` yazılır."""
     folder = Path(folder)
-    moment = pd.Timestamp(today if today is not None else situation.now()).tz_localize(None).floor("s")
-    stamp = moment.strftime(situation.STAMP)
+    moment = pd.Timestamp(today if today is not None else common.now()).tz_localize(None).floor("s")
+    stamp = moment.strftime(common.STAMP)
     log = load(folder / FILE)
     # G-786 öncesinden kalan kayıt (önemli satırlar var, genel kayıt yok): akıştaki başlıklar bir kez yeniden sınıflanır
     first = not _all_files(folder) and len(log) > 0
@@ -1088,72 +1084,6 @@ def probe(fetch: news.Fetch | None = None, feeds: tuple[news.Source, ...] | None
     return out
 
 
-# --- programda okuma (G-781) ---------------------------------------------------------------------------------------------
-
-
-def download(folder: str | os.PathLike, *, get: news_sync.Get | None = None, secret: object = news_sync.SAVED,
-             now: str | None = None) -> dict:
-    """Gizli depodaki kaydı ve son çalışma özetini indirir (salt okunur anahtar, `news_sync.TOKEN_NAME`). Dönen:
-    {"status": "indirildi" | "anahtar yok" | "hata", "rows", "error"}. Kayıt dosyası henüz yoksa (hiç önemli başlık
-    çıkmadıysa, 404) boş kayıt sayılır; özet yoksa hata. Bozuk dosya yazılmaz."""
-    folder = Path(folder)
-    now = now or pd.Timestamp(situation.now()).strftime(situation.STAMP)
-    secret = news_sync.token() if secret is news_sync.SAVED else secret
-    if not secret:
-        return {"status": "anahtar yok", "rows": 0}
-    get = get or news_sync.default_get
-    try:
-        summary = json.loads(get(REMOTE_URL.format(name=SUMMARY_FILE), secret))
-        if not isinstance(summary, dict) or not isinstance(summary.get("time"), str):
-            raise ValueError("özet dosyası beklenmedik")
-        raw = None
-        for name in (RECENT_FILE, FILE):  # son günlerin dosyası; yoksa (eski iş akışı) kaydın tamamı
-            try:
-                raw = get(REMOTE_URL.format(name=name), secret)
-                break
-            except urllib.error.HTTPError as error:
-                if error.code != 404:
-                    raise
-        if raw is None:
-            raw = ",".join(COLUMNS) + "\n"
-        text = raw.decode("utf-8-sig") if isinstance(raw, bytes) else raw
-        frame = pd.read_csv(io.StringIO(text), dtype=str, keep_default_na=False)
-        missing = [column for column in COLUMNS if column not in frame.columns]
-        if missing:
-            raise ValueError(f"kayıt sütunları eksik: {missing}")
-    except Exception as error:  # noqa: BLE001 — ağ, 401/404, bozuk dosya: canlı tarama yine çalışır
-        result = {"status": "hata", "rows": 0, "error": f"{type(error).__name__}: {error}"[:300]}
-    else:
-        folder.mkdir(parents=True, exist_ok=True)
-        atomic_write_text(folder / FILE, text, newline="")
-        atomic_write_text(folder / SUMMARY_FILE, json.dumps(summary, ensure_ascii=False), newline="")
-        result = {"status": "indirildi", "rows": len(frame)}
-    atomic_write_text(folder / DOWNLOAD_FILE, json.dumps({"time": now, **result}, ensure_ascii=False), newline="")
-    return result
-
-
-def stored(folder: str | os.PathLike, *, get: news_sync.Get | None = None, secret: object = news_sync.SAVED,
-           now=None) -> dict | None:
-    """Programdaki kayıt: son indirme `SYNC_MINUTES`'ten eskiyse (ya da hiç yoksa) önce indirir. Dönen {"rows":
-    tablo, "time": kaydın son çalışma zamanı, "failed", "model"}; yerel kayıt yoksa ya da son çalışma hata verdiyse None."""
-    folder = Path(folder)
-    moment = pd.Timestamp(now if now is not None else situation.now())
-    try:
-        last = pd.Timestamp(json.loads((folder / DOWNLOAD_FILE).read_text(encoding="utf-8"))["time"]).tz_localize(None)
-    except (OSError, ValueError, KeyError, TypeError):
-        last = None
-    if last is None or last > moment or moment - last >= pd.Timedelta(minutes=SYNC_MINUTES):
-        download(folder, get=get, secret=secret, now=moment.strftime(situation.STAMP))
-    try:
-        summary = json.loads((folder / SUMMARY_FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    if not isinstance(summary, dict) or summary.get("error") or not isinstance(summary.get("time"), str):
-        return None
-    failed = summary.get("failed") if isinstance(summary.get("failed"), dict) else {}
-    return {"rows": load(folder / FILE), "time": summary["time"], "failed": failed, "model": summary.get("model") or ""}
-
-
 def main(argv: list[str] | None = None) -> int:
     """GitHub Actions girişi. Çıkış kodu: 0 tamam, 1 hiçbir akış okunamadı, model hatası (model kullanılamıyorsa
     başlıklar beklemeye yazılmıştır, G-800), arşiv ayı küçülecekti (G-802) ya da ayın tahmini Gemini harcaması uyarı
@@ -1245,7 +1175,7 @@ def main(argv: list[str] | None = None) -> int:
         state = summary.get("batch") or {}  # reddedilen gönderim, ölen ya da okunamayan iş: veri yazıldı, sorun görünsün
         code = 1 if summary.get("model_error") or state.get("error") or state.get("dead") or state.get("unread") else 0
     except Exception as error:  # akış ya da model hatası: dosyalar değişmedi; özet yine yazılır
-        summary = {"time": pd.Timestamp(situation.now()).strftime(situation.STAMP),
+        summary = {"time": pd.Timestamp(common.now()).strftime(common.STAMP),
                    "error": f"{type(error).__name__}: {error}"[:500]}
         if getattr(proposer, "last", None):  # son model cevabı neden kullanılamadı: bitiş nedeni, belirteç sayıları
             summary["answer"] = proposer.last

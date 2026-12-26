@@ -7,7 +7,6 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from vela.causal import workspace
 from vela.data import fx_close, loader, market_close, nightly, old_prices, pack, pack_sync, yahoo_errors
 from vela.data.loader import _fetch_yfinance as real_fetch  # testlerde kapatılmadan önceki gerçek işlev
 from vela.indicators import relative
@@ -215,21 +214,6 @@ def test_a_wrong_open_is_dropped_with_its_candle_ends():
         assert pd.isna(fixed.loc[day, "open"])
         assert fixed.loc[day, ["high", "low", "close"]].tolist() == [1.2] * 3
     pd.testing.assert_frame_equal(fixed.drop([days[10], days[15]]), df.drop([days[10], days[15]]))
-
-
-def test_the_local_causality_table_is_rebuilt_again_when_the_corrected_pack_arrives(tmp_path, monkeypatch):
-    monkeypatch.setattr(pack_sync, "default_dir", lambda: tmp_path / "paket")
-    days = pd.bdate_range("2016-01-04", periods=60)
-    table = pd.DataFrame({c: 1.2 for c in old_prices.COLUMNS}, index=days).assign(volume=0.0)
-    write_pack(tmp_path / "paket", table, "eski")
-    symbols = pd.DataFrame({"symbol": ["EURUSD=X"], "asset_class": ["doviz"], "exchange": ["FX"], "sector": ["Döviz"]})
-    space = workspace.Workspace(symbols=symbols, read_daily=lambda name: table, root=tmp_path / "tablo")
-    space.build()
-    assert workspace.SCHEMA >= 11 and not space.status()["outdated"]
-    write_pack(tmp_path / "paket", table, "yeni")
-    assert space.status()["outdated"]
-    space.build()
-    assert not space.status()["outdated"]
 
 
 # --- Açılışta işlem yapan stratejiler: kurda açılış dünkü kapanıştır, kopya değildir ---

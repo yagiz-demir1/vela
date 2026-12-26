@@ -36,7 +36,7 @@ from typing import Callable
 from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel
 
-from vela.causal.trials import DEFAULT_DIR as CAUSAL_DIR
+from vela.causal.common import DEFAULT_DIR as CAUSAL_DIR
 from vela.data.atomic import atomic_write_with
 from vela.forward.paper import DEFAULT_DIR as PAPER_DIR
 from vela.sync import records

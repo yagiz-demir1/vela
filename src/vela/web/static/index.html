@@ -39,7 +39,7 @@
   <button type="button" id="sayfa-anasayfa" class="dugme" title="Grafik ekranına dön">Anasayfa</button>
   <button type="button" id="sayfa-piyasa-bakisi" class="dugme" aria-pressed="false" title="Piyasa bakışı: genel bakış (endeksler, döviz, emtia, faizler), ısı haritası, sektör gezgini ve veri sağlığı">Piyasa bakışı</button>
   <button type="button" id="sayfa-tarama-sistemleri" class="dugme" aria-pressed="false" title="Tarama sistemleri: tarayıcı ve faktör testleri">Tarama sistemleri</button>
-  <button type="button" id="sayfa-atolye" class="dugme" aria-pressed="false" title="Strateji atölyesi: sonuç geçmişi, geriye dönük test, parametre arama, çapraz test, strateji karması, ilişki istatistiği">Strateji atölyesi</button>
+  <button type="button" id="sayfa-atolye" class="dugme" aria-pressed="false" title="Strateji atölyesi: sonuç geçmişi, geriye dönük test, parametre arama, çapraz test, strateji karması">Strateji atölyesi</button>
   <button type="button" id="sayfa-haberler" class="dugme" aria-pressed="false" title="Haberler: ekonomik takvim (faiz kararları, enflasyon, istihdam)">Haberler</button>
   <span class="bosluk"></span>
   <span class="kullanici">özel çalışma alanı</span>
@@ -64,7 +64,6 @@
   <button type="button" id="sayfa-parametre" class="dugme" aria-pressed="false" title="Kayıtlı stratejinin sayılarını (ör. ortalama uzunluğu) istediğin aralıkta değiştirip seçtiğin sembollerde dene: hangi değerler en iyi?">Parametre arama</button>
   <button type="button" id="sayfa-capraz" class="dugme" aria-pressed="false" title="Bir stratejiyi başka endeks, hisse ve emtialarda test et: tek sembole şansla mı uydu?">Çapraz test</button>
   <button type="button" id="sayfa-karma" class="dugme" aria-pressed="false" title="Birden çok stratejiyi aynı sermayeyle birlikte geçmişte test et; birbirine benzeyenler. Araştırma aracı: emir göndermez, pozisyon tutmaz.">Strateji karması</button>
-  <button type="button" id="sayfa-nedensellik" class="dugme" aria-pressed="false" title="Bir olaydan sonra piyasalar ne yaptı: olağan günlerle karşılaştırma, şans testi, zincirler, sert hareketler. İlişkiyi ölçer, nedeni kanıtlamaz.">İlişki istatistiği</button>
 </nav>
 
 <nav id="haberler-sekmeleri" class="alt-baslik" aria-label="Haberler" hidden>
@@ -681,7 +680,6 @@
     </div>
     <p id="arastirma-amac-notu" class="soluk-not">
       <span data-kaynak-notu="gemini">Yapay zeka senin isteğine göre al-sat stratejisi yazar; Velmast al-tut'la kıyaslar.</span>
-      <span data-kaynak-notu="gemini">Neden-sonuç soruları için İlişki istatistiği sayfasını kullan.</span>
       <span data-kaynak-notu="sablon" hidden>Hazır strateji kalıplarının parametreleri denenir; model çağrılmaz.</span>
       <span data-kaynak-notu="kendi" hidden>Yazdığın tek strateji test edilir; model çağrılmaz.</span>
     </p>
@@ -1092,7 +1090,7 @@
       <div class="isi-secim"><span class="kucuk-baslik">Kutu boyu</span><div id="isi-boylar" class="sekme-seridi" role="group" aria-label="Kutu boyu"></div></div>
     </div>
   </div>
-  <p id="isi-erisim" class="nd-uyari isi-erisim" role="status" hidden></p>
+  <p id="isi-erisim" class="uyari-notu isi-erisim" role="status" hidden></p>
   <div id="isi-kutular" class="isi-kutular" translate="no"></div>
   <div class="isi-alt">
     <div id="isi-olcek" class="isi-olcek" aria-hidden="true"></div>
@@ -1455,305 +1453,6 @@
   </div>
 </section>
 
-<section id="nedensellik" class="arastirma" aria-label="İlişki istatistiği" hidden>
-  <div class="arastirma-ust">
-    <div class="arastirma-baslik-satiri">
-      <span class="kucuk-baslik">İlişki istatistiği</span>
-      <span id="nd-veri" class="soluk-not"></span>
-      <span class="bosluk"></span>
-      <label class="takvim-suzgec" title="Soru ve öneride ücretli anahtarla Pro sınıfı Gemini kullanılır (anahtarlar.env: GEMINI_UCRETLI_API_KEY). Her istek ücretlidir; ücretsiz modele düşülmez."><input type="checkbox" id="nd-guclu"> Güçlü model (ücretli)</label>
-      <label class="takvim-suzgec" title="Zincir bu günden önceki verilerde bulunur, bu günden bugüne hiç değiştirilmeden doğrulanır. Varsayılan 29.11.2024: stratejilerin ayrılmış final dönemiyle aynı gün.">Doğrulama başlangıcı <input id="nd-ayrim-tarihi" type="date" class="kucuk-kontrol"></label>
-      <button type="button" id="nd-ayrim-varsayilan" class="dugme" title="Ayrımı varsayılan güne (29.11.2024) döndürür">Varsayılan</button>
-      <button type="button" id="nd-hazirla" class="dugme" title="Bütün sembolleri depodan okur (eskiyse indirir), takvim ve faizle tek tabloda hizalar. İlk sefer birkaç dakika sürer.">Veriyi hazırla</button>
-    </div>
-    <p id="nd-ayrim-not" class="soluk-not" role="status"></p>
-    <div id="nd-ayrim-uyari" class="soluk-not nd-uyari" hidden>
-      <ul class="aciklama">
-        <li>Doğrulama dönemi 3 yıldan kısa: sonuç daha az güvenilir.</li>
-      </ul>
-      <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
-        <ul class="aciklama">
-          <li>30 olayın altında hüküm verilmez; tek bir piyasa dönemi sonucu belirleyebilir.</li>
-          <li>Ayrımı değiştirip yeniden test etmek yeni bir denemedir.</li>
-          <li>Eski kayıtlar kendi ayrımlarıyla kalır.</li>
-        </ul>
-      </details>
-    </div>
-    <div id="nd-eski-not" class="soluk-not" hidden>
-      <ul class="aciklama">
-        <li>"X olduktan sonra Y ne yaptı" olasılıklarla ölçülür.</li>
-        <li>Öngörü gücü nedensellik değildir.</li>
-      </ul>
-      <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
-        <ul class="aciklama">
-          <li>Zincir bulma döneminde (2000 → ayrım tarihi) bulunur.</li>
-          <li>Sonra değiştirilmeden ayrım tarihinden bugüne doğrulanır.</li>
-          <li>Bütün denemeler birlikte şans düzeltmesinden geçer.</li>
-          <li>Varsayılan düzey sektördür; hisse ancak adını sen yazınca.</li>
-        </ul>
-      </details>
-    </div>
-    <div id="nd-durum" class="durum-satiri" role="status" data-durum="bos"></div>
-    <!-- G-397: tablo yokken listeler boş kalır; sebebi ve çaresi burada açıkça yazar. -->
-    <div id="nd-hazir-degil" class="nd-hazir-degil" hidden>
-      <p><strong>Neden ve Hedef listeleri boş.</strong> Listeler haberlerden değil, fiyat, faiz ve takvim serilerinden gelir.</p>
-      <p>Veri tablosu bir kez hazırlanınca dolar.</p>
-      <div class="nd-satir">
-        <button type="button" id="nd-hazirla-buyuk" class="dugme birincil">Veriyi hazırla</button>
-        <span id="nd-hazir-ilerleme" class="soluk-not" role="status">İlk sefer birkaç dakika sürer.</span>
-      </div>
-    </div>
-    <nav class="alt-sekmeler" aria-label="İlişki istatistiği bölümleri">
-      <button type="button" class="alt-sekme secili" data-bolum="soru">Soru</button>
-      <button type="button" id="nd-eski-ac" class="alt-sekme" aria-expanded="false" title="Elle zincir kurma, derin arama, sektör araması, Gemini önerisi, sert hareketler ve deneme kaydı">Diğer bölümler ▾</button>
-      <button type="button" class="alt-sekme nd-eski" data-bolum="zincir" hidden>Zincir</button>
-      <button type="button" class="alt-sekme nd-eski" data-bolum="derin" hidden>Derin arama</button>
-      <button type="button" class="alt-sekme nd-eski" data-bolum="arama" hidden>Sektör araması</button>
-      <button type="button" class="alt-sekme nd-eski" data-bolum="gemini" hidden>Gemini önerisi</button>
-      <button type="button" class="alt-sekme nd-eski" data-bolum="sert" hidden>Sert hareketler</button>
-      <button type="button" class="alt-sekme nd-eski" data-bolum="kayit" hidden>Kayıt</button>
-    </nav>
-  </div>
-  <div class="aday-kolonu nd-govde">
-    <div class="nd-bolum" data-bolum="soru">
-      <!-- G-479 (12.12): üç hazır bölüm. Serbest soru kutusu altında durur. -->
-      <div class="nd-satir nd-kisimlar" role="group" aria-label="Bölümler">
-        <span class="etiket">Bölümler</span>
-        <button type="button" class="dugme nd-kisim" data-kisim="sektor" aria-pressed="false" title="Güncel olaylar ve haberler, seçtiğin piyasanın bütün sektörlerini geçmişte nasıl etkilemiş? Hepsi tek tabloda, tek şans düzeltmesiyle ölçülür.">Sektör</button>
-        <button type="button" class="dugme nd-kisim" data-kisim="makro" aria-pressed="false" title="Güncel olaylar ve haberler genel piyasa göstergelerini (BIST 100, dolar/TL, petrol, altın, S&amp;P 500, ABD 10 yıllık, VIX, dolar endeksi) geçmişte nasıl etkilemiş?">Makro</button>
-        <button type="button" class="dugme nd-kisim" data-kisim="hisse" aria-pressed="false" title="Seçtiğin hisseyi güncel olaylar ve haberler geçmişte nasıl etkilemiş; ayrıca onu etkileyen bütün olay türleri.">Hisse</button>
-      </div>
-      <div class="nd-satir" id="nd-kisim-satir" hidden>
-        <select id="nd-kisim-piyasa" class="kucuk-kontrol" aria-label="Piyasa" title="Hangi piyasanın sektörleri ölçülsün"></select>
-        <select id="nd-kisim-olay" class="kucuk-kontrol nd-tek-hedef" aria-label="Olay" title="Güncel olaylar: son iki haftanın ölçülen olayları ve (işaretliyse) taranan haberler. Tek bir olay türü seçersen sadece o ölçülür: o olay olduğunda ne olmuş?"></select>
-        <select id="nd-kisim-hisse" class="kucuk-kontrol nd-tek-hedef" aria-label="Hisse"></select>
-        <button type="button" id="nd-kisim-goster" class="dugme birincil">Göster</button>
-        <span id="nd-kisim-aciklama" class="soluk-not"></span>
-      </div>
-      <div class="nd-satir">
-        <input id="nd-tek-metin" class="kucuk-kontrol nd-sor" maxlength="1000" placeholder="Sorunu yaz: TCMB faiz artırırsa THYAO ne olur?" aria-label="Soru">
-        <select id="nd-tek-hedef" class="kucuk-kontrol nd-tek-hedef" aria-label="Hedef (isteğe bağlı)" title="Boş bırakırsan hedef sorudan anlaşılır (kod büyük harfle ya da şirketin tam adı). Seçersen sorudaki ad yerine bu kullanılır."></select>
-        <button type="button" id="nd-tek-sor" class="dugme birincil" title="Tarih, gecikme ya da zincir seçmen gerekmez. Soruyu Gemini sadece sınıflar; bütün sayılar motorun ölçümüdür.">Sor</button>
-        <button type="button" id="nd-tek-zincir" class="dugme" title="Yazdığın gelişmeden (öncül) Gemini en çok üç neden-sonuç zinciri kurar. Her adım etiketlenir: öncül, haber, YZ çıkarımı ya da ölçüldü. Zincirin bütününe olasılık verilmez; son adım ölçülebilir bir tahmindir.">Zincir kur</button>
-      </div>
-      <div class="nd-satir">
-        <span class="soluk-not">Örnek:</span>
-        <button type="button" class="dugme nd-ornek" data-soru="THYAO'yu ne etkiler?">Bir hisseyi ne etkiler?</button>
-        <button type="button" class="dugme nd-ornek" data-soru="TCMB faiz artırırsa GARAN ne olur?">Bir olay olursa ne olur?</button>
-        <button type="button" class="dugme nd-ornek" data-soru="Şu anki durum BIST 100'ü nasıl etkiler?">Şu anki durum nasıl etkiler?</button>
-        <button type="button" class="dugme nd-ornek" data-soru="OPEC petrol üretimini kısıyor" title="Bir gelişme yaz ve &quot;Zincir kur&quot;a bas: Gemini gelişmeden piyasaya uzanan zincirleri kurar.">Bir gelişme nereye varır? (Zincir kur)</button>
-        <span class="bosluk"></span>
-        <label class="takvim-suzgec" title="Güncel durum sorusunda ve Zincir kur'da son haberler de kullanılır; bulunan haberler sabit olay türlerine çevrilir (YZ çıkarımı). Kapalıyken sadece ölçülen olaylar kullanılır."><input type="checkbox" id="nd-tek-haber"> Güncel haberleri de ara</label>
-        <select id="nd-tek-kaynak" class="kucuk-kontrol" aria-label="Haber kaynağı" title="Haber siteleri: CNBC, MarketWatch, Investing.com, Bloomberg HT ve AA'nın RSS başlıkları okunur, Gemini önemli olanları seçer ve ilk 5 önemli başlığın sayfasını okuyup özeti kesinleştirir (ücretsiz anahtar yeter; haber metni saklanmaz). Google araması: Gemini hedef için Google'da arar (ücretli anahtar ister, anahtarlar.env: GEMINI_UCRETLI_API_KEY; aramalar aylık sınıra sayılır).">
-          <option value="rss">Haber siteleri (RSS, ücretsiz)</option>
-          <option value="google">Google araması (ücretli)</option>
-        </select>
-      </div>
-      <div class="soluk-not">
-        <ul class="aciklama">
-          <li>Hisse kodunu büyük harfle (THYAO) ya da tam şirket adını yaz.</li>
-          <li>Nedensellik kanıtı ya da yatırım tavsiyesi değildir.</li>
-        </ul>
-        <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
-          <ul class="aciklama">
-            <li>Cevap geçmişteki benzer olaylardan ölçülen bir tepkidir.</li>
-            <li>Olay sonrası yükselme sıklığı olağan günlerle karşılaştırılır.</li>
-          </ul>
-        </details>
-      </div>
-      <div id="nd-tek-sonuc"></div>
-    </div>
-    <div class="nd-bolum" data-bolum="zincir" hidden>
-      <div class="nd-satir">
-        <span class="etiket">Neden</span>
-        <select id="nd-neden" class="kucuk-kontrol nd-sutun" aria-label="Neden"></select>
-        <select id="nd-neden-yon" class="kucuk-kontrol" aria-label="Nedenin yönü"><option value="down">sert düşüş (en kötü %10)</option><option value="up">sert yükseliş (en iyi %10)</option></select>
-        <label class="takvim-suzgec"><input type="checkbox" id="nd-hisseler"> Hisseleri de göster</label>
-      </div>
-      <!-- G-371: sade zincir. Yön, gecikme ve ara adımları motor seçer; ayrıntılı kurucu "Gelişmiş" altında. -->
-      <div class="nd-satir">
-        <span class="etiket">Hedef</span>
-        <select id="nd-hedef" class="kucuk-kontrol nd-sutun" aria-label="Hedef (isteğe bağlı)"></select>
-        <label class="takvim-suzgec" title="Gemini nedenle ekonomik bağı olabilecek en çok 12 seri önerir, sadece onlar taranır. Model hiçbir ölçüm görmez. Aday azaldığı için şans düzeltmesi daha az sertleşir. Gemini cevap vermezse bütün seriler taranır."><input type="checkbox" id="nd-oto-gemini"> Gemini ara adımları önersin</label>
-        <span class="bosluk"></span>
-        <button type="button" id="nd-oto" class="dugme birincil" title="Yönü, gecikmeyi ve ara adımları motor bulma dönemi verisinde seçer, doğrulama döneminde doğrular. Taranan her aday deneme sayılır. Gemini'siz yarım dakika sürebilir.">En iyi zinciri bul</button>
-      </div>
-      <div id="nd-oto-sonuc"></div>
-      <details id="nd-gelismis" class="nd-gelismis">
-        <summary>Gelişmiş: zinciri kendin kur ya da soruyla yazdır</summary>
-        <div class="nd-satir">
-          <input id="nd-sor-metin" class="kucuk-kontrol nd-sor" maxlength="1000" placeholder="Sorunu yaz: Petrol düşerse THYAO ne olur? (hisse kodu büyük harfle ya da şirketin tam adı)" aria-label="Soru">
-          <button type="button" id="nd-sor" class="dugme" title="Gemini soruyu zincire çevirir ve aşağıyı doldurur. Ölçmez, deneme sayılmaz: kontrol edip Test et'e bas.">Zincire çevir</button>
-        </div>
-        <p id="nd-sor-not" class="soluk-not" hidden></p>
-        <div id="nd-adimlar"></div>
-        <div class="nd-satir">
-          <button type="button" id="nd-adim-ekle" class="dugme">+ Adım</button>
-          <input id="nd-etiket" class="kucuk-kontrol" placeholder="Not (isteğe bağlı)" maxlength="300">
-          <span class="bosluk"></span>
-          <button type="button" id="nd-test" class="dugme birincil">Test et</button>
-        </div>
-      </details>
-      <div id="nd-sonuc"></div>
-      <div class="nd-satir">
-        <span class="etiket">İlişki değişti mi?</span>
-        <input id="nd-ayrim" type="date" class="kucuk-kontrol" value="2018-01-01" aria-label="Ayrım tarihi">
-        <button type="button" id="nd-degisim" class="dugme">Önce / sonra karşılaştır</button>
-      </div>
-      <div id="nd-degisim-sonuc"></div>
-      <div class="nd-satir">
-        <span class="etiket">Ters giden vakalar</span>
-        <label class="takvim-suzgec"><input type="checkbox" id="nd-ters-gemini"> Gemini ile haber etiketi</label>
-        <button type="button" id="nd-ters" class="dugme">Sebebini ara</button>
-      </div>
-      <div id="nd-ters-sonuc"></div>
-      <div class="nd-satir">
-        <span class="etiket">Ortak neden var mı?</span>
-        <label class="takvim-suzgec" title="Gemini sadece zinciri ve notu görür, sonuçları görmez; en çok 3 aday önerir"><input type="checkbox" id="nd-ortak-gemini"> Gemini aday önersin</label>
-        <button type="button" id="nd-ortak" class="dugme">Ortak nedeni kontrol et</button>
-      </div>
-      <div id="nd-ortak-sonuc"></div>
-    </div>
-    <!-- G-372: derin arama (5 adıma kadar, üç geçiş, arka planda) -->
-    <div class="nd-bolum" data-bolum="derin" hidden>
-      <div class="nd-satir">
-        <select id="nd-derin-kip" class="kucuk-kontrol" aria-label="Arama türü" title="Nedenden ileri: seçtiğin neden nelere yol açıyor. Hedeften geri: seçtiğin hedefi neler etkiliyor (bütün aday nedenler iki yönde taranır, hepsi deneme sayılır)."><option value="neden">Nedenden ileri</option><option value="hedef">Hedeften geri (neler etkiliyor?)</option></select>
-        <span id="nd-derin-etiket" class="etiket">Neden</span>
-        <select id="nd-derin-neden" class="kucuk-kontrol nd-sutun" aria-label="Derin aramanın nedeni"></select>
-        <select id="nd-derin-yon" class="kucuk-kontrol" aria-label="Yön"><option value="down">sert düşüş</option><option value="up">sert yükseliş</option></select>
-        <span class="bosluk"></span>
-        <button type="button" id="nd-derin" class="dugme birincil">Derin aramayı başlat</button>
-      </div>
-      <div class="soluk-not">
-        <ul class="aciklama">
-          <li>5 adıma kadar arar; birkaç dakika arka planda çalışır.</li>
-          <li>Çoğu sonuç şanstır. Desteklenen zincir de yalnız adaydır.</li>
-        </ul>
-        <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
-          <ul class="aciklama">
-            <li>Üç geçiş: her hareket, büyük hareket (en uç %10), nadir neden (en uç %5).</li>
-            <li>Bu sırada başka sekmeye geçebilirsin.</li>
-            <li>Desteklenen zinciri ileri teste ekleyip izle.</li>
-          </ul>
-        </details>
-      </div>
-      <div class="soluk-not">
-        <ul class="aciklama">
-          <li>Hedeften geri gidip olası nedenleri tarar.</li>
-        </ul>
-        <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
-          <ul class="aciklama">
-            <li>Sektör, endeks, emtia, döviz, tahvil, faiz ve makro serileri.</li>
-            <li>Jeopolitik risk, siyasi olaylar ve takvim olayları.</li>
-            <li>İki yönde, hedefin iki yönü ve dört gecikmeyle taranır.</li>
-            <li>En iyi üç neden için ara adımlı zincirler de aranır.</li>
-          </ul>
-        </details>
-      </div>
-      <div id="nd-derin-ilerleme" class="soluk-not" role="status"></div>
-      <div id="nd-derin-sonuc"></div>
-    </div>
-    <div class="nd-bolum" data-bolum="arama" hidden>
-      <div class="nd-satir">
-        <select id="nd-ara-kip" class="kucuk-kontrol" aria-label="Arama türü" title="Nedenden ileri: seçtiğin neden nelere yol açıyor. Hedeften geri: seçtiğin hedefi neler etkiliyor (bütün aday nedenler iki yönde taranır, hepsi deneme sayılır)."><option value="neden">Nedenden ileri</option><option value="hedef">Hedeften geri (neler etkiliyor?)</option></select>
-        <span id="nd-ara-etiket" class="etiket">Neden</span>
-        <select id="nd-ara-neden" class="kucuk-kontrol nd-sutun" aria-label="Aramanın nedeni"></select>
-        <select id="nd-ara-yon" class="kucuk-kontrol" aria-label="Yön"><option value="down">sert düşüş</option><option value="up">sert yükseliş</option></select>
-        <select id="nd-ara-derinlik" class="kucuk-kontrol" aria-label="Adım sayısı"><option value="2">2 adım</option><option value="3">3 adım</option></select>
-        <label class="takvim-suzgec"><input type="checkbox" id="nd-ara-endeks"> Sektörü kendi endeksinden arındır</label>
-        <span class="bosluk"></span>
-        <button type="button" id="nd-ara" class="dugme birincil">Ara</button>
-      </div>
-      <div class="soluk-not">
-        <ul class="aciklama">
-          <li>Sadece sektörlerde arar; her aday bir deneme sayılır.</li>
-        </ul>
-        <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
-          <ul class="aciklama">
-            <li>Geniş arama, düzeltmeden geçmeyi zorlaştırır.</li>
-            <li>Bulunan zinciri hipotez olarak not al ve ileriye dönük izle.</li>
-            <li>Hedeften geri: hedefi etkileyen sektörler taranır, zincir aranmaz.</li>
-          </ul>
-        </details>
-      </div>
-      <div id="nd-ara-sonuc"></div>
-    </div>
-    <div class="nd-bolum" data-bolum="gemini" hidden>
-      <textarea id="nd-soru" class="kucuk-kontrol nd-soru" rows="3" maxlength="1000" placeholder="Örn. Petrol fiyatı Türkiye'deki sektörleri nasıl etkiler?"></textarea>
-      <div class="nd-satir">
-        <select id="nd-oneri-sayi" class="kucuk-kontrol" aria-label="Öneri sayısı"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
-        <span class="soluk-not">Gemini mekanizmasıyla zincir önerir, motor ölçer. Her öneri deneme sayılır ve ileri test kaydına girer (model geçmişi biliyor olabilir).</span>
-        <span class="bosluk"></span>
-        <button type="button" id="nd-oner" class="dugme birincil">Öner</button>
-      </div>
-      <div id="nd-oneri-sonuc"></div>
-      <div class="nd-satir nd-dongu">
-        <span class="kucuk-baslik">Otomatik araştırma</span>
-        <select id="nd-dongu-tur" class="kucuk-kontrol" aria-label="Tur sayısı"><option value="1">1 tur</option><option value="2">2 tur</option><option value="3" selected>3 tur</option><option value="5">5 tur</option><option value="10">10 tur</option></select>
-        <label class="takvim-suzgec"><input type="checkbox" id="nd-dongu-hisse"> Hisseleri de dahil et</label>
-        <label class="takvim-suzgec" title="Kapalıyken ücretsiz Gemini kotası bitince döngü durur; açıkken ücretli anahtarla devam eder (ücretlidir)."><input type="checkbox" id="nd-dongu-ucretli"> Ücretsiz kota bitince ücretli anahtara geç</label>
-        <span id="nd-dongu-sayac" class="soluk-not"></span>
-        <span class="bosluk"></span>
-        <button type="button" id="nd-dongu" class="dugme birincil">Döngüyü başlat</button>
-      </div>
-      <div class="soluk-not">
-        <ul class="aciklama">
-          <li>Tur tur çalışır: Gemini önerir, motor ölçer.</li>
-          <li>Tur arttıkça şans düzeltmesi sertleşir.</li>
-        </ul>
-        <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
-          <ul class="aciklama">
-            <li>Model yalnız bulma dönemi sonuçlarını görür, doğrulamayı görmez.</li>
-            <li>Her öneri deneme sayılır. Günlük tur sınırı vardır.</li>
-            <li>Tur başına öneri sayısı yukarıdaki seçimdir.</li>
-          </ul>
-        </details>
-      </div>
-      <div id="nd-dongu-sonuc"></div>
-    </div>
-    <div class="nd-bolum" data-bolum="sert" hidden>
-      <div class="nd-satir">
-        <select id="nd-sert-sutun" class="kucuk-kontrol nd-sutun" aria-label="Seri"></select>
-        <label class="takvim-suzgec">Başlangıç <input id="nd-sert-bas" type="date" class="kucuk-kontrol" value="2020-01-01"></label>
-        <label class="takvim-suzgec" title="Gizli arşiv (giriş yapıldıysa), merkez bankaları ve KAP/NSM şirket bildirimleri (30 dakikada bir) okunur"><input type="checkbox" id="nd-sert-haber"> Başlıkları güncelle</label>
-        <label class="takvim-suzgec"><input type="checkbox" id="nd-sert-gemini"> Gemini ile haber etiketi</label>
-        <span class="bosluk"></span>
-        <button type="button" id="nd-sert" class="dugme birincil">Göster</button>
-      </div>
-      <div class="soluk-not">
-        <ul class="aciklama">
-          <li>Sert hareket: son bir yılın en uç %2'lik günü.</li>
-          <li>Neden ve haber, takvim, fiyat ve resmi bildirimlerde aranır.</li>
-        </ul>
-        <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
-          <ul class="aciklama">
-            <li>Bilinen neden: aynı ya da önceki günün takvim olayı veya faiz kararı.</li>
-            <li>Ya da petrol, kur veya ABD faizinde sert hareket.</li>
-            <li>Haber: resmi kaynak ve şirket bildirimi (KAP, NSM) başlıkları.</li>
-            <li>"Başlıkları güncelle" ile gelir; anahtar varsa saatlik gizli arşiv de.</li>
-            <li>Arşivden önceki günlerde haber yok. Sosyal medya: veri yok.</li>
-          </ul>
-        </details>
-      </div>
-      <div id="nd-sert-sonuc"></div>
-    </div>
-    <div class="nd-bolum" data-bolum="kayit" hidden>
-      <span class="kucuk-baslik">YZ karnesi (kaynağa göre)</span>
-      <div id="nd-karne"></div>
-      <span class="kucuk-baslik">Denemeler (şans düzeltmesiyle)</span>
-      <div id="nd-denemeler"></div>
-      <span class="kucuk-baslik">Zincir karnesi (geçmiş hüküm ve ileri test)</span>
-      <div id="nd-ileri"></div>
-      <span class="kucuk-baslik" title="Zincir kur ile kurulan her zincirin son tahmini kendiliğinden buraya yazılır; süresi dolunca gerçekleşenle karşılaştırılır">Zincir tahminleri (ileri test)</span>
-      <div id="nd-zincir-tahmin"></div>
-      <span class="kucuk-baslik" title="Soru kutusunda belirgin çıkan her olay → hedef cevabı kendiliğinden buraya yazılır ve kayıttan sonraki olaylarla sınanır">Olay tahminleri (ileri test)</span>
-      <div id="nd-olay-ileri"></div>
-      <span class="kucuk-baslik" title="Haber aramasının bulduğu her haber bulunma zamanıyla buraya yazılır. Aynı hedef 24 saat içinde yeniden sorulursa arama yapılmaz, buradaki sonuç kullanılır.">Haber kaydı (aramayla bulunanlar)</span>
-      <div id="nd-haber-kayit"></div>
-    </div>
-  </div>
-</section>
-
 <!-- G-201: ilk açılış rehberi (sayfayı kilitlemeyen kart; vurgulanan öğe kart açıkken denenebilir). -->
 <section id="rehber" class="rehber" role="dialog" aria-labelledby="rehber-baslik" aria-describedby="rehber-metin" hidden>
   <div class="rehber-ust"><span id="rehber-adim" class="soluk-not"></span><span class="bosluk"></span><label class="soluk-not" for="rehber-konu">Konu</label><select id="rehber-konu" class="kucuk-kontrol" title="Rehberde gösterilecek pencere"></select><button type="button" id="rehber-gec" class="dugme kucuk-dugme" title="Rehberi kapat; Ayarlar → Detaylar'den yeniden açılır">Geç</button></div>
@@ -1811,25 +1510,25 @@
         </div>
         <div id="hesap-acik-alani" hidden>
           <p class="soluk-not">Giriş yapılan hesap: <strong id="hesap-kim" translate="no"></strong></p>
-          <div id="hesap-onay" class="nd-uyari" hidden><span>Hesabın onay bekliyor. Onay için bu kodu programı sana veren kişiye gönder:</span> <strong id="hesap-kod" translate="no"></strong>
+          <div id="hesap-onay" class="uyari-notu" hidden><span>Hesabın onay bekliyor. Onay için bu kodu programı sana veren kişiye gönder:</span> <strong id="hesap-kod" translate="no"></strong>
             <p>Ayarların ve listelerin şimdiden eşitlenir; veri paketi ve haber arşivi onaydan sonra iner.</p>
           </div>
           <p id="hesap-dogum-satiri" class="soluk-not" hidden>Doğum tarihin: <strong id="hesap-dogum-yazili" translate="no"></strong></p>
           <div id="hesap-dogum-eksik" class="ayar-guncelleme hesap-formu" hidden>
-            <p class="nd-uyari">Doğum tarihin eksik.</p>
+            <p class="uyari-notu">Doğum tarihin eksik.</p>
             <p class="soluk-not">Doğum tarihin üyelik kaydın için istenir; yalnız sen ve programı yöneten kişi görür.</p>
             <label class="hesap-dogum">Doğum tarihi<input id="hesap-dogum-yeni" type="date" min="1900-01-01" autocomplete="bday" class="anahtar-kutusu"></label>
             <button type="button" id="hesap-dogum-kaydet" class="dugme birincil">Kaydet</button>
           </div>
           <div id="hesap-soru" hidden>
-            <p class="nd-uyari yalniz-masaustu">Hem bu bilgisayarda hem hesabında kayıtlı veri var. Hangisi kalsın? İki seçenekte de önce bu bilgisayardaki verinin yedeği alınır.</p>
-            <div class="nd-uyari yalniz-site">
+            <p class="uyari-notu yalniz-masaustu">Hem bu bilgisayarda hem hesabında kayıtlı veri var. Hangisi kalsın? İki seçenekte de önce bu bilgisayardaki verinin yedeği alınır.</p>
+            <div class="uyari-notu yalniz-site">
               <ul class="aciklama">
                 <li>Hem sitede hem hesabında veri var. Hangisi kalsın?</li>
                 <li>Önce sitedeki verinin yedeği alınır; programı yöneten kişi geri yükleyebilir.</li>
               </ul>
             </div>
-            <p id="hesap-soru-baska" class="nd-uyari" hidden>Bu bilgisayardaki veri başka bir hesaba bağlıydı. Sana ait değilse "Hesaptakini al"ı seç.</p>
+            <p id="hesap-soru-baska" class="uyari-notu" hidden>Bu bilgisayardaki veri başka bir hesaba bağlıydı. Sana ait değilse "Hesaptakini al"ı seç.</p>
             <p id="hesap-soru-burada" class="soluk-not"></p>
             <p id="hesap-soru-hesapta" class="soluk-not"></p>
             <div class="ayar-dugmeler">
@@ -1843,7 +1542,7 @@
           </div>
           <ul id="hesap-sorunlar" class="soluk-not" hidden></ul>
           <div id="hesap-gelen" hidden>
-            <p class="nd-uyari">Başka bilgisayarından kod geldi. Sen eklemeden çalışmaz; tanımadığın kodu ekleme.</p>
+            <p class="uyari-notu">Başka bilgisayarından kod geldi. Sen eklemeden çalışmaz; tanımadığın kodu ekleme.</p>
             <ul id="hesap-gelen-liste"></ul>
           </div>
           <div class="ayar-dugmeler">
@@ -1851,7 +1550,7 @@
             <button type="button" id="hesap-sil" class="dugme">Hesabımı sil…</button>
           </div>
           <div id="hesap-sil-onay" class="ayar-guncelleme" hidden>
-            <div class="nd-uyari">
+            <div class="uyari-notu">
               <ul class="aciklama">
                 <li>Hesabın ve buluttaki verin kalıcı olarak silinir; geri alınamaz.</li>
                 <li>Bu bilgisayardaki kayıtların kalır.</li>
@@ -1912,7 +1611,7 @@
         <h4 class="ayar-alt-baslik">Fiyat verisi</h4>
         <p id="ayarlar-veri-durum" class="soluk-not"></p>
         <p id="ayarlar-paket-durum" class="soluk-not" title="Gece hazırlanan fiyat paketi (giriş ister). Paketteki semboller Yahoo'ya gitmeden açılır; Yahoo sadece paketten sonraki günler ve paketsiz semboller için kullanılır."></p>
-        <div id="ayarlar-paket-uyari" class="nd-uyari" hidden>
+        <div id="ayarlar-paket-uyari" class="uyari-notu" hidden>
           <ul class="aciklama">
             <li>Veri paketi kapalı. Açmak için giriş yap (Ayarlar → Hesap).</li>
             <li>Testlerin sonucu paketli bilgisayarlardakinden farklı çıkabilir.</li>
@@ -1923,7 +1622,7 @@
             </ul>
           </details>
         </div>
-        <div id="ayarlar-paket-onay" class="nd-uyari" hidden>
+        <div id="ayarlar-paket-onay" class="uyari-notu" hidden>
           <ul class="aciklama">
             <li>Veri paketi hesabın onaylanınca iner.</li>
             <li>O zamana kadar test sonuçları farklı çıkabilir.</li>
@@ -1940,31 +1639,6 @@
           <span id="ayarlar-veri-is" class="soluk-not" role="status"></span>
         </div>
       </section>
-      <!-- G-424 (12.12): Google aramalı haber taramasının aylık sınırı (Nedensellik → Soru). -->
-      <section class="ayar-icerik" data-bolum="arama" data-grup="veri" hidden>
-        <h4 class="ayar-alt-baslik">Haber araması</h4>
-        <div class="soluk-not">
-          <ul class="aciklama">
-            <li>"Güncel haberleri de ara" Google araması seçiliyken ücretlidir.</li>
-            <li>Aylık sınıra gelince arama yapılmaz.</li>
-          </ul>
-          <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
-            <ul class="aciklama">
-              <li>Seçenek İlişki istatistiği → Soru bölümündedir; Gemini'nin Google aramasını kullanır.</li>
-              <li>Haber siteleri (RSS) seçiliyken sınıra sayılmaz.</li>
-              <li>Sınır dolunca sadece ölçülen olaylar gösterilir.</li>
-              <li>Aynı hedef aynı gün ikinci kez aranmaz; zamanlanmış arama yoktur.</li>
-            </ul>
-          </details>
-        </div>
-        <label class="ayar-satiri genis">Aylık arama sınırı
-          <input id="ayarlar-arama-sinir" type="number" min="0" max="100000" step="50" class="kucuk-kontrol" title="0 yazarsan haber araması hiç yapılmaz">
-        </label>
-        <div class="ayar-guncelleme">
-          <button type="button" id="ayarlar-arama-kaydet" class="dugme">Kaydet</button>
-          <span id="ayarlar-arama-durum" class="soluk-not" role="status"></span>
-        </div>
-      </section>
       <!-- G-186 (11.12): kullanıcı verisi tek dosyaya yedeklenir ve geri yüklenir. -->
       <section class="ayar-icerik" data-bolum="yedek" data-grup="veri" hidden>
         <h4 class="ayar-alt-baslik">Yedekleme</h4>
@@ -1976,7 +1650,7 @@
           <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
             <ul class="aciklama">
               <li>Stratejiler, göstergeler, kağıt işlemler, alarmlar, çizimler ve listeler.</li>
-              <li>İleri test, ilişki istatistiği ve deneme geçmişi.</li>
+              <li>İleri test ve deneme geçmişi.</li>
             </ul>
           </details>
         </div>
@@ -2007,7 +1681,7 @@
           </ul>
           <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
             <ul class="aciklama">
-              <li>Anahtar ister: yapay zekayla strateji üretmek, bazı İlişki istatistiği soruları.</li>
+              <li>Anahtar ister: yapay zekayla strateji üretmek.</li>
             </ul>
           </details>
         </div>

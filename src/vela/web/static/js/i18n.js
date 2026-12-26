@@ -37,7 +37,7 @@ export const languageChoice = () => choice;
 export const locale = () => LOCALES[choice] ?? 'tr-TR';
 
 // G-215: English (ya da Deutsch) seçiliyse bu sayfanın sunucuya giden her isteği dili `X-Vela-Dil` başlığıyla bildirir; sunucu
-// Gemini'den (nedensellik önerisi, ortak neden, "Gemini ile anlat", araştırma) o dilde cevap ister. Türkçede
+// Gemini'den (araştırma, tarama) o dilde cevap ister. Türkçede
 // istekler değişmez (sunucunun varsayılanı Türkçe; DEFAULT_LANGUAGE English olduğundan yeni kullanıcıda başlık gider). Başka siteye giden isteklere başlık eklenmez.
 if (choice !== 'tr' && typeof window !== 'undefined' && window.fetch) {
   const originalFetch = window.fetch.bind(window);

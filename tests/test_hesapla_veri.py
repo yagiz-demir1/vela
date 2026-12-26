@@ -10,7 +10,6 @@ import pytest
 from fastapi.testclient import TestClient
 from sahte_supabase import KEY, FakeSupabase
 
-from vela.causal import headline_log
 from vela.data import news_sync, pack, pack_sync, private_repo
 from vela.web import account_api
 from vela.web.app import create_app
@@ -130,7 +129,7 @@ def test_news_files_come_with_the_account_and_a_missing_one_is_a_404(client, clo
     cloud.private["contents/haberler.csv?ref=kayit/haberler"] = b"id,date"
     assert news_sync.default_get(news_sync.ARCHIVE_URL, news_sync.token()) == b"id,date"
     with pytest.raises(urllib.error.HTTPError) as error:
-        news_sync.default_get(headline_log.REMOTE_URL.format(name=headline_log.FILE), news_sync.token())
+        news_sync.default_get(f"{private_repo.REPO}contents/haber-olaylari.csv?ref=kayit/haber-olaylari", news_sync.token())
     assert error.value.code == 404
 
 

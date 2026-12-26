@@ -96,20 +96,6 @@ def test_edgar_is_a_registered_company_source_but_not_run_by_default(tmp_path):
     assert all(news.SOURCES[code].kind == "resmi" for code in news.default_sources())
 
 
-def test_company_filings_are_candidates_only_for_that_companys_own_moves():
-    """170 şirketin bildirimi her endeks hareketine aday olmasın: şirket bildirimi sadece kendi hissesinin hareketinde."""
-    from vela.causal import sharp
-
-    rows = [{"id": "a", "source": "sec_edgar", "title": "AAPL 8-K: Faaliyet sonuçları (2.02)", "url": "https://sec/1",
-             "published_utc": "2026-12-09T05:15:00Z", "first_seen_utc": "2026-12-09T06:00:00Z"},
-            {"id": "b", "source": "fed", "title": "FOMC", "url": "https://fed/1",
-             "published_utc": "2026-12-09T06:00:00Z", "first_seen_utc": "2026-12-09T06:00:00Z"}]
-    start, end = pd.Timestamp("2026-12-08T15:00Z"), pd.Timestamp("2026-12-09T15:00Z")
-    assert [h["id"] for h in sharp.candidate_headlines(rows, start, end, column="close:AAPL")] == ["a", "b"]
-    assert [h["id"] for h in sharp.candidate_headlines(rows, start, end, column="close:^GSPC")] == ["b"]
-    assert [h["id"] for h in sharp.candidate_headlines(rows, start, end)] == ["a", "b"]  # sütun verilmezse süzme yok
-
-
 def test_wrongly_timed_rows_older_than_the_lookback_are_read_again_for_a_while():
     """G-1053: 30 günü dolan eski satırlar da düzelsin diye, belirli bir tarihe kadar ilk okunan bildirimlere dönülür."""
     def days(today):

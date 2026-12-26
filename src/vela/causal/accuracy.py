@@ -32,7 +32,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from vela.causal import events, headline_log, propose, situation, wiki_log
+from vela.causal import common, events, headline_log, wiki_log
 from vela.data.atomic import atomic_write_text
 
 SETS = {"haber": "haber.csv", "wiki": "wiki.csv"}
@@ -103,7 +103,7 @@ def _wiki_types(frame: pd.DataFrame, ask: Callable[..., str], catalog: list[dict
     for start in range(0, len(rows), wiki_log.BATCH):
         group = rows[start:start + wiki_log.BATCH]
         items = [{"day": row["date"], "category": row["category"], "text": row["text"]} for row in group]
-        answer = propose.call(ask, wiki_log.build_prompt(items, catalog), wiki_log.schema(codes))
+        answer = common.call(ask, wiki_log.build_prompt(items, catalog), wiki_log.schema(codes))
         for row, label in zip(group, wiki_log.parse_answer(answer, len(group), set(codes)), strict=True):
             row.update(label)
         wiki_log._confirm(ask, group, catalog, codes)  # kayıttaki gibi: nadir türler ikinci kez sorulur (G-818)
@@ -185,7 +185,7 @@ def main(argv: list[str] | None = None) -> int:
         except gemini.QuotaExhausted as error:
             print(f"Gemini anahtarı yok: {error}")
             code = 2
-    stamp = pd.Timestamp(situation.now()).strftime(situation.STAMP)
+    stamp = pd.Timestamp(common.now()).strftime(common.STAMP)
     out: dict = {"time": stamp, "sets": []}
     for name in args.tur or list(SETS):
         try:

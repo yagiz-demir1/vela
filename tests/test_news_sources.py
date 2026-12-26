@@ -1,11 +1,10 @@
 """G-149: haber kaynağı arayüzü. KAP ya da sosyal medya gibi yeni bir kaynak tek bir `news.register` çağrısıyla
-eklenir; arşiv, kaynak sağlığı ve sert hareket açıklaması onu kendiliğinden kullanır."""
+eklenir; arşiv, kaynak sağlığı onu kendiliğinden kullanır."""
 
 import json
 
 import pytest
 
-from vela.causal import sharp
 from vela.data import news
 
 NOW = "2026-12-09T12:00:00Z"
@@ -70,17 +69,3 @@ def test_failing_custom_reader_does_not_stop_other_sources(tmp_path):
     news.register(news.Source("ornek_sirket", "KAP", "TR", kind="sirket", reader=broken))
     summary = news.run(tmp_path / "h.csv", fetch=lambda url: "", now=NOW, sources=["ornek_sirket"])
     assert summary["failed"] == {"ornek_sirket": "RuntimeError: biçim değişti"}
-
-
-def test_sharp_moves_report_source_kind_and_social_media_coverage():
-    rows = [{"id": "a", "source": "ornek_sirket", "title": "THYAO sipariş", "url": "https://kap.example/1",
-             "published_utc": "2026-12-09T05:15:00Z", "first_seen_utc": NOW},
-            {"id": "b", "source": "fed", "title": "FOMC", "url": "https://fed/1",
-             "published_utc": "2026-12-09T06:00:00Z", "first_seen_utc": NOW}]
-    news.register(news.Source("ornek_sirket", "KAP", "TR", kind="sirket", reader=_kap_reader))
-    import pandas as pd
-    found = sharp.candidate_headlines(rows, pd.Timestamp("2026-12-08T15:00Z"), pd.Timestamp("2026-12-09T15:00Z"))
-    assert {h["source"]: h["kind"] for h in found} == {"ornek_sirket": "sirket", "fed": "resmi"}
-    assert sharp.social_media_note() == "veri yok"
-    news.register(news.Source("x_tcmb", "TCMB sosyal medya hesabı", "TR", kind="sosyal", reader=lambda f: []))
-    assert sharp.social_media_note() is None  # sosyal medya kaynağı var: başlıkları adaylara girer

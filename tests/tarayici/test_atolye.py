@@ -8,7 +8,7 @@ def test_workshop_groups_three_pages_under_one_heading(app):
     app.page.wait_for_selector("#gecmis", state="visible")
     assert app.page.get_attribute("#sayfa-atolye", "aria-pressed") == "true"
     names = app.page.locator("#atolye-sekmeleri button").all_text_contents()
-    assert names == ["Sonuç geçmişi", "Geriye dönük test", "Parametre arama", "Çapraz test", "Strateji karması", "İlişki istatistiği"]  # G-146; G-412; 12.12; G-540; G-830; G-842
+    assert names == ["Sonuç geçmişi", "Geriye dönük test", "Parametre arama", "Çapraz test", "Strateji karması"]  # G-412; G-540; G-830; G-842; G-1604
 
     app.page.click("#sayfa-capraz")
     app.page.wait_for_selector("#capraz", state="visible")
@@ -35,24 +35,13 @@ def test_workshop_groups_three_pages_under_one_heading(app):
     assert app.problems == []
 
 
-def test_strategy_ideas_page_says_what_it_does_and_points_to_causality(app):
-    """G-412 (Yağız, 12.12): eski "Yapay zeka araştırması" nedensellik bulur sanılıyordu; ad ve not bunu ayırır."""
+def test_strategy_ideas_page_says_what_it_does(app):
+    """G-412 (Yağız, 12.12): sayfanın adı ve notu al-sat stratejisi ürettiğini söyler, "araştırma" demez."""
     app.open()
     app.page.click("#sayfa-atolye")
     app.page.click("#sayfa-arastirma")
     app.page.wait_for_selector("#arastirma", state="visible")
     assert app.page.get_attribute("#arastirma", "aria-label") == "Geriye dönük test"
     hint = app.page.inner_text("#arastirma-amac-notu")
-    assert "al-sat stratejisi" in hint and "İlişki istatistiği" in hint
+    assert "al-sat stratejisi" in hint and "İlişki istatistiği" not in hint
     assert "araştırma" not in app.page.inner_text("#arastirma .arastirma-ust").lower()
-
-
-def test_relationship_statistics_tab_name(app):
-    """12.12 (Yağız): sekme nedenselliği kanıtlamaz, olaydan sonraki tepkinin istatistiğini tutar: adı "İlişki istatistiği"."""
-    app.open()
-    app.open_workshop("nedensellik")
-    app.page.wait_for_selector("#nedensellik", state="visible")
-    assert app.page.inner_text("#sayfa-nedensellik") == "İlişki istatistiği"
-    assert app.page.get_attribute("#nedensellik", "aria-label") == "İlişki istatistiği"
-    assert app.page.text_content("#nedensellik .arastirma-baslik-satiri .kucuk-baslik") == "İlişki istatistiği"
-    assert "nedensellik" not in app.page.get_attribute("#sayfa-nedensellik", "title").lower()

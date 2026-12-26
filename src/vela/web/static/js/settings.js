@@ -3,7 +3,7 @@
 import { $ } from './dom.js';
 import { isoDay } from './format.js';
 import {
-  checkForUpdate, clearErrorLog, createBackup, deleteGeminiKey, fetchBackups, fetchAiLink, fetchDataRefresh, fetchErrorLog, fetchErrorText, fetchGeminiKey, fetchSearchBudget, fetchVersion, saveSearchLimit,
+  checkForUpdate, clearErrorLog, createBackup, deleteGeminiKey, fetchBackups, fetchAiLink, fetchDataRefresh, fetchErrorLog, fetchErrorText, fetchGeminiKey, fetchVersion,
   openBackupFolder, openErrorFolder, restoreBackup, saveGeminiKey, saveProblemReport, startDataRefresh, switchAiLink, uploadBackup,
 } from './api.js';
 import { ZONES, clockSettings, formatMoment, setClockSettings } from './clock.js';
@@ -395,37 +395,6 @@ function setupClock() {
   show();
 }
 
-// G-424: Ayarlar → Haber araması (Nedensellik sorularındaki Google aramasının aylık sınırı ve sayacı).
-export function searchBudgetText(state) {
-  return `Bu ay ${state.used} / ${state.limit} arama kullanıldı; ${state.left} kaldı.`;
-}
-
-function showSearchBudget(state, fillInput = true) {
-  if (fillInput) $('ayarlar-arama-sinir').value = state.limit;
-  const status = $('ayarlar-arama-durum');
-  status.textContent = searchBudgetText(state);
-  status.classList.toggle('nd-uyari', Boolean(state.warning));
-  if (state.warning) status.textContent += ' Sınıra yaklaşıldı.';
-}
-
-function refreshSearchBudget(fillInput = true) {
-  return fetchSearchBudget().then((state) => showSearchBudget(state, fillInput))
-    .catch(() => {});
-}
-
-function setupSearchBudget() {
-  $('ayarlar-arama-kaydet').addEventListener('click', () => {
-    const text = $('ayarlar-arama-sinir').value.trim();
-    const limit = Number(text);
-    if (text === '' || !Number.isInteger(limit) || limit < 0 || limit > 100000) { // boş kutu 0 sayılmaz
-      $('ayarlar-arama-durum').textContent = 'Sınır 0 ile 100000 arasında tam sayı olmalı.';
-      return;
-    }
-    saveSearchLimit(limit).then((state) => showSearchBudget(state))
-      .catch((error) => { $('ayarlar-arama-durum').textContent = `Kaydedilemedi: ${error.message}`; });
-  });
-}
-
 // Menüde seçilen grubun bölümleri sağda birlikte açılır (G-1660). `name` grup ya da bölüm adıdır.
 function showSection(name) {
   const dialog = $('ayarlar-penceresi');
@@ -439,7 +408,6 @@ function showSection(name) {
   if (group === 'hesap') openAccountSection();
   if (group === 'veri') {
     refreshDataState();
-    refreshSearchBudget();
     confirmRestore(false);
     $('ayarlar-yedek-durum').textContent = '';
     refreshBackups();
@@ -468,7 +436,6 @@ export function setupSettings() {
   setupStartScreenSettings(); // G-922
   setupErrorLog();
   setupBackup();
-  setupSearchBudget();
   setupGeminiKey();
   setupAiLink();
   setupAccount(); // G-942
@@ -478,13 +445,11 @@ export function setupSettings() {
     row.addEventListener('click', () => showSection(row.dataset.bolum));
   }
   // Enter kutunun kendi Kaydet'ine basar; yoksa formun tek gönder düğmesi (Kapat) sayfayı kapatırdı.
-  for (const [input, button] of [['ayarlar-arama-sinir', 'ayarlar-arama-kaydet'], ['ayarlar-gemini-anahtari', 'ayarlar-gemini-kaydet']]) {
-    $(input).addEventListener('keydown', (event) => {
-      if (event.key !== 'Enter') return;
-      event.preventDefault();
-      $(button).click();
-    });
-  }
+  $('ayarlar-gemini-anahtari').addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    $('ayarlar-gemini-kaydet').click();
+  });
   $('ayarlar-veri-guncelle').addEventListener('click', startRefresh);
   window.addEventListener('pywebviewready', showExit);
   showExit();

@@ -10,7 +10,7 @@ from sayfa import GUIDE_SEEN_SCRIPT, AppPage
 
 PAGES = [("sayfa-piyasa-bakisi", s) for s in ["piyasa", "gezgin", "veri-sagligi"]] + \
         [("sayfa-tarama-sistemleri", s) for s in ["tarayici", "faktor"]] + \
-        [("sayfa-atolye", s) for s in ["gecmis", "arastirma", "capraz", "karma", "nedensellik"]] + \
+        [("sayfa-atolye", s) for s in ["gecmis", "arastirma", "capraz", "karma"]] + \
         [("sayfa-haberler", s) for s in ["takvim", "basliklar"]]
 LAST_ROWS_REACHABLE = """() => {
   const out = [];
@@ -54,7 +54,7 @@ def test_every_full_page_table_scrolls_to_its_last_row(browser, server):
     assert problems == {}
 
 
-WORKSHOP = ["gecmis", "arastirma", "parametre", "capraz", "karma", "nedensellik"]
+WORKSHOP = ["gecmis", "arastirma", "parametre", "capraz", "karma"]
 RESULT_AREA = """(id) => {
   const page = document.getElementById(id);
   const area = page.querySelector(':scope > :is(.arastirma-govde, .aday-kolonu, .alt-icerik)');

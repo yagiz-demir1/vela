@@ -1,7 +1,7 @@
 """Haberler → Başlıklar (11.12, Yağız: "yapılmış ama arayüzde olmayanlar").
 
-Başlık arşivi bu bilgisayarda: `veri/nedensellik/haberler.csv` (`VELA_NEDENSELLIK_DIR`; nedensellik ekranındaki
-"Başlıkları güncelle" ile aynı dosya, biçimi `vela.data.news`). Kaynaklar: merkez bankaları ve resmi kurumlar
+Başlık arşivi bu bilgisayarda: `veri/nedensellik/haberler.csv` (`VELA_NEDENSELLIK_DIR`; biçimi
+`vela.data.news`). Kaynaklar: merkez bankaları ve resmi kurumlar
 (RSS), şirket bildirimleri (KAP, SEC EDGAR, FCA NSM). Sadece başlık, bağlantı ve zaman vardır; metin saklanmaz.
 
 - `GET /api/news?symbol=&kind=&source=&q=&limit=`: en yeni üstte. `symbol` sadece o şirketin bildirimleri (başlığın
@@ -39,7 +39,7 @@ from typing import Callable
 import pandas as pd
 from fastapi import FastAPI, Query, Request
 
-from vela.causal import events, headline_archive, headline_log, prefilter, workspace
+from vela.causal import common, events, headline_archive, headline_log, prefilter
 from vela.data import news, news_sync, pack_sync
 
 MAX_LIMIT = 2000
@@ -47,7 +47,7 @@ _FOLD = str.maketrans("çğıöşüâîûÇĞIİÖŞÜ", "cgiosuaiucgiiosu")
 
 
 def headlines_path() -> Path:
-    return workspace.folder() / "haberler.csv"
+    return common.folder() / "haberler.csv"
 
 
 def fold(text: str) -> str:

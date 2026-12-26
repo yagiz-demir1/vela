@@ -282,15 +282,6 @@ def test_every_news_event_type_title_is_translated():
         assert [title for title in titles if title not in dictionary] == []
 
 
-def test_news_history_titles_of_proxy_types_are_translated():
-    """G-881: vekilli türlerin haber geçmişi ayrı türdür; başlıkları da iki sözlükte olmalı."""
-    from vela.causal import events
-
-    titles = [events.GEOPOLITICS[f"{code}{events.NEWS_TWIN_SUFFIX}"] for code in events.NEWS_TWINS]
-    for dictionary in (load_dictionary()["exact"], load_german()["exact"]):
-        assert [title for title in titles if title not in dictionary] == []
-
-
 def test_exact_keys_have_no_placeholder():  # G-1368: "{}" içeren cümle "exact"te durursa hiçbir metne uymaz
     for dictionary in (load_dictionary(), load_german()):
         assert [key for key in dictionary["exact"] if "{}" in key or "{n}" in key] == []
@@ -318,7 +309,7 @@ console.log(JSON.stringify(JSON.parse(readFileSync(0, 'utf8')).map((text) => t(t
 
 def test_texts_made_by_the_server_are_fully_translated():  # G-1368
     """Veri ve hata metinleri sayfadaki çevirmenden (i18n.js) geçince hiç Türkçe parça kalmamalı."""
-    from vela.causal import headlines, propose, scan_health
+    from vela.causal import headlines, scan_health
     from vela.data import external
     from vela.engine.layers import opsiyon, prepared_legs, spot, vadeli
     from vela.engine.sessions import TIMING_TEXTS
@@ -330,13 +321,12 @@ def test_texts_made_by_the_server_are_fully_translated():  # G-1368
             prepared_legs(make(), pd.bdate_range("2020-01-01", periods=5))
         return str(caught.value)
 
-    texts = [*propose.POLITICAL.values(), scan_health.KNOWN_GAPS[0][3], *TIMING_TEXTS.values(), *LAYERED_EXECUTIONS.values(), MIXED_NOTE,
+    texts = [scan_health.KNOWN_GAPS[0][3], *TIMING_TEXTS.values(), *LAYERED_EXECUTIONS.values(), MIXED_NOTE,
              *(item["title"] for item in external.available()),
              *(source.title for source in headlines.EXTRA_FEEDS if "(" in source.title),
              "Reel getiri: sonuç ABD TÜFE (mevsimsellikten arındırılmış) ile enflasyondan arındırıldı (her gün, o gün yayımlanmış "
              "son değerle; veri 01.10.2026 dönemine kadar).",
              "Varlık zaten USD ile fiyatlanıyor; çevrim yapılmadı.", "Sonuçlar USD bazında; sinyaller yerel fiyattan hesaplandı.",
-             "Haber olay kaydı kullanıldı: son 48 saatte 12 önemli başlık (GitHub'da dört saatte bir sınıflanır).",
              "Russell 2000 endeksi (ABD küçük şirketler)", "Kayan pencere: al-tut'tan iyi 8 / 22 pencere (10 eşit)",
              error(lambda: vadeli(30)), error(lambda: spot(1.5)), error(lambda: opsiyon("put2")), error(lambda: vadeli(float("nan"))),
              error(lambda: opsiyon("satim", kullanim=0.95)), error(lambda: opsiyon("satim", oynaklik=0.2))]

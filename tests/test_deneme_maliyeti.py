@@ -12,7 +12,7 @@ from datetime import date
 import pytest
 
 from vela.research import cost
-from test_research_gemini import CODE_A, CODE_B, FakeHttp, FREE, PAID
+from test_research_gemini import CODE_A, CODE_B, FakeHttp, FREE, PAID, http_error, quota
 from vela.research.gemini import GeminiProposer
 
 
@@ -24,9 +24,9 @@ def billed(text, prompt, output, thoughts=None):
 
 
 def paid_only(responses, model="gemini-3.8-flash"):
-    http = FakeHttp(responses)
+    http = FakeHttp([http_error(429, quota(daily=True)), *responses])  # ücretsiz kota dolu: ücretli modele geçilir
     gemini = GeminiProposer({"free": FREE, "paid": PAID}, models=["m1"], paid_model=model, opener=http,
-                            sleep=lambda s: None, strong=True, strong_model=model)
+                            sleep=lambda s: None)
     return gemini, http
 
 

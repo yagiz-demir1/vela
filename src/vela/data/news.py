@@ -152,10 +152,6 @@ def _nsm_reader(fetch: Fetch) -> list[dict]:
     return nsm.read()
 
 
-def has_kind(kind: str) -> bool:
-    return any(source.kind == kind for source in SOURCES.values())
-
-
 SOURCES: dict[str, Source] = {}
 for _source in (
     # PPK yılda ~8 karar: 60 gün; günlük yayın yapan EIA: 10 gün.

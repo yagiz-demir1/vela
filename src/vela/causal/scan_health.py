@@ -37,7 +37,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from vela.causal import situation
+from vela.causal import common
 from vela.data.atomic import atomic_write_text
 
 FILE = "haber-kaynak-sagligi.json"
@@ -64,7 +64,7 @@ RUN_COLUMNS = ("time", "status", "window_hours", "scanned", "new", "stored", "wa
 
 
 def _stamp(moment) -> str:
-    return pd.Timestamp(moment).strftime(situation.STAMP)
+    return pd.Timestamp(moment).strftime(common.STAMP)
 
 
 def _moment(text) -> pd.Timestamp | None:

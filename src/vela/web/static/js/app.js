@@ -48,7 +48,6 @@ import { startPaperRecording } from './paper-background.js';
 import { setupCrossTestPage } from './cross-test.js';
 import { setupParamSearchPage } from './param-search.js';
 import { setupParamProgress } from './param-progress.js';
-import { setupCausalPage } from './causal.js';
 import { setupCalendarPage } from './calendar.js';
 import { openWorldEvent, setupWorldEventsPage } from './world-events.js';
 import { setupNewsPage } from './news.js';
@@ -467,7 +466,6 @@ async function start() {
   setupCrossTestPage({ getEditorCode: () => document.getElementById('strateji-kodu')?.value ?? '', onOpenSymbol: selectSymbol }); // G-540
   setupParamSearchPage({ getEditorCode: () => document.getElementById('strateji-kodu')?.value ?? '' }); // G-830
   setupParamProgress(); // G-906: süren arama başka sayfalarda da görünür
-  setupCausalPage(); // G-146: Strateji atölyesi → Nedensellik
   setupWorldEventsPage(); // G-1601: Haberler → Olaylar
   setupCalendarPage(); // 07.12: ekonomik takvim
   setupNewsPage({ getSymbol: () => state.symbol }); // 11.12: Haberler → Başlıklar

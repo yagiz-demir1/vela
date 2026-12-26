@@ -154,7 +154,6 @@ def test_everything_the_program_writes_stays_in_the_persons_folder(box):
         ("POST", "/api/strategy/test", single),
         ("POST", "/api/strategy/batch", {"code": CODE, "universe": "Benim"}),
         ("POST", "/api/news/refresh", {}),
-        ("POST", "/api/causal/build", {}),
     ]
     offline = {"/api/financials?symbol=GARAN.IS", "/api/events?symbol=GARAN.IS"}  # kaynağı yok; yazma yolu yine denenir
     for method, path, body in jobs:

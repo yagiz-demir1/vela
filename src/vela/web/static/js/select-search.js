@@ -45,7 +45,7 @@ export function searchable(select) {
     event.preventDefault(); // seçim yapıldı: klavye listeye geçer
     select.focus();
   });
-  // Seçim başka yerden değiştiyse (örnek soru, "Zincire aktar") seçili seri gizli kalmış olabilir: listeye gelince
+  // Seçim başka yerden değiştiyse seçili seri gizli kalmış olabilir: listeye gelince
   // eski arama silinir ve bütün liste döner. Eşleşmesi olmayan aramadan sonra da boş liste yerine hepsi açılır.
   const stale = () => {
     if (!select.selectedOptions[0]?.hidden) return;
