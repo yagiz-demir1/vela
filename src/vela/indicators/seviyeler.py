@@ -363,7 +363,8 @@ def calendar(index: pd.Index) -> pd.DataFrame:
     months = days.dt.year * 12 + days.dt.month
     count = days.ne(days.shift(1)).groupby(months).cumsum().where(months != months.iloc[:1].max())
     today = days.to_numpy().astype("datetime64[D]")
-    left = np.busday_count(today + 1, (today.astype("datetime64[M]") + 1).astype("datetime64[D]"))
+    next_month = today.astype("datetime64[M]") + np.timedelta64(1, "M")
+    left = np.busday_count(today + np.timedelta64(1, "D"), next_month.astype("datetime64[D]"))
     return pd.DataFrame({"gun": days.dt.dayofweek + 1, "ay": days.dt.month, "ay_gunu": count, "kalan": left},
                         index=index).astype(float)
 
