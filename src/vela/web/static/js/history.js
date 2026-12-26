@@ -8,6 +8,7 @@ import { beats, percent, decimal, tone, isoDay } from './format.js';
 import { $, element, confirmFirst, messageRow, setBoxStatus } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 import { assumptionsLabel } from './assumptions.js';
+import { BAR_NAMES } from './research-bars.js';
 import { riskLabel } from './risk.js';
 import { formatMoment } from './clock.js';
 import { openResearchCandidate } from './research.js';
@@ -225,14 +226,22 @@ function strategyCell(item) {
   return cell;
 }
 
-function valueCells(item) {
+/** Testin türü; günlük değilse mumu da yazılır (G-1712: 1 saat … Haftalık). */
+function kindCell(item) {
   const kind = KINDS[item.kind] ?? item.kind;
+  const cell = element('td', '', item.count > 1 ? `${kind} · ${item.count} ayar` : kind);
+  const bar = item.assumptions?.timeframe;
+  if (bar && bar !== '1d') cell.append(' ', element('span', 'soluk-not', BAR_NAMES[bar]));
+  return cell;
+}
+
+function valueCells(item) {
   const star = element('td', 'yildiz-hucresi');
   star.append(starButton(item));
   return [
     star,
     element('td', '', formatMoment(new Date(item.created_at), DATE_TIME)),
-    element('td', '', item.count > 1 ? `${kind} · ${item.count} ayar` : kind),
+    kindCell(item),
     strategyCell(item),
     element('td', 'sol', item.target),
     element('td', item.period === 'final' ? 'uyari' : '', PERIODS[item.period] ?? item.period),

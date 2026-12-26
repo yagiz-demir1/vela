@@ -137,7 +137,7 @@ def series(prices: pd.DataFrame, measured: str, code: int, *windows: int) -> pd.
         relative.need_previous_day(prices, known, name)
     if strict or not relative.same_zone(symbol, ticker):
         known = relative.next_day(known)
-    if strict and timeframe in PERIOD_RULES:  # g.haftalik: mumların tarihi dönemin son takvim günüdür
+    if strict and timeframe in PERIOD_RULES and not getattr(loader, "own_bars", False):  # g.haftalik: mumların tarihi dönemin son takvim günüdür
         known = known.resample(PERIOD_RULES[timeframe]).last().dropna()
     return relative.on_bars(prices, known, name)
 

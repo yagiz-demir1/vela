@@ -19,6 +19,7 @@ from vela.engine.mixed_cash import MixedCash, earned
 from vela.engine.orders import Orders, add_summaries
 from vela.engine.sessions import spread_cash
 from vela.metrics import equity_metrics, finite_or_none, sortino
+from vela.research.bars import hour_steps
 from vela.research.evaluate import NO_INTEREST_NOTE, Member, evaluate_candidate, shared_closes
 from vela.research.layered import Account, LayeredBook
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_free_note, cost_note, effective_cost, half_day_steps,
@@ -165,7 +166,8 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
                       compare_cash: bool = False, timing: str = "kapanis",
                       history: dict[str, pd.DataFrame] | None = None, member: Member | None = None,
                       legs: dict[str, list[Leg]] | None = None, orders: dict[str, Orders] | None = None,
-                      fresh: dict[str, pd.Series] | None = None) -> dict:
+                      fresh: dict[str, pd.Series] | None = None,
+                      hours: dict[str, tuple[pd.DataFrame, pd.Series]] | None = None) -> dict:
     """Adayın evrendeki sonucu, verilen varsayımlarla (`evaluate_candidate` çıktısı + ek alanlar).
 
     Ek alanlar: `assumptions`, `notes`, `conversion_errors` (USD'ye çevrilemeyen semboller; hesaba girmez),
@@ -177,13 +179,16 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
     listesinde üyelik; sembol üye olmadığı günlerde pozisyon almaz, al-tut'ta da sayılmaz. `legs` (G-1220): katmanlı
     stratejinin katmanları; sonuçta `layers` (katman raporu) olur, `alt` olmaz (`vela.web.layered_measure`). `orders`
     (G-1411): sembolün gün içi emirleri, `fresh` giriş koşulunun yenilendiği günler; sonuçta `orders` (sayılar) olur.
+    `hours` (G-1711): saatlik mumda çalışan stratejinin mumları ve kararları; işlem sonraki mumun açılışındadır,
+    varsayımlardaki işlem zamanı kullanılmaz (`vela.research.bars.hour_steps`).
     """
     notes: list[str] = []
     if legs is not None:
         assumptions, notes = layered_assumptions(assumptions, positions)
         compare_cash = False
-    steps: dict[str, pd.DataFrame] | None = None if timing == "kapanis" and orders is None else {}
+    steps: dict[str, pd.DataFrame] | None = None if timing == "kapanis" and orders is None and hours is None else {}
     daily: dict[str, pd.Series] | None = None if orders is None else {}
+    shares: dict[str, pd.Series] | None = None if hours is None else {}
     counts: list[dict] = []
     skipped: dict[str, float] = {}
     errors: dict[str, str] = {}
@@ -224,6 +229,11 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
         kept[symbol], short_note = allowed_positions(series, symbol, assumptions)
         if short_note:
             blocked += 1
+        if hours is not None:
+            price, kept[symbol], shares[symbol] = hour_steps(*hours[symbol], frame.index)
+            rate = (measure.close / frame["close"]).reindex(price.index.normalize()).to_numpy(dtype=float)
+            steps[symbol] = price.mul(rate, axis=0)
+            continue
         if orders is not None:
             if symbol not in orders:
                 errors[symbol] = NO_ORDERS
@@ -263,6 +273,8 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
                      "çevrilemez.")
     if legs is not None:
         portfolio_positions, lag_notes = kept, []  # gecikme hesapların katmanlarında
+    elif hours is not None:
+        portfolio_positions, lag_notes = kept, []  # nota mumu bilen çağıran yazar
     elif steps is None:
         portfolio_positions, lag_notes = lag_for_execution(kept, assumptions)
     elif orders is not None:
@@ -289,12 +301,12 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
     result = evaluate_candidate(measured_frames, portfolio_positions, cost_bps, cash_returns=cash_returns,
                                 risk_free=risk_free, steps=steps, member=member, short_interest=futures,
                                 book=None if legs is None else LayeredBook(accounts, earned(cash_returns)), daily=daily,
-                                shared=shared)
+                                shared=shared, shares=shares)
     if orders is not None:
         result["orders"] = totals
     if legs is not None:
         notes += layer_notes(accounts, result["layers"], assumptions)
-    if timing != "kapanis":
+    if timing != "kapanis" or hours is not None:
         free, paid = result["cost"]["free_return"], result["metrics"]["total_return"]
         if free is not None and paid is not None:
             notes.append(cost_free_note(free, paid))

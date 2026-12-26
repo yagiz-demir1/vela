@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pandas as pd
 
 from vela.data import breadth, yahoo_errors
+from vela.data.store import resample_prices
 from vela.indicators import genislik, relative, sector
 from vela.indicators.timeframe import PERIOD_RULES, higher_bars
 
@@ -100,15 +101,21 @@ class AlarmLoader:
 
 class StrictLoader:
     """Toplanan kapanışların okuyucusu; `strict`: göstergeler veri yokken boş değer yerine hata verir. `fresh`: aynı
-    piyasanın son günü de gelmiş olmalı (takip: yazılan pozisyon sonradan değişmez)."""
+    piyasanın son günü de gelmiş olmalı (takip: yazılan pozisyon sonradan değişmez). `own_bars` (G-1710): testin kendi
+    mumları haftalık, tarihleri haftanın son işlem günü; başka sembollerin mumları da öyle verilir. `g.haftalik`'te ise
+    tarih dönemin son takvim günüdür."""
 
     strict = True
 
-    def __init__(self, closes: Closes, fresh: bool = False, members: dict[str, breadth.Members] | None = None):
+    def __init__(self, closes: Closes, fresh: bool = False, members: dict[str, breadth.Members] | None = None,
+                 own_bars: bool = False):
+        self.own_bars = own_bars
         self.closes = closes
         self.members = members or {}
         self.fresh = fresh
 
     def __call__(self, symbol: str, timeframe: str) -> pd.DataFrame:
         frame = self.closes[symbol]
-        return higher_bars(frame, timeframe) if timeframe in PERIOD_RULES else frame
+        if timeframe not in PERIOD_RULES:
+            return frame
+        return resample_prices(frame, timeframe) if self.own_bars else higher_bars(frame, timeframe)

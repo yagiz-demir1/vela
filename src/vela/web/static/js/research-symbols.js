@@ -53,7 +53,7 @@ export function createSymbolPicker(prefix, onChange = () => {}) {
   const node = (name) => $(`${prefix}-${name}`);
   const universeKey = `vela.${prefix}.evren`;
   const pickedKey = `vela.${prefix}.semboller`; // JSON dizi
-  const state = { picked: [], names: new Map(), loaded: false, borrowed: false }; // borrowed: gönderilen sonucun seçimi
+  const state = { picked: [], names: new Map(), crypto: new Set(), loaded: false, borrowed: false }; // borrowed: gönderilen sonucun seçimi
 
   function save() {
     if (state.borrowed) return; // G-1263: kullanıcının saklanan seçimi değişmez
@@ -115,6 +115,7 @@ export function createSymbolPicker(prefix, onChange = () => {}) {
     }));
     for (const item of symbols) {
       state.names.set(item.symbol, item.name);
+      if (item.asset_class === 'kripto') state.crypto.add(item.symbol);
       const option = element('option', '', `${item.symbol} · ${item.name}`);
       option.value = item.symbol;
       groups.get(symbolGroup(item)).append(option);
@@ -185,6 +186,7 @@ export function createSymbolPicker(prefix, onChange = () => {}) {
       option.value = universe.name;
       option.dataset.sayi = String(universe.tested ?? universe.count); // G-1032: eski üyeler de teste girer
       if (universe.stocks) option.dataset.hisse = '1';
+      if (universe.crypto) option.dataset.kripto = '1';
       if (universe.history_since) option.dataset.gecmis = universe.history_since;
       if (universe.history_estimated_until) option.dataset.tahmin = universe.history_estimated_until;
       lists.append(option);
@@ -247,6 +249,13 @@ export function createSymbolPicker(prefix, onChange = () => {}) {
     };
   }
 
+  /** Seçilen sembollerin hepsi kripto mu (G-1712: saatlik mum)? */
+  function onlyCrypto() {
+    const select = node('evren');
+    if (select.value !== OWN_PICK) return select.selectedOptions[0]?.dataset.kripto === '1';
+    return state.picked.length > 0 && state.picked.every((symbol) => state.crypto.has(symbol));
+  }
+
   /** Test edilecek sembol sayısı (G-906: süre tahmini). */
   function count() {
     const select = node('evren');
@@ -267,11 +276,14 @@ export function createSymbolPicker(prefix, onChange = () => {}) {
     });
   }
 
-  return { load, request, count, setup, choose, chosen };
+  return { load, request, count, setup, choose, chosen, onlyCrypto };
 }
 
 // Strateji fikirleri sayfasının seçicisi (G-570).
-const research = createSymbolPicker('arastirma');
+let universeChanged = () => {};
+const research = createSymbolPicker('arastirma', () => universeChanged());
+export const onUniverseChange = (listener) => { universeChanged = listener; };
+export const { onlyCrypto } = research;
 export const loadUniverses = research.load;
 export const universeRequest = research.request;
 export const setupSymbolPicker = research.setup;

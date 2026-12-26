@@ -4778,7 +4778,6 @@
     "Katman (spot, vadeli, opsiyon) döndüren strateji saatlik testte henüz ölçülemiyor.": "A strategy that returns layers (spot, futures, option) cannot be measured in the hourly test yet.",
     "emir(...) saatlik testte henüz yok; çıkışı koşulla yaz.": "emir(...) is not available in the hourly test yet; write the exit as a condition.",
     "Strateji testi günlük (1d) ya da kriptoda saatlik (1h) veride yapılır.": "The strategy test runs on daily (1d) data or, for crypto, on hourly (1h) data.",
-    "Saatlik test sonucu başka teste gönderilemez: öteki testler günlük mumla çalışır.": "An hourly test result cannot be sent to another test: the other tests use daily candles.",
     "Karşılaştırma günlük mumla çalışır; Test ayarlarında mumu Günlük seç.": "The comparison uses daily candles; choose Daily candles in the test settings.",
     "Saatlik test şimdilik sadece kripto çiftlerinde var: öteki piyasalarda 29.11.2024 öncesi saatlik veri yok. Bu sembolü günlük mumla test et.": "For now the hourly test exists only for crypto pairs: other markets have no hourly data before 29 Nov 2024. Test this symbol with daily candles.",
     "Bileşenler": "Constituents",
@@ -4845,13 +4844,11 @@
     "Kalıbın adı": "Pattern name",
     "Kalıbın koşulları forma yazılır; hepsini değiştirebilir, yenilerini ekleyebilirsin.": "The pattern's conditions are written into the form; you can change all of them and add new ones.",
     "Kalıptan başla": "Start from pattern",
-    "Kendi göstergelerin (★) yalnız günlük değerle kullanılır.": "Your own indicators (★) can only be used with daily values.",
     "Kendi göstergeni Python ile yaz; kaydedince koşul listelerinin başında çıkar": "Write your own indicator in Python; once saved it appears at the top of the condition lists",
     "Kendi koşulların": "Your own conditions",
     "Kod yazmadan: göstergelerden kendi koşullarını kur ya da 13 klasik stratejinin (kalıbın) sayılarını toplu dene. Anahtar istemez, ücretsizdir.": "Without code: build your own conditions from indicators or try the numbers of 13 classic strategies (patterns) in bulk. No key needed, free.",
     "Koşullar bu adla saklanır; sonra \"Kalıptan başla\"dan açıp değiştirirsin.": "The conditions are saved under this name; open and change them later from \"Start from pattern\".",
     "Koşullar nasıl okunur?": "How to read the conditions?",
-    "Mum formasyonları ve kırılımlar: 0'dan büyükse o gün görülmüş demektir.": "Candle patterns and breakouts: greater than 0 means it was seen on that day.",
     "Ne denensin": "What to test",
     "Sayıları aralıkla dene": "Try numbers over a range",
     "✎ Yeni gösterge yaz": "✎ Write new indicator",
@@ -4921,7 +4918,24 @@
     "2000 yılından bugüne dünya olayları ve büyük ülke seçimleri; en yenisi üstte, solda tarih cetveli.": "World events and elections in large countries since 2000; the newest on top, with a date ruler on the left.",
     "Başlığa bas: ne oldu, ne kadar sürdü, sonrasında piyasalar ne yaptı. Sayılar nedeni kanıtlamaz.": "Click a title: what happened, how long it lasted, what markets did afterwards. The numbers do not prove a cause.",
     "Ölçmek için erken": "Too early to measure",
-    "En az 5 işlem günü gerekir": "At least 5 trading days are needed"
+    "En az 5 işlem günü gerekir": "At least 5 trading days are needed",
+    "Koşullar bu mumlarla hesaplanır.": "Conditions are calculated on these candles.",
+    "Saatlik: yalnız kripto. Öteki piyasalarda 29.11.2024 öncesi saatlik veri yok.": "Hourly: crypto only. Other markets have no hourly data before 29 Nov 2024.",
+    "Haftalık: karar hafta bitince verilir.": "Weekly: the decision is made when the week ends.",
+    "Mum formasyonları ve kırılımlar: 0'dan büyükse o mumda görülmüş demektir.": "Candle patterns and breakouts: greater than 0 means it was seen on that candle.",
+    "Kendi göstergelerin (★) hep testin mumuyla hesaplanır.": "Your own indicators (★) are always calculated on the test's candles.",
+    "Saatlik mum yalnız kriptoda var: önce kripto sembol seç.": "Hourly candles exist only for crypto: choose crypto symbols first.",
+    "Çapraz test günlük mumla çalışır.": "The cross test uses daily candles.",
+    "Kaydedilen kod takipte ve çapraz testte günlük mumla çalışır; sonucu bu testten farklı çıkar.": "When saved, the code runs on daily candles in tracking and cross tests; its results will differ from this test.",
+    "Parametre arama günlük mumla çalışır: önce Mum seçimini Günlük yap.": "Parameter search uses daily candles: set Candles to Daily first.",
+    "Saatlik ve haftalık test sonucu başka teste gönderilemez: öteki testler günlük mumla çalışır.": "An hourly or weekly test result cannot be sent to another test: the other tests use daily candles.",
+    "Saatlik mumda test çiftin kendi parasıyla (dolar) ölçülür; Varsayımlar'da para birimini \"yerel\" seç.": "The hourly test is measured in the pair's own currency (dollar); choose \"local\" as the currency in Assumptions.",
+    "Saatlik mumda final dönemi kapalı.": "The final period is closed for hourly candles.",
+    "Haftalık mum: karar haftanın son işlem gününün kapanışında verilir; ölçüler günlük sermayeden.": "Weekly candles: the decision is made at the close of the week's last trading day; measures come from daily capital.",
+    "Katmanlı strateji (spot, vadeli, opsiyon) yalnız günlük mumda ölçülür.": "A layered strategy (spot, futures, option) is measured on daily candles only.",
+    "emir(...) yalnız günlük mumda ölçülür; günlük mum seç ya da çıkışı koşulla yaz.": "emir(...) is measured on daily candles only; choose daily candles or write the exit as a condition.",
+    "Mum boyu": "Candle size",
+    "sonraki mumun açılışı": "next candle's open"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -6031,6 +6045,10 @@
     "En az {} işlem günü": "At least {1} trading days",
     "{} işlem günü sonra": "{1} trading days later",
     "{}, olay öncesine göre": "{1}, compared with before the event",
-    "Fiyatı alınamayan piyasalar: {}": "Markets without prices: {1}"
+    "Fiyatı alınamayan piyasalar: {}": "Markets without prices: {1}",
+    "{} saatlik mum: karar mumun kapanışında, işlem sonraki mumun açılışında. Ölçüler gün sonu (UTC) sermayesinden; gün içindeki en derin düşüş görünmez.": "{1}-hour candles: decide at the candle's close, trade at the next open. Measures use end-of-day (UTC) capital; the deepest intraday drop is not shown.",
+    "zaman=\"{}\" yalnız günlük mumda kullanılabilir; kodda zaman=... kısmını sil.": "zaman=\"{1}\" can be used on daily candles only; remove zaman=... from the code.",
+    "{} saatlik mumda kullanılamaz: günde bir değeri var ve günün ilk saatinde henüz bilinmiyor; test geleceğe bakardı.": "{1} cannot be used on hourly candles: it has one value a day, not yet known in the day's first hour; the test would look ahead.",
+    "Saatlik mum yalnız kriptoda var ({} değil): öteki piyasalarda 29.11.2024 öncesi saatlik veri yok. Günlük ya da haftalık seç.": "Hourly candles exist only for crypto (not {1}): other markets have no hourly data before 29 Nov 2024. Choose daily or weekly."
   }
 }
