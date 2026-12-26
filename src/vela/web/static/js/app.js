@@ -37,7 +37,6 @@ import { setupPanelHeight } from './panel-height.js';
 import { setupPanelCollapse } from './panel-collapse.js';
 import { setupEvents } from './events.js';
 import { MARKS_MISSING } from './sign-in.js';
-import { setupRegimes } from './regime.js';
 import { setupResearchPage } from './research.js';
 import { setupScannerPage } from './scanner.js';
 import { setupHistoryPage } from './history.js';
@@ -157,8 +156,6 @@ function showMarksMissing(why) {
 // 07.12: temettü, bölünme ve bilanço işaretleri (events.js).
 const corporateEvents = setupEvents({ chart, host: document.querySelector('.grafik-alani'), toggle: $('olay-isaretleri'),
   archiveToggle: $('arsiv-isaretleri'), onArchiveMissing: showMarksMissing }); // 18.12: önemli olay işaretleri (varsayılan kapalı); H işaretleri 19.12'de kalktı
-// 07.12: piyasa rejimi bölgeleri (regime.js): yükseliş, düşüş, yatay.
-const regimes = setupRegimes({ chart, host: document.querySelector('.grafik-alani'), toggle: $('rejim-bolgeleri') });
 
 chart.subscribeCrosshairMove((param) => {
   const index = param.time !== undefined ? state.indexByTime.get(param.time) : undefined;
@@ -265,7 +262,6 @@ async function loadChart() {
     candleSeries.setData(seriesData(chartSettings, state.bars));
     drawings.setBars(drawingKey(), state.bars);
     corporateEvents.load(state.symbol, state.bars);
-    regimes.load(state.symbol, state.bars);
     volumeSeries.setData(volumeData());
     const count = state.bars.length;
     if (count > VISIBLE_BARS) {
@@ -285,7 +281,6 @@ async function loadChart() {
     state.bars = [];
     drawings.setBars(drawingKey(), []);
     corporateEvents.load(state.symbol, []);
-    regimes.load(state.symbol, []);
     state.indexByTime = new Map();
     setStatus(error.message, true, loadChart);
   }

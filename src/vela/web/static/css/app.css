@@ -1028,17 +1028,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 #haber-arsivi-tablosu th { text-align: left; } /* 6. sütun sayı değil başlık (G-1387) */
 .dugme.acik { color: var(--parlak); border-color: var(--vurgu); } /* risk kuralı açık */
 
-/* 07.12: piyasa rejimi bölgeleri (regime.js): grafiğin üstünde soluk şeritler, sağ üstte açıklama. */
-.rejim-katmani { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
-.rejim-bolge { position: absolute; top: 0; }
-.rejim-bolge.yukselis { background: rgba(38, 166, 154, 0.13); }
-.rejim-bolge.dusus { background: rgba(239, 83, 80, 0.13); }
-.rejim-bolge.yatay { background: rgba(160, 160, 160, 0.07); }
-.rejim-aciklama {
-  position: absolute; z-index: 5; top: 8px; display: flex; gap: 10px; align-items: center;
-  font-size: 11px; color: var(--soluk, #8f8f8f); pointer-events: auto; cursor: help; text-shadow: 0 0 4px var(--zemin);
-}
-.rejim-aciklama[hidden] { display: none; }
+/* 07.12: Sonuç sekmesindeki rejim tablosunun renk kutuları. */
 .rejim-oge::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 4px; border-radius: 2px; vertical-align: -1px; }
 .rejim-oge.yukselis::before { background: rgba(38, 166, 154, 0.55); }
 .rejim-oge.dusus::before { background: rgba(239, 83, 80, 0.55); }
@@ -1050,7 +1040,6 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 :is(#strateji-rejimler, #strateji-oynakliklar) :is(th, td) { padding: 5px 5px; }
 .rejim-sans { color: var(--soluk); }
 .rejim-sans.anlamli { color: var(--yazi); font-weight: 600; }
-.rejim-simdi { color: var(--yazi); font-weight: 600; }
 .rejim-tablosu { margin-top: 10px; }
 
 /* Seçili sembolde strateji karşılaştırması (07.12): sonuç sütunu renkli, al-tut satırı ayrık. */

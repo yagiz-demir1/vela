@@ -84,11 +84,6 @@ export function fetchEvents(symbol) {
   return getJson(`/api/events?${new URLSearchParams({ symbol })}`);
 }
 
-export function fetchRegime(symbol) {
-  // 07.12: piyasa rejimi bölgeleri (yükseliş / düşüş / yatay; grafikteki şeritler).
-  return getJson(`/api/regime?${new URLSearchParams({ symbol })}`);
-}
-
 function errorMessage(body, status) {
   // FastAPI doğrulama hataları (422) liste döndürür; diğerleri metin.
   const detail = body?.detail;

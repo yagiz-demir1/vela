@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from vela.metrics.regime import (
-    DOWN, FLAT, UP, market_regime, raw_regime, regime_breakdown, regime_segments,
+    DOWN, FLAT, UP, market_regime, raw_regime, regime_breakdown,
 )
 
 INDEX = pd.bdate_range("2020-01-01", periods=600, name="date")
@@ -56,16 +56,6 @@ def test_switch_needs_five_confirming_days():
     assert list(result.iloc[:19]) == [UP] * 19
     assert list(result.iloc[19:23]) == [UP] * 4  # 4 gün: henüz onaylanmadı
     assert list(result.iloc[23:]) == [DOWN] * 2  # 5. günden itibaren düşüş
-
-
-def test_segments_join_consecutive_days():
-    regimes = pd.Series([None, UP, UP, DOWN, DOWN, DOWN, FLAT], index=INDEX[:7], dtype=object)
-    segments = regime_segments(regimes)
-    assert segments == [
-        {"regime": UP, "start": "2020-01-02", "end": "2020-01-03"},
-        {"regime": DOWN, "start": "2020-01-06", "end": "2020-01-08"},
-        {"regime": FLAT, "start": "2020-01-09", "end": "2020-01-09"},
-    ]
 
 
 def test_breakdown_returns_per_regime():
