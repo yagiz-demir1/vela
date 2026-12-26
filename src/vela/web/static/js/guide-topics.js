@@ -65,7 +65,7 @@ export const TOPICS = [
     covers: [],
     text: [
       'Grafik ayarları: para birimi (TL, USD, EUR), grafik türü ve renkler. Başka para birimi her günün kuruyla çevrilir.',
-      'Üstteki düğmeler katman açar: temettü ve bilanço işaretleri, önemli haber olayları, piyasa rejimi, log ölçek.',
+      'Üstteki düğmeler katman açar: temettü ve bilanço işaretleri, dünya olayları, piyasa rejimi, log ölçek.',
       'Grafiği büyüt düğmesi panel ve listeyi gizler; Esc geri getirir.',
     ],
     target: () => $('grafik-ayarlari-dugmesi'),

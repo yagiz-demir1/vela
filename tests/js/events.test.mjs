@@ -90,3 +90,16 @@ test('detailLines: bilanço; eksik değer "–"', () => {
   const empty = detailLines({ date: '2024-05-02', type: 'bilanco', eps_actual: null, eps_estimate: null, surprise_pct: null }, 'USD');
   assert.deepEqual(empty.rows, [['Hisse başı kâr', '–'], ['Beklenti', '–'], ['Sürpriz', '–']]);
 });
+
+const world = { type: 'dunya', id: 'x', kind: 'event', date: '2008-09-15', title: { tr: 'Finans krizi', en: 'Financial crisis' },
+  text: { tr: 'Banka battı.', en: 'A bank failed.' } };
+
+test('badgeOf: dünya olayı "!"; seçim ayrı renkte', () => {
+  assert.deepEqual(badgeOf(world), { letter: '!', tone: '' });
+  assert.deepEqual(badgeOf({ ...world, kind: 'election' }), { letter: '!', tone: 'secim' });
+});
+
+test('detailLines: dünya olayının adı, tarihi ve kısa açıklaması seçili dilde', () => {
+  assert.deepEqual(detailLines(world, null, 'tr'), { title: 'Finans krizi · 15.09.2008', text: 'Banka battı.', rows: [] });
+  assert.deepEqual(detailLines(world, null, 'en'), { title: 'Financial crisis · 15.09.2008', text: 'A bank failed.', rows: [] });
+});
