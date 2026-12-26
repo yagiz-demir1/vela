@@ -18,9 +18,8 @@ import { searchable } from './select-search.js';
 export const OWN_PICK = '__secim__';
 const ON_INDEX = '__endeks__:'; // G-805: listenin endeksinin kendisi (ör. `__endeks__:NASDAQ100` → ^NDX)
 const ASSET_TYPE = '__tur__:'; // G-806: varlık türü sepeti (ör. `__tur__:vadeliler`)
-const STOCK_NOTE = 'Liste bugünkü üyelerden oluşur: geçmişte endekste olmayıp sonradan yükselip giren şirketler '
-  + '(ör. NVDA) baştan sepette sayılır. Fikirler de al-tut da bu yüzden iyimser çıkar; tarafsız karşılaştırma için '
-  + 'varlık türünü ya da endeksin kendisini seç.';
+const STOCK_NOTE = 'Liste bugünkü üyelerdir; sonradan yükselip girenler (ör. NVDA) baştan sayılır, sonuç iyimser '
+  + 'çıkar. Tarafsız: varlık türü ya da endeks.';
 // G-1033: 2000 öncesi verisi olan endeksler (`vela.data.history`)
 const EARLY_NOTES = {
   '^GDAXI': "Veri 1987'den başlar; Ekim 1993'e kadar sadece kapanış fiyatı var.",
@@ -31,13 +30,12 @@ const EARLY_NOTES = {
 };
 const PERFORMANCE_INDEXES = new Set(['^GDAXI', '^MDAXI', '^SDAXI', '^TECDAX', '^BVSP']); // temettü dahil hesaplanan endeksler
 const ASSET_NOTES = {
-  endeksler: 'Sepet sabittir (sonradan yükseleni seçme yanılgısı yok); her endeks eşit ağırlıklı, al-tut aynı '
-    + 'sepeti alıp tutmaktır. Fiyat endeksleridir: temettüler dahil değil; her endeks kendi para biriminde.',
-  emtialar: 'Sepet sabittir (sonradan yükseleni seçme yanılgısı yok); her emtia eşit ağırlıklı, al-tut aynı sepeti '
-    + 'alıp tutmaktır. Fiyatlar en yakın vadeli sözleşmedir: vade geçişindeki fark hesaba girmez.',
-  vadeliler: 'Sepet sabittir (sonradan yükseleni seçme yanılgısı yok): emtia ve endeks vadelileri eşit ağırlıklı, '
-    + 'al-tut aynı sepeti alıp tutmaktır. Fiyatlar en yakın vadeli sözleşmedir: vade geçişindeki fark ve kaldıraç '
+  endeksler: 'Sepet sabit; endeksler eşit ağırlıklı, al-tut aynı sepet. Fiyat endeksleri: temettü yok, her biri '
+    + 'kendi para biriminde.',
+  emtialar: 'Sepet sabit; emtialar eşit ağırlıklı, al-tut aynı sepet. Fiyat en yakın vadelidir: vade geçiş farkı '
     + 'hesaba girmez.',
+  vadeliler: 'Sepet sabit; vadeliler eşit ağırlıklı, al-tut aynı sepet. Fiyat en yakın vadelidir: vade geçiş farkı '
+    + 've kaldıraç hesaba girmez.',
 };
 const MAX_PICKED = 50; // sunucudaki sınırla aynı
 

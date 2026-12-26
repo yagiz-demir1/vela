@@ -233,11 +233,11 @@ def data_summary(warnings: dict[str, list[str]], symbols, closes: pd.DataFrame, 
 def data_notes(data: dict) -> list[str]:
     notes = []
     if not data["paket"]["anahtar"] and site_mode.address() is not None:
-        notes.append("Hazır veri paketi sunucuda okunamıyor: fiyatlar ve finansallar canlı kaynaklardan geldi, sonuç "
-                     "paketle yapılandan farklı çıkabilir. Programı yöneten kişiye haber ver.")
+        notes.append("Veri paketi sunucuda okunamıyor; canlı kaynaklar kullanıldı, sonuç farklı olabilir. Programı "
+                     "yöneten kişiye haber ver.")
     elif not data["paket"]["anahtar"]:
-        notes.append("Bu bilgisayar veri paketine bağlı değil (giriş yapılmadı ya da hesap onay bekliyor): fiyatlar ve "
-                     "finansallar canlı kaynaklardan geldi; paketi kullanan bilgisayardaki sonuçtan farklı çıkabilir.")
+        notes.append("Bilgisayar veri paketine bağlı değil (giriş ya da onay yok); canlı kaynaklar kullanıldı, "
+                     "sonuç paketliden farklı olabilir.")
     if data["yahoo"]:
         shown = ", ".join(data["yahoo"][:10]) + (" …" if len(data["yahoo"]) > 10 else "")
         notes.append(f"{len(data['yahoo'])} hissenin finansalları Yahoo'dan geldi (yaklaşık son 4 yıl; öncesinde "
@@ -460,8 +460,8 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
             notes.append(text)
         if body.assumptions.currency != "local":
             notes.append(f"Sonuçlar {body.assumptions.currency} bazında; oranlar yerel tablolardan.")
-        notes.append("Pozisyonlar iki dengeleme arasında kendi fiyatıyla büyür; borsadan çıkan hisse son fiyatında "
-                     "bekler ve sonraki dengelemede satılır. Açığa satış ve tavan/taban kuralı yok.")
+        notes.append("Pozisyonlar dengelemeler arasında kendi fiyatıyla büyür; çıkan hisse sonraki dengelemede "
+                     "satılır. Açığa satış ve tavan/taban yok.")
         real_info, real_note = period_inflation(window.index, cash_frames or measured_frames, body.assumptions)
         inflation = real_info["inflation"] if real_info else None
         for part in parts.values():

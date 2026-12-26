@@ -110,8 +110,8 @@ def _percent(value: float) -> str:
 def order_notes(summary: dict, used: set[str], returns: tuple[float, float] | None = None, symbols: int = 1,
                 bad_opens: float = 0.0) -> list[str]:
     """Sonucun altındaki notlar. `used`: kullanılan emirler; `returns`: (sonuç, sırası bilinmeyen günler lehte olsaydı)."""
-    notes = ["Emirler gün içinde gerçekleşti sayıldı: fiyat stop seviyesinin ötesinde açılırsa çıkış açılış fiyatındandır, "
-             "kayıp seçilenden büyük olabilir. Emirle çıkıldıktan sonra yeni giriş sinyali beklenir."]
+    notes = ["Emirler gün içinde gerçekleşti sayıldı; fiyat stopun ötesinde açılırsa çıkış açılıştan, kayıp büyük "
+             "olabilir. Sonra yeni sinyal beklenir."]
     if used & {"take"}:
         notes.append("Günlük veride gün içi sıra yoktur: aynı gün hem stop hem kâr al seviyesi görüldüyse stop önce çalıştı "
                      "sayılır (kötü olan).")
