@@ -249,12 +249,12 @@ def _worker(
             pass
 
 
-LAYERS_REFUSED = ("Bu strateji katmanlı (spot, vadeli, opsiyon); bu bölüm onu ölçemez. Geriye dönük test → Kendi stratejini "
-                  "yaz, Parametre arama ya da grafiğin altındaki tek sembol testinde dene.")
+LAYERS_REFUSED = ("Bu katmanlı strateji (spot, vadeli, opsiyon) burada ölçülemez. Kendi stratejini yaz, Parametre "
+                  "arama ya da tek sembol testinde dene.")
 
 
-ORDERS_REFUSED = ("Bu strateji gün içi emir (stop, kâr al, limit) kullanıyor; bu bölüm onu ölçemez. Geriye dönük test → "
-                  "Kendi stratejini yaz, Parametre arama, toplu test ya da grafiğin altındaki tek sembol testinde dene.")
+ORDERS_REFUSED = ("Bu strateji gün içi emir kullanıyor, burada ölçülemez. Kendi stratejini yaz, Parametre arama, "
+                  "toplu test ya da tek sembol testinde dene.")
 
 
 def _check_timing(msg: dict, timings: tuple, layers: bool, orders: bool) -> None:

@@ -62,6 +62,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from vela.data import parquet_file
 from vela.data import symbols as catalog
 from vela.data.atomic import atomic_write_with
 
@@ -364,7 +365,7 @@ def read(path: str | Path) -> dict[str, pd.DataFrame]:
     if not path.is_file():
         return {}
     result = {}
-    for symbol, part in pd.read_parquet(path).groupby("symbol", sort=True):
+    for symbol, part in parquet_file.read(path).groupby("symbol", sort=True):
         table = part.set_index("date")[COLUMNS].astype("float64").sort_index()
         table.index = pd.DatetimeIndex(table.index)
         table.index.name = None
@@ -377,7 +378,7 @@ def read_checked(path: str | Path) -> dict[str, pd.Timestamp]:
     path = Path(path)
     if not path.is_file():
         return {}
-    return pd.read_parquet(path, columns=["symbol", "checked"]).groupby("symbol")["checked"].max().to_dict()
+    return parquet_file.read(path, columns=["symbol", "checked"]).groupby("symbol")["checked"].max().to_dict()
 
 
 def write(path: str | Path, history: dict[str, pd.DataFrame], checked: dict[str, pd.Timestamp]) -> None:

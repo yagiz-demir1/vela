@@ -59,7 +59,8 @@ function sourceText({ kind, source, day }, known) {
   if (kind === 'sabit') return 'Ağırlıklar endeksin kuralında sabittir.';
   if (kind === 'tahmin' && !allLoaded()) return 'Ağırlıklar piyasa değerlerinden tahmin ediliyor…';
   if (kind === 'tahmin' && !known) return 'Ağırlıklar şu an okunamadı; tahmin için gereken piyasa değerleri de henüz yok.';
-  if (kind === 'tahmin') return 'Tahmin: ağırlık kaynağı şu an okunamadı; paylar toplam piyasa değerinden hesaplandı. Halka açık pay oranı bilinmediği için gerçek ağırlık birkaç puan farklı olabilir.';
+  if (kind === 'tahmin') return 'Tahmin: ağırlıklar okunamadı, piyasa değerinden hesaplandı; halka açıklık '
+    + 'bilinmediği için birkaç puan sapabilir.';
   return 'Ağırlıklar şu an okunamadı. Bu endekste ağırlık hisse fiyatına göredir; piyasa değerinden tahmin edilmez.';
 }
 

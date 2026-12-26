@@ -69,7 +69,7 @@ from pathlib import Path
 import pandas as pd
 
 from vela.causal import events, headline_log, prefilter, propose, situation
-from vela.data import pack, wiki_events
+from vela.data import pack, parquet_file, wiki_events
 from vela.data.atomic import atomic_write_text, atomic_write_with
 
 PROMPT_VERSION = "2"  # 2 (G-823): siber saldırı ve beklenti/yorum türleri, tür kuralları (`headline_log.TYPE_RULES`)
@@ -249,7 +249,7 @@ def _checked(folder: Path, name: str, entry: dict) -> pd.DataFrame:
     path = folder / name
     if not path.is_file() or _sha(path) != entry.get("sha256"):
         raise Corrupt(f"{name}: dosya yok ya da özeti listeyle tutmuyor")
-    return pd.read_parquet(path)[list(COLUMNS)].astype(str)
+    return parquet_file.read(path)[list(COLUMNS)].astype(str)
 
 
 def verify(folder: str | os.PathLike) -> list[str]:
@@ -291,7 +291,7 @@ def repair(folder: str | os.PathLike) -> list[str]:
         if entry and entry.get("sha256") == _sha(path):
             continue
         try:
-            table = pd.read_parquet(path)[list(COLUMNS)].astype(str)
+            table = parquet_file.read(path)[list(COLUMNS)].astype(str)
         except Exception as error:  # noqa: BLE001 — bozuk dosyanın hatası türüne göre ayrılmaz
             raise Corrupt(f"{path.name}: dosya okunamıyor ({type(error).__name__})") from error
         manifest["files"][path.name] = _entry(path, table)

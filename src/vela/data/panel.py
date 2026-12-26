@@ -51,7 +51,7 @@ import os
 import numpy as np
 import pandas as pd
 
-from vela.data import external, gdelt, gpr, polecat, ucdp
+from vela.data import external, gdelt, gpr, parquet_file, polecat, ucdp
 from vela.data.quality import SUSPICIOUS_RATIO
 
 PANEL_FILE = "hizali.parquet"
@@ -208,4 +208,4 @@ def write(panel: pd.DataFrame, path: str | os.PathLike) -> None:
 
 
 def read(path: str | os.PathLike) -> pd.DataFrame:
-    return pd.read_parquet(path)
+    return parquet_file.read(path)

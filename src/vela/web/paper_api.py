@@ -28,15 +28,14 @@ from vela.ui import saved_strategies
 import vela.data.fundamentals_pit as fundamentals_pit
 
 NOTES = [
-    "Sinyal her günün kapanışına göre, o güne kadarki veriyle kaydedilir ve sonradan değişmez. Gün, piyasa "
-    "kapandıktan yarım saat sonra kesinleşir; uygulama kapalıysa kaçan günler açılınca yazılır ve 'geç' işaretlenir.",
+    "Sinyal günün kapanışında kaydedilir, sonradan değişmez. Gün, kapanıştan yarım saat sonra kesinleşir; kaçan "
+    "günler 'geç' yazılır.",
     "İşlem fiyatı o günün kapanışıdır; maliyet piyasaya göre düşülür, BIST hisselerinde açığa satış yoktur.",
-    "Backtest sütunu aynı kodun bugünkü veriyle, aynı günlerdeki sonucudur. Fark ve uyuşmayan gün varsa strateji "
-    "geleceğe bakıyor ya da veri sonradan düzeltilmiş olabilir. Süre kısayken getiriler anlam taşımaz.",
+    "Backtest sütunu: aynı kod, aynı günler, bugünkü veri. Uyuşmayan gün: kod geleceğe bakıyor ya da veri "
+    "düzeltilmiş. Kısa süre anlamsız.",
 ]
-ORDER_NOTE = ("Gün içi emirli stratejide stop, kâr al ve limit günün en yüksek ve en düşük fiyatına göre, piyasa kapandıktan "
-              "sonra kaydedilir. Emirler takibin ilk gününden başlar: ilk alım o günün kapanışında, stop o alımın fiyatından. "
-              "Aynı gün hem stop hem kâr al görülürse stop önce sayılır.")
+ORDER_NOTE = ("Emirler takibin ilk gününden başlar (alım o kapanışta). Stop, kâr al, limit günün uç fiyatına "
+              "bakar; aynı gün ikisi olursa stop önce.")
 
 
 class PaperSpec(BaseModel):
