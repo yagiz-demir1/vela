@@ -14,7 +14,7 @@ import pandas as pd
 
 from vela.engine.layers import CODE_NAMES, OPTION, Leg, is_layered, leg_settings, net_exposure, prepared_legs
 from vela.engine.orders import DECISION_OF, Orders, distances, emir, prepared_orders
-from vela.engine.sessions import OPEN_DECISION, TIMINGS, usable_opens
+from vela.engine.sessions import OPEN_DECISION, TIMINGS, unknown_timing, usable_opens
 from vela.indicators import registry as indicator_registry
 from vela.indicators.timeframe import higher_indicator, higher_prices
 from vela.strategies.guard import check_params, facade
@@ -330,7 +330,7 @@ def compile_strategy(code: str) -> PythonStrategy:
     if direction not in ("uzun", "kisa"):
         raise ValueError(f'yon "uzun" ya da "kisa" olmalı, "{direction}" yazılmış.')
     if timing not in TIMINGS:
-        raise ValueError(f'zaman şunlardan biri olmalı: {", ".join(TIMINGS)}; "{timing}" yazılmış.')
+        raise ValueError(unknown_timing(timing))
     return PythonStrategy(name, func, params, direction, timing, code)
 
 

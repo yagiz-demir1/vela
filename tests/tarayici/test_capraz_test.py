@@ -142,6 +142,28 @@ def test_unmeasurable_strategy_is_refused_before_any_list_is_tried(app):
     assert sent == [] and app.problems == []
 
 
+def test_choosing_an_unmeasurable_strategy_during_a_test_keeps_its_results(app):
+    app.open()
+    save_strategies(app, GAP)
+    app.open_workshop("capraz")
+    app.page.wait_for_selector('#capraz-strateji option[value="kayit:acilista-alan"]', state="attached")
+    choose_lists(app, {"Emtia"})
+    held = []
+    app.page.route("**/api/strategy/batch", lambda route: held.append(route))
+    app.page.click("#capraz-baslat")
+    app._wait("() => document.getElementById('capraz-durum').dataset.durum === 'calisiyor'", None, 10_000, "Test başlamadı")
+    with app.page.expect_response("**/api/strategy/support"):
+        app.page.select_option("#capraz-strateji", "kayit:acilista-alan")
+    assert held
+    held[0].continue_()
+    app._wait("() => ['tamam', 'hata'].includes(document.getElementById('capraz-durum').dataset.durum)", None, TIMEOUT, "Test bitmedi")
+    assert "1/1 liste test edildi" in app.page.inner_text("#capraz-durum")
+    assert app.page.is_visible("#capraz-ozet") and app.page.is_enabled("#capraz-baslat")
+    app.page.click("#capraz-baslat")
+    app._wait("() => document.getElementById('capraz-durum').textContent.includes('burada ölçülemez')", None, 10_000, "Uyarı gelmedi")
+    assert app.page.is_disabled("#capraz-baslat") and len(held) == 1 and app.problems == []
+
+
 def test_layered_strategy_is_really_measured(app, zero_rates):
     """G-1701: katmanlı strateji her listede ölçülür; hüküm ve sembol satırları dolar."""
     app.open()

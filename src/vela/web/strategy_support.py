@@ -10,7 +10,7 @@ from typing import Literal
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
-from vela.engine.sessions import CLOSE_ONLY
+from vela.engine.sessions import CLOSE_ONLY, TIMINGS, unknown_timing
 from vela.strategies.sandbox import LAYERS_REFUSED, ORDERS_REFUSED, check_code, timing_refused
 from vela.ui.saved_strategies import MAX_CODE, strategy_timing, uses_layers, uses_orders
 from vela.web.layered_measure import RISK_WITH_LAYERS
@@ -37,6 +37,8 @@ def refusal_reason(code: str, section: Section, risk: RiskSettings = RiskSetting
         if risk.active:
             return RISK_WITH_LAYERS
     timing = strategy_timing(code)
+    if timing not in TIMINGS:
+        return unknown_timing(timing)
     return None if timing in CLOSE_ONLY else timing_refused(timing)
 
 

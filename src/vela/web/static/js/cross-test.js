@@ -187,14 +187,14 @@ async function checkSelected() {
   showRefusal(refused);
 }
 
-function showRefusal(refused) {
+function showRefusal(refused, keepStatus = false) {
   const before = page.refused;
   page.refused = refused;
   if (page.running) return; // test bitince yeniden bakılır
   $('capraz-baslat').disabled = refused !== null;
   $('capraz-sonuclar').hidden = refused !== null;
   if (refused !== null) setBoxStatus('capraz-durum', refused, 'uyari');
-  else if (before !== null) setBoxStatus('capraz-durum', '', 'bos');
+  else if (before !== null && !keepStatus) setBoxStatus('capraz-durum', '', 'bos');
 }
 
 function dropSent() {
@@ -260,7 +260,8 @@ async function run() {
       done ? 'tamam' : 'hata');
   } finally {
     page.running = false;
-    showRefusal(page.refused);
+    // Test sürerken ölçülemeyen bir strateji seçildiyse biten sonuç gizlenmez; nedeni düğmeye basınca söylenir.
+    showRefusal(null, true);
   }
 }
 

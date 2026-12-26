@@ -166,3 +166,9 @@ def test_risk_rules_with_layers_and_broken_code_are_refused_up_front(app):
     assert ask(code=PLAIN, risk={"stop_pct": 5}).json()["refused"] is None
     assert cross(client, HEDGED, risk={"stop_pct": 5}).json()["detail"] == RISK_WITH_LAYERS
     assert "Sözdizimi hatası" in ask(code="def (").json()["refused"] and read == []
+
+
+def test_misspelled_timing_lists_the_valid_values(app):
+    client, read, _ = app
+    refused = client.post("/api/strategy/support", json={"section": "capraz", "code": GAP.replace("gun_ici", "gunici")}).json()["refused"]
+    assert refused.startswith("zaman şunlardan biri olmalı") and '"gunici"' in refused and read == []
