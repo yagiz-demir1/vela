@@ -61,3 +61,34 @@ def test_bad_rules_are_400_or_422(tmp_path):
     assert c.post("/api/strategy/rules-code", json={"name": "x", "entry": [], "exit": [ok]}).status_code == 422
     assert c.post("/api/strategy/rules-code", json={"name": "x", "entry": [ok], "exit": [ok],
                                                     "direction": "yukari"}).status_code == 422
+
+
+def test_templates_carry_their_rules_and_rules_code_accepts_them(tmp_path):
+    """G-1642: "Kalıplarla backtest" kalıbın koşullarını forma yazar, form aynı biçimi geri yollar."""
+    c = client(tmp_path)
+    for item in c.get("/api/strategy/templates").json():
+        response = c.post("/api/strategy/rules-code", json={"name": item["title"], **item["rules"]})
+        assert response.status_code == 200, (item["key"], response.text)
+        check_code(response.json()["code"])
+
+
+def test_rule_with_an_own_indicator_and_an_earlier_bar(tmp_path, monkeypatch):
+    """G-1640, G-1641: kayıtlı gösterge koda gömülür; silinmiş gösterge ve geçersiz mum sayısı anlaşılır hata verir."""
+    monkeypatch.setenv("VELA_GOSTERGE_DIR", str(tmp_path / "gostergeler"))
+    c = client(tmp_path)
+    source = '@gosterge(ad="Yumuşak RSI", parametreler={"n": 14})\ndef y(f, g, p):\n    return g.rsi(p.n).rolling(3).mean()\n'
+    assert c.post("/api/custom-indicators", json={"code": source}, headers={"origin": BASE}).status_code == 200
+    part = {"name": "ozel:yumusak-rsi", "params": {"n": 9}}
+    body = {"name": "x", "entry": [{"left": part, "op": "<", "right": 30}],
+            "exit": [{"left": part, "op": ">", "right": {**part, "lag": 2}}]}
+    response = c.post("/api/strategy/rules-code", json=body)
+    assert response.status_code == 200, response.text
+    code = response.json()["code"]
+    check_code(code)
+    assert compile_strategy(code).params == {"ozel_yumusak_rsi_n": 9, "esik_1": 30} and ".shift(2)" in code
+    body["exit"][0]["right"]["lag"] = -1
+    assert c.post("/api/strategy/rules-code", json=body).status_code == 422
+    body["exit"][0]["right"] = 70
+    c.delete("/api/custom-indicators/yumusak-rsi", headers={"origin": BASE})
+    gone = c.post("/api/strategy/rules-code", json=body)
+    assert gone.status_code == 400 and "silinmiş olabilir" in gone.json()["detail"]

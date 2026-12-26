@@ -1,5 +1,6 @@
 {
   "exact": {
+    "\"Kaç mum önce\" 1 ise önceki mumun değeri kullanılır.": "Bei „Kerzen zurück“ = 1 gilt der Wert der vorigen Kerze.",
     "Heikin-Ashi mumları gerçek fiyat değildir.": "Heikin-Ashi-Kerzen sind keine echten Kurse.",
     "Daha fazla": "Mehr",
     "Her mum kendi fiyatından ve önceki Heikin-Ashi mumundan hesaplanır; geleceğe bakmaz.": "Jede Kerze wird aus ihrem Kurs und der vorigen Heikin-Ashi-Kerze berechnet; kein Blick in die Zukunft.",
@@ -3951,7 +3952,6 @@
     "Kod çalışmadı: hata aday satırında.": "Der Code lief nicht: Der Fehler steht in der Kandidatenzeile.",
     "Kendi": "Eigene",
     "Şablon": "Vorlage",
-    "İstek gerekmez: hazır şablonların varyasyonları denenir": "Keine Anfrage nötig: Vorlagenvarianten werden getestet",
     "Hazır şablonlar": "Fertige Vorlagen",
     "İstek başına": "Pro Anfrage",
     "aday": "Kandidaten",
@@ -3993,12 +3993,10 @@
     "Kalıplarla backtest": "Backtest mit Mustern",
     "Yapay zekayla": "Mit KI",
     "Python kodunu sen yazarsın ya da kayıtlı stratejini yüklersin; aynı ölçümle bir kez test edilir. Anahtar istemez.": "Du schreibst den Python-Code oder lädst eine gespeicherte Strategie; sie wird einmal mit derselben Messung getestet. Kein Schlüssel nötig.",
-    "13 klasik stratejinin (kalıbın) parametre varyasyonları denenir. Anahtar istemez, ücretsizdir; yeni fikir üretmez.": "Parametervarianten von 13 klassischen Strategien (Mustern) werden getestet. Kein Schlüssel nötig, kostenlos; erzeugt keine neuen Ideen.",
     "Yapay zekâ isteğine göre yeni strateji kodu yazar (Gemini anahtarı gerekir, ücretli olabilir).": "Die KI schreibt aus deiner Anfrage neuen Strategiecode (Gemini-Schlüssel nötig, kann kosten).",
     "kalıplarla backtest": "Backtest mit Mustern",
     "kendi stratejin": "deine eigene Strategie",
     "parametre arama": "Parametersuche",
-    "2. Üç seçenek var: \"Kendi stratejini yaz\", \"Kalıplarla backtest\" (ikisi anahtarsız) ve \"Yapay zekayla\" (Gemini anahtarı ister). Sonuç geçmişi ölçer; geleceği garanti etmez.": "2. Es gibt drei Optionen: \"Eigene Strategie schreiben\", \"Backtest mit Mustern\" (beide ohne Schlüssel) und \"Mit KI\" (braucht einen Gemini-Schlüssel). Das Ergebnis misst die Vergangenheit; es garantiert nicht die Zukunft.",
     "Girdiler": "Eingaben",
     "Oranın hesaplandığı kalemler (son açıklanmış bilançodan; piyasa değeri bugünkü fiyatla)": "Posten, aus denen die Kennzahl berechnet wird (letzte veröffentlichte Bilanz; Marktwert zum heutigen Kurs)",
     "Net kâr (son 4 çeyrek)": "Nettogewinn (letzte 4 Quartale)",
@@ -4675,7 +4673,50 @@
     "Altın fonu opsiyonları (30 gün)": "Goldfonds-Optionen (30 Tage)",
     "ABD tahvil opsiyonları": "US-Staatsanleihe-Optionen",
     "Ağırlıklar piyasa değerlerinden tahmin ediliyor…": "Gewichte werden aus den Marktkapitalisierungen geschätzt…",
-    "Ağırlıklar şu an okunamadı; tahmin için gereken piyasa değerleri de henüz yok.": "Die Gewichte waren gerade nicht lesbar, und die für eine Schätzung nötigen Marktkapitalisierungen fehlen noch."
+    "Ağırlıklar şu an okunamadı; tahmin için gereken piyasa değerleri de henüz yok.": "Die Gewichte waren gerade nicht lesbar, und die für eine Schätzung nötigen Marktkapitalisierungen fehlen noch.",
+    "2. Üç seçenek var: \"Kendi stratejini yaz\", \"Kalıplarla backtest\" (ikisi anahtarsız) ve \"Yapay zekayla\" (Gemini anahtarı ister). Sonuç geçmişi ölçer; geleceği garanti etmez. \"Kalıplarla backtest\"te göstergelerden, kendi yazdıkların dahil, kod yazmadan kendi koşullarını kurarsın.": "2. Es gibt drei Optionen: \"Eigene Strategie schreiben\", \"Backtest mit Mustern\" (beide ohne Schlüssel) und \"Mit KI\" (braucht einen Gemini-Schlüssel). Das Ergebnis misst die Vergangenheit; es garantiert nicht die Zukunft. Unter „Backtest mit Mustern“ baust du eigene Bedingungen aus Indikatoren, auch aus selbst geschriebenen, ohne Code.",
+    "\"Kaç mum önce\" 1 ise önceki mumun değeri kullanılır; göstergeyi kendi eski değeriyle karşılaştırırsan yükselip yükselmediğini sorarsın.": "„Kerzen zurück“ auf 1 nimmt den Wert der vorherigen Kerze; der Vergleich eines Indikators mit seinem eigenen älteren Wert fragt, ob er steigt.",
+    "\"Yukarı keser\": önceki mumda altındaydı, bu mumda üstünde.": "„Kreuzt nach oben“: in der vorherigen Kerze darunter, in dieser Kerze darüber.",
+    "13 klasik stratejinin (kalıbın) parametre varyasyonları kendiliğinden denenir.": "Parametervarianten von 13 klassischen Strategien (Mustern) werden automatisch ausprobiert.",
+    "Aynı koşulları Parametre arama'ya gönderir: uzunluklar ve eşikler aralıklarla denenir": "Schickt dieselben Bedingungen an die Parametersuche: Längen und Schwellen werden über Bereiche ausprobiert",
+    "Bütün kalıpları tara": "Alle Muster durchsuchen",
+    "Eklemek istediğin koşullar": "Bedingungen, die du hinzufügen willst",
+    "Giriş doğru olduğu gün pozisyon açılır, çıkış doğru olduğu gün kapanır; arada pozisyon korunur.": "Eine Position wird am Tag eröffnet, an dem der Einstieg zutrifft, und am Tag geschlossen, an dem der Ausstieg zutrifft; dazwischen wird sie gehalten.",
+    "Göstergeleri, ayarlarını ve giriş çıkış koşullarını sen seçersin; kurduğun kural bir kez test edilir.": "Du wählst die Indikatoren, ihre Einstellungen und die Bedingungen für Einstieg und Ausstieg; deine Regel wird einmal getestet.",
+    "Kalıbı kaydet": "Muster speichern",
+    "Kalıbı sil": "Muster löschen",
+    "Kalıbın adı": "Name des Musters",
+    "Kalıbın koşulları forma yazılır; hepsini değiştirebilir, yenilerini ekleyebilirsin.": "Die Bedingungen des Musters werden ins Formular geschrieben; du kannst alle ändern und neue hinzufügen.",
+    "Kalıptan başla": "Mit Muster beginnen",
+    "Kendi göstergelerin (★) yalnız günlük değerle kullanılır.": "Deine eigenen Indikatoren (★) lassen sich nur mit Tageswerten verwenden.",
+    "Kendi göstergeni Python ile yaz; kaydedince koşul listelerinin başında çıkar": "Schreibe deinen eigenen Indikator in Python; nach dem Speichern steht er oben in den Bedingungslisten",
+    "Kendi koşulların": "Eigene Bedingungen",
+    "Kod yazmadan: göstergelerden kendi koşullarını kur ya da 13 klasik stratejinin (kalıbın) sayılarını toplu dene. Anahtar istemez, ücretsizdir.": "Ohne Code: Baue eigene Bedingungen aus Indikatoren oder probiere die Zahlen von 13 klassischen Strategien (Mustern) gesammelt aus. Kein Schlüssel nötig, kostenlos.",
+    "Koşullar bu adla saklanır; sonra \"Kalıptan başla\"dan açıp değiştirirsin.": "Die Bedingungen werden unter diesem Namen gespeichert; später öffnest und änderst du sie über „Mit Muster beginnen“.",
+    "Koşullar nasıl okunur?": "Wie liest man die Bedingungen?",
+    "Kurduğun kural bir kez test edilir ve bir deneme sayılır; model çağrılmaz.": "Deine Regel wird einmal getestet und zählt als ein Versuch; kein Modell wird aufgerufen.",
+    "Mum formasyonları ve kırılımlar: 0'dan büyükse o gün görülmüş demektir.": "Kerzenmuster und Ausbrüche: größer als 0 bedeutet, dass es an diesem Tag aufgetreten ist.",
+    "Ne denensin": "Was getestet wird",
+    "Sayıları aralıkla dene": "Zahlen im Bereich testen",
+    "✎ Yeni gösterge yaz": "✎ Neuen Indikator schreiben",
+    "Göstergeler okunamadı: sunucuya ulaşılamadı.": "Indikatoren konnten nicht gelesen werden: Der Server ist nicht erreichbar.",
+    "Kaç mum önce": "Kerzen zurück",
+    "0: o günün değeri. 1: önceki mumun değeri. Göstergeyi kendi eski değeriyle karşılaştırmak ya da bugünü saymayan kanal için.": "0: der Wert dieses Tages. 1: der Wert der vorherigen Kerze. Um einen Indikator mit seinem eigenen älteren Wert zu vergleichen oder für einen Kanal ohne den heutigen Tag.",
+    "Sol taraf çıktısı": "Ausgabe linke Seite",
+    "Sağ taraf çıktısı": "Ausgabe rechte Seite",
+    "Benim kalıbım": "Mein Muster",
+    "Kalıp seç…": "Muster wählen…",
+    "Kendi kalıplarım": "Meine Muster",
+    "Bu adla kayıtlı bir kalıbın var. Üstüne yazmak için tekrar bas ya da adı değiştir.": "Du hast schon ein Muster mit diesem Namen. Drücke erneut, um es zu überschreiben, oder ändere den Namen.",
+    "Kalıp kaydedilemedi: tarayıcının saklama alanı kapalı ya da dolu.": "Das Muster konnte nicht gespeichert werden: Der Browserspeicher ist ausgeschaltet oder voll.",
+    "Kalıp kaydedildi: \"Kalıptan başla\" listesinde, \"Kendi kalıplarım\" altında.": "Muster gespeichert: Es steht in der Liste „Mit Muster beginnen“ unter „Meine Muster“.",
+    "Kalıp silindi; koşullar formda duruyor.": "Muster gelöscht; die Bedingungen stehen noch im Formular.",
+    "Koşullar henüz yüklenmedi: biraz bekleyip yeniden dene.": "Die Bedingungen sind noch nicht geladen: Warte kurz und versuche es erneut.",
+    "Kalıplarla backtestten:": "Aus Backtest mit Mustern:",
+    "haftalık ya da aylık değerde kaç mum önce seçilemez": "Kerzen zurück geht nicht mit einem Wochen- oder Monatswert",
+    "kendi göstergelerinde haftalık ya da aylık değer seçilemez": "bei eigenen Indikatoren sind keine Wochen- oder Monatswerte möglich",
+    "Kalıpları test et": "Muster testen",
+    "Henüz sonuç yok.": "Noch keine Ergebnisse."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -4717,6 +4758,10 @@
     },
     "#kayitli-fikirler": {
       "Kaydedildi": "Gespeichert"
+    },
+    ".kural-grubu": {
+      "Giriş": "Einstieg",
+      "Çıkış": "Ausstieg"
     }
   },
   "patterns": {
@@ -5762,6 +5807,13 @@
     "Fiyatlar yükleniyor… {}/{} hisse": "Kurse werden geladen… {1}/{2} Aktien",
     "Endeks bilgileri alınamadı: {}": "Die Indexinformationen konnten nicht geladen werden: {1}",
     "Hazır veri ilk kez iniyor: {} MB indi.": "Die fertigen Daten werden zum ersten Mal heruntergeladen: bisher {1} MB.",
-    "{} bir endeks değil.": "{1} ist kein Index."
+    "{} bir endeks değil.": "{1} ist kein Index.",
+    "{} (silinmiş)": "{1} (gelöscht)",
+    "Gösterge silinmiş: {}. Listeden başka bir gösterge seç.": "Indikator gelöscht: {1}. Wähle einen anderen Indikator aus der Liste.",
+    "\"Kaç mum önce\" 0 ile {n} arasında tam sayı olmalı.": "„Kerzen zurück“ muss eine ganze Zahl zwischen 0 und {1} sein.",
+    "Girişte ve çıkışta en çok {n} koşul olabilir.": "Einstieg und Ausstieg können je höchstens {1} Bedingungen haben.",
+    "Kendi koşullarım: {}": "Eigene Bedingungen: {1}",
+    "Kendi göstergen bulunamadı (silinmiş olabilir): {}": "Dein eigener Indikator wurde nicht gefunden (vielleicht gelöscht): {1}",
+    "kaç mum önce sayısı 0 ile {n} arasında tam sayı olmalı: {}": "Kerzen zurück muss eine ganze Zahl zwischen 0 und {1} sein: {2}"
   }
 }

@@ -59,6 +59,7 @@ export const NOTES = {
 const RULE_WORDS = [
   [/ yukarı keser /g, ' crosses above ', ' kreuzt nach oben '], [/ aşağı keser /g, ' crosses below ', ' kreuzt nach unten '],
   [/ büyüktür /g, ' is above ', ' größer als '], [/ küçüktür /g, ' is below ', ' kleiner als '],
+  [/ (\d+) mum önce/g, ' $1 candles ago', ' $1 Kerzen zurück'],
   [/haftalık/g, 'weekly', 'wöchentlich'], [/aylık/g, 'monthly', 'monatlich'],
 ];
 const RULE_HEAD = /^(Giriş|Çıkış) \((ve|veya)\): /;

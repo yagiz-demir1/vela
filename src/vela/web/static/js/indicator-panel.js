@@ -302,7 +302,7 @@ export function setCustomEditorOpener(open) {
 
 // 08.12: menü gruplu; "Kendin yap" en üstte, altında arama kutusu. Yeni gösterge buraya da eklenir.
 // 11.12 (G-200): ikinci paket gruplara dağıtıldı; pivot için "Destek ve direnç" grubu. G-230: üçüncü paket.
-const GROUPS = [
+export const INDICATOR_GROUPS = [
   ['Hareketli ortalamalar', ['sma', 'ema', 'wma', 'hma', 'dema', 'tema', 'vwma', 'kama', 'alma', 'zlema', 'mcginley',
     't3', 'mavilim', 'smma', 'alligator', 'zarf', 'ema_serit']], // G-600: topluluk göstergeleri
   ['Trend', ['supertrend', 'psar', 'adx', 'aroon', 'ichimoku', 'chandelier', 'linreg', 'vortex', 'chop', 'ott', 'hott', 'lott',
@@ -423,7 +423,7 @@ function renderIndicatorMenu() {
   const custom = defs.filter((def) => def.custom);
   if (custom.length) sections.push(group('Kendi göstergelerim', custom.map((def) => entry(def, 'kendi', '★ '))));
   const placed = new Set();
-  for (const [title, names] of GROUPS) {
+  for (const [title, names] of INDICATOR_GROUPS) {
     const buttons = names.filter((name) => byName.has(name)).map((name) => { placed.add(name); return entry(byName.get(name), title); });
     if (buttons.length) sections.push(group(title, buttons));
   }
@@ -461,6 +461,7 @@ export async function reloadIndicatorDefs({ synced = false } = {}) {
   }
   addSaved(absent.splice(0));
   renderIndicatorMenu();
+  document.dispatchEvent(new Event('vela:gosterge-listesi')); // rule-form.js: koşul listeleri yenilenir (G-1641)
   await updateIndicators();
 }
 
