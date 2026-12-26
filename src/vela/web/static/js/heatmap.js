@@ -2,15 +2,16 @@
 // boy piyasa değeri (ya da eşit), renk seçilen dönemdeki değişim. Üyeler ve sektörler `/api/explorer`'dan, fiyatlar
 // `/api/heatmap`'ten 60'ar hisse gelir; her parça gelince harita yeniden çizilir. Seçim `vela.isi-haritasi`'nda saklanır.
 
-import { fetchDataRefresh, fetchExplorer, fetchHeatmap } from './api.js';
+import { fetchExplorer, fetchHeatmap } from './api.js';
 import { $, element, setBoxStatus } from './dom.js';
 import { decimal, isMissing, isoDay, percent } from './format.js';
 import { t } from './i18n.js';
+import { packReady } from './pack-ready.js';
 import { bindPageButton, currentPage, showPage } from './pages.js';
 import { signInButton } from './sign-in.js';
 
 const KEY = 'vela.isi-haritasi';
-const CHUNK = 60; // sunucunun bir istekteki sınırı
+export const CHUNK = 60; // sunucunun bir istekteki sınırı
 const STALE_DAYS = 7; // en yeni hisseden bu kadar gün geride kalan fiyat (işlemi durmuş hisse) renksiz kalır
 const HEADER = 18; // sektör adının yüksekliği
 // [anahtar, ad, rengin doyduğu değişim (%)]
@@ -286,18 +287,10 @@ function showAccess(pack) {
     ...(reason === 'giris' ? [' ', signInButton(load)] : []));
 }
 
-/** Hazır veri ilk kez iniyorsa bitene kadar bekler: beklenmezse her hisse tek tek Yahoo'dan istenirdi. */
-async function dataReady(current) {
-  while (current === request && currentPage() === 'isi-haritasi') {
-    const pack = await fetchDataRefresh().then((state) => state.paket).catch(() => null); // okunamadı: harita yine çizilir
-    if (current !== request) return false;
-    showAccess(pack);
-    if (typeof pack?.ilk_inis !== 'number') return true;
-    setBoxStatus('isi-ozet', `Hazır veri ilk kez iniyor: ${Math.round(pack.ilk_inis / 1e6)} MB indi. Bitince harita kendiliğinden dolar.`, 'calisiyor');
-    await new Promise((resolve) => { setTimeout(resolve, 2000); });
-  }
-  return false;
-}
+const dataReady = (current) => packReady(() => current === request && currentPage() === 'isi-haritasi', {
+  onPack: showAccess,
+  onWait: (text) => setBoxStatus('isi-ozet', `${text} Bitince harita kendiliğinden dolar.`, 'calisiyor'),
+});
 
 /** Seçili endeksin fiyatlarını parça parça ister; seçim değişince eski istek bırakılır. */
 async function load() {

@@ -227,7 +227,8 @@
           <strong>Varlık türüne göre bu sekme</strong>
           <ul>
             <li><b>Hisse:</b> özet oranlar, grafikler, gelir tablosu, bilanço, nakit akışı.</li>
-            <li><b>Endeks ve fon:</b> finansal tablo yok.</li>
+            <li><b>Endeks:</b> sekmenin adı Bileşenler olur; üyeler, ağırlıklar ve genel bilgiler.</li>
+            <li><b>Fon:</b> finansal tablo yok.</li>
             <li><b>Emtia:</b> finansal tablo yok.</li>
             <li><b>Döviz:</b> finansal tablo yok.</li>
           </ul>
@@ -237,6 +238,27 @@
           <p>BIST'te İş Yatırım, ABD'de SEC, diğerlerinde Yahoo Finance; öncelikli kaynakta yoksa Yahoo Finance. Bulunamayan kalem – olarak gösterilir, grafikte boş kalır.</p>
           <p class="soluk-not">Testlerde finansal veri açıklandığı günden itibaren kullanılır; açıklanma günü bilinmeyen dönemde yasal bildirim süresinin sonu varsayılır.</p>
         </div>
+      </aside>
+    </section>
+    <section id="endeks-sayfasi" class="finansallar endeks-sayfasi" aria-label="Endeksin bileşenleri" hidden>
+      <header id="endeks-baslik" class="finansal-baslik"></header>
+      <div id="endeks-ozet" class="finansal-ozet"></div>
+      <p id="endeks-kaynak" class="finansal-dayanak" role="status"></p>
+      <p id="endeks-durum" class="soluk-not" role="status"></p>
+      <div id="endeks-cerceve" class="finansal-kaydirma">
+        <table id="endeks-tablosu" class="veri-tablosu endeks-tablosu">
+          <thead><tr>
+            <th data-sirala="symbol">Sembol</th><th data-sirala="name">Ad</th><th data-sirala="sector">Sektör</th>
+            <th data-sirala="weight">Ağırlık</th><th data-sirala="last">Son</th><th data-sirala="1g">1 gün</th>
+            <th data-sirala="1y">1 yıl</th><th data-sirala="market_value">Piyasa değeri</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <aside class="finansal-bilgi" aria-label="Endeks hakkında">
+        <div id="endeks-bilgi" class="bilgi-kutusu"></div>
+        <div id="endeks-sektorler" class="bilgi-kutusu"></div>
+        <div id="endeks-degisiklikler" class="bilgi-kutusu"></div>
       </aside>
     </section>
     <section id="alt-panel" class="alt-panel" aria-label="Strateji">
