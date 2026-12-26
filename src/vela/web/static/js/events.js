@@ -9,7 +9,7 @@
 //
 // 11.12'deki şirket bildirimi (H) işaretleri 19.12'de kalktı (G-852); başlıklar Haberler → Başlıklar'da.
 //
-// G-1603 (Yağız 26.12): dünya olayları (!) Olaylar listesinden gelir (`static/olaylar.json`; önceden haber arşivinden):
+// G-1603 (26.12): dünya olayları (!) Olaylar listesinden gelir (`static/olaylar.json`; önceden haber arşivinden):
 // savaş, kriz ve seçimler, her sembolde aynı. Basınca adı ve kısa açıklaması, oradan Olaylar ekranındaki kaydı açılır.
 // Varsayılan kapalı, kendi düğmesiyle açılır, seçim saklanır. Testler için: data-dunya-sayisi.
 
