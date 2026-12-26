@@ -455,6 +455,24 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .durum-satiri { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--soluk); font-size: 12px; }
 .durum-satiri strong { color: var(--yazi); font-weight: 500; }
 .durum-satiri.onceki strong { color: inherit; } /* G-905: önceki aramanın sonucu soluk */
+/* G-1680: sonuç satırlarındaki sayılar açıklama yazısından küçük, çerçevesiz haplarla ayrılır; uzun metinler düz yazı kalır. */
+.sayi-kutusu { display: inline-flex; align-items: baseline; gap: 4px; padding: 0 8px; line-height: 19px; white-space: nowrap;
+  background: var(--kontrol); border-radius: 999px; font-size: 12px; }
+.sayi-kutusu small { font-size: 12px; color: var(--soluk); }
+.sayi-kutusu b { font-weight: 600; color: var(--parlak); font-variant-numeric: tabular-nums; }
+.sayi-kutusu.tamam { background: var(--iyi-zemin); }
+.sayi-kutusu.tamam small, .sayi-kutusu.tamam b { color: var(--iyi-yazi); }
+.sayi-kutusu.uyari { background: var(--uyari-zemin); }
+.sayi-kutusu.uyari small, .sayi-kutusu.uyari b { color: var(--uyari-yazi); }
+.sayi-kutusu.hata { background: var(--hata-zemin); }
+.sayi-kutusu.hata small, .sayi-kutusu.hata b { color: var(--hata-yazi); }
+.sayi-kutusu.sifir { background: transparent; }
+.sayi-kutusu.sifir b { font-weight: 400; color: var(--soluk); }
+.durum-satiri:has(> .sayi-kutusu) { align-items: center; gap: 4px 6px; }
+.durum-satiri.onceki .sayi-kutusu { background: var(--kontrol); }
+.durum-satiri.onceki .sayi-kutusu small, .durum-satiri.onceki .sayi-kutusu b { color: inherit; }
+.durum-satiri[data-durum]:has(> .sayi-kutusu)::before { margin-right: 0; }
+#takvim-sayilar, #basliklar-sayilar, #haber-arsivi-sayilar { display: inline-flex; align-items: center; gap: 8px; }
 .uyari-isareti { color: var(--uyari-yazi); cursor: help; }
 .onceki-arama { padding: 0 6px; border: 1px solid var(--kenar); border-radius: 4px; }
 .arastirma-govde { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 420px; }
@@ -1140,8 +1158,8 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 }
 
 /* G-136: veri sağlığı sayfası */
-#saglik-durum[data-durum="hata"] { color: var(--hata-yazi); }
-#saglik-durum[data-durum="uyari"] { color: var(--uyari-yazi); }
+#saglik-durum[data-durum="hata"]:not(:has(.sayi-kutusu)) { color: var(--hata-yazi); }
+#saglik-durum[data-durum="uyari"]:not(:has(.sayi-kutusu)) { color: var(--uyari-yazi); }
 .saglik-tablosu td { vertical-align: top; }
 #saglik-tablosu th:nth-child(2), #saglik-tablosu th:nth-child(5), #faktor-guncel-tablosu th:nth-child(6), .piyasa-tablosu th.sola { text-align: left; } /* G-1499: hücresi solda olan sütunun başlığı da solda */
 .eksik-nedenleri { margin: 4px 0 0; padding-left: 18px; }

@@ -247,7 +247,7 @@ def test_english_market_overview_and_scanner(app):
     app.page.select_option("#tarama-evren", "Emtia")
     app.page.click("#tarama-baslat")
     app.page.wait_for_function("() => document.getElementById('tarama-durum').dataset.durum === 'tamam'", timeout=60_000)
-    assert "symbols meet the condition on the last bar" in app.page.inner_text("#tarama-durum")
+    assert "Meet condition on last bar" in app.page.text_content("#tarama-durum")
     assert turkish_leftovers(app) == []
     assert app.problems == []
 

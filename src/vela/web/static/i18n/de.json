@@ -4837,7 +4837,10 @@
     "Koşulların buraya taşındı.": "Deine Bedingungen wurden hierher übernommen.",
     "Her hisse sadece endekste olduğu günlerde sayılır.": "Jede Aktie zählt nur an den Tagen, an denen sie im Index war.",
     "Önceki koşullarıma dön": "Zurück zu meinen früheren Bedingungen",
-    "Basit koşullar buraya taşınmadan önceki koşulların": "Deine Bedingungen, bevor die einfachen hierher übernommen wurden"
+    "Basit koşullar buraya taşınmadan önceki koşulların": "Deine Bedingungen, bevor die einfachen hierher übernommen wurden",
+    "Son mumda sağlayan": "Bedingung am letzten Balken",
+    "Veri/hesap hatası": "Daten-/Rechenfehler",
+    "Verisi alınamayan": "Ohne Daten"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -5934,6 +5937,7 @@
     "kaç mum önce sayısı 0 ile {n} arasında tam sayı olmalı: {}": "Kerzen zurück muss eine ganze Zahl zwischen 0 und {1} sein: {2}",
     "Üyelik geçmişi {} gününden beri. Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.": "Mitgliederhistorie seit {1}. Frühere Mitglieder ohne Kurse fehlen; das Ergebnis kann deshalb etwas zu optimistisch sein.",
     "Üyelik geçmişi {} gününden beri; {} öncesi tahmin. Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.": "Mitgliederhistorie seit {1}; vor dem {2} geschätzt. Frühere Mitglieder ohne Kurse fehlen; das Ergebnis kann deshalb etwas zu optimistisch sein.",
-    "En çok {} koşul olabilir.": "Höchstens {1} Bedingungen sind möglich."
+    "En çok {} koşul olabilir.": "Höchstens {1} Bedingungen sind möglich.",
+    "en yeni {} gösteriliyor": "neueste {1} angezeigt"
   }
 }

@@ -18,10 +18,10 @@ def test_health_page_lists_problems_and_opens_a_symbol(app):
     app.page.select_option("#saglik-liste", LIST)
     app.page.check("#saglik-guncelle")
     app.page.click("#saglik-denetle")
-    app.page.wait_for_function(f"() => document.querySelector('#saglik-durum').textContent.startsWith('{LIST}:')",
+    app.page.wait_for_function(f"() => document.querySelector('#saglik-durum').textContent.startsWith('{LIST}Sembol')",
                                timeout=60_000)
-    status = app.page.inner_text("#saglik-durum")
-    assert "3 sembol" in status and "hata 1" in status and "uyarı 2" in status
+    status = app.page.text_content("#saglik-durum")
+    assert "Sembol3" in status and "Hata1" in status and "Uyarı2" in status
     sndk = app.page.locator('#saglik-tablosu tr[data-sembol="SNDK"]')
     assert sndk.get_attribute("data-seviye") == "hata"
     assert "Veri hiç inmemiş" in sndk.inner_text()

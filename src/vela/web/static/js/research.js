@@ -8,7 +8,7 @@ import {
 } from './api.js';
 import { bindPageButton, onPageChange, showPage } from './pages.js';
 import { beats, percent, decimal, isoDay, windowsSummary } from './format.js';
-import { $, element, messageRow, splitDataWarning } from './dom.js';
+import { $, element, messageRow, splitDataWarning, statBox } from './dom.js';
 import { fitCurve } from './theme.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { equityChart } from './equity-chart.js';
@@ -287,6 +287,8 @@ function renderInputError(message) {
   renderError(message);
 }
 
+const STATUS_KINDS = { bitti: 'tamam', hata: 'hata', durduruldu: 'uyari' };
+
 function statusItem(label, value) {
   const item = element('span', '', `${label}: `);
   item.append(element('strong', '', value));
@@ -339,7 +341,8 @@ function renderStatus(data) {
     return;
   }
   const { session } = data;
-  const items = [statusItem('Durum', `${STATUS_NAMES[session.status] ?? session.status} · ${data.evaluated} / ${session.budget} deneme`)];
+  const items = [statBox('Durum', STATUS_NAMES[session.status] ?? session.status, STATUS_KINDS[session.status]),
+    statBox('Deneme', `${data.evaluated} / ${session.budget}`)];
   const universe = statusItem('Evren', session.universe_name);
   items.push(universe);
   if (session.start_date) items.push(statusItem('Başlangıç günü', `${isoDay(session.start_date)} (önceki veri sadece göstergeleri ısıttı)`)); // G-1037
@@ -368,7 +371,8 @@ function renderStatus(data) {
   if (showModel && session.usage) items.push(statusItem('Model istekleri', costText(session.usage)));
   // G-811: istek başına çok aday istemek kaliteyi düşürebilir; hatalı aday oranı karşılaştırma için görünür.
   if (data.candidates.length) {
-    items.push(statusItem('Hatalı aday', `${data.candidates.filter((c) => c.error).length} / ${data.candidates.length}`));
+    const faulty = data.candidates.filter((c) => c.error).length;
+    items.push(statBox('Hatalı aday', `${faulty} / ${data.candidates.length}`, faulty ? 'uyari' : 'sifir'));
   }
   if (session.message) items.push(element('span', '', session.message));
   status.replaceChildren(...items);
