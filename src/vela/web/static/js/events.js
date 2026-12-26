@@ -112,7 +112,7 @@ export function detailLines(event, currency, language = languageChoice()) {
 
 /**
  * Katmanı kurar. chart: Lightweight Charts grafiği; host: grafiğin kabı (.grafik-alani); toggle: aç/kapa düğmesi.
- * worldToggle: dünya olayları düğmesi; onWorldMissing(): olay listesi okunamadıysa; openWorldEvent(id): kaydı açar.
+ * worldToggle: dünya olayları düğmesi; onWorldMissing(): düğmeyle açıldı ama liste okunamadı; openWorldEvent(id): kaydı açar.
  * Döner: { load(symbol, bars) } — her yeni mum verisinden sonra çağrılır.
  */
 export function setupEvents({ chart, host, toggle, worldToggle, onWorldMissing, openWorldEvent }) {
@@ -251,7 +251,7 @@ export function setupEvents({ chart, host, toggle, worldToggle, onWorldMissing, 
     worldToggle.setAttribute('aria-pressed', String(worldShown));
     closePopup();
     render();
-    loadWorldEvents();
+    loadWorldEvents(onWorldMissing);
   });
 
   chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
@@ -269,14 +269,15 @@ export function setupEvents({ chart, host, toggle, worldToggle, onWorldMissing, 
   });
 
   let lastSymbol = null;
-  // Olay listesi düğme ilk açıldığında bir kez okunur; okunamazsa sonraki açılışta ya da sembolde yeniden istenir.
-  async function loadWorldEvents() {
+  // Olay listesi düğme ilk açıldığında bir kez okunur; okunamazsa sonraki açılışta ya da sembolde yeniden
+  // istenir. `warn` yalnız düğmeye basılınca verilir: kendiliğinden okuma, grafiğin kendi hata satırını silmesin.
+  async function loadWorldEvents(warn) {
     if (!worldShown || worldEvents) return;
     try {
       const { records } = await fetchWorldEvents();
       worldEvents = records.map((record) => ({ ...record, type: 'dunya' }));
     } catch {
-      onWorldMissing?.();
+      if (worldShown) warn?.();
       return;
     }
     update(lastBars);

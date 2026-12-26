@@ -12,7 +12,7 @@ gerekmez. Seçimler mor ve köşeli işaretle ayrılır (Olaylar ekranındaki gi
 
 ## Karar: kaldırılanlar
 - `GET /api/news/archive/marks`, `news_api.symbol_regions` ve "arşiv için giriş yap" uyarısı: liste programla gelir, giriş
-  gerekmez. Bunların testleri de kalktı; yerlerine `tests/tarayici/test_grafik_olaylari.py` (7) geldi.
+  gerekmez. Bunların testleri de kalktı; yerlerine `tests/tarayici/test_grafik_olaylari.py` (10) geldi.
 - Günlük önemli haberler Haberler → Haber arşivi'nde duruyor.
 
 Düğmenin eski kayıt adı (`vela.haberler.arsivIsaretleri`) bilerek kaldı: açmış olanın seçimi kaybolmaz.

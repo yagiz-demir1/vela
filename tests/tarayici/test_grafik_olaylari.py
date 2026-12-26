@@ -111,3 +111,42 @@ def test_list_that_cannot_be_read_is_asked_again(app):
     app.page.click(TOGGLE)
     app.page.click(TOGGLE)
     wait_for_marks(app)
+
+
+def broken_list(app, waiting=None):
+    app.page.route("**/static/olaylar.json",
+                   lambda route: waiting.append(route) if waiting is not None else route.fulfill(json={}))
+
+
+def test_background_reads_do_not_write_over_the_status_line(app):
+    """Yalnız düğmeye basınca uyarılır: seçim saklıyken her açılışta ve sembolde aynı hata çıkmaz."""
+    app.page.add_init_script("localStorage.setItem('vela.haberler.arsivIsaretleri', '1')")
+    broken_list(app)
+    with app.page.expect_response("**/static/olaylar.json"):
+        app.open("#THYAO.IS/1w")
+    with app.page.expect_response("**/static/olaylar.json"):
+        app.open("#AAPL/1w")
+    app.page.wait_for_timeout(200)
+    assert "Dünya olayları" not in app.page.inner_text("#durum")
+
+
+def test_no_warning_when_marks_are_off_before_the_answer(app):
+    waiting = []
+    broken_list(app, waiting)
+    app.open("#THYAO.IS/1w")
+    with app.page.expect_request("**/static/olaylar.json"):
+        app.page.click(TOGGLE)
+    app.page.click(TOGGLE)
+    with app.page.expect_response("**/static/olaylar.json"):
+        waiting[0].fulfill(json={})
+    app.page.wait_for_timeout(200)
+    assert "Dünya olayları" not in app.page.inner_text("#durum")
+
+
+def test_opening_a_record_leaves_the_maximised_chart(app):
+    """Büyütülmüş grafikte üst çubuk gizlidir: Olaylar ekranı çıkış yolu olmadan açılmasın."""
+    show_marks(app)
+    app.page.click("#grafik-buyut")
+    open_popup(app, "us-tariffs-2025").locator("button").click()
+    app.page.wait_for_selector("#olaylar-dosya h1", state="visible")
+    assert app.page.is_visible("#sayfa-anasayfa")

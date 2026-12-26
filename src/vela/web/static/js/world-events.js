@@ -490,6 +490,8 @@ export async function openWorldEvent(id) {
   try {
     if (!state.records.length) state.records = (await fetchWorldEvents()).records;
   } catch { /* sayfa açılınca yeniden denenir */ }
+  // Büyütülmüş grafikte üst çubuk gizlidir: sayfa çıkış yolu olmadan açılmasın.
+  if (document.body.classList.contains('grafik-buyuk')) $('grafik-buyut').click();
   showPage('olaylar');
   const record = byId(id);
   if (record) openRecord(record, false);
