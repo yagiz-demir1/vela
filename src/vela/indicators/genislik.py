@@ -137,7 +137,7 @@ def series(prices: pd.DataFrame, measured: str, code: int, *windows: int) -> pd.
         if timeframe == "1d":
             relative.need_previous_day(prices, known, name)
         elif getattr(loader, "own_bars", False):  # G-1773
-            relative.need_finished_period(prices, known, name, same_day=False, own_bars=True)
+            relative.need_finished_period(prices, known, name, same_day=False, own_bars=True, later=found.later)
     if strict or not relative.same_zone(symbol, ticker):
         known = relative.next_day(known)
     if strict and timeframe in PERIOD_RULES and not getattr(loader, "own_bars", False):  # g.haftalik: mumların tarihi dönemin son takvim günüdür

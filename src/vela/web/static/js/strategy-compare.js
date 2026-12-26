@@ -9,7 +9,7 @@ import {
   fetchSavedStrategies, fetchSavedStrategy, fetchStrategyTemplates, fetchRefusal, postStrategyBatch, postStrategyCompare,
 } from './api.js';
 import { decimal, isoDay, percent, tone } from './format.js';
-import { HOURLY_BARS, barsLabel } from './bar-line.js';
+import { HOURLY_BARS, barLabel, barsLabel } from './bar-line.js';
 import { $, card, element, setBoxStatus, resultNote } from './dom.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { getRisk, riskLabel } from './risk.js';
@@ -171,6 +171,7 @@ function renderSingle(result) {
       const className = index === 2 ? tone(row.tone) : '';
       tr.append(element('td', className, text));
     });
+    if (row.bar && row.bar !== '1d') tr.cells[0].append(' ', element('span', 'soluk-not', barLabel(row.bar))); // G-1774
     if (!row.title) tr.cells[0].title = row.cells[0]; // dar pencerede kısalan ad ve parametreler
     body.append(tr);
   }

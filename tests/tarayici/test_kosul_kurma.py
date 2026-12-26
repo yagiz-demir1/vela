@@ -581,6 +581,15 @@ def test_hourly_code_is_never_tested_on_daily_candles(app):
     app.page.fill("#arastirma-kodu", '# Mum: 4h\n@strateji(ad="Dört saat")\ndef k(f, g, p):\n    ust = f.close > g.sma(20)\n    return ust, ~ust\n')
     app.page.click("#arastirma-baslat")
     assert "saatlik mumla çalışıyor" in app.page.inner_text("#arastirma-durum")
+    app.page.click('#arastirma-kaynak [data-kaynak="sablon"]')
+    set_bar(app, "1w")  # kalıpların mumu; öbür kaynakta duran koda dokunmaz
+    app.page.click('#arastirma-kaynak [data-kaynak="kendi"]')
+    assert app.page.input_value("#arastirma-kodu").startswith("# Mum: 4h\n")
+    app.page.fill("#arastirma-kodu", "# Mum: 1w\nx = 1\n")
+    assert pressed(app) == "1w"
+    app.page.select_option("#arastirma-kod-ornek", "0")
+    assert pressed(app) == "1d"  # örnekler günlük mum için yazıldı
+    app.page.fill("#arastirma-kodu", "# Mum: 1w\n@strateji(ad='x')\n")
     set_bar(app, "1d")
     assert app.page.input_value("#arastirma-kodu").startswith("@strateji")
     assert app.problems == []

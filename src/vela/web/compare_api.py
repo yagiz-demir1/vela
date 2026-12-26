@@ -26,7 +26,7 @@ from vela.web.risk_settings import RiskSettings
 MIN_STRATEGIES = 2
 MAX_STRATEGIES = 8
 # Tablo ve grafik için tek testin yanıtından alınan alanlar.
-ROW_KEYS = ("name", "params", "direction", "metrics", "equity", "sharpe_test", "lookahead", "history_id", "real",
+ROW_KEYS = ("name", "params", "timeframe", "direction", "metrics", "equity", "sharpe_test", "lookahead", "history_id", "real",
             "risk", "deflated_sharpe", "dsr_trials")
 
 

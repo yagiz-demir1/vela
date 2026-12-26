@@ -681,6 +681,16 @@ def test_strategy_keeps_its_candle_when_saved_and_opened(app):
     app.page.click("#kayitli-tablosu button[data-islem=ac]")
     app.page.wait_for_function("() => document.getElementById('strateji-mum').value === '1w'")
     assert app.page.input_value("#strateji-kodu") == saved["code"]
+    app.page.fill("#strateji-kodu", HOURLY_CODE)
+    app.reveal("#strateji-mum")
+    app.page.select_option("#strateji-mum", "1d")
+    app.strategy_tab("kayitli")
+    app.page.click("#kayitli-tablosu button[data-islem=ac]")
+    app.page.wait_for_function("() => document.getElementById('strateji-mum').value === '1w'")
+    app.page.focus("#strateji-kodu")
+    app.page.keyboard.press("Control+z")
+    assert app.page.input_value("#strateji-kodu") == HOURLY_CODE
+    assert app.page.input_value("#strateji-mum") == "1d"  # geri gelen kodun mumu
     app.reveal("#strateji-mum")
     app.page.select_option("#strateji-mum", "1d")
     assert "# Mum" not in app.page.input_value("#strateji-kodu")  # kod ile seçim ayrı şey söylemez

@@ -128,14 +128,15 @@ function setupEditor() {
   editor.value = loadCode();
   chooseBar(barOf(editor.value) ?? '1d');
   editor.addEventListener('input', (event) => {
-    // G-1774: kodda yazan mum seçilir. Kodu sayfa yazdıysa (Geçmiş, atölye) satırı olmayan kod günlüktür.
-    const bar = barOf(editor.value) ?? (event.isTrusted ? null : '1d');
+    // G-1774: kodda yazan mum seçilir. Kodu sayfa yazdıysa (Geçmiş, atölye) ya da geri alındıysa satırı olmayan kod günlüktür.
+    const typed = event.isTrusted && !event.inputType?.startsWith('history');
+    const bar = barOf(editor.value) ?? (typed ? null : '1d');
     if (bar) chooseBar(bar);
     saveCode(editorCode());
   });
   $('strateji-mum').addEventListener('change', () => {
-    if (barOf(editor.value)) editor.value = withBar(editor.value, $('strateji-mum').value);
-    saveCode(editorCode());
+    editor.value = editorCode(); // mum kodda da yazar
+    saveCode(editor.value);
   });
   editor.addEventListener('keydown', (event) => {
     // Tab dört boşluk ekler (Python girintisi); Shift+Tab odaktan çıkar.
@@ -816,14 +817,14 @@ function writeCode(code, message) {
   if (!inserted || editor.value !== code) editor.value = code;
   editor.setSelectionRange(0, 0);
   editor.scrollTop = 0;
-  saveCode(editorCode());
+  chooseBar(barOf(code) ?? '1d'); // kod yazıldığı mumda açılır
+  saveCode(code);
   if (message) setStatus(message, 'bilgi');
 }
 
 async function openSaved(file) {
   try {
     const strategy = await fetchSavedStrategy(file);
-    chooseBar(barOf(strategy.code) ?? '1d'); // kayıtlı strateji ölçüldüğü mumda açılır
     writeCode(strategy.code, `Açıldı: ${strategy.name}`);
   } catch (error) {
     setStatus(error.message, 'hata');

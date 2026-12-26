@@ -36,11 +36,13 @@ class Members:
     member: np.ndarray
     total: np.ndarray
     measured: dict = field(default_factory=dict, repr=False)  # hesaplanmış ölçüler (`indicators.genislik`)
+    later: bool = False  # `until` ile kesilen günler var (G-1773)
 
     def until(self, end: pd.Timestamp) -> "Members":
         """`end` gününden sonrası olmadan."""
         count = int(self.closes.index.searchsorted(pd.Timestamp(end), side="right"))
-        return Members(self.index, self.closes.iloc[:count].copy(), self.member[:count].copy(), self.total[:count].copy())
+        return Members(self.index, self.closes.iloc[:count].copy(), self.member[:count].copy(), self.total[:count].copy(),
+                       later=count < len(self.closes))
 
 
 def has_history(index: str) -> bool:

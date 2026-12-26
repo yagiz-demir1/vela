@@ -76,6 +76,7 @@ def _empty(prices: pd.DataFrame) -> pd.Series:
     return pd.Series(np.nan, index=prices.index, dtype=float)
 
 
+LATER = "sonrasi_var"  # G-1773: `attrs`: testin son gününde kesilen kapanışların daha yeni günü de okundu
 FILL_LIMIT = 5  # endekste olmayan en çok 5 mum önceki değerle doldurulur (tatil); daha eski endeks verisi kullanılmaz
 
 
@@ -130,7 +131,7 @@ def aligned_close(prices: pd.DataFrame, ticker: str, name: str, strict: bool = F
     same_day = not late and same_zone(prices.attrs.get("symbol"), ticker)
     if period:
         if fresh:
-            need_finished_period(prices, known, ticker, same_day, getattr(loader, "own_bars", False))
+            need_finished_period(prices, known, ticker, same_day, getattr(loader, "own_bars", False), bench.attrs.get(LATER, False))
         return on_bars(prices, known if same_day else next_day(known), name)
     if same_day:
         return on_bars(prices, known, name, last_day=ticker if fresh else None)
@@ -167,14 +168,16 @@ def need_previous_day(prices: pd.DataFrame, known: pd.Series, name: str) -> None
         raise ValueError(f"{name} için {wanted:%d.%m.%Y} kapanışı henüz gelmedi.")
 
 
-def need_finished_period(prices: pd.DataFrame, known: pd.Series, name: str, same_day: bool, own_bars: bool = False) -> None:
+def need_finished_period(prices: pd.DataFrame, known: pd.Series, name: str, same_day: bool, own_bars: bool = False,
+                         later: bool = False) -> None:
     """Takip kaydı, haftalık ve aylık mum (G-1530): son biten dönemin okunan son günü gelmiş olmalı, yoksa ValueError.
     Mumların tarihi dönemin son takvim günüdür; içinde bulunulan dönemin (son mum) değeri bitmeden kullanılmaz.
-    `own_bars` (G-1773): testin kendi mumları haftalık; son mum da bitmiştir."""
+    `own_bars` (G-1773): testin kendi mumları haftalık; son mum da bitmiştir. `later`: serinin bu mumdan sonraki günü de
+    gelmiş; aradaki eksik gün o piyasanın tatilidir, beklenmez."""
     bars = bar_days(prices)
     if len(bars) < 2:
         return
-    last = bars[-1] if own_bars else bars[-2]
+    last = bars[-1] if own_bars and not later else bars[-2]
     wanted = pd.offsets.BDay().rollback(last) if same_day else last - pd.offsets.BDay(1)
     if known.empty or _naive(known.index)[-1] < wanted:
         raise ValueError(f"{name} için {wanted:%d.%m.%Y} kapanışı henüz gelmedi.")

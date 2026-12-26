@@ -138,7 +138,7 @@ function setOwnCode(code) {
 /** Mum düğmesine basılınca kodda yazan mum da değişir: ikisi ayrı şey söylemesin. */
 function writeBar(bar) {
   const box = $('arastirma-kodu');
-  if (!barOf(box.value)) return;
+  if (currentSource !== 'kendi' || !barOf(box.value)) return;
   if (page.sent) box.value = withBar(box.value, bar);
   else setOwnCode(withBar(box.value, bar));
 }
@@ -196,6 +196,7 @@ function setupOwnCode() {
     if (examples.value) dropSent();
     if (examples.value) {
       const { code } = OWN_CODE_EXAMPLES[Number(examples.value)];
+      chooseBar('1d'); // örnekler günlük mum için yazıldı
       setOwnCode(localCode(code));
       $('arastirma-kod-notu').hidden = !code.includes('opsiyon('); // G-1373: oynaklık endeksi her sembolde yok
     }
@@ -251,7 +252,10 @@ function setupSource() {
       if (button.disabled) return;
       if (button.dataset.kaynak !== 'kendi') dropSent();
       applySource(button.dataset.kaynak, true);
-      if (currentSource === 'kendi') loadOwnCodeList(); // bu arada kaydedilen stratejiler de görünsün
+      if (currentSource !== 'kendi') return;
+      loadOwnCodeList(); // bu arada kaydedilen stratejiler de görünsün
+      const written = barOf($('arastirma-kodu').value);
+      if (written) chooseBar(written); // öbür kaynakta başka mum seçilmiş olabilir
     });
   }
   setupRules(() => applySource(currentSource));

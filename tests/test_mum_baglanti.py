@@ -14,7 +14,7 @@ from test_mum_boyu import ABOVE, BY_HAND, close_to, daily_candles, measure
 from test_mum_boyu import client as workshop_client  # noqa: F401  (hazır istemci)
 from test_saatlik_test import FAST, PEEK
 from vela.forward import paper
-from vela.indicators import relative
+from vela.indicators import companions, relative
 from vela.indicators.companions import StrictLoader
 from vela.research import bars
 from vela.strategies.sandbox import run_strategy_code, run_strategy_code_many
@@ -278,3 +278,27 @@ def test_weekly_record_waits_for_the_index_close_of_its_own_week():
     with relative.use_loader(StrictLoader({"XU100.IS": index.iloc[:-1]}, fresh=True, own_bars=True)):
         with pytest.raises(ValueError, match="28.06.2024"):
             relative.aligned_close(weeks, "XU100.IS", "BIST 100")
+
+
+def test_holiday_of_another_market_at_the_end_of_the_week_does_not_block_the_record():
+    """S&P 500 cuma tatildi: sonraki günü gelince kripto stratejisi perşembe kapanışıyla karar verir, bir hafta beklemez."""
+    days = pd.date_range("2024-01-01", "2024-03-31", name="date")
+    weeks = bars.weekly_bars(daily_candles(1, start="2024-01-01", end="2024-03-31").reindex(days).ffill())
+    weeks.attrs.update(symbol="BTCUSDT", timeframe="1w")
+    foreign = daily_candles(2, start="2024-01-01", end="2024-04-01").drop(pd.Timestamp("2024-03-29"))
+    code = "goreli_guc"
+
+    def last(read):
+        closes = companions.collect(code, ["BTCUSDT"], weeks.index[-1], read)
+        with relative.use_loader(StrictLoader(closes, fresh=True, own_bars=True)):
+            return relative.aligned_close(weeks, "^GSPC", "S&P 500").iloc[-1]
+
+    assert last(lambda ticker: foreign) == foreign["close"]["2024-03-28"]
+    with pytest.raises(ValueError, match="29.03.2024"):
+        last(lambda ticker: foreign.iloc[:-1])
+
+
+def test_short_first_week_of_a_new_symbol_does_not_end_the_next_week_early():
+    days = pd.bdate_range("2024-03-25", "2024-04-04").drop(pd.Timestamp("2024-03-29"))
+    prices = daily_candles(1, start="2024-03-25", end="2024-04-04").loc[days]
+    assert list(bars.weekly_bars(prices).index) == [pd.Timestamp("2024-03-28")]

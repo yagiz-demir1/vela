@@ -34,6 +34,7 @@ HOURLY_NOTE = ("{name} mum: karar mumun kapanışında, işlem sonraki mumun aç
                "gün içindeki en derin düşüş görünmez.")
 
 
+KNOWN_WEEKS = 8  # bundan kısa geçmişte haftanın son günü takvimden okunur
 TRACKING_NOTE = ("Haftalık mum: pozisyon haftanın son işlem gününün kapanışında değişir; tatille kısalan haftada bir sonraki işlem "
                  "gününde.")
 HOURLY_REFUSED = ('Bu strateji {name} mumla çalışıyor; burada yalnız günlük ve haftalık mum var. Aynı mumla "Geriye dönük test"te '
@@ -104,13 +105,18 @@ def _refuse(result: dict) -> None:
         raise ValueError(reason)
 
 
+def _usual_last_day(weeks: pd.DatetimeIndex, days: pd.DatetimeIndex) -> int:
+    """Haftanın olağan son günü (cuma; kriptoda pazar). Yeni sembolün ilk haftası tatille kısaldıysa ona uyulmaz."""
+    if len(weeks) > KNOWN_WEEKS:
+        return int(weeks[:-1].dayofweek.to_series().mode().iloc[-1])
+    return 6 if (days.dayofweek == 6).any() else 4
+
+
 def weekly_bars(prices: pd.DataFrame) -> pd.DataFrame:
     """Haftalık mumlar; tarih haftanın son işlem günü. Sonda yarım kalan hafta atılır: kararı hafta bitmeden verilmiş olurdu."""
     bars = resample_prices(prices, WEEKLY).dropna(subset=["close"])
-    if len(bars) > 1:
-        usual = bars.index[:-1].dayofweek.to_series().mode().iloc[-1]  # haftanın olağan son günü (cuma; kriptoda pazar)
-        if bars.index[-1].dayofweek < usual:
-            bars = bars.iloc[:-1]
+    if len(bars) > 1 and bars.index[-1].dayofweek < _usual_last_day(bars.index, prices.index):
+        bars = bars.iloc[:-1]
     bars.attrs = {**prices.attrs, BAR_SIZE: WEEKLY}
     return bars
 
@@ -118,7 +124,7 @@ def weekly_bars(prices: pd.DataFrame) -> pd.DataFrame:
 def _known_days(weeks: pd.DatetimeIndex, days: pd.DatetimeIndex) -> pd.DatetimeIndex:
     """Haftanın bittiği verinin kendisinden ne zaman belli olur: tatille kısalan hafta ancak sonraki işlem gününde
     (`weekly_bars` o hafta sondayken onu yarım sayar). Takip ve alarm kararı o gün görür, o güne yazar."""
-    usual = weeks.dayofweek.to_series().mode().iloc[-1]
+    usual = _usual_last_day(weeks, days)
     later = days.searchsorted(weeks, side="right")
     return pd.DatetimeIndex([days[after] if week.dayofweek < usual and after < len(days) else week
                              for week, after in zip(weeks, later)])
