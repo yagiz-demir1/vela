@@ -33,11 +33,12 @@ def _python_name(name: str) -> str:
     return name.replace(":", "_").replace("-", "_")
 
 
-def rules_to_code(name: str, entry: List[dict], exit: List[dict], 
+def rules_to_code(name: str, entry: List[dict], exit: List[dict] | None,
                   entry_join: str = "ve", exit_join: str = "veya", 
                   direction: str = "uzun", custom: dict[str, dict] | None = None) -> str:
     """Kural listelerini çalıştırılabilir Python strateji koduna çevirir.
 
+    `exit` None ise ayrı çıkış yoktur (G-1643): giriş koşulu bozulunca çıkılır.
     `custom`: kurallarda geçen kendi göstergeleri, adıyla (`ozel:<dosya>`): {"file", "code", "params"}."""
     custom = custom or {}
     # Girdi doğrulamaları
@@ -45,7 +46,7 @@ def rules_to_code(name: str, entry: List[dict], exit: List[dict],
         raise ValueError("strateji adı (name) boş olamaz")
     if not entry:
         raise ValueError("giriş kuralı listesi en az bir kural içermelidir")
-    if not exit:
+    if exit is not None and not exit:
         raise ValueError("çıkış kuralı listesi en az bir kural içermelidir")
     if entry_join not in ("ve", "veya"):
         raise ValueError(f"geçersiz giriş bağlacı (entry_join): {entry_join} (ve/veya olmalı)")
@@ -138,7 +139,7 @@ def rules_to_code(name: str, entry: List[dict], exit: List[dict],
                 rule_thresholds[id(r)] = p_name
 
     scan_specs(entry)
-    scan_specs(exit)
+    scan_specs(exit or [])
 
     var_lines = []
     unique_vars = {} # (name, params_tuple, col) -> variable_name
@@ -227,7 +228,7 @@ def rules_to_code(name: str, entry: List[dict], exit: List[dict],
         return f"({op_sym.join(cond_vars)})"
 
     entry_expr = build_expr(entry, entry_join)
-    exit_expr = build_expr(exit, exit_join)
+    exit_expr = build_expr(exit, exit_join) if exit is not None else f"~{entry_expr}"
 
     # Türkçe karakterler kodda okunur kalsın (ensure_ascii=False); tırnak ve satır sonu yine kaçışlı yazılır.
     header = (f"@strateji(ad={json.dumps(name, ensure_ascii=False)}, "
@@ -236,7 +237,7 @@ def rules_to_code(name: str, entry: List[dict], exit: List[dict],
     lines = [
         "# Kural kurucu ile oluşturuldu (değiştirilebilir).",
         f"# Giriş ({entry_join}): " + "; ".join(_describe(r) for r in entry),
-        f"# Çıkış ({exit_join}): " + "; ".join(_describe(r) for r in exit),
+        "# Çıkış: giriş koşulu bozulunca." if exit is None else f"# Çıkış ({exit_join}): " + "; ".join(_describe(r) for r in exit),
         *[embedded_source(custom[own]["code"], _python_name(own)) for own in used],
         header,
         "def strategy(f, g, p):",

@@ -5,6 +5,7 @@ import pandas as pd
 import numpy as np
 from vela.strategies import rule_code
 from vela.indicators.custom import compile_indicator
+from vela.indicators.rsi import rsi as rsi_series
 from vela.strategies.python_strategy import compile_strategy, lookahead_dates
 from vela.strategies.sandbox import check_code
 import vela.indicators.builtin  # Kayıt sistemini doldur
@@ -252,3 +253,23 @@ def test_two_marked_functions_are_refused():
     twice = SMOOTH + SMOOTH.replace("Yumuşak RSI", "İkinci")
     with pytest.raises(ValueError, match="Birden fazla @gosterge"):
         rule_code.rules_to_code("x", [rule(ind("ozel:iki"), ">", 1)], [rule(ind("close"), "<", 1)], custom=own("iki", twice, n=1))
+
+
+def test_without_an_exit_the_position_lasts_while_the_entry_holds():
+    """G-1643: "Kendi koşulların" (basit) ayrı çıkış sormaz; koşullardan biri bozulunca çıkılır."""
+    index = pd.date_range("2023-01-02", periods=300, freq="B")
+    close = pd.Series(100 + 10 * np.sin(np.arange(300) / 9), index=index)
+    prices = pd.DataFrame({"open": close, "high": close + 1, "low": close - 1, "close": close, "volume": 1000}, index=index)
+    entry = [rule(ind("close"), ">", ind("sma", window=20)), rule(ind("rsi", window=14), "<", 70)]
+    code = rule_code.rules_to_code("Basit", entry, None)
+    check_code(code)
+    assert "# Çıkış: giriş koşulu bozulunca." in code
+    strategy = compile_strategy(code)
+    assert strategy.params == {"sma_window": 20, "rsi_window": 14, "esik_1": 70.0}  # her sayı bir kez
+    strength = rsi_series(close, 14)
+    wanted = (close > close.rolling(20).mean()) & (strength < 70)
+    assert 20 < wanted.sum() < 280
+    assert (strategy.positions(prices).astype(bool) == wanted).all()
+    assert len(lookahead_dates(strategy, prices)) == 0
+    with pytest.raises(ValueError):
+        rule_code.rules_to_code("Boş", entry, [])  # unutulan çıkış, "çıkış yok" sayılmaz

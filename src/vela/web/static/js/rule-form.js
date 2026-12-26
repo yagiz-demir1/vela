@@ -1,12 +1,13 @@
 // Göstergelerden koşul kuran form (G-129; ortak parça G-1642): strateji panelindeki "Kural kurucu" penceresi ve
 // Strateji atölyesindeki "Kalıplarla backtest" aynı satırları kullanır. Form kuralları okur; kodu sunucu üretir
-// (POST /api/strategy/rules-code). Kullanıcının kendi göstergeleri (`ozel:<dosya>`, G-1641) listenin başındadır.
+// (POST /api/strategy/rules-code). Basit hâlde (G-1644) satır yalındır: gösterge, ana ayarı, büyüktür/küçüktür ve
+// sayı ya da başka gösterge; ayrı çıkış yoktur (`exit: null`). Kullanıcının kendi göstergeleri (`ozel:<dosya>`, G-1641) listenin başındadır.
 
 import { fetchIndicatorData } from './api.js';
 import { $, element } from './dom.js';
 import { INDICATOR_GROUPS, reloadIndicatorDefs } from './indicator-panel.js';
 import { CHART_ONLY_INDICATORS, outputLabel, paramLabel } from './indicators.js';
-import { searchable } from './select-search.js';
+import { searchable, singleBox } from './select-search.js';
 import { state } from './state.js';
 import { SOURCE_TIMEFRAMES } from './timeframes.js';
 
@@ -16,12 +17,16 @@ const OPERATORS = [
   ['>', 'büyüktür'],
   ['<', 'küçüktür'],
 ];
+const SIMPLE_OPERATORS = new Set(['>', '<']);
 const NUMBER = '__sayi__';
 const MAX_ROWS = 8; // sunucudaki sınır (builder_api.MAX_RULES)
 const MAX_LAG = 250; // sunucudaki sınır (rule_code.MAX_LAG)
 const RSI = { name: 'rsi', params: { window: 14 } };
 // Yeni koşulun örneği: RSI(14) 30'un altında (giriş) / 70'in üstünde (çıkış); kullanıcı değiştirir.
 const NEW_RULE = { giris: { left: RSI, op: '<', right: 30 }, cikis: { left: RSI, op: '>', right: 70 } };
+const NEW_SIMPLE = { left: RSI, op: '>', right: 50 };
+const OPPOSITE = { '>': '<', '<': '>', crosses_above: 'crosses_below', crosses_below: 'crosses_above' };
+const WITH_ENTRY = 'giris'; // çıkış bağlacı kutusunda "giriş koşulu bozulunca": ayrı çıkış koşulu yok
 
 // --- Seçilebilen seriler ---------------------------------------------------------
 
@@ -106,8 +111,9 @@ function numberField(text, value, { min, max, step }) {
   return [box, input];
 }
 
-/** Seri seçici: arama kutusu ve gruplu liste + göstergenin ayarları + kaç mum önceki değer. read() → sunucudaki seri. */
-function seriesPicker(initial, label) {
+/** Seri seçici: arama kutusu ve gruplu liste + göstergenin ayarları + kaç mum önceki değer. read() → sunucudaki seri.
+ * `simple`: tek kutuda aranan liste ve göstergenin ilk ayarı; öteki ayarlar düğmeyle açılır. */
+function seriesPicker(initial, label, simple) {
   const wrap = element('span', 'seri-secici');
   const select = element('select', 'kucuk-kontrol seri');
   select.setAttribute('aria-label', label);
@@ -124,6 +130,9 @@ function seriesPicker(initial, label) {
   const [lagBox, lag] = numberField('Kaç mum önce', initial.lag ?? 0, { min: 0, max: MAX_LAG, step: 1 }); // G-1640
   lagBox.title = '0: o günün değeri. 1: önceki mumun değeri. Göstergeyi kendi eski değeriyle karşılaştırmak ya da bugünü saymayan kanal için.';
   lag.classList.add('gecikme');
+  const more = element('button', 'dugme kucuk-dugme', 'Diğer ayarlar');
+  more.type = 'button';
+  more.hidden = true;
   let column = initial.column ?? null; // kendi göstergesinin çıktısı
 
   const current = () => catalog.byValue.get(select.value);
@@ -131,7 +140,8 @@ function seriesPicker(initial, label) {
     // Haftalık/aylık değerde "kaç mum önce" yok; kendi göstergesi yalnız grafiğin mumlarında hesaplanır.
     if (current()?.custom) timeframe.value = '';
     timeframe.disabled = Boolean(current()?.custom);
-    lagBox.hidden = Boolean(timeframe.value);
+    timeframe.hidden = simple;
+    lagBox.hidden = simple || Boolean(timeframe.value);
   };
   const showOutputs = async () => {
     const item = current();
@@ -154,6 +164,10 @@ function seriesPicker(initial, label) {
       input.dataset.tip = spec.type;
       return box;
     }));
+    const rest = simple ? [...params.children].slice(1) : [];
+    const changed = Object.entries(current()?.params ?? {}).slice(1).some(([key, spec]) => (values[key] ?? spec.default) !== spec.default);
+    for (const box of rest) box.hidden = !changed; // değiştirilmiş ayar gizli kalmaz
+    more.hidden = !rest.length || changed;
   };
   const choose = (part) => {
     fillSeries(select);
@@ -175,9 +189,13 @@ function seriesPicker(initial, label) {
     return [input.dataset.param, input.dataset.tip === 'int' ? Math.round(number) : number];
   }));
 
-  wrap.append(timeframe, select, output, params, lagBox);
+  wrap.append(timeframe, select, output, params, more, lagBox);
   choose(initial);
-  searchable(select);
+  (simple ? singleBox : searchable)(select);
+  more.addEventListener('click', () => {
+    for (const box of params.children) box.hidden = false;
+    more.hidden = true;
+  });
   select.addEventListener('change', () => { column = null; showParams(); showLimits(); showOutputs(); });
   output.addEventListener('change', () => { column = output.value; });
   timeframe.addEventListener('change', showLimits);
@@ -204,12 +222,12 @@ function seriesPicker(initial, label) {
 // --- Koşul satırı --------------------------------------------------------------------
 
 /** Bir koşul satırı: sol seri, işlem, sağ taraf (sayı ya da seri), sil düğmesi. */
-function ruleRow(initial, container, showError) {
+function ruleRow(initial, container, showError, simple) {
   const row = element('div', 'kural-satiri');
-  const left = seriesPicker(initial.left, 'Sol taraf');
+  const left = seriesPicker(initial.left, simple ? 'Gösterge' : 'Sol taraf', simple);
   const op = element('select', 'kucuk-kontrol islem');
   op.setAttribute('aria-label', 'Karşılaştırma');
-  op.append(...OPERATORS.map(([value, text]) => new Option(text, value)));
+  op.append(...OPERATORS.filter(([value]) => !simple || SIMPLE_OPERATORS.has(value)).map(([value, text]) => new Option(text, value)));
   op.value = initial.op;
   const kind = element('select', 'kucuk-kontrol sag-tur');
   kind.setAttribute('aria-label', 'Sağ taraf türü');
@@ -221,7 +239,7 @@ function ruleRow(initial, container, showError) {
   threshold.step = 'any';
   threshold.setAttribute('aria-label', 'Eşik');
   threshold.value = numeric ? String(initial.right) : '50';
-  const right = seriesPicker(numeric ? { name: 'close' } : initial.right, 'Sağ taraf');
+  const right = seriesPicker(numeric ? { name: 'close' } : initial.right, simple ? 'Karşılaştırılan gösterge' : 'Sağ taraf', simple);
   const showRight = () => {
     threshold.hidden = kind.value !== NUMBER;
     right.node.hidden = kind.value === NUMBER;
@@ -255,7 +273,7 @@ function ruleRow(initial, container, showError) {
   remove.setAttribute('aria-label', 'Koşulu sil');
   remove.addEventListener('click', () => {
     if (container.children.length > 1) row.remove();
-    else showError('Girişte ve çıkışta en az bir koşul olmalı.');
+    else showError(simple ? 'En az bir koşul olmalı.' : 'Girişte ve çıkışta en az bir koşul olmalı.');
   });
   row.append(left.node, op, kind, threshold, right.node, remove);
   row.refresh = () => { left.refresh(); right.refresh(); };
@@ -272,6 +290,13 @@ function ruleRow(initial, container, showError) {
   return row;
 }
 
+/** Kural basit forma anlamı değişmeden sığar mı: ayrı çıkış yok, hepsi "ve", yalnız büyüktür/küçüktür, günlük ve o günkü değer. */
+export function isSimple({ entry, exit, entry_join: join = 've' }) {
+  const today = (part) => typeof part === 'number' || (!part.lag && !part.timeframe);
+  return !exit && (join === 've' || entry.length === 1)
+    && entry.every((rule) => SIMPLE_OPERATORS.has(rule.op) && today(rule.left) && today(rule.right));
+}
+
 // --- Form ------------------------------------------------------------------------------
 
 /** `<önek>-adi`, `-yon`, `-giris-bag`, `-giris-satirlari`, `-giris-ekle` (çıkışta aynısı) ve `-hata` kutularından form. */
@@ -279,44 +304,61 @@ export function createRuleForm(prefix) {
   const node = (name) => $(`${prefix}-${name}`);
   const showError = (text) => { node('hata').textContent = text; };
   const rows = (group) => [...node(`${group}-satirlari`).children];
+  let simple = false; // G-1644: tek koşul listesi; ayrı çıkış yok
+  const ownExit = () => !simple && node('cikis-bag').value !== WITH_ENTRY;
 
   function add(group, rule) {
     const container = node(`${group}-satirlari`);
     if (container.children.length >= MAX_ROWS) {
-      showError(`Girişte ve çıkışta en çok ${MAX_ROWS} koşul olabilir.`);
+      showError(simple ? `En çok ${MAX_ROWS} koşul olabilir.` : `Girişte ve çıkışta en çok ${MAX_ROWS} koşul olabilir.`);
       return;
     }
-    container.append(ruleRow(rule, container, showError));
+    container.append(ruleRow(rule, container, showError, simple));
+  }
+
+  /** Ayrı çıkış yoksa ("giriş koşulu bozulunca") çıkış satırları görünmez; ilk açılışta girişin tersiyle başlar. */
+  function showExit() {
+    node('cikis-satirlari').hidden = !ownExit();
+    node('cikis-ekle').hidden = !ownExit();
+    if (!ownExit() || rows('cikis').length) return;
+    try {
+      for (const rule of rows('giris').map((row) => row.read())) add('cikis', { ...rule, op: OPPOSITE[rule.op] });
+    } catch { // girişte yarım kalmış sayı var
+      if (!rows('cikis').length) add('cikis', NEW_RULE.cikis);
+    }
   }
 
   /** Kuralları forma yazar (`rules-code` isteğiyle aynı biçim); verilmeyen alan varsayılanına döner. */
-  function fill({ name, direction = 'uzun', entry_join: entryJoin = 've', exit_join: exitJoin = 'veya', entry, exit }) {
+  function fill({ name, direction = 'uzun', entry_join: entryJoin = 've', exit_join: exitJoin = 'veya', entry, exit }, asSimple = false) {
     showError('');
+    simple = asSimple;
     node('adi').value = name;
     node('yon').value = direction;
     node('giris-bag').value = entryJoin;
-    node('cikis-bag').value = exitJoin;
-    for (const [group, rules] of [['giris', entry], ['cikis', exit]]) {
+    node('cikis-bag').value = exit ? exitJoin : WITH_ENTRY;
+    for (const [group, rules] of [['giris', entry], ['cikis', exit ?? []]]) {
       node(`${group}-satirlari`).replaceChildren();
       for (const rule of rules) add(group, rule);
     }
+    showExit();
   }
 
   function read() {
     return {
       name: node('adi').value.trim() || 'Kural stratejisi',
       direction: node('yon').value,
-      entry_join: node('giris-bag').value,
-      exit_join: node('cikis-bag').value,
+      entry_join: simple ? 've' : node('giris-bag').value,
+      ...(ownExit() && { exit_join: node('cikis-bag').value }),
       entry: rows('giris').map((row) => row.read()),
-      exit: rows('cikis').map((row) => row.read()),
+      exit: ownExit() ? rows('cikis').map((row) => row.read()) : null,
     };
   }
 
   function setup() {
     for (const group of ['giris', 'cikis']) {
-      node(`${group}-ekle`).addEventListener('click', () => { showError(''); add(group, NEW_RULE[group]); });
+      node(`${group}-ekle`).addEventListener('click', () => { showError(''); add(group, simple ? NEW_SIMPLE : NEW_RULE[group]); });
     }
+    node('cikis-bag').addEventListener('change', showExit);
     // Kendi göstergesi kaydedildi ya da silindi: açık satırların listeleri yenilenir, seçimler kalır.
     document.addEventListener('vela:gosterge-listesi', () => {
       outputs = new Map();
