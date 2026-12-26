@@ -21,7 +21,10 @@ from vela.indicators import genislik, relative, sector
 from vela.indicators.timeframe import PERIOD_RULES, higher_bars
 
 INDEX_INDICATORS = ("goreli_guc", "endeks_fark", "endeks_beta", "endeks_korelasyon")
-MARKET_SERIES = {"vix": ("^VIX",), "getiri_egrisi": ("^TNX", "^IRX")}  # G-1502: gösterge → okuduğu semboller
+# G-1502, G-1692: gösterge → okuduğu semboller
+MARKET_SERIES = {"vix": ("^VIX",), "getiri_egrisi": ("^TNX", "^IRX"), "vix_vade": ("^VIX", "^VIX3M"),
+                 "move_endeksi": ("^MOVE",), "kredi_istahi": ("HYG", "IEF"), "bakir_altin": ("HG=F", "GC=F"),
+                 "dolar_endeksi": ("DX-Y.NYB",)}
 BREADTH_INDICATORS = ("genislik", "yukselen_dusen", "mcclellan", "yeni_zirve_dip")  # G-1500: endeksin bütün üyeleri
 SECTOR_INDICATORS = ("sektor_rsi_fark", "sektor_getiri_fark")
 _INDEX = re.compile(rf"\b(?:{'|'.join(INDEX_INDICATORS)})\b")
