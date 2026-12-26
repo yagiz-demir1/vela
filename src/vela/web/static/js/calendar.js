@@ -3,7 +3,7 @@
 // Yaklaşan / geçmiş ayrımı ve süzme burada yapılır; saatler bilgisayarın saat dilimiyle gösterilir.
 
 import { fetchCalendar } from './api.js';
-import { $, element, setBoxStatus, messageRow } from './dom.js';
+import { $, element, setBoxStatus, messageRow, statBox } from './dom.js';
 import { bindPageButton } from './pages.js';
 import { dayStart, formatMoment } from './clock.js';
 import { locale, t } from './i18n.js';
@@ -129,7 +129,7 @@ function render() {
   const more = $('takvim-daha');
   more.hidden = state.showAllPast || past.length <= PAST_LIMIT;
   more.textContent = `Bütün geçmişi göster (${past.length})`;
-  $('takvim-sayilar').textContent = `${upcoming.length} yaklaşan · ${past.length} geçmiş`;
+  $('takvim-sayilar').replaceChildren(statBox('Yaklaşan', upcoming.length), statBox('Geçmiş', past.length));
 }
 
 function fillFilters(data) {

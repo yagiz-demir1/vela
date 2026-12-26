@@ -4,7 +4,7 @@
 import { fetchUniverses, runScan } from './api.js';
 import { bindPageButton, showPage } from './pages.js';
 import { isMissing, percent, tone } from './format.js';
-import { $, element, setBoxStatus } from './dom.js';
+import { $, element, setBoxStats, setBoxStatus, statBox } from './dom.js';
 import { locale } from './i18n.js';
 import { loadScanPresets, setupScanPresets } from './scan-presets.js';
 import { setValuationSymbols, setupValuation } from './scan-valuation.js';
@@ -113,9 +113,9 @@ async function run() {
     renderResults(data);
     setValuationSymbols(data.results);
     const failed = Object.keys(data.errors).length;
-    const note = failed ? ` · ${failed} sembolde veri ya da hesap hatası (${Object.keys(data.errors).join(', ')})` : '';
     const where = data.sector ? `${data.universe} · ${data.sector}` : data.universe;
-    setStatus(`${where}: koşulu son mumda sağlayan ${data.count} / ${data.total} sembol${note}`, 'tamam');
+    setBoxStats('tarama-durum', [where, statBox('Koşulu sağlayan', `${data.count} / ${data.total}`, data.count ? 'tamam' : 'sifir'),
+      failed && statBox('Veri hatası', failed, 'uyari'), failed && `(${Object.keys(data.errors).join(', ')})`], 'tamam');
   } catch (error) {
     $('tarama-sonuclari').querySelector('tbody').replaceChildren(); // eski taramanın satırları hata satırının altında kalmasın (G-1204)
     setValuationSymbols([]);

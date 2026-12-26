@@ -1,5 +1,8 @@
 {
   "exact": {
+    "Koşulu sağlayan": "Bedingung erfüllt",
+    "Veri hatası": "Datenfehler",
+    "Verisi alınamayan": "Ohne Daten",
     "Yapay zeka bağlantısı": "KI-Verbindung",
     "Açarsan bu bilgisayardaki yapay zeka programın (Claude Code, Gemini CLI, Codex, Cursor ya da MCP destekleyen başka biri) Velmast'ı ekrana tıklamadan kullanır: strateji testi, arama ve tarama yapar, sonuç geçmişini okur, favorilere ekler. Yaptığı testler Sonuç geçmişi'nde görünür ve deneme sayısına girer. Silemez, üstüne yazamaz ve final dönemini açamaz. Sonuçları okuyan yapay zekanın sağlayıcısı da görür.": "Wenn aktiv, kann dein KI-Programm auf diesem Computer (Claude Code, Gemini CLI, Codex, Cursor oder ein anderes mit MCP) Velmast ohne Klicks bedienen: Strategietests, Suchen und Scans ausführen, den Ergebnisverlauf lesen und Favoriten hinzufügen. Seine Tests erscheinen im Ergebnisverlauf und zählen als Versuche. Es kann nichts löschen, nichts überschreiben und den finalen Zeitraum nicht öffnen. Der Anbieter dieser KI sieht auch die gelesenen Ergebnisse.",
     "Yapay zeka programın": "Dein KI-Programm",
@@ -4599,6 +4602,7 @@
     }
   },
   "patterns": {
+    "en yeni {} gösteriliyor": "neueste {1} angezeigt",
     "1. Metni kopyala. 2. {} dosyasına ekle (dosya yoksa oluştur). 3. Programı yeniden başlat. Velmast açıkken çalışır.": "1. Text kopieren. 2. In die Datei {1} einfügen (falls nicht vorhanden, anlegen). 3. Das Programm neu starten. Es funktioniert, solange Velmast geöffnet ist.",
     "Son kullanım: {} ({})": "Zuletzt benutzt: {1} ({2})",
     "İzin verilmeyen içe aktarma: {}": "Import nicht erlaubt: {1}",

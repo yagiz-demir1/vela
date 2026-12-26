@@ -7,7 +7,7 @@
 // kutusu olur; sorun yoksa görünmez.
 
 import { autoRefreshNewsArchive, fetchArchiveSummary, fetchNewsArchive, refreshNewsArchive } from './api.js';
-import { $, element, setBoxStatus } from './dom.js';
+import { $, element, setBoxStatus, statBox } from './dom.js';
 import { bindPageButton } from './pages.js';
 import { newsTime } from './news.js';
 import { dayStart } from './clock.js';
@@ -244,9 +244,8 @@ async function load({ more = false, keep = false } = {}) {
     else if (more) body.append(...data.rows.map(archiveRow));
     else if (data.rows.length) body.replaceChildren(...data.rows.map(archiveRow));
     else body.replaceChildren(message('Bu süzgeçle başlık yok.'));
-    $('haber-arsivi-sayilar').textContent = data.missing ? ''
-      : data.total > page.shown ? `${data.total} başlık (en yeni ${page.shown} gösteriliyor)`
-        : `${data.total} başlık`;
+    $('haber-arsivi-sayilar').replaceChildren(...(data.missing ? [] : [statBox('Başlık', data.total),
+      ...(data.total > page.shown ? [element('span', '', `en yeni ${page.shown} gösteriliyor`)] : [])]));
     $('haber-arsivi-daha').hidden = !(data.total > page.shown);
   } catch (error) {
     if (mine !== page.request) return;

@@ -95,8 +95,8 @@ def test_model_lines_in_the_status_follow_the_source(app):
     status = "#arastirma-durum"
     assert "Model istekleri" in app.page.inner_text(status) and "Model: sahte model" in app.page.inner_text(status)
     source_button(app, "sablon").click()
-    text = app.page.inner_text(status)
-    assert "Model" not in text and "Kaynak: Yapay zekayla" in text and "Durum: bitti" in text
+    text = app.page.text_content(status)
+    assert "Model" not in text and "Kaynak: Yapay zekayla" in text and "Durumbitti" in text
     source_button(app, "gemini").click()
     assert "Model istekleri" in app.page.inner_text(status)
 
