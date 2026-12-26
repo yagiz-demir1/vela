@@ -263,7 +263,8 @@ FORMAT = """Cevap biçimi: tek bir ```json bloğunda zincir listesi. Örnek:
 - cause: zinciri başlatan olay. Kapanış ve dış seride "direction" yönündeki son 1 yılın en uç %10 günü (eşik sadece
   geçmişten); "olay:" sütununda olayın açıklandığı gün. İsteğe bağlı: "quantile" (0.01–0.5), "window" (60–1000 gün).
 - steps: 2–5 adım. Her adım bir önceki adımdan sonraki "lag": [a, b] iş günü penceresinde (1 ≤ a ≤ b ≤ 20) sütunun
-  "direction" ("up"/"down") yönünde hareketi. İsteğe bağlı "market": kapanıştan çıkarılacak endeks sütunu.
+  "direction" ("up"/"down") yönünde hareketi. Günler, önceki adımdan sonraki ilk kapanıştan sayılır: ABD düşünce
+  Asya'nın ilk kapanışta düşmesi ölçülmez, ondan sonrası ölçülür. İsteğe bağlı "market": kapanıştan çıkarılacak endeks sütunu.
 - Sadece aşağıdaki listedeki sütunları kullan; "olay:" ve "jeopolitik:" sütunları sadece cause olabilir.
 - Kapanışlar temettü ve bölünme düzeltilmiştir: fiyat düzeyi kuralı yok, sadece getiri yönü.
 - mechanism: neden böyle olmalı, ekonomik gerekçe (tek cümle, Türkçe). Gerekçesiz zincir önerme.

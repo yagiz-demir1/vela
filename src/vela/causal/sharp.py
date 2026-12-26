@@ -28,15 +28,12 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Callable
-from datetime import UTC, datetime
-from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
 
-from vela.causal import chain, propose, sectors, step, trials
+from vela.causal import chain, clock, propose, sectors, step, trials
 from vela.data import news
-from vela.forward import paper
 
 TAIL = 0.02
 WINDOW = 252
@@ -204,25 +201,9 @@ def _previous_day(panel: pd.DataFrame, column: str, day) -> pd.Timestamp | None:
     return before[-1] if len(before) else None
 
 
-def _close_utc(column: str, day) -> pd.Timestamp:
-    """Serinin borsasının `day` kapanışı (UTC). Sektör: borsası; kapanış: sembolün borsası; diğerleri gün sonu UTC."""
-    if column.startswith(sectors.PREFIX):
-        exchange = column[len(sectors.PREFIX):].split("/", 1)[0]
-        zone, hour = paper.MARKET_CLOSE.get(exchange, paper.FALLBACK_CLOSE)
-        hh, mm = (int(part) for part in hour.split(":"))
-        day = pd.Timestamp(day)
-        moment = datetime(day.year, day.month, day.day, hh, mm, tzinfo=ZoneInfo(zone)).astimezone(UTC)
-    elif column.startswith("close:"):
-        moment = paper.close_time(column[len("close:"):], day)
-    else:
-        day = pd.Timestamp(day)
-        moment = datetime(day.year, day.month, day.day, 23, 59, tzinfo=UTC)
-    return pd.Timestamp(moment)
-
-
 def headline_window(column: str, day, previous_day) -> tuple[pd.Timestamp, pd.Timestamp]:
     """Haber adaylarının aralığı: önceki işlem gününün kapanışı → o günün kapanışı (UTC)."""
-    return _close_utc(column, previous_day), _close_utc(column, day)
+    return clock.close_utc(column, previous_day), clock.close_utc(column, day)
 
 
 def _headline_time(row: dict) -> pd.Timestamp | None:
@@ -419,7 +400,7 @@ def relation_change(panel: pd.DataFrame, spec: dict, split, *, alpha: float = AL
     """Zincirin doğrudan yol olasılığı `split`'ten önceki ve sonraki olaylarda: değişti / değişmedi / belirsiz."""
     split = pd.Timestamp(split)
     # Önceki dönemin son olaylarının sonuç penceresi ayrım tarihini geçmesin: zincir süresi kadar erken bitir.
-    span = sum(int((item.get("lag") or [1, 1])[1]) for item in spec.get("steps") or [])
+    span = sum(item["lag"][1] for item in chain.timed(spec["cause"]["column"], spec.get("steps") or []))
     before = chain.run_chain(panel, spec, period=(None, _day(split - pd.offsets.BDay(span + 1))))
     after = chain.run_chain(panel, spec, period=(_day(split), None))
 

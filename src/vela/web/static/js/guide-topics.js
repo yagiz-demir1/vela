@@ -75,7 +75,7 @@ export const TOPICS = [
     text: [
       'Üstte "Finansallar": seçili hissenin oranları, gelir tablosu, bilanço ve nakit akışı.',
       'Grafiklerde kesikli çizgi en çok son 10 yılın ortancasıdır; benzer şirketlerle karşılaştırabilirsin.',
-      'Endeks, emtia ve dövizde finansal tablo yoktur.',
+      'Endekste bu sekmenin adı "Bileşenler" olur: üyeler, ağırlıkları, sektör dağılımı ve genel bilgiler. Emtia ve dövizde finansal tablo yoktur.',
     ],
     target: () => $('sekme-finansallar'),
   },

@@ -42,8 +42,8 @@ def test_direct_financials_link_and_header(app):
 
 
 def test_financials_unavailable_message(app):
-    # Endeksler için finansal veri uygun değil (XU100.IS hisse değil)
-    app.open("#XU100.IS/finansallar")
+    # Emtiada finansal tablo yok (G-1620: endekste bu sekme "Bileşenler"dir, `test_endeks_sayfasi_ekrani.py`)
+    app.open("#GC%3DF/finansallar")
     app.wait_until_ready()
     # Mesajın gelmesini bekle (Yükleniyor... metninden kurtulana kadar)
     app.page.wait_for_function("() => { const t = document.getElementById('finansal-mesaj').innerText; return t && !t.startsWith('Yükleniyor'); }")  # bekleme metni uzun da olabilir
@@ -190,9 +190,10 @@ def test_financial_tables_and_switching(app):
     assert app.problems == []
 
 
-def test_no_summary_cards_or_period_buttons_for_index(app):
+def test_no_summary_cards_or_period_buttons_without_statements(app):
+    # G-1620: endekste sekme artık "Bileşenler"; tablosu olmayan varlık olarak emtia denenir.
     # Ayrı sayfa: aynı sayfada sadece adresin # kısmını değiştirmek sayfayı yeniden yüklemez.
-    app.open("#XU100.IS/finansallar")
+    app.open("#GC%3DF/finansallar")
     app.wait_until_ready()
     app.page.wait_for_function("() => { const t = document.getElementById('finansal-mesaj').innerText; return t && !t.startsWith('Yükleniyor'); }")  # bekleme metni uzun da olabilir
     assert not app.page.locator("#finansal-ozet").is_visible()
@@ -383,7 +384,7 @@ def test_long_history_table_scrolls_and_opens_at_the_newest_period(app):
 
 
 def test_info_boxes_are_shown_and_charts_hidden_without_statements(app):
-    app.open("#XU100.IS/finansallar")
+    app.open("#GC%3DF/finansallar")
     app.page.wait_for_function("() => { const t = document.getElementById('finansal-mesaj').innerText;"
                                " return t && !t.startsWith('Yükleniyor'); }")  # bekleme metni uzun da olabilir
     assert not app.page.is_visible("#finansal-egilim")
@@ -451,8 +452,8 @@ def test_peer_comparison(app):
     assert app.problems == []
 
 
-def test_no_peer_comparison_for_index(app):
-    app.open("#XU100.IS/finansallar")
+def test_no_peer_comparison_without_statements(app):
+    app.open("#GC%3DF/finansallar")
     app.wait_until_ready()
     app.page.wait_for_function("() => document.getElementById('finansal-mesaj').textContent.length > 0 "
                                "&& !document.getElementById('finansal-mesaj').textContent.includes('Yükleniyor')")
@@ -531,7 +532,8 @@ def test_table_buttons_sit_right_above_the_table(app):
     # Kalem grafiği açılınca düğmeler onun üstünde kalır (grafik de tabloya göre değişir).
     app.page.click("#finansal-tablo tr[data-kalem=revenue] .kalem-dugmesi")
     assert box("#finansal-secimi")["y"] < box("#kalem-karti")["y"] < box("#finansal-tablo-konteyner")["y"]
-    app.open("#XU100.IS/finansallar")
+    app.open("#GC%3DF/finansallar")
+    app.page.wait_for_selector("#finansallar", state="visible")
     app.page.wait_for_selector("#finansal-secimi", state="hidden")
     assert app.problems == []
 
@@ -602,4 +604,71 @@ def test_refresh_keeps_the_reading_place_and_fills_the_peers(app):
     fresh["peers"] = True
     app._wait("() => !document.getElementById('karsilastirma-mesaj').textContent", None, 25_000, "Benzerler yenilenmedi")
     assert app.page.locator("#karsilastirma-tablo tr[data-sembol='PGSUS.IS'] td").nth(2).inner_text() == "4,1"
+    assert app.problems == []
+
+
+def suggestions(app):
+    return app.page.locator("#karsilastirma-oneriler button").evaluate_all("items => items.map(i => i.dataset.sembol)")
+
+
+def test_peer_symbol_suggestions(app):
+    """G-1635: kodun ya da adın bir parçası yazılınca şirketler seçenek olarak çıkar; tıklayınca karşılaştırmaya girer."""
+    app.open("#THYAO.IS/finansallar")
+    app.wait_until_ready()
+    app.page.wait_for_selector("#finansal-ozet .kart")
+    box = app.page.locator("#karsilastirma-oneriler")
+    assert not box.is_visible()
+
+    app.page.fill("#karsilastirma-ekle", "appl")
+    assert box.is_visible() and suggestions(app)[0] == "AAPL"  # "Apple" adının başı
+    assert "Apple" in box.locator("button").first.inner_text()
+    app.page.fill("#karsilastirma-ekle", "turk hava")  # seçili şirket önerilmez, Türkçe harf aranmaz
+    assert "THYAO.IS" not in suggestions(app)
+    app.page.fill("#karsilastirma-ekle", "xu100")  # endeks karşılaştırılmaz
+    assert "XU100.IS" not in suggestions(app)
+    app.page.fill("#karsilastirma-ekle", "microsfot")  # yazım hatası
+    assert suggestions(app)[0] == "MSFT"
+
+    app.page.fill("#karsilastirma-ekle", "appl")
+    app.page.click("#karsilastirma-oneriler button[data-sembol='AAPL']")
+    app.page.wait_for_selector("#karsilastirma-tablo tr[data-sembol='AAPL']")
+    assert app.page.input_value("#karsilastirma-ekle") == "" and not box.is_visible()
+    app.page.fill("#karsilastirma-ekle", "appl")  # eklenmiş şirket yeniden önerilmez
+    assert "AAPL" not in suggestions(app)
+    assert app.problems == []
+
+
+def test_peer_suggestions_with_the_keyboard(app):
+    """G-1635: yarım yazıp Ekle'ye basınca hata yerine seçenekler kalır; ok tuşu ve Enter ile seçilir, Esc kapatır."""
+    app.open("#THYAO.IS/finansallar")
+    app.wait_until_ready()
+    app.page.wait_for_selector("#finansal-ozet .kart")
+    box = app.page.locator("#karsilastirma-oneriler")
+
+    app.page.fill("#karsilastirma-ekle", "appl")
+    app.page.click("#karsilastirma-ekle-dugme")
+    assert box.is_visible()
+    assert app.page.locator("#karsilastirma-mesaj").inner_text() == ""
+    app.page.press("#karsilastirma-ekle", "Escape")
+    assert not box.is_visible()
+
+    app.page.fill("#karsilastirma-ekle", "appl")
+    app.page.press("#karsilastirma-ekle", "ArrowDown")
+    app.page.press("#karsilastirma-ekle", "Enter")
+    app.page.wait_for_selector("#karsilastirma-tablo tr[data-sembol='AAPL']")
+    assert not box.is_visible()
+    assert app.problems == []
+
+
+def test_peer_suggestion_order_and_arrow_up(app):
+    """G-1635: tam kod en başta gelir; liste açıkken ilk yukarı ok son seçeneği işaretler."""
+    app.open("#THYAO.IS/finansallar")
+    app.wait_until_ready()
+    app.page.wait_for_selector("#finansal-ozet .kart")
+    app.page.fill("#karsilastirma-ekle", "app")  # APP, AAPL'den önce: tam kod
+    assert suggestions(app)[0] == "APP"
+    app.page.press("#karsilastirma-ekle", "ArrowUp")
+    buttons = app.page.locator("#karsilastirma-oneriler button")
+    assert buttons.last.get_attribute("aria-selected") == "true"
+    assert app.page.get_attribute("#karsilastirma-ekle", "aria-activedescendant") == buttons.last.get_attribute("id")
     assert app.problems == []

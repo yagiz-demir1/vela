@@ -216,7 +216,15 @@ a:hover { color: var(--parlak); }
 .karsilastirma-kontroller input { padding: 5px 10px; font: inherit; }
 .finansal-karsilastirma header { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .karsilastirma-kontroller { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
-.karsilastirma-kontroller input { width: 180px; }
+.karsilastirma-kontroller input { width: 260px; max-width: 100%; }
+/* G-1635: sembol kutusunun altındaki seçenekler */
+.sembol-oneri-kutusu { position: relative; min-width: 0; }
+.sembol-onerileri { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; display: flex; flex-direction: column; width: 320px; max-width: 80vw; padding: 4px; background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / 35%); }
+.sembol-onerileri[hidden] { display: none; }
+.sembol-onerileri button { display: flex; justify-content: space-between; gap: 12px; padding: 6px 8px; border: 0; border-radius: 6px; background: none; color: var(--parlak); font: inherit; text-align: left; cursor: pointer; }
+.sembol-onerileri button:hover, .sembol-onerileri button[aria-selected="true"] { background: var(--kenar); }
+.sembol-onerileri .oneri-ad { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sembol-onerileri .sembol { color: var(--soluk); }
 .karsilastirma-kaydirma { overflow-x: auto; margin-bottom: 8px; }
 .finansal-tablo.karsilastirma-tablo { table-layout: auto; width: max-content; min-width: 100%; }
 .finansal-tablo.karsilastirma-tablo th, .finansal-tablo.karsilastirma-tablo td { overflow: visible; text-overflow: clip; padding-left: 10px; }
@@ -250,6 +258,31 @@ a:hover { color: var(--parlak); }
 .finansal-tablo.ayrinti-tablo td { padding-top: 6px; padding-bottom: 6px; }
 .finansal-tablo tbody tr:hover { background: var(--kontrol); }
 .finansal-tablo td { font-variant-numeric: tabular-nums; font-size: 12px; }
+
+/* G-1620: endeksin bileşenleri (Finansallar'ın yerinde) */
+.endeks-tablosu th button { padding: 0; color: inherit; background: none; border: 0; font: inherit; cursor: pointer; }
+.endeks-tablosu th[aria-sort] { color: var(--parlak); }
+.endeks-tablosu :is(th, td):nth-child(-n+3) { text-align: left; }
+.endeks-tablosu td:is(:nth-child(2), :nth-child(3)) { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.endeks-tablosu :is(th, td) { padding-inline: 8px; }
+.endeks-tablosu.sepet :is(th, td):last-child { display: none; } /* döviz çiftinin piyasa değeri yok */
+.endeks-sayfasi .finansal-ozet .kartlar { grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); }
+.endeks-tablosu tbody tr { cursor: pointer; }
+.endeks-tablosu tbody tr:is(:hover, :focus-visible) { background: var(--kontrol); }
+.endeks-pay { display: inline-block; width: 44px; height: 6px; margin-right: 8px; vertical-align: middle; background: var(--izgara); border-radius: 3px; overflow: hidden; }
+.endeks-pay i { display: block; height: 100%; background: var(--vurgu); }
+.endeks-sayfasi .bilgi-kutusu:empty { display: none; }
+.endeks-satir { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.endeks-satir > :first-child { min-width: 0; overflow: hidden; color: var(--soluk); text-overflow: ellipsis; white-space: nowrap; }
+.endeks-satir > :last-child { text-align: right; }
+#endeks-degisiklikler .endeks-satir > :last-child { flex: none; }
+#endeks-degisiklikler { max-height: 420px; overflow-y: auto; } /* BIST 100'ün bir gününde 54 değişiklik var */
+/* Tablo kendi boyunu alır (kayan kutunun satırı sıfıra kadar küçülüyordu); yan kutuların fazlası son satıra düşer. */
+.endeks-sayfasi { grid-template-rows: repeat(4, auto) max-content 1fr; }
+@media (max-width: 1300px) { /* dar pencerede bilgiler tablonun altında */
+  .endeks-sayfasi { grid-template-columns: minmax(0, 1fr); }
+  .endeks-sayfasi .finansal-bilgi { grid-column: 1; grid-row: auto; margin-top: 16px; }
+}
 
 .alt-panel[hidden] { display: none; }
 /* G-896: alçak açılır (grafiğe yer), üst kenarından sürüklenir (js/panel-height.js); küçük pencerede grafik kaybolmaz. */

@@ -8,6 +8,10 @@ Zincir tarifi (`spec`, JSON'a uygun):
 penceresindeki getirisi (dış seride farkı) `direction` yönünde mi; adımda `"tail": 0.1` varsa sadece **büyük** hareket
 sayılır (kendi geçmişinin en uç %10'u, `step.outcome`; G-370). Kapanışlar düzeltilmiş olduğu için düzey kuralı yok.
 
+Pencere, olaydan (ara adımda önceki düğümün hareketinden) sonraki **ilk kapanıştan** sayılır (G-1597, `clock`): S&P 500 →
+Nikkei'de `[1, 1]`, Tokyo'nun haberi fiyatladığı kapanıştan bir sonrakine hareket. İlk kapanışa kadarki hareket ayrıca
+`reaction` olarak döner (adım başına); o bir tepkidir, öngörü okumalarına girmez.
+
 Üç okuma, çünkü tek sayı yanıltır:
 1. `steps` (adım adım): her adım kendi başına ölçülür. 2. adımdan itibaren olay, bir önceki düğümün **koşulsuz**
    hareketidir (`move_event`: önceki adımın sonucu, pencere bittiği güne taşınmış; o gün bilinen veriyle). Böylece
@@ -27,7 +31,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from vela.causal import step
+from vela.causal import clock, step
 
 MIN_STEPS, MAX_STEPS = 2, 5
 NOTE = ("Öngörü gücü nedensellik değildir: ortak bir üçüncü neden (ör. küresel risk iştahı) aynı sırayı üretebilir. "
@@ -43,9 +47,24 @@ def _step_args(item: dict) -> dict:
             "market": item.get("market") or None, "tail": float(tail) if tail else None}
 
 
+def timed(cause: str, steps: list[dict]) -> list[dict]:
+    """Adımların kopyası; `lag` tablodaki satır gecikmesi (`clock`), `timing` önceki düğümle saat sırası."""
+    out, previous = [], cause
+    for item in steps:
+        out.append(timed_step(previous, item))
+        previous = item["column"]
+    return out
+
+
+def timed_step(previous: str, item: dict) -> dict:
+    order = clock.timing(previous, item["column"])
+    return {**item, "lag": clock.shifted(_step_args(item)["lag"], order.wait), "timing": order}
+
+
 def move_event(panel: pd.DataFrame, column: str, *, direction: str = "up", lag: tuple[int, int] = (1, 1),
                threshold: float = 0.0, market: str | None = None, tail: float | None = None) -> pd.Series:
     """Düğümün koşulsuz hareketi, pencerenin bittiği güne yazılmış: D gününde "D−b+a−1 → D arası `direction` yönde" mi.
+    Saat sırası (`clock`) burada fark etmez: pencerenin uzunluğu aynıdır, bittiği gün D'dir.
 
     `step.outcome` D'ye D'den sonraki pencereyi yazar (ileriye bakar, sonuç ölçmek için doğru); burada aynı seri b gün
     ileri kaydırılır ki D'de sadece D'ye kadar bilinen veri kullanılsın (bir sonraki adımın olayı olacak).
@@ -97,6 +116,7 @@ def path_cases(panel: pd.DataFrame, spec: dict, *, period: tuple[str | None, str
     steps = list(spec.get("steps") or [])
     if not MIN_STEPS <= len(steps) <= MAX_STEPS:
         raise ValueError(f"Zincir {MIN_STEPS}–{MAX_STEPS} adım olmalı; {len(steps)} verildi")
+    steps = timed(spec["cause"]["column"], steps)
     outcomes = [step.outcome(panel, item["column"], **_step_args(item)) for item in steps]
     frame, chosen, _ = _path_frame(within(_cause_event(panel, spec["cause"]), period), outcomes, steps)
     index = panel.index
@@ -131,7 +151,8 @@ def run_chain(panel: pd.DataFrame, spec: dict, *, period: tuple[str | None, str 
     steps = list(spec.get("steps") or [])
     if not MIN_STEPS <= len(steps) <= MAX_STEPS:
         raise ValueError(f"Zincir {MIN_STEPS}–{MAX_STEPS} adım olmalı; {len(steps)} verildi")
-    cause = spec["cause"]
+    cause, plain = spec["cause"], steps
+    steps = timed(cause["column"], steps)
     outcomes = [step.outcome(panel, item["column"], **_step_args(item)) for item in steps]
 
     # 1) adım adım: ilk olay X'in kendisi, sonrakiler bir önceki düğümün koşulsuz hareketi
@@ -143,12 +164,15 @@ def run_chain(panel: pd.DataFrame, spec: dict, *, period: tuple[str | None, str 
     for item in steps[:-1]:
         events.append(within(move_event(panel, item["column"], **_step_args(item)), period))
     step_results, offset = [], 0
-    for index, (ev, out, item) in enumerate(zip(events, outcomes, steps)):
+    for ev, out, item, written in zip(events, outcomes, steps, plain):
+        args = _step_args(item)
         result = step.stats(ev, out, permutations=permutations)
-        result.update({"column": item["column"], "lag": list(_step_args(item)["lag"]), "direction": _step_args(item)["direction"],
-                       "market": _step_args(item)["market"], "tail": _step_args(item)["tail"], "offset": offset})
+        at_once = step.reaction(panel, item["column"], item["timing"], **{k: v for k, v in args.items() if k != "lag"})
+        result.update({"column": item["column"], "lag": list(_step_args(written)["lag"]), "direction": args["direction"],
+                       "market": args["market"], "tail": args["tail"], "offset": offset, "wait": item["timing"].wait,
+                       "reaction": step.brief(step.stats(ev, at_once, permutations=0))})
         step_results.append(result)
-        offset += _step_args(item)["lag"][1]
+        offset += args["lag"][1]
 
     # 2) çarpım (Markov): nokta tahmini ve adım aralıklarının çarpımından kaba bir aralık
     p_markov, markov_low, markov_high = 1.0, 1.0, 1.0

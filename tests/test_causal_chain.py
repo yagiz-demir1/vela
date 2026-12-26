@@ -22,7 +22,7 @@ def _panel(n=3000, seed=0, link=0.0, extra_link=0.0):
     rb[1:] += link * 0.01 * np.sign(ra[:-1])
     rc[1:] += link * 0.01 * np.sign(rb[:-1])
     rc[2:] += extra_link * 0.01 * np.sign(ra[:-2])
-    frame = pd.DataFrame({"close:A": 100 * np.cumprod(1 + ra), "close:B": 100 * np.cumprod(1 + rb),
+    frame = pd.DataFrame({"close:A": 100 * np.cumprod(1 + ra), "close:V": 100 * np.cumprod(1 + rb),
                           "close:C": 100 * np.cumprod(1 + rc)}, index=days)
     frame["faiz:F"] = np.cumsum(rng.normal(0, 0.05, n)) + 10
     return frame
@@ -30,15 +30,15 @@ def _panel(n=3000, seed=0, link=0.0, extra_link=0.0):
 
 def _spec(steps=None, **cause):
     return {"cause": {"column": "close:A", "direction": "down", "quantile": 0.1, **cause},
-            "steps": steps or [{"column": "close:B", "direction": "down", "lag": [1, 1]},
+            "steps": steps or [{"column": "close:V", "direction": "down", "lag": [1, 1]},
                                {"column": "close:C", "direction": "down", "lag": [1, 1]}]}
 
 
 def test_chain_needs_two_to_five_steps():
     panel = _panel()
     with pytest.raises(ValueError):
-        chain.run_chain(panel, _spec(steps=[{"column": "close:B", "direction": "down", "lag": [1, 1]}]))
-    six = [{"column": "close:B", "direction": "down", "lag": [1, 1]}] * 6
+        chain.run_chain(panel, _spec(steps=[{"column": "close:V", "direction": "down", "lag": [1, 1]}]))
+    six = [{"column": "close:V", "direction": "down", "lag": [1, 1]}] * 6
     with pytest.raises(ValueError):
         chain.run_chain(panel, _spec(steps=six))
 
@@ -46,14 +46,14 @@ def test_chain_needs_two_to_five_steps():
 def test_move_event_is_shifted_outcome_without_lookahead():
     """Ara düğümün olayı: önceki adımın sonucu, pencere bittiği güne taşınmış (o gün bilinen veriyle)."""
     panel = _panel()
-    move = chain.move_event(panel, "close:B", direction="down", lag=(1, 2))
-    out = step.outcome(panel, "B", lag=(1, 2), direction="down")
+    move = chain.move_event(panel, "close:V", direction="down", lag=(1, 2))
+    out = step.outcome(panel, "V", lag=(1, 2), direction="down")
     day = panel.index[500]
     assert move[panel.index[502]] == out[day]
     cut = panel.index[1000]
     changed = panel.copy()
-    changed.loc[changed.index > cut, "close:B"] *= 2.0
-    pd.testing.assert_series_equal(move.loc[:cut], chain.move_event(changed, "close:B", direction="down", lag=(1, 2)).loc[:cut])
+    changed.loc[changed.index > cut, "close:V"] *= 2.0
+    pd.testing.assert_series_equal(move.loc[:cut], chain.move_event(changed, "close:V", direction="down", lag=(1, 2)).loc[:cut])
 
 
 def test_three_readings_agree_on_a_true_markov_chain():
@@ -101,7 +101,7 @@ def test_no_link_chain_is_flagged_as_chance():
 
 def test_small_sample_is_flagged_per_reading():
     panel = _panel(n=700, link=0.9, seed=5)
-    res = chain.run_chain(panel, _spec(steps=[{"column": "close:B", "direction": "down", "lag": [1, 5]},
+    res = chain.run_chain(panel, _spec(steps=[{"column": "close:V", "direction": "down", "lag": [1, 5]},
                                               {"column": "close:C", "direction": "down", "lag": [1, 5]}]))
     assert res["direct"]["yetersiz"] is True
     assert res["yetersiz"] is True
@@ -122,11 +122,11 @@ def test_market_adjustment_is_refused_for_external_series():
 
 def test_missing_lag_uses_default_and_bad_lag_is_a_clear_error():
     panel = _panel(link=0.9, seed=1)
-    res = chain.run_chain(panel, _spec(steps=[{"column": "close:B", "direction": "down", "lag": None},
+    res = chain.run_chain(panel, _spec(steps=[{"column": "close:V", "direction": "down", "lag": None},
                                               {"column": "close:C", "direction": "down"}]))
     assert res["steps"][0]["lag"] == [1, 1]
     with pytest.raises(ValueError):
-        chain.run_chain(panel, _spec(steps=[{"column": "close:B", "direction": "down", "lag": [1]},
+        chain.run_chain(panel, _spec(steps=[{"column": "close:V", "direction": "down", "lag": [1]},
                                             {"column": "close:C", "direction": "down"}]))
 
 
@@ -141,7 +141,7 @@ def test_external_series_can_be_a_node():
 
 def test_lags_add_up_along_the_path():
     panel = _panel(link=0.9, seed=1)
-    res = chain.run_chain(panel, _spec(steps=[{"column": "close:B", "direction": "down", "lag": [1, 2]},
+    res = chain.run_chain(panel, _spec(steps=[{"column": "close:V", "direction": "down", "lag": [1, 2]},
                                               {"column": "close:C", "direction": "down", "lag": [1, 3]}]))
     assert res["direct"]["span"] == 5
     assert res["steps"][1]["offset"] == 2
@@ -149,7 +149,7 @@ def test_lags_add_up_along_the_path():
 
 def test_result_keeps_the_spec_and_the_warning():
     res = chain.run_chain(_panel(link=0.9, seed=1), _spec())
-    assert res["spec"]["steps"][0]["column"] == "close:B"
+    assert res["spec"]["steps"][0]["column"] == "close:V"
     assert "nedensellik" in res["note"].lower()
 
 

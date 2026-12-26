@@ -131,6 +131,7 @@ def test_london_dollar_stock_is_sized_in_pounds(tmp_path, monkeypatch, pound, ex
     row = client.get("/api/heatmap", params={"symbols": "CPG.L"}).json()[0]
     assert (row["currency"], row["value_currency"], row["last"]) == ("USD", "GBP", 100.0)
     assert row["market_value"] == (expected and pytest.approx(expected))
+    assert row["comparable"] == (pound and pytest.approx(100 / pound * 100))  # fiyat, komşuları gibi peni (sıralama için)
 
 
 def test_api_returns_rows_errors_and_limits(tmp_path):
