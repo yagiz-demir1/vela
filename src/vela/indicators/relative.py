@@ -97,11 +97,15 @@ def aligned_index_close(prices: pd.DataFrame, code: int = 0, strict: bool = Fals
     return aligned.where(aligned > 0)
 
 
-def aligned_close(prices: pd.DataFrame, ticker: str, name: str, strict: bool = False, daily: bool = False) -> pd.Series:
+def aligned_close(prices: pd.DataFrame, ticker: str, name: str, strict: bool = False, daily: bool = False,
+                  late: bool = False) -> pd.Series:
     """Her mumda o mumda bilinen `ticker` kapanışı; okunamazsa boş seri (strict: ValueError, yukarıdaki kural).
 
     `daily`: gün içi mumlarda da serinin günlük kapanışı okunur (bir önceki gün). VIX ve tahvil günde birkaç saat işlem
-    görür; saatlik mumlarıyla başka saatlerde açık olan piyasada değerlerin çoğu boş kalırdı."""
+    görür; saatlik mumlarıyla başka saatlerde açık olan piyasada değerlerin çoğu boş kalırdı.
+
+    `late` (G-1692): serinin günlük değeri aynı şehirdeki borsa kapandıktan sonra belli olur (vadeli altın ve bakır, dolar
+    endeksi 17.00'de, New York borsası 16.00'da); hep bir önceki günün değeri okunur."""
     loader = _LOADER.get()
     if loader is None or prices.empty:
         return _empty(prices)
@@ -123,7 +127,7 @@ def aligned_close(prices: pd.DataFrame, ticker: str, name: str, strict: bool = F
     fresh = getattr(loader, "fresh", False)
     if by_day:
         return on_days(prices, next_day(known), name)
-    same_day = same_zone(prices.attrs.get("symbol"), ticker)
+    same_day = not late and same_zone(prices.attrs.get("symbol"), ticker)
     if period:
         if fresh:
             need_finished_period(prices, known, ticker, same_day)

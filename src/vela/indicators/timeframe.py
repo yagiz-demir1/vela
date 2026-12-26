@@ -23,7 +23,7 @@ TIMEFRAME_NAMES = {"1w": "haftalık", "1mo": "aylık"}
 CODE_NAMES = {"1w": "haftalik", "1mo": "aylik"}
 # İçinde bulunulan takvim ayını anlatan gösterge üst dilimde de grafiğin mumlarıyla hesaplanır: biten ayın mumundan
 # okunsaydı bir önceki ayın değeri görünürdü (G-1582).
-CALENDAR_INDICATORS = frozenset(("mevsimsellik",))
+CALENDAR_INDICATORS = frozenset(("mevsimsellik", "takvim"))
 _ORDER = ["1h", "2h", "4h", "1d", "1w", "1mo"]
 _AGGREGATION = {"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum",
                 "raw_close": "last"}  # düzeltilmemiş kapanış (11.12): f.haftalik.raw_close
