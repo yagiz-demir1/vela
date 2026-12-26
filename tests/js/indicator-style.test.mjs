@@ -125,4 +125,7 @@ test('G-1690: seviye üstü panik kırmızıdır; uyumsuzluk iki yönde, VWAP ba
   assert.deepStrictEqual(divergence.outputs.map((output, i) => lineLook(divergence, null, output, i).color),
     [UP_COLOR, DOWN_COLOR, UP_COLOR, DOWN_COLOR]);
   assert.deepStrictEqual([fillPair('vwap_bant'), fillPair('cpr')], [['upper', 'lower'], ['ust', 'alt']]);
+  const mama = { name: 'mama', outputs: ['mama', 'fama'], display: 'fiyat' };
+  assert.deepStrictEqual(rowColors([{ mama: 10, fama: 9 }, { mama: 8, fama: 9 }], 'fama', lineLook(mama, null, 'fama', 1)),
+    [UP_COLOR, DOWN_COLOR]); // MAMA üstte: yükseliş
 });

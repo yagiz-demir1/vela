@@ -70,7 +70,7 @@ const LOOKS = {
   macd_uyumsuzluk: divergence,
   likidite_avi: pair('boga', 'ayi'),
   emir_blogu: { boga_ust: dots(UP_COLOR), boga_alt: dots(UP_COLOR), ayi_ust: dots(DOWN_COLOR), ayi_alt: dots(DOWN_COLOR) },
-  mama: { mama: { mode: 'cikti:fama', lineWidth: 2 } },
+  mama: { fama: { mode: 'cikti:mama', lineWidth: 2 } }, // MAMA üstteyse yeşil
   hacim_seviyeleri: { poc: { color: DOWN_COLOR, lineWidth: 2 }, ust: valueArea, alt: valueArea },
   camarilla: { r4: { color: DOWN_COLOR }, r3: { color: DOWN_COLOR, lineStyle: '2' }, s3: { color: UP_COLOR, lineStyle: '2' },
     s4: { color: UP_COLOR } },
