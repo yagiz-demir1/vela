@@ -640,6 +640,8 @@ def test_name_with_a_parenthesis_is_translated_on_the_chart(app):
     """G-1690: "Emir bloğu (order block) (5)" İngilizcede Türkçe kalıyordu."""
     app.page.add_init_script("localStorage.setItem('vela.dil', 'en')")
     app.open()
+    # Hazır denetimi Türkçe "Yükleniyor…" yazısına bakar, İngilizcede erken döner: menü kurulunca devam edilir.
+    app.page.wait_for_selector('button[data-gosterge="emir_blogu"]', state="attached")
     pick(app, "emir_blogu")
     app.page.wait_for_function(
         "() => document.querySelector('#gosterge-listesi .etiket')?.textContent.trim() === 'Order block (5)'")
