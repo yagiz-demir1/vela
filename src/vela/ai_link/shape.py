@@ -11,12 +11,18 @@ from vela.validation.holdout import holdout_start
 
 HIDDEN = ("This result saw the reserved final period. It is hidden from AI tools, because a strategy chosen with it could no "
           "longer be tested on unseen data. The user can see it in the app.")
+LONG_AGO = "more than 5 weeks ago"
+RECENT_DAYS = 36  # takvim günü: taramadaki 26 mumun karşılığı; daha eski giriş günü yazılmaz
+LAYERS = {"spot": "spot", "vadeli": "futures", "satım opsiyonu": "put option", "alım opsiyonu": "call option"}
+WEIGHT_KINDS = {"sabit": "fixed", "halka_acik": "from free-float market value", "resmi": "official", "fon": "from a fund that tracks the index",
+                "tahmin": "not available"}
 CORE = ("total_return", "annual_return", "sharpe", "max_drawdown", "trades")  # her cevapta olan ölçüler
+MAX_CHANGES = 20  # endeks: yazılan son giriş ve çıkış
 NOTE = 160  # bundan uzun notun kısa cevapta yalnız ilk cümlesi yazılır (cümle bölünmez)
 # Kısa cevapta olmayanlar; `detail` ile gelir
 _DETAILS = ("regimes", "monte_carlo", "yearly_return_strategy_vs_benchmark", "assumptions", "benchmark_label", "direction", "timing", "period",
             "cutoff", "dsr_trials", "windows", "deflated_sharpe", "created_at", "code_used")
-RESULT_COLUMNS = ("id", "date", "kind", "strategy", "target", "params", "settings_tried", *CORE, "bench_total_return", "bench_sharpe",
+RESULT_COLUMNS = ("id", "date", "kind", "strategy", "target", "timeframe", "params", "settings_tried", *CORE, "bench_total_return", "bench_sharpe",
                   "start", "end", "favorite_lists", "origin", "hidden")
 CANDIDATE_COLUMNS = ("candidate_id", "name", "params", "decision", "luck_p", "edge_per_year", *CORE, "bench_total_return", "bench_sharpe",
                      "bench_max_drawdown", "walk_forward_windows_beaten", "looks_ahead", "final_period_opened", "error")
@@ -196,7 +202,8 @@ def history_row(row: dict, lists: list[dict]) -> dict:
     short["favorite_lists"] = [entry["name"] or "Favoriler" for entry in lists if key in entry["items"]]
     if saw_final(row):
         return _filled({**short, "hidden": True})
-    return _filled({**short, "params": row["params"], "start": row.get("start"), "end": row.get("end"), **_measures(row), "settings_tried": count if (count := row.get("count") or 1) > 1 else None})
+    return _filled({**short, "params": row["params"], "timeframe": (row.get("assumptions") or {}).get("timeframe"),
+                    "start": row.get("start"), "end": row.get("end"), **_measures(row), "settings_tried": count if (count := row.get("count") or 1) > 1 else None})
 
 
 def history_table(rows: list[dict], limit: int) -> dict:
@@ -251,7 +258,7 @@ def search(summary: dict, limit: int) -> dict:
     session = summary["session"]
     return _filled({
         "session_id": session["id"], "status": session["status"], "message": session.get("message"), "request": session["request"],
-        "universe": session["universe_name"], "period": summary["period"], "evaluated": summary["evaluated"],
+        "universe": session["universe_name"], "timeframe": session.get("timeframe"), "period": summary["period"], "evaluated": summary["evaluated"],
         "total_trials_in_luck_test": summary["trials"], "average_of_all_settings": summary.get("param_average"),
         "candidates_total": len(summary["candidates"]),
         "candidates": table([_candidate(row) for row in sorted(summary["candidates"], key=rank)[:limit]], CANDIDATE_COLUMNS),
@@ -264,3 +271,39 @@ def candidate(row: dict) -> dict:
     details = {key: value for key, value in (row["result"] or {}).items()
                if key not in ("curves", "equity", "benchmark_equity", "alt", "stats", "metrics", "benchmark", "params")}
     return _filled({**details, **summary, "session_id": row["session_id"], "code": row["code"]})
+
+
+def position(answer: dict) -> dict:
+    """Bugün açık olan: yön, katman ve yakınsa giriş günü. Getiri ve fiyat ayrılmış dönemin sonucudur, yazılmaz (G-1761)."""
+    today = datetime.fromisoformat(answer["as_of"])
+    return {"as_of": answer["as_of"], "open": [_filled({
+        "side": {"uzun": "long", "kisa": "short"}[trade["yon"]], "layer": LAYERS.get(trade.get("katman")),
+        "entered": day if (today - datetime.fromisoformat(day := trade["giris_tarihi"])).days <= RECENT_DAYS else LONG_AGO,
+    }) for trade in answer["trades"]]}
+
+
+def world_event(event: dict, markets: list[dict], missing: list[str], before: str) -> dict:
+    """Tek olay ve `before` gününden önceki fiyatlarla ölçülen piyasa hareketleri (G-1762)."""
+    names = {"symbol": "symbol", "base": "last_close_before", "d1": "after_1_day", "d5": "after_5_days", "d20": "after_20_days",
+             "strength": "times_normal", "unusual": "unusual", "back": "days_until_back", "watched": "days_watched"}
+    rows = [{new: row[old] for old, new in names.items()} for row in markets]
+    return _filled({"id": event["id"], "title": event["title"]["en"], "date": event["date"], "end": event["end"], "status": event["status"],
+                    "text": event["text"]["en"], "sources": event["sources"], "markets": table(rows, tuple(names.values())) if rows else None,
+                    "missing_prices": missing, "prices_until": before,
+                    "note": "Moves after the event, not proof that it caused them. No markets: too few prices before or after it."})
+
+
+def index_page(page: dict, weights: dict, stats: dict | None, limit: int) -> dict:
+    """Endeks sayfası: kurallar, en ağır üyeler, son değişiklikler ve sınırdan önceki 5 yılın ölçüleri (G-1763)."""
+    values = weights["values"]
+    members = sorted(({**row, "weight": values.get(row["symbol"])} for row in page["members"]), key=lambda row: -(row["weight"] or 0))
+    changes = [{**row, "change": {"giris": "added", "cikis": "removed"}[row["change"]]} for row in page["changes"][:MAX_CHANGES]]
+    statistics = stats and {"until": stats["days"][-1], "volatility": stats["volatility"][-1], "average_volatility": stats["volatility_average"],
+                            "below_5y_high": stats["drawdown"][-1], "worst_drawdown": stats["worst"], "change_5y": stats["change_5y"]}
+    return _filled({
+        "symbol": page["index"], "name": page["name"], "currency": page["currency"], "facts": page["facts"] and _filled(page["facts"]),
+        "members_total": len(members) or None, "members": table(members[:limit], ("symbol", "name", "sector", "weight")) if members and limit else None,
+        "weights": _filled({"kind": WEIGHT_KINDS.get(weights["kind"]), "source": weights["source"], "day": weights["day"]}),
+        "recent_changes": table(changes, ("date", "symbol", "name", "change")) if changes else None,
+        "changes_total": total if (total := len(page["changes"])) > len(changes) else None, "statistics": statistics,
+        "note": "Members and weights are today's. Large weights are past winners: do not pick symbols for a test by them." if members else None})

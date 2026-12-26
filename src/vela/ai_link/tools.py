@@ -14,10 +14,10 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Awaitable, Callable, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import ConfigDict, Field, model_validator
 
-from vela.ai_link import access, guide, shape
-from vela.ai_link.calls import WAIT, Api, Jobs, ToolError
+from vela.ai_link import access, guide, pages, shape
+from vela.ai_link.calls import WAIT, Api, Args, Jobs, ToolError
 from vela.indicators.formula import SERIES_FUNCTIONS, _number, parse_formula
 from vela.scan import presets
 from vela.ui.saved_strategies import MAX_CODE
@@ -47,16 +47,13 @@ KEPT_DETAILS = 60  # ayrıntısı bellekte tutulan test
 POLL = 1.0  # saniye: süren aramanın sorulma aralığı
 
 
-class Args(BaseModel):
-    """Araç alanları; tanınmayan alan hatadır (ör. dönem ya da final sınırı istenirse sessizce yutulmaz)."""
-    model_config = ConfigDict(extra="forbid")
-
-
 class NoArgs(Args):
     pass
 
 
 Code = Field(min_length=1, max_length=MAX_CODE, description="Strategy code; see guide topic 'code'")
+Candle = Literal["1h", "2h", "4h", "1d", "1w"]
+CANDLE = Field(default=None, description="Candle size, daily if omitted; hours only for crypto")
 COST = Field(default=10.0, ge=0, le=500, description="Basis points per trade; only with assumptions.costs 'fixed'")
 
 
@@ -98,7 +95,7 @@ class TestArgs(RiskConditions):
     variants: list[dict[str, int | float]] = Field(default_factory=lambda: [{}], min_length=1, max_length=12, description=(
         "Parameter sets, each replacing values in parametreler={...}, e.g. [{\"window\": 50}]. Every symbol runs with every set: "
         "one combination gives a full answer, several give a table"))
-    timeframe: Literal["1d", "1h"] = "1d"
+    timeframe: Candle | None = CANDLE
     start: date | None = None
     end: date | None = None
     tax: TaxSettings | None = None
@@ -134,6 +131,7 @@ class ListTestArgs(RiskConditions):
     code: str = Code
     universe: str = Field(description="Name of a list from overview")
     params: dict[str, int | float] = {}
+    timeframe: Literal["1d", "1w"] | None = Field(default=None, description="Candle size")
     exclude: list[str] = Field(default_factory=list, max_length=5000,
                                description="Symbols the idea was found on; they do not count in the cross test")
     origin: str | None = Field(default=None, description="Id of the result this strategy came from (list_results); its symbols are excluded too")
@@ -154,6 +152,7 @@ class SearchArgs(Conditions):
     universe: str = ""
     on_index: bool = Field(default=False, description="Test the universe's index itself instead of its stocks")
     asset_type: Literal["", "endeksler", "emtialar", "vadeliler"] = Field(default="", description="Fixed basket: indexes, commodities or futures")
+    timeframe: Candle | None = CANDLE
     start: date | None = None
     budget: int = Field(default=20, ge=1, le=100, description="For templates: how many to try")
     note: str = Field(default="", max_length=500, description="The idea in one sentence")
@@ -239,7 +238,8 @@ async def _overview(context: Context, args: NoArgs) -> dict:
 
 
 async def _guide(context: Context, args: GuideArgs) -> str:
-    return guide.topic_text(args.topic, SCREEN_DEFAULTS, args.find)
+    text = guide.topic_text(args.topic, SCREEN_DEFAULTS, args.find)
+    return text + pages.own_indicators(await context.api.get("/api/custom-indicators")) if args.topic == "conditions" else text
 
 
 async def _find_symbols(context: Context, args: SymbolArgs) -> dict:
@@ -267,8 +267,13 @@ async def _coverage(context: Context, args: CoverageArgs) -> dict:
     return shape.table(rows, ("symbol", "name", "asset_class", "currency", "test_from", "test_to", "hourly", "error"))
 
 
+def _candle(timeframe: str | None) -> dict:
+    """Mum boyu yalnız seçildiyse gönderilir: seçilmeyen test, kodun kendi mumuyla (yoksa günlük) çalışır."""
+    return {"timeframe": timeframe} if timeframe else {}
+
+
 async def _run_test(context: Context, args: TestArgs) -> dict:
-    body = {**args.common(), "code": args.code, "timeframe": args.timeframe,
+    body = {**args.common(), "code": args.code, **_candle(args.timeframe),
             "benchmark": args.benchmark, "start": args.start and args.start.isoformat(), "end": args.end and args.end.isoformat()}
     if args.tax:
         body["tax"] = args.tax.model_dump()
@@ -312,7 +317,7 @@ async def _origin(context: Context, key: str | None) -> str | None:
 
 
 async def _list_test(context: Context, args: ListTestArgs) -> dict:
-    body = {**args.common(), "code": args.code, "universe": args.universe, "params": args.params or None, "cross": True,
+    body = {**args.common(), "code": args.code, "universe": args.universe, "params": args.params or None, "cross": True, **_candle(args.timeframe),
             "discovery": args.exclude, "origin": await _origin(context, args.origin)}
     return shape.list_test(await context.api.post("/api/strategy/batch", body), args.rows)
 
@@ -325,7 +330,7 @@ async def _mix(context: Context, args: MixArgs) -> dict:
 async def _start_search(context: Context, args: SearchArgs) -> dict:
     body = {**args.common(), "source": {"own": "kendi", "grid": "parametre", "templates": "sablon"}[args.mode], "request": args.note,
             "code": args.code, "ranges": {key: value.model_dump() for key, value in args.ranges.items()}, "symbols": args.symbols,
-            "universe": args.universe, "on_index": args.on_index, "asset_type": args.asset_type, "budget": args.budget,
+            "universe": args.universe, "on_index": args.on_index, "asset_type": args.asset_type, "budget": args.budget, **_candle(args.timeframe),
             "start": args.start and args.start.isoformat(), "origin": await _origin(context, args.origin)}
     session_id = (await context.api.post("/api/research/start", body))["session_id"]
     context.searches.add(session_id)
@@ -595,6 +600,14 @@ TOOLS = {tool.name: tool for tool in (
     Tool("get_strategy", "Code of a saved strategy.", FileArgs, _get_strategy),
     Tool("save_strategy", "Save strategy code under a new name; an existing one is never overwritten.", SaveArgs, _save_strategy, writes=True),
     Tool("scan", "Which symbols of a list meet a formula today.", ScanArgs, _scan, slow=True),
+    Tool("position_today", "Whether a saved daily test on one symbol would hold a position now: side, layer, entry day if recent.",
+         pages.PositionArgs, pages.position_today, slow=True),
+    Tool("world_events", "Major world events and elections since 2000; with `id`, the market moves after one (only before the reserved period).",
+         pages.EventArgs, pages.show_events, slow=True),
+    Tool("index_info", "An index: rules, members, weights, recent changes; volatility and drawdown before the reserved period.",
+         pages.IndexArgs, pages.show_index, slow=True),
+    Tool("conditions_to_code", "Turn indicator conditions (as in the app's rule builder) into strategy code. Tests nothing.",
+         pages.ConditionArgs, pages.conditions_to_code),
     Tool("scan_presets", "Ready-made scan formulas; they also show the formula language.", PresetArgs, _scan_presets),
 )}
 
@@ -622,6 +635,9 @@ def _input_schema(args: type[Args]) -> dict:
     schema = {"properties": {}, **_plain_schema(args.model_json_schema())}
     for name in SETTINGS & schema["properties"].keys():
         schema["properties"][name] = {"type": "object", "description": "See guide topic 'settings'"}
+    for name in ("entry", "exit") if args is pages.ConditionArgs else ():
+        schema["properties"][name] |= {"items": {"type": "object"}}
+        schema["$defs"] = {}
     if "$defs" in schema:
         schema["$defs"] = {name: item for name, item in schema["$defs"].items() if name not in SETTING_MODELS}
         if not schema["$defs"]:

@@ -1,0 +1,189 @@
+"""G-1760…G-1764: yapay zekâ bağlantısında yeni özellikler: mum boyu, açık pozisyon, Olaylar, endeks sayfası, kendi koşulları.
+Ayrılmış dönem (2022-01-01'den sonrası) hiçbirinde görünmez; yalnız "bugün pozisyonda mı" sorusu son güne bakar."""
+
+import json
+import re
+
+import pytest
+
+from test_ai_link import Assistant, assistant, client, finished, history, rows_of  # noqa: F401 (fikstürler)
+from test_layers_api import HEDGED, OWN, PLAIN
+from vela.ai_link import guide, shape
+from vela.data import index_weights
+from vela.ui import saved_indicators
+
+CUTOFF = "2022-01-01"
+LAST = "2023-12-29"
+ALWAYS = '@strateji(ad="Hep içeride", parametreler={"n": 5})\ndef k(f, g, p):\n    return f.close > 0, f.close < 0\n'
+NEVER = '@strateji(ad="Hiç", parametreler={"n": 5})\ndef k(f, g, p):\n    return f.close < 0, f.close > 0\n'
+SHORT = ('@strateji(ad="Kısa", parametreler={"n": 5}, yon="kisa")\ndef k(f, g, p):\n    ay = f.close.index.month\n'
+         '    return pd.Series((ay == 12), f.close.index), pd.Series((ay != 12), f.close.index)\n')
+OWN_INDICATOR = '@gosterge(ad="Fark", panel="alt", parametreler={"n": 10})\ndef fark(f, g, p):\n    return f.close - g.sma(p.n)\n'
+
+
+@pytest.fixture(autouse=True)
+def _no_weight_download(monkeypatch):
+    def offline(url):
+        raise OSError("testte ağ yok")
+    monkeypatch.setattr(index_weights, "_fetch", offline)
+
+
+# --- G-1760: mum boyu ---
+
+def test_search_runs_on_weekly_candles_and_says_so(assistant):
+    weekly = finished(assistant, assistant.use("start_search", mode="own", code=PLAIN, symbols=["^NDX"], timeframe="1w"))
+    daily = finished(assistant, assistant.use("start_search", mode="own", code=PLAIN, symbols=["^NDX"]))
+    assert weekly["timeframe"] == "1w" and "timeframe" not in daily
+    assert rows_of(weekly["candidates"])[0]["sharpe"] != rows_of(daily["candidates"])[0]["sharpe"]
+    listed = {row["id"]: row for row in rows_of(assistant.use("list_results"))}
+    assert listed[f"atolye-{rows_of(weekly['candidates'])[0]['candidate_id']}"]["timeframe"] == "1w"
+    assert listed[f"atolye-{rows_of(daily['candidates'])[0]['candidate_id']}"]["timeframe"] is None
+
+
+def test_hourly_search_outside_crypto_is_refused_with_the_reason(assistant):
+    assert "kripto" in assistant.refused("start_search", mode="own", code=PLAIN, symbols=["^NDX"], timeframe="4h")
+    assert "Input should be" in assistant.refused("start_search", mode="own", code=PLAIN, symbols=["^NDX"], timeframe="3h")
+
+
+# --- G-1761: açık pozisyon ---
+
+def test_position_today_of_a_saved_test_shows_no_return_or_price(assistant):
+    saved = assistant.use("run_test", code=ALWAYS, symbols=["^NDX"])["history_id"]
+    before = history(assistant.client)
+    answer = assistant.use("position_today", id=str(saved))
+    assert answer["as_of"] == LAST and answer["symbol"] == "^NDX"
+    assert answer["open"] == [{"side": "long", "entered": shape.LONG_AGO}]
+    assert set(answer) == {"strategy", "symbol", "as_of", "open", "note"}  # getiri, fiyat ve büyüklük yok
+    assert history(assistant.client) == before  # deneme ve kayıt değil
+    assert assistant.client.get("/api/strategy/final-looks").json()["count"] == 0
+
+
+def test_position_today_names_a_recent_entry_the_side_and_the_layers(assistant):
+    short = assistant.use("run_test", code=SHORT, symbols=["^NDX"], assumptions={"shorts": "allow"})["history_id"]
+    assert assistant.use("position_today", id=str(short))["open"] == [{"side": "short", "entered": "2023-12-01"}]
+    none = assistant.use("run_test", code=NEVER, symbols=["^NDX"])["history_id"]
+    assert assistant.use("position_today", id=str(none))["open"] == []
+    hedged = assistant.use("run_test", code=HEDGED, symbols=["^NDX"])["history_id"]
+    layers = assistant.use("position_today", id=str(hedged))["open"]
+    assert {"side": "long", "layer": "spot", "entered": shape.LONG_AGO} in layers
+
+
+def test_position_today_uses_the_settings_and_parameters_of_the_test(assistant):
+    code = ALWAYS.replace("f.close > 0, f.close < 0", "f.close > p.n, f.close < 0")
+    inside, outside = rows_of(assistant.use("run_test", code=code, symbols=["^NDX"], variants=[{"n": 5}, {"n": 10**9}]))
+    assert assistant.use("position_today", id=str(inside["history_id"]))["open"]
+    assert not assistant.use("position_today", id=str(outside["history_id"]))["open"]
+    stopped = assistant.use("run_test", code=ALWAYS, symbols=["^NDX"], risk={"max_drawdown_pct": 1})["history_id"]
+    assert not assistant.use("position_today", id=str(stopped))["open"]  # düşüş sınırı testte olduğu gibi durdurur
+
+
+def test_position_today_of_a_search_candidate(assistant):
+    done = finished(assistant, assistant.use("start_search", mode="own", code=ALWAYS, symbols=["^NDX"]))
+    key = f"atolye-{rows_of(done['candidates'])[0]['candidate_id']}"
+    assert assistant.use("position_today", id=key)["open"][0]["side"] == "long"
+    many = finished(assistant, assistant.use("start_search", mode="own", code=ALWAYS, symbols=["^NDX", "^GSPC"]))
+    assert "one symbol" in assistant.refused("position_today", id=f"atolye-{rows_of(many['candidates'])[0]['candidate_id']}")
+    weekly = finished(assistant, assistant.use("start_search", mode="own", code=ALWAYS, symbols=["^NDX"], timeframe="1w"))
+    assert "daily" in assistant.refused("position_today", id=f"atolye-{rows_of(weekly['candidates'])[0]['candidate_id']}")
+
+
+def test_position_today_refuses_unsaved_code_and_results_of_the_reserved_period(assistant):
+    assert "Extra inputs" in assistant.refused("position_today", id="1", code=PLAIN)
+    assert "Unknown id" in assistant.refused("position_today", id="999")
+    assert "Unknown id" in assistant.refused("position_today", id="yok")
+    seen = assistant.client.post("/api/strategy/test", headers=OWN, json={"code": PLAIN, "symbol": "^NDX", "period": "final"}).json()
+    assert assistant.refused("position_today", id=str(seen["history_id"])) == shape.HIDDEN
+
+
+# --- G-1762: Olaylar ---
+
+def test_world_events_are_listed_and_filtered(assistant):
+    everything = assistant.use("world_events")
+    assert everything["total"] == len(everything["rows"]) >= 71
+    elections = rows_of(assistant.use("world_events", kind="election"))
+    assert 0 < len(elections) < everything["total"]
+    assert [row["id"] for row in rows_of(assistant.use("world_events", find="ever given"))] == ["suez-2021"]
+
+
+def test_event_effect_is_measured_only_with_prices_before_the_reserved_period(assistant):
+    event = assistant.use("world_events", id="suez-2021")
+    assert event["text"] and event["sources"] and event["prices_until"] == CUTOFF
+    full = assistant.client.get("/api/world-events/effects").json()["effects"]
+    shown = {row["symbol"]: row for row in rows_of(event["markets"])}
+    for row in full["suez-2021"]:
+        assert shown[row["symbol"]]["after_5_days"] == pytest.approx(row["d5"], abs=1e-4)
+        assert shown[row["symbol"]]["days_watched"] < row["watched"]  # sınırdan sonraki günler izlenmedi
+    late = next(row["id"] for row in rows_of(assistant.use("world_events")) if "2022-02" <= row["date"] < "2023-06" and full[row["id"]])
+    assert "markets" not in assistant.use("world_events", id=late)
+    assert "Unknown event" in assistant.refused("world_events", id="yok")
+
+
+# --- G-1763: endeks sayfası ---
+
+def test_index_members_facts_and_statistics_before_the_reserved_period(assistant):
+    answer = assistant.use("index_info", symbol="^GDAXI", members=5)
+    assert answer["members_total"] >= 38 and len(answer["members"]["rows"]) == 5 and answer["facts"]["provider"] == "STOXX"
+    stats = answer["statistics"]
+    assert stats["until"] < CUTOFF and stats["worst_drawdown"] < 0 < stats["volatility"]
+    assert "days" not in stats and answer["weights"] == {"kind": "not available"}
+    changes = rows_of(assistant.use("index_info", symbol="XU100.IS", members=0)["recent_changes"])
+    assert 0 < len(changes) <= shape.MAX_CHANGES and {row["change"] for row in changes} <= {"added", "removed"}
+    today = assistant.client.get("/api/index/stats", params={"symbol": "^GDAXI"}).json()
+    assert today["days"][-1] == LAST  # sayfanın kendisi değişmedi
+
+
+def test_index_weights_come_largest_first(assistant):
+    basket = assistant.use("index_info", symbol="DX-Y.NYB")
+    weights = [row["weight"] for row in rows_of(basket["members"])]
+    assert basket["weights"]["kind"] == "fixed" and weights == sorted(weights, reverse=True) and sum(weights) == pytest.approx(1, abs=0.01)
+
+
+def test_volatility_index_has_no_statistics_and_a_stock_is_refused(assistant):
+    assert "statistics" not in assistant.use("index_info", symbol="^VIX")
+    assert "endeks" in assistant.refused("index_info", symbol="AAPL")
+
+
+# --- G-1764: kendi koşulları ---
+
+RULES = {"name": "Dipten dönüş", "entry": [{"left": {"name": "rsi", "params": {"window": 14}}, "op": "<", "right": 45}],
+         "exit": [{"left": {"name": "rsi", "params": {"window": 14}}, "op": ">", "right": 60}]}
+
+
+def test_conditions_become_code_that_can_be_tested(assistant):
+    code = assistant.use("conditions_to_code", **RULES)["code"]
+    assert history(assistant.client) == []  # yalnız kod: deneme değil
+    assert assistant.use("run_test", code=code, symbols=["^NDX"])["metrics"]["trades"] > 0
+    until_broken = assistant.use("conditions_to_code", name="Eğilim", entry=[
+        {"left": {"name": "close"}, "op": ">", "right": {"name": "sma", "params": {"window": 50}, "lag": 2}}])["code"]
+    assert ".shift(2)" in until_broken and "~" in until_broken
+
+
+def test_wrong_conditions_are_refused(assistant):
+    broken = {**RULES, "entry": [{"left": {"name": "yok"}, "op": "<", "right": 1}]}
+    assert "yok" in assistant.refused("conditions_to_code", **broken)
+    typo = {**RULES, "entry": [{"left": {"name": "rsi", "lags": 3}, "op": "<", "right": 1}]}
+    assert "Extra inputs" in assistant.refused("conditions_to_code", **typo)
+
+
+def test_the_users_own_indicators_are_in_the_guide_and_in_conditions(assistant):
+    saved_indicators.save_indicator(OWN_INDICATOR)
+    text = assistant.raw("guide", topic="conditions")["content"][0]["text"]
+    assert "ozel:fark" in text and "n=10" in text
+    code = assistant.use("conditions_to_code", name="Farkla", entry=[{"left": {"name": "ozel:fark", "params": {"n": 20}}, "op": ">", "right": 0}])["code"]
+    assert assistant.use("run_test", code=code, symbols=["^NDX"])["metrics"]["trades"] > 0
+
+
+def test_example_conditions_in_the_guide_work(assistant):
+    example = json.loads(re.search(r"^\{.*?^ \"exit.*?\}$", guide.topic_text("conditions", {}), re.S | re.M).group(0))
+    assert "@strateji" in assistant.use("conditions_to_code", **example)["code"]
+
+
+def test_new_answers_stay_small(assistant):
+    """G-1555 ile aynı kural: aşılıyorsa ayrıntı ayrı çağrıya taşınmalı."""
+    for name, arguments, limit in (("world_events", {}, 7_000), ("world_events", {"id": "suez-2021"}, 1_600),
+                                   ("index_info", {"symbol": "^GDAXI"}, 3_000)):
+        assert len(assistant.raw(name, **arguments)["content"][0]["text"]) < limit, name
+
+
+def test_new_topics_are_announced(assistant):
+    assert {"conditions", "context"} <= set(assistant.use("overview")["guide_topics"])

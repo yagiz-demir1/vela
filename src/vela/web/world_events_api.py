@@ -2,12 +2,13 @@
 
 - `GET /api/world-events/effects`: `static/olaylar.json`daki her kaydın piyasa etkisi (`vela.data.event_effect`).
   `effects`: kayıt → piyasa satırları; `missing`: fiyatı alınamayan semboller. Listenin kendisini sayfa doğrudan okur.
+  `before` (G-1762): yalnız bu günden önceki fiyatlarla; yapay zekâ bağlantısı ayrılmış dönemi böyle görmez.
 """
 
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Callable
@@ -28,7 +29,7 @@ def world_events() -> list[dict]:
 def register_world_event_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame],
                                 prefetch: Callable[[list[str]], None] = lambda symbols: None) -> None:
     @app.get("/api/world-events/effects")
-    def world_event_effects() -> dict:  # async değil: indirme diğer istekleri bekletmesin
+    def world_event_effects(before: date | None = None) -> dict:  # async değil: indirme diğer istekleri bekletmesin
         prefetch(list(event_effect.SYMBOLS))
         closes, missing, now = {}, [], datetime.now(UTC)
         for symbol in event_effect.SYMBOLS:
@@ -38,5 +39,6 @@ def register_world_event_routes(app: FastAPI, *, read_daily: Callable[[str], pd.
                 missing.append(symbol)
                 continue
             close = close[close > 0]  # WTI 20.04.2020'de eksiye indi; oran hesaplanamaz
-            closes[symbol] = event_effect.finished(close, symbol, now)
+            close = event_effect.finished(close, symbol, now)
+            closes[symbol] = close if before is None else close[close.index < pd.Timestamp(before)]
         return {"effects": event_effect.effects(world_events(), closes), "missing": missing}

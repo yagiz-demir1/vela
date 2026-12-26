@@ -1,0 +1,133 @@
+"""Yardımcının sayfa araçları: açık pozisyon (G-1761), Olaylar (G-1762), endeks sayfası (G-1763), kendi koşulları (G-1764).
+
+Ekran bugünü gösterir; buradaki sayılar ayrılmış dönemden önce biter (`before`). Tek istisna `position_today`: son güne bakar,
+ama yalnız kayıtlı (sayılmış) bir testin yönünü söyler; getiri, fiyat ve büyüklük vermez.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import TYPE_CHECKING, Literal
+
+import pandas as pd
+from pydantic import ConfigDict, Field
+
+from vela.ai_link import shape
+from vela.ai_link.calls import Args, ToolError
+from vela.validation.holdout import holdout_start
+from vela.web.assumptions import Assumptions
+from vela.web.builder_api import MAX_RULES, IndicatorPart, RulePart, RulesRequest
+from vela.web.risk_settings import RiskSettings
+from vela.web.world_events_api import world_events
+
+if TYPE_CHECKING:
+    from vela.ai_link.tools import Context
+
+
+def _before() -> str:
+    """Gösterilen sayıların bittiği gün: ayrılmış dönemin başı; sabit sınır yoksa iki yıl öncesi."""
+    return holdout_start() or (pd.Timestamp.now() - pd.DateOffset(years=2)).date().isoformat()
+
+
+class PositionArgs(Args):
+    id: str = Field(max_length=40, description="Id of a saved single-symbol daily test or search candidate (list_results)")
+
+
+class EventArgs(Args):
+    id: str = Field(default="", max_length=80, description="Id of one event: its text, sources and what markets did afterwards")
+    find: str = Field(default="", max_length=100, description="Words in the title or text")
+    kind: Literal["event", "election"] | None = None
+
+
+class IndexArgs(Args):
+    symbol: str = Field(max_length=40, description="Index symbol, e.g. ^GDAXI")
+    members: int = Field(default=20, ge=0, le=600, description="How many members to list, largest weight first")
+
+
+class StrictPart(IndicatorPart):
+    model_config = ConfigDict(extra="forbid")
+
+
+class StrictRule(RulePart):
+    model_config = ConfigDict(extra="forbid")
+    left: StrictPart
+    right: StrictPart | float
+
+
+class ConditionArgs(Args, RulesRequest):
+    entry: list[StrictRule] = Field(min_length=1, max_length=MAX_RULES, description="Conditions; see guide topic 'conditions'")
+    exit: list[StrictRule] | None = Field(default=None, min_length=1, max_length=MAX_RULES, description="Omitted: exit when the entry condition ends")
+
+
+async def _saved_test(context: Context, key: str) -> dict:
+    """Kaydın aynı ayarlarla yeniden sorulacak hâli: `strategy` ve `/api/strategy/today` isteği."""
+    kind, _, number = key.rpartition("-")
+    if kind not in ("", "atolye") or not (number.isascii() and number.isdigit()):
+        raise ToolError("Unknown id. Use the id of a single test or search candidate from list_results.")
+    row = next((row for row in await context.api.get("/api/history") if row["id"] == (key if kind else int(number))), None)
+    if row is None:
+        raise ToolError("Unknown id. Use an id from list_results.")
+    if shape.saw_final(row):
+        raise ToolError(shape.HIDDEN)
+    stored = row["assumptions"] or {}
+    if stored.get("timeframe") not in (None, "1d"):
+        raise ToolError("Only for daily tests: weekly and hourly candles have no position of today.")
+    if kind:
+        candidate = await context.api.get(f"/api/research/candidates/{number}")
+        session = (await context.api.get(f"/api/research/{candidate['session_id']}"))["session"]
+        symbols, code, start = session["universe"], candidate["code"], session["start_date"]
+    else:
+        record = await context.api.get(f"/api/history/{number}")
+        symbols, code, start = [row["target"]] if row["kind"] == "tek" else [], record["code_used"], row["start"]
+    if len(symbols) != 1 or not code:
+        raise ToolError("Only for a test on one symbol.")
+    return {"strategy": row["strategy"], "request": {
+        "code": code, "timeframe": "1d", "symbol": symbols[0], "params": row["params"], "cost_bps": row["cost_bps"], "start": start,
+        "assumptions": {name: value for name, value in stored.items() if name in Assumptions.model_fields},
+        "risk": {name: value for name, value in (stored.get("risk") or {}).items() if name in RiskSettings.model_fields}}}
+
+
+async def position_today(context: Context, args: PositionArgs) -> dict:
+    saved = await _saved_test(context, args.id)
+    answer = await context.api.post("/api/strategy/today", saved["request"])
+    return {"strategy": saved["strategy"], "symbol": saved["request"]["symbol"], **shape.position(answer),
+            "note": "Not a trial and not a result: do not judge or choose a strategy by it. Entry price and return are in the app."}
+
+
+async def show_events(context: Context, args: EventArgs) -> dict:
+    if args.id:
+        return await _event(context, args.id)
+    words = args.find.casefold().split()
+    found = [row for row in world_events() if args.kind in (None, row["kind"])
+             and all(word in f"{row['id']} {row['title']['en']} {row['text']['en']}".casefold() for word in words)]
+    rows = [{**row, "title": row["title"]["en"]} for row in found]
+    return {"total": len(rows), **shape.table(rows, ("id", "date", "end", "kind", "title")), "next": "Give one id for its text and market moves."}
+
+
+async def _event(context: Context, key: str) -> dict:
+    event = next((row for row in world_events() if row["id"] == key), None)
+    if event is None:
+        raise ToolError("Unknown event. Call world_events without id for the list.")
+    before = _before()
+    measured = await context.api.get("/api/world-events/effects", before=before)
+    return shape.world_event(event, measured["effects"][key], measured["missing"], before)
+
+
+async def show_index(context: Context, args: IndexArgs) -> dict:
+    page = await context.api.get("/api/index", symbol=args.symbol)
+    weights = await context.api.get("/api/index/weights", symbol=args.symbol)
+    try:
+        stats = await context.api.get("/api/index/stats", symbol=args.symbol, before=_before())
+    except ToolError:  # oynaklık ölçüsü ya da kısa geçmiş: ötekiler yine gösterilir
+        stats = None
+    return shape.index_page(page, weights, stats, args.members)
+
+
+async def conditions_to_code(context: Context, args: ConditionArgs) -> dict:
+    return {**await context.api.post("/api/strategy/rules-code", args.model_dump()), "next": "Nothing was tested. Use the code in run_test or start_search."}
+
+
+def own_indicators(rows: list[dict]) -> str:
+    """Rehberin "conditions" konusuna eklenen satırlar: kullanıcının kendi göstergeleri."""
+    lines = [f"- ozel:{row['file']}({', '.join(f'{name}={value}' for name, value in row['params'].items())}): {row['name']}" for row in rows]
+    return "\n\nThe user's own indicators:\n" + ("\n".join(lines) or "none saved")
