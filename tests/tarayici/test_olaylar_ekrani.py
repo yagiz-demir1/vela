@@ -2,6 +2,7 @@
 başlık büyüyerek üste çıkar, altında açıklama, süre ve sonrasındaki piyasa hareketi açılır."""
 
 import json
+from datetime import datetime, timedelta
 
 import pytest
 from test_dil import LEFTOVER_SCRIPT, TURKISH_LETTERS, open_in
@@ -13,6 +14,7 @@ LEFTOVER = LEFTOVER_SCRIPT.replace("document.body", "document.getElementById('ol
 
 ROWS = "#olaylar-cetvel .olaylar-satir"
 RECORDS = json.loads(EVENTS_FILE.read_text(encoding="utf-8"))["records"]
+TOMORROW = datetime.now() + timedelta(days=1)
 API = "**/api/world-events/effects"
 
 
@@ -187,6 +189,87 @@ def test_list_works_when_prices_fail_and_can_be_retried(app):
     assert app.page.locator("#olaylar-durum button").count() == 0
 
 
+def test_failed_downloads_are_not_shown_as_missing_history(app):
+    """Sunucu tek tek alınamayan piyasada da 200 döner: `missing` dolu, etkiler boş."""
+    fake_prices(app, {row["id"]: [] for row in RECORDS}, missing=["^GSPC", "^GDAXI"])
+    app.open()
+    open_events(app)
+    app.page.wait_for_selector("#olaylar-durum button")
+    open_record(app, "us-tariffs-2025")
+    body = app.page.inner_text("#olaylar-dosya")
+    assert body.count("Fiyatlar alınamadı") == 2 and "Bu tarihin fiyatı yok" not in body
+
+
+def test_prices_arriving_late_keep_the_focus_and_the_title(app):
+    waiting = []
+    app.page.route(API, lambda route: waiting.append(route))
+    app.open()
+    with app.page.expect_request(API):
+        open_events(app)
+    open_record(app, "financial-crisis-2008")
+    app.page.evaluate("() => { document.querySelector('#olaylar-dosya h1').dataset.ayni = '1'; }")
+    waiting[0].fulfill(json={"effects": EFFECTS, "missing": []})
+    app.page.wait_for_selector("#olaylar-dosya tbody tr")
+    assert app.page.evaluate("() => document.activeElement.id") == "olaylar-geri"
+    assert app.page.get_attribute("#olaylar-dosya h1", "data-ayni") == "1"  # başlık yerinde kaldı, animasyonu kesilmedi
+
+
+def test_prices_arriving_late_keep_the_focused_row(app):
+    waiting = []
+    app.page.route(API, lambda route: waiting.append(route))
+    app.open()
+    with app.page.expect_request(API):
+        open_events(app)
+    app.page.focus(f'{ROWS}[data-kayit="us-tariffs-2025"]')
+    waiting[0].fulfill(json={"effects": EFFECTS, "missing": []})
+    app.page.wait_for_selector("#olaylar-cetvel .olaylar-oran")
+    assert app.page.evaluate("() => document.activeElement.dataset.kayit") == "us-tariffs-2025"
+
+
+def test_failed_daily_refresh_is_tried_again_on_the_next_visit(app):
+    calls = []
+
+    def answer(route):
+        calls.append(1)
+        if len(calls) == 2:
+            route.fulfill(status=502, json={"detail": "kaynak yok"})
+        else:
+            route.fulfill(json={"effects": EFFECTS, "missing": []})
+
+    app.page.route(API, answer)
+    app.open()
+    open_events(app)
+    app.page.wait_for_selector("#olaylar-cetvel .olaylar-oran")
+    app.page.clock.install(time=TOMORROW)  # program gece açık kaldı
+    app.page.click("#sayfa-takvim")
+    app.page.click("#sayfa-olaylar")
+    app.page.wait_for_selector("#olaylar-durum button")
+    app.page.click("#sayfa-takvim")
+    app.page.click("#sayfa-olaylar")
+    app.page.wait_for_selector("#olaylar-durum", state="hidden")
+    assert len(calls) == 3
+
+
+@pytest.mark.parametrize("language", ["tr", "en", "de"])
+def test_chart_labels_do_not_overlap_for_a_recent_event(app, language):
+    app.page.set_viewport_size({"width": 390, "height": 844})
+    for days in (31, 37, 44):
+        recent = market("^GSPC", -0.02, watched=days, path=True)
+        recent["path"] = recent["path"][: 21 + days]
+        app.page.unroute(API)
+        fake_prices(app, EFFECTS | {"us-midterm-2026": [recent]})
+        open_in(app, language)
+        open_events(app)
+        open_record(app, "us-midterm-2026")
+        app.page.wait_for_selector("#olaylar-dosya svg path")
+        settle(app)
+        gap = app.page.evaluate("""() => {
+          const event = document.querySelector('.olaylar-an-adi').getBoundingClientRect();
+          return [...document.querySelectorAll('#olaylar-dosya svg .olaylar-eksen')].map((e) => e.getBoundingClientRect())
+            .filter((b) => b.bottom > event.top && b.left < event.right && b.right > event.left).length; }""")
+        assert gap == 0, days
+
+
 def test_no_movement_when_the_system_asks_for_less(browser, server):
     from sayfa import GUIDE_SEEN_SCRIPT, AppPage
     context = browser.new_context(viewport={"width": 1280, "height": 800}, locale="tr-TR", reduced_motion="reduce")
@@ -201,10 +284,9 @@ def test_no_movement_when_the_system_asks_for_less(browser, server):
     assert running == 0
 
 
-# Kesilen uzun başlık (…) satırın içinde kalır; sayılan, kutusunun dışına taşan öğedir.
 SIDEWAYS = """() => { const box = document.getElementById('olaylar-kaydirma');
   return [box.scrollWidth - box.clientWidth, ...[...box.querySelectorAll('*')].filter((e) => e.checkVisibility()
-    && !(e instanceof SVGElement) && !e.matches('.olaylar-ad') && e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.className || e.tagName)]; }"""
+    && !(e instanceof SVGElement) && e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.className || e.tagName)]; }"""
 
 
 @pytest.mark.parametrize("language", ["tr", "en", "de"])
@@ -216,8 +298,9 @@ def test_phone_width_has_no_sideways_scroll(app, language):
     assert app.page.evaluate(SIDEWAYS) == [0]
     boxes = app.page.eval_on_selector_all(ROWS, "rows => rows.map(r => r.getBoundingClientRect()).map(b => [b.top, b.bottom])")
     assert all(after[0] >= before[1] for before, after in zip(boxes, boxes[1:]))
-    cut = app.page.eval_on_selector_all(f"{ROWS} .olaylar-baslik", "ts => ts.filter(t => t.scrollWidth > t.clientWidth).length")
-    assert cut <= 8  # başlıkların çoğu telefonda da kesilmeden okunur
+    cut = app.page.eval_on_selector_all(f"{ROWS} .olaylar-baslik", """(titles) => titles
+        .filter((t) => t.scrollWidth > t.clientWidth || t.scrollHeight > t.clientHeight + 1).map((t) => t.textContent)""")
+    assert cut == []  # başlıklar telefonda da bütün okunur (yazı tipi ne olursa olsun)
     open_record(app, "financial-crisis-2008")
     settle(app)
     assert app.page.evaluate(SIDEWAYS) == [0]

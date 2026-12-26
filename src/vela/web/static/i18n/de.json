@@ -4917,7 +4917,11 @@
     "Piyasa fiyatları alınamadı.": "Marktkurse konnten nicht geladen werden.",
     "Aynı gün başladı, sayılar ayrılamaz:": "Begann am selben Tag, die Zahlen lassen sich nicht trennen:",
     "WTI petrol": "WTI-Rohöl",
-    "Şangay Bileşik": "Shanghai Composite"
+    "Şangay Bileşik": "Shanghai Composite",
+    "2000 yılından bugüne dünya olayları ve büyük ülke seçimleri; en yenisi üstte, solda tarih cetveli.": "Weltereignisse und Wahlen in großen Ländern seit 2000; das neueste oben, links ein Datumslineal.",
+    "Başlığa bas: ne oldu, ne kadar sürdü, sonrasında piyasalar ne yaptı. Sayılar nedeni kanıtlamaz.": "Titel anklicken: was geschah, wie lange es dauerte, was die Märkte danach taten. Die Zahlen beweisen keine Ursache.",
+    "Ölçmek için erken": "Zu früh zum Messen",
+    "En az 5 işlem günü gerekir": "Mindestens 5 Handelstage nötig"
   },
   "scoped": {
     "#ayarlar-tema": {

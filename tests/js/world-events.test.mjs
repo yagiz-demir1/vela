@@ -59,7 +59,7 @@ test('eventLength: listedeki her kaydın süresi yazılabilir', () => {
   }
 });
 
-const market = (fields) => ({ symbol: '^GSPC', unusual: true, back: null, watched: 250, ...fields });
+const market = (fields) => ({ symbol: '^GSPC', strength: 3, unusual: true, back: null, watched: 250, ...fields });
 
 test('effectLength: dönen, dönmeyen, süren ve belirgin olmayan hareket', () => {
   assert.deepEqual(effectLength(market({ back: 28 })),
@@ -69,7 +69,8 @@ test('effectLength: dönen, dönmeyen, süren ve belirgin olmayan hareket', () =
     { text: 'En az 40 işlem günü', detail: 'S&P 500 eski seviyesine henüz dönmedi' });
   assert.deepEqual(effectLength(market({ unusual: false, back: 6 })),
     { text: 'Belirgin etki yok', detail: 'S&P 500 her zamanki kadar oynadı' });
-  assert.equal(effectLength(undefined).text, 'Ölçülemedi');
+  assert.deepEqual(effectLength(market({ watched: 3, d1: -0.08, strength: null, unusual: false })), // bir hafta dolmadı
+    { text: 'Ölçmek için erken', detail: 'En az 5 işlem günü gerekir' });
 });
 
 test('cetvel: yeni üstte, aralık zamana göre ama sınırlı', () => {

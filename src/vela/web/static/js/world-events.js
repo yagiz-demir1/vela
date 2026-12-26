@@ -6,7 +6,7 @@
 import { fetchWorldEvents, fetchWorldEventEffects } from './api.js';
 import { $, element, span, svgNode } from './dom.js';
 import { isoDay, percent, tone } from './format.js';
-import { languageChoice, locale } from './i18n.js';
+import { languageChoice, locale, t } from './i18n.js';
 import { bindPageButton, currentPage } from './pages.js';
 
 const MARKETS = {
@@ -17,7 +17,8 @@ const YEAR_WATCHED = 250; // sunucunun izlediği en uzun süre (`event_effect.ME
 const DAY_MS = 86400000;
 const EASE = 'cubic-bezier(.22,.8,.2,1)';
 
-const state = { records: [], effects: null, failed: false, missing: [], loading: false, kind: 'all', open: null, scroll: 0 };
+const state = { records: [], effects: null, failed: false, missing: [], loading: false, kind: 'all', open: null, scroll: 0,
+  loadedOn: '' };
 
 export const marketName = (symbol) => MARKETS[symbol] ?? symbol;
 
@@ -78,8 +79,8 @@ export function eventLength(record, today, language = languageChoice()) {
 
 /** Olaydan sonra en çok oynayan piyasanın (seçimde ülkenin endeksinin) eski seviyesine dönme süresi. */
 export function effectLength(market) {
-  if (!market) return { text: 'Ölçülemedi', detail: 'Bu tarihin fiyatı yok' };
   const name = marketName(market.symbol);
+  if (market.strength === null) return { text: 'Ölçmek için erken', detail: 'En az 5 işlem günü gerekir' };
   if (!market.unusual) return { text: 'Belirgin etki yok', detail: `${name} her zamanki kadar oynadı` };
   if (market.back) return { text: `${market.back} işlem günü`, detail: `${name} bu sürede eski seviyesine döndü` };
   if (market.watched >= YEAR_WATCHED) return { text: '1 yıldan uzun', detail: `${name} eski seviyesine dönmedi` };
@@ -151,7 +152,7 @@ function rowButton(record, y) {
   const row = element('button', 'olaylar-satir');
   row.type = 'button';
   row.dataset.kayit = record.id;
-  row.style.top = `${y}px`;
+  row.style.setProperty('--y', `${y}px`);
   const kind = isOngoing(record) ? 'suren' : record.kind === 'election' ? 'secim' : '';
   const name = span('olaylar-baslik');
   name.append(ownText('span', 'olaylar-ad', record.title[languageChoice()]));
@@ -166,17 +167,23 @@ function drawRuler() {
   const nodes = [];
   for (const { y, year, quarter } of rulerTicks(records, positions)) {
     const tick = element('i', `olaylar-cizgi ${year ? 'yilbasi' : quarter ? 'ceyrek' : ''}`.trim());
-    tick.style.top = `${y}px`;
+    tick.style.setProperty('--y', `${y}px`);
     nodes.push(tick);
     if (!year) continue;
     const label = ownText('span', 'olaylar-yil', String(year));
-    label.style.top = `${y}px`;
+    label.style.setProperty('--y', `${y}px`);
     nodes.push(label);
   }
   const ruler = $('olaylar-cetvel');
   ruler.replaceChildren(...nodes, ...records.map((record, i) => rowButton(record, positions[i])));
-  ruler.style.height = `${(positions.at(-1) ?? 0) + TOP + 10}px`;
+  ruler.style.setProperty('--y', `${(positions.at(-1) ?? 0) + TOP + 10}px`);
   $('olaylar-sayi').textContent = `${records.length} kayıt`;
+}
+
+/** Kaydın piyasa satırı yokken yazılacak neden: yükleniyor, alınamadı ya da o tarihin fiyatı yok. */
+function whyEmpty() {
+  if (state.failed || state.missing.length) return 'Fiyatlar alınamadı';
+  return state.effects ? 'Bu tarihin fiyatı yok' : 'Fiyatlar yükleniyor…';
 }
 
 // --- Açılan olay --------------------------------------------------------------------------------------------------
@@ -232,7 +239,7 @@ function drawChart(svg, { base, path }) {
   const y = (value) => CHART.top + ((high - value) / (high - low || 1)) * (CHART.height - CHART.top - CHART.bottom);
   const label = (text, at, anchor, className) => {
     const node = svgNode('text', { x: at[0], y: at[1], 'text-anchor': anchor, class: className });
-    node.textContent = text;
+    node.textContent = t(text); // çevrilmiş boyu hemen ölçülür
     return node;
   };
   const levels = [0, ...[high, low].filter((value) => Math.abs(y(value) - y(0)) > 16)];
@@ -246,10 +253,12 @@ function drawChart(svg, { base, path }) {
     svgNode('line', { x1: CHART.left, x2: width - CHART.right, y1: y(0), y2: y(0), class: 'olaylar-sifir' }),
     svgNode('line', { x1: x(eventAt), x2: x(eventAt), y1: 6, y2: CHART.height - 24, class: 'olaylar-an' }),
     svgNode('path', { d: `M${values.map((value, i) => `${x(i).toFixed(1)} ${y(value).toFixed(1)}`).join('L')}`, pathLength: 1 }),
-    label('Olay', [x(eventAt), bottom], 'middle', 'olaylar-an-adi'),
   );
-  if (after >= 30) nodes.push(label(`${after} işlem günü sonra`, [x(path.length - 1), bottom], 'end', 'olaylar-eksen'));
-  svg.replaceChildren(...nodes);
+  const event = label('Olay', [x(eventAt), bottom], 'middle', 'olaylar-an-adi');
+  const last = label(`${after} işlem günü sonra`, [x(path.length - 1), bottom], 'end', 'olaylar-eksen');
+  svg.replaceChildren(...nodes, event, last);
+  const [near, far] = [event.getBBox(), last.getBBox()];
+  if (far.x < near.x + near.width + 12) last.remove(); // yeni olayda ya da dar ekranda iki yazı üst üste biner
 }
 
 function marketCard(record) {
@@ -259,8 +268,7 @@ function marketCard(record) {
   card.append(heading);
   const markets = marketsOf(record);
   if (!markets.length) {
-    const text = state.effects ? 'Bu tarihin fiyatı yok' : state.failed ? 'Fiyatlar alınamadı' : 'Fiyatlar yükleniyor…';
-    card.append(element('p', 'olaylar-soluk', text));
+    card.append(element('p', 'olaylar-soluk', whyEmpty()));
     return card;
   }
   const columns = element('div', 'olaylar-iki');
@@ -310,6 +318,24 @@ function localToday() {
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
 
+function lengthCards(record) {
+  const cards = element('div', 'olaylar-iki');
+  const [first] = marketsOf(record);
+  const effect = first ? effectLength(first) : { text: state.effects ? 'Ölçülemedi' : '–', detail: whyEmpty() };
+  cards.append(
+    box(record.kind === 'election' ? 'Yönetim ne kadar sürdü?' : 'Olay ne kadar sürdü?', eventLength(record, localToday())),
+    box('Piyasa etkisi ne kadar sürdü?', effect,
+      'İlk haftada her zamankinin en az 2 katı oynayan piyasa, olay öncesi fiyatına kaç işlem gününde döndü?'),
+  );
+  return cards;
+}
+
+/** Süre ve piyasa kutuları; fiyat sonradan gelince yalnız bunlar yenilenir (başlık, odak ve animasyon yerinde kalır). */
+function fillCards(record) {
+  $('olaylar-kutular').replaceChildren(lengthCards(record), marketCard(record));
+  drawOpenChart();
+}
+
 function fillRecord(record) {
   const language = languageChoice();
   const back = element('button', 'olaylar-geri', '‹ Olaylar');
@@ -319,23 +345,17 @@ function fillRecord(record) {
   marks.append(ownText('span', '', isoDay(record.date)));
   if (record.kind === 'election') marks.append(span('olaylar-hap secim', 'Seçim ve yönetim'));
   if (isOngoing(record)) marks.append(span('olaylar-hap', 'Sürüyor'));
-  const lengths = element('div', 'olaylar-iki');
-  const effect = state.effects ? effectLength(marketsOf(record)[0])
-    : { text: '–', detail: state.failed ? 'Fiyatlar alınamadı' : 'Fiyatlar yükleniyor…' };
-  lengths.append(
-    box(record.kind === 'election' ? 'Yönetim ne kadar sürdü?' : 'Olay ne kadar sürdü?', eventLength(record, localToday())),
-    box('Piyasa etkisi ne kadar sürdü?', effect,
-      'İlk haftada her zamankinin en az 2 katı oynayan piyasa, olay öncesi fiyatına kaç işlem gününde döndü?'),
-  );
   const list = visible();
   const at = list.indexOf(record);
   const [newer, older] = [list[at - 1], at < 0 ? undefined : list[at + 1]];
   const neighbours = element('div', 'olaylar-komsu');
   neighbours.append(newer ? jumpButton(newer, `↑ ${newer.title[language]}`, 'yeni') : span());
   if (older) neighbours.append(jumpButton(older, `${older.title[language]} ↓`, 'eski'));
+  const cards = element('div');
+  cards.id = 'olaylar-kutular';
   $('olaylar-dosya').replaceChildren(back, ownText('h1', '', record.title[language]), marks,
-    ownText('p', 'olaylar-metin', record.text[language]), lengths, marketCard(record), sourceLine(record), neighbours);
-  drawOpenChart();
+    ownText('p', 'olaylar-metin', record.text[language]), cards, sourceLine(record), neighbours);
+  fillCards(record);
 }
 
 function drawOpenChart() {
@@ -431,8 +451,10 @@ function showStatus(text, retry) {
 }
 
 function redraw() {
+  const focused = document.activeElement?.dataset.kayit;
   drawRuler();
-  if (state.open) fillRecord(state.open);
+  if (focused) $('olaylar-cetvel').querySelector(`[data-kayit="${focused}"]`)?.focus({ preventScroll: true });
+  if (state.open) fillCards(state.open);
 }
 
 async function load() {
@@ -444,7 +466,7 @@ async function load() {
     if (!state.records.length) state.records = (await fetchWorldEvents()).records;
     redraw();
     const { effects, missing } = await fetchWorldEventEffects();
-    Object.assign(state, { effects, missing });
+    Object.assign(state, { effects, missing, loadedOn: localToday() });
     if (missing.length) showStatus(`Fiyatı alınamayan piyasalar: ${missing.map(marketName).join(', ')}`, true);
   } catch (error) {
     state.failed = true;
@@ -456,10 +478,9 @@ async function load() {
 }
 
 /** Sayfa açılınca: süreler bugüne göre yazıldığı için ekran yeniden çizilir; fiyat günde bir, eksikse her açılışta alınır. */
-let loadedOn = '';
 function openPage() {
-  if (state.effects && !state.missing.length && loadedOn === localToday()) redraw();
-  else load().then(() => { loadedOn = localToday(); });
+  if (state.loadedOn === localToday() && !state.missing.length) redraw();
+  else load();
 }
 
 export function setupWorldEventsPage() {

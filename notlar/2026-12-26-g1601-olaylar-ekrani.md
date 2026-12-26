@@ -3,7 +3,7 @@
 Haberler → Olaylar (`js/world-events.js`): solda tarih cetveli, yanında 71 kayıt (dünya olayları, büyük ülke seçimleri),
 en yenisi üstte. Başlığa basınca başlık büyüyerek üste çıkar; altında açıklama, süre, sonraki 1 gün, 1 hafta ve 1 aylık
 piyasa hareketi, çizgi ve kaynak açılır. Esc ya da "‹ Olaylar" listeye, aynı yere döner. Türkçe, İngilizce, Almanca.
-Liste G-1599'dan, piyasa hareketi G-1600'den (`/api/world-events/effects`) gelir; ekran hesap yapmaz, yalnız süreyi yazar.
+Liste G-1599'dan, piyasa hareketi G-1600'den (`/api/world-events/effects`) gelir; ekran yalnız süreyi hesaplar.
 
 ## Karar: ekran neden söylemez
 Başlık "Sonrasında piyasalar"; "?" ipucu bunun nedeni kanıtlamadığını yazar. İlk haftada olağan dışı oynamayan piyasa
