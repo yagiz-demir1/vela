@@ -224,38 +224,6 @@ def archive_item(date, kind, region, title, important="1", event=""):
     return item
 
 
-def test_important_event_markers_are_off_by_default_and_toggle(app):
-    """Yağız 18.12: grafikte haber arşivinin önemli olayları (!), varsayılan kapalı; başka ülkenin iç haberi yok."""
-    write_news_archive([
-        archive_item("2026-11-04", "siyaset:secim", "tr", "TR election held"),
-        archive_item("2026-11-04", "siyaset:secim", "abd", "US vote news"),
-        archive_item("2026-11-19", "jeopolitik:catisma", "ortadogu", "Gaza strikes", event="gazze"),
-        archive_item("2026-11-19", "jeopolitik:catisma", "ortadogu", "More Gaza strikes", event="gazze"),
-        archive_item("2026-11-20", "diger", "tr", "Unimportant", important="0"),
-    ])
-    app.open("#THYAO.IS")
-    assert app.page.get_attribute("#arsiv-isaretleri", "aria-pressed") == "false"
-    assert app.page.locator(".olay-isareti.arsiv").count() == 0
-
-    app.page.click("#arsiv-isaretleri")
-    app.page.wait_for_function("() => document.getElementById('olay-katmani').dataset.arsivSayisi === '2'")
-    badge = app.page.locator(".olay-isareti.arsiv").last
-    badge.click()
-    popup = app.page.locator("#olay-detayi")
-    assert "Önemli olaylar" in popup.inner_text()
-    assert popup.locator("a.olay-haber").count() == 1  # aynı olayın iki başlığı tek satır
-    app.page.keyboard.press("Escape")
-    app.page.locator(".olay-isareti.arsiv").first.click()
-    assert "TR election" in popup.inner_text() and "US vote" not in popup.inner_text()
-
-    app.page.reload()
-    app.wait_until_ready()
-    app.page.wait_for_function("() => document.getElementById('olay-katmani').dataset.arsivSayisi === '2'")
-    app.page.click("#arsiv-isaretleri")
-    app.page.wait_for_function("() => document.querySelectorAll('.olay-isareti.arsiv').length === 0")
-    assert app.problems == []
-
-
 def test_news_archive_summary_chart_counts_important_events(app):
     write_news_archive([
         archive_item("2026-12-14", "siyaset:secim", "tr", "Election day in Turkey"),

@@ -114,7 +114,7 @@ def test_alarm_button_sits_in_chart_toolbar_where_h_was(app):
     order = app.page.eval_on_selector_all("#cizim-araclari > button", "els => els.map(e => e.id)")
     assert order.index("sekme-alarm") == order.index("olay-isaretleri") + 1  # H'nin eski yeri
     assert "haber-isaretleri" not in order  # H kalktı (Yağız 19.12)
-    assert order.index("arsiv-isaretleri") == order.index("sekme-alarm") + 1
+    assert order.index("dunya-olaylari") == order.index("sekme-alarm") + 1
     assert app.page.get_attribute("#sekme-alarm", "class").split().count("arac") == 1
     assert app.page.is_visible("#sekme-alarm #alarm-sayisi") is False  # rozet düğmenin içinde, olay yokken gizli
     assert app.page.query_selector("#sekme-alarm #alarm-sayisi") is not None

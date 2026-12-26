@@ -16,6 +16,7 @@ import { EXAMPLE_GROUPS, OWN_CODE_EXAMPLES } from './own-code-examples.js';
 import { openCrossTest } from './cross-test.js';
 import { sentFields, showSent } from './sent-test.js';
 import { openSettings } from './settings.js';
+import { BAR_NAMES, borrowDaily, chosenBar, setupBars } from './research-bars.js';
 import { buildsOwnRules, openRules, rulesTest, setupRules } from './research-rules.js';
 import { chooseUniverse, loadUniverses, setupSymbolPicker, universeRequest } from './research-symbols.js';
 import { maximizeButton, reportSections, setReportBig, setupReportKeys } from './research-report.js';
@@ -138,10 +139,12 @@ function fillSent(sent) {
   const box = $('arastirma-kodu');
   const before = { code: box.value, source: currentSource };
   const restoreSymbols = chooseUniverse(sent);
+  const restoreBar = borrowDaily();
   applySource('kendi');
   box.value = sent.code;
   return () => {
     if (restoreSymbols) restoreSymbols();
+    restoreBar();
     box.value = before.code;
     applySource(before.source);
   };
@@ -215,7 +218,8 @@ function setupSource() {
     const own = currentSource === 'kendi';
     const single = own || ownRules(); // tek strateji: istek ve deneme sayısı yok, oturumun adı stratejinin adıdır
     $('arastirma-kod-satiri').hidden = !own;
-    $('arastirma-kalip-satiri').hidden = currentSource !== 'sablon';
+    $('arastirma-kalip-satiri').hidden = !ownRules();
+    $('kosul-kip').hidden = currentSource !== 'sablon';
     $('arastirma-istegi').hidden = currentSource !== 'gemini'; // istek yalnız yapay zekaya yazılır
     $('arastirma-baslat').textContent = single ? 'Test et' : currentSource === 'sablon' ? 'Kalıpları test et' : 'Fikir üret ve test et';
     // G-903: yapay zekaya özel alan ve notlar öbür kaynaklarda görünmez; kendi kodunda tek aday vardır, sayısı sorulmaz.
@@ -313,8 +317,8 @@ function costText(usage) {
   return `${usage.requests} · tahmini ≈ ${decimal(usage.usd * 100)} ¢`;
 }
 
-/** Formdaki kaynak ve semboller: ekrandaki sonuç bunlarla mı çıktı? */
-const formNow = () => JSON.stringify([currentSource, ownRules(), universeRequest()]);
+/** Formdaki kaynak, semboller ve mum: ekrandaki sonuç bunlarla mı çıktı? */
+const formNow = () => JSON.stringify([currentSource, ownRules(), universeRequest(), chosenBar()]);
 
 /** G-1646: ekrandaki sonuç formdaki seçimden değilse (önceki açılıştan kaldı ya da kaynak/sembol değişti) "Önceki test" yazar. */
 function markPrevious() {
@@ -345,6 +349,7 @@ function renderStatus(data) {
     statBox('Deneme', `${data.evaluated} / ${session.budget}`)];
   const universe = statusItem('Evren', session.universe_name);
   items.push(universe);
+  if (session.timeframe) items.push(statusItem('Mum', BAR_NAMES[session.timeframe])); // G-1712
   if (session.start_date) items.push(statusItem('Başlangıç günü', `${isoDay(session.start_date)} (önceki veri sadece göstergeleri ısıttı)`)); // G-1037
   if (data.period) {
     items.push(statusItem('Dönem', `${isoDay(data.period.start)} – ${isoDay(data.period.end)} geliştirme `
@@ -359,8 +364,9 @@ function renderStatus(data) {
   }
   items.push(statusItem('Yöntem', 'Romano-Wolf şans testi, geleceğe bakma testi, kayan pencere 3/1 yıl'));
   // G-123: oturumun test varsayımları; kayıtlı değilse eski hesap (kapanışta işlem, faizsiz).
+  const execution = ['1h', '2h', '4h'].includes(session.timeframe) ? { execution_label: 'sonraki mumun açılışı' } : {}; // G-1711
   items.push(statusItem('Varsayımlar', session.assumptions
-    ? `${assumptionsLabel(session.assumptions)}${session.assumptions.cash === 'rate' ? '' : ' · nakit faizsiz'}`
+    ? `${assumptionsLabel({ ...session.assumptions, ...execution })}${session.assumptions.cash === 'rate' ? '' : ' · nakit faizsiz'}`
     : 'eski hesap (kapanışta işlem, nakit faizsiz)'));
   // G-903: model satırları yalnız yapay zeka oturumunda ve "Yapay zekayla" seçiliyken; değilse oturumun kaynağı yazılır.
   const aiSession = (session.source ?? 'gemini') === 'gemini';
@@ -636,19 +642,23 @@ function renderDetail(candidate, trials) {
   const cross = element('button', 'dugme', 'Başka sembollerde test et');
   cross.type = 'button';
   cross.id = 'capraza-gonder';
-  cross.disabled = !candidate.result;
+  const { timeframe } = page.data.session; // G-1712: öteki testler günlük mumla çalışır
+  cross.disabled = !candidate.result || Boolean(timeframe);
+  if (timeframe) cross.title = 'Çapraz test günlük mumla çalışır.';
   cross.addEventListener('click', () => openCrossTest(candidate, page.data.session));
   const buttons = element('div', 'detay-dugmeleri');
-  buttons.append(finalButton, cross, workshop);
+  const hourly = Boolean(timeframe) && timeframe !== '1w'; // saatlikte final dönemi hiç açılmaz
+  buttons.append(...(hourly ? [] : [finalButton]), cross, workshop);
 
-  const note = element('p', 'soluk-not', 'Final dönem her aday için bir kez açılır; sonuca bakıp stratejiyi değiştirmek '
+  const note = hourly ? '' : element('p', 'soluk-not', 'Final dönem her aday için bir kez açılır; sonuca bakıp stratejiyi değiştirmek '
     + 'aşırı uyuma yol açar.');
   // G-770: grafik, ayrıntılı rapor, denetimler, kod; büyütülünce bölümler yan yana dizilir (CSS).
   const parts = [header];
   if (candidate.result) parts.push(chartLabel, chart);
   parts.push(...reportSections(candidate));
   parts.push(element('h4', 'rapor-basligi', 'Denetimler'), checks(candidate, trials));
-  parts.push(element('h4', 'rapor-basligi', 'Kod'), code, buttons, note);
+  parts.push(element('h4', 'rapor-basligi', 'Kod'), code, buttons, note,
+    timeframe ? element('p', 'soluk-not', 'Kaydedilen kod takipte ve çapraz testte günlük mumla çalışır; sonucu bu testten farklı çıkar.') : '');
   // G-771: adayı adlandırıp kaydet (sol taraftaki "Kayıtlı stratejiler"e eklenir); başlığın hemen altında
   parts.splice(1, 0, saveRow(candidate, page.data.session));
   detail.replaceChildren(...parts);
@@ -747,6 +757,7 @@ async function start() {
       source,
       ...(code ? { code } : {}),
       ...target,
+      timeframe: chosenBar(), // G-1712
       budget: Number.isFinite(budget) ? budget : 40,
       // G-903: yalnız yapay zeka kaynağının ayarı; öbürlerinde alan gizlidir ve gönderilmez.
       ...(currentSource === 'gemini' && { per_request: Number.isFinite(perRequest) ? Math.min(10, Math.max(5, perRequest)) : 10 }),
@@ -814,6 +825,7 @@ export function setupResearchPage() {
   setupReportKeys(fitChart);
   setupSavedList(openInWorkshop);
   setupSymbolPicker();
+  setupBars();
   setupSource();
   setupOwnCode();
   $('arastirma-baslat').addEventListener('click', start);

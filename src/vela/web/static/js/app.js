@@ -36,7 +36,6 @@ import { setupChartMaximize } from './chart-maximize.js';
 import { setupPanelHeight } from './panel-height.js';
 import { setupPanelCollapse } from './panel-collapse.js';
 import { setupEvents } from './events.js';
-import { MARKS_MISSING } from './sign-in.js';
 import { setupRegimes } from './regime.js';
 import { setupResearchPage } from './research.js';
 import { setupScannerPage } from './scanner.js';
@@ -52,7 +51,7 @@ import { setupParamSearchPage } from './param-search.js';
 import { setupParamProgress } from './param-progress.js';
 import { setupCausalPage } from './causal.js';
 import { setupCalendarPage } from './calendar.js';
-import { setupWorldEventsPage } from './world-events.js';
+import { openWorldEvent, setupWorldEventsPage } from './world-events.js';
 import { setupNewsPage } from './news.js';
 import { setupNewsArchivePage } from './news-archive.js';
 import { setupCustomIndicatorEditor, refreshEditor } from './custom-indicators.js';
@@ -143,20 +142,10 @@ function showArrived(items) {
 $('esitleme-yenile').addEventListener('click', () => window.location.reload());
 $('esitleme-kapat').addEventListener('click', () => { $('esitleme-bildirimi').hidden = true; });
 
-// G-914: önemli olaylar neden yok; `null` gelince sadece bu uyarı silinir, sonradan yazılan başka durum kalır.
-let marksWarning = null;
-function showMarksMissing(why) {
-  if (why) {
-    setStatus(MARKS_MISSING[why] ?? why, true, null, true);
-    marksWarning = $('durum').dataset.sira;
-  } else if (marksWarning !== null) {
-    if ($('durum').dataset.sira === marksWarning) setStatus('');
-    marksWarning = null;
-  }
-}
 // 07.12: temettü, bölünme ve bilanço işaretleri (events.js).
 const corporateEvents = setupEvents({ chart, host: document.querySelector('.grafik-alani'), toggle: $('olay-isaretleri'),
-  archiveToggle: $('arsiv-isaretleri'), onArchiveMissing: showMarksMissing }); // 18.12: önemli olay işaretleri (varsayılan kapalı); H işaretleri 19.12'de kalktı
+  worldToggle: $('dunya-olaylari'), openWorldEvent, // G-1603: Olaylar listesinin işaretleri (varsayılan kapalı)
+  onWorldMissing: () => setStatus('Dünya olayları alınamadı.', true) });
 // 07.12: piyasa rejimi bölgeleri (regime.js): yükseliş, düşüş, yatay.
 const regimes = setupRegimes({ chart, host: document.querySelector('.grafik-alani'), toggle: $('rejim-bolgeleri') });
 

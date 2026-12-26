@@ -486,3 +486,86 @@ def test_new_indicators_are_found_and_tested_in_simple_conditions(app):
     assert "ortalama_uzaklik(" in sent["code"] and "takvim(" in sent["code"] and "ay_gunu" in sent["code"]
     assert app.page.locator("#aday-tablosu tbody tr[data-aday]").count() == 1
     assert app.problems == []
+
+
+def set_bar(app, bar):
+    app.page.click(f'#arastirma-mum [data-mum="{bar}"]')
+
+
+def pressed(app):
+    return app.page.get_attribute('#arastirma-mum button[aria-pressed="true"]', "data-mum")
+
+
+def choose_crypto(app):
+    app.page.select_option("#arastirma-evren", "__secim__")
+    while (chips := app.page.locator("#arastirma-secilenler .secilen-sembol button")).count():
+        chips.first.click()
+    app.page.select_option("#arastirma-sembol", "BTCUSDT")
+    app.page.click("#arastirma-sembol-ekle")
+
+
+def test_symbols_and_candles_are_below_the_conditions_under_one_line(app):
+    """G-1712: çizgi koşulların üstünden başlar; altında koşullar, sonra semboller ve yanında mum seçimi."""
+    open_rules(app, "kosul")
+    top = {name: app.page.locator(name).bounding_box()["y"] for name in
+           ("#kosul-kip", ".test-girdileri", "#kosul-formu", "#arastirma-evren-satiri", "#arastirma-baslat")}
+    assert sorted(top, key=top.get) == list(top)
+    assert app.page.evaluate("() => getComputedStyle(document.querySelector('.test-girdileri')).borderTopWidth") == "1px"
+    bars, symbols = (app.page.locator(name).bounding_box() for name in ("#arastirma-mum", "#arastirma-evren"))
+    assert bars["x"] > symbols["x"] and abs(bars["y"] - symbols["y"]) < 20
+    app.page.hover("#arastirma-mum .soru")
+    tip = app.page.locator("#arastirma-mum .soru-metin")
+    assert tip.is_visible()
+    box = tip.bounding_box()
+    size = app.page.viewport_size
+    assert box["y"] >= 0 and box["x"] >= 0 and box["x"] + box["width"] <= size["width"]
+    for source, area in (("kendi", "#arastirma-kod-satiri"), ("gemini", "#arastirma-evren-satiri")):
+        app.page.click(f'#arastirma-kaynak [data-kaynak="{source}"]')
+        assert app.page.is_hidden("#kosul-kip") and app.page.is_visible(area) and app.page.is_visible("#arastirma-mum")
+    assert app.problems == []
+
+
+def test_weekly_candles_are_tested_and_remembered(app):
+    open_rules(app, "kosul")
+    assert pressed(app) == "1d"
+    set_bar(app, "1w")
+    sent = run(app)
+    assert sent["timeframe"] == "1w"
+    status = app.page.locator("#arastirma-durum")
+    assert "Haftalık" in status.inner_text() and "Önceki test" not in status.inner_text()
+    app.page.click("#aday-tablosu tbody tr[data-aday]")
+    assert "haftanın son işlem gününün kapanışında" in app.page.inner_text("#aday-detay")
+    assert app.page.locator("#aday-detay button", has_text="Başka sembollerde test et").is_disabled()
+    set_bar(app, "1d")
+    assert status.inner_text().startswith("Önceki test")  # mum değişince sonuç eski sayılır
+    set_bar(app, "1w")
+    app.open()
+    app.open_workshop("arastirma")
+    app._wait("() => document.querySelector('#arastirma-mum [data-mum=\"1w\"]').getAttribute('aria-pressed') === 'true'",
+              None, 10_000, "Mum seçimi hatırlanmadı")
+    assert app.problems == []
+
+
+def test_hourly_candles_open_only_for_crypto(app):
+    """G-1711: saatlik veri geliştirme döneminde yalnız kriptoda var; başka sembolde seçilemez, kriptoda çalışır."""
+    open_rules(app, "kosul")
+    app.page.select_option("#arastirma-evren", "Emtia")
+    hourly = app.page.locator('#arastirma-mum [data-mum="4h"]')
+    assert hourly.is_disabled() and "kripto" in hourly.get_attribute("title")
+    choose_crypto(app)
+    set_bar(app, "4h")
+    app.page.select_option("#arastirma-evren", "Emtia")
+    assert pressed(app) == "1d"
+    app.page.select_option("#arastirma-evren", "__secim__")
+    assert pressed(app) == "4h"  # kripto yeniden seçilince seçim geri gelir
+    sent = run(app, "__secim__")
+    assert sent["timeframe"] == "4h" and sent["symbols"] == ["BTCUSDT"]
+    app.page.click("#aday-tablosu tbody tr[data-aday]")
+    assert "sonraki mumun açılışı" in app.page.inner_text("#arastirma-durum")
+    detail = app.page.locator("#aday-detay")
+    assert "4 saatlik mum" in detail.inner_text() and detail.locator("button", has_text="Final").count() == 0
+    app.open_workshop("gecmis")
+    app.page.locator("#gecmis-zayiflar").check()
+    app._wait("() => document.getElementById('gecmis-tablosu').textContent.includes('4 saat')", None, 10_000,
+              "Geçmişte mum boyu yazmıyor")
+    assert app.problems == []

@@ -55,13 +55,18 @@ class Measure(NamedTuple):
     notes: list[str]
 
 
-def describe_for_model(assumptions: Assumptions, cost_bps: float) -> str:
+def describe_for_model(assumptions: Assumptions, cost_bps: float, bar: str = "gün") -> str:
     """Araştırmada modele verilen istemde test koşulları (madde madde, Türkçe).
 
     Model adayları bu koşullara göre tasarlasın: ör. faizli hesapta sürekli piyasada kalan strateji faizi kaçırır.
     """
     lines = []
-    if assumptions.execution == "next_open":
+    if bar == "saat":  # G-1711: işlem zamanı seçimi saatlik mumda kullanılmaz
+        lines.append("- İşlem zamanı: sinyal mumun kapanışında hesaplanır, işlem sonraki mumun açılışında yapılır.")
+    elif bar == "hafta":
+        lines.append("- İşlem zamanı: sinyal haftanın son işlem gününün kapanışında hesaplanır, "
+                     + ("işlem sonraki işlem gününde yapılır." if assumptions.execution == "next_open" else "işlem o kapanışta yapılır."))
+    elif assumptions.execution == "next_open":
         lines.append("- İşlem zamanı: sinyal günün kapanışıyla hesaplanır, pozisyon bir gün sonra değişir "
                      "(aynı gün kapanışında işlem yapılamaz).")
     else:

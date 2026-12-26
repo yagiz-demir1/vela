@@ -20,6 +20,7 @@ from vela.data.fx_close import ROUND_THE_CLOCK
 from vela.engine.sessions import CLOSE_ONLY
 from vela.indicators import companions, coverage, relative
 from vela.indicators.external_series import refuse_smoothed
+from vela.indicators.timeframe import BAR_SIZE
 from vela.strategies import guard, transfer
 
 ALLOWED_IMPORTS = ("math", "statistics", "numpy", "pandas")
@@ -292,14 +293,15 @@ def _with_companions(code: str, frames: dict, read_daily: Optional[Callable],
     named = {}
     for key, prices in frames.items():
         named[key] = prices.copy(deep=False)
-        named[key].attrs = {"symbol": key.split("|")[0] if key else None, "timeframe": "1d",
+        named[key].attrs = {"symbol": key.split("|")[0] if key else None, "timeframe": prices.attrs.get(BAR_SIZE, "1d"),
                             ROUND_THE_CLOCK: bool(prices.attrs.get(ROUND_THE_CLOCK))}
     ends = [prices.index[-1] for prices in frames.values() if len(prices)]
     if read_daily is None or not ends:
         return named, None
     symbols = dict.fromkeys(prices.attrs["symbol"] for prices in named.values())
     return named, companions.StrictLoader(companions.collect(code, symbols, max(ends), read_daily), fresh,
-                                          companions.collect_breadth(code, max(ends)))
+                                          companions.collect_breadth(code, max(ends)),
+                                          own_bars=any(BAR_SIZE in prices.attrs for prices in frames.values()))
 
 
 def run_strategy_code(
