@@ -197,6 +197,7 @@ class _Layered:
     legs: dict[str, list[Leg]]
     history: dict[str, pd.DataFrame]
     assumptions: Assumptions
+    texts: list[str]  # varsayımların katmanlı stratejide değişen kısmı
 
     def book(self, symbol: str, window: pd.DataFrame, close: pd.Series, cost_bps, cash: pd.Series | None,
              read_daily: Callable[[str], pd.DataFrame], member: Member | None) -> LayeredBook:
@@ -439,6 +440,37 @@ def order_totals(stepped: dict[str, OrderSteps], ordered: _Ordered | None, risk_
     return summary
 
 
+def layered_setup(body: StrategyBatch, legs: dict[str, list[Leg]] | None, development: dict[str, pd.DataFrame],
+                  positions: dict[str, pd.Series]) -> tuple[StrategyBatch, _Layered | None, dict]:
+    """(istek, katmanlar, geçmişe yazılan varsayımlar). G-1701: tek sembol testiyle aynı kurallar (`strategy_test_api`);
+    katmansız stratejide istek değişmez, katmanlar None'dır."""
+    if not legs:
+        return body, None, stored_assumptions(body.assumptions, body.risk)
+    if body.risk.active:
+        raise HTTPException(400, RISK_WITH_LAYERS)
+    chosen, texts = layered_assumptions(body.assumptions, positions)
+    stored = {**chosen.model_dump(), "execution_label": LAYERED_EXECUTIONS[chosen.execution]}
+    body = body.model_copy(update={"assumptions": chosen.model_copy(update={"execution": "close"})})
+    return body, _Layered(legs, development, chosen, texts), stored
+
+
+def all_failed(errors: dict[str, str]) -> str:
+    """Hiçbir sembol ölçülemediğinde tek cümle: ilk neden ve başka kaç neden olduğu (G-1701: 500 sembolde 500 cümle değil)."""
+    reasons = list(dict.fromkeys(errors.values()))
+    rest = f" (ve {len(reasons) - 1} hata daha)" if len(reasons) > 1 else ""
+    return f"Hiçbir sembol test edilemedi: {reasons[0]}" + rest
+
+
+def portfolio_measures(portfolio: dict, inflation: float | None) -> tuple[dict, dict]:
+    """Portföyün ve al-tut'unun ölçüleri, reel getirileriyle."""
+    metrics = {**{key: finite_or_none(portfolio["metrics"][key]) for key in MEASURED_KEYS},  # G-1460
+               "profit_factor": portfolio["metrics"]["profit_factor"], "hit_rate": portfolio["details"]["win_rate"]}
+    benchmark = {key: finite_or_none(portfolio["benchmark"][key]) for key in MEASURED_KEYS}
+    for part in (metrics, benchmark):
+        part["real_total_return"] = real_return(part["total_return"], inflation)
+    return metrics, benchmark
+
+
 def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], results_db: str,
                           prefetch: Callable[[list[str]], None] = lambda symbols: None,
                           check_own_page: Callable[[Request], None], runner: Callable | None = None) -> None:
@@ -473,14 +505,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         positions = result["positions"]
         if not positions:
             raise HTTPException(400, "Strateji hiçbir sembolde çalışmadı.")
-        layered, stored = None, stored_assumptions(body.assumptions, body.risk)
-        if result.get("legs"):  # G-1701: tek sembol testiyle aynı kurallar (`strategy_test_api`)
-            if body.risk.active:
-                raise HTTPException(400, RISK_WITH_LAYERS)
-            chosen, layer_texts = layered_assumptions(body.assumptions, positions)
-            layered = _Layered(result["legs"], development, chosen)
-            stored = {**chosen.model_dump(), "execution_label": LAYERED_EXECUTIONS[chosen.execution]}
-            body = body.model_copy(update={"assumptions": chosen.model_copy(update={"execution": "close"})})
+        body, layered, stored = layered_setup(body, result.get("legs"), development, positions)
         if members.member is not None:
             for symbol, series in list(positions.items()):
                 positions[symbol] = series.where(members.member(symbol, series.index).to_numpy(), 0.0)
@@ -501,9 +526,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                                ordered, layered)
         rows = done.rows
         if not rows:
-            reasons = list(dict.fromkeys(errors.values()))  # G-1701: 500 sembollük listede 500 cümle değil
-            rest = f" (ve {len(reasons) - 1} hata daha)" if len(reasons) > 1 else ""
-            raise HTTPException(400, f"Hiçbir sembol test edilemedi: {reasons[0]}" + rest)
+            raise HTTPException(400, all_failed(errors))
         extra_notes, survivorship = row_notes(body, done, members, development)
         first_day = min(frame.index[0] for frame in done.frames.values())
         flat = flat_notes({row["symbol"]: history[row["symbol"]] for row in rows}, first_day)  # G-1240
@@ -523,7 +546,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         portfolio, halted, without = portfolio_summary(body, done, positions, raw_positions, development, read_daily,
                                                        notes, members.member)
         if layered is not None:
-            notes += layer_texts + layer_notes(done.book(None).accounts, portfolio["layers"], layered.assumptions)
+            notes += layered.texts + layer_notes(done.book(None).accounts, portfolio["layers"], layered.assumptions)
         portfolio_currency = portfolio_currencies(done.frames, body.assumptions)[1]
         portfolio_info, portfolio_real_note = inflation_between(portfolio["first_date"], portfolio["last_date"],
                                                                 portfolio_currency)
@@ -533,13 +556,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         bench_sharpes = [row["bench_sharpe"] for row in rows if row["bench_sharpe"] is not None]
         start = min(frame.index[0] for frame in development.values()).date().isoformat()
         end = max(frame.index[-1] for frame in development.values()).date().isoformat()
-        portfolio_metrics = {**{key: finite_or_none(portfolio["metrics"][key]) for key in MEASURED_KEYS},  # G-1460
-                             "profit_factor": portfolio["metrics"]["profit_factor"],
-                             "hit_rate": portfolio["details"]["win_rate"]}
-        portfolio_benchmark = {key: finite_or_none(portfolio["benchmark"][key]) for key in MEASURED_KEYS}
-        portfolio_inflation = portfolio_info["inflation"] if portfolio_info else None
-        portfolio_metrics["real_total_return"] = real_return(portfolio_metrics["total_return"], portfolio_inflation)
-        portfolio_benchmark["real_total_return"] = real_return(portfolio_benchmark["total_return"], portfolio_inflation)
+        portfolio_metrics, portfolio_benchmark = portfolio_measures(portfolio, portfolio_info["inflation"] if portfolio_info else None)
         # G-540: başka sembollerde al-tut'u yenme oranı; keşif sembolleri sayılmaz, benzerlikle düzeltilmiş şans
         discovery = sorted(set(body.discovery) | seen_along(results_db, body.origin))  # G-1264: kaynak zincirinin sembolleri de
         cross = cross_summary(rows, pd.DataFrame(excess), set(discovery)) if excess is not None else None
