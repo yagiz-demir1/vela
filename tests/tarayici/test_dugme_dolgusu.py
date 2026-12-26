@@ -74,3 +74,28 @@ def test_text_stays_readable_on_the_fill(app, theme, line):
         target.hover()
         app.page.wait_for_timeout(400)
         assert target.evaluate(CONTRAST) >= 4.5, button
+
+
+# Seçili düğme "Test et" gibi dolu görünür: zemin `--vurgu`, yazı `--vurgu-yazi`; üzerine gelince de öyle kalır.
+SOLID = """el => { const probe = document.body.appendChild(document.createElement('i'));
+  probe.style.cssText = 'background: var(--vurgu); color: var(--vurgu-yazi)';
+  const want = getComputedStyle(probe), got = getComputedStyle(el);
+  const same = [got.backgroundColor === want.backgroundColor, got.color === want.color];
+  probe.remove(); return same; }"""
+
+
+@pytest.mark.parametrize("theme", ["koyu", "acik"])
+@pytest.mark.parametrize("button", [".dugme-grubu button[aria-pressed='true'] >> visible=true >> nth=0",
+                                    ".arac.secili >> nth=0"])
+def test_selected_button_is_solid_like_the_run_button(app, theme, button):
+    app.open()
+    app.page.evaluate("t => { document.documentElement.dataset.tema = t; }", theme)
+    target = app.page.locator(button)
+    app.page.mouse.move(0, 0)
+    app.page.wait_for_timeout(400)
+    assert target.evaluate(SOLID) == [True, True]
+    target.hover()
+    app.page.wait_for_timeout(400)
+    assert target.evaluate(SOLID) == [True, True]
+    assert target.evaluate(CONTRAST) >= 4.5
+    assert app.problems == []
