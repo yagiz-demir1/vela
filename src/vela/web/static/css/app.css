@@ -216,10 +216,10 @@ a:hover { color: var(--parlak); }
 .karsilastirma-kontroller input { padding: 5px 10px; font: inherit; }
 .finansal-karsilastirma header { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .karsilastirma-kontroller { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
-.karsilastirma-kontroller input { width: 260px; }
+.karsilastirma-kontroller input { width: 260px; max-width: 100%; }
 /* G-1635: sembol kutusunun altındaki seçenekler */
-.sembol-oneri-kutusu { position: relative; }
-.sembol-onerileri { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; display: flex; flex-direction: column; width: 320px; padding: 4px; background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / 35%); }
+.sembol-oneri-kutusu { position: relative; min-width: 0; }
+.sembol-onerileri { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; display: flex; flex-direction: column; width: 320px; max-width: 80vw; padding: 4px; background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / 35%); }
 .sembol-onerileri[hidden] { display: none; }
 .sembol-onerileri button { display: flex; justify-content: space-between; gap: 12px; padding: 6px 8px; border: 0; border-radius: 6px; background: none; color: var(--parlak); font: inherit; text-align: left; cursor: pointer; }
 .sembol-onerileri button:hover, .sembol-onerileri button[aria-selected="true"] { background: var(--kenar); }

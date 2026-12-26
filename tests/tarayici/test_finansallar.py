@@ -631,3 +631,17 @@ def test_peer_suggestions_with_the_keyboard(app):
     app.page.wait_for_selector("#karsilastirma-tablo tr[data-sembol='AAPL']")
     assert not box.is_visible()
     assert app.problems == []
+
+
+def test_peer_suggestion_order_and_arrow_up(app):
+    """G-1635: tam kod en başta gelir; liste açıkken ilk yukarı ok son seçeneği işaretler."""
+    app.open("#THYAO.IS/finansallar")
+    app.wait_until_ready()
+    app.page.wait_for_selector("#finansal-ozet .kart")
+    app.page.fill("#karsilastirma-ekle", "app")  # APP, AAPL'den önce: tam kod
+    assert suggestions(app)[0] == "APP"
+    app.page.press("#karsilastirma-ekle", "ArrowUp")
+    buttons = app.page.locator("#karsilastirma-oneriler button")
+    assert buttons.last.get_attribute("aria-selected") == "true"
+    assert app.page.get_attribute("#karsilastirma-ekle", "aria-activedescendant") == buttons.last.get_attribute("id")
+    assert app.problems == []

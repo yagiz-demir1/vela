@@ -21,23 +21,23 @@ function distance(a, b) {
   return previous[b.length];
 }
 
-/** 0: kod böyle başlıyor, 1: ad böyle başlıyor, 2: addaki bir sözcük, 3: içinde geçiyor; eşleşmiyorsa null. */
+/** -1: tam kod (borsa ekiyle ya da eksiz), 0: kod böyle başlıyor, 1: ad böyle başlıyor, 2: addaki bir sözcük, 3: içinde geçiyor; eşleşmiyorsa null. */
 function rank(item, query, words) {
   const code = fold(item.symbol);
   const name = fold(item.name);
+  if (code === query || code.split('.')[0] === query) return -1;
   if (code.startsWith(query)) return 0;
   if (name.startsWith(query)) return 1;
   if (words.every((word) => name.split(/\s+/).some((part) => part.startsWith(word)))) return 2;
   return words.every((word) => `${code} ${name}`.includes(word)) ? 3 : null;
 }
 
-/** Yazım hatası: koda ya da addaki bir sözcüğün başına en çok 1 (7 harften uzunsa 2) düzeltme uzaklığında mı. */
-function near(item, query) {
-  const allowed = query.length >= 7 ? 2 : 1;
-  return [item.symbol.split('.')[0], ...item.name.split(/\s+/)].some((part) => {
+/** Yazım hatası: yazının koda ya da addaki bir sözcüğün başına en küçük düzeltme uzaklığı. */
+function typoDistance(item, query) {
+  return Math.min(...[item.symbol.split('.')[0], ...item.name.split(/\s+/)].flatMap((part) => {
     const text = fold(part);
-    return [-1, 0, 1].some((extra) => distance(query, text.slice(0, query.length + extra)) <= allowed);
-  });
+    return [-1, 0, 1].map((extra) => distance(query, text.slice(0, query.length + extra)));
+  }));
 }
 
 /** Yazıya uyan şirketler, en iyisi önce; eşitlikte liste sırası korunur. */
@@ -45,10 +45,13 @@ export function suggestSymbols(items, text) {
   const query = fold(text).trim();
   if (!query) return [];
   const words = query.split(/\s+/);
-  const found = items.map((item) => ({ item, at: rank(item, query, words) })).filter((entry) => entry.at !== null)
-    .sort((a, b) => a.at - b.at).map((entry) => entry.item);
-  if (!found.length && query.length >= 4) return items.filter((item) => near(item, query)).slice(0, LIMIT);
-  return found.slice(0, LIMIT);
+  const best = (score, limit) => items.map((item) => ({ item, at: score(item) }))
+    .filter((entry) => entry.at !== null && entry.at <= limit)
+    .sort((a, b) => a.at - b.at).slice(0, LIMIT).map((entry) => entry.item);
+  const found = best((item) => rank(item, query, words), Infinity);
+  if (found.length || query.length < 4) return found;
+  // Hiç eşleşme yok: en çok 1 (7 harften uzunsa 2) düzeltme uzaklığındakiler.
+  return best((item) => typoDistance(item, query), query.length >= 7 ? 2 : 1);
 }
 
 /** `input`un altına seçenek listesi bağlar. `candidates()`: önerilebilecek semboller; `onPick(sembol)`: seçim. */
@@ -59,14 +62,16 @@ export function attachSuggestions(input, list, candidates, onPick) {
     list.replaceChildren();
     active = -1;
     input.setAttribute('aria-expanded', 'false');
+    input.removeAttribute('aria-activedescendant');
   };
   const show = () => {
     const found = suggestSymbols(candidates(), input.value);
     if (!found.length) { close(); return false; }
-    list.replaceChildren(...found.map((item) => {
+    list.replaceChildren(...found.map((item, index) => {
       const button = element('button', '');
       button.type = 'button';
       button.tabIndex = -1;
+      button.id = `${list.id}-${index}`;
       button.setAttribute('role', 'option');
       button.dataset.sembol = item.symbol;
       button.title = item.name;
@@ -77,13 +82,15 @@ export function attachSuggestions(input, list, candidates, onPick) {
     list.hidden = false;
     active = -1;
     input.setAttribute('aria-expanded', 'true');
+    input.removeAttribute('aria-activedescendant');
     return true;
   };
   const move = (step) => {
     const buttons = [...list.children];
-    active = (active + step + buttons.length) % buttons.length;
-    if (active < 0) active = buttons.length - 1;
+    if (active < 0 && step < 0) active = buttons.length - 1;
+    else active = (active + step + buttons.length) % buttons.length;
     buttons.forEach((button, index) => button.setAttribute('aria-selected', String(index === active)));
+    input.setAttribute('aria-activedescendant', buttons[active].id);
   };
   input.addEventListener('input', show);
   input.addEventListener('focus', show);
