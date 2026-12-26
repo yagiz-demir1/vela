@@ -30,11 +30,11 @@ const EARLY_NOTES = {
 };
 const PERFORMANCE_INDEXES = new Set(['^GDAXI', '^MDAXI', '^SDAXI', '^TECDAX', '^BVSP']); // temettü dahil hesaplanan endeksler
 const ASSET_NOTES = {
-  endeksler: 'Sabit sepet; endeksler eşit ağırlıklı, al-tut aynı sepet. Fiyat endeksleri: temettü yok, her biri '
+  endeksler: 'Sepet sabit; endeksler eşit ağırlıklı, al-tut aynı sepet. Fiyat endeksleri: temettü yok, her biri '
     + 'kendi para biriminde.',
-  emtialar: 'Sabit sepet; emtialar eşit ağırlıklı, al-tut aynı sepet. Fiyat en yakın vadelidir: vade geçiş farkı '
+  emtialar: 'Sepet sabit; emtialar eşit ağırlıklı, al-tut aynı sepet. Fiyat en yakın vadelidir: vade geçiş farkı '
     + 'hesaba girmez.',
-  vadeliler: 'Sabit sepet; vadeliler eşit ağırlıklı, al-tut aynı sepet. Fiyat en yakın vadelidir: vade geçiş farkı '
+  vadeliler: 'Sepet sabit; vadeliler eşit ağırlıklı, al-tut aynı sepet. Fiyat en yakın vadelidir: vade geçiş farkı '
     + 've kaldıraç hesaba girmez.',
 };
 const MAX_PICKED = 50; // sunucudaki sınırla aynı
