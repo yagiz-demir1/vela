@@ -47,8 +47,8 @@ def lag_for_execution(positions: dict[str, pd.Series], assumptions: Assumptions)
     return lagged, ["Portföy özeti: işlemler ertesi günün kapanışında varsayıldı (portföy hesabında açılış fiyatı yok)."]
 
 
-MIXED_NOTE = ("Portföy özeti: semboller farklı para birimlerinde ve her biri kendi parasıyla ölçüldü; toplam getiri "
-              "para birimlerini karıştırır. Tek ölçü için para birimini USD, EUR ya da TRY seç.")
+MIXED_NOTE = ("Portföy özeti: her sembol kendi parasıyla ölçüldü; toplam getiri para birimlerini karıştırır. "
+              "Tek ölçü için USD, EUR ya da TRY seç.")
 
 
 def portfolio_currencies(measured_frames: dict[str, pd.DataFrame], assumptions: Assumptions,
