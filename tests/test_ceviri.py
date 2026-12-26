@@ -115,7 +115,7 @@ def test_language_names_are_not_translated():
     # Dil menüsü ve satırdaki değer her dilde kendi adıyla görünür (Türkçe / English).
     html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
     assert '<select id="ayarlar-dil" translate="no">' in html
-    assert 'id="ayarlar-deger-dil" translate="no"' in html
+    assert 'id="ayarlar-dil" translate="no"' in html
 
 
 def test_default_language_is_one_setting_shared_with_index_html():

@@ -110,7 +110,6 @@ function showDataAccess(info) {
 
 // G-920: Gemini anahtarı. Araştırma sayfası açıksa 'vela:gemini-anahtari' olayıyla kilidini yeniler.
 function showGeminiState(state) {
-  $('ayarlar-deger-yapay').textContent = state.var ? 'Anahtar kayıtlı' : 'Anahtar yok';
   $('ayarlar-gemini-sil').hidden = state.yer !== 'dosya';
   // Ortam değişkeni dosyadan önce okunur: buraya yazılan anahtar kullanılmazdı.
   const fixed = state.yer === 'ortam';
@@ -124,7 +123,7 @@ let geminiRequest = 0; // kaydetme ya da silme başlayınca önceki okumanın ce
 function refreshGeminiState() {
   const mine = ++geminiRequest;
   return fetchGeminiKey().then((state) => { if (mine === geminiRequest) showGeminiState(state); })
-    .catch(() => { if (mine === geminiRequest) $('ayarlar-deger-yapay').textContent = ''; });
+    .catch(() => {}); // okunamazsa alan son haliyle kalır
 }
 
 function setupGeminiKey() {
@@ -204,11 +203,6 @@ function startRefresh() {
 // G-185: Ayarlar → Hata kaydı (bu bilgisayardaki kayıt; dışarı gönderilmez).
 export function errorCountText(total) {
   return total ? `${total} kayıt` : 'Kayıt yok';
-}
-
-function showErrorCount() {
-  fetchErrorLog().then((answer) => { $('ayarlar-deger-hatalar').textContent = errorCountText(answer.toplam); })
-    .catch(() => { $('ayarlar-deger-hatalar').textContent = ''; });
 }
 
 async function refreshErrors() {
@@ -309,7 +303,6 @@ async function refreshBackups(select = null) {
       confirmRestore(false); // açık onay başka yedeğe geçmesin
     }
     $('ayarlar-yedek-geri').disabled = !answer.yedekler.length;
-    $('ayarlar-deger-yedek').textContent = answer.yedekler.length ? `Son: ${moment(answer.yedekler[0].zaman)}` : 'Yedek yok';
     if (!$('ayarlar-yedek-durum').textContent) $('ayarlar-yedek-durum').textContent = `Klasör: ${answer.klasor}`;
   } catch (error) {
     if (request === backupRequest) $('ayarlar-yedek-durum').textContent = `Yedekler okunamadı: ${error.message}`;
@@ -408,7 +401,6 @@ export function searchBudgetText(state) {
 }
 
 function showSearchBudget(state, fillInput = true) {
-  $('ayarlar-deger-arama').textContent = `${state.used} / ${state.limit}`;
   if (fillInput) $('ayarlar-arama-sinir').value = state.limit;
   const status = $('ayarlar-arama-durum');
   status.textContent = searchBudgetText(state);
@@ -418,7 +410,7 @@ function showSearchBudget(state, fillInput = true) {
 
 function refreshSearchBudget(fillInput = true) {
   return fetchSearchBudget().then((state) => showSearchBudget(state, fillInput))
-    .catch(() => { $('ayarlar-deger-arama').textContent = ''; });
+    .catch(() => {});
 }
 
 function setupSearchBudget() {
@@ -434,53 +426,39 @@ function setupSearchBudget() {
   });
 }
 
-// Satır değerleri: listede seçili olan görünür (ör. "Tema   Koyu ›").
-function showRowValues() {
-  const option = (id) => $(id).selectedOptions[0]?.textContent ?? '';
-  $('ayarlar-deger-tema').textContent = option('ayarlar-tema');
-  $('ayarlar-deger-dil').textContent = option('ayarlar-dil');
-  $('ayarlar-deger-acilis').textContent = option('ayarlar-acilis');
-  const hours = $('ayarlar-saat-bicimi').value === '12' ? '12 saat' : '24 saat';
-  $('ayarlar-deger-saat').textContent = `${option('ayarlar-saat-dilimi')} · ${hours}`;
-}
-
-// Listeyle bölüm arasında geçiş; section adı yoksa liste.
+// Menüde seçilen grubun bölümleri sağda birlikte açılır (G-1660). `name` grup ya da bölüm adıdır.
 function showSection(name) {
   const dialog = $('ayarlar-penceresi');
-  const section = name ? dialog.querySelector(`.ayar-icerik[data-bolum="${name}"]`) : null;
-  for (const item of dialog.querySelectorAll('.ayar-icerik')) item.hidden = item !== section;
-  $('ayarlar-liste').hidden = Boolean(section);
-  $('ayarlar-geri').hidden = !section;
-  $('ayarlar-baslik').textContent = section ? section.dataset.baslik : 'Ayarlar';
-  if (!section) {
-    showRowValues();
-    showErrorCount();
-    refreshBackups();
-    refreshSearchBudget(false);
-    refreshGeminiState();
-    refreshAccount();
-  }
-  if (name === 'hesap') openAccountSection();
-  if (name === 'arama') refreshSearchBudget();
-  if (name === 'veri') refreshDataState();
-  if (name === 'yapay') { $('ayarlar-gemini-durum').textContent = ''; refreshGeminiState(); refreshAiLink(); }
-  if (name === 'hatalar') refreshErrors();
-  if (name === 'yedek') {
+  const group = dialog.querySelector(`.ayar-icerik[data-bolum="${name}"]`)?.dataset.grup ?? name;
+  for (const item of dialog.querySelectorAll('.ayar-icerik')) item.hidden = item.dataset.grup !== group;
+  for (const row of dialog.querySelectorAll('.ayar-oge[data-bolum]')) row.toggleAttribute('aria-current', false);
+  const row = dialog.querySelector(`.ayar-oge[data-bolum="${group}"]`);
+  row.setAttribute('aria-current', 'page');
+  $('ayarlar-bolum-baslik').textContent = row.querySelector('.ayar-ad').dataset.baslik;
+  dialog.querySelector('.ayar-govde').scrollTop = 0;
+  if (group === 'hesap') openAccountSection();
+  if (group === 'veri') {
+    refreshDataState();
+    refreshSearchBudget();
     confirmRestore(false);
     $('ayarlar-yedek-durum').textContent = '';
     refreshBackups();
   }
-  if (name === 'hakkinda') {
+  if (group === 'entegrasyon') { $('ayarlar-gemini-durum').textContent = ''; refreshGeminiState(); refreshAiLink(); }
+  if (group === 'detay') {
+    refreshErrors();
     fetchVersion().then((info) => { $('ayarlar-surum').textContent = versionText(info); })
       .catch(() => { $('ayarlar-surum').textContent = 'Velmast · sürüm bilinmiyor'; });
   }
 }
 
-/** Ayarlar penceresini açar; `section` verilirse o bölümle (G-914). */
-export function openSettings(section = null) {
+/** Ayarlar sayfasını açar; `section` verilirse o bölümle (G-914). */
+export function openSettings(section = 'arayuz') {
   showExit();
+  if (section !== 'hesap') refreshAccount(); // menüdeki Hesap satırı görünsün
   showSection(section);
   $('ayarlar-penceresi').showModal();
+  document.querySelector('#ayarlar-liste [aria-current]').focus();
 }
 
 export function setupSettings() {
@@ -499,7 +477,14 @@ export function setupSettings() {
   for (const row of document.querySelectorAll('#ayarlar-liste .ayar-oge[data-bolum]')) {
     row.addEventListener('click', () => showSection(row.dataset.bolum));
   }
-  $('ayarlar-geri').addEventListener('click', () => showSection(null));
+  // Enter kutunun kendi Kaydet'ine basar; yoksa formun tek gönder düğmesi (Kapat) sayfayı kapatırdı.
+  for (const [input, button] of [['ayarlar-arama-sinir', 'ayarlar-arama-kaydet'], ['ayarlar-gemini-anahtari', 'ayarlar-gemini-kaydet']]) {
+    $(input).addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      $(button).click();
+    });
+  }
   $('ayarlar-veri-guncelle').addEventListener('click', startRefresh);
   window.addEventListener('pywebviewready', showExit);
   showExit();

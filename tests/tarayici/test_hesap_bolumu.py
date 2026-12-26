@@ -20,8 +20,8 @@ def open_account(app):
     app.open()
     app.page.click("#ayarlar")
     app.page.wait_for_selector("#hesap-satiri", state="visible")
-    assert app.page.inner_text("#ayarlar-deger-hesap") == "Giriş yapılmadı"
     open_section(app, "hesap")
+    assert app.page.is_visible("#hesap-giris-alani")
 
 
 def wait_status(app, text):
@@ -54,8 +54,7 @@ def test_wrong_password_then_sign_in_and_out(app, cloud):
     assert app.page.is_visible("#ayarlar-penceresi")
     assert app.page.inner_text("#hesap-kim") == EMAIL
     assert app.page.is_hidden("#hesap-giris-alani") and app.page.input_value("#hesap-sifre") == ""
-    app.page.click("#ayarlar-geri")
-    assert app.page.inner_text("#ayarlar-deger-hesap") == EMAIL
+    open_section(app, "tema")
     open_section(app, "hesap")
     app.page.click("#hesap-cikis")
     wait_status(app, "Çıkış yapıldı.")
@@ -65,7 +64,7 @@ def test_wrong_password_then_sign_in_and_out(app, cloud):
 def test_late_status_answer_does_not_close_the_delete_confirmation(app, cloud):
     open_account(app)
     sign_in(app)
-    app.page.click("#ayarlar-geri")
+    open_section(app, "tema")
     waiting = []
     app.page.route("**/api/hesap", lambda route: waiting.append(route))
     open_section(app, "hesap")
@@ -118,7 +117,7 @@ def test_signing_up_shows_the_code_until_the_account_is_approved(app, cloud):
     app.page.wait_for_selector("#hesap-onay", state="visible")
     assert app.page.inner_text("#hesap-kod") == cloud.users["yeni@example.com"]["id"][:8].upper()
     cloud.waiting.clear()
-    app.page.click("#ayarlar-geri")
+    open_section(app, "tema")
     open_section(app, "hesap")
     app.page.wait_for_selector("#hesap-onay", state="hidden")
 
@@ -142,7 +141,7 @@ def test_waiting_note_does_not_stay_for_another_account(app, cloud):
     app.page.route("**/api/hesap", lambda route: route.fulfill(json={
         "acik": True, "eposta": "baska@example.com", "kalici": True, "sona_erdi": False}))  # başka pencerede değişti
     app.page.route("**/api/hesap/uyelik", lambda route: route.fulfill(json={"onayli": None, "kod": None, "dogum": None}))
-    app.page.click("#ayarlar-geri")
+    open_section(app, "tema")
     with app.page.expect_response("**/api/hesap/uyelik"):
         open_section(app, "hesap")
     assert app.page.inner_text("#hesap-kim") == "baska@example.com" and app.page.is_hidden("#hesap-onay")

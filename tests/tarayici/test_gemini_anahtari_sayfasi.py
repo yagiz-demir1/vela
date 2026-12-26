@@ -18,8 +18,7 @@ def no_key(monkeypatch, tmp_path):
 def test_key_is_entered_from_settings_and_steps_are_shown(app, no_key):
     app.open("#AAPL/1d")
     app.page.click("#ayarlar")
-    app.page.wait_for_function("() => document.getElementById('ayarlar-deger-yapay').innerText === 'Anahtar yok'")
-    app.page.click("#ayarlar-liste .ayar-oge[data-bolum='yapay']")
+    app.page.click("#ayarlar-liste .ayar-oge[data-bolum='entegrasyon']")
     section = app.page.locator(".ayar-icerik[data-bolum='yapay']")
     text = section.inner_text()
     assert "Google AI Studio" in text and "ücretsiz" in text and "Kendi stratejini yaz" in text
@@ -50,7 +49,7 @@ BUTTON = "#arastirma-kaynak button[data-kaynak=gemini]"
 
 def open_ai_section(app):
     app.page.click("#ayarlar")
-    app.page.click("#ayarlar-liste .ayar-oge[data-bolum='yapay']")
+    app.page.click("#ayarlar-liste .ayar-oge[data-bolum='entegrasyon']")
 
 
 def test_key_from_environment_cannot_be_replaced_here(app, no_key, monkeypatch):
