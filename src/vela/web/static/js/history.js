@@ -2,6 +2,7 @@
 // Burada listelenir; seçilenler yan yana (deflated Sharpe ile) karşılaştırılır; kayıt silinir; kodu editöre açılır.
 // G-1262: satıra basınca ayrıntısı altında açılır (history-detail.js).
 
+import { expandPanel } from './panel-collapse.js';
 import { fetchHistory, fetchHistoryItem, fetchHistoryStorage, deleteHistoryItem, compareHistory } from './api.js';
 import { beats, percent, decimal, tone, isoDay } from './format.js';
 import { $, element, confirmFirst, messageRow, setBoxStatus } from './dom.js';
@@ -61,6 +62,7 @@ async function openCode(id) {
     const editor = $('strateji-kodu');
     editor.value = item.code;
     editor.dispatchEvent(new Event('input')); // strateji paneli kodu saklar (G-095)
+    expandPanel();
     showPage(null);
   } catch (error) {
     setStatus(error.message, 'hata');
