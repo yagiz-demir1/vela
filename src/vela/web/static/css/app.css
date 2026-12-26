@@ -1694,3 +1694,14 @@ ul.aciklama li { margin-bottom: 3px; }
 :is(.dugme.birincil, .dugme[aria-pressed="true"], .dugme.acik, .dugme-grubu button[aria-pressed="true"], .arac.secili,
   .arac[aria-pressed="true"]):not([id^="sayfa-"]) { --dolgu: color-mix(in srgb, var(--vurgu-yazi) 18%, transparent); }
 .dugme.tehlikeli { --dolgu: var(--hata-zemin); }
+
+/* G-1720…G-1722: kendi listemde sağ tık menüsü, ekleme kutusu ve endeks listesinin başındaki endeks satırı. */
+.menu.satir-menusu { position: fixed; top: 0; min-width: 180px; padding: 4px; font-size: 12px; }
+.menu.satir-menusu.acik { display: block; }
+.menu.satir-menusu button { padding: 6px 12px; border-radius: 4px; }
+.menu.satir-menusu button:focus-visible { background: var(--kontrol); }
+.sembol-listesi li.liste-ekle { display: block; padding: 4px 8px; }
+.liste-ekle input { width: 100%; }
+.sembol-listesi .liste-ekle .sembol-onerileri { position: static; width: 100%; max-width: none; margin-top: 2px; }
+.sembol-listesi .liste-ekle .sembol-onerileri button { align-items: center; }
+.sembol-listesi.endeks-satiri { flex: none; overflow-y: hidden; border-bottom: 1px solid var(--kenar); }

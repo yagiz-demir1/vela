@@ -166,3 +166,14 @@ test('listNameError: büyük-küçük harf farkı yeni ad sayılmaz (G-1374)', (
   assert.equal(listNameError('FAVORİLER', lists), 'Bu adla bir liste var: FAVORİLER');
   assert.equal(listNameError('Gecici1', lists), null);
 });
+
+test('G-1722: endeks listesinin başında endeksin kendisi; üyelere girmez, basınca liste değişmez', () => {
+  const lists = buildLists(SYMBOLS);
+  const by = (key) => lists.find((list) => list.key === key);
+  assert.equal(by('BIST100').head.symbol, 'XU100.IS');
+  assert.ok(!by('BIST100').symbols.some((s) => s.symbol === 'XU100.IS'));
+  assert.equal(by('BIST30').head, undefined); // XU030.IS bu veride yok: satır çıkmaz
+  assert.equal(by('emtia').head, undefined);
+  assert.equal(chooseList(lists, 'BIST100', 'XU100.IS'), 'BIST100');
+  assert.equal(chooseList(lists, 'BIST30', 'XU100.IS'), 'endeks');
+});
