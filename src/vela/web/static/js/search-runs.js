@@ -27,15 +27,18 @@ export function orderRuns(runs) {
 export const runLabel = (run, names) => names.map((name) => `${name} = ${run.code_params?.[name] ?? '–'}`).join(', ');
 
 /** Tek sayının ayrı fikirleri seçtiği kodda (fikir = 8) her değerin yanındaki "# 8 Yılbaşı haftası" açıklaması.
- * Bir değerin açıklaması yoksa ya da birden çoksa hiçbiri kullanılmaz: yanlış ad göstermektense sayı kalır. */
+ * Yalnız liste öğesinin satır sonundaki açıklama sayılır (öğe virgülle biter, sonuncusu bitmeyebilir); kodun "# 1. adım"
+ * yorumları sayılmaz. Bir değerin açıklaması yoksa ya da birden çoksa hiçbiri kullanılmaz: yanlış ad yerine sayı kalır. */
 export function valueNotes(code, values) {
   const wanted = new Set(values);
   const notes = new Map();
   if (wanted.size < MIN_NOTES) return notes;
+  let listEnded = false;
   for (const line of code.split('\n')) {
-    const [, number, text] = /#\s*(\d+)[\s.:)]+(\S.*)$/.exec(line) ?? [];
+    const [, item, number, text] = /^(.*?)#\s*(\d+)[\s.:)]+(\S.*)$/.exec(line) ?? [];
     if (!text || !wanted.has(Number(number))) continue;
-    if (notes.has(Number(number))) return new Map();
+    if (listEnded || !item.trim() || notes.has(Number(number))) return new Map();
+    listEnded = !item.trimEnd().endsWith(',');
     notes.set(Number(number), text.trim());
   }
   return notes.size === wanted.size ? notes : new Map();

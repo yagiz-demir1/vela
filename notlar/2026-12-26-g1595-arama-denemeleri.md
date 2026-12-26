@@ -11,4 +11,4 @@ ana listede satır yapmak (5.000 kombinasyonluk aramada liste kullanılamaz olur
 
 ## Karar: fikrin adı kodun yorumundan okunur
 Tek sayı ayrı fikirleri seçiyorsa değerin yanındaki `# 8 Yılbaşı haftası` yorumu ad olarak gösterilir. En az 5 değer olmalı ve
-her değerin tam bir yorumu bulunmalı; yoksa yalnız `fikir = 8` yazar (yanlış ad göstermemek için).
+her değerin liste öğesinin satır sonunda tam bir yorumu bulunmalı; yoksa yalnız `fikir = 8` yazar (yanlış ad göstermemek için).
