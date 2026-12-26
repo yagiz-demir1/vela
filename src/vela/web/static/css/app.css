@@ -483,6 +483,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 :is(#arastirma, #parametre, #capraz, #karma, #gecmis, #nedensellik) { overflow-y: auto; }
 :is(#arastirma, #parametre, #capraz, #karma, #gecmis, #nedensellik) > .arastirma-ust { flex: none; }
 :is(#arastirma, #parametre, #capraz, #karma, #gecmis, #nedensellik) > :is(.arastirma-govde, .aday-kolonu, .alt-icerik) { flex: 1 0 min(460px, 100%); }
+#capraz-sonuclar[hidden] { display: none; }
 .aday-kolonu { min-width: 0; overflow: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
 .tablo-cercevesi { border: 1px solid var(--kenar); border-radius: 6px; overflow: hidden; }
 /* 12.12: çerçeve köşeleri yuvarlatmak için overflow: hidden; dikey flex kolonda (ör. Sektör gezgini şirketler)

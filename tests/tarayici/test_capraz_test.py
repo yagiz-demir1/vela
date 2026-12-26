@@ -3,6 +3,7 @@
 import re
 
 from test_arastirma import open_research, run_research, select_row
+from test_arastirma_kaynak import zero_rates  # noqa: F401
 from test_dil import open_in, turkish_leftovers
 
 TIMEOUT = 180_000
@@ -104,3 +105,103 @@ def test_english_cross_test_shows_no_turkish_text(app):
     app.page.wait_for_selector("#capraz-ozet tbody tr td .karar")
     assert turkish_leftovers(app) == []
     assert app.problems == []
+
+
+GAP = '@strateji(ad="Açılışta alan", zaman="gun_ici")\ndef al(f, g, p):\n    return f.open < f.dun.close\n'
+LAYERED = ('@strateji(ad="Katmanlı trend", parametreler={"n": 50})\ndef al(f, g, p):\n'
+           '    trend = f.close > g.sma(p.n)\n    return [spot(trend.astype(float)), vadeli(0.5 * trend)]\n')
+
+
+def save_strategies(app, *codes):
+    app.page.evaluate("""async (codes) => { for (const code of codes) await fetch('/api/strategies', { method: 'POST',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, overwrite: true }) }); }""", list(codes))
+
+
+def sent_tests(app):
+    """Bundan sonra başlatılan toplu/çapraz testlerin listesi."""
+    sent = []
+    app.page.on("request", lambda request: sent.append(request.post_data_json["universe"])
+                if request.url.endswith("/api/strategy/batch") else None)
+    return sent
+
+
+def test_unmeasurable_strategy_is_refused_before_any_list_is_tried(app):
+    """G-1700: tek mesaj, pasif düğme, boş tablo yok; başka strateji seçilince sayfa eski haline döner."""
+    app.open()
+    save_strategies(app, GAP)
+    sent = sent_tests(app)
+    app.open_workshop("capraz")
+    app.page.wait_for_selector('#capraz-strateji option[value="kayit:acilista-alan"]', state="attached")
+    app.page.select_option("#capraz-strateji", "kayit:acilista-alan")
+    app._wait("() => document.getElementById('capraz-durum').dataset.durum === 'uyari'", None, 10_000, "Uyarı gelmedi")
+    assert "burada ölçülemez" in app.page.inner_text("#capraz-durum")
+    assert app.page.is_disabled("#capraz-baslat") and app.page.is_hidden("#capraz-ozet") and app.page.is_hidden("#capraz-semboller")
+    app.page.select_option("#capraz-strateji", "editor")
+    app.page.wait_for_selector("#capraz-ozet", state="visible")
+    assert app.page.is_enabled("#capraz-baslat") and app.page.inner_text("#capraz-durum") == ""
+    assert sent == [] and app.problems == []
+
+
+def test_choosing_an_unmeasurable_strategy_during_a_test_keeps_its_results(app):
+    app.open()
+    save_strategies(app, GAP)
+    app.open_workshop("capraz")
+    app.page.wait_for_selector('#capraz-strateji option[value="kayit:acilista-alan"]', state="attached")
+    choose_lists(app, {"Emtia"})
+    held = []
+    app.page.route("**/api/strategy/batch", lambda route: held.append(route))
+    app.page.click("#capraz-baslat")
+    app._wait("() => document.getElementById('capraz-durum').dataset.durum === 'calisiyor'", None, 10_000, "Test başlamadı")
+    with app.page.expect_response("**/api/strategy/support"):
+        app.page.select_option("#capraz-strateji", "kayit:acilista-alan")
+    assert held
+    held[0].continue_()
+    app._wait("() => ['tamam', 'hata'].includes(document.getElementById('capraz-durum').dataset.durum)", None, TIMEOUT, "Test bitmedi")
+    assert "1/1 liste test edildi" in app.page.inner_text("#capraz-durum")
+    assert app.page.is_visible("#capraz-ozet") and app.page.is_enabled("#capraz-baslat")
+    app.page.click("#capraz-baslat")
+    app._wait("() => document.getElementById('capraz-durum').textContent.includes('burada ölçülemez')", None, 10_000, "Uyarı gelmedi")
+    assert app.page.is_disabled("#capraz-baslat") and len(held) == 1 and app.problems == []
+
+
+def test_layered_strategy_is_really_measured(app, zero_rates):
+    """G-1701: katmanlı strateji her listede ölçülür; hüküm ve sembol satırları dolar."""
+    app.open()
+    save_strategies(app, LAYERED)
+    app.open_workshop("capraz")
+    app.page.wait_for_selector('#capraz-strateji option[value="kayit:katmanli-trend"]', state="attached")
+    app.page.select_option("#capraz-strateji", "kayit:katmanli-trend")
+    choose_lists(app, {"Emtia"})
+    run(app)
+    assert app.page.get_attribute("#capraz-durum", "data-durum") == "tamam", app.page.inner_text("#capraz-ozet")
+    assert app.page.locator("#capraz-ozet tbody .karar").count() == 1
+    assert app.page.locator("#capraz-semboller tbody tr.tiklanir").count() >= 5
+    assert app.problems == []
+
+
+def test_english_refusal_has_no_turkish_text(app):
+    open_in(app, "en")
+    save_strategies(app, GAP)
+    app.open_workshop("capraz")
+    app.page.wait_for_selector('#capraz-strateji option[value="kayit:acilista-alan"]', state="attached")
+    app.page.select_option("#capraz-strateji", "kayit:acilista-alan")
+    app._wait("() => document.getElementById('capraz-durum').textContent.includes('cannot be measured here')", None, 10_000,
+              "İngilizce uyarı gelmedi")
+    assert turkish_leftovers(app) == []
+    assert app.problems == []
+
+
+def test_list_comparison_names_the_unmeasurable_strategy_before_testing(app):
+    app.open()
+    save_strategies(app, GAP)
+    sent = sent_tests(app)
+    app.page.evaluate("() => document.getElementById('toplu-karsilastir').click()")
+    app.page.wait_for_selector("#karsilastir-penceresi", state="visible")
+    for box in app.page.locator("#karsilastir-secenekleri input").all():
+        box.set_checked(box.get_attribute("value") in ("editor", "kayitli:acilista-alan"))
+    app.page.evaluate("""() => { const list = document.getElementById('toplu-evren');
+        if (!list.value) { list.append(new Option('Emtia', 'Emtia')); list.value = 'Emtia'; }
+        document.getElementById('karsilastir-formu').requestSubmit(); }""")
+    app._wait("() => document.getElementById('karsilastir-hata').textContent !== ''", None, 10_000, "Uyarı gelmedi")
+    assert re.match(r"2\. strateji: .*burada ölçülemez", app.page.inner_text("#karsilastir-hata"))
+    assert app.page.is_visible("#karsilastir-penceresi") and sent == [] and app.problems == []

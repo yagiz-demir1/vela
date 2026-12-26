@@ -63,7 +63,7 @@ const patterns = []; // { regex, needle, english }
 const scoped = []; // [selector, Map]
 const cache = new Map();
 // G-1407: başka bir hatayı saran kalıplar önce denenir; yoksa içteki "{} için …" kalıbı saran cümleyi de yutardı.
-const WRAPPERS = new Set(['Hiçbir sembol ölçülemedi: {}', 'Strateji hiçbir sembolde çalışmadı: {}', 'Strateji çalışırken hata: {}',
+const WRAPPERS = new Set(['Hiçbir sembol ölçülemedi: {}', 'Hiçbir sembol test edilemedi: {}', '{}: {n} sembol ölçülemedi (ör. {}: {})', '{n}. strateji: {}', 'Strateji hiçbir sembolde çalışmadı: {}', 'Strateji çalışırken hata: {}',
   'Kod derlenirken hata: {}', '{}. strateji ({}) hiçbir sembolde çalışmadı: {}', '{}. strateji ({}): geliştirme döneminde veri yok: {}']);
 // G-1358: hazır stratejilerin koddaki adları (`names`) ve şirket adının ekleri. Bunlar `translate="no"` öğelerinde de
 // görünen metin olarak çevrilir (ad veridir, ama programın verdiği addır); kayıttaki ad değişmez.

@@ -323,13 +323,14 @@ def test_texts_made_by_the_server_are_fully_translated():  # G-1368
     from vela.engine.layers import opsiyon, prepared_legs, spot, vadeli
     from vela.engine.sessions import TIMING_TEXTS
     from vela.web.layered_measure import LAYERED_EXECUTIONS
+    from vela.web.portfolio_measure import MIXED_NOTE
 
     def error(make):
         with pytest.raises(ValueError) as caught:
             prepared_legs(make(), pd.bdate_range("2020-01-01", periods=5))
         return str(caught.value)
 
-    texts = [*propose.POLITICAL.values(), scan_health.KNOWN_GAPS[0][3], *TIMING_TEXTS.values(), *LAYERED_EXECUTIONS.values(),
+    texts = [*propose.POLITICAL.values(), scan_health.KNOWN_GAPS[0][3], *TIMING_TEXTS.values(), *LAYERED_EXECUTIONS.values(), MIXED_NOTE,
              *(item["title"] for item in external.available()),
              *(source.title for source in headlines.EXTRA_FEEDS if "(" in source.title),
              "Reel getiri: sonuç ABD TÜFE (mevsimsellikten arındırılmış) ile enflasyondan arındırıldı (her gün, o gün yayımlanmış "

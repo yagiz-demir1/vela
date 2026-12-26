@@ -187,3 +187,18 @@ def test_hourly_result_cannot_be_sent_to_the_daily_tests(app):
     for name in ("gonder-test", "gonder-parametre", "gonder-capraz"):
         assert app.page.locator(f"{DETAIL} button[data-islem={name}]").is_disabled(), name
     assert "günlük mumla" in app.page.inner_text(DETAIL)
+
+
+def test_history_strategy_that_cross_test_cannot_measure_is_told_on_arrival(app):
+    """G-1700: açılışla işlem yapan sonuç Çapraz teste gönderilince uyarı hemen görünür, test başlatılamaz."""
+    app.open()
+    clear_history(app)
+    run_test(app, '@strateji(ad="Açılışta alan", zaman="gun_ici")\ndef al(f, g, p):\n    return f.open < f.dun.close\n')
+    app.page.unroute("**/api/history")
+    open_history(app)
+    open_detail(app, f'{TABLE} tr[data-kayit="{record_key(app)}"]')
+    app.page.click(f"{DETAIL} button[data-islem=gonder-capraz]")
+    app._wait("() => document.getElementById('capraz-durum').dataset.durum === 'uyari'", None, 10_000, "Uyarı gelmedi")
+    assert "burada ölçülemez" in app.page.inner_text("#capraz-durum")
+    assert app.page.is_disabled("#capraz-baslat") and app.page.is_hidden("#capraz-ozet")
+    assert app.problems == []

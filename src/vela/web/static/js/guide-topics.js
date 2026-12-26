@@ -262,7 +262,7 @@ export const TOPICS = [
     title: 'Kaldıraç, vadeli ve opsiyon (kodla)',
     covers: [],
     text: [
-      '"Kendi stratejini yaz" kutusunda, Parametre aramada ve grafiğin altındaki tek testte çalışır; hazır kalıplarda yoktur.',
+      '"Kendi stratejini yaz"da, Parametre aramada, tek, toplu ve çapraz testte çalışır; hazır kalıplarda yoktur.',
       'Kod giriş ve çıkış yerine katman döndürür: spot (varlığın kendisi), vadeli (kaldıraç ya da açığa satış), opsiyon.',
       'Başlamak için "Hazır örnek" menüsündeki "Kaldıraç, vadeli ve opsiyon" kodlarından birini seç, sayıları değiştir.',
       'Rapordaki "Katmanlar" tablosu her katmanın yılda ne kattığını, ne tuttuğunu ve teminat çağrılarını gösterir.',
