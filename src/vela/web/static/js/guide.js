@@ -1,7 +1,7 @@
 // İlk açılış rehberi (G-201): yeni kullanıcıya Vela'nın ne olduğu, veri, ilk strateji ve ilk test.
 // G-275 (11.12): tarayıcı ve Strateji atölyesi de anlatılır (G-844: parametre adımı atölyedeki Parametre aramayı açar) (12.12'den beri 12 adım; İlişki istatistiği iki adım). Bu adımlar ilgili
 // sayfayı açar (`page`); rehber kapanınca grafiğe dönülür. `target` bir öğe ya da öğe listesi döndürür.
-// Bir kez görünür (bilgisayarda `veri/rehber.json`, G-275; tarayıcıda ayrıca localStorage "vela.rehber"); her adımda "Geç" ya da Escape ile kapanır; Ayarlar → Rehber yeniden açar.
+// Bir kez görünür (bilgisayarda `veri/rehber.json`, G-275; tarayıcıda ayrıca localStorage "vela.rehber"); her adımda "Geç" ya da Escape ile kapanır; Ayarlar → Detaylar yeniden açar.
 // Kart sayfayı kilitlemez: kullanıcı vurgulanan öğeyi kart açıkken deneyebilir.
 // G-1140 (23.12): "Konu" listesi tanıtım turundan ayrı olarak her pencerenin anlatımına gider (guide-topics.js).
 import { $, element } from './dom.js';
@@ -139,7 +139,7 @@ const STEPS = [
         + 'yükseldi ya da düştü, takvimde olay günü.',
       '3. "Zincir kur": yazdığın gelişmeden Gemini neden-sonuç zincirleri kurar. Mekanizma "YZ çıkarımı" diye '
         + 'etiketlenir; sadece ölçülebilen adımlar motorla ölçülür.',
-      '4. Bütün sonuçlar geçmişteki ilişkiyi gösterir; yatırım tavsiyesi değildir. Rehber Ayarlar → Rehber\'den '
+      '4. Bütün sonuçlar geçmişteki ilişkiyi gösterir; yatırım tavsiyesi değildir. Rehber Ayarlar → Detaylar\'den '
         + 'yeniden açılır.',
     ],
     target: () => [$('nd-tek-sor'), $('nd-tek-zincir')],
@@ -209,7 +209,7 @@ function close() {
   movedPage = false;
 }
 
-/** Rehberi ilk adımdan açar (ilk açılışta ve Ayarlar → Rehber'de). */
+/** Rehberi ilk adımdan açar (ilk açılışta ve Ayarlar → Detaylar'de). */
 export function openGuide() {
   list = STEPS;
   index = 0;

@@ -390,3 +390,16 @@ def test_uninstall_button_is_only_in_the_installed_program(app):
     app.page.click("#ayarlar-kaldir")
     assert app.page.evaluate("window.kaldirildi") == 1
     assert app.problems == []
+
+
+def test_enter_in_a_settings_field_saves_instead_of_closing(app):
+    """G-1660: tam sayfada kutuya yazıp Enter'a basınca sayfa kapanmaz, değer kaydedilir."""
+    app.open()
+    app.page.click("#ayarlar")
+    open_section(app, "arama")
+    app.page.wait_for_function("() => document.querySelector('#ayarlar-arama-sinir').value === '1000'")
+    app.page.fill("#ayarlar-arama-sinir", "500")
+    app.page.press("#ayarlar-arama-sinir", "Enter")
+    app.page.wait_for_function("() => document.querySelector('#ayarlar-arama-durum').textContent.includes('/ 500')")
+    assert app.page.is_visible("#ayarlar-penceresi")
+    assert app.problems == []

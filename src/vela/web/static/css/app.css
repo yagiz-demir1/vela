@@ -1252,7 +1252,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .ayar-ikon .dolu { fill: currentColor; }
 .ayar-oge.cikis { color: var(--hata-yazi); }
 .ayar-icerik { margin-bottom: 8px; }
-.ayar-icerik + .ayar-icerik { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--kenar); }
+.ayar-icerik:not([hidden]) ~ .ayar-icerik:not([hidden]) { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--kenar); }
 .ayar-alt-baslik { margin: 0 0 10px; font-size: 14px; color: var(--parlak); }
 .ayar-ek { color: var(--soluk); margin-left: -6px; }
 html[lang="en"] .ayar-ek { display: none; }

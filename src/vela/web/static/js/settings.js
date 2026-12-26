@@ -477,6 +477,14 @@ export function setupSettings() {
   for (const row of document.querySelectorAll('#ayarlar-liste .ayar-oge[data-bolum]')) {
     row.addEventListener('click', () => showSection(row.dataset.bolum));
   }
+  // Enter kutunun kendi Kaydet'ine basar; yoksa formun tek gönder düğmesi (Kapat) sayfayı kapatırdı.
+  for (const [input, button] of [['ayarlar-arama-sinir', 'ayarlar-arama-kaydet'], ['ayarlar-gemini-anahtari', 'ayarlar-gemini-kaydet']]) {
+    $(input).addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      $(button).click();
+    });
+  }
   $('ayarlar-veri-guncelle').addEventListener('click', startRefresh);
   window.addEventListener('pywebviewready', showExit);
   showExit();
