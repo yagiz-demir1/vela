@@ -1084,7 +1084,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 @media (max-width: 1480px) { /* G-930: "Tarama sistemleri" eklenince dar pencerede ikinci satıra taşmasın */
   .ust { column-gap: 4px; }
   .ust .marka { margin-right: 0; }
-  .ust .arama { flex-basis: 108px; min-width: 108px; }
+  .ust .arama { flex-basis: 126px; min-width: 126px; padding-inline: 8px; gap: 6px; }
   .ust .arama input { min-width: 0; }
   .ust > .dugme[id^="sayfa-"], .ust .sekme { padding-inline: 5px; }
   .ust #zaman-dilimleri button { padding-inline: 7px; } /* G-1650: "Anasayfa" eklenince */
