@@ -31,8 +31,9 @@ META_FILE = "tablo.json"
 # tablo `outdated` sayılır ve sayfa onu yeniden kurar (2: GDELT olay serileri ve uzun faiz geçmişi, 13.12; 3: GDELT
 # ticaret ve ekonomik baskı serileri, G-747; 4: UCDP çatışma can kaybı serileri, G-797; 5: POLECAT olay payları, G-801;
 # 6: haber olay türleri `haber:<tür>`, G-782; 7: boşluk günleri boş, G-804; 8: vekilli türlerin haber sütunları, G-881;
-# 9: hatalı kapanışlar boş, G-884; 10: haber sütunları sadece Wikipedia kaydından, G-1380).
-SCHEMA = 10
+# 9: hatalı kapanışlar boş, G-884; 10: haber sütunları sadece Wikipedia kaydından, G-1380;
+# 11: kurların kapanışı kendi gününde, G-1596).
+SCHEMA = 11
 RECORD_END = "2200-01-01"  # `news_gaps`: kaydın son gününden sonrası (açık uçlu dönem)
 
 

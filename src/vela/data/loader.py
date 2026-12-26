@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from vela.data import binance, market_close, pack_sync, yahoo_errors
+from vela.data import binance, fx_close, market_close, pack_sync, yahoo_errors
 from vela.data.atomic import atomic_write_text, atomic_write_with
 from vela.data.filenames import safe_stem
 from vela.data.quality import without_stray_closes
@@ -70,10 +70,17 @@ def _fetch_yfinance(ticker: str, start: str, end: str) -> pd.DataFrame:
 
     Bitiş bugünden önceyse sonraki bölünmeler tabloda yoktur: bütün bölünme geçmişi ayrıca okunur (bir istek daha).
     Okunamazsa ham kapanış boş bırakılır (yanlış değer yazılmaz).
+    Kurun kapanışı ertesi günün açılışıdır (G-1596, `fx_close`): istek birkaç gün sonrasını da alır, fazlası atılır.
     """
     import yfinance as yf
 
-    df = yahoo_errors.download(ticker, start=start, end=end, auto_adjust=False, actions=True)
+    rate = fx_close.is_rate(ticker)
+    until = f"{pd.Timestamp(end) + fx_close.MAX_GAP:%Y-%m-%d}" if rate else end
+    df = yahoo_errors.download(ticker, start=start, end=until, auto_adjust=False, actions=True)
+    if rate and not df.empty:
+        df = fx_close.true_closes(ticker, df)
+        days = pd.DatetimeIndex(df.index)
+        df = df[(days.tz_localize(None) if days.tz else days) < pd.Timestamp(end)]
     splits = None
     if pd.Timestamp(end) <= pd.Timestamp.now().normalize():
         try:
