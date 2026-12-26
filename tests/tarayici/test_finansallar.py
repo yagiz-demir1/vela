@@ -532,7 +532,8 @@ def test_table_buttons_sit_right_above_the_table(app):
     # Kalem grafiği açılınca düğmeler onun üstünde kalır (grafik de tabloya göre değişir).
     app.page.click("#finansal-tablo tr[data-kalem=revenue] .kalem-dugmesi")
     assert box("#finansal-secimi")["y"] < box("#kalem-karti")["y"] < box("#finansal-tablo-konteyner")["y"]
-    app.open("#XU100.IS/finansallar")
+    app.open("#GC%3DF/finansallar")
+    app.page.wait_for_selector("#finansallar", state="visible")
     app.page.wait_for_selector("#finansal-secimi", state="hidden")
     assert app.problems == []
 
