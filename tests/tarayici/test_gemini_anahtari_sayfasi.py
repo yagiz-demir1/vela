@@ -41,7 +41,7 @@ def test_guide_tells_where_the_key_goes(fresh_app, no_key):
             break
         fresh_app.page.click("#rehber-ileri")
     text = fresh_app.page.inner_text("#rehber")
-    assert "Ayarlar → Yapay zeka" in text and "anahtarsız" in text
+    assert "Ayarlar → Entegrasyon" in text and "anahtarsız" in text
 
 
 BUTTON = "#arastirma-kaynak button[data-kaynak=gemini]"

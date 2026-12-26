@@ -6,35 +6,34 @@ from vela.web.app import STATIC_DIR
 
 LIMIT = 160
 BLOCKS = {"p", "li", "summary"}
-# Ayarlar penceresi ve geriye dönük test sayfası başka işlerde değişiyor; onlar ayrı kısaltılacak.
-SKIPPED_IDS = {"ayarlar-penceresi", "arastirma"}
 VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 
 
 class _Blocks(HTMLParser):
     def __init__(self):
         super().__init__()
-        self.stack: list[tuple[str, bool]] = []  # (etiket, içi atlanıyor mu)
+        self.stack: list[tuple[str, bool]] = []  # (etiket, ayrı bir açıklama bloğu mu)
         self.open: list[list[str]] = []
         self.texts: list[str] = []
 
     def handle_starttag(self, tag, attrs):
         if tag in VOID_TAGS:
             return
-        skip = bool(self.stack and self.stack[-1][1]) or dict(attrs).get("id") in SKIPPED_IDS
-        self.stack.append((tag, skip))
-        if tag in BLOCKS and not skip:
+        # "data-kaynak-notu": aynı paragrafta yalnız biri görünen seçenek metinleri; her biri ayrı ölçülür.
+        block = tag in BLOCKS or "data-kaynak-notu" in dict(attrs)
+        self.stack.append((tag, block))
+        if block:
             self.open.append([])
 
     def handle_endtag(self, tag):
         if tag in VOID_TAGS or not self.stack:
             return
-        _, skip = self.stack.pop()
-        if tag in BLOCKS and not skip and self.open:
+        _, block = self.stack.pop()
+        if block and self.open:
             self.texts.append(" ".join("".join(self.open.pop()).split()))
 
     def handle_data(self, data):
-        if self.open and not (self.stack and self.stack[-1][1]):
+        if self.open:
             self.open[-1].append(data)
 
 
