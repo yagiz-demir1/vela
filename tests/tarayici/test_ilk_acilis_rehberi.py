@@ -107,6 +107,7 @@ def test_skip_closes_for_good_and_settings_reopen_it(fresh_app):
     assert app.page.is_hidden("#rehber")
     # Ayarlar → Rehber: pencere kapanır, rehber ilk adımdan açılır.
     app.page.click("#ayarlar")
+    app.page.click("#ayarlar-liste .ayar-oge[data-bolum='detay']")
     app.page.click("#ayarlar-rehber")
     assert not app.page.eval_on_selector("#ayarlar-penceresi", "(d) => d.open")
     app.page.wait_for_selector("#rehber", state="visible")

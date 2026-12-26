@@ -121,8 +121,6 @@
     "Anahtar bu bilgisayarın GEMINI_API_KEY ortam değişkeninden okunuyor; buradan değiştirilemez.": "The key is read from the GEMINI_API_KEY environment variable of this computer; it cannot be changed here.",
     "Gemini anahtarı": "Gemini key",
     "Gemini anahtarını gir": "Enter Gemini key",
-    "Anahtar kayıtlı": "Key saved",
-    "Anahtar yok": "No key",
     "Anahtar kaydedildi; \"Yapay zekayla\" kullanılabilir.": "Key saved; \"With AI\" is available.",
     "3. Gemini anahtarı Google AI Studio'dan ücretsiz alınır; nasıl alınacağı ve girileceği yer: Ayarlar → Yapay zeka.": "3. A Gemini key is free from Google AI Studio; how to get it and where to enter it: Settings → AI.",
     "Bu bir Gemini anahtarı gibi görünmüyor. Google AI Studio'daki anahtarın tamamını yapıştır.": "This does not look like a Gemini key. Paste the whole key from Google AI Studio.",
@@ -746,6 +744,11 @@
     "Son kapanış": "Last close",
     "Geri": "Back",
     "Tema": "Theme",
+    "Arayüz": "Interface",
+    "Entegrasyon": "Integrations",
+    "Detaylar": "Details",
+    "Fiyat verisi": "Price data",
+    "Rehberi yeniden göster": "Show the guide again",
     "Dil": "Language",
     "Hakkında": "About",
     "Çıkış": "Exit",
@@ -1968,7 +1971,6 @@
     "Başka bir klasördeki ya da bilgisayardaki yedeği listeye ekler": "Adds a backup from another folder or computer to the list",
     "Dosyadan ekle…": "Add from file…",
     "Seçili yedekteki veri şimdikinin yerine geçer. Önce şimdiki durum kendiliğinden yedeklenir.": "The data in the selected backup replaces the current data. The current state is backed up automatically first.",
-    "Yedek yok": "No backups",
     "Yedek alınıyor…": "Backing up…",
     "Geri yükleniyor…": "Restoring…",
     ", faiz ve enflasyon:": ", rates and inflation:",
@@ -2026,8 +2028,7 @@
     "Bu süzgeçle başlık yok.": "No headlines match this filter.",
     "İlk açılıştaki tanıtımı yeniden göster": "Show the introduction from the first start again",
     "Rehber": "Guide",
-    "Yeniden göster": "Show again",
-    "Rehberi kapat; Ayarlar → Rehber'den yeniden açılır": "Close the guide; reopen it from Settings → Guide",
+    "Rehberi kapat; Ayarlar → Detaylar'den yeniden açılır": "Close the guide; reopen it from Settings → Details",
     "Geç": "Skip",
     "‹ Geri": "‹ Back",
     "İleri ›": "Next ›",
@@ -2107,7 +2108,7 @@
     "4. Sonuç ilişkidir, kanıt değil: ortak bir üçüncü neden (ör. küresel risk iştahı) aynı tabloyu üretebilir.": "4. The result is an association, not proof: a common third cause (e.g. global risk appetite) can produce the same picture.",
     "1. Soru: sorunu yaz ve \"Sor\"a bas (ör. \"TCMB faiz artırırsa GARAN ne olur?\"). Gemini sadece soruyu sınıflar; bütün sayılar ölçümdür.": "1. Question: type your question and press \"Ask\" (e.g. \"What happens to GARAN if the CBRT raises rates?\"). Gemini only classifies the question; every number is a measurement.",
     "3. \"Zincir kur\": yazdığın gelişmeden Gemini neden-sonuç zincirleri kurar. Mekanizma \"YZ çıkarımı\" diye etiketlenir; sadece ölçülebilen adımlar motorla ölçülür.": "3. \"Build chain\": Gemini builds cause-and-effect chains from the development you type. The mechanism is labelled \"AI inference\"; only measurable steps are measured by the engine.",
-    "4. Bütün sonuçlar geçmişteki ilişkiyi gösterir; yatırım tavsiyesi değildir. Rehber Ayarlar → Rehber'den yeniden açılır.": "4. All results show past associations; they are not investment advice. The guide reopens from Settings → Guide.",
+    "4. Bütün sonuçlar geçmişteki ilişkiyi gösterir; yatırım tavsiyesi değildir. Rehber Ayarlar → Detaylar'den yeniden açılır.": "4. All results show past associations; they are not investment advice. The guide reopens from Settings → Details.",
     "Strateji atölyesi: sonuç geçmişi": "Strategy workshop: result history",
     "Strateji atölyesi: ileri test": "Strategy workshop: forward test",
     "Strateji atölyesi: geriye dönük test": "Strategy workshop: backtest",
@@ -3021,7 +3022,6 @@
     "Üst yönetim değişikliği": "Top management change",
     "Örnek sayısı": "Cases",
     "Haber araması": "News search",
-    "İlişki istatistiği sorularında ücretli haber aramasının aylık sınırı": "Monthly cap for the paid news search in relationship statistics questions",
     "Aylık arama sınırı": "Monthly search cap",
     "0 yazarsan haber araması hiç yapılmaz": "Enter 0 to never run a news search",
     "Sınır 0 ile 100000 arasında tam sayı olmalı.": "The cap must be a whole number between 0 and 100000.",
@@ -4553,9 +4553,6 @@
   },
   "scoped": {
     "#ayarlar-tema": {
-      "Açık": "Light"
-    },
-    "#ayarlar-deger-tema": {
       "Açık": "Light"
     },
     "#mum-bilgisi": {

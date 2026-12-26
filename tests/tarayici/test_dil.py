@@ -79,9 +79,9 @@ def test_choosing_english_translates_the_page_and_is_remembered(app):
     app.page.click("#ayarlar")
     assert app.page.inner_text("#ayarlar-baslik") == "Settings"
     rows = app.page.eval_on_selector_all("#ayarlar-liste .ayar-oge:not([hidden]) .ayar-ad", "es => es.map(e => e.innerText)")
-    assert rows == ["Theme", "Language", "Time", "Start screen", "Data", "AI", "News search", "Backup", "Error log", "About", "Guide"]  # G-185, G-186, G-201
-    assert app.page.inner_text("#ayarlar-deger-dil") == "English"
-    assert app.page.inner_text("#ayarlar-deger-tema") == "Dark"
+    assert rows == ["Interface", "Language", "Data", "Integrations", "Details"]  # G-1660
+    assert app.page.eval_on_selector("#ayarlar-dil", "s => s.selectedOptions[0].text") == "English"
+    assert app.page.eval_on_selector("#ayarlar-tema", "s => s.selectedOptions[0].text") == "Dark"
     # Yeniden açılınca da İngilizce
     app.page.reload()
     wait_for_chart(app, "Volume")
@@ -128,7 +128,7 @@ def test_theme_light_is_translated_by_context(app):
     # "Açık" tema seçeneğinde Light'tır (başka yerlerde başka anlamda kullanılır)
     open_in(app, "en")
     app.page.click("#ayarlar")
-    app.page.click("#ayarlar-liste .ayar-oge[data-bolum='tema']")
+    app.page.click("#ayarlar-liste .ayar-oge[data-bolum='arayuz']")
     options = app.page.eval_on_selector_all("#ayarlar-tema option", "os => os.map(o => o.text)")
     assert options == ["Dark", "Light", "Same as system"]
     assert app.problems == []
@@ -560,7 +560,7 @@ def test_choosing_german_translates_the_page_and_formats_numbers(app):
     assert app.page.get_attribute("#sembol-ara", "placeholder") == "Symbol suchen"
     app.page.click("#ayarlar")
     assert app.page.inner_text("#ayarlar-baslik") == "Einstellungen"
-    assert app.page.inner_text("#ayarlar-deger-dil") == "Deutsch"
+    assert app.page.eval_on_selector("#ayarlar-dil", "s => s.selectedOptions[0].text") == "Deutsch"
     # Gemini'ye giden istekler dili bildirir
     with app.page.expect_request(lambda r: r.url.endswith("/api/symbols")) as request:
         app.page.evaluate("() => fetch('/api/symbols')")

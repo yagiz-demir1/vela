@@ -8,7 +8,8 @@ from pathlib import Path
 
 def open_section(app, name):
     """Ayarlar listesinde satıra basar; bölüm açılır."""
-    app.page.click(f"#ayarlar-liste .ayar-oge[data-bolum='{name}']")
+    group = app.page.get_attribute(f".ayar-icerik[data-bolum='{name}']", "data-grup")
+    app.page.click(f"#ayarlar-liste .ayar-oge[data-bolum='{group}']")
     app.page.wait_for_selector(f".ayar-icerik[data-bolum='{name}']", state="visible")
 
 
@@ -35,6 +36,50 @@ def test_settings_button_sits_right_of_workspace_and_is_an_outline_gear(app):
     assert app.problems == []
 
 
+def test_settings_open_as_full_page_with_icon_menu_beside_content(app):
+    """G-1660 (26.12): Ayarlar tam sayfa; solda simgeli menü, sağda seçilen bölüm; bölümler arası tek tık."""
+    app.open()
+    app.page.click("#ayarlar")
+    size = app.page.viewport_size
+    app.page.wait_for_timeout(300)  # açılış animasyonu
+    box = app.page.locator("#ayarlar-penceresi").bounding_box()
+    assert (box["x"], box["y"], box["width"], box["height"]) == (0, 0, size["width"], size["height"])
+    # Açılınca Arayüz seçili (tema, açılış ekranı, saat birlikte); menü ve içerik yan yana
+    assert app.page.inner_text("#ayarlar-bolum-baslik") == "Arayüz"
+    assert app.page.get_attribute("#ayarlar-liste [data-bolum='arayuz']", "aria-current") == "page"
+    menu = app.page.locator("#ayarlar-liste").bounding_box()
+    content = app.page.locator(".ayar-icerik[data-bolum='tema']").bounding_box()
+    assert content["x"] >= menu["x"] + menu["width"]
+    # Her görünen satırda simge var
+    missing = app.page.eval_on_selector_all(
+        "#ayarlar-liste .ayar-oge:not([hidden]):not(.cikis)", "es => es.filter(e => !e.querySelector('svg.ayar-ikon')).length")
+    assert missing == 0
+    shown = app.page.eval_on_selector_all(".ayar-icerik:not([hidden])", "es => es.map(e => e.dataset.bolum)")
+    assert shown == ["tema", "acilis", "saat"]
+    assert "Language" in app.page.inner_text("#ayarlar-liste [data-bolum='dil']")  # dili bilmeyen de bulur
+    open_section(app, "dil")
+    assert app.page.is_visible("#ayarlar-liste") and app.page.is_hidden(".ayar-icerik[data-bolum='tema']")
+    assert app.page.inner_text("#ayarlar-bolum-baslik") == "Dil"
+    assert app.page.eval_on_selector_all("#ayarlar-liste [aria-current]", "es => es.map(e => e.dataset.bolum)") == ["dil"]
+    assert app.problems == []
+
+
+def test_full_page_settings_scroll_down_in_a_small_window(app):
+    app.page.set_viewport_size({"width": 480, "height": 420})
+    app.open()
+    app.page.click("#ayarlar")
+    open_section(app, "yapay")
+    sizes = app.page.eval_on_selector("#ayarlar-penceresi", "d => [d.scrollWidth, d.clientWidth, d.scrollHeight, d.clientHeight]")
+    assert sizes[0] <= sizes[1] and sizes[2] > sizes[3]
+    app.page.locator("#ayarlar-gemini-kaydet").scroll_into_view_if_needed()
+    menu = app.page.locator("#ayarlar-liste").bounding_box()
+    content = app.page.locator(".ayar-icerik[data-bolum='yapay']").bounding_box()
+    assert content["y"] >= menu["y"] + menu["height"]  # dar pencerede içerik menünün altında
+    app.page.click("#ayarlar-kapat")
+    assert not app.page.is_visible("#ayarlar-penceresi")
+    assert app.problems == []
+
+
 def test_settings_button_opens_and_closes_empty_window(app):
     app.open()
     assert not app.page.is_visible("#ayarlar-penceresi")
@@ -43,11 +88,9 @@ def test_settings_button_opens_and_closes_empty_window(app):
     assert app.page.inner_text("#ayarlar-baslik") == "Ayarlar"
     # Satır satır liste (Yağız 10.12); Çıkış tarayıcıda yok
     rows = app.page.eval_on_selector_all("#ayarlar-liste .ayar-oge:not([hidden]) .ayar-ad", "es => es.map(e => e.innerText)")
-    assert rows == ["Tema", "Dil", "Saat", "Açılış ekranı", "Veri", "Yapay zeka", "Haber araması", "Yedekleme", "Hata kaydı", "Hakkında", "Rehber"]  # G-922, G-185, G-186, G-201, G-424, G-920
+    assert rows == ["Arayüz", "Dil", "Veri", "Entegrasyon", "Detaylar"]  # G-1660; Hesap bu sürümde kapalı
     open_section(app, "veri")
-    assert app.page.inner_text("#ayarlar-baslik") == "Veri"
-    assert app.page.is_hidden("#ayarlar-liste")
-    app.page.click("#ayarlar-geri")
+    assert app.page.inner_text("#ayarlar-bolum-baslik") == "Veri"
     assert app.page.is_visible("#ayarlar-liste") and app.page.inner_text("#ayarlar-baslik") == "Ayarlar"
     app.page.click("#ayarlar-kapat")
     assert not app.page.is_visible("#ayarlar-penceresi")
@@ -148,7 +191,6 @@ def test_clock_setting_changes_zone_and_hour_format_and_is_kept(app):
     app.page.reload()
     app.wait_until_ready()
     app.page.click("#ayarlar")
-    assert "Tokyo · 24 saat" in app.page.inner_text("#ayarlar-deger-saat")  # satırda seçili değer
     open_section(app, "saat")
     assert app.page.input_value("#ayarlar-saat-dilimi") == "Asia/Tokyo"
     assert app.page.evaluate(noon_utc) == "21:00"
@@ -196,13 +238,13 @@ def test_page_error_is_recorded_and_shown_in_error_log(app):
     """G-185: sayfadaki yakalanmamış hata bu bilgisayardaki hata kayda yazılır; Ayarlar → Hata kaydı'nda görünür."""
     app.open()
     app.page.click("#ayarlar")
-    app.page.wait_for_function("() => document.getElementById('ayarlar-deger-hatalar').innerText === 'Kayıt yok'")
+    open_section(app, "hatalar")
+    app.page.wait_for_function("() => document.getElementById('ayarlar-hata-durum').innerText.includes('boş')")
     app.page.click("#ayarlar-kapat")
     with app.page.expect_response(lambda r: r.url.endswith("/api/hatalar") and r.request.method == "POST") as sent:
         app.page.evaluate("() => { setTimeout(() => { throw new Error('deneme hatası 185'); }); }")
     assert sent.value.status == 200
     app.page.click("#ayarlar")
-    app.page.wait_for_function("() => document.getElementById('ayarlar-deger-hatalar').innerText === '1 kayıt'")
     open_section(app, "hatalar")
     app.page.wait_for_function("() => document.getElementById('ayarlar-hata-metin').innerText.includes('deneme hatası 185')")
     text = app.page.inner_text("#ayarlar-hata-metin")
@@ -224,8 +266,9 @@ def test_backup_and_restore_bring_back_strategies_and_settings(app):
     app.open()
     app.page.evaluate("() => localStorage.setItem('vela.deneme', 'bir')")
     app.page.click("#ayarlar")
-    app.page.wait_for_function("() => document.getElementById('ayarlar-deger-yedek').innerText === 'Yedek yok'")
     open_section(app, "yedek")
+    app.page.wait_for_function("() => document.getElementById('ayarlar-yedek-durum').innerText.startsWith('Klasör:')")
+    assert app.page.eval_on_selector_all("#ayarlar-yedek-liste option", "os => os.length") == 0
     app.page.click("#ayarlar-yedek-al")
     app.page.wait_for_function("() => document.getElementById('ayarlar-yedek-durum').innerText.includes('Yedek kaydedildi')")
     assert os.environ["VELA_YEDEK_DIR"] in app.page.inner_text("#ayarlar-yedek-durum")
@@ -258,7 +301,6 @@ def test_news_search_cap_is_shown_and_saved_in_settings(app):
     """G-424: Ayarlar → Haber araması: aylık sınır kutusu ve kullanılan/kalan sayacı."""
     app.open()
     app.page.click("#ayarlar")
-    app.page.wait_for_function("() => document.querySelector('#ayarlar-deger-arama').textContent.includes('/ 1000')")
     open_section(app, "arama")
     app.page.wait_for_function("() => document.querySelector('#ayarlar-arama-sinir').value === '1000'")
     assert "0 / 1000 arama kullanıldı; 1000 kaldı" in app.page.inner_text("#ayarlar-arama-durum")
@@ -347,4 +389,17 @@ def test_uninstall_button_is_only_in_the_installed_program(app):
     }""")
     app.page.click("#ayarlar-kaldir")
     assert app.page.evaluate("window.kaldirildi") == 1
+    assert app.problems == []
+
+
+def test_enter_in_a_settings_field_saves_instead_of_closing(app):
+    """G-1660: tam sayfada kutuya yazıp Enter'a basınca sayfa kapanmaz, değer kaydedilir."""
+    app.open()
+    app.page.click("#ayarlar")
+    open_section(app, "arama")
+    app.page.wait_for_function("() => document.querySelector('#ayarlar-arama-sinir').value === '1000'")
+    app.page.fill("#ayarlar-arama-sinir", "500")
+    app.page.press("#ayarlar-arama-sinir", "Enter")
+    app.page.wait_for_function("() => document.querySelector('#ayarlar-arama-durum').textContent.includes('/ 500')")
+    assert app.page.is_visible("#ayarlar-penceresi")
     assert app.problems == []
