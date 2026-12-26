@@ -894,17 +894,6 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .kural-grubu > .dugme { justify-self: start; }
 
 /* Bugünkü durum (G-130) */
-#bugun-tablosu tbody tr[data-sembol] { cursor: pointer; }
-#bugun-tablosu tbody tr[data-sembol]:hover { background: var(--kontrol); }
-#bugun-tablosu th, #bugun-tablosu td { padding: 5px 8px; }
-#bugun-tablosu th:nth-child(2), #bugun-tablosu td:nth-child(2) { max-width: 150px; overflow: hidden; text-overflow: ellipsis; text-align: left; color: var(--ikincil); }
-#bugun-tablosu tr.bugun-degisti td { background: rgba(41, 98, 255, 0.12); }
-.durum-rozeti { display: inline-block; min-width: 46px; padding: 1px 6px; border-radius: 4px; font-size: 11px; text-align: center; }
-.durum-rozeti.uzun { color: #0b0b0b; background: var(--yukari); }
-.durum-rozeti.kisa { color: #fff; background: var(--asagi); }
-.durum-rozeti.nakit { color: var(--ikincil); background: var(--kontrol); }
-.durum-rozeti.hata { color: var(--asagi); background: transparent; }
-#bugun-strateji { max-width: 230px; }
 
 /* Strateji karşılaştırması (G-131) */
 .secim-listesi { max-height: 320px; overflow-y: auto; }
@@ -1597,3 +1586,4 @@ ul.aciklama li { margin-bottom: 3px; }
 .piyasa-hareket:has(#piyasa-artan) > span::before { content: "▲ " / ""; }
 .piyasa-hareket:has(#piyasa-dusen) > span::before { content: "▼ " / ""; }
 #piyasa-yenile::before { content: "⟳ " / ""; }
+.veri-tablosu tr.bugun-satiri td { background: rgba(41, 98, 255, 0.12); font-weight: 600; }

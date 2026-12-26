@@ -247,12 +247,13 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         """G-912: final dönemine şimdiye kadar kaç kez bakıldı (bütün kaynaklar) ve uyarı sınırı."""
         return {"count": count_trials(results_db, "final"), "limit": FINAL_LOOK_LIMIT}
 
-    @app.post("/api/strategy/test")
-    def strategy_test(request: Request, body: StrategyTest) -> dict:  # async değil: test sunucuyu bekletmesin
-        """Python stratejisini seçili sembolün günlük verisinde test eder; her test bir deneme sayılır (G-094)."""
+    def run_test(request: Request, body: StrategyTest, today: bool = False) -> dict:
+        """`today` (G-1705): aynı test son veri gününe kadar sürdürülür; sadece açık pozisyon döner, hiçbir şey yazılmaz."""
         check_own_page(request)  # önce: reddedilen istekte hiçbir şey çalışmaz
         known_symbol(body.symbol)
         if body.timeframe == "1h":  # G-1472
+            if today:  # saatlik testte "bugün" satırı yok
+                return {"as_of": None, "trades": []}
             return hourly_test(body, read_or_download=read_or_download, read_daily=read_daily, results_db=results_db)
         if body.timeframe != "1d":
             raise HTTPException(400, "Strateji testi günlük (1d) ya da kriptoda saatlik (1h) veride yapılır.")
@@ -275,11 +276,21 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         period_prices = development if body.period == "gelistirme" else final
         if period_prices.empty:
             raise HTTPException(400, f"{body.symbol} için {PERIOD_NAMES[body.period]} döneminde veri yok.")
+        if today:  # ilk gün testinkiyle aynı, son gün verinin sonu
+            if body.start is not None:
+                first = body.start
+            elif body.period == "gelistirme":
+                first = default_first_day(development, body.symbol, body.assumptions)
+            else:
+                first = final.index[0]
+            body = body.model_copy(update={"period": "final", "start": first, "end": None, "cutoff": None})
+            period_prices = prices if first is None else prices[prices.index >= pd.Timestamp(first)]
         default_day = None
         if body.start is None and body.period == "gelistirme":
             default_day = default_first_day(period_prices, body.symbol, body.assumptions, body.end)
         try:  # G-395: seçilen aralık; strateji yine dönemin bütün geçmişini görür (göstergeler ısınsın)
-            period_prices, range_note = chosen_range(period_prices, body.period, cutoff, final, body.start or default_day, body.end)
+            period_prices, range_note = ((period_prices, None) if today else
+                                         chosen_range(period_prices, body.period, cutoff, final, body.start or default_day, body.end))
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         try:
@@ -486,6 +497,10 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
                 trades = add_excursions(trade_list(prices, positions, execution), prices, positions, execution)
             trades["net_getiri"] = paid_returns(filled, trade_positions, cost_bps, options["borrow_bps"],
                                                 next_open=not (by_steps or by_orders) and execution == "next_open")
+        if today:
+            still_open = trades[trades["cikis_tarihi"].isna()]
+            return {"as_of": prices.index[-1].date().isoformat(),
+                    "trades": [trade_to_json(row) for row in still_open.to_dict("records")]}
         metrics.update(trade_summary(trades))  # G-1420, G-1460
 
         try:
@@ -570,5 +585,15 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             "monte_carlo": (monte_carlo(step_result(halves, cost_bps, options)["equity"], halves.positions)
                             if by_steps or by_orders else monte_carlo(equity, in_market, starts=layer_starts)),
         }
+
+    @app.post("/api/strategy/test")
+    def strategy_test(request: Request, body: StrategyTest) -> dict:  # async değil: test sunucuyu bekletmesin
+        """Python stratejisini seçili sembolün günlük verisinde test eder; her test bir deneme sayılır (G-094)."""
+        return run_test(request, body)
+
+    @app.post("/api/strategy/today")
+    def strategy_today(request: Request, body: StrategyTest) -> dict:
+        """G-1705: seçili sembolde strateji şu an pozisyondaysa o işlem (yoksa boş liste); deneme ve bakış sayılmaz."""
+        return run_test(request, body, today=True)
 
     return strategy_test

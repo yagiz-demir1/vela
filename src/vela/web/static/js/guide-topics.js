@@ -123,22 +123,10 @@ export const TOPICS = [
     covers: ['sekme:kayitli'],
     text: [
       '"Kaydet" ile sakladığın stratejiler. Birine basınca kodu editöre gelir.',
-      'Parametre arama, çapraz test, durum ve alarm bu kayıtları kullanır.',
+      'Parametre arama, çapraz test ve alarm bu kayıtları kullanır.',
     ],
     target: () => $('sekme-kayitli'),
     before: () => openTab('sekme-kayitli'),
-  },
-  {
-    group: 'Strateji paneli',
-    title: 'Durum sekmesi',
-    covers: ['sekme:bugun'],
-    text: [
-      'Soru: kayıtlı strateji bugün listedeki hangi sembollerde "içeride"?',
-      'Strateji her sembolde son güne kadar çalıştırılır; ne zamandan beri içeride olduğu gösterilir.',
-      'Takip içindir: deneme sayılmaz, emir gönderilmez.',
-    ],
-    target: () => $('sekme-bugun'),
-    before: () => openTab('sekme-bugun'),
   },
   {
     group: 'Strateji paneli',

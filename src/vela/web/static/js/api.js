@@ -243,7 +243,7 @@ export const postTemplateCode = (key, params) => sendJson('POST', '/api/strategy
 export const postRulesCode = (body) => sendJson('POST', '/api/strategy/rules-code', body);
 
 // G-130: stratejinin bugünkü durumu (listedeki her sembolde; deneme sayılmaz).
-export const postStrategyStatus = (code, universe) => sendJson('POST', '/api/strategy/status', { code, universe });
+export const postStrategyToday = (request) => sendJson('POST', '/api/strategy/today', request);
 
 // G-117: sonuç geçmişi ve karşılaştırma.
 export const fetchHistory = () => getJson('/api/history');

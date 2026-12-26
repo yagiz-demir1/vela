@@ -306,7 +306,6 @@
           <button type="button" role="tab" id="sekme-kod" aria-controls="alt-kod" aria-selected="true" class="alt-sekme secili" data-alt-sekme="kod" title="Python kodu">Kod</button>
           <button type="button" role="tab" id="sekme-sonuc" aria-controls="alt-sonuc" aria-selected="false" class="alt-sekme" data-alt-sekme="sonuc" title="Strateji testi sonucu">Sonuç</button>
           <button type="button" role="tab" id="sekme-kayitli" aria-controls="alt-kayitli" aria-selected="false" class="alt-sekme" data-alt-sekme="kayitli" title="Kayıtlı stratejilerim">Kayıtlılar</button>
-          <button type="button" role="tab" id="sekme-bugun" aria-controls="alt-bugun" aria-selected="false" class="alt-sekme" data-alt-sekme="bugun" title="Stratejinin bugünkü durumu: listedeki hangi sembolde şu an içeride">Durum</button>
           <button type="button" role="tab" id="sekme-toplu" aria-controls="alt-toplu" aria-selected="false" class="alt-sekme" data-alt-sekme="toplu">Toplu test</button>
           <button type="button" id="strateji-karsilastir" class="alt-sekme" title="Seçili sembolde birkaç stratejiyi ve al-tut'u aynı dönemde yan yana test et">Karşılaştırma</button>
         </div>
@@ -499,32 +498,6 @@
           <table id="alarm-olaylari" class="veri-tablosu">
             <thead><tr><th>Tarih</th><th>Sembol</th><th>Alarm</th></tr></thead>
             <tbody><tr><td class="soluk-not" colspan="3">Henüz tetiklenme yok.</td></tr></tbody>
-          </table>
-        </div>
-      </div>
-      <div id="alt-bugun" class="alt-icerik toplu" role="tabpanel" aria-labelledby="sekme-bugun" hidden>
-        <div class="toplu-sol">
-          <div class="toplu-kontroller">
-            <label class="alan-etiketi">Strateji
-              <select id="bugun-strateji" class="kucuk-kontrol" aria-label="Durumu gösterilecek strateji"></select>
-            </label>
-          </div>
-          <div class="toplu-kontroller">
-            <label class="alan-etiketi">Liste
-              <select id="bugun-evren" class="kucuk-kontrol" aria-label="Durum listesi"></select>
-            </label>
-            <button type="button" id="bugun-goster" class="dugme birincil">▶ Durumu göster</button>
-          </div>
-          <p class="soluk-not">Strateji listedeki her sembolde son güne kadar çalıştırılır: şu an içeride mi, ne zamandan beri. Takip içindir; deneme sayılmaz, geçmişe yazılmaz.</p>
-          <div id="bugun-mesaj" class="strateji-durum" role="status" data-durum="bos"></div>
-          <div id="bugun-baslik" class="toplu-baslik"></div>
-          <div id="bugun-ozet" class="kartlar"></div>
-          <div id="bugun-notlar" class="strateji-notlar"></div>
-        </div>
-        <div class="tablo-kaydirma">
-          <table id="bugun-tablosu" class="veri-tablosu">
-            <thead><tr><th>Sembol</th><th>Ad</th><th>Durum</th><th title="Bu duruma geçilen gün">Başlangıç</th><th title="Bu durumda geçen işlem günü">Gün</th><th title="Başlangıç günündeki kapanış">Giriş</th><th title="Giriş günündeki kapanıştan son kapanışa">Girişten beri</th><th>Son veri</th></tr></thead>
-            <tbody><tr><td class="soluk-not" colspan="8">Henüz bakılmadı. Strateji ve liste seçip "Durumu göster"e bas.</td></tr></tbody>
           </table>
         </div>
       </div>
