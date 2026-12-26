@@ -399,7 +399,7 @@ function resetPeers(data) {
 }
 
 function showFinancialContent(visible) {
-  for (const id of ['finansal-kontroller', 'finansal-ozet', 'finansal-dayanak', 'finansal-tablo-konteyner']) {
+  for (const id of ['finansal-kontroller', 'finansal-ozet', 'finansal-dayanak', 'finansal-tablo-secimi', 'finansal-tablo-konteyner']) {
     const el = $(id);
     if (el) el.hidden = !visible;
   }
