@@ -1,4 +1,4 @@
-"""G-1640 … G-1642: "Kalıplarla backtest"te kendi koşullarını kurma (Yağız'ın isteği 26.12).
+"""G-1640 … G-1642: "Kalıplarla backtest"te kendi koşullarını kurma.
 
 Kullanıcı hazır ya da kendi yazdığı göstergelerden giriş ve çıkış koşulu kurar, sayıları değiştirir, test eder ve
 kalıbını saklar. Test "kendi" kaynağıyla çalışır: deneme sayılır, son dönem kilitli kalır.

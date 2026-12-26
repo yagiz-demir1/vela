@@ -1,4 +1,4 @@
-// "Kalıplarla backtest"te kendi koşulların (G-1642, Yağız'ın isteği 26.12): kullanıcı hazır ya da kendi yazdığı
+// "Kalıplarla backtest"te kendi koşulların (G-1642): kullanıcı hazır ya da kendi yazdığı
 // göstergelerden giriş ve çıkış koşulları kurar, 13 kalıptan birinden ya da kendi kaydettiği kalıptan başlar.
 // Koşullar sunucuda koda çevrilir ve "kendi" kaynağıyla test edilir: deneme sayımı, şans testi, Sonuç geçmişi ve kilitli
 // final dönemi kendi kodundakiyle aynıdır. Eski otomatik tarama "Bütün kalıpları tara" seçeneğidir.
