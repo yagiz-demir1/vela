@@ -2073,3 +2073,50 @@ def test_main_discards_useless_headlines_logs_the_counts_and_turns_red_on_a_filt
     frame = pd.read_csv(tmp_path / scan_health.RUN_FILE, dtype=str, keep_default_na=False)
     assert list(frame["filtered"]) == ["", "3", "40"] and list(frame["unimportant"]) == ["", "70", ""]
     assert frame["error"].iloc[-1] == "ön filtre çok eledi"
+
+
+def test_failed_archive_upload_does_not_trip_the_shrink_guard_at_the_next_scan(tmp_path, monkeypatch):
+    """Kayıt gönderildi ama arşiv sürüme yüklenemedi: sonraki tarama eski içerik listesini indirir."""
+    import shutil
+
+    from vela.causal import headline_archive
+
+    class Proposer:
+        model, last, tokens = "gemini-test", {}, {}
+
+        def __init__(self, keys, **options):
+            self.ask = Model()
+
+    kayit, surum = tmp_path / "kayit", tmp_path / "surum"
+    headline_log.update(kayit, Tired(), fetch=_fetch, today=NOW, feeds=FEEDS, unavailable=(Down,))  # 4 bekleyen başlık
+    headline_log.archive(kayit, surum)
+    real, hours = headline_log.update, iter((4, 8, 12))
+    monkeypatch.setattr("vela.research.gemini.GeminiProposer", Proposer)
+    monkeypatch.setattr(headline_log, "update", lambda folder, ask, **options: real(folder, ask, **{
+        **options, "fetch": _fetch, "feeds": FEEDS, "today": _later(next(hours))}))
+
+    def scan(name):
+        shutil.copytree(surum, tmp_path / name)  # sürümden indirilen
+        code = headline_log.main(["--klasor", str(kayit), "--arsiv", str(tmp_path / name)])
+        return code, json.loads((kayit / headline_log.SUMMARY_FILE).read_text(encoding="utf-8")), tmp_path / name
+
+    code, summary, _ = scan("bir")  # yükleme düştü: `surum` eski kaldı
+    assert code == 0 and summary["unimportant"] == 2
+    code, summary, written = scan("iki")
+    assert code == 0 and "archive_error" not in summary and headline_archive.read_manifest(written)["rows"] == 2
+    shutil.rmtree(surum)
+    shutil.copytree(written, surum)  # bu kez yüklendi: izin bitti, kırpılan kayıt yine yakalanır
+    path = kayit / headline_log.all_file("2026-12")
+    for file in (path, kayit / headline_log.FILE):
+        columns = headline_log.ALL_COLUMNS if file == path else headline_log.COLUMNS
+        headline_log.load(file, columns).iloc[:1].to_csv(file, index=False)
+    code, summary, _ = scan("uc")
+    assert code == 1 and "2 satır yerine 1" in summary["archive_error"]
+
+
+def test_waiting_headline_whose_two_batch_answers_differ_is_kept_even_if_the_second_says_unimportant(tmp_path):
+    """İlk cevap nadir bir tür ve "önemli" dedi, ikincisi önemsiz: kesin gereksiz değildir, kaydı silinmez."""
+    options, jobs, live, _ = _held(tmp_path)
+    jobs.finish("batches/is-2", model=Model(plain="fed"))
+    summary = headline_log.update(tmp_path, live, today=_later(12), batch=jobs, discard=True, **options)
+    assert _all(tmp_path).set_index("title").loc[FED, "type"] == events.UNSURE and summary["unimportant"] == 0

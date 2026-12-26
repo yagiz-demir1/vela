@@ -76,8 +76,8 @@ Kurallar:
 - Gereksiz başlık saklanmaz (G-1655, G-1656, 26.12.2026: "gereksiz olanları arşive kaydetme"; `update(discard=True)`,
   gerçek taramada hep açık). Ön filtrenin elediği **yeni** başlık ve modelin geçerli bir cevapla önemsiz dediği yeni
   başlık kayda girmez; cevabını batch'te bekleyen başlık bekleyen olarak durur, cevap önemsizse kayıttan çıkar (sayısı
-  `drops`'a eklenir). Saklanmaya devam edenler: modelin satır dönmediği başlık ve modelin önemli dediği ama `MAX_ITEMS`
-  sınırına takılan başlık (`parse`: `over`). Bu kuraldan önce sınıflanmış satırlar durur. Kaç başlığın saklanmadığı
+  `drops`'a eklenir). Saklanmaya devam edenler: modelin satır dönmediği başlık, iki cevabı uyuşmayan başlık
+  (`events.UNSURE`) ve modelin önemli dediği ama `MAX_ITEMS` sınırına takılan başlık (`parse`: `over`). Bu kuraldan önce sınıflanmış satırlar durur. Kaç başlığın saklanmadığı
   özette ve tarama günlüğündedir (`filtered`, `unimportant`). Kaydedilmeyen başlık modele ikinci kez gitmez: anahtarı
   görülenler dosyasında kalır; süre son tamamlanan taramadan sayılır (`_seen`), uzun kesinti listeyi unutturmaz.
   Bir olayı kaç kuruluşun yazdığı (`breadth`) ve olayın açık olduğu bilgisi kaybolmasın diye çıkarılan satırdan sadece
@@ -392,8 +392,10 @@ def _assign(rows: list[dict], open_events: dict[str, list[dict]], today: datetim
 
 def _useless(row: dict) -> bool:
     """G-1656: model bu başlığa geçerli bir cevapla önemsiz dedi mi (`parse` satırı)? Cevapsız kalan (tür boş), ikinci
-    sorusu cevapsız kalan (`late`) ya da önemli sayısı sınırına takılan (`over`) başlık gereksiz sayılmaz."""
-    return bool(row["type"]) and row["important"] == "0" and not row.get("over") and not row.get("late")
+    sorusu cevapsız kalan (`late`), önemli sayısı sınırına takılan (`over`) ya da iki cevabı uyuşmayan (`UNSURE`: cevaplardan
+    biri önemli demiş olabilir) başlık gereksiz sayılmaz."""
+    return (row["type"] not in ("", events.UNSURE) and row["important"] == "0" and not row.get("over")
+            and not row.get("late"))
 
 
 def _traces(folder: Path) -> pd.DataFrame:
@@ -1259,10 +1261,16 @@ def main(argv: list[str] | None = None) -> int:
         # yazılamayan çalışmalardan taşınır) fazlası eksilmişse ay yazılmaz
         health = scan_health.load(folder)
         drops = int(health.get("drops") or 0)
+        # G-1656: önceki taramanın arşivi yüklenememişse sürümdeki liste eskidir; kullanılan izin geri gelir. Önemsiz
+        # başlıklar her taramada çıktığı için yoksa tek bir yükleme hatası arşivi durdururdu.
+        sent = health.get("sent") or {}
+        if sent and sent.get("manifest") != headline_archive.manifest_sha(args.arsiv):
+            drops += int(sent.get("drops") or 0)
         try:
             summary["archive"] = archive(folder, args.arsiv, allow_shrink=None if args.kucult else drops)
-            if drops:
-                scan_health.save(folder, {**health, "drops": 0})
+            if drops or sent:
+                scan_health.save(folder, {**health, "drops": 0, "sent": {
+                    "manifest": headline_archive.manifest_sha(args.arsiv), "drops": drops}})
         except Exception as error:  # noqa: BLE001 — arşiv yazılamazsa kayıt yine kaydedilir
             summary["archive_error"] = f"{type(error).__name__}: {error}"[:300]
             if isinstance(error, headline_archive.Shrunk):  # kayıt küçülmüş: sessiz kalmasın

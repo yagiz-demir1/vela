@@ -77,6 +77,12 @@ def _sha(path: Path) -> str:
     return digest.hexdigest()
 
 
+def manifest_sha(folder: str | os.PathLike) -> str:
+    """İçerik listesinin bayt özeti; liste yoksa boş (G-1656: yazılan liste sürüme yüklenmiş mi)."""
+    path = Path(folder) / MANIFEST
+    return _sha(path) if path.is_file() else ""
+
+
 def _content(table: pd.DataFrame) -> str:
     """Satır içeriğinin özeti (dosya baytlarından bağımsız)."""
     return hashlib.sha256(table.to_csv(index=False).encode("utf-8")).hexdigest()
