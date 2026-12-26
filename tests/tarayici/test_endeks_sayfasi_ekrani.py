@@ -1,9 +1,11 @@
-"""G-1620, G-1621: endeks açıkken "Bileşenler" sekmesi: üyeler, ağırlıklar, genel bilgiler."""
+"""G-1620, G-1621: endeks açıkken "Bileşenler" sekmesi: üyeler, ağırlıklar, genel bilgiler.
+G-1725…G-1729: oynaklık ve zirveden uzaklık grafikleri, getiri kartları, "Son gün" satırı."""
 
 import pytest
 
 SYMBOLS = "els => els.map(e => e.dataset.sembol)"
 ROWS = "#endeks-tablosu tbody tr"
+LINES = "#endeks-grafikler svg .cizgi"
 
 
 def open_index(app, symbol):
@@ -39,10 +41,11 @@ def test_dax_members_weights_and_facts(app):
     assert symbols[0] == min(symbols)  # sahte dosyada en ağır üye; tablo ağırlığa göre sıralı açılır
     assert cell(app, symbols[0], 4) == "%51,25" and cell(app, symbols[1], 4) == "%1,25"  # 41/80 ve 1/80
     summary = app.page.inner_text("#endeks-ozet")
-    assert "Bileşen sayısı" in summary and "40" in summary and "%62,5" in summary  # ilk 10: 41+9 = 50/80
+    assert all(label in summary for label in ("Son değer", "1 gün", "1 ay", "Yıl başı", "1 yıl", "5 yıl"))
     source = app.page.inner_text("#endeks-kaynak")
     assert "iShares Core DAX UCITS ETF" in source and "24.12.2026" in source and "Tahmin" not in source
     facts = app.page.inner_text("#endeks-bilgi")
+    assert "Bileşen sayısı\n40" in facts and "%62,5" in facts  # ilk 10: 41+9 = 50/80
     assert "STOXX" in facts and "Dahil (performans endeksi)" in facts and "30.12.1987 = 1.000" in facts
     assert "Finans" in app.page.inner_text("#endeks-sektorler")
     assert "Son giren ve çıkanlar" in app.page.inner_text("#endeks-degisiklikler")
@@ -76,9 +79,12 @@ def test_index_without_members_and_gauge(app):
     open_index(app, "^FCHI")
     assert "üye listesi programda yok" in app.page.inner_text("#endeks-durum")
     assert app.page.is_hidden("#endeks-cerceve") and "Euronext" in app.page.inner_text("#endeks-bilgi")
+    app.page.wait_for_function(f"() => document.querySelectorAll('{LINES}').length === 2")  # üyesiz endekste de grafik var
+    assert app.page.is_hidden("#endeks-gun")
     open_index(app, "^VIX")
     assert "hisse bileşeni yoktur" in app.page.inner_text("#endeks-bilgi")
     assert app.page.inner_text("#endeks-durum") == ""
+    assert app.page.is_hidden("#endeks-grafikler") and app.page.is_hidden("#endeks-aralik")
     assert app.problems == []
 
 
@@ -115,7 +121,7 @@ def test_table_uses_the_window(app):
     open_index(app, "^GDAXI")
     box = "id => { const b = document.getElementById(id).getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; }"
     table, facts = (app.page.evaluate(box, name) for name in ("endeks-cerceve", "endeks-bilgi"))
-    assert table[3] > 600 and facts[0] > table[0] + table[2]
+    assert table[3] > 380 and facts[0] > table[0] + table[2]
     assert app.page.evaluate("() => { const e = document.getElementById('endeks-cerceve'); return e.scrollWidth <= e.clientWidth; }")
     app.page.set_viewport_size({"width": 1100, "height": 1000})
     table, facts = (app.page.evaluate(box, name) for name in ("endeks-cerceve", "endeks-bilgi"))
@@ -143,3 +149,49 @@ def test_missing_index_price_is_said(app):
     app.open("#^VIX/finansallar")
     app.page.wait_for_function("() => document.getElementById('endeks-durum').innerText === 'Endeksin kendi fiyatı alınamadı'")
     assert app.page.get_attribute("#endeks-durum", "data-durum") == "uyari"
+
+
+def test_charts_and_range(app):
+    open_index(app, "^GDAXI")
+    app.page.wait_for_function(f"() => document.querySelectorAll('{LINES}').length === 2")
+    text = app.page.inner_text("#endeks-grafikler")
+    assert "Oynaklık" in text and "Zirveden uzaklık" in text and "ortalama" in text and "en kötüsü -%" in text
+    assert app.page.get_attribute('#endeks-aralik button[data-yil="1"]', "aria-pressed") == "true"
+    first = app.page.get_attribute(LINES, "d")
+    app.page.click('#endeks-aralik button[data-yil="5"]')
+    assert len(app.page.get_attribute(LINES, "d")) > 2 * len(first)
+    app.page.hover("#endeks-grafikler svg", position={"x": 60, "y": 60})
+    assert "%" in app.page.inner_text("#endeks-ipucu") and ".20" in app.page.inner_text("#endeks-ipucu")
+    app.page.mouse.move(5, 5)
+    assert app.page.is_hidden("#endeks-ipucu")
+    app.page.reload()
+    app.page.wait_for_selector('#endeks-aralik button[data-yil="5"][aria-pressed="true"]')  # seçim saklanır
+    assert app.problems == []
+
+
+def test_last_day_strip(app):
+    open_index(app, "^GDAXI")
+    changes = app.page.evaluate("""async (symbols) => (await (await fetch('/api/heatmap?symbols=' + symbols.join(','))).json())
+      .map((row) => row['1g'])""", app.page.eval_on_selector_all(ROWS, SYMBOLS))
+    text = app.page.inner_text("#endeks-gun")
+    assert f"{sum(change > 0 for change in changes)} yükselen" in text
+    assert f"{sum(change < 0 for change in changes)} düşen" in text and " puan" in text
+
+
+def test_charts_failing_does_not_hide_the_page(app):
+    app.page.route("**/api/index/stats?*", lambda route: route.fulfill(status=502, json={"detail": "kaynak kapalı"}))
+    open_index(app, "^GDAXI")
+    app.page.wait_for_function("() => document.getElementById('endeks-grafikler').innerText.includes('Grafikler alınamadı')")
+    assert len(app.page.eval_on_selector_all(ROWS, SYMBOLS)) == 40
+    assert "yükselen" in app.page.inner_text("#endeks-gun")
+
+
+def test_layout_in_narrow_window(app):
+    """Grafikler dar pencerede alt alta iner, yatay taşma olmaz."""
+    for width, columns in ((1600, 2), (760, 1)):
+        app.page.set_viewport_size({"width": width, "height": 900})
+        open_index(app, "^GDAXI")
+        app.page.wait_for_function(f"() => document.querySelectorAll('{LINES}').length === 2")
+        tops = app.page.eval_on_selector_all("#endeks-grafikler .endeks-grafik", "els => els.map(e => Math.round(e.getBoundingClientRect().top))")
+        assert len(set(tops)) == 3 - columns
+        assert app.page.evaluate("() => { const e = document.getElementById('endeks-sayfasi'); return e.scrollWidth <= e.clientWidth; }")

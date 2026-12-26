@@ -1,12 +1,14 @@
 // Endeks sayfası (G-1620, G-1621): grafikte endeks açıkken "Bileşenler" sekmesi. Genel bilgiler ve üyeler `/api/index`'ten
 // hemen gelir; ağırlıklar `/api/index/weights`'ten, fiyat ve piyasa değerleri ısı haritasının isteğinden parça parça dolar.
+// Oynaklık ve zirveden uzaklık grafikleri ile "Son gün" satırı `index-overview.js`'tedir (G-1725).
 // Kaynağın ağırlığı yoksa piyasa değerinden tahmin edilir ve tahmin olduğu yazılır; üye listesi yoksa tablo gösterilmez.
 
-import { fetchHeatmap, fetchIndexPage, fetchIndexWeights } from './api.js';
+import { fetchHeatmap, fetchIndexPage, fetchIndexStats, fetchIndexWeights } from './api.js';
 import { $, card, element, setBoxStatus, span } from './dom.js';
 import { formatAmount } from './financials.js';
 import { formatPrice, isMissing, isoDay, percent, tone, withPercent } from './format.js';
 import { CHUNK } from './heatmap.js';
+import { hideCharts, lastDay, renderLastDay, setupIndexOverview, showCharts } from './index-overview.js';
 import { packReady } from './pack-ready.js';
 import { sortScanResults } from './scan-sort.js';
 import { state } from './state.js';
@@ -15,7 +17,7 @@ const TOP = 10;
 const TEXT_COLUMNS = new Set(['symbol', 'name', 'sector']); // ilk basışta A'dan; sayılar büyükten
 let openSymbol = () => {};
 let request = 0;
-let view = null; // { page, weights, rows, own }
+let view = null; // { page, weights, rows, own, change5 }
 let sort = { key: 'weight', descending: true };
 
 /** Tahmin: her üyenin piyasa değerinin toplamdaki payı. İki pay sınıfı şirketin değerini bölüşür. Değeri bilinmeyen üye
@@ -64,13 +66,12 @@ function sourceText({ kind, source, day }, known) {
   return 'Ağırlıklar şu an okunamadı. Bu endekste ağırlık hisse fiyatına göredir; piyasa değerinden tahmin edilmez.';
 }
 
-function renderSummary(values) {
-  const { page, own } = view;
+function renderSummary() {
+  const { page, own, change5 } = view;
   const change = (key) => [percent(own?.[key], true), tone(own?.[key])];
-  const count = page.members.length || page.facts?.size;
-  const cards = [card('Son değer', formatPrice(own?.last)), card('1 gün', ...change('1g')), card('Yıl başı', ...change('ybb')),
-    card('1 yıl', ...change('1y')), ...(count ? [card('Bileşen sayısı', String(count))] : []),
-    ...(page.members.length > TOP ? [card('İlk 10 bileşenin payı', percent(topShare(values)))] : [])];
+  const cards = [card('Son değer', formatPrice(own?.last)), card('1 gün', ...change('1g')), card('1 ay', ...change('1a')),
+    card('Yıl başı', ...change('ybb')), card('1 yıl', ...change('1y')),
+    ...(page.kind === 'olcu' ? [] : [card('5 yıl', percent(change5, true), tone(change5))])];
   const box = element('div', 'kartlar');
   box.append(...cards);
   $('endeks-ozet').replaceChildren(box);
@@ -85,15 +86,17 @@ function line(label, value, { name = false, className = '' } = {}) {
   return row;
 }
 
-function renderFacts() {
-  const { facts, currency, kind } = view.page;
+function renderFacts(values) {
+  const { facts, currency, kind, members } = view.page;
   const box = $('endeks-bilgi');
   if (!facts) {
     box.replaceChildren();
     return;
   }
   const base = facts.base_date && isoDay(facts.base_date) + (facts.base_value ? ` = ${formatPrice(facts.base_value, facts.base_value < 1000 ? 2 : 0)}` : '');
-  const rows = [['Hesaplayan', facts.provider], [kind === 'olcu' ? 'Ölçtüğü' : 'Ağırlık ölçüsü', facts.method],
+  const count = members.length || facts.size;
+  const rows = [['Bileşen sayısı', count && String(count)],
+    ['İlk 10 bileşenin payı', members.length > TOP && percent(topShare(values))], ['Hesaplayan', facts.provider], [kind === 'olcu' ? 'Ölçtüğü' : 'Ağırlık ölçüsü', facts.method],
     ...(kind === 'hisse' ? [['Temettü', facts.total_return ? 'Dahil (performans endeksi)' : 'Hariç (fiyat endeksi)']] : []),
     ['Gözden geçirme', facts.review], ['Başlangıç', base], ['Para birimi', kind === 'olcu' ? null : currency]];
   box.replaceChildren(element('strong', '', 'Genel bilgiler'),
@@ -178,7 +181,9 @@ function renderTable(values) {
 
 function render() {
   const values = shownWeights();
-  renderSummary(values);
+  renderSummary();
+  renderFacts(values);
+  renderLastDay(view.page.kind === 'hisse' ? lastDay(view.page.members, view.rows, allLoaded() ? values : {}, view.own) : null);
   renderSectors(values);
   renderTable(values);
   const { page, weights, rows } = view;
@@ -225,19 +230,19 @@ export async function loadIndexPage() {
   view = null;
   $('endeks-baslik').textContent = [state.bySymbol.get(symbol)?.name, symbol].filter(Boolean).join(' · ');
   for (const id of ['endeks-ozet', 'endeks-kaynak', 'endeks-bilgi', 'endeks-sektorler', 'endeks-degisiklikler']) $(id).replaceChildren();
+  hideCharts();
   $('endeks-kaynak').hidden = true;
   $('endeks-cerceve').hidden = true;
   setBoxStatus('endeks-durum', 'Yükleniyor…', 'calisiyor');
   try {
     const page = await fetchIndexPage(symbol);
     if (!wanted()) return;
-    view = { page, weights: null, rows: new Map(), own: null };
+    view = { page, weights: null, rows: new Map(), own: null, change5: null };
   } catch (error) {
     if (wanted()) setBoxStatus('endeks-durum', `Endeks bilgileri alınamadı: ${error.message}`, 'hata');
     return;
   }
   if (view.page.future) $('endeks-baslik').textContent += ` · ${view.page.index}`; // vadelide dayanak endeksin üyeleri
-  renderFacts();
   renderChanges();
   render();
   const weights = view.page.members.length
@@ -246,11 +251,21 @@ export async function loadIndexPage() {
       view.weights = answer;
       render();
     }) : null;
-  await Promise.all([weights, loadPrices(wanted)]);
+  await Promise.all([weights, loadPrices(wanted), view.page.kind === 'olcu' ? null : loadCharts(symbol, wanted)]);
+}
+
+async function loadCharts(symbol, wanted) {
+  showCharts(null);
+  const answer = await fetchIndexStats(symbol).then((stats) => ({ stats }), (error) => ({ error: error.message }));
+  if (!wanted()) return;
+  view.change5 = answer.stats?.change_5y;
+  showCharts(answer);
+  renderSummary();
 }
 
 export function setupIndexPage({ onOpenSymbol }) {
   openSymbol = onOpenSymbol;
+  setupIndexOverview();
   const table = $('endeks-tablosu');
   for (const head of table.querySelectorAll('th')) {
     const button = element('button', '', head.textContent);

@@ -339,6 +339,7 @@ export const fetchExplorer = () => getJson('/api/explorer'); // G-380: sektör g
 export const fetchHeatmap = (symbols) => getJson(`/api/heatmap?${new URLSearchParams({ symbols: symbols.join(',') })}`); // G-1110
 export const fetchIndexPage = (symbol) => getJson(`/api/index?${new URLSearchParams({ symbol })}`); // G-1620
 export const fetchIndexWeights = (symbol) => getJson(`/api/index/weights?${new URLSearchParams({ symbol })}`);
+export const fetchIndexStats = (symbol) => getJson(`/api/index/stats?${new URLSearchParams({ symbol })}`); // G-1725
 export const fetchMarketGroup = (group) => getJson(`/api/market-summary?${new URLSearchParams({ group })}`);
 export const fetchMarketRates = () => getJson('/api/market-summary/rates');
 // G-136: veri sağlığı (refresh: önce eskimiş verileri indir).

@@ -14,6 +14,16 @@ export function span(className, text) {
   return element('span', className, text);
 }
 
+/** Üzerine gelince açıklamayı gösteren "?" işareti. */
+export function tipMark(text) {
+  const mark = span('soru', '?');
+  mark.tabIndex = 0;
+  const tip = span('soru-metin', text);
+  tip.setAttribute('role', 'tooltip');
+  mark.append(tip);
+  return mark;
+}
+
 /** Yeni SVG öğesi, nitelikleriyle. */
 export function svgNode(tag, attributes = {}) {
   const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
