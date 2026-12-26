@@ -36,7 +36,7 @@ SCREEN_DEFAULTS = {"execution": "close", "borrow_bps": 0, "currency": "local", "
 SCAN_DAYS = 260  # taramada en uzun geriye bakış (yaklaşık bir yıl)
 RECENT = 26  # mum: taramadaki bir olay en çok bu kadar eski olabilir (Ichimoku bulutunun kayması)
 EVENTS = {"crosses_above", "crosses_below", "bars_since", "boga_mum", "ayi_mum", "trend_kirilimi", "oto_trend_kirilimi", "pozitif_uyumsuzluk",
-          "td_sayim", "piyasa_yapisi"}
+          "td_sayim", "piyasa_yapisi", "rsi_uyumsuzluk", "macd_uyumsuzluk", "likidite_avi", "dar_mum", "seri"}
 RETURNS = {"roc", "momentum", "momentum_12_1", "endeks_fark", "sektor_getiri_fark", "goreli_guc", "sharpe_kayan", "clenow", "vwap_gun",
            "cmo", "coppock", "kst", "onceki_donem"}
 PASSES = {"abs", "log", "max", "min", "iff", "crosses_above", "crosses_below"}  # bugünün değerini olduğu gibi geçiren işlevler

@@ -51,6 +51,8 @@ export const TOPICS = [
       '"Göstergeler" menüsünden gösterge eklersin; faiz ve enflasyon serileri de buradadır.',
       'Piyasanın geneli: endeks hisselerinin yüzde kaçı yükselişte, VIX ve getiri eğrisi. Genişlik bir gün geriden gelir.',
       'Fiyat yapısı: kapanışın mumdaki yeri, tepe ve dip kırılımları, dolmamış boşluklar, TD sayımı.',
+      'Seviyeler: hacim profilinin POC’si, Fibonacci, Camarilla ve CPR koşul kurarken de seçilir; tepe ve dip onaylanınca kullanılır.',
+      'Uyumsuzluk: fiyat yeni dip yaparken gösterge yapmıyorsa boğa; işaret, dip onaylanınca (birkaç mum sonra) gelir.',
       'Mevsimsellik: bu takvim ayının önceki yıllardaki ortalama getirisi. En az 5 yıl ister; tek başına kanıt değildir.',
       'Göstergenin ayar penceresinde uzunluk ve çizgi biçimi değişir.',
       '"Kendi göstergen": Python fonksiyonu yazarsın; "Dene" ile denetlenir, kod ayrı süreçte sınırlı izinle çalışır.',

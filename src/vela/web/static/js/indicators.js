@@ -107,6 +107,7 @@ const PARAM_LABELS = {
   jaw: 'Çene uzunluğu', teeth: 'Diş uzunluğu', lips: 'Dudak uzunluğu', // G-1440
   n1: '1. ortalama', n2: '2. ortalama', n3: '3. ortalama', n4: '4. ortalama', n5: '5. ortalama',
   gamma: 'Gamma (0–0,95)', // G-1581
+  lookback: 'İki nokta arası en çok mum', speed: 'Hız uzunluğu (CMO)', // G-1690, G-1691
 };
 const INDEX_LABEL = 'Endeks (0 kendi piyasası, 1 BIST 100, 2 S&P 500, 3 NASDAQ-100, 4 DAX, 5 FTSE 100, 6 Nikkei 225)';
 // Aynı anahtar göstergeye göre farklı anlam taşıyabilir (Stokastik'te k bir uzunluktur).
@@ -136,6 +137,14 @@ const PARAM_LABELS_BY_INDICATOR = {
   wvf: { smooth: 'Bant uzunluğu', mult: 'Bant çarpanı' },
   oynaklik_yuzdelik: { rank: 'Sıra penceresi' },
   mevsimsellik: { window: 'En çok yıl (en az 5)' },
+  // G-1690…1692
+  rsi_uyumsuzluk: { window: 'RSI uzunluğu' },
+  kdj: { smooth: 'Düzeltme' },
+  mama: { fast: 'Hızlı sınır', slow: 'Yavaş sınır' },
+  elder_impulse: { window: 'Ortalama uzunluğu' },
+  ortalama_uzaklik: { window: 'Ortalama uzunluğu' },
+  kredi_istahi: { window: 'Ortalama uzunluğu' },
+  bakir_altin: { window: 'Ortalama uzunluğu' },
 };
 
 /** Parametre anahtarının Türkçe adı; bilinmeyen anahtar aynen döner. */
@@ -190,6 +199,7 @@ const OUTPUT_LABELS = {
   k: '%K', d: '%D', williams_r: 'Williams %R', plus_di: '+DI', minus_di: '−DI',
   tenkan: 'Tenkan', kijun: 'Kijun', senkou_a: 'Senkou A', senkou_b: 'Senkou B',
 };
+const DIVERGENCE_LABELS = { boga: 'Boğa', ayi: 'Ayı', gizli_boga: 'Gizli boğa', gizli_ayi: 'Gizli ayı' }; // G-1690
 // 11.12 (G-200): kısa çıktı adları sadece kendi göstergesinde Türkçeleşir (kendi göstergelerindeki `p` aynen kalır).
 const OUTPUT_LABELS_BY_INDICATOR = {
   pivot: { p: 'Pivot', r1: 'R1', r2: 'R2', s1: 'S1', s2: 'S2' },
@@ -278,6 +288,27 @@ const OUTPUT_LABELS_BY_INDICATOR = {
   sharpe_kayan: { sharpe_kayan: 'Sharpe' },
   mevsimsellik: { mevsimsellik: 'Ay ortalaması %' },
   hacim_orani: { hacim_orani: 'Hacim oranı' },
+  // G-1690…1692: yedinci paket
+  rsi_uyumsuzluk: DIVERGENCE_LABELS,
+  macd_uyumsuzluk: DIVERGENCE_LABELS,
+  hacim_seviyeleri: { poc: 'POC', ust: 'Değer alanı üstü', alt: 'Değer alanı altı' },
+  fibonacci: { s236: '%23,6', s382: '%38,2', s500: '%50', s618: '%61,8', s786: '%78,6' },
+  cpr: { ust: 'Üst', pivot: 'Pivot', alt: 'Alt' },
+  likidite_avi: { boga: 'Boğa', ayi: 'Ayı' },
+  emir_blogu: { boga_ust: 'Boğa üst', boga_alt: 'Boğa alt', ayi_ust: 'Ayı üst', ayi_alt: 'Ayı alt' },
+  bosluk: { bosluk: 'Boşluk %' },
+  dar_mum: { nr7: 'NR7', ic_mum: 'İç mum', dis_mum: 'Dış mum' },
+  halftrend: { halftrend: 'HalfTrend' },
+  elder_impulse: { elder_impulse: 'Yön (1/0/−1)' },
+  ortalama_uzaklik: { ortalama_uzaklik: 'Uzaklık %' },
+  seri: { seri: 'Mum sayısı' },
+  islem_tutari: { islem_tutari: 'Milyon' },
+  takvim: { gun: 'Haftanın günü (1 pazartesi)', ay: 'Ay (1–12)', ay_gunu: 'Ayın kaçıncı işlem günü', kalan: 'Ayda kalan hafta içi gün' },
+  vix_vade: { vix_vade: 'VIX / VIX3M' },
+  move_endeksi: { move_endeksi: 'MOVE' },
+  kredi_istahi: { kredi_istahi: 'Fark %' },
+  bakir_altin: { bakir_altin: 'Fark %' },
+  dolar_endeksi: { dolar_endeksi: 'DXY' },
 };
 
 /** Çıktının pencerede görünen adı: bilinenler Türkçe, diğerleri büyük harfle (ör. `sma` → "SMA"). */
@@ -286,7 +317,7 @@ export function outputLabel(output, indicatorName = '') {
 }
 
 /** 11.12 (G-200): dönem içinde sabit kalan göstergeler basamaklı çizilir. */
-export const STEP_INDICATORS = new Set(['pivot', 'fraktal', 'onceki_donem']);
+export const STEP_INDICATORS = new Set(['pivot', 'fraktal', 'onceki_donem', 'fibonacci', 'camarilla', 'cpr']);
 
 /** Endeksin bütün üyelerinden hesaplananlar (G-1500): veri paketi ister, hata nedeniyle birlikte gösterilir. */
 export const BREADTH_INDICATORS = new Set(['genislik', 'yukselen_dusen', 'mcclellan', 'yeni_zirve_dip']);

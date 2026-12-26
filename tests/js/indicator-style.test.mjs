@@ -116,3 +116,16 @@ test('G-1580: boşluk noktayla çizilir, sayım ve yapı kendi rengindedir, çiz
   const look = lineLook(structure, null, 'yapi', 0);
   assert.deepStrictEqual(rowColors([{ yapi: 1 }, { yapi: -1 }], 'yapi', look, [], [0]), [UP_COLOR, DOWN_COLOR]);
 });
+
+test('G-1690: seviye üstü panik kırmızıdır; uyumsuzluk iki yönde, VWAP bandı ve CPR arası dolu', () => {
+  const term = { name: 'vix_vade', outputs: ['vix_vade'], display: 'panel', levels: [1] };
+  const look = lineLook(term, null, 'vix_vade', 0);
+  assert.strictEqual(rowColors([{ vix_vade: 1.1 }], 'vix_vade', look, [], [1])[0], DOWN_COLOR);
+  const divergence = { name: 'macd_uyumsuzluk', outputs: ['boga', 'ayi', 'gizli_boga', 'gizli_ayi'], display: 'panel' };
+  assert.deepStrictEqual(divergence.outputs.map((output, i) => lineLook(divergence, null, output, i).color),
+    [UP_COLOR, DOWN_COLOR, UP_COLOR, DOWN_COLOR]);
+  assert.deepStrictEqual([fillPair('vwap_bant'), fillPair('cpr')], [['upper', 'lower'], ['ust', 'alt']]);
+  const mama = { name: 'mama', outputs: ['mama', 'fama'], display: 'fiyat' };
+  assert.deepStrictEqual(rowColors([{ mama: 10, fama: 9 }, { mama: 8, fama: 9 }], 'fama', lineLook(mama, null, 'fama', 1)),
+    [UP_COLOR, DOWN_COLOR]); // MAMA üstte: yükseliş
+});
