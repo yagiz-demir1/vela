@@ -173,7 +173,7 @@ def test_english_sweep_and_mix_show_no_turkish_text(app):
     app.page.wait_for_selector("#portfoy-ozet .kart", timeout=90_000)
     assert turkish_leftovers(app) == []
     app.page.click("#sayfa-anasayfa")
-    for name in ("kayitli", "alarm", "bugun", "toplu"):
+    for name in ("kayitli", "alarm", "toplu"):
         app.strategy_tab(name)
         assert turkish_leftovers(app) == [], name
     # G-844: grafik altındaki Tarama kalktı; parametre aramasının sonuçları ve sağlamlık haritası İngilizce

@@ -47,7 +47,8 @@ export function reportFileName(name, symbol, day, kind = 'rapor', extension = 'm
 export function tableParts(table) {
   if (!table || table.hidden) return { head: [], rows: [] };
   const head = [...table.querySelectorAll('thead th')].map((th) => th.textContent);
-  const rows = [...table.querySelectorAll('tbody tr')].map((tr) => [...tr.children].map((td) => td.textContent))
+  const rows = [...table.querySelectorAll('tbody tr:not(.bugun-satiri)')] // "Bugün" satırı testin sonucu değil (G-1705)
+    .map((tr) => [...tr.children].map((td) => td.textContent))
     .filter((row) => row.length === head.length);
   return { head, rows };
 }

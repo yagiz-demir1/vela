@@ -98,11 +98,9 @@ from vela.web.news_api import register_news_routes
 from vela.web.paper_api import register_paper_routes
 from vela.web.portfolio_api import register_portfolio_routes
 from vela.web.quotes_api import register_quote_routes
-from vela.web.regime_api import register_regime_routes
 from vela.web.research_api import register_research_routes
 from vela.web.scan_api import register_scan_routes
 from vela.web.scorecard_api import register_scorecard_routes, workspace_chain_rows
-from vela.web.status_api import register_status_routes
 from vela.web.strategies_api import register_strategy_routes
 from vela.web.strategy_support import register_support_routes
 from vela.web.strategy_test_api import StrategyTest, register_strategy_test_routes
@@ -566,7 +564,6 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_paper_routes(app, read_daily=read_daily, check_own_page=check_own_page,  # 07.12: kağıt işlem
                           runner=research_runner, clock=paper_clock)
     register_calendar_routes(app, fetch=calendar_fetch)  # 07.12: Haberler → ekonomik takvim
-    register_regime_routes(app, read_daily=read_daily)  # 07.12: piyasa rejimi bölgeleri
     register_builder_routes(app)  # G-129: hazır stratejiler, kural kurucu
     register_guide_routes(app, check_own_page=check_own_page)  # G-275: rehber görüldü bilgisi dosyada
     register_account_routes(app, check_own_page=check_own_page, results_db=results_db)  # G-942: Ayarlar → Hesap
@@ -575,8 +572,6 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                           prefetch=prefetch_daily, today=lambda: today())
     register_custom_indicator_routes(app, check_own_page=check_own_page, read_candles=read_clean_candles,
                                      valid_timeframes=VALID_TIMEFRAMES)  # 06.12: kendi göstergeleri
-    register_status_routes(app, read_daily=read_daily, check_own_page=check_own_page,  # G-130: bugünkü durum
-                           runner=research_runner, prefetch=prefetch_daily)
     def refresh_daily_error(symbol: str) -> str | None:
         """Veri sağlığı için (G-136): sembolü kilitle günceller; döner: indirme hatası ya da None."""
         try:

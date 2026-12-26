@@ -1,4 +1,4 @@
-"""G-129 … G-131: hazır stratejiler, kural kurucu, bugünkü durum ve strateji karşılaştırması (tarayıcıda).
+"""G-129 … G-131: hazır stratejiler, kural kurucu, "bugün" satırı ve strateji karşılaştırması (tarayıcıda).
 
 Sahte sunucunun verisi 2023-01-02 … 2026-11-27 (bkz. test_strateji_paneli.py). Kod ayrı süreçte çalışır; beklemeler uzun.
 """
@@ -97,32 +97,20 @@ def test_rule_builder_turns_rules_into_code_that_runs(app):
     assert app.problems == []
 
 
-def test_status_tab_shows_where_the_strategy_is_in_today(app):
+def test_trades_list_gets_a_today_row_while_the_strategy_is_in_a_position(app):
+    """G-1705: test geliştirme döneminde bitse de şu anki açık pozisyon listenin başında "Bugün" satırıdır."""
     app.open()
-    app.page.click('#hazir-stratejiler')
-    app.page.click('#hazir-menusu [data-hazir="ortalama-kesisimi"]')
-    app.strategy_tab("bugun")
-    app.page.wait_for_function("() => document.querySelectorAll('#bugun-evren option').length > 1")
-    assert app.page.locator("#bugun-strateji option").first.inner_text() == "Editördeki kod"
-    app.page.select_option("#bugun-evren", "Emtia")
-    app.page.click("#bugun-goster")
-    app._wait("() => document.getElementById('bugun-mesaj').dataset.durum === 'tamam'", None, TIMEOUT,
-              "Durum gelmedi")
-    rows = app.page.locator("#bugun-tablosu tbody tr[data-sembol]")
-    assert rows.count() >= 3
-    states = app.page.eval_on_selector_all("#bugun-tablosu tbody tr[data-durum]", "(rows) => rows.map((r) => r.dataset.durum)")
-    assert set(states) <= {"uzun", "kisa", "nakit"} and len(states) == rows.count()
-    assert "Ortalama kesişimi" in app.page.inner_text("#bugun-baslik")
-    assert "27.11.2026" in app.page.inner_text("#bugun-baslik")  # final dönemi dahil son gün
-    assert "Nakitte" in app.page.inner_text("#bugun-ozet")
-    # Durum geçmişe yazılmaz.
-    assert app.page.evaluate("() => fetch('/api/history').then((r) => r.json())"
-                             ".then((rows) => rows.filter((r) => r.target === 'Emtia' && r.kind === 'durum').length)") == 0
-    symbol = rows.nth(0).get_attribute("data-sembol")
-    rows.nth(0).click()
-    app.wait_for_legend(symbol + " · ")
+    assert app.page.locator("#sekme-bugun").count() == 0  # G-1706: Durum sekmesi kalktı
+    app.page.fill("#strateji-kodu", '@strateji(ad="Hep içeride")\ndef s(f, g, p):\n    return f.close > 0, f.close < 0\n')
+    app.page.click("#strateji-test-et")
+    app.strategy_tab("sonuc")
+    row = app.page.locator("#islem-tablosu tbody tr.bugun-satiri")
+    row.first.wait_for(timeout=TIMEOUT)
+    assert row.count() == 1
+    cells = row.locator("td").all_inner_texts()
+    assert cells[:2] == ["Bugün", "Uzun"] and cells[4] == "açık · 27.11.2026"
+    assert app.page.locator("#islem-tablosu tbody tr").first.get_attribute("class") == "bugun-satiri"
     assert app.problems == []
-
 
 def test_compare_strategies_side_by_side(app):
     app.open()

@@ -141,8 +141,8 @@ def test_days_outside_the_index_hold_no_layer(app, monkeypatch, tmp_path):
 
 @pytest.mark.parametrize("section, code, reason", [
     ("capraz", GAP, "açılış fiyatıyla işlem yapıyor"), ("toplu", GAP, "açılış fiyatıyla işlem yapıyor"),
-    ("karma", HEDGED, LAYERS_REFUSED), ("durum", HEDGED, LAYERS_REFUSED), ("durum", ORDERS, ORDERS_REFUSED),
-    ("capraz", HEDGED, None), ("toplu", HEDGED, None), ("capraz", ORDERS, None), ("karma", ORDERS, None), ("durum", PLAIN, None)],
+    ("karma", HEDGED, LAYERS_REFUSED),
+    ("capraz", HEDGED, None), ("toplu", HEDGED, None), ("capraz", ORDERS, None), ("karma", ORDERS, None)],
     ids=lambda value: None if value and len(value) > 10 else str(value))
 def test_section_says_up_front_what_it_cannot_measure(app, section, code, reason):
     """Sayfanın önceden sorduğu cevap, testin kendi cevabıyla aynıdır; ret veri okunmadan ve deneme yazılmadan gelir."""
@@ -154,8 +154,7 @@ def test_section_says_up_front_what_it_cannot_measure(app, section, code, reason
     path, body = {
         "capraz": ("batch", {"code": code, "universe": "Karışık", "cross": True}),
         "toplu": ("batch", {"code": code, "universe": "Karışık"}),
-        "karma": ("portfolio", {"sleeves": [{"code": PLAIN, "symbol": "AAPL"}, {"code": code, "symbol": "AAPL"}]}),
-        "durum": ("status", {"code": code, "universe": "Karışık"})}[section]
+        "karma": ("portfolio", {"sleeves": [{"code": PLAIN, "symbol": "AAPL"}, {"code": code, "symbol": "AAPL"}]})}[section]
     answer = client.post(f"/api/strategy/{path}", json=body, headers=OWN)
     if reason is None:
         assert answer.status_code == 200, answer.text

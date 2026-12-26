@@ -9,11 +9,10 @@ import { BEST_TRADES_LABEL, bestTradesNote } from './best-trades.js';
 import { createChart, LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
 import {
   postStrategyTest, fetchStrategyPeriods, fetchSavedStrategies, fetchSavedStrategy, saveStrategy, deleteSavedStrategy,
-  fetchFinalLooks,
+  fetchFinalLooks, postStrategyToday,
 } from './api.js';
 import { setupBatchTest, showBatchTab } from './strategy-batch.js';
 import { setupStrategyBuilder } from './strategy-builder.js';
-import { setupStatusTab, showStatusTab } from './strategy-status.js';
 import { setupStrategyCompare } from './strategy-compare.js';
 import { setupPortfolioTab } from './strategy-portfolio.js';
 import { setupFactorTab } from './strategy-factor.js';
@@ -135,16 +134,15 @@ function setupEditor() {
 
 const TABS = {
   kod: 'alt-kod', sonuc: 'alt-sonuc', kayitli: 'alt-kayitli', toplu: 'alt-toplu',
-  bugun: 'alt-bugun', // G-130: bugünkü durum
   alarm: 'alt-alarm', // 10.12: bu panelde; 19.12 (G-852) açan düğme sol araç çubuğunda (açılış işi alarms.js'te)
 };
 
 // Üstteki ayarlardan hangisi hangi sekmede işe yarar (06.12): kullanılmayan ayar o sekmede gösterilmez.
-// Toplu test ve tarama hep geliştirme dönemindedir; Durum ve Kayıtlılar test yapmaz.
+// Toplu test ve tarama hep geliştirme dönemindedir; Kayıtlılar test yapmaz.
 const TAB_SETTINGS = {
   kod: ['donem', 'mum', 'maliyet', 'varsayim', 'karsilastir'], sonuc: ['donem', 'mum', 'maliyet', 'varsayim', 'karsilastir'],
   toplu: ['maliyet', 'varsayim'],
-  kayitli: [], bugun: [], alarm: [],
+  kayitli: [], alarm: [],
 };
 
 function showTabSettings(name) {
@@ -154,7 +152,7 @@ function showTabSettings(name) {
   $('strateji-maliyet').closest('label').hidden = !used.includes('maliyet');
   $('varsayimlar').hidden = !used.includes('varsayim');
   $('strateji-karsilastir').hidden = !used.includes('karsilastir'); // tek sembol karşılaştırması (07.12)
-  $('test-ayarlari').closest('.menulu-dugme').hidden = used.length === 0; // Kayıtlılar, Durum: test yok
+  $('test-ayarlari').closest('.menulu-dugme').hidden = used.length === 0; // Kayıtlılar: test yok
 }
 
 // --- Açılır menüler (10.12: çubuk sadeleştirildi) ----------------------------
@@ -277,7 +275,6 @@ function showTab(name) {
   if (name === 'sonuc') renderEquityChart();
   if (name === 'kayitli') loadSaved();
   if (name === 'toplu') showBatchTab();
-  if (name === 'bugun') showStatusTab();
 }
 
 function setupTabs() {
@@ -588,6 +585,33 @@ function renderTrades(result) {
   $('islem-csv').disabled = result.trades.length === 0;
 }
 
+// G-1705: test eski bir günde bitse de strateji şu an pozisyondaysa listenin başına "Bugün" satırı (deneme sayılmaz).
+async function showToday(result, request) {
+  const last = result.equity.at(-1)?.time;
+  let today;
+  try {
+    today = await postStrategyToday(request);
+  } catch {
+    return; // ek satır; test sonucu yine durur
+  }
+  // bu arada başka test yapıldıysa ya da test zaten son güne kadar geldiyse (açık işlem listede) satır eklenmez
+  if (panel.result !== result || (last !== undefined && new Date(last * 1000).toISOString().slice(0, 10) >= today.as_of)) return;
+  const base = result.timeframe === '1h' ? [...TRADE_COLUMNS.slice(0, -1), HOURS_COLUMN] : TRADE_COLUMNS;
+  const columns = result.orders ? [...base, REASON_COLUMN] : base;
+  const rows = today.trades.map((trade) => {
+    const row = element('tr', 'bugun-satiri');
+    row.title = 'Aynı kural son güne kadar çalıştırıldı; testin sonucuna katılmaz';
+    for (const [label, value] of columns) {
+      let text = value(trade, '');
+      if (label === '#') text = 'Bugün';
+      else if (label === 'Çıkış') text = `açık · ${isoDay(today.as_of)}`;
+      row.append(element('td', label === 'Getiri' ? tone(trade.getiri) : '', text));
+    }
+    return row;
+  });
+  $('islem-tablosu').querySelector('tbody')?.prepend(...rows);
+}
+
 function renderEquityChart() {
   const container = $('sermaye-grafigi');
   if (!panel.result || container.offsetParent === null) return; // gizliyken boyut 0: görünür olunca çizilir
@@ -689,6 +713,7 @@ async function runTest() {
     renderRegimes(result);
     renderMonteCarlo(result);
     renderTrades(result);
+    showToday(result, request); // beklenmez: test sonucu hemen görünür
     renderEquityChart();
     $('rapor-indir').disabled = false;
     setStatus('', 'tamam');
@@ -888,7 +913,6 @@ export function setupStrategyPanel({ getSymbol, onOpenSymbol }) {
   showMeasureHints();
   setupBatchTest({ getCode: () => $('strateji-kodu').value, getCost: costBps, onOpenSymbol });
   setupStrategyBuilder({ writeCode, runTest }); // G-129, G-200
-  setupStatusTab({ getCode: () => $('strateji-kodu').value, onOpenSymbol }); // G-130
   setupStrategyCompare({ // G-131 (toplu) ve 07.12 (seçili sembolde)
     getCode: () => $('strateji-kodu').value, getCost: costBps, onOpenSymbol, getSymbol,
     getPeriod: () => $('strateji-donem').value, showComparison,
