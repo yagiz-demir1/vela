@@ -89,7 +89,7 @@ export function setBoxStatus(id, text, kind = 'bos') {
   box.dataset.durum = kind;
 }
 
-/** G-1680: sayı kutusu (küçük etiket, altında değer). "0" sönüktür; renk `kind` ile gelir: hata, uyari, tamam, sifir. */
+/** G-1680: sayı hapı (etiket ve değer yan yana). "0" sönüktür; renk `kind` ile gelir: hata, uyari, tamam, sifir. */
 export function statBox(label, value, kind = '') {
   const box = element('span', `sayi-kutusu ${String(value) === '0' ? 'sifir' : kind}`.trim());
   box.append(element('small', '', label), element('b', '', String(value)));

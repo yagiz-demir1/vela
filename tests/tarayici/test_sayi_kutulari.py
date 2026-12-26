@@ -1,4 +1,4 @@
-"""G-1680: durum ve sonuç satırlarındaki sayılar açıklama yazısından ayrı, küçük sayı kutularıdır."""
+"""G-1680: durum ve sonuç satırlarındaki sayılar açıklama yazısından ayrı, küçük, çerçevesiz haplardır."""
 
 
 def boxes(app, container):
@@ -46,4 +46,14 @@ def test_explorer_company_count_is_a_box(app):
     app.page.wait_for_selector("#gezgin-ozet .sayi-kutusu")
     value, _ = boxes(app, "#gezgin-ozet")["Şirket"]
     assert value == str(app.page.locator("#gezgin-tablosu tbody tr[data-sembol]").count())
+    assert app.problems == []
+
+
+def test_stats_are_small_borderless_pills(app):
+    app.open()
+    app.open_market("gezgin")
+    app.page.wait_for_selector("#gezgin-ozet .sayi-kutusu")
+    style = app.page.eval_on_selector("#gezgin-ozet .sayi-kutusu", """k => { const s = getComputedStyle(k);
+        return [s.flexDirection, s.borderTopWidth, parseFloat(s.borderTopLeftRadius) >= 9, k.offsetHeight <= 22]; }""")
+    assert style == ["row", "0px", True, True]  # etiket ve sayı yan yana, çerçevesiz, küçük
     assert app.problems == []
