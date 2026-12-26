@@ -60,6 +60,16 @@ def test_candle_named_in_the_code_is_used_when_none_is_chosen(assistant):
     assert named == chosen
 
 
+def test_saved_compared_and_mixed_strategies_name_their_candle(assistant):
+    weekly = "# Mum: 1w\n" + PLAIN
+    assistant.use("save_strategy", code=weekly, name="Haftalik")
+    assert [row["timeframe"] for row in assistant.use("list_strategies")["strategies"]] == ["1w"]
+    compared = rows_of(assistant.use("compare_strategies", symbol="^NDX", strategies=[{"code": weekly}, {"code": PLAIN}]))
+    assert {row["timeframe"] for row in compared} == {"1w", "1d"}  # satırlar sonuca göre sıralıdır
+    mixed = assistant.use("run_mix", sleeves=[{"code": weekly, "symbol": "^NDX"}, {"code": PLAIN, "symbol": "^GSPC"}])
+    assert rows_of(mixed["sleeves"])[0]["timeframe"] == "1w"
+
+
 def test_list_test_runs_on_weekly_candles(assistant):
     watchlists.save_watchlist("Bankalar", ["GARAN.IS", "AKBNK.IS", "ISCTR.IS", "YKBNK.IS"])
     weekly, daily = (rows_of(assistant.use("run_list_test", code=PLAIN, universe="Bankalar", timeframe=candle)) for candle in ("1w", "1d"))

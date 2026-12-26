@@ -145,7 +145,7 @@ def single_test(answer: dict, trades: int) -> dict:
 
 def comparison(answer: dict) -> dict:
     rows = [{**row, **_test_row(row)} for row in answer["rows"]]
-    columns = ("name", "params", "history_id", *CORE, "p_value", "deflated_sharpe", "verdict", "halted", "looks_ahead", "error")
+    columns = ("name", "timeframe", "params", "history_id", *CORE, "p_value", "deflated_sharpe", "verdict", "halted", "looks_ahead", "error")
     return brief({key: value for key, value in answer.items() if key not in ("benchmark_equity", "rows")} | table(rows, columns))
 
 
@@ -188,7 +188,7 @@ def mix(answer: dict) -> dict:
     short = {key: value for key, value in answer.items() if key not in ("curves", "failed", "data_warnings", "diversification")}
     sleeves = [{**sleeve, **_measures(sleeve)} for sleeve in answer.get("sleeves") or []]
     # Notlar kısalmaz: karma geçmişe yazılmaz, tamamı sonradan okunamazdı
-    return {**brief({**short, "sleeves": table(sleeves, ("name", "target", "weight", "symbols", *CORE, "bench_total_return", "bench_sharpe")),
+    return {**brief({**short, "sleeves": table(sleeves, ("name", "target", "timeframe", "weight", "symbols", *CORE, "bench_total_return", "bench_sharpe")),
                      **_missing(answer)}), **({"notes": answer["notes"]} if answer.get("notes") else {})}
 
 

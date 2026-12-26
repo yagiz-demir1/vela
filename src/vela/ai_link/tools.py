@@ -423,7 +423,7 @@ async def _add_favorite(context: Context, args: FavoriteArgs) -> dict:
 
 
 async def _list_strategies(context: Context, args: NoArgs) -> dict:
-    return {"strategies": [{key: row[key] for key in ("file", "name", "updated_at")} for row in await context.api.get("/api/strategies")]}
+    return {"strategies": [{key: row[key] for key in ("file", "name", "timeframe", "updated_at")} for row in await context.api.get("/api/strategies")]}
 
 
 async def _get_strategy(context: Context, args: FileArgs) -> dict:
