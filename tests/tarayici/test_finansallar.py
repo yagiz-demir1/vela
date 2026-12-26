@@ -517,6 +517,7 @@ def test_table_buttons_sit_right_above_the_table(app):
     app.open("#THYAO.IS/finansallar")
     app.wait_until_ready()
     app.page.wait_for_selector("#finansal-tablo tbody tr")
+    app.page.wait_for_selector("#finansal-egilim svg")  # eğilim grafikleri sonradan gelir ve altındakileri aşağı iter
 
     def box(selector):
         return app.page.locator(selector).bounding_box()

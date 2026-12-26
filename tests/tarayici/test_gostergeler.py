@@ -400,6 +400,9 @@ def pick(app, name):
     app.page.click("#gostergeler")
     app.page.click(f'button[data-gosterge="{name}"]')
     app.page.wait_for_selector(f'button[data-ayar="{name}"]')
+    # Menüden seçince fare grafiğin üstünde kalabilir: değerler imlecin mumunu gösterir ve ⚙ düğmesinin yeri
+    # imleç çekilince kayar. Fareyi kenara al, düğme yerinde dursun.
+    app.page.mouse.move(0, 0)
 
 
 def saved_indicators(app):

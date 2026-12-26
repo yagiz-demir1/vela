@@ -75,7 +75,7 @@ def test_only_one_page_is_open_at_a_time(app):
     assert app.page.get_attribute("#sayfa-tarayici", "aria-pressed") == "false"
     app.page.click("#sayfa-arastirma")  # G-853: açık sayfanın düğmesi grafiğe döndürmez
     assert app.page.is_visible("#arastirma")
-    app.page.click("#arastirma-geri")  # "← Grafik" döndürür
+    app.page.click("#sayfa-anasayfa")  # "Anasayfa" döndürür
     assert app.page.is_visible("#grafik") and not app.page.is_visible("#arastirma")
     assert app.problems == []
 

@@ -1115,9 +1115,12 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .ust .sekme::after, .ust > .dugme[id^="sayfa-"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; background: var(--cizgi); transform: scaleX(0); transition: transform 220ms ease; }
 .ust .sekme:hover::after, .ust .sekme.secili::after, .ust > .dugme[id^="sayfa-"]:hover::after, .ust > .dugme[id^="sayfa-"][aria-pressed="true"]::after { transform: scaleX(1); }
 @media (max-width: 1480px) { /* G-930: "Tarama sistemleri" eklenince dar pencerede ikinci satıra taşmasın */
-  .ust { column-gap: 6px; }
-  .ust .arama { flex-basis: 130px; }
-  .ust > .dugme[id^="sayfa-"], .ust .sekme { padding-inline: 7px; }
+  .ust { column-gap: 4px; }
+  .ust .marka { margin-right: 0; }
+  .ust .arama { flex-basis: 126px; min-width: 126px; padding-inline: 8px; gap: 6px; }
+  .ust .arama input { min-width: 0; }
+  .ust > .dugme[id^="sayfa-"], .ust .sekme { padding-inline: 5px; }
+  .ust #zaman-dilimleri button { padding-inline: 7px; } /* G-1650: "Anasayfa" eklenince */
 }
 
 /* G-136: veri sağlığı sayfası */

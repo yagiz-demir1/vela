@@ -102,7 +102,6 @@ async function check() {
 
 export function setupHealthPage({ onOpenSymbol } = {}) {
   openSymbol = onOpenSymbol ?? (() => {});
-  $('saglik-geri').addEventListener('click', () => showPage(null));
   $('saglik-denetle').addEventListener('click', check);
   $('saglik-sorunlu').addEventListener('change', render);
   // Açılınca liste yüklenir ve depodaki veri hemen denetlenir (indirme yok; hızlı).

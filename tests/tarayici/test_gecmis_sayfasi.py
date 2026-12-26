@@ -43,7 +43,7 @@ def test_tests_are_recorded_and_can_be_compared(app):
     app.open_workshop("gecmis")
     app.page.wait_for_function("() => document.getElementById('gecmis-tablosu').innerText.includes('Henüz kayıt yok')")
     assert app.page.is_disabled("#gecmis-karsilastir")
-    app.page.click("#gecmis-geri")
+    app.page.click("#sayfa-anasayfa")
 
     run_test(app)
     run_test(app, SECOND)

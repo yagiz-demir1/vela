@@ -130,7 +130,6 @@ async function load() {
 
 export function setupMarketPage({ onOpenSymbol } = {}) {
   openSymbol = onOpenSymbol ?? (() => {});
-  $('piyasa-geri').addEventListener('click', () => showPage(null));
   $('piyasa-yenile').addEventListener('click', load);
   bindPageButton('piyasa', load);
 }
