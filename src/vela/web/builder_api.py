@@ -41,7 +41,7 @@ class TemplateCodeRequest(BaseModel):
 class RulesRequest(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     entry: list[RulePart] = Field(min_length=1, max_length=MAX_RULES)
-    exit: list[RulePart] = Field(min_length=1, max_length=MAX_RULES)
+    exit: list[RulePart] | None = Field(default=None, min_length=1, max_length=MAX_RULES)  # None: giriş bozulunca (G-1643)
     entry_join: Literal["ve", "veya"] = "ve"
     exit_join: Literal["ve", "veya"] = "veya"
     direction: Literal["uzun", "kisa"] = "uzun"
@@ -77,9 +77,9 @@ def register_builder_routes(app: FastAPI) -> None:
             right = rule.right.model_dump() if isinstance(rule.right, IndicatorPart) else rule.right
             return {"left": rule.left.model_dump(), "op": rule.op, "right": right}
         try:
-            code = rules_to_code(body.name, [plain(r) for r in body.entry], [plain(r) for r in body.exit],
+            code = rules_to_code(body.name, [plain(r) for r in body.entry], None if body.exit is None else [plain(r) for r in body.exit],
                                  entry_join=body.entry_join, exit_join=body.exit_join, direction=body.direction,
-                                 custom=_own_indicators(body.entry + body.exit))
+                                 custom=_own_indicators(body.entry + (body.exit or [])))
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         return {"code": code}

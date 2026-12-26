@@ -52,6 +52,7 @@ export const NOTES = {
   // research.js, custom-indicators.js, rule_code.py
   'Fikrim: fiyat 50 günlük ortalamanın üstündeyken içeride': ['My idea: in the market while price is above its 50-day average', 'Meine Idee: investiert, solange der Kurs über dem 50-Tage-Schnitt liegt'],
   "RSI'ın son p.yumusatma gününün ortalaması": ['average of RSI over the last p.yumusatma days', 'Durchschnitt des RSI über die letzten p.yumusatma Tage'],
+  'Çıkış: giriş koşulu bozulunca.': ['Exit: when the entry condition breaks.', 'Ausstieg: sobald die Einstiegsbedingung nicht mehr gilt.'],
   'Kural kurucu ile oluşturuldu (değiştirilebilir).': ['Created with the rule builder (you can edit it).', 'Mit dem Regelbaukasten erstellt (änderbar).'],
 };
 
