@@ -1,7 +1,6 @@
 """Strateji bu bölümde ölçülebilir mi (G-1700)? Kod çalıştırılmadan, veri indirilmeden cevaplanır.
 
-Çapraz test ve toplu test katmanlı stratejiyi (G-1701) ve gün içi emirleri ölçer; açılışla işlem yapanı ölçemez. Karma ve
-bugünkü durum katmanlıyı da ölçemez. Çalıştırıcı da reddeder (`sandbox._check_timing`), ama ancak bütün listenin verisi
+Çapraz test ve toplu test katmanlı stratejiyi (G-1701) ve gün içi emirleri ölçer; açılışla işlem yapanı ölçemez. Karma katmanlıyı da ölçemez. Çalıştırıcı da reddeder (`sandbox._check_timing`), ama ancak bütün listenin verisi
 okunduktan sonra. `POST /api/strategy/support` `{code, section, risk?}` → `{refused: mesaj ya da null}`.
 """
 
@@ -18,7 +17,7 @@ from vela.web.risk_settings import RiskSettings
 
 ORDER_SECTIONS = ("capraz", "toplu", "karma")  # gün içi emirleri ölçebilenler (G-1412, G-1450)
 LAYER_SECTIONS = ("capraz", "toplu")  # katmanları sembol sembol ölçebilenler (G-1701)
-Section = Literal["capraz", "toplu", "karma", "durum"]
+Section = Literal["capraz", "toplu", "karma"]
 
 
 class SupportCheck(BaseModel):

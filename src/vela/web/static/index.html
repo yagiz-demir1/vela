@@ -154,12 +154,10 @@
     <!-- 19.12 (G-852): Alarm düğmesi burada, eski H (şirket bildirimi işaretleri, kalktı) yerinde; panel grafiğin altında açılır. -->
     <button type="button" id="sekme-alarm" class="arac" data-alt-sekme="alarm" aria-controls="alt-alarm" aria-pressed="false" aria-label="Alarm" title="Alarm: fiyat, koşul ve strateji alarmları (grafiğin altında açılır)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0" /></svg><span id="alarm-sayisi" class="rozet arac-rozet" hidden></span></button>
     <button type="button" id="dunya-olaylari" class="arac" aria-pressed="false" aria-label="Dünya olayları" title="Dünya olayları: savaş, kriz ve seçimleri grafikte göster/gizle (Haberler → Olaylar)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M12 7.5v5.5M12 16v.5" /></svg></button>
-    <button type="button" id="rejim-bolgeleri" class="arac" aria-pressed="false" aria-label="Piyasa rejimi bölgeleri" title="Piyasa rejimi: yükseliş (yeşil), düşüş (kırmızı) ve yatay (gri) dönemleri göster/gizle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M4 16l5-6 4 3 7-8" /><path d="M14 5h6v6" /></svg></button>
     <button type="button" id="log-olcek" class="arac" aria-pressed="false" aria-label="Logaritmik ölçek" title="Log ölçek: fiyat ekseninde eşit yüzdelik değişimler eşit aralıkta görünür"><span class="arac-yazi" aria-hidden="true">log</span></button>
     <button type="button" id="cizim-miknatis" class="arac" aria-pressed="false" aria-label="Mıknatıs" title="Mıknatıs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4zM6 8h4M14 8h4" /></svg></button>
     <button type="button" id="cizim-kilit" class="arac" aria-pressed="false" aria-label="Çizimleri kilitle" title="Çizimleri kilitle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" /></svg></button>
     <button type="button" id="cizim-gizle" class="arac" aria-pressed="false" aria-label="Çizimleri gizle" title="Çizimleri gizle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12zM9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0" /></svg></button>
-    <button type="button" id="cizim-hepsini-sil" class="arac" aria-label="Bu semboldeki bütün çizimleri sil" title="Bütün çizimleri sil (iki kez bas)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 7V4.5h4V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5" /></svg></button>
   </nav>
 
   <main class="orta">
@@ -317,7 +315,6 @@
           <button type="button" role="tab" id="sekme-kod" aria-controls="alt-kod" aria-selected="true" class="alt-sekme secili" data-alt-sekme="kod" title="Python kodu">Kod</button>
           <button type="button" role="tab" id="sekme-sonuc" aria-controls="alt-sonuc" aria-selected="false" class="alt-sekme" data-alt-sekme="sonuc" title="Strateji testi sonucu">Sonuç</button>
           <button type="button" role="tab" id="sekme-kayitli" aria-controls="alt-kayitli" aria-selected="false" class="alt-sekme" data-alt-sekme="kayitli" title="Kayıtlı stratejilerim">Kayıtlılar</button>
-          <button type="button" role="tab" id="sekme-bugun" aria-controls="alt-bugun" aria-selected="false" class="alt-sekme" data-alt-sekme="bugun" title="Stratejinin bugünkü durumu: listedeki hangi sembolde şu an içeride">Durum</button>
           <button type="button" role="tab" id="sekme-toplu" aria-controls="alt-toplu" aria-selected="false" class="alt-sekme" data-alt-sekme="toplu">Toplu test</button>
           <button type="button" id="strateji-karsilastir" class="alt-sekme" title="Seçili sembolde birkaç stratejiyi ve al-tut'u aynı dönemde yan yana test et">Karşılaştırma</button>
         </div>
@@ -510,32 +507,6 @@
           <table id="alarm-olaylari" class="veri-tablosu">
             <thead><tr><th>Tarih</th><th>Sembol</th><th>Alarm</th></tr></thead>
             <tbody><tr><td class="soluk-not" colspan="3">Henüz tetiklenme yok.</td></tr></tbody>
-          </table>
-        </div>
-      </div>
-      <div id="alt-bugun" class="alt-icerik toplu" role="tabpanel" aria-labelledby="sekme-bugun" hidden>
-        <div class="toplu-sol">
-          <div class="toplu-kontroller">
-            <label class="alan-etiketi">Strateji
-              <select id="bugun-strateji" class="kucuk-kontrol" aria-label="Durumu gösterilecek strateji"></select>
-            </label>
-          </div>
-          <div class="toplu-kontroller">
-            <label class="alan-etiketi">Liste
-              <select id="bugun-evren" class="kucuk-kontrol" aria-label="Durum listesi"></select>
-            </label>
-            <button type="button" id="bugun-goster" class="dugme birincil">▶ Durumu göster</button>
-          </div>
-          <p class="soluk-not">Strateji listedeki her sembolde son güne kadar çalıştırılır: şu an içeride mi, ne zamandan beri. Takip içindir; deneme sayılmaz, geçmişe yazılmaz.</p>
-          <div id="bugun-mesaj" class="strateji-durum" role="status" data-durum="bos"></div>
-          <div id="bugun-baslik" class="toplu-baslik"></div>
-          <div id="bugun-ozet" class="kartlar"></div>
-          <div id="bugun-notlar" class="strateji-notlar"></div>
-        </div>
-        <div class="tablo-kaydirma">
-          <table id="bugun-tablosu" class="veri-tablosu">
-            <thead><tr><th>Sembol</th><th>Ad</th><th>Durum</th><th title="Bu duruma geçilen gün">Başlangıç</th><th title="Bu durumda geçen işlem günü">Gün</th><th title="Başlangıç günündeki kapanış">Giriş</th><th title="Giriş günündeki kapanıştan son kapanışa">Girişten beri</th><th>Son veri</th></tr></thead>
-            <tbody><tr><td class="soluk-not" colspan="8">Henüz bakılmadı. Strateji ve liste seçip "Durumu göster"e bas.</td></tr></tbody>
           </table>
         </div>
       </div>
