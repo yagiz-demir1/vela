@@ -31,7 +31,6 @@ const PAGES = {
   gezgin: { section: 'gezgin', button: 'sayfa-gezgin', group: 'piyasa' }, // G-380: sektör gezgini
   'isi-haritasi': { section: 'isi-haritasi', button: 'sayfa-isi-haritasi', group: 'piyasa' }, // G-1110: ısı haritası
   'veri-sagligi': { section: 'veri-sagligi', button: 'sayfa-veri-sagligi', group: 'piyasa' }, // G-136: veri sağlığı
-  nedensellik: { section: 'nedensellik', button: 'sayfa-nedensellik', group: 'atolye' }, // G-146: nedensellik
 };
 const listeners = [];
 

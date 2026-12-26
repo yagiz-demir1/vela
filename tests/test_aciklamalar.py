@@ -69,16 +69,14 @@ def test_warnings_that_protect_the_user_stay_visible():
 
 
 def _script_and_server_texts() -> str:
-    """JS ve sunucu kaynağındaki metinler; parçalara bölünmüş olanlar birleşik. Nedensellik kapsam dışı."""
+    """JS ve sunucu kaynağındaki metinler; parçalara bölünmüş olanlar birleşik."""
     parts = []
     for path in sorted(APP_DIR.rglob("*.py")):
-        if "causal" not in str(path):
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-            parts += [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        parts += [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
     for path in sorted((STATIC_DIR / "js").glob("*.js")):
-        if "causal" not in path.name:
-            source = path.read_text(encoding="utf-8").replace("\\'", "'").replace('\\"', '"')
-            parts.append(re.sub(r"['`]\s*\+\s*\n?\s*['`]", "", source))
+        source = path.read_text(encoding="utf-8").replace("\\'", "'").replace('\\"', '"')
+        parts.append(re.sub(r"['`]\s*\+\s*\n?\s*['`]", "", source))
     return "\n".join(parts)
 
 

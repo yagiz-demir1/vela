@@ -350,39 +350,6 @@ export const fetchCalendar = (refresh = false) => getJson(`/api/calendar?refresh
 export const fetchWorldEvents = () => getJson('/static/olaylar.json'); // Haberler → Olaylar: elle yazılan liste (G-1599)
 export const fetchWorldEventEffects = () => getJson('/api/world-events/effects'); // olaylardan sonraki piyasa hareketi (G-1600)
 
-// G-146: Strateji atölyesi → Nedensellik
-export const fetchCausalStatus = () => getJson('/api/causal/status');
-export const buildCausalTable = () => sendJson('POST', '/api/causal/build');
-export const fetchCausalColumns = (stocks = false) => getJson(`/api/causal/columns?stocks=${stocks}`);
-export const testCausalChain = (spec, label) => sendJson('POST', '/api/causal/chain', { spec, label });
-export const searchCausal = (body) => sendJson('POST', '/api/causal/search', body);
-export const startCausalDeep = (body) => sendJson('POST', '/api/causal/deep', body); // G-372: derin arama; G-742: {target}
-export const fetchCausalDeep = () => getJson('/api/causal/deep');
-export const autoCausalChain = (body) => sendJson('POST', '/api/causal/auto', body); // G-371: sade zincir
-export const proposeCausal = (request, count, strong = false) => sendJson('POST', '/api/causal/propose', { request, count, strong });
-export const explainCausalResult = (result, strong = false) => sendJson('POST', '/api/causal/explain', { result, strong });
-export const runCausalLoopRound = (body) => sendJson('POST', '/api/causal/loop', body);
-export const fetchCausalLoop = () => getJson('/api/causal/loop');
-export const askCausalQuestion = (question, strong = false) => sendJson('POST', '/api/causal/question', { question, strong });
-export const fetchSearchBudget = () => getJson('/api/causal/situation/budget'); // G-424: aylık haber araması sayacı
-export const saveSearchLimit = (limit) => sendJson('POST', '/api/causal/situation/budget', { limit });
-export const fetchCausalEventForward = () => getJson('/api/causal/event-forward'); // G-425: olay tahminlerinin ileri testi
-export const fetchCausalChainPredictions = () => getJson('/api/causal/chain-predictions'); // G-475: zincir tahminlerinin ileri testi
-export const askCausal = (body) => sendJson('POST', '/api/causal/ask', body); // G-424: tek soru kutusu
-export const fetchCausalSections = () => getJson('/api/causal/sections'); // G-479: Sektör / Makro bölümlerinin seçenekleri
-export const runCausalSection = (body) => sendJson('POST', '/api/causal/sections', body);
-export const fetchCausalNewsLog = (limit = 50) => getJson(`/api/causal/news-log?limit=${limit}`); // G-470: bulunan haberlerin kaydı
-export const fetchCausalTrials = () => getJson('/api/causal/trials');
-export const fetchCausalSettings = () => getJson('/api/causal/settings'); // G-740: bulma / doğrulama ayrımı
-export const saveCausalSettings = (body) => sendJson('PUT', '/api/causal/settings', body);
-export const fetchCausalScorecard = () => getJson('/api/causal/scorecard?forward_counts=false');
-export const fetchCausalChainCard = () => getJson('/api/causal/chain-card'); // G-205
-export const addCausalForward = (trialId) => sendJson('POST', '/api/causal/forward', { trial_id: trialId }); // G-205
-export const explainSharpMoves = (body) => sendJson('POST', '/api/causal/sharp', body);
-export const compareCausalRelation = (spec, split) => sendJson('POST', '/api/causal/relation', { spec, split });
-export const findContraryMoves = (spec, label) => sendJson('POST', '/api/causal/contrary', { spec, label });
-export const checkCausalConfounders = (body) => sendJson('POST', '/api/causal/confound', body); // G-173
-
 // 11.12: Haberler → Başlıklar; grafikte şirket bildirimi işaretleri (aynı arşiv)
 export const fetchNews = (params = {}) => getJson(`/api/news?${new URLSearchParams(
   Object.entries(params).filter(([, value]) => value !== '' && value !== undefined && value !== null))}`);

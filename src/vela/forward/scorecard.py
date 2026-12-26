@@ -3,8 +3,6 @@
 Kaynaklar (hepsi sonradan değiştirilemeyen ileri kayıtlardır; geçmişe bakarak ayar yapılamaz):
 - **Kağıt işlem takipleri** (`forward/paper.py`): kullanıcının kendi stratejileri, maliyet düşülmüş.
 - **Sabit stratejiler** (`forward/journal.py`, G-053): GitHub'ın her gün kaydettiği beş klasik strateji, maliyetsiz.
-- **Nedensellik zincirleri** (`causal/forward.py`): kayıttan sonraki olaylarla; sonuç Nedensellik → Zincir karnesiyle
-  aynı (`causal/chain_card.py`, izlenen bütün zincirlerle şans düzeltmeli): tutuyor/zayıf/tutmuyor/bekliyor (G-206).
 
 Strateji satırının hesabı:
 - Günlük fark = strateji getirisi − al-tut getirisi; aynı gün birden çok sembol varsa ortalaması (eşit ağırlık).
@@ -31,8 +29,6 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from vela.causal import chain_card
-from vela.causal.step import wilson
 from vela.engine.market_rules import trade_cost_bps
 from vela.forward import paper
 from vela.forward.journal import final_rows
@@ -44,9 +40,6 @@ ALPHA = 0.05
 YEAR = 252
 GOOD_RATIO = 1.0  # G-1010: "iyi strateji" = al-tut'a yıllık farkı, farkın yıllık oynaklığı kadar (bilgi oranı 1)
 POWER = 0.8  # gereken süre: iyi stratejinin bu olasılıkla "iyi" hükmü aldığı kayıt uzunluğu
-CHAIN_STATUSES = ("tutuyor", "zayif", "tutmuyor", "bekliyor", "hata")
-# Zincir karnesinin sonucu → karnedeki sütun ("erken": kayıttan sonra 30 olay birikmedi)
-CHAIN_COLUMN = {"tutuyor": "tutuyor", "zayif": "zayif", "tutmuyor": "tutmuyor", "erken": "bekliyor", "hata": "hata"}
 
 NOTES = [
     f"Hüküm için en az {MIN_DAYS} iş günü (≈3 ay) gerekir; daha kısa kayıtta getiriler şanstan ayırt edilemez.",
@@ -55,6 +48,16 @@ NOTES = [
     "İsabet: pozisyonda geçen günlerin kaçında kazandırdığı. Yarı yarıya civarı yazı turadan farksızdır.",
     "Kağıt işlemlerde maliyet düşülür; GitHub'daki sabit stratejilerde düşülmez.",
 ]
+
+
+def wilson(hits: int, n: int, z: float = 1.959964) -> tuple[float, float]:
+    """Oranın Wilson güven aralığı (varsayılan %95); örnek yoksa (0, 1)."""
+    if n == 0:
+        return (0.0, 1.0)
+    p = hits / n
+    centre = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return (max(0.0, centre - half), min(1.0, centre + half))
 
 
 def _empty_line() -> dict[str, Any]:
@@ -223,31 +226,3 @@ def scorecard(trackings: list[dict[str, Any]], paper_journal: pd.DataFrame, jour
              for line in judged]
     return {"lines": clean, "family": family, "min_days": MIN_DAYS, "goal_days": GOAL_DAYS, "notes": NOTES,
             "evidence": evidence(family)}
-
-
-def chain_summary(rows: list[dict[str, Any]], alpha: float = ALPHA) -> dict[str, Any]:
-    """Zincir ileri kaydının kaynağa göre sayımı. `rows`: `causal.forward.check_all` çıktısı.
-
-    G-206: sonuç Nedensellik → Zincir karnesiyle aynı hesaptan (`chain_card.card`): "tutuyor" yazıldığı yönde ve izlenen
-    bütün zincirlerle Benjamini-Hochberg düzeltmesinden geçen; tek başına anlamlı ama geçemeyen "zayif". Oran sadece
-    hükmü verilmiş (tutuyor + zayıf + tutmuyor) kayıtlardan. `text`: karnenin şansla karşılaştırma özeti.
-    """
-    card = chain_card.card([], rows, alpha=alpha)
-    sources: dict[str, dict[str, Any]] = {}
-    for row in card["rows"]:
-        source = str(row.get("source") or "bilinmiyor")
-        item = sources.setdefault(source, {"source": source, "total": 0, **{status: 0 for status in CHAIN_STATUSES}})
-        item["total"] += 1
-        item[CHAIN_COLUMN.get(row["result"], "hata")] += 1
-    out = []
-    for item in sources.values():
-        decided = item["tutuyor"] + item["zayif"] + item["tutmuyor"]
-        item["decided"] = decided
-        if decided:
-            item["rate"] = item["tutuyor"] / decided
-            item["low"], item["high"] = wilson(item["tutuyor"], decided)
-        else:
-            item["rate"] = item["low"] = item["high"] = None
-        out.append(item)
-    out.sort(key=lambda item: -item["total"])
-    return {"sources": out, "total": len(rows), "chance_rate": alpha / 2, "text": card["summary"]["text"]}

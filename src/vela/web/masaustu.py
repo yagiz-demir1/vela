@@ -188,7 +188,7 @@ def prepare_environment(data: Path, bundle: Path | None, env: MutableMapping[str
             env["VELA_UYELIK_DOSYASI"] = str(bundle / "veri" / "endeks_degisiklikleri.csv")
         # Politika faizleri ve enflasyon serileri de pakette (06.12): yoksa exe'de nakit faizi ve reel getiri
         # hesaplanamıyordu (depo kökü aranıyor, pakette yok).
-        # Jeopolitik risk endeksi (G-427): nedensellik tablosu programda kurulurken okunur.
+        # Jeopolitik risk endeksi (G-427): hizalı tablo (vela.data.panel) kurulurken okunur.
         for key, folder in (("VELA_FAIZ_DIR", "faiz"), ("VELA_MAKRO_DIR", "makro"),
                             ("VELA_JEOPOLITIK_DIR", "jeopolitik")):
             current = env.get(key)
@@ -398,7 +398,7 @@ def self_test(url: str, live_symbol: str | None = None) -> bool:
 
 
 def parquet_works() -> bool:
-    """Geçici klasöre küçük bir Parquet tablosu yazıp geri okur (nedensellik tablosu bu biçimde)."""
+    """Geçici klasöre küçük bir Parquet tablosu yazıp geri okur (veri paketi bu biçimde)."""
     import tempfile
 
     import pandas as pd

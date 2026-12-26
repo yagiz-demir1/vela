@@ -21,27 +21,18 @@ SRC = ROOT / "src"
 
 # Modül adı ya da "modül:ad" → neden. Boş kalması hedeflenir.
 IZINLI = {
-    # Nedensellik motoru başka bir çalışmada geliştiriliyor; bağlanınca kullanılacak.
-    "vela.causal.step:run_step": "nedensellik adım adım çalıştırıcı (geliştiriliyor)",
-    "vela.causal.sharp:known_causes": "nedensellik bilinen nedenler (geliştiriliyor)",
     # Gece veri hazırlığı: iş akışı gizli vela-veri deposunda (python -m vela.data.nightly).
     "vela.data.nightly": "gece veri hazırlığı (iş akışı vela-veri'de)",
     # G-882: veri karnesi; gece veri hazırlığı (`nightly.prepare`) yazar, komut satırından da okunur.
     "vela.data.readiness": "veri karnesi (gece veri hazırlığından, iş akışı vela-veri'de)",
     # G-780: haber olay kaydı; iş akışı gizli vela-veri deposunda (python -m vela.causal.headline_log).
     "vela.causal.headline_log": "haber olay kaydı (iş akışı vela-veri'de)",
-    # G-785: olay kütüphanesi paketi; gece iş akışının son adımı (python -m vela.causal.event_pack).
-    "vela.causal.event_pack": "olay kütüphanesi paketi (iş akışı vela-veri'de)",
-    # G-787: önceden hesaplanmış olay etkileri; haftalık iş akışı (python -m vela.causal.effect_pack).
-    "vela.causal.effect_pack": "olay etkileri tablosu (iş akışı vela-veri'de)",
     # G-798: Wikipedia güncel olaylar kaydı; iş akışı gizli vela-veri deposunda (python -m vela.causal.wiki_log).
     "vela.causal.wiki_log": "Wikipedia olay kaydı (iş akışı vela-veri'de)",
     # G-1602: Olaylar listesine yeni olay önerisi; aynı iş akışının son adımı (python -m vela.causal.event_suggestions).
     "vela.causal.event_suggestions": "yeni olay önerisi (iş akışı vela-veri'de)",
     # G-817: tür doğruluğu ölçümü; elle başlatılan iş akışı gizli vela-veri deposunda (python -m vela.causal.accuracy).
     "vela.causal.accuracy": "tür doğruluğu ölçümü (iş akışı vela-veri'de)",
-    # Hizalı tablo (nedensellik altyapısı): doldurulmuş kapanış, nedensellik testleri bağlanınca kullanılacak.
-    "vela.data.panel:asof_close": "hizalı tablo yardımcısı (nedensellik altyapısı)",
     # Komut satırı aracı: README ve testler belgeliyor (python -m vela.experiments.run).
     "vela.experiments.run": "deney komut satırı aracı",
     # Sabitler (G-242): testlerin sözleşme olarak okuduğu listeler.
@@ -55,12 +46,7 @@ IZINLI = {
 IZINLI_YOLLAR = {
     "/api/hesap/oturum": "sitenin kapısı çağırır (vela.gate.link, G-1326)",
     "/api/karne": "ileri test karnesi: ekranı G-540'ta kalktı (Yağız: veriyi sakla), biriken kayıtlar bununla ölçülür",
-    "/api/karne/zincirler": "ileri test karnesi (G-540)",
     "/api/forward": "ileri test günlüğünün özeti (G-540)",
-    "/api/causal/events": "ilişki istatistiği; 25.12'deki çalışmada ele alınacak",
-    "/api/causal/effect": "ilişki istatistiği; 25.12'deki çalışmada ele alınacak",
-    "/api/causal/stock-view": "ilişki istatistiği; 25.12'deki çalışmada ele alınacak",
-    "/api/causal/analog": "ilişki istatistiği; 25.12'deki çalışmada ele alınacak",
 }
 JS = SRC / "vela" / "web" / "static" / "js"
 

@@ -10,7 +10,7 @@ Seviyeler (`quality`/`health` ile aynı dil):
   şüpheli gün var (ardışık iki işlem günü arasında ×3'ten büyük ya da 1/3'ten küçük hareket, `quality` ile aynı eşik;
   tahvil getirisi serileri `YIELD_SYMBOLS` hariç: sıfıra yakın getiride oran anlamsızdır); son değer `MAX_STALE_DAYS`
   iş gününden eski.
-  Boşluk eşiği `panel.MAX_FILL_DAYS` (5) değil 10'dur: gerçek tabloda 5–6 iş günlük boşluklar bayram ve Japonya'nın uzun
+  Boşluk eşiği 5 değil 10'dur: gerçek tabloda 5–6 iş günlük boşluklar bayram ve Japonya'nın uzun
   tatilleridir (19.12 ölçümü: 1.200 kapanışın 223'ü); 10'u aşanlar (7 sütun) gerçek veri kesintisidir.
 - "bilgi": sonu bilinen kaynaklar (POLECAT 2024 ortasında biter, UCDP sonradan derlenir) bayat; bu beklenen durumdur.
 - "tamam": sorun yok.

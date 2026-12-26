@@ -25,10 +25,7 @@ MIN_NODES = 25
 MIN_JS_CHARS = 60
 
 # "dosya:fonksiyon" kümeleri → neden. Boş kalması hedeflenir.
-IZINLI = {
-    frozenset({"src/vela/causal/loop.py:_read", "src/vela/causal/situation.py:_read"}):
-        "olay tabanlı nedensellik başka bir çalışmada geliştiriliyor (12.12); o iş bitince birleştirilecek",
-}
+IZINLI: dict[frozenset, str] = {}
 
 
 def _python_groups() -> list[set[str]]:

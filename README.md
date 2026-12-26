@@ -26,11 +26,11 @@ A strategy that looks good on one symbol may have fit it by chance. The cross te
 
 ![Cross test: list summary and symbol results](docs/ekran/cross-test.png)
 
-### 4. Relationship statistics (cause and effect)
+### 4. World events
 
-"What happens to Y after X?" is measured from similar past events: interest rates, oil, VIX or a news event against sectors and stocks, compared with ordinary days. The result is a reaction measure, not proof of causality and not investment advice. The screenshot uses sample data.
+A date ruler with 71 entries since 2001: wars, crises, trade disputes and elections in large countries. Click a title to read what happened, how long it lasted and how the most affected markets moved afterwards. The numbers show what happened after the event, not that the event caused it. The same events are marked on the chart.
 
-![Relationship statistics: past effect of an event on sectors](docs/ekran/relationship-statistics.png)
+![World events with the market move that followed](docs/ekran/events.png)
 
 ### 5. News archive
 
@@ -124,7 +124,7 @@ You add the Gemini key yourself; the key stays on your computer and never enters
 2. Paste it in Settings → AI → "Save". It is checked with Google and written to `anahtarlar.env` in `%LOCALAPPDATA%\Velmast` (the repository folder when running from source).
 3. Optional: so that a paid key is used when the free quota runs out, add the line `GEMINI_UCRETLI_API_KEY=...` to that file.
 
-News archive (optional): so that Causality → "Update headlines" also downloads the hourly headline archive from the private `vela-veri` repository, paste a data key in Settings → Data → "Save key" (it is checked and written to the same file; the data pack with prices and financials then downloads too). Create the key at GitHub → Settings → Developer settings → Fine-grained tokens, only for the `vela-veri` repository and with the "Contents: Read-only" permission.
+News archive (optional): so that News → "Update headlines" also downloads the hourly headline archive from the private `vela-veri` repository, paste a data key in Settings → Data → "Save key" (it is checked and written to the same file; the data pack with prices and financials then downloads too). Create the key at GitHub → Settings → Developer settings → Fine-grained tokens, only for the `vela-veri` repository and with the "Contents: Read-only" permission.
 
 ---
 

@@ -204,57 +204,6 @@ def fake_calendar() -> str:
     ])
 
 
-def fake_causal_ask(prompt: str) -> str:
-    """Nedensellik sekmesinin sahte modeli (G-146): istemdeki ilk iki sektörden bir zincir önerir."""
-    import json
-    import re
-
-    if "SADECE sınıflamak" in prompt:  # tek soru kutusu (G-424): petrolün sert düşüşü sorulmuş sayılır
-        if "güncel durum" in prompt.split("Soru:")[1].split("\n")[0]:
-            return json.dumps({"mode": "durum", "events": []})
-        return json.dumps({"mode": "olay", "events": ["sert_dusus:BZ=F", "jeopolitik:catisma"]})
-    if "numaralı haber başlıkları" in prompt:  # RSS başlık taraması (G-477): ilk başlık petrol, ikincisi listede yok
-        return json.dumps([{"n": 1, "type": "sert_dusus:BZ=F", "summary": "Petrol fiyatı bir günde sert düştü."},
-                           {"n": 2, "type": "diger", "summary": "Bir şirket yeni fabrika açtı."}])
-    if "sayfa metni" in prompt:  # sayfa teyidi (G-478): okunan ilk haberin özeti sayfadan kesinleşir
-        return json.dumps([{"n": 1, "type": "sert_dusus:BZ=F", "summary": "OPEC kararından sonra petrol bir günde sert düştü."}])
-    if "neden-sonuç zinciri kurmak" in prompt:  # haberden zincir (G-474): iki geçerli, bir geçersiz (süre) zincir
-        premise = prompt.split("Öncül (kullanıcının yazdığı): ")[1].split("\n")[0]
-        series = re.findall(r"- (close:[^ ]+): ", prompt.split("Seriler (kod: ad):")[1].split("Olay türleri")[0])[0]
-        first = {"text": premise, "news": 1 if "Güncel haberler" in prompt else 0, "event": "yok"}
-
-        def chain(steps, direction, days, mechanism):
-            return {"steps": [first, *({"text": text, "news": 0, "event": event} for text, event in steps)],
-                    "prediction": {"series": series, "direction": direction, "days": days}, "mechanism": mechanism}
-
-        return json.dumps({"chains": [
-            chain([("Petrol fiyatı sert düşer", "sert_dusus:BZ=F"), ("Sektörün gelir beklentisi zayıflar", "yok")],
-                  "asagi", 5, "Sahte zincir: gelişme petrolü düşürür, sektör geriler"),
-            chain([("Jeopolitik gerilim yatışır", "jeopolitik:yumusama")], "yukari", 20, "Sahte karşı senaryo"),
-            chain([("Geçersiz süreli zincir", "yok")], "yukari", 7, "Sahte geçersiz zincir")]})
-    if "SADE DİLLE" in prompt:  # sonuç açıklaması (G-154): sayı içermeyen sahte metin denetimden geçer
-        return "Sahte açıklama: neden olduğunda zincir her zamankinden sık gerçekleşti."
-    sectors = re.findall(r"- (close:sektor:[^ ]+) ", prompt)[:2]
-    chain = {"mechanism": "Sahte mekanizma: petrol düşünce sektörler etkilenir",
-             "cause": {"column": "close:BZ=F", "direction": "down"},
-             "steps": [{"column": column, "direction": "down", "lag": [1, 1]} for column in sectors]}
-    if "TEK BİR" in prompt and "close:XU100.IS" in prompt:  # soru çevirisi (G-153): son adım endeksten arındırılır
-        chain["steps"][-1]["market"] = "close:XU100.IS"
-    return "```json\n" + json.dumps([chain]) + "\n```"
-
-
-CAUSAL_STRONG: list[bool] = []  # G-153: sahte modelin hangi çağrıda "güçlü model" istendiği
-
-
-CAUSAL_OPTIONS: list[dict] = []  # G-155: fabrikaya verilen seçenekler (ücretli geçiş vb.)
-
-
-def fake_causal_factory(strong: bool = False, **options):
-    CAUSAL_STRONG.append(strong)
-    CAUSAL_OPTIONS.append(options)
-    return fake_causal_ask
-
-
 def fake_news_refresh(path):
     """G-167: "Başlıkları güncelle"nin sahtesi; ağa çıkmaz, arşive bir şey yazmaz."""
     return {"new": 3, "total": 3, "failed": {}, "archive": {"status": "indirildi", "new": 2},
@@ -302,25 +251,6 @@ class RequestCounter:
         finally:
             with self.lock:
                 self.active -= 1
-
-
-CAUSAL_SEARCHES: list[str] = []  # G-470: sahte haber aramasına gelen istemler
-
-
-def fake_causal_search(strong: bool = False):
-    """Google aramalı Gemini'nin yerine (G-470): iki gün önceki iki haberi sabit olay türleriyle döndürür."""
-    def search(prompt: str, schema: dict | None = None) -> dict:
-        import json
-        from datetime import UTC, datetime, timedelta
-
-        CAUSAL_SEARCHES.append(prompt)
-        day = (datetime.now(UTC) - timedelta(days=2)).strftime("%Y-%m-%d")
-        items = [{"type": "sert_dusus:BZ=F", "summary": "Petrol fiyatı bir günde sert düştü.", "date": day,
-                  "source": "Sahte Ajans"},
-                 {"type": "sirket:temettu", "summary": "Bir şirket temettü kararı açıkladı.", "date": day, "source": "KAP"}]
-        return {"text": json.dumps(items), "sources": [{"title": "ornek.com", "url": "https://ornek.com/haber"}],
-                "queries": ["bist 100 haber"], "model": "sahte arama"}
-    return search
 
 
 NEWS_FETCHES: list[str] = []  # G-477: sahte RSS okuyucuya gelen adresler
@@ -375,9 +305,9 @@ class RunningServer:
                          financials_source=fake_financials_source, results_db=Path(store_root) / "sonuclar.sqlite",
                          research_proposer=lambda keys: FakeResearchProposer(), forward_fetch=fake_journal,
                          calendar_fetch=fake_calendar, events_source=fake_events_source,
-                         paper_clock=lambda: PAPER_CLOCK["now"], causal_ask=fake_causal_factory,
+                         paper_clock=lambda: PAPER_CLOCK["now"],
                          news_refresh=fake_news_refresh, fundamentals_pit_source=fake_pit_source,
-                         causal_search=fake_causal_search, news_fetch=fake_news_fetch,
+                         news_fetch=fake_news_fetch,
                          scan_ask=lambda: fake_scan_ask, index_weights_fetch=fake_index_weights)
         self.requests = RequestCounter(app)
         self.server = uvicorn.Server(uvicorn.Config(self.requests, host="127.0.0.1", port=self.port,

@@ -22,7 +22,6 @@ def windows() -> set[str]:
     found |= {f"pencere:{name}" for name in re.findall(r'<dialog id="([^"]+)"', HTML)}
     found |= {f"ayar:{name}" for name in re.findall(r'class="ayar-icerik" data-bolum="([^"]+)"', HTML)}
     found |= {f"faktor:{name}" for name in re.findall(r'data-faktor-sekme="([^"]+)"', HTML)}
-    found |= {f"nd:{name}" for name in re.findall(r'class="nd-bolum" data-bolum="([^"]+)"', HTML)}
     return found
 
 
@@ -33,7 +32,7 @@ def covered() -> set[str]:
 
 def test_every_window_is_in_the_guide():
     found = windows()
-    assert len(found) > 45, sorted(found)
+    assert len(found) > 40, sorted(found)
     assert sorted(found - covered()) == []
 
 

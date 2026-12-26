@@ -159,45 +159,14 @@ def test_missing_journal_gives_no_lines(tmp_path):
 # --- zincirler ---
 
 
-def test_chain_summary_counts_by_source():
-    rows = ([{"source": "gemini", "status": "tutuyor", "n": 60, "lift": 0.1, "p_value": 1e-6}] * 2
-            + [{"source": "gemini", "status": "tutmuyor", "n": 60, "lift": 0.0, "p_value": 0.8}] * 6
-            + [{"source": "gemini", "status": "bekliyor", "n": 5, "lift": 0.0, "p_value": None}] * 3
-            + [{"source": "elle", "status": "hata"}])
-    summary = scorecard.chain_summary(rows)
-    assert summary["chance_rate"] == pytest.approx(0.025)
-    gemini = next(item for item in summary["sources"] if item["source"] == "gemini")
-    assert (gemini["total"], gemini["tutuyor"], gemini["tutmuyor"], gemini["bekliyor"]) == (11, 2, 6, 3)
-    assert gemini["decided"] == 8 and gemini["rate"] == pytest.approx(0.25)
-    assert gemini["low"] < 0.25 < gemini["high"]
-    other = next(item for item in summary["sources"] if item["source"] == "elle")
-    assert other["hata"] == 1 and other["rate"] is None
-    assert summary["total"] == 12
-    assert "şanstan" in summary["text"]  # Nedensellik → Zincir karnesi ile aynı özet
-
-
-def test_chain_summary_uses_corrected_result_like_the_causal_page():  # G-206
-    """Tek başına p < 0,05 ama izlenen bütün zincirlerle düzeltilince geçemeyen "zayıf" sayılır, "tutuyor" değil."""
-    rows = ([{"source": "gemini", "status": "tutmuyor", "n": 60, "lift": 0.0, "p_value": 0.9}] * 40
-            + [{"source": "gemini", "status": "tutuyor", "n": 60, "lift": 0.1, "p_value": 0.03}])
-    (gemini,) = scorecard.chain_summary(rows)["sources"]
-    assert gemini["tutuyor"] == 0 and gemini["zayif"] == 1 and gemini["tutmuyor"] == 40
-    assert gemini["decided"] == 41 and gemini["rate"] == 0
-
-
 # --- API ---
 
 
-def test_api_scorecard_and_chains(tmp_path, monkeypatch):
+def test_api_scorecard(tmp_path, monkeypatch):
     monkeypatch.setenv("VELA_KAGIT_DIR", str(tmp_path / "kagit"))
     monkeypatch.setenv("VELA_ILERI_DOSYASI", str(tmp_path / "yok.csv"))
-    state = {"rows": [{"source": "gemini", "status": "bekliyor"}]}
-
-    def rows():
-        return state["rows"]
-
     app = FastAPI()
-    register_scorecard_routes(app, chain_rows=rows)
+    register_scorecard_routes(app)
     client = TestClient(app)
     paper.add_tracking(strategy_file="s", name="S", code="x", symbols=["AAPL"], source="AAPL",
                        now=_utc("2026-11-01 12:00"))
@@ -206,49 +175,15 @@ def test_api_scorecard_and_chains(tmp_path, monkeypatch):
     (line,) = body["lines"]
     assert line["name"] == "S" and line["days"] == 0 and line["verdict"] == "erken"
     assert body["notes"]
-    chains = client.get("/api/karne/zincirler").json()
-    assert chains["available"] and chains["total"] == 1 and chains["sources"][0]["bekliyor"] == 1
-    assert "Henüz hükmü verilen zincir yok" in chains["text"]
-    state["rows"] = None
-    missing = client.get("/api/karne/zincirler").json()
-    assert not missing["available"] and missing["sources"] == [] and "Veriyi hazırla" in missing["message"]
 
 
-def test_app_serves_scorecard_and_reports_missing_causal_table(tmp_path, monkeypatch):
+def test_app_serves_the_scorecard(tmp_path, monkeypatch):
     from vela.web.app import create_app
 
     monkeypatch.setenv("VELA_KAGIT_DIR", str(tmp_path / "kagit"))
     monkeypatch.setenv("VELA_ILERI_DOSYASI", str(tmp_path / "yok.csv"))
-    monkeypatch.setenv("VELA_NEDENSELLIK_DIR", str(tmp_path / "nedensellik"))
     client = TestClient(create_app(store_root=tmp_path / "depo", results_db=tmp_path / "s.sqlite"))
     assert client.get("/api/karne").json()["lines"] == []
-    missing = client.get("/api/karne/zincirler")
-    assert missing.status_code == 200 and not missing.json()["available"]
-    assert "Veriyi hazırla" in missing.json()["message"]
-
-
-def test_workspace_chain_rows_measure_the_real_forward_log(tmp_path, monkeypatch):
-    """Nedensellik sekmesiyle aynı ölçüm: ileri kayıttaki zincir sonraki olaylarla 'tutuyor' sayılır."""
-    from test_causal_propose import CHAIN, _panel, _symbols
-
-    from vela.causal import forward, propose, workspace
-    from vela.web.scorecard_api import workspace_chain_rows
-
-    monkeypatch.setenv("VELA_NEDENSELLIK_DIR", str(tmp_path))
-    log = forward.ForwardLog(workspace.folder() / forward.FILE)
-    spec = propose.normalize(CHAIN)["spec"]
-    log.add_chain(spec, source="gemini", label="m", trial_id=1, start="2018-01-01")
-    log.add_chain(spec, source="gemini", label="m", trial_id=2, start="2023-12-01")  # henüz az olay
-
-    class Work:
-        symbols = _symbols()
-
-        def load(self):
-            return _panel(link=0.9, seed=2)
-
-    summary = scorecard.chain_summary(workspace_chain_rows(Work())())
-    (gemini,) = summary["sources"]
-    assert (gemini["tutuyor"], gemini["bekliyor"], gemini["decided"]) == (1, 1, 1)
 
 
 def test_hit_interval_uses_days_not_symbol_days_when_symbols_move_together():

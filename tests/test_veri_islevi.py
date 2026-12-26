@@ -8,7 +8,6 @@ from pathlib import Path
 
 import pytest
 
-from vela.causal import headline_log
 from vela.data import finansal_gece, news_sync, pack_sync, private_repo
 
 SOURCE = Path("bulut/veri.ts")
@@ -100,8 +99,8 @@ def test_only_the_files_the_program_needs_can_be_asked_for(run):
 
 def test_every_address_the_program_downloads_is_allowed(run):
     urls = [pack_sync.RELEASE_URL, news_sync.ARCHIVE_URL, finansal_gece.PREPARED_URL,
-            *[headline_log.REMOTE_URL.format(name=name)
-              for name in (headline_log.SUMMARY_FILE, headline_log.RECENT_FILE, headline_log.FILE)]]
+            *[f"{private_repo.REPO}contents/{name}?ref=kayit/haber-olaylari"  # G-1604: yalnız eski sürümler indirir
+              for name in ("haber-olay-ozet.json", "haber-olaylari-son.csv", "haber-olaylari.csv")]]
     answers, github = run(*[ask(url.removeprefix(private_repo.REPO)) for url in urls],
                           body={"assets": [], "download_url": "https://indir.example/x?token=1"})
     assert [status for status, _ in answers] == [200] * len(urls)

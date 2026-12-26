@@ -40,7 +40,7 @@ from urllib.parse import urlsplit
 
 import pandas as pd
 
-from vela.causal import question
+from vela.causal import common
 
 FILE = Path(__file__).resolve().parents[3] / "veri" / "haber" / "on_filtre.csv"
 MARK = "elendi (filtre)"  # elenen satırın `model` sütunu (Yağız'ın yazdığı işaret)
@@ -57,7 +57,7 @@ Rules = tuple[tuple[str, str, str], ...]
 
 def fold(text: str) -> str:
     """Karşılaştırma biçimi: küçük harf, Türkçe ve aksanlı harfler ASCII, harf ve rakam dışındaki her şey tek boşluk."""
-    plain = unicodedata.normalize("NFKD", question._fold(str(text)))
+    plain = unicodedata.normalize("NFKD", common.fold(str(text)))
     return " ".join(_WORD.findall("".join(letter for letter in plain if not unicodedata.combining(letter))))
 
 

@@ -318,19 +318,6 @@ export const TOPICS = [
     page: 'karma',
   },
   {
-    group: 'Strateji atölyesi',
-    title: 'İlişki istatistiği bölümleri',
-    covers: ['sayfa:nedensellik', 'nd:soru', 'nd:zincir', 'nd:derin', 'nd:arama', 'nd:gemini', 'nd:sert', 'nd:kayit'],
-    text: [
-      'Soru: cümleyle sor. Zincir: neden-sonuç adımlarını kur ve ölç.',
-      'Derin arama ve Sektör araması: olası zincirleri kendisi tarar. Gemini önerisi: model zincir önerir, motor ölçer.',
-      'Sert hareketler: en uç günler ve bilinen nedenleri. Kayıt: bütün denemeler ve ileri test karnesi.',
-      'Bu bölümler "Diğer bölümler" ile açılır. Hepsi ilişkiyi ölçer, nedeni kanıtlamaz.',
-    ],
-    target: () => $('nd-eski-ac'),
-    page: 'nedensellik',
-  },
-  {
     group: 'Haberler',
     title: 'Olaylar',
     covers: ['sayfa:olaylar'],
@@ -411,7 +398,7 @@ export const TOPICS = [
   {
     group: 'Ayarlar',
     title: 'Ayarlar: entegrasyon ve detaylar',
-    covers: ['ayar:yapay', 'ayar:arama', 'ayar:hatalar', 'ayar:hakkinda'],
+    covers: ['ayar:yapay', 'ayar:hatalar', 'ayar:hakkinda'],
     text: [
       'Entegrasyon: Gemini anahtarını buraya girersin; sadece bu bilgisayarda kalır.',
       'Veri → Haber araması: ücretli aramanın aylık sınırı (0 = arama yok).',

@@ -1,5 +1,4 @@
-"""G-215: Arayüz English seçiliyken Gemini'nin yazdığı metinler (nedensellik önerisi, ortak neden, "Gemini ile anlat",
-strateji yorumu) İngilizce gelsin (Yağız 11.12).
+"""G-215: Arayüz English seçiliyken Gemini'nin yazdığı metinler (strateji yorumu) İngilizce gelsin (Yağız 11.12).
 
 Sayfa her istekte `X-Vela-Dil` başlığıyla dili bildirir (`js/i18n.js`); sunucu bunu isteğin süresince
 `ANSWER_LANGUAGE`'a yazar; `GeminiProposer` kurulurken bu dili alır ve Gemini'den o dilde cevap ister. Ağa çıkılmaz.
@@ -11,7 +10,6 @@ import json
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from vela.causal import explain
 from vela.research.gemini import ANSWER_LANGUAGE, GeminiProposer
 from vela.web.answer_language import AnswerLanguage
 from vela.web.app import create_app
@@ -84,16 +82,6 @@ def test_app_reads_the_language_header():
     assert any(item.cls is AnswerLanguage for item in app.user_middleware)
 
 
-def test_number_check_accepts_english_number_style():
-    from test_causal_explain import LABELS, _result
-
-    allowed = explain.allowed_numbers(_result(), LABELS)
-    text = "The path happened 15.9% of the time (base rate 10.2%) in 328 events; 16 percent overall, p 0.002."
-    assert explain.unknown_numbers(text, allowed) == []
-    assert explain.unknown_numbers("It happened in 2,000 events.", allowed) == []
-    assert explain.unknown_numbers("Probability 73%, in 500 events.", allowed) == ["73", "500"]
-
-
 # --- G-450: Almanca (Deutsch) ------------------------------------------------------------------------------------------
 
 
@@ -116,12 +104,3 @@ def test_german_header_sets_german_for_the_request():
     client = TestClient(app)
     assert client.get("/dil", headers={"X-Vela-Dil": "de"}).json() == "de"
     assert client.get("/dil", headers={"X-Vela-Dil": "fr"}).json() == "tr"  # bilinmeyen dil: Türkçe
-
-
-def test_number_check_accepts_german_number_style():
-    from test_causal_explain import LABELS, _result
-
-    allowed = explain.allowed_numbers(_result(), LABELS)
-    text = "Der Pfad trat in 15,9 % der Fälle ein (Basisrate 10,2 %) bei 328 Ereignissen; p 0,002."
-    assert explain.unknown_numbers(text, allowed) == []
-    assert explain.unknown_numbers("Wahrscheinlichkeit 73 %, bei 500 Ereignissen.", allowed) == ["73", "500"]

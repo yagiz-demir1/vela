@@ -339,7 +339,7 @@ def test_main_records_the_tokens_of_every_worker_and_turns_red_at_80_percent_of_
     monkeypatch.setattr("vela.research.gemini.GeminiProposer", Proposer)
     monkeypatch.setattr("vela.research.keys.load_keys", lambda *a, **k: {"free": "anahtar", "paid": ""})
     monkeypatch.setattr(wiki_log, "update", updated)
-    monkeypatch.setattr(wiki_log.situation, "now", lambda: pd.Timestamp("2026-12-19 07:00:00"))
+    monkeypatch.setattr(wiki_log.common, "now", lambda: pd.Timestamp("2026-12-19 07:00:00"))
     news = tmp_path / spend.NEWS_FILE
     spend.record(news, spend.rows([{"gemini-test": {"model": "gemini-test", "paid": False, "requests": 9,
                                                     "input": 6_500_000, "output": 0, "thoughts": 0}}],
@@ -619,7 +619,7 @@ def test_main_in_batch_mode_collects_then_sends_and_records_the_spend_at_the_bat
     monkeypatch.setattr("vela.research.keys.load_keys", lambda *a, **k: {"free": "anahtar", "paid": ""})
     monkeypatch.setattr(wiki_log, "collect", collected)
     monkeypatch.setattr(wiki_log, "submit", sent)
-    monkeypatch.setattr(wiki_log.situation, "now", lambda: pd.Timestamp("2026-12-19 07:00:00"))
+    monkeypatch.setattr(wiki_log.common, "now", lambda: pd.Timestamp("2026-12-19 07:00:00"))
     kayit = tmp_path / "wiki"
     assert wiki_log.main(["--klasor", str(kayit), "--batch", "--bas", "2005-01-01", "--is", "5"]) == 0
     assert order == ["topla", "gönder"]  # önce biten işlerin sonucu, sonra yeni işler

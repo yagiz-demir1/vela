@@ -18,18 +18,17 @@ Bağımlılıkta ("Önce G-0xx bitmeli") burada olmayan görev bitmiş sayılır
 
 **Dokunulacak dosyalar:** `src/vela/results/db.py`, `src/vela/research/chance.py`, `src/vela/web/strategy_test_api.py`, `src/vela/web/portfolio_api.py`, `src/vela/web/batch_api.py`, `src/vela/web/factor_api.py`, `src/vela/web/static/js/strategy.js`, testler
 
-**Kapsam dışı:** İlişki istatistiği (`src/vela/causal/`); getirisi saklanmamış eski denemeleri yeniden çalıştırmak.
+**Kapsam dışı:** Getirisi saklanmamış eski denemeleri yeniden çalıştırmak.
 
 ## [ ] G-1034: Yumuşatılmamış güven anketi (G-1030'un devamı)
 
-**Hedef:** Almanya için Avrupa Komisyonu'nun aylık tüketici ve sanayi güveni (süzgeçsiz anket) o gün bilinen değeriyle okunur; strateji testinde ve İlişki istatistiğinde OECD serisinin yerine kullanılır.
+**Hedef:** Almanya için Avrupa Komisyonu'nun aylık tüketici ve sanayi güveni (süzgeçsiz anket) o gün bilinen değeriyle okunur; strateji testinde OECD serisinin yerine kullanılır.
 
 **Bitme şartı (test):**
 - Yeni seri yayın gününden önce değer vermez; aylık değişimlerinin gecikme-1 özilişkisi .3'ün altındadır (OECD serisinde .70–.92)
 - Strateji kodu yeni seriyi kullanabilir, OECD serisini kullanamaz
-- `causal/context.py` geçmişe bakarken OECD güven serilerini kullanmaz
 
-**Dokunulacak dosyalar:** `src/vela/data/external.py`, `src/vela/indicators/external_series.py`, `src/vela/causal/context.py`, `veri/makro/`, testler
+**Dokunulacak dosyalar:** `src/vela/data/external.py`, `src/vela/indicators/external_series.py`, `veri/makro/`, testler
 
 **Kapsam dışı:** ABD, Birleşik Krallık ve Türkiye anketleri.
 

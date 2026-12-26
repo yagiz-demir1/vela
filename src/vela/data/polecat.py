@@ -94,8 +94,6 @@ CLASSES: dict[str, dict] = {
     "baski": {"type": "COERCE"},  # tutuklama, sansür, sokağa çıkma yasağı
     "seferberlik": {"type": "MOBILIZE"},  # asker ya da polis yığma
 }
-CLASS_TITLES = {"catisma": "silahlı çatışma ve saldırı", "protesto": "protesto ve gösteri", "tehdit": "tehdit",
-                "yaptirim": "yaptırım ve ambargo", "baski": "tutuklama ve baskı", "seferberlik": "asker ve polis yığma"}
 # Kapsam: olayın yeri (ISO-3). None = bütün olaylar (yeri bilinmeyenler dahil). Ülkeler `gdelt.SCOPES` ile aynıdır.
 SCOPES: dict[str, frozenset[str] | None] = {
     "dunya": None,
@@ -104,7 +102,6 @@ SCOPES: dict[str, frozenset[str] | None] = {
                            "BHR", "EGY"}),
     "rusya_ukrayna": frozenset({"RUS", "UKR"}),
 }
-SCOPE_TITLES = {"dunya": "Dünya", "tr": "Türkiye", "ortadogu": "Orta Doğu", "rusya_ukrayna": "Rusya–Ukrayna"}
 COUNT_COLUMNS = [f"{scope}_{name}" for scope in SCOPES for name in CLASSES]
 COLUMNS = ["toplam", "diger_dil", *COUNT_COLUMNS]
 PANEL_PREFIX = "jeopolitik:polecat_"

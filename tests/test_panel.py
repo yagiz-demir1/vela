@@ -43,22 +43,6 @@ def test_rows_are_business_days_closes_are_not_filled_and_external_series_are_kn
     assert {item["name"] for item in external.available()} <= set(table.columns)
 
 
-def test_asof_close_fills_holidays_only_a_few_days(dirs):
-    table = panel.build(PRICES, start="2026-03-02", **dirs)
-    assert panel.asof_close(table, "AAA").loc["2026-03-04"] == 11.0
-    long_gap = panel.build({"AAA": closes({"2026-03-02": 1.0, "2026-03-20": 2.0})}, start="2026-03-02", **dirs)
-    filled = panel.asof_close(long_gap, "AAA", max_fill=5)
-    assert filled.loc["2026-03-09"] == 1.0 and np.isnan(filled.loc["2026-03-10"])
-
-
-def test_returns_skip_days_without_trading(dirs):
-    table = panel.build(PRICES, start="2026-03-02", **dirs)
-    ret = panel.returns(table, "AAA")
-    assert ret.loc["2026-03-03"] == pytest.approx(0.1)
-    assert np.isnan(ret.loc["2026-03-04"])
-    assert ret.loc["2026-03-05"] == pytest.approx(0.1)  # 3 Mart'tan 5 Mart'a, tatil sıfır getiri sayılmaz
-
-
 def test_boe_and_boj_policy_rates_are_panel_columns(dirs):
     """G-426: BoE ve BoJ faizi tabloya girer (olay kütüphanesi için); dosyası olmayan para boş sütundur."""
     (dirs["rates_dir"] / "GBP.csv").write_text("date,annual_pct\n2025-01-01,4.5\n2026-03-05,4.25\n", encoding="utf-8")
@@ -178,45 +162,7 @@ def test_weekend_closes_are_counted():
 # --- G-782: haber olay türleri tabloda ---------------------------------------------------------------------------------
 
 
-def test_news_events_become_counts_per_business_day_on_their_day_or_later(dirs):
-    news = pd.DataFrame({"date": pd.to_datetime(["2026-03-03", "2026-03-03", "2026-03-07", "2026-03-04"]),
-                         "type": ["siyaset:secim", "siyaset:secim", "afet:dogal", "faiz_artis:TRY"]})
-    table = panel.build(PRICES, start="2026-03-02", news=news, **dirs)
-    assert list(table["haber:siyaset:secim"]) == [0.0, 2.0, 0.0, 0.0]  # sadece kendi günü, önceki gün boş
-    assert table["haber:afet:dogal"].sum() == 0  # cumartesi → pazartesi; tablo perşembe bitiyor
-    assert "haber:faiz_artis:TRY" not in table  # verisi tablodan gelen türün haber sütunu yok
-    later = panel.build({**PRICES, "CCC": closes({"2026-03-09": 1.0})}, start="2026-03-02", news=news, **dirs)
-    assert later.loc["2026-03-09", "haber:afet:dogal"] == 1.0
-    news_columns = [c for c in table if c.startswith("haber:")]
-    assert later.loc[:"2026-03-05", news_columns].equals(table[news_columns])  # sonraki günler önceki satırı değiştirmez
-    assert not any(column.startswith("haber:") for column in panel.build(PRICES, start="2026-03-02", **dirs))
-
-
 # --- G-804: kaydın eksik olduğu günler -------------------------------------------------------------------------------
-
-
-def test_scan_gap_days_without_events_are_blank_not_zero(dirs):
-    news = pd.DataFrame({"date": pd.to_datetime(["2026-03-03"]), "type": ["siyaset:secim"]})
-    gaps = [("2026-03-02T23:00:00Z", "2026-03-03T10:00:00Z")]  # 2 ve 3 Mart
-    table = panel.build(PRICES, start="2026-03-02", news=news, news_gaps=gaps, **dirs)
-    column = table["haber:siyaset:secim"]
-    assert np.isnan(column["2026-03-02"])  # boşlukta, olay yok: bilinmiyor
-    assert column["2026-03-03"] == 1.0  # boşlukta ama olay var: olay oldu
-    assert column["2026-03-04"] == 0.0 and column["2026-03-05"] == 0.0  # aralık dışı değişmez
-    assert panel.news_gap_days(table) == 1
-    same = panel.build(PRICES, start="2026-03-02", news=news, **dirs)  # boşluk kaydı yok: eskisi gibi
-    assert same["haber:siyaset:secim"].tolist() == [0.0, 1.0, 0.0, 0.0] and panel.news_gap_days(same) == 0
-
-
-def test_news_events_of_proxy_types_get_their_own_news_column():
-    """G-881: haber kaydındaki `jeopolitik:catisma` olayları tabloda `haber:jeopolitik:catisma` sütununa girer (vekil
-    GPR sütunu değişmez)."""
-    days = pd.bdate_range("2026-03-02", periods=5)
-    news = pd.DataFrame({"date": ["2026-03-03", "2026-03-03", "2026-03-05"],
-                         "type": ["jeopolitik:catisma", "jeopolitik:yaptirim", "jeopolitik:catisma"]})
-    counts = panel._news_counts(news, days)
-    assert list(counts["haber:jeopolitik:catisma"]) == [0.0, 1.0, 0.0, 1.0, 0.0]
-    assert list(counts["haber:jeopolitik:yaptirim"]) == [0.0, 1.0, 0.0, 0.0, 0.0]
 
 
 # --- G-884: veri hatası olan kapanışlar istatistiğe girmez --------------------------------------------------------------
@@ -249,7 +195,7 @@ def test_cluster_of_big_jumps_blanks_the_whole_broken_stretch(dirs):
     column = table["close:AAA"]
     assert column.iloc[:10].notna().all() and column.iloc[16:].notna().all()
     assert column.iloc[10:16].isna().all()  # ilk sıçrama gününden son sıçrama gününe kadar
-    assert panel.returns(table, "AAA").max() < 0.05  # kalan getirilerde sıçrama yok
+    assert table["close:AAA"].dropna().pct_change().max() < 0.05  # kalan getirilerde sıçrama yok
 
 
 def test_bond_yields_are_never_blanked(dirs):

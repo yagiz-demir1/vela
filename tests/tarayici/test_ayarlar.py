@@ -297,28 +297,6 @@ def test_backup_and_restore_bring_back_strategies_and_settings(app):
     assert app.problems == []
 
 
-def test_news_search_cap_is_shown_and_saved_in_settings(app):
-    """G-424: Ayarlar → Haber araması: aylık sınır kutusu ve kullanılan/kalan sayacı."""
-    app.open()
-    app.page.click("#ayarlar")
-    open_section(app, "arama")
-    app.page.wait_for_function("() => document.querySelector('#ayarlar-arama-sinir').value === '1000'")
-    assert "0 / 1000 arama kullanıldı; 1000 kaldı" in app.page.inner_text("#ayarlar-arama-durum")
-    app.page.fill("#ayarlar-arama-sinir", "200")
-    app.page.click("#ayarlar-arama-kaydet")
-    app.page.wait_for_function("() => document.querySelector('#ayarlar-arama-durum').textContent.includes('/ 200')")
-    saved = app.page.evaluate("() => fetch('/api/causal/situation/budget').then((r) => r.json())")
-    assert saved["limit"] == 200 and saved["used"] == 0
-    for wrong in ("-5", ""):  # boş kutu 0 sayılmaz: sınır yanlışlıkla sıfırlanıp aramayı kapatmasın
-        app.page.evaluate("() => { document.querySelector('#ayarlar-arama-durum').textContent = ''; }")
-        app.page.fill("#ayarlar-arama-sinir", wrong)
-        app.page.click("#ayarlar-arama-kaydet")
-        assert "tam sayı olmalı" in app.page.inner_text("#ayarlar-arama-durum")
-    saved = app.page.evaluate("() => fetch('/api/causal/situation/budget').then((r) => r.json())")
-    assert saved["limit"] == 200
-    assert app.problems == []
-
-
 def test_data_section_shows_the_data_pack_state(app):
     """G-621: anahtar yokken veri paketi satırı paketin kapalı olduğunu ve nedenini yazar."""
     app.open()
@@ -396,10 +374,17 @@ def test_enter_in_a_settings_field_saves_instead_of_closing(app):
     """G-1660: tam sayfada kutuya yazıp Enter'a basınca sayfa kapanmaz, değer kaydedilir."""
     app.open()
     app.page.click("#ayarlar")
-    open_section(app, "arama")
-    app.page.wait_for_function("() => document.querySelector('#ayarlar-arama-sinir').value === '1000'")
-    app.page.fill("#ayarlar-arama-sinir", "500")
-    app.page.press("#ayarlar-arama-sinir", "Enter")
-    app.page.wait_for_function("() => document.querySelector('#ayarlar-arama-durum').textContent.includes('/ 500')")
-    assert app.page.is_visible("#ayarlar-penceresi")
+    open_section(app, "yapay")
+    saved = []
+
+    def answer(route):  # anahtar ağa ve dosyaya gitmez
+        if route.request.method != "GET":
+            saved.append(route.request.post_data)
+        route.fulfill(json={"var": bool(saved), "yer": "dosya" if saved else ""})
+
+    app.page.route("**/api/gemini-anahtari", answer)
+    app.page.fill("#ayarlar-gemini-anahtari", "AIza" + "x1Y2" * 9)
+    app.page.press("#ayarlar-gemini-anahtari", "Enter")
+    app.page.wait_for_function("() => document.getElementById('ayarlar-gemini-durum').textContent.includes('kaydedildi')")
+    assert len(saved) == 1 and app.page.is_visible("#ayarlar-penceresi")
     assert app.problems == []

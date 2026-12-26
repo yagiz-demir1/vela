@@ -132,12 +132,9 @@ def test_list_says_when_it_is_stale(client):
 
 def test_day_only_publication_uses_the_first_seen_moment():
     """G-1386: ECB bazı konuşmalarda sadece günü verir; gece yarısı yayımlanmış sayılmaz."""
-    from vela.causal import sharp
-
     row = {"source": "ecb", "title": "Lane: The decision", "url": "https://e.example/1",
            "published_utc": "2026-12-21T00:00:00Z", "first_seen_utc": "2026-12-21T12:34:52Z"}
     shown = news_api._row(row)
     assert shown["time"] == "2026-12-21T12:34:52Z" and shown["time_is_first_seen"]
-    assert sharp._headline_time(row) == pd.Timestamp("2026-12-21T12:34:52Z")
     timed = {**row, "published_utc": "2026-12-21T09:00:00Z"}
     assert news_api._row(timed)["time"] == "2026-12-21T09:00:00Z" and not news_api._row(timed)["time_is_first_seen"]
