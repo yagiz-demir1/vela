@@ -37,6 +37,7 @@ const page = {
   inputError: null,
   sent: null, // G-1263: Sonuç geçmişinden gönderilen strateji
   full: null, // G-906: kısa cevaplı oturumda seçili adayın tam hali
+  tested: null, // G-1646: bu açılışta başlatılan son test ve o andaki kaynak ile semboller
   confirmTimer: null, keys: null, refreshToken: 0,
   sort: null, // 12.12: { column, direction: 1 artan | -1 azalan }; null ise adaylar geliş sırasında
 };
@@ -219,11 +220,13 @@ function setupSource() {
     $('arastirma-istek-basina').closest('label').hidden = currentSource !== 'gemini';
     $('arastirma-butce').closest('label').hidden = single;
     for (const note of document.querySelectorAll('#arastirma-amac-notu [data-kaynak-notu]')) {
-      note.hidden = note.dataset.kaynakNotu !== (ownRules() ? 'kosul' : currentSource);
+      note.hidden = note.dataset.kaynakNotu !== currentSource;
     }
+    $('arastirma-amac-notu').hidden = ownRules(); // form kendini anlatır
     // Durumdaki model satırları da kaynağa bağlı; ekranda bir hata mesajı varsa üstüne yazılmaz.
     const shown = $('arastirma-durum').dataset.durum;
     if (page.data ? shown === page.data.session.status : shown === 'bos') renderStatus(page.data);
+    markPrevious();
     showKeyWarning();
   };
   for (const button of sourceButtons()) {
@@ -235,6 +238,7 @@ function setupSource() {
     });
   }
   setupRules(() => applySource(currentSource));
+  for (const event of ['change', 'click']) $('arastirma-evren-satiri').addEventListener(event, markPrevious);
   applySource(saved);
 }
 
@@ -270,6 +274,7 @@ async function refresh() {
 
 function renderError(message) {
   const status = $('arastirma-durum');
+  status.classList.remove('onceki');
   status.replaceChildren(element('span', '', message));
   status.dataset.durum = 'hata';
 }
@@ -294,6 +299,20 @@ function costText(usage) {
   return `${usage.requests} · tahmini ≈ ${decimal(usage.usd * 100)} ¢`;
 }
 
+/** Formdaki kaynak ve semboller: ekrandaki sonuç bunlarla mı çıktı? */
+const formNow = () => JSON.stringify([currentSource, ownRules(), universeRequest()]);
+
+/** G-1646: ekrandaki sonuç formdaki seçimden değilse (önceki açılıştan kaldı ya da kaynak/sembol değişti) "Önceki test" yazar. */
+function markPrevious() {
+  const status = $('arastirma-durum');
+  const session = page.data?.session;
+  status.querySelector(':scope > .onceki-arama')?.remove();
+  const previous = Boolean(session) && session.status !== 'calisiyor' && status.dataset.durum === session.status && !page.inputError
+    && (page.tested?.id !== session.id || page.tested.form !== formNow());
+  if (previous) status.prepend(element('span', 'onceki-arama', 'Önceki test'));
+  status.classList.toggle('onceki', previous);
+}
+
 function renderStatus(data) {
   const status = $('arastirma-durum');
   const running = data?.session.status === 'calisiyor';
@@ -304,6 +323,7 @@ function renderStatus(data) {
     status.replaceChildren(element('span', '', currentSource === 'gemini'
       ? 'Henüz fikir yok. İsteğini yazıp "Fikir üret ve test et"e bas.' : 'Henüz sonuç yok.'));
     status.dataset.durum = 'bos';
+    markPrevious();
     return;
   }
   const { session } = data;
@@ -339,6 +359,7 @@ function renderStatus(data) {
   if (session.message) items.push(element('span', '', session.message));
   status.replaceChildren(...items);
   status.dataset.durum = session.status;
+  markPrevious();
   // Yalnız yapay zeka oturumunun adı istektir; öbürlerininki istek kutusuna yazılmaz.
   if (!$('arastirma-istegi').value && aiSession) $('arastirma-istegi').value = session.request;
 }
@@ -688,12 +709,14 @@ async function start() {
   const budget = Number.parseInt($('arastirma-butce').value, 10);
   const perRequest = Number.parseInt($('arastirma-istek-basina').value, 10); // G-811: 5–10
   const cost = Number.parseFloat($('arastirma-maliyet').value);
+  const form = formNow();
   button.disabled = true;
   stopPolling();
   ++page.refreshToken; // önceki oturumun gecikmiş cevabı ekrana yazılmasın
   const status = $('arastirma-durum');
   status.replaceChildren(element('span', '', 'Başlatılıyor…'));
   status.dataset.durum = 'calisiyor';
+  markPrevious();
   status.scrollIntoView({ block: 'start' }); // alçak pencerede durum ve sonuç ekranın altında kalmasın
   try {
     if (built) {
@@ -714,6 +737,7 @@ async function start() {
       assumptions: getAssumptions(), // G-123: strateji paneliyle aynı varsayımlar ("⚙")
       ...sentFields(page.sent),
     });
+    page.tested = { id: sessionId, form };
     page.sessionId = sessionId;
     page.selected = null;
     await refresh();

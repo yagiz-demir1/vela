@@ -22,6 +22,7 @@ def run_research(app, request="Emtialarda trend takip eden stratejiler bul", bud
     app.page.click("#arastirma-ayarlar-dugmesi")
     app.page.select_option("#arastirma-evren", "Emtia")
     app.page.fill("#arastirma-butce", str(budget))
+    app.page.keyboard.press("Escape")  # açık menü düğmeyi örtebilir
     app.page.click("#arastirma-baslat")
     app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
               None, RESEARCH_TIMEOUT, "Araştırma bitmedi")
@@ -283,6 +284,7 @@ def test_research_runs_on_picked_stocks_and_remembers_them(app):
     assert chips.count() == 1
     app.page.click("#arastirma-ayarlar-dugmesi")
     app.page.fill("#arastirma-butce", "2")
+    app.page.keyboard.press("Escape")  # açık menü düğmeyi örtebilir
     app.page.click("#arastirma-baslat")
     app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
               None, RESEARCH_TIMEOUT, "Araştırma bitmedi")
@@ -355,6 +357,7 @@ def test_research_on_the_index_itself_is_a_separate_choice(app):
     app.page.fill("#arastirma-istegi", "Endekste düşüşte nakde geçen stratejiler bul")
     app.page.click("#arastirma-ayarlar-dugmesi")
     app.page.fill("#arastirma-butce", "2")
+    app.page.keyboard.press("Escape")  # açık menü düğmeyi örtebilir
     app.page.click("#arastirma-baslat")
     app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
               None, RESEARCH_TIMEOUT, "Araştırma bitmedi")
@@ -375,12 +378,15 @@ def test_research_by_asset_type_and_stock_list_warning(app):
     values = [group.nth(i).get_attribute("value") for i in range(group.count())]
     assert values == ["__tur__:endeksler", "__tur__:emtialar", "__tur__:vadeliler"]
     note = app.page.inner_text("#arastirma-endeks-notu")  # varsayılan BIST30: geçmişi var, 2017 öncesi tahmin (G-995)
-    assert "sadece endekste olduğu günlerde" in note and "01.07.2017 öncesi tahmin" in note
+    assert note == "Her hisse sadece endekste olduğu günlerde sayılır."  # G-1645: ayrıntı üzerine gelince
+    detail = app.page.get_attribute("#arastirma-endeks-notu", "title")
+    assert "01.07.2017 öncesi tahmin" in detail and "iyimser" in detail
     app.page.select_option("#arastirma-evren", "FTSE100")  # üyelik geçmişi olmayan liste: uyarı görünür
-    assert "NVDA" in app.page.inner_text("#arastirma-endeks-notu")
+    assert "NVDA" in app.page.inner_text("#arastirma-endeks-notu") and not app.page.get_attribute("#arastirma-endeks-notu", "title")
     app.page.select_option("#arastirma-evren", "DAX40")  # G-1032: üyelik geçmişi olan liste
     note = app.page.inner_text("#arastirma-endeks-notu")
-    assert "sadece endekste olduğu günlerde" in note and "2000" in note and "tahmin" not in note
+    detail = app.page.get_attribute("#arastirma-endeks-notu", "title")
+    assert "sadece endekste olduğu günlerde" in note and "2000" in detail and "tahmin" not in detail
     app.page.select_option("#arastirma-evren", "__endeks__:DAX40")
     assert "temettüler dahil." in app.page.inner_text("#arastirma-endeks-notu")  # DAX getiri endeksidir
     assert "Veri 1987'den başlar" in app.page.inner_text("#arastirma-endeks-notu")  # G-1033
@@ -392,6 +398,7 @@ def test_research_by_asset_type_and_stock_list_warning(app):
     app.page.fill("#arastirma-istegi", "Trendde kalan, düşüşte nakde geçen stratejiler bul")
     app.page.click("#arastirma-ayarlar-dugmesi")
     app.page.fill("#arastirma-butce", "2")
+    app.page.keyboard.press("Escape")  # açık menü düğmeyi örtebilir
     app.page.click("#arastirma-baslat")
     app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
               None, RESEARCH_TIMEOUT, "Araştırma bitmedi")
@@ -419,6 +426,7 @@ def test_template_source_runs_without_key_labels_candidates_and_is_remembered(ap
     app.page.click("#arastirma-ayarlar-dugmesi")
     app.page.select_option("#arastirma-evren", "Emtia")
     app.page.fill("#arastirma-butce", "3")
+    app.page.keyboard.press("Escape")  # açık menü düğmeyi örtebilir
     with app.page.expect_request("**/api/research/start") as sent:
         app.page.click("#arastirma-baslat")
     assert sent.value.post_data_json["request"] == ""
@@ -461,6 +469,7 @@ def test_own_pick_groups_symbols_by_asset_type_and_runs_on_a_future(app):
     app.page.fill("#arastirma-istegi", "Petrolde trend takip eden stratejiler bul")
     app.page.click("#arastirma-ayarlar-dugmesi")
     app.page.fill("#arastirma-butce", "1")
+    app.page.keyboard.press("Escape")  # açık menü düğmeyi örtebilir
     with app.page.expect_request(lambda r: r.url.endswith("/api/research/start")) as started:
         app.page.click("#arastirma-baslat")
     assert started.value.post_data_json["symbols"] == ["CL=F"]
