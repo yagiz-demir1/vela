@@ -94,8 +94,8 @@ function renderNotes(result) {
     notes.push(element('p', 'not', `Test edilemeyen semboller: ${listed.join('; ')}`));
   }
   notes.push(
-    element('p', 'not', '"Al-tut\'tan iyi": Sharpe oranı o sembolü alıp tutmaktan yüksek. Portföy: her sembole eşit pay, '
-      + 'pozisyonda olmayan sembolün payı nakitte bekler; al-tut portföyü: bütün sembollere eşit pay.'),
+    element('p', 'not', '"Al-tut\'tan iyi": Sharpe, alıp tutmaktan yüksek. Portföy: sembollere eşit pay, '
+      + 'pozisyonda olmayan pay nakitte; al-tut: eşit pay.'),
     element('p', 'not', `Final dönemi (${isoDay(result.cutoff)} ve sonrası) bu testte kullanılmadı. Ekrandan yapılan `
       + `geliştirme denemesi: ${result.trials ?? '?'}. Deneme arttıkça şans eseri iyi sonuç bulma olasılığı artar.`),
   );

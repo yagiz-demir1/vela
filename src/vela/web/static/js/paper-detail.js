@@ -159,8 +159,8 @@ function renderDetail(detail) {
     parts.push(element('p', 'soluk-not', `Al-tut kayıtlı kapanışlarla hesaplanır (listedekiyle aynı). Bugünkü veriyle ${percent(detail.bench_today, true)} çıkar: kaynak fiyatları sonradan düzeltmiş (temettü, bölünme ya da gün içi kaydedilmiş kapanış).`));
   }
   if (detail.mismatch_days) {
-    parts.push(element('p', 'uyari-kutusu', 'Uyuşmayan gün: kayıt anındaki sinyal ile bugünkü veriyle hesaplanan sinyal '
-      + 'farklı. Strateji geleceğe bakıyor ya da veri sonradan düzeltilmiş olabilir; geçmiş test sonucuna güvenme.'));
+    parts.push(element('p', 'uyari-kutusu', 'Uyuşmayan gün: kayıtlı sinyal bugünkü hesaptan farklı. Kod geleceğe '
+      + 'bakıyor ya da veri düzeltilmiş; geçmiş test sonucuna güvenme.'));
   } else if (!isMissing(detail.backtest_return)) {
     parts.push(element('p', 'soluk-not', 'Karşılaştırılan bütün günlerde canlı sinyal geçmiş testle aynı. Bu, testin '
       + 'geleceğe bakmadığını destekler; stratejinin kazandıracağını göstermez.'));

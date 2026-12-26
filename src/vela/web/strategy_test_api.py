@@ -301,8 +301,8 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             orders = body.risk.orders(development if body.period == "gelistirme" else prices_all, at_open=timing in DECISION_OF)
         by_orders = orders is not None
         if by_steps and not by_orders and body.risk.active:
-            raise HTTPException(400, "Risk kuralları (zarar kes, boyut, azami düşüş) açılışta, gün içinde ya da gecelik "
-                                     "işlem yapan stratejide kullanılamaz; zarar kesi \"gün içinde\" seç ya da Risk penceresinden kapat.")
+            raise HTTPException(400, "Risk kuralları açılışta, gün içi ya da gecelik stratejide kullanılamaz; "
+                                     "zarar kesi \"gün içinde\" seç ya da Risk penceresinden kapat.")
         if layered and body.risk.active:
             raise HTTPException(400, "Risk kuralları (zarar kes, boyut, azami düşüş) katmanlı stratejide (vadeli, opsiyon) "
                                      "kullanılamaz; Risk penceresinden kapatıp yeniden dene.")

@@ -3,8 +3,8 @@
 import { decimal, isMissing, percent } from './format.js';
 
 export const SORTINO_HINT = 'Sharpe gibi, ama yalnızca kayıplı günlerin oynaklığına bölünür: yukarı sıçramalar cezalandırılmaz.';
-export const PROFIT_FACTOR_HINT = 'Kazandıran işlemlerin net getiri toplamı / kaybettirenlerin net getiri toplamı. 1\'in altı zarar demektir. '
-  + 'Maliyet ve pozisyon büyüklüğü dahil, boştaki paranın faizi hariç; her işlem eşit sayılır, açık işlem son fiyatla girer.';
+export const PROFIT_FACTOR_HINT = 'Kazanan işlemlerin net getirisi / kaybedenlerinki; 1\'in altı zarar. Maliyet '
+  + 'dahil, boştaki faiz hariç. Açık işlem son fiyatla girer.';
 
 export const WORST_BEST_LABEL = 'Ort. en kötü / en iyi';
 export const WORST_BEST_HINT = 'İşlem sürerken görülen en büyük kayıp ve en büyük kazancın (MAE / MFE) işlem başına ortalaması; giriş fiyatına göre, maliyetsiz.';

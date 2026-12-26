@@ -16,9 +16,8 @@ from vela.data.health import check_symbols, summarize
 from vela.data.store import read_prices, store_path
 from vela.data.symbols import get_symbol
 
-NOTE = ("Depodaki günlük veri denetlenir; veri değiştirilmez. Hata: veri yok ya da fiyat 0/negatif. "
-        "Uyarı: veri eski, aynı borsadaki diğer semboller işlem görürken gün eksik, son bir yılda tek günde "
-        "%40'tan büyük hareket ya da hissede son 5 gün hacim yok. Bilgi: otomatik düzeltilen ya da eski tarihli notlar.")
+NOTE = ("Veri yalnız denetlenir. Hata: veri yok ya da fiyat ≤0. Uyarı: eski veri, eksik gün, %40'ı aşan hareket, "
+        "hacimsizlik. Bilgi: notlar.")
 
 
 def _info(symbol: str) -> dict:
