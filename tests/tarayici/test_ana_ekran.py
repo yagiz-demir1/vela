@@ -152,7 +152,7 @@ def test_market_group_has_overview_and_explorer_subpages(app):
     assert app.page.is_hidden("#piyasa") and app.page.is_visible("#piyasa-sekmeleri")
     app.page.click("#sayfa-piyasa-bakisi")  # G-853: başlık açıkken basılırsa sayfa açık kalır
     assert app.page.is_visible("#gezgin")
-    app.page.click("#gezgin-geri")  # grafiğe "← Grafik" döndürür
+    app.page.click("#sayfa-anasayfa")  # grafiğe "Anasayfa" döndürür
     app.page.wait_for_selector("#grafik", state="visible")
     assert app.page.is_hidden("#piyasa-sekmeleri")
     app.page.click("#sayfa-piyasa-bakisi")  # son açılan alt sayfa hatırlanır

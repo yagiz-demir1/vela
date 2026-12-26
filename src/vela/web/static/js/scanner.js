@@ -155,7 +155,6 @@ export function setupScannerPage({ onOpenSymbol } = {}) {
   openSymbol = onOpenSymbol ?? (() => {});
   // G-520: kutucuklar evren listesinden önce gelir (sayfa hazır olduğunda geri yüklenmiş olsun)
   bindPageButton('tarayici', () => loadScanPresets().then(loadUniverses).then(loadScanSectors));
-  $('tarama-geri').addEventListener('click', () => showPage(null));
   $('tarama-baslat').addEventListener('click', run);
   $('tarama-kosulu').addEventListener('input', clearError);
   $('tarama-kosulu').addEventListener('keydown', (event) => {

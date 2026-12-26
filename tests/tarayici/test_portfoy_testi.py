@@ -73,7 +73,7 @@ def test_strategy_mix_is_a_workshop_page_not_a_chart_tab(app):
     assert app.page.get_attribute("#sayfa-karma", "aria-pressed") == "true"
     assert "Portföy" not in app.page.inner_text("#karma")
     assert app.page.is_hidden("#grafik") and app.page.is_hidden("#alt-panel")  # tam sayfa
-    app.page.click("#karma-geri")
+    app.page.click("#sayfa-anasayfa")
     assert not app.page.is_visible("#karma")
     assert app.problems == []
 

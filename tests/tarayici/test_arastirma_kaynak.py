@@ -157,7 +157,7 @@ def test_layered_example_shows_the_layer_report_here_and_in_the_single_test(app,
     report = app.page.inner_text("#aday-raporu")
     assert "Vadeli açığa satış, en çok 0,50 kat" in report and "Boştaki paranın faizi" in report, report
 
-    app.page.click("#arastirma-geri")
+    app.page.click("#sayfa-anasayfa")
     app.page.fill("#strateji-kodu", code)
     run_test(app)
     assert "Vadeli açığa satış" in app.page.locator("#strateji-katmanlar").text_content()

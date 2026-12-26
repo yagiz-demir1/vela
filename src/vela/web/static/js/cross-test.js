@@ -362,7 +362,6 @@ export function setupCrossTestPage({ getEditorCode, onOpenSymbol }) {
     onOpenSymbol?.(symbol);
   };
   bindPageButton('capraz', openPage);
-  $('capraz-geri').addEventListener('click', () => showPage(null));
   $('capraz-baslat').addEventListener('click', run);
   $('capraz-strateji').addEventListener('change', showDiscovery);
   render();

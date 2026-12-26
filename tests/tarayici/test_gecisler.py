@@ -39,7 +39,7 @@ def test_sub_heading_bar_and_bottom_tab_content_animate(app):
     app.page.click("#sayfa-atolye")
     assert app.page.eval_on_selector("#atolye-sekmeleri", ANIMATION) == "adiBarAc"
     app.page.click("#sayfa-arastirma")
-    app.page.click("#arastirma-geri")
+    app.page.click("#sayfa-anasayfa")
     app.strategy_tab("sonuc")
     assert app.page.eval_on_selector("#alt-sonuc", ANIMATION) == "adiGorunurAc"
     assert app.problems == []

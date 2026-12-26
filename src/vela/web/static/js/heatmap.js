@@ -326,7 +326,6 @@ async function load() {
 export function setupHeatmapPage({ onOpenSymbol } = {}) {
   openSymbol = onOpenSymbol ?? (() => {});
   restore();
-  $('isi-geri').addEventListener('click', () => showPage(null));
   $('isi-yenile').addEventListener('click', load);
   $('isi-sektor-geri').addEventListener('click', () => {
     choice.group = '';

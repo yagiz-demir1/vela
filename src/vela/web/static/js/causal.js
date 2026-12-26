@@ -8,7 +8,7 @@ import {
 import { $, element } from './dom.js';
 import { t, locale } from './i18n.js';
 import { withPercent } from './format.js';
-import { bindPageButton, showPage } from './pages.js';
+import { bindPageButton } from './pages.js';
 import { loadAskTargets, localTime, setupAsk } from './causal-ask.js';
 import { searchable } from './select-search.js';
 import { periodText, setupSplit } from './causal-split.js';
@@ -1281,7 +1281,6 @@ function selectSection(name) {
 export function setupCausalPage() {
   // G-473: uzun seri listelerinde aşağı kaydırmak yerine yazarak aranır (adım satırları eklenirken kendi kutusunu alır)
   for (const select of document.querySelectorAll(`${COLUMN_SELECTS}, #nd-tek-hedef, #nd-kisim-hisse, #nd-kisim-olay`)) searchable(select);
-  $('nd-geri').addEventListener('click', () => showPage(null));
   $('nd-hazirla').addEventListener('click', build);
   $('nd-hazirla-buyuk').addEventListener('click', build);
   $('nd-adim-ekle').addEventListener('click', addStep);
