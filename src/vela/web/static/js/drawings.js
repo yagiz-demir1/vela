@@ -1,5 +1,5 @@
 // Çizim araçları (G-096, G-100): trend çizgisi, yatay çizgi, paralel kanal, Fibonacci, ölçüm, dikdörtgen, metin;
-// seçme, taşıma, silme; kilitle, gizle, hepsini sil; mıknatıs.
+// seçme, taşıma, silme; kilitle, gizle; mıknatıs.
 // 06.12: çizgi türleri soldaki tek "Çizgiler" düğmesinin küçük menüsünde (trend, ışın, uzatılmış, yatay,
 // yatay ışın, dikey, kanal); seçili çizimin rengi ve kalınlığı grafiğin üstündeki küçük çubuktan değişir.
 //
@@ -27,7 +27,6 @@ import { t, locale } from './i18n.js';
 const TOLERANCE = 6;
 const DRAG_THRESHOLD = 3;
 const MAGNET_REACH = 40; // px
-const CONFIRM_MS = 3000;
 const SETTINGS_KEY = 'vela.cizim.ayarlar';
 const FONT = '13px Inter, system-ui, sans-serif';
 const LABEL_FONT = '11px Inter, system-ui, sans-serif';
@@ -703,8 +702,6 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   const lockButton = document.getElementById('cizim-kilit');
   const hideButton = document.getElementById('cizim-gizle');
   const magnetButton = document.getElementById('cizim-miknatis');
-  const clearButton = document.getElementById('cizim-hepsini-sil');
-  let clearTimer = null;
 
   function setTool(tool) {
     state.tool = tool;
@@ -815,12 +812,6 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     magnetButton.title = state.magnet ? 'Mıknatısı kapat' : 'Mıknatıs: noktalar mumun açılış, yüksek, düşük ya da kapanışına oturur';
   }
 
-  function resetClear() {
-    clearTimeout(clearTimer);
-    delete clearButton.dataset.onay;
-    clearButton.title = 'Bütün çizimleri sil (iki kez bas)';
-  }
-
   for (const button of toolButtons) button.addEventListener('click', () => setTool(button.dataset.arac));
   for (const entry of menus) {
     entry.button.addEventListener('click', (event) => {
@@ -871,19 +862,6 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     state.magnet = !state.magnet;
     storeSettings();
     renderToggles();
-  });
-  clearButton.addEventListener('click', () => {
-    if (state.locked || state.drawings.length === 0) return;
-    if (clearButton.dataset.onay !== 'bekliyor') {
-      clearButton.dataset.onay = 'bekliyor';
-      clearButton.title = 'Silmek için tekrar bas';
-      clearTimer = setTimeout(resetClear, CONFIRM_MS);
-      return;
-    }
-    resetClear();
-    state.drawings = [];
-    state.selected = null;
-    save();
   });
 
   // --- Fare ve klavye ----------------------------------------------------------

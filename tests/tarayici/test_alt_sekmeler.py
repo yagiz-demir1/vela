@@ -1,7 +1,7 @@
 """G-897: strateji çubuğunda "Diğer ▾" menüsü yok; Toplu test ve Karşılaştırma doğrudan görünür."""
 
 BAR = "#alt-panel .alt-sekmeler"
-LABELS = ["Kod", "Sonuç", "Kayıtlılar", "Durum", "Toplu test", "Karşılaştırma"]
+LABELS = ["Kod", "Sonuç", "Kayıtlılar", "Toplu test", "Karşılaştırma"]
 
 
 def test_all_tabs_are_direct_and_open_their_panel(app):
@@ -9,7 +9,7 @@ def test_all_tabs_are_direct_and_open_their_panel(app):
     assert app.page.locator("#diger-sekmeler, #diger-menusu").count() == 0
     tabs = app.page.locator(f"{BAR} .alt-sekme")
     assert [text.strip() for text in tabs.all_inner_texts()] == LABELS
-    for name in ("kod", "sonuc", "kayitli", "bugun", "toplu"):
+    for name in ("kod", "sonuc", "kayitli", "toplu"):
         app.page.click(f'{BAR} [data-alt-sekme="{name}"]')
         assert app.page.is_visible(f"#alt-{name}"), name
         assert app.page.locator(f"{BAR} .alt-sekme.secili").count() == 1

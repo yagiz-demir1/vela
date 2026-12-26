@@ -1,4 +1,4 @@
-"""Piyasa rejimi uçları (07.12): grafikteki bölgeler (/api/regime) ve tek testte rejime göre sonuç. Ağa çıkılmaz."""
+"""Piyasa rejimi uçları (07.12): tek testte rejime göre sonuç. Ağa çıkılmaz."""
 
 import numpy as np
 import pandas as pd
@@ -29,26 +29,6 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("VELA_HOLDOUT_START", "2030-01-01")  # bütün veri geliştirme dönemi
     app = create_app(source=lambda t, s, e: frame(t), store_root=tmp_path / "depo", results_db=tmp_path / "s.sqlite")
     return TestClient(app, base_url=BASE)
-
-
-def test_regime_endpoint_returns_segments_matching_the_calculation(client):
-    response = client.get("/api/regime", params={"symbol": "AAPL"})
-    assert response.status_code == 200, response.text
-    body = response.json()
-    expected = market_regime(frame("AAPL")["close"])
-    assert body["current"] == expected.iloc[-1]
-    assert {segment["regime"] for segment in body["segments"]} == {UP, DOWN, FLAT}
-    # İlk bölge ilk rejimli günde başlar; bölgeler sıralı ve çakışmaz.
-    assert body["segments"][0]["start"] == expected.first_valid_index().date().isoformat()
-    ends = [(s["start"], s["end"]) for s in body["segments"]]
-    assert all(a[1] < b[0] for a, b in zip(ends, ends[1:]))
-    assert body["method"] and "200" in body["method"]
-    shares = {row["regime"]: row["share"] for row in body["summary"]}
-    assert sum(shares.values()) == pytest.approx(1.0)
-
-
-def test_regime_endpoint_unknown_symbol(client):
-    assert client.get("/api/regime", params={"symbol": "YOKBOYLE"}).status_code == 404
 
 
 def test_strategy_test_reports_results_by_regime(client):

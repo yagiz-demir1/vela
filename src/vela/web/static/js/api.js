@@ -84,11 +84,6 @@ export function fetchEvents(symbol) {
   return getJson(`/api/events?${new URLSearchParams({ symbol })}`);
 }
 
-export function fetchRegime(symbol) {
-  // 07.12: piyasa rejimi bölgeleri (yükseliş / düşüş / yatay; grafikteki şeritler).
-  return getJson(`/api/regime?${new URLSearchParams({ symbol })}`);
-}
-
 function errorMessage(body, status) {
   // FastAPI doğrulama hataları (422) liste döndürür; diğerleri metin.
   const detail = body?.detail;
@@ -242,8 +237,8 @@ export const fetchStrategyTemplates = () => getJson('/api/strategy/templates');
 export const postTemplateCode = (key, params) => sendJson('POST', '/api/strategy/template-code', { key, params });
 export const postRulesCode = (body) => sendJson('POST', '/api/strategy/rules-code', body);
 
-// G-130: stratejinin bugünkü durumu (listedeki her sembolde; deneme sayılmaz).
-export const postStrategyStatus = (code, universe) => sendJson('POST', '/api/strategy/status', { code, universe });
+// G-1705: seçili sembolde şu an açık pozisyon (deneme sayılmaz).
+export const postStrategyToday = (request) => sendJson('POST', '/api/strategy/today', request);
 
 // G-117: sonuç geçmişi ve karşılaştırma.
 export const fetchHistory = () => getJson('/api/history');

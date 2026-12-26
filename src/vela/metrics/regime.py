@@ -147,26 +147,6 @@ def _annualize(total: float, days: int, year: float) -> float:
     return float((1 + total) ** (year / days) - 1) if 1 + total > 0 else -1.0
 
 
-def regime_segments(regimes: pd.Series) -> list[dict]:
-    """Art arda aynı rejimdeki günleri bölgelere toplar: [{regime, start, end}] (tarihler YYYY-AA-GG).
-
-    Rejimsiz bir gün araya girerse bölge orada kapanır.
-    """
-    segments: list[dict] = []
-    open_segment = None
-    for day, value in regimes.items():
-        if value is None or (isinstance(value, float) and pd.isna(value)):
-            open_segment = None
-            continue
-        text = pd.Timestamp(day).date().isoformat()
-        if open_segment is not None and open_segment["regime"] == value:
-            open_segment["end"] = text
-        else:
-            open_segment = {"regime": value, "start": text, "end": text}
-            segments.append(open_segment)
-    return segments
-
-
 def regime_breakdown(equity: pd.Series, benchmark: pd.Series, regimes: pd.Series,
                      positions: pd.Series, order: tuple = ORDER) -> list[dict]:
     """Stratejinin ve al-tut'un her rejimdeki bileşik getirisi.
@@ -213,9 +193,3 @@ def regime_breakdown(equity: pd.Series, benchmark: pd.Series, regimes: pd.Series
     for row in rows:
         row["significant"] = None if row["p_value"] is None else bool(row["p_value"] * tested < ALPHA)
     return rows
-
-
-def current_regime(regimes: pd.Series) -> str | None:
-    """Son günün rejimi (yoksa None)."""
-    valid = regimes.dropna()
-    return valid.iloc[-1] if len(valid) else None
