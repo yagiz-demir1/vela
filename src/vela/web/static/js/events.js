@@ -9,18 +9,19 @@
 //
 // 11.12'deki şirket bildirimi (H) işaretleri 19.12'de kalktı (G-852); başlıklar Haberler → Başlıklar'da.
 //
-// 18.12: haber arşivinin önemli olayları da işaret olabilir (!: o günün önemli olayları; basınca bağlantılı
-// liste, aynı olay tek satır). Sembolün piyasasına göre başka ülkenin iç haberi gelmez. Varsayılan kapalı, kendi
-// düğmesiyle açılır, seçim saklanır. Veri: /api/news/archive/marks?symbol=. Testler için: data-arsiv-sayisi.
+// G-1603 (Yağız 26.12): dünya olayları (!) Olaylar listesinden gelir (`static/olaylar.json`; önceden haber arşivinden):
+// savaş, kriz ve seçimler, her sembolde aynı. Basınca adı ve kısa açıklaması, oradan Olaylar ekranındaki kaydı açılır.
+// Varsayılan kapalı, kendi düğmesiyle açılır, seçim saklanır. Testler için: data-dunya-sayisi.
 
 import { decimal, formatPrice, isMissing, isoDay, percent, tone } from './format.js';
-import { fetchEvents, fetchArchiveMarks } from './api.js';
-import { onPricePaneResize } from './dom.js';
+import { fetchEvents, fetchWorldEvents } from './api.js';
+import { element, onPricePaneResize } from './dom.js';
+import { languageChoice } from './i18n.js';
 
 const HIDDEN_KEY = 'vela.olaylar.gizli';
-const ARCHIVE_KEY = 'vela.haberler.arsivIsaretleri'; // '1': açık (varsayılan kapalı)
+const WORLD_KEY = 'vela.haberler.arsivIsaretleri'; // '1': açık (varsayılan kapalı); eski ad: açmış olanın seçimi kaybolmasın
 const BADGE = 18; // px
-const NAMES = { temettu: 'Temettü', bolunme: 'Bölünme', bilanco: 'Bilanço', arsiv: 'Önemli olaylar' };
+const NAMES = { temettu: 'Temettü', bolunme: 'Bölünme', bilanco: 'Bilanço' };
 
 /** "2024-05-10" → UNIX saniyesi (UTC gece yarısı; sunucunun günlük mum zamanlarıyla aynı). */
 export function eventTime(date) {
@@ -61,7 +62,7 @@ export function placeEvents(events, bars) {
 
 /** İşaretin harfi ve rengi (tone: bilançoda beklenti aşıldıysa "yukari", altında kaldıysa "asagi"). */
 export function badgeOf(event) {
-  if (event.type === 'arsiv') return { letter: '!', tone: '' };
+  if (event.type === 'dunya') return { letter: '!', tone: event.kind === 'election' ? 'secim' : '' };
   if (event.type === 'temettu') return { letter: 'T', tone: '' };
   if (event.type === 'bolunme') return { letter: '÷', tone: '' };
   const { eps_actual: actual, eps_estimate: estimate } = event;
@@ -79,14 +80,12 @@ function shares(count) {
   return `${Number.isInteger(count) ? count : decimal(count)} hisse`;
 }
 
-/** Detay kutusunun başlığı ve satırları ([etiket, değer]). */
-export function detailLines(event, currency) {
-  const title = `${NAMES[event.type] ?? event.type} · ${isoDay(event.date)}`;
-  if (event.type === 'arsiv') {
-    const rows = [['Önemli başlık', String(event.count)], ['Farklı olay', String(event.events)]];
-    if (event.events > event.items.length) rows.push(['Not', `İlk ${event.items.length} olay gösteriliyor`]);
-    return { title, rows };
+/** Detay kutusunun başlığı, satırları ([etiket, değer]) ve dünya olayında açıklaması (kaydın kendi dilinde). */
+export function detailLines(event, currency, language = languageChoice()) {
+  if (event.type === 'dunya') {
+    return { title: `${event.title[language]} · ${isoDay(event.date)}`, text: event.text[language], rows: [] };
   }
+  const title = `${NAMES[event.type] ?? event.type} · ${isoDay(event.date)}`;
   if (event.type === 'temettu') {
     const yieldText = isMissing(event.yield_pct) ? '–' : percent(event.yield_pct / 100);
     const rows = [['Hisse başı', money(event.amount, currency)], ['Verim', yieldText]];
@@ -113,10 +112,10 @@ export function detailLines(event, currency) {
 
 /**
  * Katmanı kurar. chart: Lightweight Charts grafiği; host: grafiğin kabı (.grafik-alani); toggle: aç/kapa düğmesi.
- * onArchiveMissing(neden): düğmeyle açılan önemli olaylar gösterilemiyorsa (arşiv yok, G-914).
+ * worldToggle: dünya olayları düğmesi; onWorldMissing(): olay listesi okunamadıysa; openWorldEvent(id): kaydı açar.
  * Döner: { load(symbol, bars) } — her yeni mum verisinden sonra çağrılır.
  */
-export function setupEvents({ chart, host, toggle, archiveToggle, onArchiveMissing }) {
+export function setupEvents({ chart, host, toggle, worldToggle, onWorldMissing, openWorldEvent }) {
   const layer = document.createElement('div');
   layer.id = 'olay-katmani';
   layer.className = 'olay-katmani';
@@ -129,8 +128,8 @@ export function setupEvents({ chart, host, toggle, archiveToggle, onArchiveMissi
   host.append(layer, popup);
 
   let hidden = localStorage.getItem(HIDDEN_KEY) === '1';
-  let archiveShown = localStorage.getItem(ARCHIVE_KEY) === '1';
-  let archiveDays = [];
+  let worldShown = localStorage.getItem(WORLD_KEY) === '1';
+  let worldEvents = null;
   let groups = [];
   let data = null;
   let lastBars = [];
@@ -142,27 +141,32 @@ export function setupEvents({ chart, host, toggle, archiveToggle, onArchiveMissi
     openTime = null;
   };
 
+  /** Dünya olayının açıklaması ve Olaylar ekranına geçiş düğmesi. Metin kaydın kendi dilindedir, sözlükten geçmez. */
+  const worldDetail = (event, head, text) => {
+    const body = element('div', 'olay-metin', text);
+    head.translate = false;
+    body.translate = false;
+    const open = element('button', 'olay-ac', "Olaylar'da aç");
+    open.type = 'button';
+    open.dataset.kayit = event.id;
+    open.addEventListener('click', () => {
+      closePopup();
+      openWorldEvent(event.id);
+    });
+    return [body, open];
+  };
+
   const showPopup = (group, badge) => {
     popup.replaceChildren();
     for (const event of group.events) {
-      const { title, rows } = detailLines(event, data?.currency);
+      const { title, text, rows } = detailLines(event, data?.currency);
       const box = document.createElement('div');
       box.className = 'olay';
       const head = document.createElement('div');
       head.className = 'olay-baslik';
       head.textContent = title;
       box.append(head);
-      for (const item of event.items ?? []) { // arşiv: kaynak ve başlık (bağlantı tarayıcıda açılır)
-        const link = document.createElement('a');
-        link.className = 'olay-haber';
-        if (item.url) link.href = item.url;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.setAttribute('translate', 'no'); // haber başlığı veridir, çevrilmez
-        link.textContent = item.title;
-        link.title = `${item.type_title} · ${item.region_title} · ${item.source}`;
-        box.append(link);
-      }
+      if (event.type === 'dunya') box.append(...worldDetail(event, head, text));
       for (const [label, value] of rows) {
         const row = document.createElement('div');
         row.className = 'olay-satir';
@@ -195,8 +199,7 @@ export function setupEvents({ chart, host, toggle, archiveToggle, onArchiveMissi
     for (const group of groups) {
       const x = chart.timeScale().timeToCoordinate(group.time);
       if (x === null || x < 0 || x > plotWidth) continue;
-      const shown = group.events.filter((event) => (
-        event.type === 'arsiv' ? archiveShown : !hidden));
+      const shown = group.events.filter((event) => (event.type === 'dunya' ? worldShown : !hidden));
       if (!shown.length) continue;
       const visible = { ...group, events: shown };
       shown.forEach((event, i) => {
@@ -206,6 +209,10 @@ export function setupEvents({ chart, host, toggle, archiveToggle, onArchiveMissi
         badge.className = `olay-isareti ${event.type} ${badgeTone}`.trim();
         badge.textContent = letter;
         badge.title = detailLines(event, data?.currency).title;
+        if (event.type === 'dunya') {
+          badge.translate = false;
+          badge.dataset.kayit = event.id;
+        }
         badge.style.left = `${x - BADGE / 2}px`;
         badge.style.top = `${paneHeight - (BADGE + 4) * (i + 1)}px`;
         badge.addEventListener('click', (e) => {
@@ -220,11 +227,10 @@ export function setupEvents({ chart, host, toggle, archiveToggle, onArchiveMissi
   const update = (bars) => {
     lastBars = bars;
     const corporate = data?.available ? (data.events ?? []) : [];
-    const archive = archiveDays.map((day) => ({ type: 'arsiv', ...day }));
-    groups = placeEvents([...corporate, ...archive], bars);
+    groups = placeEvents([...corporate, ...(worldEvents ?? [])], bars);
     const count = (test) => groups.reduce((n, g) => n + g.events.filter(test).length, 0);
-    layer.dataset.olaySayisi = String(count((e) => e.type !== 'arsiv'));
-    layer.dataset.arsivSayisi = String(count((e) => e.type === 'arsiv'));
+    layer.dataset.olaySayisi = String(count((e) => e.type !== 'dunya'));
+    layer.dataset.dunyaSayisi = String(count((e) => e.type === 'dunya'));
     closePopup();
     render();
   };
@@ -238,13 +244,14 @@ export function setupEvents({ chart, host, toggle, archiveToggle, onArchiveMissi
   };
   toggle?.setAttribute('aria-pressed', String(!hidden));
   toggle?.addEventListener('click', () => setHidden(!hidden));
-  archiveToggle?.setAttribute('aria-pressed', String(archiveShown));
-  archiveToggle?.addEventListener('click', () => {
-    archiveShown = !archiveShown;
-    localStorage.setItem(ARCHIVE_KEY, archiveShown ? '1' : '0');
-    archiveToggle.setAttribute('aria-pressed', String(archiveShown));
+  worldToggle?.setAttribute('aria-pressed', String(worldShown));
+  worldToggle?.addEventListener('click', () => {
+    worldShown = !worldShown;
+    localStorage.setItem(WORLD_KEY, worldShown ? '1' : '0');
+    worldToggle.setAttribute('aria-pressed', String(worldShown));
     closePopup();
-    if (archiveShown && lastSymbol) loadArchive(lastSymbol, request, onArchiveMissing); else { onArchiveMissing?.(null); render(); }
+    render();
+    loadWorldEvents();
   });
 
   chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
@@ -262,29 +269,24 @@ export function setupEvents({ chart, host, toggle, archiveToggle, onArchiveMissi
   });
 
   let lastSymbol = null;
-  let archiveSymbol = null;
-  // Arşiv işaretleri sadece düğme açıkken istenir; sembol değişince yeniden.
-  async function loadArchive(symbol, mine, onMissing) {
-    if (archiveSymbol === symbol) { update(lastBars); return; }
+  // Olay listesi düğme ilk açıldığında bir kez okunur; okunamazsa sonraki açılışta ya da sembolde yeniden istenir.
+  async function loadWorldEvents() {
+    if (!worldShown || worldEvents) return;
     try {
-      const result = await fetchArchiveMarks(symbol);
-      if (mine !== request || symbol !== lastSymbol) return;
-      archiveDays = result.days ?? [];
-      archiveSymbol = result.missing ? null : symbol; // arşiv sonradan inebilir: yeniden sorulur
-      if (archiveShown) onMissing?.(result.missing ?? null); // null: işaretler gösterilebiliyor, eski uyarı silinir
+      const { records } = await fetchWorldEvents();
+      worldEvents = records.map((record) => ({ ...record, type: 'dunya' }));
     } catch {
-      if (mine !== request) return;
-      archiveDays = [];
+      onWorldMissing?.();
+      return;
     }
     update(lastBars);
   }
+  loadWorldEvents();
   return {
     async load(symbol, bars) {
       const mine = ++request;
       if (symbol !== lastSymbol) {
         data = null;
-        archiveDays = [];
-        archiveSymbol = null;
         update(bars);
         lastSymbol = symbol;
         try {
@@ -297,7 +299,7 @@ export function setupEvents({ chart, host, toggle, archiveToggle, onArchiveMissi
         }
       }
       update(bars);
-      if (archiveShown) await loadArchive(symbol, mine);
+      loadWorldEvents();
     },
   };
 }

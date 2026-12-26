@@ -7,7 +7,7 @@ import { fetchWorldEvents, fetchWorldEventEffects } from './api.js';
 import { $, element, span, svgNode } from './dom.js';
 import { isoDay, percent, tone } from './format.js';
 import { languageChoice, locale, t } from './i18n.js';
-import { bindPageButton, currentPage } from './pages.js';
+import { bindPageButton, currentPage, showPage } from './pages.js';
 
 const MARKETS = {
   '^GSPC': 'S&P 500', '^GDAXI': 'DAX', '^N225': 'Nikkei 225', 'BZ=F': 'Brent petrol', 'CL=F': 'WTI petrol', 'GC=F': 'Altın',
@@ -483,9 +483,20 @@ function openPage() {
   else load();
 }
 
+const byId = (id) => state.records.find((record) => record.id === id);
+
+/** Kaydı Olaylar ekranında açar (grafikteki işaretten). Liste okunamazsa ekran nedenini kendisi yazar. */
+export async function openWorldEvent(id) {
+  try {
+    if (!state.records.length) state.records = (await fetchWorldEvents()).records;
+  } catch { /* sayfa açılınca yeniden denenir */ }
+  showPage('olaylar');
+  const record = byId(id);
+  if (record) openRecord(record, false);
+}
+
 export function setupWorldEventsPage() {
   bindPageButton('olaylar', openPage);
-  const byId = (id) => state.records.find((record) => record.id === id);
   $('olaylar-cetvel').addEventListener('click', (event) => {
     const row = event.target.closest('[data-kayit]');
     if (row) openRecord(byId(row.dataset.kayit), true);
