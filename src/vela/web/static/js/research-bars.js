@@ -29,7 +29,8 @@ function show() {
   }
 }
 
-function choose(bar) {
+/** Mumu seçer ve saklar. */
+export function choose(bar) {
   wanted = bar;
   if (!borrowed) {
     try { localStorage.setItem(KEY, bar); } catch { /* seçim bu oturumda geçerli */ }
@@ -37,11 +38,11 @@ function choose(bar) {
   show();
 }
 
-/** Gönderilen sonuç günlük mumla ölçülmüştür: seçimi geçici olarak günlüğe alır; dönen işlev eski seçimi geri koyar. */
-export function borrowDaily() {
+/** Gönderilen sonucun mumunu geçici olarak seçer; dönen işlev eski seçimi geri koyar. */
+export function borrowBar(bar) {
   const before = wanted;
   borrowed = true;
-  choose(DAILY);
+  choose(bar);
   return () => {
     borrowed = false;
     wanted = before;
@@ -49,12 +50,16 @@ export function borrowDaily() {
   };
 }
 
-export function setupBars() {
+/** `onPick(mum)`: kullanıcı düğmeye basınca. */
+export function setupBars(onPick) {
   try {
     const saved = localStorage.getItem(KEY);
     if (saved in BAR_NAMES) wanted = saved;
   } catch { /* varsayılan: günlük */ }
-  for (const button of buttons()) button.addEventListener('click', () => choose(button.dataset.mum));
+  for (const button of buttons()) button.addEventListener('click', () => {
+    choose(button.dataset.mum);
+    onPick(button.dataset.mum);
+  });
   onUniverseChange(show);
   show();
 }

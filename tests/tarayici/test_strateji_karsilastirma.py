@@ -58,3 +58,14 @@ def test_final_look_count_includes_compared_strategies(app):
     run_compare(app)
     app._wait("(n) => document.getElementById('final-bakis').textContent.includes(`şimdiye kadar ${n} kez`)",
               before + 3, 20_000, "Karşılaştırmadan sonra sayı 3 artmadı")
+
+
+def test_weekly_strategy_is_marked_among_daily_ones(app):
+    """G-1774: haftalık kod günlük hazır stratejilerin yanında kendi mumuyla ölçülür; tabloda hangisi olduğu yazar."""
+    app.open()
+    app.reveal("#strateji-mum")
+    app.page.select_option("#strateji-mum", "1w")
+    run_compare(app)
+    names = app.page.locator("#strateji-metrikler tr.karsilastirma-strateji td:first-child").all_inner_texts()
+    assert len(names) == 3 and sum("haftalık" in name for name in names) == 1
+    assert app.problems == []

@@ -6,7 +6,8 @@ dekoratöründen AST ile okunur. Dosya adı stratejinin adından üretilir ("Ort
 G-771: Strateji fikirlerinden kaydedilen adayın keşif listesi kodun başındaki yorum satırında saklanır
 (`# Keşif listesi: <liste> | <A, B, …>`; sayfada `js/research-saved.js` yazar); çapraz test o sembolleri sayıma katmaz.
 Endeks listesinde ikinci satır (`# Keşifteki eski üyeler: <A, B, …>`, G-1032) da sayılmaz ama takibe girmez. Kayıtta yeni
-ad verilirse dekoratördeki ad değişir.
+ad verilirse dekoratördeki ad değişir. Günlük olmayan strateji mumunu da baştaki bir yorum satırında taşır (`# Mum: 1w`,
+G-1770, `research/bars.bar_of`).
 """
 
 import ast
@@ -18,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from vela.engine.layers import FUTURES, OPTION, SPOT
+from vela.research.bars import bar_of
 from vela.strategies.sandbox import check_code
 from vela.data.atomic import atomic_write_text
 from vela.data.deletions import update_deleted
@@ -167,7 +169,7 @@ def save_strategy(code: str, overwrite: bool = False, name: str | None = None) -
 
 
 def list_strategies() -> list[dict]:
-    """Kayıtlı stratejiler (en yeni önce): {"file", "name", "updated_at", "discovery", "discovery_name"}. Adı okunamayan
+    """Kayıtlı stratejiler (en yeni önce): {"file", "name", "updated_at", "discovery", "discovery_name", "timeframe"}. Adı okunamayan
     dosya adıyla listelenir; keşif satırı yoksa `discovery` boş."""
     folder = _folder()
     if not folder.is_dir():
@@ -188,7 +190,7 @@ def list_strategies() -> list[dict]:
         modified = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc)
         items.append({"file": path.stem, "name": name, "updated_at": modified.isoformat(),
                       "discovery": discovery, "discovery_name": discovery_name,
-                      "discovery_former": former_of(code)})
+                      "discovery_former": former_of(code), "timeframe": bar_of(code)})
     return sorted(items, key=lambda item: item["updated_at"], reverse=True)
 
 

@@ -25,6 +25,7 @@ from vela.engine.market_rules import restrict_shorts
 from vela.indicators import relative
 from vela.indicators.companions import AlarmLoader
 from vela.web.candles import known_symbol
+from vela.research import bars
 from vela.strategies.sandbox import LAYERS_REFUSED, companion_options, run_strategy_code
 from vela.ui import alarms, saved_strategies
 import vela.data.fundamentals_pit as fundamentals_pit
@@ -87,6 +88,12 @@ def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                                          "içinde ya da gecelik işlem yapıyor.")
             if saved_strategies.uses_layers(saved["code"]):
                 raise HTTPException(400, LAYERS_REFUSED)
+            try:  # G-1773: strateji kendi mumunda izlenir
+                weekly = bars.daily_or_weekly(None, saved["code"]) == bars.WEEKLY
+            except ValueError as exc:
+                raise HTTPException(400, str(exc)) from None
+            if weekly and saved_strategies.uses_orders(saved["code"]):
+                raise HTTPException(400, bars.refusal("kapanis", False, True))
             spec["strategy_name"] = saved["name"]
         created = pd.Timestamp(body.created).to_pydatetime() if body.created else None
 
@@ -132,8 +139,10 @@ def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                     raise ValueError("veri yok")
                 positions = events = None
                 if code is not None:
-                    result = run_strategy_code(code, prices, live=True, orders=True,
-                                               **companion_options(code, symbol, finished_daily))
+                    weekly = bars.daily_or_weekly(None, code) == bars.WEEKLY
+                    run_code = bars.weekly_single(run_strategy_code, live=True) if weekly else run_strategy_code
+                    result = run_code(code, prices, live=True, orders=True,
+                                      **companion_options(code, symbol, finished_daily))
                     positions = result["positions"]
                     if result["orders"] is not None:  # G-1452: stop, kâr al, limit
                         # Açığa satılamayan hissede kısa sinyal nakittir (sanal portföydeki gibi)

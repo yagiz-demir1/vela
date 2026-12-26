@@ -18,6 +18,7 @@ import {
 } from '../vendor/lightweight-charts.standalone.production.mjs';
 import { setupChartSettings, readChartSettings, requestCurrency, seriesSpec, seriesData, withChartColors } from './chart-settings.js';
 import { formatPrice, legendParts, priceDecimals } from './format.js';
+import { editorCode } from './bar-line.js';
 import { TIMEFRAMES, timeframeByCode, isIntraday } from './timeframes.js';
 import { resolveSymbol } from './lists.js';
 import { fetchCandles, fetchSymbols, fetchVersion } from './api.js';
@@ -463,8 +464,8 @@ async function start() {
   setupExplorerPage({ onOpenSymbol: selectSymbol }); // G-380: sektör gezgini
   setupHeatmapPage({ onOpenSymbol: selectSymbol }); // G-1110: ısı haritası
   startPaperRecording(); // G-540: ileri test sekmesi kalktı; açık kağıt işlem takipleri arka planda kaydedilmeye devam eder
-  setupCrossTestPage({ getEditorCode: () => document.getElementById('strateji-kodu')?.value ?? '', onOpenSymbol: selectSymbol }); // G-540
-  setupParamSearchPage({ getEditorCode: () => document.getElementById('strateji-kodu')?.value ?? '' }); // G-830
+  setupCrossTestPage({ getEditorCode: editorCode, onOpenSymbol: selectSymbol }); // G-540
+  setupParamSearchPage({ getEditorCode: editorCode }); // G-830
   setupParamProgress(); // G-906: süren arama başka sayfalarda da görünür
   setupWorldEventsPage(); // G-1601: Haberler → Olaylar
   setupCalendarPage(); // 07.12: ekonomik takvim

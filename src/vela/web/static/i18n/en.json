@@ -4161,8 +4161,6 @@
     "saatlik": "hourly",
     "Süre (saat)": "Length (hours)",
     "sonraki saatin açılışı": "next hour's open",
-    "Saatlik: karar saatin kapanışında, işlem sonraki saatin açılışında. Şimdilik sadece kripto çiftlerinde ve geliştirme döneminde.": "Hourly: the decision is made at the hour's close, the trade at the next hour's open. For now only for crypto pairs and in the development period.",
-    "Saatlik test: karar saat kapanışında, işlem sonraki açılışta. Kâğıt işlem, alarm ve toplu test günlük çalışır, bunu tekrarlamaz.": "Hourly test: decide at the hour's close, trade at the next open. Paper trading, alarms and batch tests are daily and differ.",
     "Saatlik testte saklanan (final) dönem kapalı; dönemi Geliştirme seç.": "The reserved (final) period is closed in the hourly test; choose the Development period.",
     "Risk kuralları saatlik testte henüz yok; Risk penceresinden kapat.": "Risk rules are not available in the hourly test yet; turn them off in the Risk window.",
     "Vergi ve fon gideri saatlik testte henüz yok; Varsayımlar penceresinden kapat.": "Tax and fund costs are not available in the hourly test yet; turn them off in the Assumptions window.",
@@ -4170,8 +4168,6 @@
     "Saatlik test çiftin kendi parasıyla (dolar) ölçülür; Varsayımlar'da para birimini \"yerel\" seç.": "The hourly test is measured in the pair's own currency (dollar); choose \"local\" as the currency in Assumptions.",
     "Katman (spot, vadeli, opsiyon) döndüren strateji saatlik testte henüz ölçülemiyor.": "A strategy that returns layers (spot, futures, option) cannot be measured in the hourly test yet.",
     "emir(...) saatlik testte henüz yok; çıkışı koşulla yaz.": "emir(...) is not available in the hourly test yet; write the exit as a condition.",
-    "Strateji testi günlük (1d) ya da kriptoda saatlik (1h) veride yapılır.": "The strategy test runs on daily (1d) data or, for crypto, on hourly (1h) data.",
-    "Karşılaştırma günlük mumla çalışır; Test ayarlarında mumu Günlük seç.": "The comparison uses daily candles; choose Daily candles in the test settings.",
     "Saatlik test şimdilik sadece kripto çiftlerinde var: öteki piyasalarda 29.11.2024 öncesi saatlik veri yok. Bu sembolü günlük mumla test et.": "For now the hourly test exists only for crypto pairs: other markets have no hourly data before 29 Nov 2024. Test this symbol with daily candles.",
     "Bileşenler": "Constituents",
     "Endeksin bileşenleri": "Index constituents",
@@ -4330,10 +4326,6 @@
     "Mum formasyonları ve kırılımlar: 0'dan büyükse o mumda görülmüş demektir.": "Candle patterns and breakouts: greater than 0 means it was seen on that candle.",
     "Kendi göstergelerin (★) hep testin mumuyla hesaplanır.": "Your own indicators (★) are always calculated on the test's candles.",
     "Saatlik mum yalnız kriptoda var: önce kripto sembol seç.": "Hourly candles exist only for crypto: choose crypto symbols first.",
-    "Çapraz test günlük mumla çalışır.": "The cross test uses daily candles.",
-    "Kaydedilen kod takipte ve çapraz testte günlük mumla çalışır; sonucu bu testten farklı çıkar.": "When saved, the code runs on daily candles in tracking and cross tests; its results will differ from this test.",
-    "Parametre arama günlük mumla çalışır: önce Mum seçimini Günlük yap.": "Parameter search uses daily candles: set Candles to Daily first.",
-    "Saatlik ve haftalık test sonucu başka teste gönderilemez: öteki testler günlük mumla çalışır.": "An hourly or weekly test result cannot be sent to another test: the other tests use daily candles.",
     "Saatlik mumda test çiftin kendi parasıyla (dolar) ölçülür; Varsayımlar'da para birimini \"yerel\" seç.": "The hourly test is measured in the pair's own currency (dollar); choose \"local\" as the currency in Assumptions.",
     "Saatlik mumda final dönemi kapalı.": "The final period is closed for hourly candles.",
     "Haftalık mum: karar haftanın son işlem gününün kapanışında verilir; ölçüler günlük sermayeden.": "Weekly candles: the decision is made at the close of the week's last trading day; measures come from daily capital.",
@@ -4344,7 +4336,20 @@
     "Parametre arama, çapraz test ve alarm bu kayıtları kullanır.": "Parameter search, cross test and alarms use these saved strategies.",
     "Bugün": "Today",
     "Aynı kural son güne kadar çalıştırıldı; testin sonucuna katılmaz": "The same rule run up to the last day; not part of the test result",
-    "Üstteki düğmeler katman açar: temettü ve bilanço işaretleri, dünya olayları, log ölçek.": "The buttons at the top switch layers on: dividend and earnings marks, world events, log scale."
+    "Üstteki düğmeler katman açar: temettü ve bilanço işaretleri, dünya olayları, log ölçek.": "The buttons at the top switch layers on: dividend and earnings marks, world events, log scale.",
+    "Saatlik: karar mumun kapanışında, işlem sonraki mumun açılışında; sadece kripto çiftlerinde ve geliştirme döneminde. Haftalık: karar haftanın son işlem gününün kapanışında.": "Hourly: decided at the candle's close, traded at the next candle's open; crypto pairs and the development period only. Weekly: decided at the close of the week's last trading day.",
+    "2 saat (kripto)": "2 hours (crypto)",
+    "4 saat (kripto)": "4 hours (crypto)",
+    "2 saatlik": "2-hour",
+    "4 saatlik": "4-hour",
+    "haftalık": "weekly",
+    "günlük ve haftalık": "daily and weekly",
+    "Karşılaştırma saatlik mumla çalışmaz; Test ayarlarında mumu Günlük ya da Haftalık seç.": "The comparison does not run on hourly candles; choose Daily or Weekly candles in the test settings.",
+    "Çapraz test saatlik mumla çalışmaz.": "The cross test does not run on hourly candles.",
+    "Saatlik strateji takibe, alarma ve çapraz teste alınamaz: orada yalnız günlük ve haftalık mum var.": "An hourly strategy cannot be tracked, used in alarms or cross tested: only daily and weekly candles exist there.",
+    "Bu kod saatlik mumla çalışıyor: kripto sembol seç ya da Mum seçimini değiştir.": "This code runs on hourly candles: choose crypto symbols or change the candle size.",
+    "Saatlik test: karar saat kapanışında, işlem sonraki açılışta. Kâğıt işlem, alarm ve toplu test saatlik mumla çalışmaz.": "Hourly test: decide at the hour's close, trade at the next open. Paper trading, alarms and batch tests do not run on hourly candles.",
+    "Haftalık mum: pozisyon haftanın son işlem gününün kapanışında değişir; tatille kısalan haftada bir sonraki işlem gününde.": "Weekly candles: the position changes at the close of the week's last trading day; in a week shortened by a holiday, on the next trading day."
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -5280,6 +5285,9 @@
     "zaman=\"{}\" yalnız günlük mumda kullanılabilir; kodda zaman=... kısmını sil.": "zaman=\"{1}\" can be used on daily candles only; remove zaman=... from the code.",
     "{} saatlik mumda kullanılamaz: günde bir değeri var ve günün ilk saatinde henüz bilinmiyor; test geleceğe bakardı.": "{1} cannot be used on hourly candles: it has one value a day, not yet known in the day's first hour; the test would look ahead.",
     "Saatlik mum yalnız kriptoda var ({} değil): öteki piyasalarda 29.11.2024 öncesi saatlik veri yok. Günlük ya da haftalık seç.": "Hourly candles exist only for crypto (not {1}): other markets have no hourly data before 29 Nov 2024. Choose daily or weekly.",
-    "açık · {}": "open · {1}"
+    "açık · {}": "open · {1}",
+    "Bu strateji {} saatlik mumla çalışıyor; burada yalnız günlük ve haftalık mum var. Aynı mumla \"Geriye dönük test\"te ya da grafiğin altındaki testte dene.": "This strategy runs on {1}-hour candles; only daily and weekly candles are available here. Try it on the same candles in \"Backtest\" or in the test below the chart.",
+    "{}. strateji haftalık mumla çalıştı: karar haftanın son işlem gününün kapanışında verilir.": "Strategy {1} ran on weekly candles: decisions are made at the close of the week's last trading day.",
+    "Bilinmeyen mum: {}; seçenekler: {}.": "Unknown candle size: {1}; options: {2}."
   }
 }

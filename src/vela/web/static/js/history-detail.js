@@ -1,6 +1,7 @@
 // G-1262: Sonuç geçmişinde bir satırın ayrıntısı, sekmeden çıkmadan: sınavlar, sermaye eğrisi, ölçüler ve bu sonuçtan
 // yapılan testler. G-1263: aynı strateji buradan Geriye dönük test, Parametre arama ve Çapraz teste gönderilir.
 import { fetchHistoryItem, fetchResearch, fetchResearchCandidate } from './api.js';
+import { HOURLY_BARS, withBar } from './bar-line.js';
 import { candidateLabel, sendToCrossTest } from './cross-test.js';
 import { element } from './dom.js';
 import { equityChart } from './equity-chart.js';
@@ -141,12 +142,11 @@ function originLine(item, rows, { describe, open }) {
   return [line];
 }
 
-const DAILY_ONLY = 'Saatlik ve haftalık test sonucu başka teste gönderilemez: öteki testler günlük mumla çalışır.';
-const notDaily = (item) => (item.assumptions?.timeframe ?? '1d') !== '1d';
+const isHourly = (item) => HOURLY_BARS.includes(item.assumptions?.timeframe);
 
 function sendButtons(item, source, setNote) {
   const sent = {
-    origin: originOf(item), label: source.label, code: source.code, assumptions: source.assumptions, risk: source.risk,
+    origin: originOf(item), label: source.label, code: source.code && withBar(source.code, item.assumptions?.timeframe), assumptions: source.assumptions, risk: source.risk,
     cost: source.cost, start: source.start, symbols: source.symbols, universe: source.universe, period: source.period,
   };
   const cross = button('Çapraz teste gönder', 'gonder-capraz', () => {
@@ -159,7 +159,8 @@ function sendButtons(item, source, setNote) {
     button('Parametre aramaya gönder', 'gonder-parametre', () => sendToParamSearch(sent), 'Komşu ayarlar da çalışıyor mu?'),
     cross,
   ];
-  for (const node of buttons) node.disabled = !source.code || notDaily(item); // G-1472: öteki testler günlük mumla
+  for (const node of buttons) node.disabled = !source.code;
+  if (isHourly(item)) cross.disabled = true; // G-1774
   return buttons;
 }
 
@@ -170,7 +171,7 @@ export async function historyDetail(item, rows, tools) {
   const view = await examView(item, source, rows);
   const node = element('div', 'gecmis-ayrinti');
   const note = element('p', 'soluk-not', source.code ? '' : 'Bu kayıtta kod saklanmamış: başka teste gönderilemez.');
-  if (source.code && notDaily(item)) note.textContent = DAILY_ONLY;
+  if (source.code && isHourly(item)) note.textContent = 'Çapraz test saatlik mumla çalışmaz.';
   note.setAttribute('role', 'status');
   const actions = element('div', 'detay-dugmeleri');
   actions.append(...sendButtons(item, source, (text) => { note.textContent = text; }));

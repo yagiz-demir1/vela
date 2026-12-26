@@ -6,6 +6,7 @@ import { fetchUniverses, postStrategyBatch } from './api.js';
 import { percent, decimal, tone, isoDay } from './format.js';
 import { $, element, card, statRow, setBoxStatus, fillUniverses, resultNote } from './dom.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
+import { barLabel } from './bar-line.js';
 import { profitFactorText, worstBestText } from './trade-measures.js';
 import { getRisk, riskLabel, riskRow, ordersRow } from './risk.js';
 
@@ -37,7 +38,7 @@ export async function showBatchTab() {
 function renderSummary(result, costBps) {
   const { summary } = result;
   $('toplu-baslik').textContent = `${result.name} · ${result.universe} · Geliştirme dönemi `
-    + `${isoDay(result.start)} – ${isoDay(result.end)} · ${['market', 'liquidity'].includes(result.assumptions?.costs) ? '' : `${costBps} bps · `}${assumptionsLabel(result.assumptions)} · günlük`
+    + `${isoDay(result.start)} – ${isoDay(result.end)} · ${['market', 'liquidity'].includes(result.assumptions?.costs) ? '' : `${costBps} bps · `}${assumptionsLabel(result.assumptions)} · ${barLabel(result.timeframe)}`
     + (result.risk ? ` · ${riskLabel(result.risk.settings)}` : '');
   const beatTone = summary.beat * 2 > summary.tested ? 'yukari' : (summary.beat * 2 < summary.tested ? 'asagi' : '');
   $('toplu-ozet').replaceChildren(

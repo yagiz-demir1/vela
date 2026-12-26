@@ -72,7 +72,7 @@ def collect(code: str, symbols: Iterable[str], end: pd.Timestamp, read_daily: Ca
     for ticker, frame in zip(wanted, frames):
         if frame is not None and not frame.empty:
             closes[ticker] = frame.loc[:end, ["close"]].copy()
-            closes[ticker].attrs = {}
+            closes[ticker].attrs = {relative.LATER: bool(frame.index[-1] > end)}
     return closes
 
 
@@ -120,4 +120,6 @@ class StrictLoader:
         if not self.own_bars:
             return higher_bars(frame, timeframe)
         known = frame.dropna(subset=["close"])
-        return known.groupby(known.index.to_period(PERIOD_RULES[timeframe])).tail(1)
+        weeks = known.groupby(known.index.to_period(PERIOD_RULES[timeframe])).tail(1)
+        weeks.attrs = frame.attrs
+        return weeks
