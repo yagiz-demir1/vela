@@ -153,7 +153,7 @@
     <button type="button" id="olay-isaretleri" class="arac" aria-pressed="true" aria-label="Temettü, bilanço ve bölünme işaretleri" title="Temettü (T), bilanço (B) ve bölünme (÷) işaretlerini göster/gizle"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5" /><path d="M10 9h4M12 9v7" /></svg></button>
     <!-- 19.12 (G-852): Alarm düğmesi burada, eski H (şirket bildirimi işaretleri, kalktı) yerinde; panel grafiğin altında açılır. -->
     <button type="button" id="sekme-alarm" class="arac" data-alt-sekme="alarm" aria-controls="alt-alarm" aria-pressed="false" aria-label="Alarm" title="Alarm: fiyat, koşul ve strateji alarmları (grafiğin altında açılır)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0" /></svg><span id="alarm-sayisi" class="rozet arac-rozet" hidden></span></button>
-    <button type="button" id="arsiv-isaretleri" class="arac" aria-pressed="false" aria-label="Önemli olay işaretleri" title="Önemli olaylar: haber arşivindeki önemli başlıkları grafikte göster/gizle (bu piyasanın ve ülke dışı bölgelerin olayları; Haberler → Haber arşivi)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M12 7.5v5.5M12 16v.5" /></svg></button>
+    <button type="button" id="dunya-olaylari" class="arac" aria-pressed="false" aria-label="Dünya olayları" title="Dünya olayları: savaş, kriz ve seçimleri grafikte göster/gizle (Haberler → Olaylar)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="M12 7.5v5.5M12 16v.5" /></svg></button>
     <button type="button" id="log-olcek" class="arac" aria-pressed="false" aria-label="Logaritmik ölçek" title="Log ölçek: fiyat ekseninde eşit yüzdelik değişimler eşit aralıkta görünür"><span class="arac-yazi" aria-hidden="true">log</span></button>
     <button type="button" id="cizim-miknatis" class="arac" aria-pressed="false" aria-label="Mıknatıs" title="Mıknatıs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4zM6 8h4M14 8h4" /></svg></button>
     <button type="button" id="cizim-kilit" class="arac" aria-pressed="false" aria-label="Çizimleri kilitle" title="Çizimleri kilitle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" /></svg></button>
@@ -548,16 +548,13 @@
         </div>
       </div>
     </div>
-    <div id="arastirma-evren-satiri">
-      <label class="alan-etiketi" title="Fikirler bu sembollerde test edilir: bir varlık türü (endeksler, emtialar, vadeliler), bir listenin hisseleri, listenin endeksinin kendisi ya da kendi seçtiğin hisseler (birden çoksa eşit ağırlıklı)">Test edilecek semboller <select id="arastirma-evren" class="kucuk-kontrol" aria-label="Varlık evreni"></select></label>
-      <span id="arastirma-secim" class="alan-etiketi sembol-secimi" hidden>
-        <select id="arastirma-sembol" class="kucuk-kontrol" aria-label="Eklenecek sembol"></select>
-        <button type="button" id="arastirma-sembol-ekle" class="dugme">Ekle</button>
-        <span id="arastirma-secilenler" class="secilen-semboller" aria-label="Seçilen semboller"></span>
-      </span>
-      <span id="arastirma-endeks-notu" class="soluk-not" hidden></span>
-    </div>
     <div id="arastirma-gonderilen" class="gonderilen-test" role="note" hidden></div>
+    <span id="kosul-kip" class="alan-etiketi kaynak-secimi" role="group" aria-label="Ne denensin" hidden>
+      <button type="button" class="dugme" data-kip="kosul" aria-pressed="true" title="Koşulları alt alta yazarsın: hepsi doğruyken pozisyonda kalır, biri bozulunca çıkar.">Kendi koşulların</button>
+      <button type="button" class="dugme" data-kip="gelismis" aria-pressed="false" title="Ayrı giriş ve çıkış koşulları, ve/veya seçimi, kaç mum önceki değer, sayıları aralıkla deneme ve kendi göstergeni yazma.">Kendi koşulların (gelişmiş)</button>
+      <button type="button" class="dugme" data-kip="tara" aria-pressed="false" title="13 klasik stratejinin (kalıbın) parametre varyasyonları kendiliğinden denenir.">Bütün kalıplar</button>
+    </span>
+    <div class="test-girdileri">
     <div id="arastirma-kod-satiri" class="arastirma-kod-satiri" hidden>
       <div class="arastirma-kod-araclari">
         <select id="arastirma-kod-yukle" class="kucuk-kontrol" aria-label="Kayıtlı stratejiden yükle"></select>
@@ -616,11 +613,6 @@
       <textarea id="arastirma-kodu" class="kod-alani arastirma-kodu" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Kendi strateji kodun"></textarea>
     </div>
     <div id="arastirma-kalip-satiri" class="arastirma-kod-satiri" hidden>
-      <span id="kosul-kip" class="alan-etiketi kaynak-secimi" role="group" aria-label="Ne denensin">
-        <button type="button" class="dugme" data-kip="kosul" aria-pressed="true" title="Koşulları alt alta yazarsın: hepsi doğruyken pozisyonda kalır, biri bozulunca çıkar.">Kendi koşulların</button>
-        <button type="button" class="dugme" data-kip="gelismis" aria-pressed="false" title="Ayrı giriş ve çıkış koşulları, ve/veya seçimi, kaç mum önceki değer, sayıları aralıkla deneme ve kendi göstergeni yazma.">Kendi koşulların (gelişmiş)</button>
-        <button type="button" class="dugme" data-kip="tara" aria-pressed="false" title="13 klasik stratejinin (kalıbın) parametre varyasyonları kendiliğinden denenir.">Bütün kalıplar</button>
-      </span>
       <div id="kosul-formu" class="kosul-formu">
         <span class="kucuk-baslik">Eklemek istediğin koşullar</span>
         <div class="arastirma-kod-araclari">
@@ -650,13 +642,31 @@
           <ul class="soluk-not">
             <li class="yalniz-gelismis"><span>Giriş doğru olduğu gün pozisyon açılır, çıkış doğru olduğu gün kapanır; arada pozisyon korunur.</span></li>
             <li class="yalniz-gelismis"><span>"Yukarı keser": önceki mumda altındaydı, bu mumda üstünde.</span></li>
-            <li><span>Mum formasyonları ve kırılımlar: 0'dan büyükse o gün görülmüş demektir.</span></li>
+            <li><span>Mum formasyonları ve kırılımlar: 0'dan büyükse o mumda görülmüş demektir.</span></li>
             <li class="yalniz-gelismis"><span>"Kaç mum önce" 1: önceki mumun değeri.</span></li>
             <li class="yalniz-gelismis"><span>Göstergeyi eski değeriyle karşılaştırırsan yükselip yükselmediğini sorarsın.</span></li>
-            <li><span>Kendi göstergelerin (★) yalnız günlük değerle kullanılır.</span></li>
+            <li><span>Kendi göstergelerin (★) hep testin mumuyla hesaplanır.</span></li>
           </ul>
         </details>
       </div>
+    </div>
+    <div id="arastirma-evren-satiri">
+      <label class="alan-etiketi" title="Fikirler bu sembollerde test edilir: bir varlık türü (endeksler, emtialar, vadeliler), bir listenin hisseleri, listenin endeksinin kendisi ya da kendi seçtiğin hisseler (birden çoksa eşit ağırlıklı)">Test edilecek semboller <select id="arastirma-evren" class="kucuk-kontrol" aria-label="Varlık evreni"></select></label>
+      <span id="arastirma-secim" class="alan-etiketi sembol-secimi" hidden>
+        <select id="arastirma-sembol" class="kucuk-kontrol" aria-label="Eklenecek sembol"></select>
+        <button type="button" id="arastirma-sembol-ekle" class="dugme">Ekle</button>
+        <span id="arastirma-secilenler" class="secilen-semboller" aria-label="Seçilen semboller"></span>
+      </span>
+      <span id="arastirma-mum" class="alan-etiketi mum-secimi" role="group" aria-label="Mum boyu">Mum
+        <button type="button" class="dugme" data-mum="1h">1 saat</button>
+        <button type="button" class="dugme" data-mum="2h">2 saat</button>
+        <button type="button" class="dugme" data-mum="4h">4 saat</button>
+        <button type="button" class="dugme" data-mum="1d">Günlük</button>
+        <button type="button" class="dugme" data-mum="1w">Haftalık</button>
+        <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip"><span>Koşullar bu mumlarla hesaplanır.</span> <span>Saatlik: yalnız kripto. Öteki piyasalarda 29.11.2024 öncesi saatlik veri yok.</span> <span>Haftalık: karar hafta bitince verilir.</span></span></span>
+      </span>
+      <span id="arastirma-endeks-notu" class="soluk-not" hidden></span>
+    </div>
     </div>
     <p id="arastirma-amac-notu" class="soluk-not">
       <span data-kaynak-notu="gemini">Yapay zeka senin isteğine göre al-sat stratejisi yazar; Velmast al-tut'la kıyaslar.</span>
