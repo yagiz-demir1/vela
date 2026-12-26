@@ -216,6 +216,9 @@ def trade_to_json(row: dict) -> dict:
     return out
 
 
+TODAY_FAILED = "Kod son güne kadar çalıştırılamadı."  # ayrıntısı testin kendisinde
+
+
 def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, read_daily: Callable, results_db: str,
                                   check_own_page: Callable) -> Callable:
     """Yolları ekler; döner: `strategy_test(request, body)` (strateji karşılaştırması aynı testi çağırır)."""
@@ -295,7 +298,9 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             result = run_strategy_code(body.code, development if body.period == "gelistirme" else prices,
                                        params=body.params, timings=TIMINGS, layers=True, orders=True, **companion_options(body.code, body.symbol, read_daily))
         except ValueError as exc:
-            raise HTTPException(400, str(exc)) from None
+            raise HTTPException(400, TODAY_FAILED if today else str(exc)) from None
+        if today and result["lookahead"]:  # G-1751: testi de geçersizdir; satır gösterilmez
+            return {"as_of": prices.index[-1].date().isoformat(), "trades": []}
         timing = result["timing"]  # G-970: açılışta, gün içinde ya da gecelik işlem yapan kod
         by_steps = timing != "kapanis"
         layered = result.get("legs") is not None  # G-1220: spot, vadeli ve opsiyon katmanları

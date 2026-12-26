@@ -58,15 +58,33 @@ def test_the_candle_contains_its_new_close():
     assert fixed["Close"].iloc[0] == OPENS[1]
 
 
-def test_a_weekend_jump_belongs_to_monday():
-    """Cumanın aralığı 1,133–1,136; pazartesi 1,103'te açılır. Cumanın kapanışı aralığın ucudur, aralık genişlemez: stop
-    emri cumada değil, pazartesinin açılışında gerçekleşir."""
+def test_the_close_before_a_weekend_is_mondays_open_even_outside_the_days_range():
+    """G-1750: cumanın aralığı 1,133–1,136; pazartesi 1,103'te açılır. Kapanış aralığın ucuna çekilirse (1,133) "kapanış =
+    dip" pazartesinin düşüşünü önceden söyler; kapanış o açılışsa pazartesinin getirisi açılıştan başlar."""
     raw = yahoo()
     friday, monday = DAYS[4], DAYS[5]
     raw.loc[friday, ["High", "Low"]] = [1.136, 1.133]
     fixed = fx_close.true_closes("EURUSD=X", raw, LATER)
-    assert fixed.loc[friday, ["High", "Low", "Close"]].tolist() == [1.136, 1.133, 1.133]
+    assert fixed.loc[friday, ["High", "Low", "Close"]].tolist() == [1.136, 1.103, 1.103]
     assert fixed.loc[monday, "Open"] == 1.103
+
+
+def test_the_close_does_not_tell_the_weekend_gap():
+    """Rastgele yürüyüş: cuma kapanışı günün ucundayken sonraki günün getirisinin beklentisi sıfır olmalı."""
+    days = pd.bdate_range("2011-01-03", periods=4000)
+    rng = np.random.default_rng(1750)
+    gaps = np.where(days.dayofweek == 0, rng.normal(0, 0.004, len(days)), 0.0)  # hafta sonu sıçraması kalıcıdır
+    level = np.cumsum(gaps + rng.normal(0, 0.004, len(days)))
+    path, opens = np.exp(level), np.exp(np.r_[0.0, level[:-1]] + gaps)
+    high, low = np.maximum(opens, path) * 1.0005, np.minimum(opens, path) * 0.9995
+    raw = pd.DataFrame({"Open": opens, "High": high, "Low": low, "Close": opens, "Adj Close": opens, "Volume": 0.0}, index=days)
+    fixed = fx_close.true_closes("EURUSD=X", raw, datetime(2030, 1, 1, tzinfo=UTC))
+    later = fixed["Close"].pct_change().shift(-1)
+    friday = fixed.index.dayofweek == 4
+    top, bottom = friday & (fixed["Close"] >= raw["High"]), friday & (fixed["Close"] <= raw["Low"])
+    assert min(top.sum(), bottom.sum()) > 50
+    signed = pd.concat([later[top], -later[bottom]]).dropna()
+    assert abs(signed.mean()) < 2.5 * signed.std() / len(signed) ** 0.5
 
 
 @pytest.mark.parametrize("bad", [44.0, 0.0])
@@ -77,6 +95,20 @@ def test_a_wrong_open_does_not_become_the_previous_close(bad):
     fixed = fx_close.true_closes("TWD=X", raw, LATER).loc[DAYS[1]]
     assert fixed["High"] == before["High"] and fixed["Low"] == before["Low"]
     assert before["Low"] <= fixed["Close"] <= before["High"]
+
+
+@pytest.mark.parametrize("bad, back", [(1.06, 1.134), (1.2, 1.135)])
+def test_a_wrong_open_after_a_weekend_is_pulled_into_the_range(bad, back):
+    """Aralıktan %1'den çok taşan pazartesi açılışı, sonraki açılış eski düzeye döndüyse hatalıdır (KRW, TWD, CNY'de sık)."""
+    raw = yahoo()
+    friday, monday, tuesday = DAYS[4], DAYS[5], DAYS[6]
+    raw.loc[friday, ["High", "Low"]] = [1.136, 1.133]
+    raw.loc[monday, "Open"], raw.loc[tuesday, "Open"] = bad, back
+    fixed = fx_close.true_closes("KRW=X", raw, LATER)
+    assert fixed.loc[friday, ["High", "Low"]].tolist() == [1.136, 1.133]
+    assert fixed.loc[friday, "Close"] == (1.133 if bad < 1.1 else 1.136)
+    raw = raw.loc[:monday]  # sonraki açılış henüz yok: büyük sıçrama doğrulanamaz
+    assert fx_close.true_closes("KRW=X", raw, LATER).loc[friday, "Close"] in (1.133, 1.136)
 
 
 def test_days_before_the_fault_and_other_symbols_are_untouched():
@@ -188,6 +220,28 @@ def test_the_nightly_file_written_with_the_fault_is_downloaded_again(served):
     table, status, _ = nightly.update_symbol("EURUSD=X", old, real_fetch, pd.Timestamp("2016-06-29"))
     assert status == "yeniden"
     assert table["close"].tolist()[:7] == OPENS[1:8]
+
+
+def test_the_nightly_file_written_with_clipped_fridays_is_downloaded_again(served):
+    """G-1750: son 10 günde uçtan taşan cuma olmasa da eski düzeltmeyle yazılmış geçmiş baştan iner; yenisi bir daha inmez."""
+    days = pd.bdate_range("2016-01-04", periods=90)
+    fridays = np.flatnonzero(days.dayofweek == 4)[:12]
+    opens = np.full(90, 1.1)
+    opens[fridays + 1] = 1.105
+    raw = yahoo(opens, days, spread=0.0005)
+    for i in fridays:  # pazartesi aralığın üstünde açılır
+        raw.iloc[i, raw.columns.get_loc("High")] = 1.102
+    served["table"] = raw
+    new = nightly._normalize(loader.from_yahoo(fx_close.true_closes("EURUSD=X", raw, LATER))).iloc[:-2]
+    clipped = new.copy()
+    for i in fridays:
+        clipped.iloc[i, clipped.columns.get_loc("high")] = raw.iloc[i]["High"]
+        for column in ("close", "raw_close"):
+            clipped.iloc[i, clipped.columns.get_loc(column)] = min(new.iloc[i]["close"], raw.iloc[i]["High"])
+    today = days[-1]
+    assert nightly.update_symbol("EURUSD=X", clipped, real_fetch, today)[1] == "yeniden"
+    assert nightly.update_symbol("EURUSD=X", new, real_fetch, today)[1] == "guncel"
+    assert nightly.update_symbol("AAPL", clipped, real_fetch, today)[1] == "guncel"
 
 
 def test_every_corrected_rate_carries_a_version_so_the_app_renews_its_cache():

@@ -64,7 +64,22 @@ def sharpe(equity: pd.Series, risk_free: float = 0.0, cash_returns: pd.Series | 
     return float(excess_mean / std * np.sqrt(days_per_year(equity.index)))
 
 
+WIPED_OUT = 0.01  # zirvesinin bu payının altına inen sermayede günlük yüzdeler anlamını yitirir (G-1753)
+
+
 def sortino(equity: pd.Series, cash_returns: pd.Series | None = None) -> float:
+    """`_sortino_ratio`; sermaye bir ara zirvesinin %99'unu yitirdiyse NaN (G-1753). Neredeyse sıfırdan dönüşte tek günlük
+    getiri %2.000'i bulur ve kayıp en çok %100 olduğundan oranı şişirir: toplamda %67 kaybeden kaldıraçlı doğalgaz testinde
+    Sortino 3,47 çıkıyordu."""
+    ratio = _sortino_ratio(equity, cash_returns)
+    if np.isfinite(ratio):
+        values = equity.to_numpy(dtype=float)
+        if (values < WIPED_OUT * np.fmax.accumulate(values)).any():
+            return np.nan
+    return ratio
+
+
+def _sortino_ratio(equity: pd.Series, cash_returns: pd.Series | None = None) -> float:
     """Yıllıklandırılmış Sortino oranı (G-1420): Sharpe gibi, ama payda yalnızca kayıpların büyüklüğüdür.
 
     Sortino = (günlük fazla getirilerin ortalaması) / √(ortalama(min(fazla getiri, 0)²)) × √(yıldaki gün). Ortalama bütün

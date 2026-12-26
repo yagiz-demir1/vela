@@ -1,6 +1,6 @@
 """Yedekleme (G-186, 11.12 Yağız): kullanıcı verisi tek .zip dosyasına yedeklenir ve geri yüklenir.
 
-Yedeğe girenler (`ITEMS`): kayıtlı stratejiler, kendi göstergeleri, kağıt işlem kaydı, nedensellik deneme kaydı,
+Yedeğe girenler (`ITEMS`): kayıtlı stratejiler, kendi göstergeleri, kağıt işlem kaydı, nedensellik klasörü,
 alarmlar, çizimler, izleme listeleri, ileri test günlüğü, deneme veritabanı (`sonuclar.sqlite`) ve arayüz ayarları
 (tarayıcıda saklanan `vela.*` değerleri: tema, saat, risk, varsayımlar…). Girmeyenler: API anahtarları
 (`anahtarlar.env`, gizli kalır) ve fiyat verisi (yeniden indirilir).

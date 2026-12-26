@@ -71,3 +71,15 @@ def test_today_starts_where_the_test_starts_and_returns_only_position_figures(cl
     tested = ask(client, "/api/strategy/test", **body)["trades"][-1]
     assert trade["giris_tarihi"] == tested["giris_tarihi"] >= "2024-11-29"
     assert trade["en_kotu"] is trade["en_iyi"] is trade["net_getiri"] is trade["gun"] is None
+
+
+def test_today_is_empty_for_a_strategy_that_looks_ahead(client):
+    ahead = MA.replace("f.close > g.sma(p.n)", "f.close < f.close.shift(-1)").replace("f.close < g.sma(p.n)", "f.close > 1e9")
+    assert ask(client, "/api/strategy/test", code=ahead)["lookahead"]
+    assert ask(client, "/api/strategy/today", code=ahead) == {"as_of": LAST, "trades": []}
+
+
+def test_today_does_not_repeat_the_codes_own_error(client):
+    broken = MA.replace("    return", "    if len(f.close) > 600:\n        raise ValueError('kapanış ' + str(f.close.iloc[-1]))\n    return")
+    answer = client.post("/api/strategy/today", json={"code": broken, "symbol": "GARAN.IS"}, headers=OWN)
+    assert answer.status_code == 400 and answer.json()["detail"] == "Kod son güne kadar çalıştırılamadı."

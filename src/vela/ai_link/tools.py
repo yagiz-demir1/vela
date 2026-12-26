@@ -36,9 +36,12 @@ SCREEN_DEFAULTS = {"execution": "close", "borrow_bps": 0, "currency": "local", "
 SCAN_DAYS = 260  # taramada en uzun geriye bakış (yaklaşık bir yıl)
 RECENT = 26  # mum: taramadaki bir olay en çok bu kadar eski olabilir (Ichimoku bulutunun kayması)
 EVENTS = {"crosses_above", "crosses_below", "bars_since", "boga_mum", "ayi_mum", "trend_kirilimi", "oto_trend_kirilimi", "pozitif_uyumsuzluk",
-          "td_sayim", "piyasa_yapisi", "rsi_uyumsuzluk", "macd_uyumsuzluk", "likidite_avi", "dar_mum", "seri"}
+          "td_sayim", "piyasa_yapisi", "rsi_uyumsuzluk", "macd_uyumsuzluk", "likidite_avi", "dar_mum", "seri", "elder_impulse"}
+# Süresi belli olmayan eski bir olayın fiyatını taşıyan göstergeler (G-1752): bugünün fiyatıyla karşılaştırmak o günden beri
+# olan getiriyi, `value_when` gibi, süresiz gösterir.
+HELD_LEVELS = {"fibonacci", "emir_blogu", "halftrend"}
 RETURNS = {"roc", "momentum", "momentum_12_1", "endeks_fark", "sektor_getiri_fark", "goreli_guc", "sharpe_kayan", "clenow", "vwap_gun",
-           "cmo", "coppock", "kst", "onceki_donem"}
+           "cmo", "coppock", "kst", "onceki_donem", "camarilla", "cpr", "vwap_bant", "pivot", "vwap"}
 PASSES = {"abs", "log", "max", "min", "iff", "crosses_above", "crosses_below"}  # bugünün değerini olduğu gibi geçiren işlevler
 SETTINGS = {"assumptions", "risk", "tax"}  # açıklaması rehberde olan alanlar
 SETTING_MODELS = {"Assumptions", "RiskSettings", "TaxSettings"}
@@ -475,7 +478,7 @@ def event_age(node: ast.AST, asserted: bool = True) -> float:
     if not isinstance(node, ast.Call):
         return inner
     name = node.func.id
-    if name in ("bars_since", "value_when"):
+    if name in ("bars_since", "value_when") or name in HELD_LEVELS:
         return float("inf")
     if name not in SERIES_FUNCTIONS or not SERIES_FUNCTIONS[name][2]:
         return inner
@@ -531,7 +534,7 @@ async def _scan(context: Context, args: ScanArgs) -> dict:
     days = lookback(tree)
     if not describes_today(tree) and not _is_preset(tree):
         raise ToolError(f"A scan describes today: a signal or indicator value in it may be at most {RECENT} candles old (bars_since(...) <= {RECENT}; "
-                        "no value_when), and it may compare the price with only one older day, not together with a past signal. "
+                        "no value_when, " + ", ".join(sorted(HELD_LEVELS)) + "), and it may compare the price with only one older day, not together with a past signal. "
                         "Test a rule with run_test instead.")
     if days > SCAN_DAYS:
         raise ToolError(f"A scan may look back at most {SCAN_DAYS} candles (this one: {days:g}): longer ones would show returns of the "
@@ -577,7 +580,7 @@ TOOLS = {tool.name: tool for tool in (
     Tool("compare_strategies", "Backtest 2 to 8 strategies side by side on one symbol. Each counts as a trial and is saved.",
          CompareArgs, _compare, slow=True, writes=True),
     Tool("run_list_test", "Cross test: one strategy on every symbol of a list, against buy and hold, corrected for similar symbols. Each symbol counts "
-                          "as a trial; saved in Result history. Not for layered (futures, option) code.",
+                          "as a trial; saved in Result history. Works for layered (futures, option) code too.",
          ListTestArgs, _list_test, slow=True, writes=True),
     Tool("run_mix", "Portfolio of 2 to 8 strategies: joint return, drawdown and correlation. Counts as trials. As in the app, a mix is not saved in "
                     "Result history, so report its numbers to the user.", MixArgs, _mix, slow=True, writes=True),

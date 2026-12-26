@@ -259,3 +259,21 @@ def test_volatility_size_changes_at_the_next_open_and_never_on_a_locked_close():
     size = pd.Series([1.0, 0.5, 0.5], index=down.index)
     stuck = run(down, [1, 1, 1], stop=50, vol=size, limits_of="THYAO.IS")
     assert stuck.positions.tolist() == [1.0, 1.0, 0.5]
+
+
+def test_stop_in_the_weekend_gap_of_a_currency_fills_at_the_next_open():
+    """G-1750: kurda cumanın kapanışı pazartesinin açılışıdır ve mumun ucu onu kapsar; stop, aradaki fiyattan dolamaz."""
+    rows = [FLAT] * 4 + [(100, 101, 93, 93), (93, 94, 92, 93)]  # beşinci gün cuma
+    rate, stock = candles(rows), candles(rows)
+    rate.attrs["kesintisiz"] = True
+    assert trades(run(rate, [1] * 6, stop=5)) == [(100, 93, STOP)]
+    assert trades(run(stock, [1] * 6, stop=5)) == [(100, 95, STOP)]
+    seen = candles([FLAT] * 4 + [(100, 101, 92, 93), (93, 94, 92, 93)])  # dip kapanışın altında: seviye gün içinde görüldü
+    seen.attrs["kesintisiz"] = True
+    assert trades(run(seen, [1] * 6, stop=5)) == [(100, 95, STOP)]
+    up = candles([FLAT] * 4 + [(100, 107, 99, 107), (107, 108, 106, 107)])
+    up.attrs["kesintisiz"] = True
+    assert trades(run(up, [-1] * 6, stop=5)) == [(100, 107, STOP)]
+    midweek = candles([FLAT, (100, 101, 93, 93), (93, 94, 92, 93)])
+    midweek.attrs["kesintisiz"] = True
+    assert trades(run(midweek, [1] * 3, stop=5)) == [(100, 95, STOP)]

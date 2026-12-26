@@ -49,6 +49,17 @@ from vela.research.evaluate import evaluate_candidate, yearly_returns
 # ---------- eski kod (G-1296 sonrası; değiştirilmeden) ----------
 
 def reference_sortino(equity: pd.Series, cash_returns: pd.Series | None = None) -> float:
+    """Eski hesap ve G-1753'ün kuralı: zirvesinin %1'inin altına inen sermayede oran tanımsızdır."""
+    ratio, peak = reference_ratio(equity, cash_returns), -math.inf
+    if math.isfinite(ratio):
+        for value in equity.tolist():
+            peak = max(peak, value)
+            if value < 0.01 * peak:
+                return math.nan
+    return ratio
+
+
+def reference_ratio(equity: pd.Series, cash_returns: pd.Series | None = None) -> float:
     excess = equity.pct_change().dropna()
     if cash_returns is not None:
         excess = excess - cash_returns.reindex(excess.index)
@@ -99,7 +110,7 @@ def same_rows(new, old) -> bool:
 
 # ---------- 1. Sortino bit bit aynı ----------
 
-@pytest.mark.parametrize("seed", range(240))
+@pytest.mark.parametrize("seed", range(300))
 def test_random_curves_get_a_bit_identical_sortino(seed):
     equity, cash = random_case(seed)
     assert same_number(sortino(equity, cash), reference_sortino(equity, cash))
@@ -107,7 +118,7 @@ def test_random_curves_get_a_bit_identical_sortino(seed):
 
 def test_random_curves_cover_defined_and_undefined_ratios_with_and_without_cash():
     found = Counter()
-    for seed in range(240):
+    for seed in range(300):
         equity, cash = random_case(seed)
         found[cash is None, math.isnan(reference_sortino(equity, cash))] += 1
     assert found[True, False] >= 100 and found[False, False] >= 100  # tanımlı oran: nakitsiz ve nakitle
@@ -211,7 +222,7 @@ def random_pair(seed: int) -> tuple[pd.Series, pd.Series]:
     return strategy, pd.Series(values, index=days if seed % 2 else days.copy())
 
 
-@pytest.mark.parametrize("seed", range(240))
+@pytest.mark.parametrize("seed", range(300))
 def test_random_pairs_get_bit_identical_yearly_returns(seed):
     strategy, benchmark = random_pair(seed)
     new, old = yearly_returns(strategy, benchmark), reference_yearly_returns(strategy, benchmark)
@@ -220,7 +231,7 @@ def test_random_pairs_get_bit_identical_yearly_returns(seed):
 
 def test_random_pairs_cover_short_and_long_curves_every_zone_and_years_that_differ_by_zone():
     years, zones, shifted = Counter(), set(), 0
-    for seed in range(240):
+    for seed in range(300):
         strategy, benchmark = random_pair(seed)
         rows = reference_yearly_returns(strategy, benchmark)
         years[min(len(rows), 3)] += 1
