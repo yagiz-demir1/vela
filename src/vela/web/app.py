@@ -38,6 +38,7 @@ import os
 import math
 import threading
 import time
+from functools import partial
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
@@ -528,7 +529,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_research_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
                              proposer_factory=research_proposer, runner=research_runner, prefetch=prefetch_daily,
                              read_hours=lambda symbol, timeframe: clean_candles(read_or_download(symbol, timeframe)[0]))
-    register_scan_routes(app, refresh_daily=lambda symbol: read_or_download(symbol, "1d", read=False),
+    refresh_stored = partial(read_or_download, timeframe="1d", read=False)  # sadece depo tazelenir
+    register_scan_routes(app, refresh_daily=refresh_stored,
                          store_root=store_root,
                          enrich=with_fundamentals,
                          prefetch=prefetch_daily,
@@ -556,10 +558,9 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_market_routes(app, read_daily=read_daily, prefetch=prefetch_daily)  # 06.12: piyasa özeti
     register_world_event_routes(app, read_daily=read_daily, prefetch=prefetch_daily)  # G-1600: olayların piyasa etkisi
     register_heatmap_routes(app, store_root=store_root, read_daily=read_daily, prefetch=prefetch_daily,  # G-1110: ısı haritası
-                            refresh_daily=lambda symbol: read_or_download(symbol, "1d", read=False),
-                            read_record=lambda symbol: fundamentals_pit.on_hand(symbol, fundamentals_cache,
-                                                                                fundamentals_pit_source))
-    register_index_routes(app, store_root=store_root, fetch=index_weights_fetch)  # G-1620: endeksin bileşenleri
+                            refresh_daily=refresh_stored, read_record=lambda symbol: fundamentals_pit.on_hand(
+                                symbol, fundamentals_cache, fundamentals_pit_source))
+    register_index_routes(app, store_root=store_root, fetch=index_weights_fetch, refresh_daily=refresh_stored)  # G-1620: endeks
     register_forward_routes(app, fetch=forward_fetch)  # 06.12: ileri test günlüğü
     register_paper_routes(app, read_daily=read_daily, check_own_page=check_own_page,  # 07.12: kağıt işlem
                           runner=research_runner, clock=paper_clock)

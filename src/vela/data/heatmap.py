@@ -67,6 +67,15 @@ def bad_closes(prices: pd.DataFrame) -> pd.Series:
     return known & ((close > high * (1 + RANGE_TOLERANCE)) | (close < low * (1 - RANGE_TOLERANCE)))
 
 
+def usable_prices(stored: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
+    """Depodaki mumlardan hatalı kapanışlar atılmış, temizlenmiş hali; yanında hangi mumların hatalı olduğu."""
+    bad = bad_closes(stored) if not stored.empty else pd.Series(dtype=bool)
+    prices, _ = clean_prices(stored[~bad] if bad.any() else stored)
+    if prices.empty or prices["close"].dropna().empty:
+        raise ValueError("Veri yok.")
+    return prices, bad
+
+
 def market_value(record: dict[str, Any] | None, prices: pd.DataFrame, currency: str) -> float | None:
     """Piyasa değeri, hissenin listedeki para biriminde. Fiyat başka para birimindeyse ya da pay sayısı yoksa None."""
     if not record or not record.get("records"):
@@ -86,10 +95,7 @@ def market_value(record: dict[str, Any] | None, prices: pd.DataFrame, currency: 
 def heat_row(symbol: str, stored: pd.DataFrame, record: dict[str, Any] | None, currency: str) -> dict[str, Any]:
     """Haritadaki bir kutu. `stored`: depodaki temizlenmemiş günlük mumlar (temizlik günün aralığını genişletir,
     hatalı kapanış ondan önce ayıklanır). Mum yoksa ValueError."""
-    bad = bad_closes(stored) if not stored.empty else pd.Series(dtype=bool)
-    prices, _ = clean_prices(stored[~bad] if bad.any() else stored)
-    if prices.empty or prices["close"].dropna().empty:
-        raise ValueError("Veri yok.")
+    prices, bad = usable_prices(stored)
     value = market_value(record, prices, currency)
     row = {"symbol": symbol, "currency": currency, **period_changes(prices["close"]),
            "market_value": value,
