@@ -4516,10 +4516,8 @@
     "\"Yukarı keser\": önceki mumda altındaydı, bu mumda üstünde.": "\"Crosses above\": below on the previous candle, above on this candle.",
     "13 klasik stratejinin (kalıbın) parametre varyasyonları kendiliğinden denenir.": "Parameter variations of 13 classic strategies (patterns) are tried automatically.",
     "Aynı koşulları Parametre arama'ya gönderir: uzunluklar ve eşikler aralıklarla denenir": "Sends the same conditions to Parameter search: lengths and thresholds are tried over ranges",
-    "Bütün kalıpları tara": "Scan all patterns",
     "Eklemek istediğin koşullar": "Conditions you want to add",
     "Giriş doğru olduğu gün pozisyon açılır, çıkış doğru olduğu gün kapanır; arada pozisyon korunur.": "A position opens on the day the entry is true and closes on the day the exit is true; in between it is held.",
-    "Göstergeleri, ayarlarını ve giriş çıkış koşullarını sen seçersin; kurduğun kural bir kez test edilir.": "You choose the indicators, their settings and the entry and exit conditions; the rule you build is tested once.",
     "Kalıbı kaydet": "Save pattern",
     "Kalıbı sil": "Delete pattern",
     "Kalıbın adı": "Pattern name",
@@ -4531,7 +4529,6 @@
     "Kod yazmadan: göstergelerden kendi koşullarını kur ya da 13 klasik stratejinin (kalıbın) sayılarını toplu dene. Anahtar istemez, ücretsizdir.": "Without code: build your own conditions from indicators or try the numbers of 13 classic strategies (patterns) in bulk. No key needed, free.",
     "Koşullar bu adla saklanır; sonra \"Kalıptan başla\"dan açıp değiştirirsin.": "The conditions are saved under this name; open and change them later from \"Start from pattern\".",
     "Koşullar nasıl okunur?": "How to read the conditions?",
-    "Kurduğun kural bir kez test edilir ve bir deneme sayılır; model çağrılmaz.": "The rule you build is tested once and counts as one trial; no model is called.",
     "Mum formasyonları ve kırılımlar: 0'dan büyükse o gün görülmüş demektir.": "Candle patterns and breakouts: greater than 0 means it was seen on that day.",
     "Ne denensin": "What to test",
     "Sayıları aralıkla dene": "Try numbers over a range",
@@ -4553,7 +4550,24 @@
     "haftalık ya da aylık değerde kaç mum önce seçilemez": "candles ago cannot be used with a weekly or monthly value",
     "kendi göstergelerinde haftalık ya da aylık değer seçilemez": "weekly or monthly values cannot be used with your own indicators",
     "Kalıpları test et": "Test patterns",
-    "Henüz sonuç yok.": "No results yet."
+    "Henüz sonuç yok.": "No results yet.",
+    "Ayrı giriş ve çıkış koşulları, ve/veya seçimi, kaç mum önceki değer, sayıları aralıkla deneme ve kendi göstergeni yazma.": "Separate entry and exit conditions, and/or, values from earlier candles, trying ranges of numbers and writing your own indicator.",
+    "Koşulları alt alta yazarsın: hepsi doğruyken pozisyonda kalır, biri bozulunca çıkar.": "You list the conditions: the position is held while all are true and closed as soon as one breaks.",
+    "Kendi koşulların (gelişmiş)": "Your own conditions (advanced)",
+    "Bütün kalıplar": "All patterns",
+    "Hepsi doğruyken pozisyonda, biri bozulunca çıkar": "In the position while all are true, out as soon as one breaks",
+    "giriş koşulu bozulunca": "when the entry condition breaks",
+    "Önceki test": "Previous test",
+    "Diğer ayarlar": "More settings",
+    "Karşılaştırılan gösterge": "Compared indicator",
+    "En az bir koşul olmalı.": "At least one condition is needed.",
+    "Yazarak ara ya da listeden seç.": "Type to search or pick from the list.",
+    "Eşleşen gösterge yok.": "No matching indicator.",
+    "Bu kalıbın ayrı çıkışı ya da gelişmiş bir koşulu var: gelişmiş hâlde açıldı.": "This pattern has its own exit or an advanced condition, so it was opened in the advanced form.",
+    "Koşulların buraya taşındı.": "Your conditions were moved here.",
+    "Her hisse sadece endekste olduğu günlerde sayılır.": "Each stock counts only on the days it was in the index.",
+    "Önceki koşullarıma dön": "Back to my earlier conditions",
+    "Basit koşullar buraya taşınmadan önceki koşulların": "Your conditions from before the simple ones were moved here"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -5486,8 +5500,6 @@
     "{} strateji testinde kullanılamaz: OECD bu güven serisinin geçmiş değerlerini sonradan değiştiriyor, yani test o gün bilinmeyen veriyi görür. Grafikte kullanılabilir.": "{1} cannot be used in a strategy test: the OECD changes the past values of this confidence series afterwards, so the test would see data that was not known on that day. It can still be used on the chart.",
     "Geleceğe bakıyor: {} serisinin geçmiş değerleri sonradan değişiyor. Bu sonuç gerçekte elde edilemez.": "Looks ahead: past values of the series {1} change afterwards. This result cannot be achieved in reality.",
     "Fikirler sadece {} üzerinde test edilir (tek sembol); al-tut da endeksi alıp tutmaktır. Endeks getiri endeksidir: temettüler dahil.": "Ideas are tested only on {1} (single symbol); buy & hold means holding the index. It is a total-return index: dividends are included.",
-    "Her hisse sadece endekste olduğu günlerde sayılır (üyelik geçmişi {} gününden beri; {} öncesi tahmin). Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.": "Each stock counts only on the days it was in the index (membership history since {1}; estimated before {2}). Former members without prices are missing, so the result may still look slightly too good.",
-    "Her hisse sadece endekste olduğu günlerde sayılır (üyelik geçmişi {} gününden beri). Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.": "Each stock counts only on the days it was in the index (membership history since {1}). Former members without prices are missing, so the result may still look slightly too good.",
     "{} (önceki veri sadece göstergeleri ısıttı)": "{1} (earlier data only warmed up the indicators)",
     "Başlangıç günü final döneminden ({}) önce olmalı.": "The start day must be before the final period ({1}).",
     "Başlangıç gününden ({}) sonra geliştirme döneminde fiyat yok.": "There are no prices in the development period after the start day ({1}).",
@@ -5648,6 +5660,9 @@
     "Girişte ve çıkışta en çok {n} koşul olabilir.": "Entry and exit can have at most {1} conditions each.",
     "Kendi koşullarım: {}": "My own conditions: {1}",
     "Kendi göstergen bulunamadı (silinmiş olabilir): {}": "Your own indicator was not found (it may have been deleted): {1}",
-    "kaç mum önce sayısı 0 ile {n} arasında tam sayı olmalı: {}": "candles ago must be a whole number between 0 and {1}: {2}"
+    "kaç mum önce sayısı 0 ile {n} arasında tam sayı olmalı: {}": "candles ago must be a whole number between 0 and {1}: {2}",
+    "Üyelik geçmişi {} gününden beri. Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.": "Membership history since {1}. Former members without prices are missing, so the result may still be slightly optimistic.",
+    "Üyelik geçmişi {} gününden beri; {} öncesi tahmin. Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.": "Membership history since {1}; estimated before {2}. Former members without prices are missing, so the result may still be slightly optimistic.",
+    "En çok {} koşul olabilir.": "At most {1} conditions are possible."
   }
 }

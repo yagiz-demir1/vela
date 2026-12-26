@@ -52,6 +52,16 @@ def test_rules_become_code(tmp_path):
     assert strategy.params == {"sma_window": 20, "sma_window_2": 50, "rsi_window": 14, "esik_1": 70}
 
 
+def test_exit_can_be_left_out(tmp_path):
+    """G-1643: çıkış verilmezse giriş koşulu bozulunca çıkılır; boş liste ise hatadır."""
+    c = client(tmp_path)
+    body = {"name": "x", "entry": [{"left": {"name": "close"}, "op": ">", "right": {"name": "sma", "params": {"window": 50}}}]}
+    for sent in (body, {**body, "exit": None}):
+        response = c.post("/api/strategy/rules-code", json=sent)
+        assert response.status_code == 200 and "return (c1), ~(c1)" in response.json()["code"], response.text
+    assert c.post("/api/strategy/rules-code", json={**body, "exit": []}).status_code == 422
+
+
 def test_bad_rules_are_400_or_422(tmp_path):
     c = client(tmp_path)
     rule = {"left": {"name": "yok"}, "op": ">", "right": 1}

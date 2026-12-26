@@ -134,6 +134,7 @@ export function createSymbolPicker(prefix, onChange = () => {}) {
     const note = node('endeks-notu');
     const option = select.selectedOptions[0];
     let text = '';
+    let detail = '';
     if (select.value.startsWith(ON_INDEX)) {
       text = `Fikirler sadece ${option.dataset.endeks} üzerinde test edilir (tek sembol); al-tut da `
         + `endeksi alıp tutmaktır. ${PERFORMANCE_INDEXES.has(option.dataset.endeks)
@@ -141,16 +142,19 @@ export function createSymbolPicker(prefix, onChange = () => {}) {
     } else if (select.value.startsWith(ASSET_TYPE)) {
       text = ASSET_NOTES[select.value.slice(ASSET_TYPE.length)] ?? '';
     } else if (option?.dataset.gecmis) {
-      text = `Her hisse sadece endekste olduğu günlerde sayılır (üyelik geçmişi ${isoDay(option.dataset.gecmis)} gününden beri). `
+      text = 'Her hisse sadece endekste olduğu günlerde sayılır.'; // G-1645: ayrıntı üzerine gelince
+      detail = `Üyelik geçmişi ${isoDay(option.dataset.gecmis)} gününden beri. `
         + 'Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.';
       if (option.dataset.tahmin) { // G-995: BIST'in eski üyelikleri resmî liste değil
-        text = `Her hisse sadece endekste olduğu günlerde sayılır (üyelik geçmişi ${isoDay(option.dataset.gecmis)} gününden beri; `
-          + `${isoDay(option.dataset.tahmin)} öncesi tahmin). Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.`;
+        detail = `Üyelik geçmişi ${isoDay(option.dataset.gecmis)} gününden beri; ${isoDay(option.dataset.tahmin)} öncesi tahmin. `
+          + 'Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.';
       }
     } else if (option?.dataset.hisse === '1') {
       text = STOCK_NOTE;
     }
     note.hidden = !text;
+    note.title = detail;
+    note.classList.toggle('ayrintili', Boolean(detail));
     const early = select.value.startsWith(ON_INDEX) ? EARLY_NOTES[option.dataset.endeks] : null;
     note.replaceChildren(text, ...(early ? [' ', element('span', '', early)] : []));
   }

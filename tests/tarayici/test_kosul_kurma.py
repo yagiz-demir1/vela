@@ -2,6 +2,7 @@
 
 Kullanıcı hazır ya da kendi yazdığı göstergelerden giriş ve çıkış koşulu kurar, sayıları değiştirir, test eder ve
 kalıbını saklar. Test "kendi" kaynağıyla çalışır: deneme sayılır, son dönem kilitli kalır.
+G-1643 … G-1646: basit hâl (tek koşul listesi), gelişmiş hâl ve sayfanın yeni düzeni.
 """
 
 from test_arastirma import RESEARCH_TIMEOUT, open_research
@@ -15,10 +16,22 @@ def kanal(f, g, p):
 '''
 
 
-def open_rules(app):
+def open_rules(app, mode="gelismis"):
     open_research(app)
     app.page.click('#arastirma-kaynak [data-kaynak="sablon"]')
+    app.page.click(f'#kosul-kip [data-kip="{mode}"]')
     app.page.wait_for_selector(ENTRY)
+
+
+def pick(box, text, value):
+    """Basit hâlin tek kutusu: yazar, listedeki seçeneğe basar."""
+    box.click()
+    box.fill(text)
+    box.page.click(f'.tek-kutu-listesi button[data-deger="{value}"]')
+
+
+def saved(app, key):
+    return app.page.evaluate("(key) => JSON.parse(localStorage.getItem(key))", f"vela.arastirma.{key}")
 
 
 def run(app, universe="Emtia"):
@@ -72,6 +85,7 @@ def test_every_ready_pattern_fits_the_form(app):
         stored = app.page.evaluate("() => JSON.parse(localStorage.getItem('vela.arastirma.kosullar'))")
         assert stored["name"] == item["title"]
         assert (stored["entry"], stored["exit"]) == (item["rules"]["entry"], item["rules"]["exit"]), item["key"]
+        assert app.page.is_visible("#kosul-cikis-satirlari") == bool(item["rules"]["exit"]), item["key"]
     assert app.problems == []
 
 
@@ -260,3 +274,184 @@ def test_ranges_need_a_symbol(app):
     app.page.click("#kosul-aralik")
     assert "en az bir hisse" in app.page.inner_text("#kosul-hata")
     assert app.page.is_visible("#arastirma")
+
+
+def test_simple_conditions_hold_the_position_until_one_breaks(app):
+    """G-1643, G-1644: varsayılan hâl basittir; ve/veya, ayrı çıkış, keser ve kaç mum önce sorulmaz."""
+    open_research(app)
+    app.page.click('#arastirma-kaynak [data-kaynak="sablon"]')
+    app.page.wait_for_selector(ENTRY)
+    names = app.page.locator("#kosul-kip button").all_inner_texts()
+    assert names == ["Kendi koşulların", "Kendi koşulların (gelişmiş)", "Bütün kalıplar"]
+    assert app.page.get_attribute('[data-kip="kosul"]', "aria-pressed") == "true"
+    for hidden in ("#kosul-giris-bag", "#kosul-cikis-bag", "#kosul-cikis-ekle", "#kosul-gosterge", "#kosul-aralik"):
+        assert app.page.is_hidden(hidden), hidden
+    app.page.click("#kosul-giris-ekle")
+    row = app.page.locator(ENTRY).nth(1)
+    assert row.locator("select.islem option").all_inner_texts() == ["büyüktür", "küçüktür"]
+    assert row.locator("input.gecikme").first.is_hidden() and row.locator("select.zaman-dilimi").first.is_hidden()
+    box = row.locator(".tek-kutu input").first
+    pick(box, "macd", "macd:macd")
+    assert "MACD" in box.input_value()
+    # Yalnız ana ayar görünür; ötekiler düğmeyle açılır.
+    left = row.locator(".seri-secici").first
+    shown = left.locator("input[data-param]:visible")
+    assert shown.count() == 1
+    left.get_by_role("button", name="Diğer ayarlar").click()
+    assert shown.count() == 3
+    row.locator("input.esik").fill("0")
+    sent = run(app)
+    assert sent["source"] == "kendi" and "return (c1 & c2), ~(c1 & c2)" in sent["code"]
+    assert '"macd_fast": 12' in sent["code"] and '"sma_window": 50' in sent["code"]
+    assert "hata" not in app.page.inner_text("#aday-tablosu tbody tr[data-aday]").lower()
+    app.page.locator(f"{ENTRY} .kural-sil").nth(1).click()
+    app.page.locator(f"{ENTRY} .kural-sil").click()  # son koşul silinmez
+    assert app.page.locator(ENTRY).count() == 1 and app.page.inner_text("#kosul-hata") == "En az bir koşul olmalı."
+    assert app.problems == []
+
+
+def test_indicator_box_works_with_the_keyboard(app):
+    open_rules(app, "kosul")
+    box = app.page.locator(f"{ENTRY} .tek-kutu input").first
+    before = box.input_value()
+    box.click()
+    assert app.page.locator(".tek-kutu-listesi .kucuk-baslik").count() > 3  # gruplar görünür
+    box.press("Escape")
+    assert app.page.locator(".tek-kutu-listesi:visible").count() == 0 and box.input_value() == before
+    box.fill("rsi")
+    box.press("Enter")
+    assert app.page.locator(f"{ENTRY} select.seri").first.input_value() == "rsi:rsi"
+    chosen = box.input_value()
+    assert chosen != before
+    assert app.page.locator(f"{ENTRY} input.esik").input_value() == "70"  # eşik göstergenin ölçeğine uyar
+    box.fill("yokboylebirsey")
+    assert "Eşleşen gösterge yok" in app.page.inner_text(".tek-kutu-listesi:visible")
+    app.page.click("#kosul-adi")  # yarım yazı seçimi değiştirmez
+    assert box.input_value() == chosen and app.page.locator(f"{ENTRY} select.seri").first.input_value() == "rsi:rsi"
+    assert app.problems == []
+
+
+def test_simple_conditions_move_to_advanced_and_nothing_is_lost(app):
+    open_rules(app, "gelismis")
+    app.page.locator(f"{ENTRY} input.esik").fill("21")
+    app.page.click('[data-kip="kosul"]')
+    app.page.click('[data-kip="gelismis"]')  # basitte bir şey değişmedi: gelişmiş form yerinde
+    assert app.page.locator(f"{ENTRY} input.esik").input_value() == "21"
+    app.page.click('[data-kip="kosul"]')
+    app.page.locator(f"{ENTRY} input[data-param=window]:visible").fill("33")
+    app.page.click('[data-kip="tara"]')
+    app.page.click('[data-kip="gelismis"]')
+    assert app.page.locator(f"{ENTRY} select.seri").first.input_value() == "close"
+    assert app.page.locator(f"{ENTRY} input[data-param=window]:visible").input_value() == "33"
+    assert app.page.input_value("#kosul-cikis-bag") == "giris" and app.page.is_hidden("#kosul-cikis-satirlari")
+    assert "return (c1), ~(c1)" in run(app)["code"]  # anlam aynı
+    # Ayrı çıkış istenince girişin tersiyle başlar.
+    app.page.select_option("#kosul-cikis-bag", "veya")
+    assert app.page.locator(f"{EXIT} select.islem").input_value() == "<"
+    # Taşımadan önceki gelişmiş koşullar geri alınabilir.
+    app.page.click('[data-kip="kosul"]')
+    app.page.click('[data-kip="gelismis"]')
+    assert app.page.locator(f"{EXIT} select.islem").input_value() == "<"
+    app.page.click('[data-kip="kosul"]')
+    app.page.locator(f"{ENTRY} input[data-param=window]:visible").fill("44")
+    app.page.click('[data-kip="gelismis"]')
+    assert "taşındı" in app.page.inner_text("#kosul-durum")
+    app.open()  # düğme program yeniden açılınca da durur
+    app.open_workshop("arastirma")
+    app.page.wait_for_selector(ENTRY)
+    app.page.click("#kosul-geri")
+    assert app.page.is_hidden("#kosul-geri")
+    assert app.page.locator(f"{ENTRY} input[data-param=window]:visible").input_value() == "33"
+    assert app.problems == []
+
+
+def test_pattern_with_its_own_exit_opens_in_advanced(app):
+    """Ayrı çıkışı olan kalıp basite çevrilirse anlamı değişir: gelişmişte açılır ve söylenir."""
+    open_rules(app, "kosul")
+    app.page.select_option("#kosul-kalip", "hazir:ortalama-kesisimi")
+    assert app.page.get_attribute('[data-kip="kosul"]', "aria-pressed") == "true"
+    assert saved(app, "kosullar-basit")["exit"] is None
+    app.page.select_option("#kosul-kalip", "hazir:rsi-donusu")
+    assert app.page.get_attribute('[data-kip="gelismis"]', "aria-pressed") == "true"
+    assert "gelişmiş hâlde açıldı" in app.page.inner_text("#kosul-durum")
+    assert app.page.locator(f"{EXIT} input.esik").input_value() == "70"
+    app.page.click('[data-kip="kosul"]')
+    assert app.page.input_value("#kosul-adi").startswith("Ortalama kesişimi")  # basit form yerinde
+    app.page.click("#kosul-kaydet")
+    app.open()
+    app.open_workshop("arastirma")
+    app.page.wait_for_selector(ENTRY)
+    app.page.select_option("#kosul-kalip", index=1)  # kendi kalıbı: ayrı çıkışsız saklanır
+    assert app.page.get_attribute('[data-kip="kosul"]', "aria-pressed") == "true"
+    assert app.problems == []
+
+
+def test_pattern_opened_from_simple_keeps_the_advanced_conditions(app):
+    open_rules(app, "gelismis")
+    app.page.locator(f"{ENTRY} input.esik").fill("21")
+    app.page.click('[data-kip="kosul"]')
+    app.page.locator(f"{ENTRY} input[data-param=window]:visible").fill("33")
+    app.page.select_option("#kosul-kalip", "hazir:rsi-donusu")  # gelişmişte açılır
+    app.page.locator(f"{EXIT} input.esik").fill("61")
+    app.open()  # basitteki eski değişiklik, sonradan düzenlenen kalıbın üstüne yazılmaz
+    app.open_workshop("arastirma")
+    app.page.wait_for_selector(ENTRY)
+    assert app.page.locator(f"{EXIT} input.esik").input_value() == "61"
+    app.page.click("#kosul-geri")
+    assert app.page.locator(f"{ENTRY} input.esik").input_value() == "21"
+    app.page.click('[data-kip="kosul"]')
+    assert app.page.locator(f"{ENTRY} input[data-param=window]:visible").input_value() == "33"
+    assert app.problems == []
+
+
+def test_unfinished_row_blocks_the_switch_and_says_why(app):
+    open_rules(app, "gelismis")
+    app.page.locator(f"{ENTRY} input.esik").fill("")
+    app.page.click("#kosul-giris-ekle")
+    app.page.click('[data-kip="kosul"]')
+    assert app.page.get_attribute('[data-kip="gelismis"]', "aria-pressed") == "true"
+    assert app.page.inner_text("#kosul-hata") == "Eşik bir sayı olmalı."
+    assert app.page.locator(ENTRY).count() == 2
+    app.page.locator(f"{ENTRY} input.esik").first.fill("25")
+    app.page.click('[data-kip="kosul"]')
+    app.page.click('[data-kip="gelismis"]')
+    assert app.page.locator(ENTRY).count() == 2
+    assert app.problems == []
+
+
+def test_settings_top_right_and_test_bottom_right_stay_in_a_small_window(app):
+    """G-1645: üç kaynakta da "Ayarlar" sağ üstte, "Test et" formun sağ altında; küçük pencerede ikisi de görünür."""
+    open_rules(app)
+    app.page.set_viewport_size({"width": 1100, "height": 560})
+    for source in ("sablon", "kendi", "gemini"):
+        app.page.click(f'#arastirma-kaynak [data-kaynak="{source}"]')
+        for top in (0,) if source == "gemini" else (0, 150):  # yapay zekanın formu kısadır, kaymadan sığar
+            app.page.evaluate("(top) => { document.getElementById('arastirma').scrollTop = top; }", top)
+            page = app.page.locator("#arastirma").bounding_box()
+            settings, test = (app.page.locator(s).bounding_box() for s in ("#arastirma-ayarlar-dugmesi", "#arastirma-baslat"))
+            for box in (settings, test):
+                assert page["y"] <= box["y"] and box["y"] + box["height"] <= 560, (source, top, box)
+                assert page["x"] + page["width"] - box["x"] - box["width"] < 40, (source, top, box)
+            assert settings["y"] - page["y"] < 40 and test["y"] > settings["y"] + settings["height"]
+            on_top = """(id) => { const b = document.getElementById(id).getBoundingClientRect();
+                return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2).closest('button')?.id === id; }"""
+            assert app.page.evaluate(on_top, "arastirma-ayarlar-dugmesi") and app.page.evaluate(on_top, "arastirma-baslat")
+    assert app.problems == []
+
+
+def test_old_result_is_marked_until_the_form_is_tested(app):
+    """G-1646: durum satırı ekrandaki sonucun formdaki seçimle çıkmadığını belli eder."""
+    open_rules(app, "kosul")
+    assert app.page.is_hidden("#arastirma-amac-notu")
+    run(app)
+    status = app.page.locator("#arastirma-durum")
+    assert "Önceki test" not in status.inner_text()
+    app.page.select_option("#arastirma-evren", "BIST30")
+    assert status.inner_text().startswith("Önceki test") and "Evren: Emtia" in status.inner_text()
+    app.page.select_option("#arastirma-evren", "Emtia")
+    assert "Önceki test" not in status.inner_text()
+    app.open()
+    app.open_workshop("arastirma")
+    app._wait("() => document.getElementById('arastirma-durum').textContent.includes('Önceki test')", None, 10_000,
+              "Eski sonuç belli edilmedi")
+    assert app.problems == []
