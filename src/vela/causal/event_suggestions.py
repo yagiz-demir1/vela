@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from collections.abc import Iterable, Mapping
 from datetime import date, timedelta
@@ -39,7 +40,8 @@ BASE = 360  # gün; karşılaştırılan önceki dönem
 MIN_BASE = 76  # gün; kaydın başında bundan kısa geçmişle "birden arttı" denemez
 QUIET = 120  # gün
 MERGE_DAYS = 60  # bu kadar gün içindeki aday, haberleri örtüşüyorsa önceki öneriye katılır
-MERGE_SHARE = 0.4  # az haberli tarafın haberlerinden ortak olması gereken pay
+MERGE_SHARE = 0.4  # yeni adın haberlerinden önceki öneride de olması gereken pay
+KNOWN_SHARE = 0.5  # haberlerinin bu payı listedeki bir olayı anan öneri o olayın parçasıdır
 LEAD = 730  # gün; sorulan aralıktan önce de hesaplanır, sonuç aralığa bağlı olmasın
 KNOWN_AFTER = 180  # gün; biten olayın adı bu süre daha yeni öneri sayılmaz
 RECENT = 35  # gün; atlanan haftalık çalışma öneri kaybettirmesin
@@ -55,13 +57,17 @@ def listed_events() -> list[dict]:
 
 
 def known_names(records: Iterable[dict]) -> dict[str, str]:
-    """Listedeki olayların Wikipedia makale adları → adın yeni öneri sayılmadığı son gün (süren olayda sınırsız)."""
+    """Listedeki olayların Wikipedia makale adları → adın yeni öneri sayılmadığı son gün (süren olayda sınırsız).
+
+    Seçim kaydı görev süresince "sürüyor" görünür ve kaynağı liderin sayfasıdır: o ad yalnız seçim çevresinde sayılır."""
     known: dict[str, str] = {}
     for record in records:
-        if record["status"] == "ongoing":
+        election = record["kind"] == "election"
+        if record["status"] == "ongoing" and not election:
             until = FOREVER
         else:
-            until = (date.fromisoformat(record.get("end") or record["date"]) + timedelta(days=KNOWN_AFTER)).isoformat()
+            end = record["date"] if election else record.get("end") or record["date"]
+            until = (date.fromisoformat(end) + timedelta(days=KNOWN_AFTER)).isoformat()
         for source in record["sources"]:
             if source.startswith(WIKI):
                 name = unquote(source.removeprefix(WIKI).split("#")[0]).replace("_", " ")
@@ -70,15 +76,16 @@ def known_names(records: Iterable[dict]) -> dict[str, str]:
 
 
 def _topic_names(links: str, topics: str) -> set[str]:
-    """Maddenin makale adları ve konu başlıkları. Küçük harfle başlayan sözcük ("tear gas") ve para birimi olay adı değildir."""
+    """Maddenin makale adları ve konu başlıkları; ilk harf büyütülür (Wikipedia'da aynı sayfadır). Hiç büyük harfi ve
+    rakamı olmayan sözcük ("tear gas") ve para birimi olay adı değildir."""
     names = {*links.split("|"), *(name for heading in topics.split(" > ") for name in heading.split("|"))}
-    return {name for name in names if name and (name[0].isupper() or name[0].isdigit()) and "$" not in name}
+    return {name[0].upper() + name[1:] for name in names
+            if any(letter.isupper() or letter.isdigit() for letter in name) and "$" not in name}
 
 
 def _hits(rows: pd.DataFrame, weeks: np.ndarray, start: int) -> list[dict]:
     """Ölçütü geçen (hafta, konu) çiftleri; hafta sırasıyla, aynı haftada çok haberli önce."""
-    names = [_topic_names(links, topics) for links, topics in zip(rows["links"], rows["topics"], strict=True)]
-    pairs = pd.DataFrame({"name": names, "row": np.arange(len(rows))}).explode("name").dropna()
+    pairs = pd.DataFrame({"name": rows["names"], "row": np.arange(len(rows))}).explode("name").dropna()
     days, regions = rows["day"].to_numpy(), rows["region"].to_numpy()
     base = np.minimum(weeks - WINDOW - start, BASE)
     found = []
@@ -105,9 +112,8 @@ def _merge(hits: list[dict]) -> list[dict]:
     groups: list[dict] = []
     for hit in hits:
         for group in groups:
-            shared = len(hit["rows"] & group["all"])
             if hit["week"] - group["week"] <= MERGE_DAYS and \
-                    shared >= MERGE_SHARE * min(len(hit["rows"]), len(group["all"])):
+                    len(hit["rows"] & group["all"]) >= MERGE_SHARE * len(hit["rows"]):
                 group["all"] |= hit["rows"]
                 if hit["name"] not in group["names"]:
                     group["names"].append(hit["name"])
@@ -128,14 +134,17 @@ def suggest(rows: pd.DataFrame, first: date, last: date, known: Mapping[str, str
     start = date.fromisoformat(min(rows["date"])).toordinal()
     begin = max(start, first.toordinal() - LEAD)
     rows = rows[rows["date"] >= date.fromordinal(max(start, begin - WINDOW - BASE)).isoformat()]
-    rows = rows.assign(day=[date.fromisoformat(day).toordinal() for day in rows["date"]])
+    rows = rows.assign(day=[date.fromisoformat(day).toordinal() for day in rows["date"]],
+                       names=[_topic_names(links, topics) for links, topics
+                              in zip(rows["links"], rows["topics"], strict=True)])
     rows = rows.sort_values("day", kind="stable").reset_index(drop=True)
     weeks = np.array([day for day in range(begin, last.toordinal() + 2) if date.fromordinal(day).weekday() == 0], dtype=int)
     result = []
     for group in _merge(_hits(rows, weeks, start)):
         reports = rows.loc[sorted(group["rows"])]
         opened = reports["date"].iloc[0]
-        if group["week"] < first.toordinal() or any(opened <= known.get(name, "") for name in group["names"]):
+        listed = [any(opened <= known.get(name, "") for name in names) for names in reports["names"]]
+        if group["week"] < first.toordinal() or np.mean(listed) >= KNOWN_SHARE:
             continue
         important = reports["important"] == "1"
         result.append({"seen": date.fromordinal(group["week"]).isoformat(), "first": opened, "name": group["name"],
@@ -146,21 +155,34 @@ def suggest(rows: pd.DataFrame, first: date, last: date, known: Mapping[str, str
     return result
 
 
+def _plain(text: str) -> str:
+    """Herkesin düzenleyebildiği sayfadan gelen metin GitHub'da düz yazı kalsın: bildirim, bağlantı ve biçim üretmesin."""
+    return re.sub(r"([\\`*_\[\]<>|~])", r"\\\1", re.sub("[@#]", "", " ".join(text.split())))
+
+
 def issue(suggestion: dict) -> dict:
-    """Önerinin GitHub kaydı (`title`, `body`). `@` silinir: haber cümlesi kimseye bildirim göndermesin."""
+    """Önerinin GitHub kaydı (`title`, `body`)."""
     regions = ", ".join(headline_log.REGIONS.get(code, code) for code in suggestion["regions"])
     lines = [f"{suggestion['first']} gününden sonraki iki haftada **{suggestion['count']} haber**, "
              f"{len(suggestion['regions'])} bölge ({regions}). Piyasa için önemli işaretli pay: "
              f"%{suggestion['important'] * 100:.0f}.", "",
-             "Konu: " + ", ".join(f"[{name}]({WIKI}{quote(name.replace(' ', '_'))})" for name in suggestion["names"]), ""]
+             "Konu: " + ", ".join(f"[{_plain(name)}]({WIKI}{quote(name.replace(' ', '_'))})" for name in suggestion["names"]), ""]
     samples = sorted(suggestion["reports"], key=lambda one: (not one["important"], one["date"]))[:SAMPLES]
     for report in sorted(samples, key=lambda one: one["date"]):
         page = wiki_events.title(date.fromisoformat(report["date"])).replace(" ", "_")
-        lines.append(f"- [{report['date']}]({WIKI}{page}): {' '.join(report['text'].split())}")
+        lines.append(f"- [{report['date']}]({WIKI}{page}): {_plain(report['text'])}")
     lines += ["", "Bu olay Olaylar listesine kendiliğinden girmez. Eklensin istiyorsan projede yaz; istemiyorsan bu kaydı "
               "kapat.", "", "Kaynak: Wikipedia katkıcıları, CC BY-SA 4.0."]
-    return {"title": f"Olay önerisi: {suggestion['name']} ({suggestion['first']})".replace("@", ""),
-            "body": "\n".join(lines).replace("@", "")}
+    return {"title": f"Olay önerisi: {suggestion['name']} ({suggestion['first']})", "body": "\n".join(lines)}
+
+
+def last_complete(days: Iterable[str]) -> date:
+    """Kaydın kesintisiz son günü. Model çağrısı düşen gün sonraki çalışmada yazılır: beklenmezse öneri iki ayrı başlıkla
+    açılır. `RECENT` günden eski boşluk beklenmez, öneriler durmasın."""
+    present = {date.fromisoformat(day) for day in days}
+    last = max(present)
+    gaps = [day for back in range(RECENT) if (day := last - timedelta(days=back)) not in present]
+    return min(gaps) - timedelta(days=1) if gaps else last
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -171,7 +193,7 @@ def main(argv: list[str] | None = None) -> int:
     rows = wiki_log.read(args.klasor)
     found = []
     if len(rows):
-        last = date.fromisoformat(max(rows["date"]))
+        last = last_complete(set(rows["date"]))
         found = suggest(rows, last - timedelta(days=RECENT), last, known_names(listed_events()))
     atomic_write_text(Path(args.cikti), json.dumps([issue(one) for one in found], ensure_ascii=False, indent=1))
     print(f"{len(found)} öneri" + "".join(f"\n- {one['name']} ({one['first']}, {one['count']} haber)" for one in found))

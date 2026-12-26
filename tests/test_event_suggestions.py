@@ -77,6 +77,30 @@ def test_event_already_on_the_list_is_not_suggested():
     assert names(rows, known={"Sample city": "2025-03-05"}) == ["Other crisis"]
 
 
+def test_part_of_a_listed_long_event_is_not_suggested():
+    war = [row(START + timedelta(days=i), "Long war", ("abd", "avrupa")[i % 2], text=f"uzun {i}") for i in range(545)]
+    rows = table(war, burst("Sample town|Long war", date(2025, 3, 5)))
+    assert names(rows, first=date(2025, 1, 1)) == ["Sample town"]
+    assert names(rows, first=date(2025, 1, 1), known={"Long war": "9999-12-31"}) == []
+
+
+def test_few_links_to_a_listed_event_do_not_hide_a_new_one():
+    rows = table(burst("Sample war", date(2025, 3, 5), count=20) + burst("Sample war|Long war", date(2025, 3, 5), count=10))
+    assert names(rows, known={"Long war": "9999-12-31"}) == ["Sample war"]
+
+
+def test_small_topic_does_not_swallow_the_bigger_event_after_it():
+    day = date(2025, 3, 5)
+    small = burst("Border talks", day, count=6) + burst("Border talks|Big war", day, count=4)
+    rows = table(small, burst("Big war", day + timedelta(days=6), count=60))
+    assert names(rows) == ["Border talks", "Big war"]
+
+
+def test_first_letter_of_a_link_does_not_split_or_drop_a_name():
+    rows = table(burst("al-Sample", date(2025, 3, 5), count=6) + burst("Al-Sample", date(2025, 3, 5), count=6))
+    assert names(rows) == ["Al-Sample"]
+
+
 def test_old_event_with_the_same_name_does_not_hide_a_new_one():
     rows = table(burst("Trade war", date(2025, 3, 5)))
     assert names(rows, known={"Trade war": "2024-01-10"}) == ["Trade war"]
@@ -105,31 +129,40 @@ def test_unfinished_week_waits_for_the_next_run():
 
 def test_known_names_cover_the_event_and_the_months_after_it():
     source = ["https://en.wikipedia.org/wiki/S%C3%BCleymani_(general)#Death", "https://www.federalreserve.gov/x"]
-    ended = {"sources": source, "date": "2020-01-03", "end": "2020-01-08", "status": "ended"}
+    ended = {"sources": source, "date": "2020-01-03", "end": "2020-01-08", "status": "ended", "kind": "event"}
     assert event_suggestions.known_names([ended]) == {"Süleymani (general)": "2020-07-06"}  # bitiş + 180 gün
     ongoing = {**ended, "end": None, "status": "ongoing"}
     assert event_suggestions.known_names([ended, ongoing]) == {"Süleymani (general)": "9999-12-31"}
 
 
-def test_program_event_list_is_readable():
-    assert "September 11 attacks" in event_suggestions.known_names(event_suggestions.listed_events())
+def test_leader_in_office_does_not_hide_later_events():
+    election = {"kind": "election", "sources": ["https://en.wikipedia.org/wiki/Sample_Leader"], "date": "2012-11-15",
+                "end": None, "status": "ongoing"}
+    assert event_suggestions.known_names([election]) == {"Sample Leader": "2013-05-14"}
+
+
+def test_every_listed_event_has_a_known_name():
+    events = [one for one in event_suggestions.listed_events() if one["kind"] == "event"]
+    assert len(events) >= 48
+    assert [one["id"] for one in events if not event_suggestions.known_names([one])] == []
 
 
 def test_issue_shows_reports_with_their_source():
     group = burst("Sample war", date(2025, 3, 5), important="1")
-    group[0]["text"] = "Talks with @someone end."
+    group[0]["text"] = "Talks with @someone end <b>[now](www.x.org)</b>, see #12."
     [found] = event_suggestions.suggest(table(group), START, LAST)
     issue = event_suggestions.issue(found)
     assert issue["title"] == "Olay önerisi: Sample war (2025-03-05)"
     assert "12 haber" in issue["body"] and "2 bölge" in issue["body"]
     assert "https://en.wikipedia.org/wiki/Sample_war" in issue["body"]
     assert "Portal:Current_events/2025_March_5" in issue["body"] and "CC BY-SA 4.0" in issue["body"]
-    assert "@" not in issue["body"]  # GitHub'da kimseye bildirim gitmesin
+    # haber cümlesi düz yazı kalır: bildirim, kayıt bağlantısı, biçim ya da dış bağlantı üretmez
+    assert r"Talks with someone end \<b\>\[now\](www.x.org)\</b\>, see 12." in issue["body"]
 
 
 def test_command_writes_recent_suggestions(tmp_path, capsys):
     rows = table(burst("Old crisis", date(2024, 9, 4)), burst("Sample war", date(2025, 6, 11)),
-                 [row(date(2025, 6, 17), "Later")])
+                 [row(date(2025, 6, 17) - timedelta(days=i), f"Later {i}") for i in range(60)])
     rows.to_parquet(tmp_path / "wiki-olaylar-2025.parquet")
     wiki_log.repair(tmp_path)
     out = tmp_path / "oneriler.json"
@@ -137,6 +170,22 @@ def test_command_writes_recent_suggestions(tmp_path, capsys):
     assert [one["title"] for one in json.loads(out.read_text(encoding="utf-8"))] == [
         "Olay önerisi: Sample war (2025-06-11)"]
     assert "1 öneri" in capsys.readouterr().out
+
+
+def test_missing_day_holds_back_the_weeks_after_it(tmp_path):
+    """Model çağrısı düşen gün sonradan yazılır; önce beklenmezse öneri iki ayrı başlıkla açılırdı."""
+    steady = [row(LAST - timedelta(days=i), f"Topic {i}") for i in range(200)]
+    rows = table(steady, burst("Sample war", date(2025, 6, 11), count=20))
+    out = tmp_path / "oneriler.json"
+
+    def titles(record):
+        record.to_parquet(tmp_path / "wiki-olaylar-2025.parquet")
+        wiki_log.repair(tmp_path)
+        assert event_suggestions.main(["--klasor", str(tmp_path), "--cikti", str(out)]) == 0
+        return [one["title"] for one in json.loads(out.read_text(encoding="utf-8"))]
+
+    assert titles(rows[rows["date"] != "2025-06-11"]) == []
+    assert titles(rows) == ["Olay önerisi: Sample war (2025-06-11)"]
 
 
 def test_empty_record_gives_no_suggestion(tmp_path):

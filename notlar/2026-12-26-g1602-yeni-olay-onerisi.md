@@ -11,7 +11,7 @@ Plandaki "60 günde 12 haber, 4 bölge" ölçütü olay adı ve tarihi önceden 
 | | Bulunan | Yılda öneri |
 |---|---|---|
 | 2005–2017 | 10/17 | 12 |
-| 2018–2026 | 20/25 | 20 (listedeki olaylar çıkınca 18) |
+| 2018–2026 | 20/25 | 21 (listedeki olaylar çıkınca 13) |
 | Toplam | 30/42 | |
 
 - Bulundu = olaydan sonraki 75 günde öneri çıktı ve haberlerinin en az yarısı o olayı anlatıyor. Medyan gecikme 5,5 gün.
@@ -21,15 +21,20 @@ Plandaki "60 günde 12 haber, 4 bölge" ölçütü olay adı ve tarihi önceden 
   (Süveyş, Paris anlaşması, Tayvan). Bunlar elle eklenir.
 - Önerilerin çoğu listeye girecek olay değildir (kasırga, protesto): elemeyi insan yapar.
 
+## Karar: listedeki olayın parçası önerilmez
+Haberlerinin en az yarısı listede süren (ya da biteli 180 günü geçmemiş) bir olayın Wikipedia sayfasını anan konu atlanır:
+savaşın tek bir cephesi ayrı olay sayılmaz. Seçim kaydındaki lider sayfaları yalnız seçim çevresinde sayılır; yoksa o
+liderle ilgili hiçbir yeni olay önerilmezdi.
+
 ## Karar: "önemli" işareti süzgeç değil
 İşaretli payı en az %30 şartı yıllık öneriyi yarıya indiriyor ama 5 olay daha kaçırıyordu. Pay öneride yazar, elemez.
 
 ## Karar: hafta sonucu geçmişe göre sabit
 Öneri hep aynı pazartesi hesaplanır, son 35 gün her hafta yeniden yazılır, iş akışı aynı başlığı ikinci kez açmaz: atlanan
-bir hafta öneri kaybettirmez.
+bir hafta öneri kaybettirmez. Kayıtta eksik gün varsa sonrası beklenir; yoksa aynı olay iki ayrı başlıkla açılırdı.
 
 ## Testler
-`tests/test_event_suggestions.py` (19).
+`tests/test_event_suggestions.py` (25).
 
 ## Kalan
 - `vela-veri` iş akışındaki adım ayrı öneride; bu birleşmeden çalışmaz.
