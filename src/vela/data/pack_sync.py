@@ -41,6 +41,7 @@ import pandas as pd
 
 from vela import site_mode
 from vela.data import old_prices, pack, private_repo
+from vela.data.fx_close import is_rate
 from vela.data.quality import without_stray_closes
 from vela.data.atomic import atomic_write_text, atomic_write_with, replace_patiently
 from vela.data.history import DEFAULT_START, lacks_early_years
@@ -411,6 +412,13 @@ def verified(pack_dir: str | Path | None = None) -> bool:
 def spliced_version(symbol: str, pack_dir: str | Path | None = None) -> str | None:
     """Pakette ikinci kaynakla düzeltilen sembolün düzeltme sürümü (G-990); düzeltilmediyse None."""
     return (pack.read_manifest(pack_dir or default_dir()).get("spliced") or {}).get(symbol)
+
+
+def rates_version(pack_dir: str | Path | None = None) -> str:
+    """Paketteki kurların düzeltme sürümü (G-1596); paket yoksa ya da kurlar düzeltilmemişse boş."""
+    versions = pack.read_manifest(pack_dir or default_dir()).get("spliced") or {}
+    rates = "".join(f"{symbol}:{version};" for symbol, version in sorted(versions.items()) if is_rate(symbol))
+    return hashlib.sha256(rates.encode()).hexdigest()[:12] if rates else ""
 
 
 def pack_first(fetch: Callable[[str, str, str], pd.DataFrame], pack_dir: str | Path | None = None

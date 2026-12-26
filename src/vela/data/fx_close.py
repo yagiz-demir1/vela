@@ -8,7 +8,10 @@ Kapanışı okuyan her hesap kuru bir gün geç görüyordu (Brexit düşüşü 
 arasında on binde 1–3 fark var; son iki yılın saatlik mumlarına göre ertesi açılışın hatası EURUSD'de ortanca on binde 2,5,
 Yahoo'nun kapanışınınki on binde 23. ECB kurlarıyla karşılaştırma aynı sonucu 31 kurdan 30'unda verir (TWD orada yok).
 
-Bilinen sınır: cumanın kapanışı pazartesi 00:00 Londra fiyatıdır; hafta sonu boşluğunu da içerir (ortalama on binde 10–16).
+Hafta sonu ve tatilden önceki günün gerçek kapanışı mumlarda yoktur: sonraki açılışın, günün aralığına çekilmiş hâli yazılır
+(saatlik mumlara göre ortalama hata on binde 9–14; aralığa çekilmeden 10–16). Böylece hafta sonu sıçraması cumaya değil
+pazartesiye yazılır; sıçramanın cumanın aralığına sığan kısmı ayırt edilemez. Bu değer ancak sonraki açılışta bilinir:
+`market_close.close_time` cumayı pazar 23:59 Londra'da biter sayar.
 """
 
 from __future__ import annotations
@@ -19,6 +22,8 @@ import pandas as pd
 
 FAULTY_SINCE = pd.Timestamp("2010-08-01")
 MAX_GAP = pd.Timedelta(days=5)  # sonraki açılış bundan uzaksa bu günün kapanışı sayılmaz (hafta sonu ve tatil sığar)
+SLIP = 0.01  # sonraki açılış günün aralığından bundan çok taşıyorsa hatalı sayılır ve aralığa çekilir
+ROUND_THE_CLOCK = "kesintisiz"  # tablo `attrs` anahtarı (`store.read_prices` yazar): açılış, dünkü kapanışın ta kendisidir
 SAME = 0.1  # kapanışın açılıştan farkı günün aralığının bu kadarından azsa kapanış, açılışın kopyasıdır (günlerin %95–99'u)
 
 
@@ -30,7 +35,8 @@ def true_closes(symbol: str, raw: pd.DataFrame, now: datetime | None = None) -> 
     """Yahoo'nun ham tablosu (`Open` … `Adj Close`), kur ise kapanışları ertesi işlem gününün açılışıyla.
 
     Sonraki açılış yoksa: süren günün canlı fiyatı kalır; biten günün kapanışı açılışın kopyasıysa boş yazılır (gerçek
-    kapanış ertesi gün gelir), değilse kalır. Mumun uçları yeni kapanışı kapsar. `raw` değişmez."""
+    kapanış ertesi gün gelir), değilse kalır. Ertesi takvim gününün açılışı aralıktan az taşıyorsa mumun ucu onu kapsar.
+    `raw` değişmez."""
     if not is_rate(symbol) or raw is None or raw.empty:
         return raw
     df = raw.copy()
@@ -38,11 +44,15 @@ def true_closes(symbol: str, raw: pd.DataFrame, now: datetime | None = None) -> 
         df.columns = df.columns.get_level_values(0)
     days = pd.DatetimeIndex(df.index)
     days = (days.tz_localize(None) if days.tz else days).normalize()
-    opens = df["Open"].astype(float).to_numpy()
-    seen = pd.Series(days, index=df.index).where(df["Open"].notna())
-    following = pd.Series(opens, index=df.index).bfill().shift(-1)
-    distance = seen.bfill().shift(-1) - pd.Series(days, index=df.index)
+    opens = df["Open"].astype(float)
+    opens = opens.where(opens > 0)
+    own = pd.Series(days, index=df.index)
+    following = opens.bfill().shift(-1)
+    distance = own.where(opens.notna()).bfill().shift(-1) - own
     known = following.notna() & (distance <= MAX_GAP)
+    beyond = (following > df["High"] * (1 + SLIP)) | (following < df["Low"] * (1 - SLIP))
+    inside = following.clip(df["Low"], df["High"])
+    following = following.mask((distance > pd.Timedelta(days=1)) | beyond, inside)
 
     today = pd.Timestamp(now or datetime.now(UTC)).tz_convert("Europe/London").tz_localize(None).normalize()
     copied = (df["Close"] - df["Open"]).abs() <= SAME * (df["High"] - df["Low"])

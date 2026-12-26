@@ -20,6 +20,7 @@ from dataclasses import replace
 import numpy as np
 import pandas as pd
 
+from vela.data.fx_close import ROUND_THE_CLOCK
 from vela.engine.market_rules import has_price_limits, locked_days
 from vela.engine.mixed_cash import MixedCash
 from vela.metrics.year import CALENDAR_YEAR, days_per_year
@@ -34,6 +35,12 @@ CLOSE_STEP = pd.Timedelta(hours=12)  # açılış adımı günün 00:00'ı, kapa
 # kopya sayılır. Sağlam yıllarda pay en çok ~%25 (eski BIST'in büyük fiyat adımları), kopya dönemlerde %60 ve üstü.
 COPIED_SHARE = 0.4
 MIN_QUARTER_DAYS = 10
+
+
+def _round_the_clock(prices: pd.DataFrame) -> bool:
+    """Piyasa iki gün arasında kapanmıyor mu: açılışın dünkü kapanışla aynı olması kopya değil, gerçektir. Kripto her gün
+    işlem görür (G-1471); kurda kapanış sonraki açılıştan okunur (G-1596), okuyan `ROUND_THE_CLOCK` ile işaretler."""
+    return bool(prices.attrs.get(ROUND_THE_CLOCK)) or days_per_year(prices.index) == CALENDAR_YEAR
 
 
 def usable_opens(prices: pd.DataFrame) -> pd.Series:
@@ -56,9 +63,8 @@ def usable_opens(prices: pd.DataFrame) -> pd.Series:
 
     quarter = prices.index.year * 4 + prices.index.quarter
     copied = pd.Series(False, index=prices.index)
-    # Her gün ve bütün gün açık piyasada (kripto) açılışın dünkü kapanışla aynı olması kopya değil, gerçektir (G-1471):
-    # Binance'te günlerin %35-59'u böyledir.
-    suspects = [same(close)] + ([] if days_per_year(prices.index) == CALENDAR_YEAR else [same(close.shift(1))])
+    # Bütün gün açık piyasada açılış dünkü kapanıştır (`_round_the_clock`); Binance'te günlerin %35-59'u böyledir.
+    suspects = [same(close)] + ([] if _round_the_clock(prices) else [same(close.shift(1))])
     for match in suspects:
         groups = match.astype(float).groupby(quarter)
         copied |= (groups.transform("mean") > COPIED_SHARE) & (groups.transform("count") >= MIN_QUARTER_DAYS)
@@ -90,7 +96,7 @@ def _clean_opens(prices: pd.DataFrame) -> pd.Series | None:
         moved = (high > low) | (close != previous)
         days = np.add.reduceat(moved.astype(np.int64), starts)  # çeyrekte fiyatı oynayan gün sayısı
         copied = np.zeros(len(starts), dtype=bool)
-        for other in (close,) if days_per_year(index) == CALENDAR_YEAR else (close, previous):
+        for other in (close,) if _round_the_clock(prices) else (close, previous):
             same = (np.abs(opens / other - 1.0) < 1e-6) & moved
             copied |= (np.add.reduceat(same.astype(np.int64), starts) / days > COPIED_SHARE) & (days >= MIN_QUARTER_DAYS)
     lengths = np.diff(np.append(starts, len(quarter)))

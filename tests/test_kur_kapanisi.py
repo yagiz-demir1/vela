@@ -5,10 +5,13 @@ from datetime import UTC, datetime
 import numpy as np
 import pandas as pd
 import pytest
+from fastapi.testclient import TestClient
 
 from vela.causal import workspace
-from vela.data import fx_close, loader, nightly, old_prices, yahoo_errors
+from vela.data import fx_close, loader, market_close, nightly, old_prices, pack, pack_sync, yahoo_errors
 from vela.data.loader import _fetch_yfinance as real_fetch  # testlerde kapatılmadan önceki gerçek işlev
+from vela.indicators import relative
+from vela.web.app import create_app
 
 DAYS = pd.bdate_range("2016-06-20", periods=9)  # pazartesi … ertesi perşembe
 OPENS = [1.13, 1.131, 1.125, 1.133, 1.134, 1.103, 1.101, 1.107, 1.112]
@@ -50,9 +53,31 @@ def test_the_close_of_a_day_is_the_open_of_the_next_day():
 
 def test_the_candle_contains_its_new_close():
     raw = yahoo(spread=0.0)
-    raw["High"], raw["Low"] = raw["Open"], raw["Open"]  # hafta sonu boşluğu cuma mumunun dışında kalabilir
+    raw["High"], raw["Low"] = raw["Open"], raw["Open"]
     fixed = fx_close.true_closes("EURUSD=X", raw, LATER).iloc[:-1]  # son günün kapanışı henüz bilinmiyor
     assert (fixed["High"] >= fixed["Close"]).all() and (fixed["Low"] <= fixed["Close"]).all()
+    assert fixed["Close"].iloc[0] == OPENS[1]
+
+
+def test_a_weekend_jump_belongs_to_monday():
+    """Cumanın aralığı 1,133–1,136; pazartesi 1,103'te açılır. Cumanın kapanışı aralığın ucudur, aralık genişlemez: stop
+    emri cumada değil, pazartesinin açılışında gerçekleşir."""
+    raw = yahoo()
+    friday, monday = DAYS[4], DAYS[5]
+    raw.loc[friday, ["High", "Low"]] = [1.136, 1.133]
+    fixed = fx_close.true_closes("EURUSD=X", raw, LATER)
+    assert fixed.loc[friday, ["High", "Low", "Close"]].tolist() == [1.136, 1.133, 1.133]
+    assert fixed.loc[monday, "Open"] == 1.103
+
+
+@pytest.mark.parametrize("bad", [44.0, 0.0])
+def test_a_wrong_open_does_not_become_the_previous_close(bad):
+    raw = yahoo()
+    raw.loc[DAYS[2], "Open"] = bad
+    before = raw.loc[DAYS[1]]
+    fixed = fx_close.true_closes("TWD=X", raw, LATER).loc[DAYS[1]]
+    assert fixed["High"] == before["High"] and fixed["Low"] == before["Low"]
+    assert before["Low"] <= fixed["Close"] <= before["High"]
 
 
 def test_days_before_the_fault_and_other_symbols_are_untouched():
@@ -96,6 +121,55 @@ def test_download_asks_for_the_next_day_and_returns_the_asked_days(served):
     served["asked"].clear()
     real_fetch("AAPL", "2016-06-20", "2016-06-25")
     assert served["asked"] == [("2016-06-20", "2016-06-25")]
+
+
+def test_friday_is_final_only_when_the_next_session_opens():
+    friday = pd.Timestamp("2016-06-24")
+    assert market_close.close_time("EURUSD=X", friday) == datetime(2016, 6, 26, 22, 59, tzinfo=UTC)  # Londra yaz saati
+    assert market_close.close_time("TRY=X", friday) == datetime(2016, 6, 26, 22, 59, tzinfo=UTC)  # katalogda olmayan kur
+    assert not market_close.is_final("EURUSD=X", friday, datetime(2016, 6, 26, 12, tzinfo=UTC))
+    assert market_close.is_final("EURUSD=X", friday, datetime(2016, 6, 27, 0, tzinfo=UTC))
+    thursday = pd.Timestamp("2016-06-23")
+    assert market_close.close_time("EURUSD=X", thursday) == datetime(2016, 6, 23, 22, 59, tzinfo=UTC)
+    assert market_close.close_time("AAPL", friday) == datetime(2016, 6, 24, 20, tzinfo=UTC)
+
+
+def test_over_the_weekend_friday_is_not_asked_again_and_old_history_stays(served, tmp_path):
+    served["table"] = yahoo().iloc[:5]
+    served["table"].loc["2016-06-24", ["Close", "Adj Close"]] = 1.12  # cuma öğlen: canlı fiyat
+    friday_noon, saturday = datetime(2016, 6, 24, 12, tzinfo=UTC), datetime(2016, 6, 25, 12, tzinfo=UTC)
+    options = dict(source=real_fetch, cache_dir=tmp_path)
+    loader.load_prices("EURUSD=X", "2016-06-20", "2016-06-25", now=friday_noon, **options)
+    assert not loader.needs_final_close("EURUSD=X", saturday, str(tmp_path))
+    served["table"] = yahoo()
+    monday = datetime(2016, 6, 27, 9, tzinfo=UTC)
+    assert loader.needs_final_close("EURUSD=X", monday, str(tmp_path))
+    served["asked"].clear()
+    table = loader.load_prices("EURUSD=X", "2016-06-20", "2016-06-28", now=monday, **options)
+    assert table.loc["2016-06-24", "close"] == 1.103  # pazartesinin açılışı
+    assert len(served["asked"]) == 1  # cumanın değişmesi "geçmiş yeniden ölçeklendi" sayılmaz
+
+
+def write_pack(folder, table, version):
+    pack.write(folder, {"EURUSD=X": table}, table.index[-1], spliced={"EURUSD=X": version})
+
+
+def test_a_new_correction_renews_the_cache_even_on_a_weekend(served, tmp_path, monkeypatch):
+    monkeypatch.setattr(pack_sync, "default_dir", lambda: tmp_path / "paket")
+    monkeypatch.setattr(pack_sync, "sync_in_background", lambda *a, **k: None)
+    monkeypatch.setattr(loader, "_fetch_yfinance", real_fetch)
+    served["table"] = yahoo().iloc[:5]
+    wrong = nightly._normalize(loader.from_yahoo(served["table"]))
+    right = nightly._normalize(loader.from_yahoo(fx_close.true_closes("EURUSD=X", served["table"], LATER)))
+    saturday, cache = datetime(2016, 6, 25, 12, tzinfo=UTC), tmp_path / "onbellek"
+    write_pack(tmp_path / "paket", wrong, "eski")
+    loader.load_prices("EURUSD=X", "2016-06-20", "2016-06-26", cache_dir=cache, now=saturday)
+    assert not loader.needs_final_close("EURUSD=X", saturday, str(cache))
+    write_pack(tmp_path / "paket", right, "yeni")
+    assert loader.needs_final_close("EURUSD=X", saturday, str(cache))
+    table = loader.load_prices("EURUSD=X", "2016-06-20", "2016-06-26", cache_dir=cache, now=saturday)
+    assert table["close"].tolist()[:3] == pytest.approx(OPENS[1:4])  # paket float32 saklar
+    assert not loader.needs_final_close("EURUSD=X", saturday, str(cache))
 
 
 def test_the_cache_written_with_the_fault_is_downloaded_again(served, tmp_path):
@@ -143,5 +217,48 @@ def test_a_wrong_open_is_dropped_with_its_candle_ends():
     pd.testing.assert_frame_equal(fixed.drop([days[10], days[15]]), df.drop([days[10], days[15]]))
 
 
-def test_the_local_causality_table_is_rebuilt():
-    assert workspace.SCHEMA >= 11
+def test_the_local_causality_table_is_rebuilt_again_when_the_corrected_pack_arrives(tmp_path, monkeypatch):
+    monkeypatch.setattr(pack_sync, "default_dir", lambda: tmp_path / "paket")
+    days = pd.bdate_range("2016-01-04", periods=60)
+    table = pd.DataFrame({c: 1.2 for c in old_prices.COLUMNS}, index=days).assign(volume=0.0)
+    write_pack(tmp_path / "paket", table, "eski")
+    symbols = pd.DataFrame({"symbol": ["EURUSD=X"], "asset_class": ["doviz"], "exchange": ["FX"], "sector": ["Döviz"]})
+    space = workspace.Workspace(symbols=symbols, read_daily=lambda name: table, root=tmp_path / "tablo")
+    space.build()
+    assert workspace.SCHEMA >= 11 and not space.status()["outdated"]
+    write_pack(tmp_path / "paket", table, "yeni")
+    assert space.status()["outdated"]
+    space.build()
+    assert not space.status()["outdated"]
+
+
+# --- Açılışta işlem yapan stratejiler: kurda açılış dünkü kapanıştır, kopya değildir ---
+
+INDEX = pd.bdate_range("2016-01-01", "2023-12-29", name="date")
+ALWAYS = '@strateji(ad="Hep", zaman="gun_ici")\ndef h(f, g, p):\n    return f.open > 0\n'
+
+
+def continuous(ticker, start=None, end=None):
+    close = 100 * np.exp(np.cumsum(np.random.default_rng(1).normal(0, 0.005, len(INDEX))))
+    opens = np.concatenate([[100.0], close[:-1]])
+    return pd.DataFrame({"open": opens, "high": np.maximum(opens, close) * 1.004,
+                         "low": np.minimum(opens, close) * 0.996, "close": close, "volume": 0.0}, index=INDEX)
+
+
+@pytest.mark.parametrize("code", [ALWAYS, ALWAYS.replace("f.open > 0", 'g.dun.goreli_guc(0, 20) > -1e9')])
+def test_open_strategies_trade_on_currencies(tmp_path, monkeypatch, code):
+    monkeypatch.setenv("VELA_HOLDOUT_START", "2022-01-01")
+    client = TestClient(create_app(source=continuous, store_root=tmp_path / "d", results_db=tmp_path / "s.sqlite"),
+                        base_url="http://127.0.0.1:8000")
+    trades = {}
+    for symbol in ("EURUSD=X", "^FTSE"):
+        answer = client.post("/api/strategy/test", headers={"Origin": "http://127.0.0.1:8000"},
+                             json={"symbol": symbol, "code": code, "cost_bps": 0})
+        trades[symbol] = answer.json()["metrics"]["trades"] if answer.status_code == 200 else answer.text
+    assert trades["EURUSD=X"] > 1000, trades
+    assert not isinstance(trades["^FTSE"], int) or trades["^FTSE"] == 0  # endekste aynı desen kopyadır
+
+
+def test_a_london_stock_does_not_see_the_same_days_midnight_rate():
+    assert not relative.same_zone("VOD.L", "EURUSD=X") and not relative.same_zone("EURUSD=X", "^FTSE")
+    assert relative.same_zone("EURUSD=X", "GBPUSD=X") and relative.same_zone("VOD.L", "^FTSE")

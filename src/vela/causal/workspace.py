@@ -22,6 +22,7 @@ from pathlib import Path
 import pandas as pd
 
 from vela.causal import sectors, trials
+from vela.data import pack_sync
 from vela.data import panel as panel_mod
 from vela.data.atomic import atomic_write_text
 
@@ -103,7 +104,9 @@ class Workspace:
             state = dict(self._state)
         meta = self._meta() if self.panel_path.is_file() else {}
         ready = self.panel_path.is_file()
-        return {"ready": ready, "outdated": ready and int(meta.get("schema") or 1) < SCHEMA, **state,
+        rates = pack_sync.rates_version() if ready else ""  # G-1596: kurlar düzeltilmeden kurulan tablo paket gelince yenilenir
+        outdated = ready and (int(meta.get("schema") or 1) < SCHEMA or bool(rates and meta.get("rates") != rates))
+        return {"ready": ready, "outdated": outdated, **state,
                 **{k: meta.get(k) for k in
                    ("built_at", "rows", "columns", "first_date", "last_date", "sectors", "failed", "news_gap_days")}}
 
@@ -122,6 +125,7 @@ class Workspace:
         try:
             symbols = self.symbols
             names = list(dict.fromkeys(symbols["symbol"]))
+            rates = pack_sync.rates_version()  # okumadan önce: arada yeni paket gelirse tablo yine eski sayılır
             with self._lock:
                 self._state["total"] = len(names)
             self.prefetch(names)
@@ -155,6 +159,7 @@ class Workspace:
                     "first_date": table.index.min().strftime("%Y-%m-%d"),
                     "last_date": table.index.max().strftime("%Y-%m-%d"),
                     "sectors": len(sectors.sector_columns(table)), "failed": failed, "schema": SCHEMA,
+                    "rates": rates,
                     "news_gap_days": panel_mod.news_gap_days(table)}  # G-804, G-1380: olay kaydının henüz bilmediği günler
             atomic_write_text(self.root / META_FILE, json.dumps(meta, ensure_ascii=False), newline="")
             return meta

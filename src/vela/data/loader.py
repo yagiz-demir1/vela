@@ -271,10 +271,16 @@ def unfinished_days(df: pd.DataFrame) -> set[pd.Timestamp]:
 
 
 def needs_final_close(ticker: str, now: datetime | None = None, cache_dir: str | None = None) -> bool:
-    """Bitmemiş gün artık bitti ve yeniden istenmeli mi (web: dosya taze görünse de indirilir)?"""
+    """Bitmemiş gün artık bitti ve yeniden istenmeli mi (web: dosya taze görünse de indirilir)? Kurda paketin düzeltmesi
+    değiştiyse de (G-1596)."""
     now = now or datetime.now(UTC)
+    cache_dir = cache_dir or os.environ.get("VELA_CACHE_DIR", ".cache/prices")
     try:
-        found = _read_unfinished(ticker, cache_dir or os.environ.get("VELA_CACHE_DIR", ".cache/prices"))
+        if fx_close.is_rate(ticker):
+            meta_path, version = Path(cache_dir) / f"{safe_stem(ticker)}.json", pack_sync.spliced_version(ticker)
+            if version and meta_path.exists() and _read_spliced(meta_path) != version:
+                return True
+        found = _read_unfinished(ticker, cache_dir)
     except (OSError, ValueError):  # yarım ya da bozuk kayıt: dosyanın yaşı karar verir, istek düşmez
         return False
     return found is not None and any(market_close.is_final(ticker, day, now) for day in found[0]) \
@@ -647,7 +653,9 @@ def load_prices(
                 return _mark(old, left[0]) if left else old
             raise
         # Kaynak kapalıyken paket önbellekten geride olabilir: eldeki son günler silinmez, sonraki çağrı yeniden dener.
-        behind = outdated and not fresh.empty and fresh.index[-1] < cached.index[-1]
+        # Kapanışı henüz bilinmeyen gün (kurda hafta sonu boyunca cuma, G-1596) geride kalmak sayılmaz.
+        settled_end = next((day for day in reversed(cached.index) if market_close.is_final(ticker, day, now)), None)
+        behind = outdated and not fresh.empty and settled_end is not None and fresh.index[-1] < settled_end
         if not fresh.empty and not behind:
             cached, coverage = fresh, (span_start, span_end)
             Path(cache_dir).mkdir(parents=True, exist_ok=True)
