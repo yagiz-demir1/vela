@@ -52,8 +52,13 @@ def test_asset_type_box_is_removed_from_financials():
     assert "Varlık türüne göre bu sekme" not in _html()
 
 
+def test_assumption_window_has_no_text_lines_under_the_settings():
+    dialog = _html().split('<dialog id="varsayim-penceresi"')[1].split("</dialog>")[0]
+    assert "ayar-ipucu" not in dialog and dialog.count('class="soru"') == 7
+
+
 def test_warnings_that_protect_the_user_stay_visible():
     visible = " ".join(part.split("</details>")[-1] for part in _html().split("<details"))
     assert "Getiri tahmini değildir; işe yaradığı kanıtlanmadı." in visible
-    assert "Gerçek emir gönderilmez; bunlar testin hesap varsayımlarıdır." in visible
+    assert "Gerçek emir gönderilmez." in visible
     assert "final (ayrılmış) dönemine bakma" in visible

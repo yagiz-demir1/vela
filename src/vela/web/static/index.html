@@ -2193,13 +2193,12 @@
   <form id="varsayim-formu" novalidate>
     <h2 id="varsayim-baslik">Test varsayımları</h2>
     <fieldset>
-      <label class="ayar-satiri genis">İşlem zamanı
+      <label class="ayar-satiri genis"><span>İşlem zamanı <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">Ertesi gün açılışı: sinyalden sonraki ilk açılış fiyatı kullanılır.</span></span></span>
         <select id="varsayim-islem">
           <option value="next_open">Ertesi gün açılışı (gerçekçi)</option>
           <option value="close">Aynı gün kapanışı</option>
         </select>
       </label>
-      <p class="ayar-ipucu">Ertesi gün açılışı: sinyalden sonraki ilk açılış fiyatı kullanılır.</p>
       <label class="ayar-satiri genis">Sonuç para birimi
         <select id="varsayim-para">
           <option value="local">Varlığın kendi parası</option>
@@ -2208,26 +2207,22 @@
           <option value="EUR">EUR</option>
         </select>
       </label>
-      <p class="ayar-ipucu">Her günün kuruyla çevrilir; sinyaller yerel fiyattan hesaplanır.</p>
-      <label class="ayar-satiri genis">Karşılaştırma
+      <label class="ayar-satiri genis"><span>Karşılaştırma <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">Yalnız tek testte; endeks, sonuç para birimine çevrilir.</span></span></span>
         <select id="varsayim-karsilastirma">
           <option value="hold">Al-tut (varlığın kendisi)</option>
           <option value="index">Piyasanın endeksi (BIST 100, S&amp;P 500 …)</option>
           <option value="cash">Mevduat (politika faizi)</option>
         </select>
       </label>
-      <p class="ayar-ipucu">Yalnız tek testte; endeks, sonuç para birimine çevrilir.</p>
-      <label class="ayar-satiri genis">Ödünç maliyeti (yıllık, bps)
+      <label class="ayar-satiri genis"><span>Ödünç maliyeti (yıllık, bps) <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">Yalnız açığa satışta düşülür.</span></span></span>
         <input id="varsayim-odunc" type="number" min="0" max="5000" step="10" value="0">
       </label>
-      <p class="ayar-ipucu">Yalnız açığa satışta düşülür.</p>
       <label class="ayar-satiri genis">Boştaki nakit
         <select id="varsayim-nakit">
           <option value="rate">Faiz kazanır (gerçekçi)</option>
           <option value="none">Faiz kazanmaz</option>
         </select>
       </label>
-      <p class="ayar-ipucu">Boştaki para politika faizi kazanır; Sharpe bu faizin üstünü ölçer.</p>
       <label class="ayar-satiri genis">İşlem maliyeti
         <select id="varsayim-maliyet">
           <option value="market">Piyasaya göre (gerçekçi)</option>
@@ -2235,41 +2230,39 @@
           <option value="fixed">Sabit: kutudaki bps</option>
         </select>
       </label>
-      <p class="ayar-ipucu">Her alım-satımda: BIST 20, ABD 5, Almanya/Japonya 10, Londra 35, emtia/endeks 5 bps.</p>
       <label class="ayar-satiri genis">Açığa satış
         <select id="varsayim-aciga">
           <option value="market">BIST hissede yok (gerçekçi)</option>
           <option value="allow">Her yerde serbest</option>
         </select>
       </label>
-      <p class="ayar-ipucu">BIST hissesinde kapalı sayılır; kısa pozisyon nakitte bekler.</p>
-      <label class="ayar-satiri genis">Tavan/taban
+      <label class="ayar-satiri genis"><span>Tavan/taban <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">Fiyat tavan/tabana kilitliyse alım ya da satım ertesi güne kalır.</span></span></span>
         <select id="varsayim-tavan">
           <option value="market">BIST hissede uygula (gerçekçi)</option>
           <option value="none">Yok say</option>
         </select>
       </label>
-      <p class="ayar-ipucu">Fiyat tavan/tabana kilitliyse alım ya da satım ertesi güne kalır.</p>
-      <label class="ayar-satiri genis">Kazanç vergisi (%)
+      <label class="ayar-satiri genis"><span>Kazanç vergisi (%) <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">0 = kapalı; ana sonuç değişmez, vergi sonrası getiri notlarda yazar.</span></span></span>
         <input id="varsayim-vergi" type="number" min="0" max="60" step="any" value="0">
       </label>
-      <p class="ayar-ipucu">0 = kapalı; ana sonuç değişmez, vergi sonrası getiri notlarda yazar.</p>
-      <label class="ayar-satiri genis">Vergiden muaf pay (%)
+      <label class="ayar-satiri genis"><span>Vergiden muaf pay (%) <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">Almanya örneği: vergi 26,375, hisse fonunda muaf pay 30.</span></span></span>
         <input id="varsayim-muaf" type="number" min="0" max="100" step="any" value="0">
       </label>
-      <p class="ayar-ipucu">Almanya örneği: vergi 26,375, hisse fonunda muaf pay 30.</p>
-      <label class="ayar-satiri genis">Fon gideri (yıllık, %)
+      <label class="ayar-satiri genis"><span>Fon gideri (yıllık, %) <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">0 = kapalı; vergi gibi yalnız tek testte, notlarda hesaplanır.</span></span></span>
         <input id="varsayim-fon" type="number" min="0" max="5" step="any" value="0">
       </label>
-      <p class="ayar-ipucu">0 = kapalı; vergi gibi yalnız tek testte, notlarda hesaplanır.</p>
     </fieldset>
     <div class="pencere-not">
       <ul class="aciklama">
-        <li>Gerçek emir gönderilmez; bunlar testin hesap varsayımlarıdır.</li>
-        <li>Sinyal gün kapanışında oluşur.</li>
+        <li>Gerçek emir gönderilmez.</li>
       </ul>
       <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
         <ul class="aciklama">
+          <li>Sinyal gün kapanışında oluşur.</li>
+          <li>Her günün kuruyla çevrilir; sinyaller yerel fiyattan hesaplanır.</li>
+          <li>Boştaki para politika faizi kazanır; Sharpe bu faizin üstünü ölçer.</li>
+          <li>Her alım-satımda: BIST 20, ABD 5, Almanya/Japonya 10, Londra 35, emtia/endeks 5 bps.</li>
+          <li>BIST hissesinde kapalı sayılır; kısa pozisyon nakitte bekler.</li>
           <li>Maliyetin birimi bps: 1 bps = %0,01. Londra maliyeti damga vergisini içerir.</li>
           <li>"Piyasa + hacim": az işlem gören hissede kayma artar.</li>
           <li>Kayma, 60 günlük oynaklık ve dolar hacminden tahmin edilir.</li>
