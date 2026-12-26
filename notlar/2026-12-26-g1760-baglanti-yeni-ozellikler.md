@@ -2,7 +2,7 @@
 
 - G-1760: mum boyu. `start_search` ve `run_test`: 1h, 2h, 4h (yalnız kripto), 1d, 1w; `run_list_test`: 1d, 1w. Seçilmezse istekte hiç gönderilmez:
   test, kodun kendi mumuyla (yoksa günlük) çalışır. Mum boyu arama cevabında ve sonuç listesinde yazar.
-- G-1761: `position_today`: kayıtlı, tek sembollü, günlük bir testin bugün pozisyonda olup olmadığı.
+- G-1761: `position_today`: kayıtlı, tek sembollü, günlük ya da haftalık bir testin bugün pozisyonda olup olmadığı.
 - G-1762: `world_events`: Olaylar listesi; `id` ile olayın metni, kaynakları ve piyasa etkisi.
 - G-1763: `index_info`: endeksin kuralları, üyeleri, ağırlıkları, son değişiklikleri ve oynaklığı.
 - G-1764: `conditions_to_code`: kural kurucunun koşullarından kod. Kullanıcının kendi göstergeleri rehberin `conditions` konusunda listelenir.
@@ -17,4 +17,4 @@ hesaplanır; ekranın kendi isteği değişmedi. `position_today` son güne bakm
 Üyeler ve ağırlıklar bugünkü hâlidir; cevap, sembolü bunlara göre seçmenin geriye bakış hatası olduğunu yazar.
 
 ## Kalan
-Haftalık ve saatlik testte açık pozisyon yok (ekranda da yok).
+Saatlik testte açık pozisyon yok (ekranda da yok).

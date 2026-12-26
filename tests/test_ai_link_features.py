@@ -10,7 +10,7 @@ from test_ai_link import Assistant, assistant, client, finished, history, rows_o
 from test_layers_api import HEDGED, OWN, PLAIN
 from vela.ai_link import guide, shape
 from vela.data import index_weights
-from vela.ui import saved_indicators
+from vela.ui import saved_indicators, watchlists
 
 CUTOFF = "2022-01-01"
 LAST = "2023-12-29"
@@ -43,6 +43,28 @@ def test_search_runs_on_weekly_candles_and_says_so(assistant):
 def test_hourly_search_outside_crypto_is_refused_with_the_reason(assistant):
     assert "kripto" in assistant.refused("start_search", mode="own", code=PLAIN, symbols=["^NDX"], timeframe="4h")
     assert "Input should be" in assistant.refused("start_search", mode="own", code=PLAIN, symbols=["^NDX"], timeframe="3h")
+
+
+def test_single_test_runs_on_weekly_candles(assistant):
+    weekly, daily = (assistant.use("run_test", code=PLAIN, symbols=["^NDX"], timeframe=candle) for candle in ("1w", "1d"))
+    assert weekly["metrics"]["trades"] < daily["metrics"]["trades"]
+    listed = {row["id"]: row for row in rows_of(assistant.use("list_results"))}
+    assert listed[str(weekly["history_id"])]["timeframe"] == "1w"
+    assert "kripto" in assistant.refused("run_test", code=PLAIN, symbols=["^NDX"], timeframe="4h")
+
+
+def test_candle_named_in_the_code_is_used_when_none_is_chosen(assistant):
+    """Seçilmeyen mum `1d` diye gönderilseydi haftalık kayıtlı strateji sessizce günlük ölçülürdü."""
+    named, chosen = (assistant.use("run_test", code=code, symbols=["^NDX"], **extra)["metrics"]
+                     for code, extra in (("# Mum: 1w\n" + PLAIN, {}), (PLAIN, {"timeframe": "1w"})))
+    assert named == chosen
+
+
+def test_list_test_runs_on_weekly_candles(assistant):
+    watchlists.save_watchlist("Bankalar", ["GARAN.IS", "AKBNK.IS", "ISCTR.IS", "YKBNK.IS"])
+    weekly, daily = (rows_of(assistant.use("run_list_test", code=PLAIN, universe="Bankalar", timeframe=candle)) for candle in ("1w", "1d"))
+    assert {row["symbol"]: row["trades"] for row in weekly} != {row["symbol"]: row["trades"] for row in daily}
+    assert "Input should be" in assistant.refused("run_list_test", code=PLAIN, universe="Bankalar", timeframe="1h")
 
 
 # --- G-1761: açık pozisyon ---
@@ -84,7 +106,8 @@ def test_position_today_of_a_search_candidate(assistant):
     many = finished(assistant, assistant.use("start_search", mode="own", code=ALWAYS, symbols=["^NDX", "^GSPC"]))
     assert "one symbol" in assistant.refused("position_today", id=f"atolye-{rows_of(many['candidates'])[0]['candidate_id']}")
     weekly = finished(assistant, assistant.use("start_search", mode="own", code=ALWAYS, symbols=["^NDX"], timeframe="1w"))
-    assert "daily" in assistant.refused("position_today", id=f"atolye-{rows_of(weekly['candidates'])[0]['candidate_id']}")
+    key = f"atolye-{rows_of(weekly['candidates'])[0]['candidate_id']}"
+    assert assistant.use("position_today", id=key)["open"][0]["side"] == "long"
 
 
 def test_position_today_of_every_setting_of_a_grid(assistant):

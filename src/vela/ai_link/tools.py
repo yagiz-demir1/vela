@@ -600,7 +600,7 @@ TOOLS = {tool.name: tool for tool in (
     Tool("get_strategy", "Code of a saved strategy.", FileArgs, _get_strategy),
     Tool("save_strategy", "Save strategy code under a new name; an existing one is never overwritten.", SaveArgs, _save_strategy, writes=True),
     Tool("scan", "Which symbols of a list meet a formula today.", ScanArgs, _scan, slow=True),
-    Tool("position_today", "Whether a saved daily test on one symbol would hold a position now: side, layer, entry day if recent.",
+    Tool("position_today", "Whether a saved daily or weekly test on one symbol would hold a position now: side, layer, entry day if recent.",
          pages.PositionArgs, pages.position_today, slow=True),
     Tool("world_events", "Major world events and elections since 2000; with `id`, the market moves after one (only before the reserved period).",
          pages.EventArgs, pages.show_events, slow=True),

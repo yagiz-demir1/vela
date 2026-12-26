@@ -50,7 +50,8 @@ g.dun.sma(20). Open prices are unusable for many years on some markets (old BIST
 says so.
 
 Candle size (`timeframe` in run_test and start_search; run_list_test: "1d" or "1w"): f and g then hold these candles, so g.sma(20) is
-20 weeks or 20 hours. No zaman=, orders or layers there. Omitted: the candle a saved strategy was made for, otherwise daily.
+20 weeks or 20 hours. No zaman=, orders or layers there. Omitted: the candle named in the code's first comment line, "# Mum: 1w", otherwise daily. Write that line when you
+save a strategy that is not daily; compare_strategies and run_mix read it too (daily and weekly only).
 - "1w": decided at the close of the week's last trading day.
 - "1h", "2h", "4h": crypto pairs only (for example BTCUSDT). Decided at the close of the candle, traded at the next open. No risk rules. For short-term ideas on other markets use the timings above or intraday orders."""
 
@@ -116,7 +117,7 @@ For anything more (arithmetic, stops, futures) write the code yourself."""
 
 _CONTEXT = """Background tools. They test nothing and count no trial.
 
-- position_today: takes the id of a saved daily test on one symbol and says whether it would hold a position on the last day with prices.
+- position_today: takes the id of a saved daily or weekly test on one symbol and says whether it would hold a position on the last day with prices.
   It gives no return and no price. Use it when the user asks what a strategy is doing now, never to choose between strategies.
 - world_events: major events and elections since 2000. after_1_day, after_5_days, after_20_days: change since the last close before
   the news. times_normal: the 5-day move as a multiple of this market's usual one; from 2 on it is `unusual`, but on about every fifth

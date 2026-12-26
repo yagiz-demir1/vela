@@ -30,7 +30,7 @@ def _before() -> str:
 
 
 class PositionArgs(Args):
-    id: str = Field(max_length=40, description="Id of a saved single-symbol daily test or search candidate (list_results)")
+    id: str = Field(max_length=40, description="Id of a saved single-symbol test or search candidate (list_results)")
 
 
 class EventArgs(Args):
@@ -83,12 +83,13 @@ async def _saved_test(context: Context, key: str) -> dict:
             raise ToolError(shape.HIDDEN)
         name, code, params, start = (record[field] for field in ("strategy", "code_used", "params", "start"))
         symbols, stored, cost_bps = [record["target"]] if record["kind"] == "tek" else [], record["assumptions"] or {}, record["cost_bps"]
-    if stored.get("timeframe") not in (None, "1d"):
-        raise ToolError("Only for daily tests: weekly and hourly candles have no position of today.")
+    timeframe = stored.get("timeframe") or "1d"
+    if timeframe not in ("1d", "1w"):
+        raise ToolError("Only for daily and weekly tests: hourly tests have no position of today.")
     if len(symbols) != 1 or not code:
         raise ToolError("Only for a test on one symbol.")
     return {"strategy": name, "request": {
-        "code": code, "timeframe": "1d", "symbol": symbols[0], "params": params, "cost_bps": cost_bps, "start": start,
+        "code": code, "timeframe": timeframe, "symbol": symbols[0], "params": params, "cost_bps": cost_bps, "start": start,
         "assumptions": {name: value for name, value in stored.items() if name in Assumptions.model_fields},
         "risk": {name: value for name, value in (stored.get("risk") or {}).items() if name in RiskSettings.model_fields}}}
 
