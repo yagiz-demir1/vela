@@ -27,11 +27,14 @@ const pair = (rising, falling) => ({ [rising]: { color: UP_COLOR }, [falling]: {
 // Boşluk kapanınca çizgi kesilir: nokta, değeri olmayan mumları birbirine bağlamaz (G-1580).
 const dots = (color) => ({ color, lineStyle: 'daire' });
 const aboveZero = { mode: 'seviye', color: DOWN_COLOR }; // tek seviye (0): üstünde yeşil, altında kırmızı
+const valueArea = { color: '#2962ff', lineStyle: '2' };
+const divergence = { ...pair('boga', 'ayi'), gizli_boga: { color: UP_COLOR, lineStyle: '1' }, gizli_ayi: { color: DOWN_COLOR, lineStyle: '1' } };
 const signed = { hist: { mode: 'isaret' } };
 
 /** Bilinen göstergelerin fabrika görünümü; burada olmayan çizgi eskisi gibi tek renktir. */
 const LOOKS = {
-  ...Object.fromEntries(['t3', 'mavilim', 'hma', 'kama', 'dema', 'tema', 'zlema', 'alma', 'mcginley', 'stc', 'super_smoother']
+  ...Object.fromEntries(['t3', 'mavilim', 'hma', 'kama', 'dema', 'tema', 'zlema', 'alma', 'mcginley', 'stc', 'super_smoother',
+    'halftrend', 'vidya']
     .map((name) => [name, slope(name)])),
   ...Object.fromEntries(['rsi', 'mfi', 'cci', 'williams_r', 'crsi', 'ultimate', 'cmo', 'ibs', 'laguerre_rsi',
     'oynaklik_yuzdelik', 'hacim_orani'].map((name) => [name, zones(name)])),
@@ -59,12 +62,26 @@ const LOOKS = {
   deger_boslugu: { boga_ust: dots(UP_COLOR), boga_alt: dots(UP_COLOR), ayi_ust: dots(DOWN_COLOR), ayi_alt: dots(DOWN_COLOR) },
   piyasa_yapisi: { yapi: aboveZero, kirilim: { color: HISTOGRAM_COLOR } },
   mevsimsellik: { mevsimsellik: aboveZero },
+  // G-1690…1692
+  ...Object.fromEntries(['ortalama_uzaklik', 'elder_impulse', 'seri', 'kredi_istahi', 'bakir_altin']
+    .map((name) => [name, { [name]: aboveZero }])),
+  vix_vade: { vix_vade: { mode: 'seviye', up: DOWN_COLOR } }, // 1'in üstü panik: kırmızı
+  rsi_uyumsuzluk: divergence,
+  macd_uyumsuzluk: divergence,
+  likidite_avi: pair('boga', 'ayi'),
+  emir_blogu: { boga_ust: dots(UP_COLOR), boga_alt: dots(UP_COLOR), ayi_ust: dots(DOWN_COLOR), ayi_alt: dots(DOWN_COLOR) },
+  mama: { mama: { mode: 'cikti:fama', lineWidth: 2 } },
+  hacim_seviyeleri: { poc: { color: DOWN_COLOR, lineWidth: 2 }, ust: valueArea, alt: valueArea },
+  camarilla: { r4: { color: DOWN_COLOR }, r3: { color: DOWN_COLOR, lineStyle: '2' }, s3: { color: UP_COLOR, lineStyle: '2' },
+    s4: { color: UP_COLOR } },
+  cpr: { pivot: { color: HISTOGRAM_COLOR, lineStyle: '1' } },
 };
 
 /** Arası boyanan çizgi çiftleri: [üst, alt]. Bantlar orta çizginin, Ichimoku bulutu üstteki çizginin rengini alır. */
 const FILLS = {
   bollinger: ['upper', 'lower'], keltner: ['upper', 'lower'], donchian: ['upper', 'lower'],
   linreg: ['upper', 'lower'], zarf: ['upper', 'lower'], oto_trend: ['ust', 'alt'], ichimoku: ['senkou_a', 'senkou_b'],
+  vwap_bant: ['upper', 'lower'], cpr: ['ust', 'alt'],
 };
 
 /** Göstergenin boyanabilen çizgi çifti; yoksa null. */
@@ -93,7 +110,7 @@ export function lineLook(def, style, output, index) {
     ...plain,
     lineStyle: pick(own.lineStyle, LINE_STYLES, base.lineStyle ?? '0'),
     mode: pick(own.mode, colorModes(def, output), base.mode ?? ''),
-    up: hex(own.up, UP_COLOR),
+    up: hex(own.up, base.up ?? UP_COLOR),
     down: hex(own.down, DOWN_COLOR),
     hidden: own.hidden === true,
   };
