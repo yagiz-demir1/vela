@@ -439,6 +439,22 @@ def test_settings_top_right_and_test_bottom_right_stay_in_a_small_window(app):
     assert app.problems == []
 
 
+def test_long_notes_are_behind_the_sign_and_the_header(app):
+    """G-1647: vadeli serisi ve deneme sayısı notları sayfada yer kaplamaz, üzerine gelince okunur."""
+    app.page.add_init_script("localStorage.setItem('vela.dil', 'en')")
+    open_rules(app, "kosul")
+    run(app)
+    status = app.page.locator("#arastirma-durum")
+    assert "nearest contracts" not in status.inner_text() and "Commodities ⚠" in status.inner_text()
+    assert "Futures series: CL=F" in status.locator(".uyari-isareti").get_attribute("title")
+    assert "Every trial counts" not in app.page.inner_text("#arastirma")
+    assert "Every trial counts" in app.page.get_attribute("#aday-tablosu th:nth-child(5)", "title")
+    app.page.select_option("#arastirma-evren", "__tur__:endeksler")
+    run(app, "__tur__:endeksler")
+    assert status.locator(".uyari-isareti").count() == 0  # vadeli yoksa işaret de yok
+    assert app.problems == []
+
+
 def test_old_result_is_marked_until_the_form_is_tested(app):
     """G-1646: durum satırı ekrandaki sonucun formdaki seçimle çıkmadığını belli eder."""
     open_rules(app, "kosul")
