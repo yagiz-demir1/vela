@@ -244,7 +244,8 @@ def test_output_that_the_indicator_no_longer_has_is_dropped(app):
     app.page.locator(f"{ENTRY} select.cikti").first.select_option("alt")
     one = OWN_INDICATOR.replace('{"ust": orta * 1.01, "alt": orta * 0.99}', '{"orta": orta}')
     app.page.evaluate(save, one)
-    with app.page.expect_response("**/api/indicator**"):
+    # "/api/indicator?" (hesap) beklenir; "**/api/indicator**" deseni gösterge listesini (/api/indicators) de yakalıyordu.
+    with app.page.expect_response(lambda response: "/api/indicator?" in response.url):
         app.open()  # form saklanan hâliyle ("alt") açılır
         app.open_workshop("arastirma")
         app.page.wait_for_selector(ENTRY)
