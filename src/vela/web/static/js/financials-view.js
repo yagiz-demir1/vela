@@ -2,6 +2,8 @@
 
 import { formatPrice, isoDay } from './format.js';
 import { formatAmount, formatRatio, tableUnit, formatInUnit } from './financials.js';
+import { resolveSymbol } from './lists.js';
+import { attachSuggestions } from './symbol-suggest.js';
 import { fetchEvents, fetchFinancials, fetchFinancialPeers } from './api.js';
 import { barChartSvg, missingNote } from './financial-charts.js';
 import { loadTrends, setupTrends } from './financial-trends-view.js';
@@ -237,6 +239,7 @@ const PEER_COLUMNS = [
 const REFRESH_WAITS = [5, 10, 20, 40];
 const PEER_EXTRA_LIMIT = 5;
 const peers = { symbol: null, extras: [], loaded: false };
+let peerSuggestions = null;
 
 const formatStat = (value, kind, currency) => (kind === 'tutar' ? formatAmount(value, currency) : formatRatio(value, kind));
 
@@ -340,12 +343,16 @@ async function loadPeers() {
 /** Sembol kutusundaki yazıyı karşılaştırmaya ekler; geçersizse nedeni yazılır. */
 function addPeer() {
   const input = $('karsilastirma-ekle');
-  const symbol = input.value.trim().toUpperCase();
-  if (!symbol) return;
+  const text = input.value.trim();
+  if (!text) return;
+  const symbol = resolveSymbol(state.symbols, text) ?? text.toUpperCase();
   const info = state.bySymbol.get(symbol);
   const message = $('karsilastirma-mesaj');
   if (!info) {
-    message.textContent = `Bilinmeyen sembol: ${symbol}`;
+    if (peerSuggestions?.show()) { // yarım yazı: hata yerine seçenekler (G-1635)
+      message.textContent = '';
+      input.focus();
+    } else message.textContent = `Bilinmeyen sembol: ${symbol}`;
     return;
   }
   if (info.asset_class !== 'hisse') {
@@ -360,7 +367,14 @@ function addPeer() {
     peers.extras.push(symbol);
   }
   input.value = '';
+  peerSuggestions?.close();
   loadPeers();
+}
+
+/** Karşılaştırmaya eklenebilecek semboller: hisseler; seçili ve eklenmiş olanlar hariç. */
+function peerCandidates() {
+  return state.symbols.filter((item) => item.asset_class === 'hisse' && item.symbol !== state.symbol
+    && !peers.extras.includes(item.symbol));
 }
 
 /** Finansallar yüklenince: başka şirkete geçildiyse karşılaştırma sıfırlanır, aynı şirkette yenilenir. */
@@ -506,6 +520,13 @@ export function setupFinancialControls() {
   setupTrends();
   $('karsilastir')?.addEventListener('click', loadPeers);
   $('karsilastirma-ekle-dugme')?.addEventListener('click', addPeer);
+  const box = $('karsilastirma-ekle');
+  if (box) { // Enter dinleyicisinden önce bağlanır: okla seçilen seçenek önceliklidir
+    peerSuggestions = attachSuggestions(box, $('karsilastirma-oneriler'), peerCandidates, (symbol) => {
+      box.value = symbol;
+      addPeer();
+    });
+  }
   $('karsilastirma-ekle')?.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') addPeer();
   });

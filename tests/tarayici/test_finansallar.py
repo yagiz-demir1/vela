@@ -578,3 +578,56 @@ def test_refresh_keeps_the_reading_place_and_fills_the_peers(app):
     app._wait("() => !document.getElementById('karsilastirma-mesaj').textContent", None, 25_000, "Benzerler yenilenmedi")
     assert app.page.locator("#karsilastirma-tablo tr[data-sembol='PGSUS.IS'] td").nth(2).inner_text() == "4,1"
     assert app.problems == []
+
+
+def suggestions(app):
+    return app.page.locator("#karsilastirma-oneriler button").evaluate_all("items => items.map(i => i.dataset.sembol)")
+
+
+def test_peer_symbol_suggestions(app):
+    """G-1635: kodun ya da adın bir parçası yazılınca şirketler seçenek olarak çıkar; tıklayınca karşılaştırmaya girer."""
+    app.open("#THYAO.IS/finansallar")
+    app.wait_until_ready()
+    app.page.wait_for_selector("#finansal-ozet .kart")
+    box = app.page.locator("#karsilastirma-oneriler")
+    assert not box.is_visible()
+
+    app.page.fill("#karsilastirma-ekle", "appl")
+    assert box.is_visible() and suggestions(app)[0] == "AAPL"  # "Apple" adının başı
+    assert "Apple" in box.locator("button").first.inner_text()
+    app.page.fill("#karsilastirma-ekle", "turk hava")  # seçili şirket önerilmez, Türkçe harf aranmaz
+    assert "THYAO.IS" not in suggestions(app)
+    app.page.fill("#karsilastirma-ekle", "xu100")  # endeks karşılaştırılmaz
+    assert "XU100.IS" not in suggestions(app)
+    app.page.fill("#karsilastirma-ekle", "microsfot")  # yazım hatası
+    assert suggestions(app)[0] == "MSFT"
+
+    app.page.fill("#karsilastirma-ekle", "appl")
+    app.page.click("#karsilastirma-oneriler button[data-sembol='AAPL']")
+    app.page.wait_for_selector("#karsilastirma-tablo tr[data-sembol='AAPL']")
+    assert app.page.input_value("#karsilastirma-ekle") == "" and not box.is_visible()
+    app.page.fill("#karsilastirma-ekle", "appl")  # eklenmiş şirket yeniden önerilmez
+    assert "AAPL" not in suggestions(app)
+    assert app.problems == []
+
+
+def test_peer_suggestions_with_the_keyboard(app):
+    """G-1635: yarım yazıp Ekle'ye basınca hata yerine seçenekler kalır; ok tuşu ve Enter ile seçilir, Esc kapatır."""
+    app.open("#THYAO.IS/finansallar")
+    app.wait_until_ready()
+    app.page.wait_for_selector("#finansal-ozet .kart")
+    box = app.page.locator("#karsilastirma-oneriler")
+
+    app.page.fill("#karsilastirma-ekle", "appl")
+    app.page.click("#karsilastirma-ekle-dugme")
+    assert box.is_visible()
+    assert app.page.locator("#karsilastirma-mesaj").inner_text() == ""
+    app.page.press("#karsilastirma-ekle", "Escape")
+    assert not box.is_visible()
+
+    app.page.fill("#karsilastirma-ekle", "appl")
+    app.page.press("#karsilastirma-ekle", "ArrowDown")
+    app.page.press("#karsilastirma-ekle", "Enter")
+    app.page.wait_for_selector("#karsilastirma-tablo tr[data-sembol='AAPL']")
+    assert not box.is_visible()
+    assert app.problems == []
