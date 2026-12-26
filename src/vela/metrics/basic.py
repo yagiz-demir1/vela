@@ -68,13 +68,15 @@ WIPED_OUT = 0.01  # zirvesinin bu payının altına inen sermayede günlük yüz
 
 
 def sortino(equity: pd.Series, cash_returns: pd.Series | None = None) -> float:
-    """`_sortino_ratio`; sermaye bir ara zirvesinin %99'unu yitirdiyse NaN (G-1753). Neredeyse sıfırdan dönüşte tek günlük
-    getiri %2.000'i bulur ve kayıp en çok %100 olduğundan oranı şişirir: toplamda %67 kaybeden kaldıraçlı doğalgaz testinde
-    Sortino 3,47 çıkıyordu."""
+    """`_sortino_ratio`; zirvesinin %99'unu yitirmiş sermaye bir günde iki katını aştıysa NaN (G-1753). Neredeyse sıfırdan
+    dönüşte tek günlük getiri %2.000'i bulur ve kayıp en çok %100 olduğundan oranı şişirir: toplamda %67 kaybeden
+    kaldıraçlı doğalgaz testinde Sortino 3,47 çıkıyordu. Masrafla yavaş yavaş eriyen hesabın (eksi) oranı anlamlıdır, kalır."""
     ratio = _sortino_ratio(equity, cash_returns)
     if np.isfinite(ratio):
         values = equity.to_numpy(dtype=float)
-        if (values < WIPED_OUT * np.fmax.accumulate(values)).any():
+        before = values[:-1]
+        wiped = before < WIPED_OUT * np.fmax.accumulate(values)[:-1]
+        if (wiped & (values[1:] > 2 * before)).any():
             return np.nan
     return ratio
 

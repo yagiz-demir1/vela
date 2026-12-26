@@ -12,9 +12,9 @@ bu kurala uymayan her girdi eskisi gibi tablo adımlarıyla ölçülür. Eski ko
 
 Ölçülenler:
 
-1. Sortino eski kodla bit bit aynı: 240 rastgele eğri (3–6.300 gün; nakitsiz, aynı günlü ve eşit günlü nakitle),
+1. Sortino eski kodla bit bit aynı: 300 rastgele eğri (3–6.300 gün; nakitsiz, aynı günlü ve eşit günlü nakitle),
    kayıpsız ve nakitle aynı giden eğriler; olağan dışı girdilerde aynı sonuç ya da aynı hata, aynı uyarılar.
-2. Yıllık getiriler eski kodla bit bit aynı: 240 rastgele eğri çifti (1–6.500 gün; iş günleri ve her gün, dört saat
+2. Yıllık getiriler eski kodla bit bit aynı: 300 rastgele eğri çifti (1–6.500 gün; iş günleri ve her gün, dört saat
    dilimi, üç zaman birimi, gece yarısına denk gelmeyen saatler); olağan dışı girdilerde aynı sonuç ya da hata,
    aynı uyarılar.
 3. Temiz eğride hiçbir tablo adımı çalışmaz; kurala uymayan eğride eski adımlar çalışır.
@@ -49,13 +49,13 @@ from vela.research.evaluate import evaluate_candidate, yearly_returns
 # ---------- eski kod (G-1296 sonrası; değiştirilmeden) ----------
 
 def reference_sortino(equity: pd.Series, cash_returns: pd.Series | None = None) -> float:
-    """Eski hesap ve G-1753'ün kuralı: zirvesinin %1'inin altına inen sermayede oran tanımsızdır."""
-    ratio, peak = reference_ratio(equity, cash_returns), -math.inf
+    """Eski hesap ve G-1753'ün kuralı: zirvesinin %1'inin altından bir günde iki katını aşan sermayede oran tanımsızdır."""
+    ratio, peak, before = reference_ratio(equity, cash_returns), -math.inf, math.nan
     if math.isfinite(ratio):
         for value in equity.tolist():
-            peak = max(peak, value)
-            if value < 0.01 * peak:
+            if before < 0.01 * peak and value > 2 * before:
                 return math.nan
+            peak, before = max(peak, value), value
     return ratio
 
 

@@ -42,6 +42,12 @@ def test_sortino_is_undefined_after_the_account_was_nearly_wiped_out():
     assert sortino(series([1.0, 1.02, 0.02, 0.3, 0.31, 0.3])) > 0  # %98 kayıp: tanımlı
 
 
+def test_sortino_stays_for_an_account_that_melts_slowly():
+    """G-1753: masrafla %99'dan fazla eriyen hesapta sıçrama yoktur; eksi oran anlamlıdır ve görünür."""
+    melting = [0.5 ** day * (1.1 if day % 2 else 1.0) for day in range(12)]
+    assert min(melting) < 0.001 and sortino(pd.Series(melting, index=pd.bdate_range("2024-01-01", periods=12))) < 0
+
+
 def test_sortino_is_undefined_without_a_losing_day_or_only_in_cash():
     assert math.isnan(sortino(series([1.0, 1.01, 1.02])))
     assert math.isnan(sortino(series([1.0])))

@@ -5,8 +5,9 @@
 - **G-1752:** Yapay zekâ bağlantısının tarama denetimi yedinci paketin 25 göstergesini tanır. `fibonacci`, `emir_blogu`,
   `halftrend` süresi belli olmayan eski bir fiyatı taşır: `value_when` gibi reddedilir. Dönem seviyeleri (`camarilla`,
   `cpr`, `vwap_bant`, `pivot`, `vwap`) getiri göstergesi sayılır.
-- **G-1753:** Sermaye bir ara zirvesinin %99'unu yitirdiyse Sortino boştur. NG=F'de toplam −%67, en büyük düşüş −%99,96
-  iken 3,47 çıkıyordu: bir günde 0,001 → 0,030 (+%2.479). Motorun hesabı doğru, oran anlamsızdı.
+- **G-1753:** Zirvesinin %99'unu yitirmiş sermaye bir günde iki katını aştıysa Sortino boştur. NG=F'de toplam −%67, en büyük düşüş −%99,96
+  iken 3,47 çıkıyordu: bir günde 0,001 → 0,030 (+%2.479). Motorun hesabı doğru, oran anlamsızdı. Masrafla yavaş eriyen
+  hesabın eksi oranı kalır.
 - `run_list_test` açıklaması ve `backup.py` metni bugünkü davranışa göre düzeldi.
 
 ## Karar: cuma kapanışı aralığa çekilmez (`2026-12-26-g1596-*` notundaki kararın yerine)
