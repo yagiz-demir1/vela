@@ -1471,3 +1471,10 @@ body.panel-buyuk .alt-panel { flex: 1 1 0; max-height: none; }
 #hesap-gelen-liste li { padding: 8px 0; border-top: 1px solid var(--kenar); }
 .gelen-kod { max-height: 240px; margin: 4px 0 8px; padding: 8px; overflow: auto; border: 1px solid var(--kenar); border-radius: 4px; font-size: 12px; white-space: pre; }
 #hesap-soru .ayar-dugmeler, #hesap-soru + .ayar-guncelleme { margin-top: 8px; }
+
+/* G-1665: kısa, maddeli açıklamalar; ayrıntı "Daha fazla" altında. */
+ul.aciklama { margin: 4px 0; padding-left: 18px; }
+ul.aciklama li { margin-bottom: 3px; }
+.aciklama-ayrinti > summary { cursor: pointer; font-size: 12px; }
+.ayar-ipucu { margin: -4px 0 4px; font-size: 11px; line-height: 1.4; color: var(--soluk); }
+#varsayim-penceresi { max-width: 540px; width: min(540px, 92vw); }  /* ayar ipuçları tek satıra sığsın */
