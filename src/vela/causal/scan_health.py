@@ -58,7 +58,8 @@ GAP_COLUMNS = ("start_utc", "end_utc", "kind", "note")
 KNOWN_GAPS = (("2026-12-15T23:01:32Z", "2026-12-18T12:23:51Z", "eksik",
                "Gemini harcama sınırı kesintisi: tarama başlık saklamadı; başlıkların yaklaşık %30'u sonradan yakalandı"),)
 RUN_COLUMNS = ("time", "status", "window_hours", "scanned", "new", "stored", "waiting", "added", "reclassified", "failed",
-               "error", "tier", "model_seconds")  # son ikisi G-814: isteklerin katmanı ve modelde geçen saniye
+               "error", "tier", "model_seconds",  # bu ikisi G-814: isteklerin katmanı ve modelde geçen saniye
+               "filtered", "unimportant")  # G-1655, G-1656: kaydedilmeyen başlık sayısı (ön filtre; model önemsiz dedi)
 
 
 def _stamp(moment) -> str:
@@ -202,14 +203,15 @@ def note_gap(folder: str | os.PathLike, previous: pd.Timestamp | None, now, *, w
 def log_run(folder: str | os.PathLike, summary: dict) -> None:
     """Tarama özetinden günlüğe bir satır. Durum: `hata` (tarama yarıda kaldı, dosyalar değişmedi), `bekliyor` (model
     kullanılamadı ya da batch gönderimi reddedildi; başlıklar sınıflanmadan saklandı, G-800, G-1050), `tamam`.
-    `error`: tarama, model, batch ya da arşiv hatası."""
+    `error`: tarama, model, batch, arşiv ya da ön filtre hatası."""
     path = Path(folder) / RUN_FILE
     try:
         rows = list(csv.DictReader(io.StringIO(path.read_text(encoding="utf-8"))))
     except OSError:
         rows = []
     refused = summary.get("model_error") or (summary.get("batch") or {}).get("error")
-    error = str(summary.get("error") or refused or summary.get("archive_error") or "")
+    error = str(summary.get("error") or refused or summary.get("archive_error")
+                or summary.get("filter_error") or "")
     failed = summary.get("failed")
     row = {column: summary.get(column, "") for column in RUN_COLUMNS}
     row.update(status="hata" if summary.get("error") else "bekliyor" if refused else "tamam",

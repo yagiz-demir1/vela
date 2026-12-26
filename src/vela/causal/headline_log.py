@@ -70,9 +70,20 @@ Kurallar:
   model aynı anahtarı yazarsa birleşir, yazmazsa ayrı kalır. Yeni başlıklar da aynı yoldan gider (G-1050, `defer`;
   `--yeni canli` ya da `--bekleyen canli` eski canlı yola döndürür).
 - Ön filtre (G-816, Yağız 18.12; `prefilter`, `update(skip=...)`): açıkça ilgisiz başlık (spor, magazin, hava durumu,
-  yaşam tarzı, kültür-sanat) modele gitmez; genel kayda türsüz, önemsiz ve `model` = `prefilter.MARK` ("elendi
-  (filtre)") ile yazılır (silinmez). Bekleyen ve eski sürüm satırlar da yeniden sorulmadan önce süzülür. Kurallar tek
+  yaşam tarzı, kültür-sanat) modele gitmez; `discard` verilmezse genel kayda türsüz, önemsiz ve `model` =
+  `prefilter.MARK` ("elendi (filtre)") ile yazılır. Bekleyen ve eski sürüm satırlar da yeniden sorulmadan önce süzülür. Kurallar tek
   dosyada (`veri/haber/on_filtre.csv`); kayıttaki etkisi `--filtre-olc` ile ölçülür.
+- Gereksiz başlık saklanmaz (G-1655, G-1656, 26.12.2026: "gereksiz olanları arşive kaydetme"; `update(discard=True)`,
+  gerçek taramada hep açık). Ön filtrenin elediği **yeni** başlık ve modelin geçerli bir cevapla önemsiz dediği yeni
+  başlık kayda girmez; cevabını batch'te bekleyen başlık bekleyen olarak durur, cevap önemsizse kayıttan çıkar (sayısı
+  `drops`'a eklenir). Saklanmaya devam edenler: modelin satır dönmediği başlık ve modelin önemli dediği ama `MAX_ITEMS`
+  sınırına takılan başlık (`parse`: `over`). Bu kuraldan önce sınıflanmış satırlar durur. Kaç başlığın saklanmadığı
+  özette ve tarama günlüğündedir (`filtered`, `unimportant`). Kaydedilmeyen başlık modele ikinci kez gitmez: anahtarı
+  görülenler dosyasında kalır; süre son tamamlanan taramadan sayılır (`_seen`), uzun kesinti listeyi unutturmaz.
+  Bir olayı kaç kuruluşun yazdığı (`breadth`) ve olayın açık olduğu bilgisi kaybolmasın diye çıkarılan satırdan sadece
+  olay kimliği, kaynak ve gün `TRACE_FILE`'da tutulur (başlık ve bağlantı yok).
+  Fren: yeni başlıkların `FLOOD_SHARE`'inden fazlası filtreye takılırsa (kural bozulmuş olabilir) o taramada elenenler
+  eskisi gibi işaretli saklanır ve iş kırmızı biter (`filter_error`): akıştan düşen başlık geri gelmez.
 - Satırlar "YZ çıkarımı"dır: başlıktan türe çeviri yanlış olabilir.
 """
 
@@ -125,6 +136,11 @@ NEW_ROWS = "\x00yeni"  # G-1050: bu taramada ertelenen satırların `_reclassify
 LEGACY_UNDATED = ("1", "2")  # bu istem sürümlerinde tarihsiz kaynakların ilk listesi tarama günüyle kayda girmişti
 BASELINE_HOURS = 2  # o sürümlerde kaynağın ilk görülmesinden bu kadar saat içindeki tarihsiz satır "ilk liste" sayılır
 SEEN_DAYS = 4
+TRACE_FILE = "haber-olay-izleri.csv"  # G-1656: kaydedilmeyen önemsiz başlıkların olayları (başlık ve bağlantı yok)
+TRACE_COLUMNS = ("seen_utc", "date", "source", "event")
+TRACE_DAYS = 100  # arşivde yeniden kurulan son üç ay (`RECENT_FILES`) bu kadar geriye uzanır
+FLOOD_SHARE = 0.3  # G-1655: yeni başlıkların bundan fazlası filtreye takılırsa kural bozulmuş sayılır (ölçülen en çok 0,14)
+FLOOD_MIN = 40  # bundan az yeni başlıkta pay söylenmez
 # G-802: tarama uzun süre durduysa sonraki tarama o kadar geriye okur (akışta hâlâ duran başlık 48 saatten eski diye
 # atılmasın): pencere = önceki tamamlanan taramadan beri geçen süre + READ_BACK_HOURS, en çok MAX_WINDOW_HOURS.
 READ_BACK_HOURS = 24
@@ -250,7 +266,8 @@ def parse(text: str, rows: list[dict], codes: set[str]) -> tuple[list[dict], int
     modelden değil başlığın kendisinden alınır. Bilinmeyen bölge "diger" olur. `important`: "1" / "0"; bir çağrıda en çok
     `MAX_ITEMS` başlık önemli sayılır (fazlası "0"). Önemli başlığın özeti boşsa başlığın kendisi özet olur. Modelin
     geçerli satır dönmediği başlık türsüz ve bölgesiz yazılır (`type` boş: sınıflanmadı). `event`: modelin yazdığı
-    olay anahtarı (`EVENT_KEY` biçiminde değilse boş); kimliğe `_assign` çevirir."""
+    olay anahtarı (`EVENT_KEY` biçiminde değilse boş); kimliğe `_assign` çevirir. `over` (G-1656): model önemli dedi
+    ama `MAX_ITEMS` doluydu; "0" yazılır, gereksiz sayılmaz."""
     by_number = {row["n"]: row for row in rows}
     labels, rejected, important = {}, 0, 0
     for item in situation._items(text):
@@ -267,7 +284,8 @@ def parse(text: str, rows: list[dict], codes: set[str]) -> tuple[list[dict], int
         labels[item["n"]] = {"region": item.get("region") if item.get("region") in REGIONS else "diger",
                              "type": item["type"], "summary": summary[:situation.MAX_SUMMARY] if chosen else "",
                              "important": "1" if chosen else "0",
-                             "event": key if len(key) <= EVENT_KEY_MAX and EVENT_KEY.fullmatch(key) else ""}
+                             "event": key if len(key) <= EVENT_KEY_MAX and EVENT_KEY.fullmatch(key) else "",
+                             **({"over": True} if item.get("important") is True and not chosen else {})}
     blank = {"region": "", "type": "", "summary": "", "important": "0", "event": ""}
     return [{"published_utc": row.get("published", ""), "date": row["date"], "source": row["source"],
              "topic": row.get("topic", "ekonomi"), "title": row["title"], "url": row["url"],
@@ -372,10 +390,35 @@ def _assign(rows: list[dict], open_events: dict[str, list[dict]], today: datetim
         row["event"] = event["id"]
 
 
-def _open_events(general: dict[str, pd.DataFrame], today: datetime.date) -> dict[str, list[dict]]:
+def _useless(row: dict) -> bool:
+    """G-1656: model bu başlığa geçerli bir cevapla önemsiz dedi mi (`parse` satırı)? Cevapsız kalan (tür boş), ikinci
+    sorusu cevapsız kalan (`late`) ya da önemli sayısı sınırına takılan (`over`) başlık gereksiz sayılmaz."""
+    return bool(row["type"]) and row["important"] == "0" and not row.get("over") and not row.get("late")
+
+
+def _traces(folder: Path) -> pd.DataFrame:
+    """Kaydedilmeyen önemsiz başlıkların olayları (`TRACE_COLUMNS`); dosya yoksa boş."""
+    return load(folder / TRACE_FILE, TRACE_COLUMNS)
+
+
+def _add_traces(folder: Path, rows: list[dict], moment: pd.Timestamp) -> None:
+    """Kaydedilmeyen satırlardan olayı olanların izini ekler; `TRACE_DAYS`'ten eski izler atılır."""
+    new = pd.DataFrame([row for row in rows if row["event"]], columns=list(TRACE_COLUMNS))
+    if new.empty:
+        return
+    traces = pd.concat([_traces(folder), new], ignore_index=True).drop_duplicates(["event", "source", "date"])
+    _write(traces[(_at(traces["seen_utc"]) >= moment - pd.Timedelta(days=TRACE_DAYS)).to_numpy()], folder / TRACE_FILE)
+
+
+def _open_events(general: dict[str, pd.DataFrame], today: datetime.date,
+                 traces: pd.DataFrame | None = None) -> dict[str, list[dict]]:
     """Kayıttaki olaylar: anahtar → [{id, first, last (ilk ve son haber günü), text (ilk başlığı), count, important}].
-    Hangisinin açık olduğuna başlığın gününe göre `_joinable` karar verir."""
+    Hangisinin açık olduğuna başlığın gününe göre `_joinable` karar verir. `traces` (G-1656): kaydedilmeyen önemsiz
+    başlıkların izleri; yalnız izi kalan olayın örnek başlığı yerine anahtarı gösterilir."""
     out: dict[str, list[dict]] = {}
+    if traces is not None and len(traces):
+        keys = traces["event"].str.partition("-")[2].str.replace("-", " ")
+        general = {**general, TRACE_FILE: traces.assign(title=keys, important="0")}  # sonda: önce gerçek başlık
     if not general:
         return out
     frame = pd.concat(general.values(), ignore_index=True)
@@ -438,18 +481,22 @@ def archive(folder: str | os.PathLike, target: str | os.PathLike, *, allow_shrin
     from vela.causal import headline_archive
 
     return headline_archive.add(target, archive_rows(folder), complete=bool(_all_files(Path(folder))),
-                                status=scan_health.status(folder), allow_shrink=allow_shrink)
+                                status=scan_health.status(folder), allow_shrink=allow_shrink,
+                                traces=_traces(Path(folder)))
 
 
-def breadth(frame: pd.DataFrame) -> pd.Series:
+def breadth(frame: pd.DataFrame, traces: pd.DataFrame | None = None) -> pd.Series:
     """G-819: her satır için, olayını (`event`) verilen satırlar içinde yazan FARKLI kuruluş sayısı (metin; olayı
-    olmayan satırda "0"). Aynı kuruluşun akışları tek kuruluştur (`headlines.organisations`)."""
+    olmayan satırda "0"). Aynı kuruluşun akışları tek kuruluştur (`headlines.organisations`). `traces` (G-1656):
+    olayı yazan ama kaydedilmeyen önemsiz başlıklar; onların kuruluşları da sayılır."""
     names = headlines.organisations()
-    event = frame["event"].to_numpy()
-    org = frame["source"].map(lambda title: names.get(title, title)).to_numpy()
-    member = event != ""
-    count = pd.Series(org[member], dtype=object).groupby(event[member]).nunique()  # olay kimliği → kuruluş sayısı
-    return pd.Series([str(count[key]) if key else "0" for key in event], index=frame.index, dtype=object)
+    written = frame[["event", "source"]]
+    if traces is not None and len(traces):
+        written = pd.concat([written, traces[["event", "source"]]], ignore_index=True)
+    written = written[(written["event"] != "").to_numpy()]
+    org = written["source"].map(lambda title: names.get(title, title))
+    count = org.groupby(written["event"].to_numpy()).nunique()  # olay kimliği → kuruluş sayısı
+    return pd.Series([str(count[key]) if key else "0" for key in frame["event"]], index=frame.index, dtype=object)
 
 
 def measure_breadth(frame: pd.DataFrame) -> dict:
@@ -487,10 +534,14 @@ def _at(values) -> pd.Series:
     return pd.to_datetime(pd.Series(values, dtype=object), errors="coerce", utc=True).dt.tz_localize(None)
 
 
-def _seen(path: Path | None, log: pd.DataFrame, moment: pd.Timestamp) -> pd.DataFrame:
+def _seen(path: Path | None, log: pd.DataFrame, moment: pd.Timestamp,
+          since: pd.Timestamp | None = None) -> pd.DataFrame:
     """Görülen başlıklar {key, seen_utc, source}: dosyadakiler + kayıttaki son `SEEN_DAYS` günün başlıkları; eskiler
     atılır. `path` None ise dosya yok sayılır (genel kayıt ilk kez başlarken). `source` (G-791) eski dosyada yoktur
-    (boş okunur): tarihsiz bir kaynağın daha önce görülüp görülmediği buradan anlaşılır."""
+    (boş okunur): tarihsiz bir kaynağın daha önce görülüp görülmediği buradan anlaşılır. `since` (G-1656): önceki
+    tamamlanan tarama; süre ondan geriye sayılır. Tarama günlerce durduysa akışta hâlâ duran ama kayıtta olmayan
+    (gereksiz) başlık yeniden modele gitmesin."""
+    start = (moment if since is None else min(moment, since)) - pd.Timedelta(days=SEEN_DAYS)
     try:
         if path is None:
             raise FileNotFoundError
@@ -498,12 +549,12 @@ def _seen(path: Path | None, log: pd.DataFrame, moment: pd.Timestamp) -> pd.Data
         seen = seen.assign(source=seen["source"] if "source" in seen.columns else "")[["key", "seen_utc", "source"]]
     except (FileNotFoundError, KeyError):
         seen = pd.DataFrame(columns=["key", "seen_utc", "source"])
-    recent = log[(_at(log["seen_utc"]) >= moment - pd.Timedelta(days=SEEN_DAYS)).to_numpy()]
+    recent = log[(_at(log["seen_utc"]) >= start).to_numpy()]
     seen = pd.concat([seen, pd.DataFrame({"key": [headlines._key(t) for t in recent["title"]],
                                           "seen_utc": recent["seen_utc"], "source": recent["source"]})],
                      ignore_index=True)
     seen = seen.reset_index(drop=True)
-    return seen[_at(seen["seen_utc"]) >= moment - pd.Timedelta(days=SEEN_DAYS)].drop_duplicates("key")
+    return seen[_at(seen["seen_utc"]) >= start].drop_duplicates("key")
 
 
 def _row_key(frame: pd.DataFrame) -> pd.Series:
@@ -560,6 +611,7 @@ class _Backlog:
         self.counts: dict = {"sent": 0, "collected": 0, "pending": 0, "jobs": 0, "failed_groups": 0, "dead": [],
                              "unread": 0, "error": "", "second": 0, "unsure": 0}
         self._done: list[dict] = []
+        self.useless: list = []  # G-1656: bu taramada cevabı önemsiz çıkan bekleyen satırların `frame` etiketleri
         self._answers: list[dict] = []
         path = folder / BATCH_FILE
         try:
@@ -686,6 +738,8 @@ class _Backlog:
                 _assign(got, open_events, today)
                 frame.loc[todo.index[positions], list(ALL_COLUMNS)] = _relabel(
                     got, before, valid, str(job.get("model") or "")).to_numpy()
+                self.useless += [todo.index[position] for position, was, row in zip(positions, before, got, strict=True)
+                                 if was["prompt_version"] == WAITING and _useless(row)]
                 written += positions
             self._done.append(job)
             self._answers.extend(found["answers"].values())
@@ -737,11 +791,13 @@ def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catal
                 moment: pd.Timestamp, model: Callable[[], str], open_events: dict[str, list[dict]], *,
                 whole: bool = True, unavailable: tuple[type[BaseException], ...] = (),
                 halted: bool = False, backlog: _Backlog | None = None,
-                skip: Callable[[str, str], str] | None = None) -> tuple[dict[str, pd.DataFrame], set[str], dict]:
+                skip: Callable[[str, str], str] | None = None,
+                discard: bool = False) -> tuple[dict[str, pd.DataFrame], set[str], dict, list[dict]]:
     """Genel kayıttaki eski istem sürümü satırlarını bugünkü tür listesiyle yeniden sınıflar (G-791).
 
     `general`: dosya adı → satırlar (son aylar); `whole`: bunlar genel kaydın tamamı mı. Dönen: (değişen dosyalar,
-    dokunulan satırların kimlikleri, özet {reclassified, dropped, stale, reclassify_error?}). Kurallar:
+    dokunulan satırların kimlikleri, özet {reclassified, dropped, stale, reclassify_error?}, `discard` ile kayıttan
+    çıkarılan satırlar). Kurallar:
     - Sadece son `RECLASSIFY_DAYS` günün satırları, en yeni görülenden başlayarak, bir çalışmada en çok `RECLASSIFY_MAX`.
     - Satırın görülme zamanı, tarihi, başlığı ve bağlantısı değişmez; tür, bölge, önem, özet, olay, model ve sürüm
       yenilenir. Seçilen satırlar haber gününe göre eskiden yeniye sorulur (olaylar oluş sırasıyla açılsın);
@@ -759,10 +815,12 @@ def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catal
     - G-821: `backlog` verilirse eski sürüm satırlar batch işleriyle sınıflanır (`_Backlog.run`): biten işlerin cevapları
       yazılır, kalanlar işe gönderilir; canlı istek sadece batch'te `BATCH_TRIES` kez cevapsız kalan satırlar içindir.
     - G-816: `skip` (ön filtre) verilirse elediği eski sürüm satırlar sorulmaz: türsüz, önemsiz ve `prefilter.MARK`
-      işaretiyle bugünkü sürüme yazılır (özette `filtered`)."""
+      işaretiyle bugünkü sürüme yazılır (özette `filtered`).
+    - G-1656: `discard` verilirse modelin önemsiz dediği **bekleyen** satır (`_useless`) kayıttan çıkar (`reclassified`
+      içinde sayılır). Eskiden sınıflanmış satır yeni cevapta önemsiz çıksa da durur."""
     counts: dict = {"reclassified": 0, "dropped": 0, "stale": 0, "filtered": 0}
     if not general:
-        return {}, set(), counts
+        return {}, set(), counts, []
     frame = pd.concat(general, names=["file", "row"])
     seen = _at(frame["seen_utc"]).set_axis(frame.index)
     old = (frame["prompt_version"] != PROMPT_VERSION) & (seen >= moment - pd.Timedelta(days=RECLASSIFY_DAYS))
@@ -776,6 +834,7 @@ def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catal
     touched = set(_row_key(frame[legacy]))
     valid = {*codes, events.OTHER}
     done = failures = 0
+    useless: list = []
     gone = todo.apply(lambda row: bool(skip(row["title"], row["url"])), axis=1) if skip and len(todo) else None
     if gone is not None and gone.any():
         out = todo.index[gone.to_numpy(dtype=bool)]
@@ -786,6 +845,7 @@ def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catal
         todo = todo[~gone.to_numpy(dtype=bool)]
     if backlog is not None:
         todo, done = backlog.run(frame, todo, catalog, codes, moment, open_events, valid, touched)
+        useless += backlog.useless
     # en yeni görülen `RECLASSIFY_MAX` satır, haber gününe göre eskiden yeniye (olaylar oluş sırasıyla açılsın)
     todo = todo.head(RECLASSIFY_MAX).iloc[::-1].sort_values("date", kind="stable")
     for start in range(0, 0 if halted else len(todo), BATCH):
@@ -806,24 +866,30 @@ def _reclassify(general: dict[str, pd.DataFrame], ask: Callable[..., str], catal
         late = [row["late"] for row in got if row.get("late")]
         touched |= set(_row_key(part))
         frame.loc[part.index, list(ALL_COLUMNS)] = _relabel(got, before, valid, model()).to_numpy()
+        useless += [label for label, was, row in zip(part.index, before, got, strict=True)
+                    if was["prompt_version"] == WAITING and _useless(row)]
         done += len(part) - len(late)
         if late:  # G-818: ikinci soru cevapsız kaldı; o satırlar eski hâlinde, kalan gruplar sonraki çalışmaya
             counts["model_error"] = late[0]
             break
     counts.update(reclassified=done, dropped=int(legacy.sum()), stale=counts["stale"] - done - counts["filtered"])
     if not touched:
-        return {}, set(), counts
+        return {}, set(), counts, []
     frame = frame[~legacy]
+    removed: list[dict] = []
+    if discard and useless:
+        out = frame.index.isin(useless)
+        removed, frame = frame[out].to_dict("records"), frame[~out]
     changed = {name: (frame.xs(name, level="file") if name in frame.index.get_level_values("file")
                       else frame.iloc[0:0]).reset_index(drop=True)[list(ALL_COLUMNS)] for name in general}
-    return changed, touched, counts
+    return changed, touched, counts, removed
 
 
 def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fetch | None = None, today=None,
            feeds: tuple[news.Source, ...] | None = None, model: Callable[[], str] | str = "",
            unavailable: tuple[type[BaseException], ...] = (), window: float | None = None,
            batch=None, used: list | None = None, skip: Callable[[str, str], str] | None = None,
-           defer: bool = False) -> dict:
+           defer: bool = False, discard: bool = False) -> dict:
     """Akışları okur, yeni başlıkları `BATCH`'lik çağrılarla sınıflar; hepsini genel kayda, önemlileri önemli kayda ekler.
     Dönen özet: {time, scanned, new, stored (genel kayda yazılan), added (önemli), unlabelled (modelin satır dönmediği),
     unsure (G-818: yeni başlıklardan iki cevabı uyuşmayıp `events.UNSURE` yazılan), rejected, split (kesilen cevap
@@ -849,16 +915,19 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     gitmez; genel kayda türsüz ve `prefilter.MARK` işaretiyle yazılır (özette `filtered`; `stored` içindedir,
     `unlabelled` içinde değildir). Model kullanılamıyorken de yazılır: modele ihtiyacı yoktur.
     `defer` (G-1050, `batch` ile): yeni başlıklar canlı sorulmaz; bekleyen olarak yazılır ve aynı taramada batch işine
-    girer (özette `waiting`; model hatası değildir, iş kırmızı olmaz)."""
+    girer (özette `waiting`; model hatası değildir, iş kırmızı olmaz).
+    `discard` (G-1655, G-1656): ön filtrenin elediği ve modelin önemsiz dediği yeni başlıklar kayda yazılmaz; sayıları
+    özette `filtered` ve `unimportant`. Yeni başlıkların `FLOOD_SHARE`'inden fazlası elendiyse elenenler yine işaretli
+    saklanır ve özete `filter_error` yazılır."""
     folder = Path(folder)
     moment = pd.Timestamp(today if today is not None else situation.now()).tz_localize(None).floor("s")
     stamp = moment.strftime(situation.STAMP)
     log = load(folder / FILE)
     # G-786 öncesinden kalan kayıt (önemli satırlar var, genel kayıt yok): akıştaki başlıklar bir kez yeniden sınıflanır
     first = not _all_files(folder) and len(log) > 0
-    seen = _seen(None if first else folder / SEEN_FILE, log, moment)
-    feeds = sources() if feeds is None else feeds
     previous = scan_health.previous(folder)
+    seen = _seen(None if first else folder / SEEN_FILE, log, moment, previous)
+    feeds = sources() if feeds is None else feeds
     if previous is None and len(seen):  # durum dosyası yokken (G-802 öncesi kayıt): görülenler dosyasının son damgası
         previous = _at(seen["seen_utc"]).max()
     since = None if previous is None or pd.isna(previous) or previous > moment else previous
@@ -890,7 +959,7 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     kept, rejected, split, used_model = [], 0, 0, ""
     catalog = events.news_catalog()
     codes = [row["type"] for row in catalog]
-    open_events = _open_events(general, moment.date())
+    open_events = _open_events(general, moment.date(), _traces(folder))
 
     def name() -> str:
         return model() if callable(model) else model
@@ -900,6 +969,12 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     asked = [row for row, gone in zip(fresh, out, strict=True) if not gone]
     screened = parse("[]", [{**row, "n": number} for number, row in enumerate(
         (row for row, gone in zip(fresh, out, strict=True) if gone), start=1)], set())[0]
+    filtered, filter_error = len(screened), ""
+    if discard and len(fresh) >= FLOOD_MIN and filtered > FLOOD_SHARE * len(fresh):
+        filter_error = (f"ön filtre {len(fresh)} yeni başlığın {filtered} tanesini eledi (sınır %{round(FLOOD_SHARE * 100)});"
+                        " kural bozulmuş olabilir, elenenler işaretli saklandı")
+    elif discard:
+        screened = []
     deferred = defer and batch is not None
     if deferred:  # G-1050: hepsi beklemeye yazılır; aşağıda batch işine girer
         waiting = parse("[]", [{**row, "n": number} for number, row in enumerate(asked, start=1)], set())[0]
@@ -922,6 +997,10 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
             break
     if kept:
         used_model = name()
+    unsure = sum(row["type"] == events.UNSURE for row in kept)
+    removed = [{**row, "seen_utc": stamp} for row in kept if discard and _useless(row)]
+    if removed:
+        kept = [row for row in kept if not _useless(row)]
     stored = pd.DataFrame([*({**row, "seen_utc": stamp, "model": used_model if row["type"] else "",
                               "prompt_version": PROMPT_VERSION} for row in kept),
                            *({**row, "seen_utc": stamp, "model": prefilter.MARK, "prompt_version": PROMPT_VERSION}
@@ -932,16 +1011,19 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     backlog = _Backlog(folder, batch, used, unavailable) if batch is not None else None
     # G-1050: ertelenen yeni satırlar bu taramanın işine girsin diye eski satırlarla birlikte verilir
     pool = {**general, NEW_ROWS: held} if deferred and len(held) else general
-    changed, touched, redone = _reclassify(pool, ask, catalog, codes, moment, name, open_events,  # hata yükseltmez
+    changed, touched, redone, answered = _reclassify(pool, ask, catalog, codes, moment, name, open_events,  # hata yükseltmez
                                            whole=len(files) <= len(general), unavailable=unavailable,
-                                           halted=bool(model_error), backlog=backlog, skip=skip)
+                                           halted=bool(model_error), backlog=backlog, skip=skip,
+                                           discard=discard)
+    removed += answered
     changed.pop(NEW_ROWS, None)  # yeni satırlar aşağıda `held` ile eklenir
     if pool is not general:
         redone["stale"] -= len(held)  # `stale`: önceden bekleyen ya da eski sürüm satır
     model_error = model_error or redone.pop("model_error", "")
-    filtered = len(screened) + redone.pop("filtered", 0)
+    filtered += redone.pop("filtered", 0)
     if first and len(log):  # önemli kaydın eski satırları genel kayıtta da bulunsun
         _append_all(folder, log.assign(important="1")[list(ALL_COLUMNS)])
+    _add_traces(folder, removed, moment)
     for file, part in changed.items():
         _write(part, folder / file)
     if touched:  # önemli kayıt genel kayıtla aynı şeyi söylesin: dokunulan satırlar çıkar, şimdi önemli olanlar girer
@@ -961,6 +1043,7 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
         backlog.close()
     # akışta hâlâ duran başlığın zamanı yenilenir: tarihsiz akışların (TCMB, Investing) eski başlıkları SEEN_DAYS sonra
     # yeniden sınıflanmasın; başlık akıştan düştükten SEEN_DAYS gün sonra unutulur
+    seen = seen[(_at(seen["seen_utc"]) >= moment - pd.Timedelta(days=SEEN_DAYS)).to_numpy()]
     seen = pd.concat([pd.DataFrame({"key": [headlines._key(r["title"]) for r in rows], "seen_utc": stamp,
                                     "source": [r["source"] for r in rows]}), seen],
                      ignore_index=True).drop_duplicates("key")
@@ -970,14 +1053,15 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
         (source.code, source.title, source.max_quiet_days if source.code in OFFICIAL else scan_health.PRESS_QUIET_DAYS)
         for source in feeds], report, moment, since)
     # kayıttan bilerek çıkarılan satırlar arşive işlenene kadar birikir (`main`): küçülme koruması onlara takılmasın
-    state["drops"] = int(health.get("drops") or 0) + int(redone.get("dropped") or 0)
+    state["drops"] = int(health.get("drops") or 0) + int(redone.get("dropped") or 0) + len(answered)
     scan_health.save(folder, state)
     gap = scan_health.note_gap(folder, since, moment, window=hours)
     return {"time": stamp, "window_hours": int(hours) if hours == int(hours) else round(hours, 1),
             **({"gap": gap} if gap else {}), "health": scan_health.problems(state), "gaps": scan_health.gaps(folder),
             "scanned": len(rows), "new": len(fresh), "baseline": baseline, "stored": len(stored),
             "added": len(added), "unlabelled": int((stored["type"] == "").sum()) - len(screened), "filtered": filtered,
-            "unsure": int((stored["type"] == events.UNSURE).sum()),
+            "unimportant": len(removed), **({"filter_error": filter_error} if filter_error else {}),
+            "unsure": unsure,
             "rejected": rejected, "split": split,
             "waiting": len(held), **({"model_error": model_error} if model_error else {}), **redone,
             **({"batch": backlog.counts} if backlog is not None else {}), "events": sum(_joinable(event, moment.date()) for found in open_events.values() for event in found),
@@ -1154,7 +1238,8 @@ def main(argv: list[str] | None = None) -> int:
         skip, filter_error = None, f"{type(error).__name__}: {error}"[:300]
     try:
         summary = update(folder, proposer.ask if proposer else no_key, model=lambda: proposer.model if proposer else "",
-                         unavailable=(QuotaExhausted, Unreachable), window=args.pencere, skip=skip, **backlog)
+                         unavailable=(QuotaExhausted, Unreachable), window=args.pencere, skip=skip,
+                         discard=True, **backlog)
         state = summary.get("batch") or {}  # reddedilen gönderim, ölen ya da okunamayan iş: veri yazıldı, sorun görünsün
         code = 1 if summary.get("model_error") or state.get("error") or state.get("dead") or state.get("unread") else 0
     except Exception as error:  # akış ya da model hatası: dosyalar değişmedi; özet yine yazılır
@@ -1165,6 +1250,7 @@ def main(argv: list[str] | None = None) -> int:
         code = 1
     if filter_error:
         summary["filter_error"] = filter_error
+    if summary.get("filter_error"):  # kural dosyası okunamadı ya da yeni başlıkların çoğunu eledi (G-1655)
         code = 1
     if args.arsiv:  # arşiv kayıttan türetilir: sınıflama düşse de önceki satırlar işlenir
         from vela.causal import headline_archive
