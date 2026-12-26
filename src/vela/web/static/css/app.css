@@ -1477,4 +1477,5 @@ ul.aciklama { margin: 4px 0; padding-left: 18px; }
 ul.aciklama li { margin-bottom: 3px; }
 .aciklama-ayrinti > summary { cursor: pointer; font-size: 12px; }
 .ayar-ipucu { margin: -4px 0 4px; font-size: 11px; line-height: 1.4; color: var(--soluk); }
-#varsayim-penceresi { max-width: 540px; width: min(540px, 92vw); }  /* ayar ipuçları tek satıra sığsın */
+/* ayar ipuçları tek satıra sığsın */
+#varsayim-penceresi { max-width: 540px; width: min(540px, 92vw); }
