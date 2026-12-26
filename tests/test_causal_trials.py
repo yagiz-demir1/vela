@@ -22,12 +22,12 @@ def _panel(n=6000, seed=0, link=0.0, link_after=None, start="2001-01-01"):
         strength[days >= pd.Timestamp("2018-01-01")] = link_after
     rb[1:] += strength[1:] * 0.01 * np.sign(ra[:-1])
     rc[1:] += strength[1:] * 0.01 * np.sign(rb[:-1])
-    return pd.DataFrame({"close:A": 100 * np.cumprod(1 + ra), "close:B": 100 * np.cumprod(1 + rb),
+    return pd.DataFrame({"close:A": 100 * np.cumprod(1 + ra), "close:V": 100 * np.cumprod(1 + rb),
                          "close:C": 100 * np.cumprod(1 + rc)}, index=days)
 
 
 SPEC = {"cause": {"column": "close:A", "direction": "down", "quantile": 0.1},
-        "steps": [{"column": "close:B", "direction": "down", "lag": [1, 1]},
+        "steps": [{"column": "close:V", "direction": "down", "lag": [1, 1]},
                   {"column": "close:C", "direction": "down", "lag": [1, 1]}]}
 
 

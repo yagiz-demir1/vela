@@ -121,16 +121,25 @@ def search(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None = None
         candidates = [c for c in candidates if c["column"] != target]
         target_items = [{"column": target, "direction": direction, "lag": list(lag), "market": None}
                         for direction in DIRECTIONS for lag in lags]
-    outcomes = {_id(c): step.outcome(panel, c["column"], lag=tuple(c["lag"]), direction=c["direction"],
-                                     market=c["market"], tail=c.get("tail")) for c in candidates + target_items}
+    measured: dict[tuple, pd.Series] = {}
+
+    def outcome(item: dict) -> pd.Series:
+        """Adımın sonucu; `item` saati hizalanmış adımdır (`chain.timed_step`): önceki düğüme göre penceresi bir gün
+        kayabilir, aynı aday en çok iki kez ölçülür."""
+        key = _id(item)
+        if key not in measured:
+            measured[key] = step.outcome(panel, item["column"], **chain._step_args(item))
+        return measured[key]
+
     screened_p: list[float] = []
 
     def expand(event: pd.Series, path: list[dict], used: set[str]) -> list[dict]:
         scored = []
+        previous = path[-1]["column"] if path else cause["column"]
         for c in candidates + (target_items if path else []):
             if c["column"] in used:
                 continue
-            out = outcomes[_id(c)]
+            out = outcome(chain.timed_step(previous, c))
             result = step.stats(event, out, permutations=0)
             if result["n"] < step.MIN_SAMPLE:
                 screened_p.append(None)  # sayılır ama p'si yok (yetersiz örnek; küçük n'de p yanıltıcı)
@@ -163,24 +172,25 @@ def search(panel: pd.DataFrame, cause: dict, symbols: pd.DataFrame | None = None
             before = len(grown)
             for pick in picks:
                 item, new_score, new_whole = pick["step"], pick["screen"]["p_value"], None
+                steps = chain.timed(cause["column"], path + [item])
+                end = steps[-1]["lag"][1]
                 if conditional:
                     # Son adım yeterli olayla mı ölçülüyor: `run_chain`'in hunisiyle aynı sayım (olaylar bütün yolun
                     # süresiyle seyreltilir; taramadaki n bundan büyüktür). Yetmiyorsa bu uzatma alınmaz.
-                    steps = path + [item]
-                    frame, chosen, _ = chain._path_frame(root, [outcomes[_id(i)] for i in steps], steps)
+                    frame, chosen, _ = chain._path_frame(root, [outcome(i) for i in steps], steps)
                     before_last = frame.iloc[:, 1:-1].to_numpy()[chosen] > 0.5
                     if int(before_last.all(axis=1).sum()) < step.MIN_SAMPLE:
                         continue
                     # Puan: bütün yol nedenden sonra, nedensiz günlere göre daha mı sık (doğrudan okuma). Son adımın
                     # kendi p'si değil: şansla geçmiş zayıf bir ilk adımın arkasındaki güçlü genel bağ puanı yükseltmesin.
-                    aligned = outcomes[_id(item)].shift(-offset)
+                    aligned = outcome(steps[-1]).shift(-offset)
                     new_whole = aligned if whole is None else whole * aligned
-                    path_stats = step.stats(root, new_whole, spacing=offset + item["lag"][1], permutations=0)
+                    path_stats = step.stats(root, new_whole, spacing=offset + end, permutations=0)
                     new_score = path_stats["p_value"] if path_stats["lift"] > 0 else 1.0
                 if target is not None and item["column"] == target:
                     reached.append((new_score, path + [item]))  # zincir hedefte biter, uzatılmaz
                     continue
-                grown.append((new_score, path + [item], used | {item["column"]}, new_whole, offset + item["lag"][1]))
+                grown.append((new_score, path + [item], used | {item["column"]}, new_whole, offset + end))
             if conditional and len(grown) == before:
                 ended.append((score, path))
         if keep is not None:

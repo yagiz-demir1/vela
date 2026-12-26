@@ -464,12 +464,14 @@ function readingRows(result) {
 }
 
 function stepRows(result) {
-  return table(['Adım', 'Bulma: olasılık / taban', 'p', 'Doğrulama: olasılık / taban', 'p'],
+  // G-1597: ilk kapanışa kadarki hareket tepkidir, öngörü sütunlarına girmez
+  return table(['Adım', 'Bulma: olasılık / taban', 'p', 'Doğrulama: olasılık / taban', 'p', 'Tepki (bulma)'],
     result.discovery.steps.map((step, index) => {
       const other = result.confirmation.steps[index];
       return [`${index + 1}. ${labelOf(step.column)} ${DIRECTION[step.direction]}`,
         `${pct(step.p_cond)} / ${pct(step.base_rate)} (n=${step.n})`, num(step.p_value),
-        `${pct(other.p_cond)} / ${pct(other.base_rate)} (n=${other.n})`, num(other.p_value)];
+        `${pct(other.p_cond)} / ${pct(other.base_rate)} (n=${other.n})`, num(other.p_value),
+        step.reaction ? `${pct(step.reaction.p_cond)} / ${pct(step.reaction.base_rate)}` : '–'];
     }));
 }
 
@@ -498,7 +500,8 @@ function resultCard(result) {
   if (laterEvents < FEW_EVENTS) {
     box.append(element('p', 'soluk-not nd-uyari', `Doğrulama döneminde ${laterEvents} olay var (30'dan az): hüküm verilemez. Ayrım tarihini geriye almak doğrulamayı uzatır.`));
   }
-  box.append(chainDiagram(result), readingRows(result), stepRows(result));
+  box.append(chainDiagram(result), readingRows(result), stepRows(result),
+    element('p', 'soluk-not', 'Günler, olaydan sonraki ilk kapanıştan sayılır. O kapanışa kadarki hareket "Tepki" sütunundadır; öngörü değildir.'));
   if (result.summary) box.append(summaryPart(result));
   box.append(element('p', 'soluk-not', result.note));
   return box;
@@ -697,21 +700,36 @@ function sameDayNodes(sameDay) {
   return nodes;
 }
 
+/** Hedefin olaydan sonraki ilk kapanışa kadarki hareketi (G-1597): kanıt ya da öngörü değil, haberin fiyata girişi. */
+function reactionNodes(result, share, causeCell) {
+  const found = result.reactions;
+  if (!found) return [];
+  return [element('h4', 'kucuk-baslik', 'Tepki: olaydan sonraki ilk kapanış'),
+    element('p', 'soluk-not', 'Hedefin olaydan önceki son kapanışından, olaydan sonraki ilk kapanışına hareketi. Bununla işlem yapılamaz: alınabilecek ilk fiyat bu hareketi zaten içerir. Yukarıdaki öngörü tablosunda günler bu ilk kapanıştan sonra sayılır.'),
+    found.rows.length
+      ? table(['Neden', 'Hedef', 'Bulma: olasılık / taban', 'Doğrulama: olasılık / taban'], found.rows.map((item) => [
+        causeCell(item), `${labelOf(result.target)} ${DIRECTION[item.target_direction]}`, share(item.discovery), share(item.confirmation)]))
+      : element('p', 'soluk-not', 'İki dönemde de tutan bir tepki yok.')];
+}
+
 function reverseNodes(result, tracked) {
   const counts = Object.entries(result.counts).map(([verdict, count]) => `${t(VERDICTS[verdict] ?? verdict)}: ${count}`).join(' · ');
   const share = (part) => (part ? `${pct(part.p_cond, 0)} / ${pct(part.base_rate, 0)} (n=${part.n})` : '–');
   const causeName = (cause) => `${labelOf(cause.column)}: ${t(wayName(cause.column, cause.direction))}`;
   const confirmed = result.finalists > 0; // doğrulamaya çıkan yoksa doğrulama sütunları boş kalır: gösterilmez
-  const rows = result.causes.map((item) => {
-    const verdict = badge(VERDICTS[item.verdict] ?? item.verdict, verdictKind(item.verdict));
-    verdict.title = item.reason;
+  const causeCell = (item) => {
     const cause = element('span', '', causeName(item.cause));
     if (item.similar) { // aynı günlerde olan nedenler tek satır (G-744): yüz sektörün aynı gün düşmesi tek olaydır
       const more = element('span', 'soluk-not', ` ${t(`+${item.similar} benzer`)}`);
       more.title = `${t('Aynı günlerde olan nedenler:')} ${item.similar_names.map(causeName).join('; ')}${item.similar > item.similar_names.length ? '; …' : ''}`;
       cause.append(more);
     }
-    const cells = [verdict, cause,
+    return cause;
+  };
+  const rows = result.causes.map((item) => {
+    const verdict = badge(VERDICTS[item.verdict] ?? item.verdict, verdictKind(item.verdict));
+    verdict.title = item.reason;
+    const cells = [verdict, causeCell(item),
       `${labelOf(result.target)} ${DIRECTION[item.target_direction]} ${t(`(${item.lag[0]}–${item.lag[1]} gün)`)}`,
       share(item.discovery), num(item.discovery.p_value), num(item.q_value)];
     return confirmed ? [...cells, share(item.confirmation), num(item.confirmation_q)] : cells;
@@ -737,7 +755,7 @@ function reverseNodes(result, tracked) {
           share(group.best.discovery), num(group.best.discovery.p_value), num(group.best.q_value)]
         : [t(group.title), String(group.series), t('ölçülebilen aday yok (olay sayısı 30\'un altında)'), '', '', '', '']))));
   }
-  nodes.push(...sameDayNodes(result.same_day));
+  nodes.push(...reactionNodes(result, share, causeCell), ...sameDayNodes(result.same_day));
   for (const item of result.causes.filter((cause) => cause.chains)) {
     nodes.push(element('h4', 'kucuk-baslik', `${labelOf(item.cause.column)}: ${t(wayName(item.cause.column, item.cause.direction))}`));
     nodes.push(item.chains.length
@@ -1076,6 +1094,12 @@ function newsLogNodes(answer) {
   return [node, element('p', 'soluk-not', `Toplam ${answer.searches} arama kayıtlı. Aynı hedef ${answer.hours} saat içinde yeniden sorulursa arama yapılmaz, kayıttaki sonuç kullanılır. Satırlar YZ çıkarımıdır; ölçüm değildir.`)];
 }
 
+function verdictNow(row) {
+  const node = badge(VERDICTS[row.verdict_now] ?? row.verdict_now, verdictKind(row.verdict_now));
+  if (row.old_clock) node.title = t('Eski ölçüm: olaydan sonraki ilk kapanışa kadarki tepki öngörü sayılmıştı. Zinciri yeniden ölç.');
+  return node;
+}
+
 async function loadRecords() {
   fetchCausalEventForward().then((answer) => $('nd-olay-ileri').replaceChildren(...eventForwardNodes(answer)))
     .catch((error) => $('nd-olay-ileri').replaceChildren(element('p', 'soluk-not', error.message)));
@@ -1090,7 +1114,7 @@ async function loadRecords() {
       element('p', 'soluk-not', 'Her sonuç kendi ailesinin deneme sayısına göre düzeltilir (taranan adaylar dahil). Aileye yeni deneme eklendikçe eski sonuçların eşiği de yükselir.'),
       table(['#', 'Kaynak', 'Zincir', 'Hüküm (bugün)', 'Not', 'Ailedeki deneme', 'Ayrım', 'Doğrulama olayı', 'Bulma p', 'Düzeltilmiş', 'İleri test'], trials.value.rows.map((row) => [
         String(row.id), t(row.source), row.cause && row.target ? `${labelOf(row.cause)} → ${labelOf(row.target)}` : '–',
-        badge(VERDICTS[row.verdict_now] ?? row.verdict_now, verdictKind(row.verdict_now)), // G-1534: zincirin yanında
+        verdictNow(row), // G-1534: zincirin yanında
         dataSpan(row.label ?? ''), Number(row.family).toLocaleString(locale()), periodText([row.split, null]).slice(0, -1),
         row.n_confirmation === null || row.n_confirmation === undefined ? '–' : String(row.n_confirmation), num(row.p_discovery), num(row.q_value),
         forwardButton(row, tracked)])));

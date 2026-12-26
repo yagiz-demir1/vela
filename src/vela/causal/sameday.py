@@ -73,10 +73,6 @@ def _up(move: pd.Series) -> pd.Series:
     return (move > 0).astype("float64").where(move.notna())
 
 
-def _part(stats: dict) -> dict:
-    return {k: stats.get(k) for k in ("n", "p_cond", "base_rate", "lift", "p_value")}
-
-
 def run(panel: pd.DataFrame, target: str, q: float = trials.Q) -> dict:
     """Jeopolitik ve siyasi olay sıçramalarının olduğu gün hedef ne yaptı. Tablo çıkarılamıyorsa nedeni döner (G-746;
     sayfa sessiz kalmasın): `{"missing": "hedef"}` hedef kapanış serisi değil, `{"missing": "veri"}` tabloda dolu
@@ -103,8 +99,8 @@ def run(panel: pd.DataFrame, target: str, q: float = trials.Q) -> dict:
                 if same["n"] < step.MIN_SAMPLE:
                     continue
                 rows.append({"cause": {"column": column, "direction": "up", "quantile": quantile}, "outcome": name,
-                             "same_day": _part(same),
-                             "next_day": _part(step.stats(event, out.shift(-1), spacing=1, permutations=0))})
+                             "same_day": step.brief(same),
+                             "next_day": step.brief(step.stats(event, out.shift(-1), spacing=1, permutations=0))})
     passed, corrected = trials.benjamini_hochberg([row["same_day"]["p_value"] for row in rows], q)
     for row, ok, value in zip(rows, passed, corrected):
         p = row["same_day"]["p_value"]
