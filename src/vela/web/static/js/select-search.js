@@ -5,7 +5,7 @@
 import { element } from './dom.js';
 
 /** Karşılaştırma biçimi: küçük harf, Türkçe harfler sadeleşir ("ENERJİ" = "enerji", "ı" = "i", "ş" = "s"). */
-const fold = (text) => String(text).toLocaleLowerCase('tr').replaceAll('ı', 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+export const fold = (text) => String(text).toLocaleLowerCase('tr').replaceAll('ı', 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 function apply(select, input) {
   const words = fold(input.value).split(/\s+/).filter(Boolean);
