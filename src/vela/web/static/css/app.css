@@ -457,10 +457,11 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .durum-satiri.onceki strong { color: inherit; } /* G-905: önceki aramanın sonucu soluk */
 .onceki-arama { padding: 0 6px; border: 1px solid var(--kenar); border-radius: 4px; }
 .arastirma-govde { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 420px; }
-/* G-1642: koşul formu uzundur; açıkken sayfa bütün olarak kayar, sonuç tablosu alçak pencerede sıfıra ezilmez */
-#arastirma:not(.rapor-buyuk):has(#arastirma-kalip-satiri:not([hidden])) { overflow-y: auto; }
-#arastirma:not(.rapor-buyuk):has(#arastirma-kalip-satiri:not([hidden])) > .arastirma-ust { flex: none; }
-#arastirma:not(.rapor-buyuk):has(#arastirma-kalip-satiri:not([hidden])) > .arastirma-govde { flex: 1 0 460px; }
+/* 26.12: atölye sayfaları alçak pencerede bütün olarak kayar; üstteki form uzayınca sonuç ince bir şeride sıkışmaz.
+   Yeterli yer varken görünüm değişmez: sonuç bölümü kalan yeri doldurur. */
+:is(#arastirma, #parametre, #capraz, #karma, #gecmis, #nedensellik) { overflow-y: auto; }
+:is(#arastirma, #parametre, #capraz, #karma, #gecmis, #nedensellik) > .arastirma-ust { flex: none; }
+:is(#arastirma, #parametre, #capraz, #karma, #gecmis, #nedensellik) > :is(.arastirma-govde, .aday-kolonu, .alt-icerik) { flex: 1 0 min(460px, 100%); }
 .aday-kolonu { min-width: 0; overflow: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
 .tablo-cercevesi { border: 1px solid var(--kenar); border-radius: 6px; overflow: hidden; }
 /* 12.12: çerçeve köşeleri yuvarlatmak için overflow: hidden; dikey flex kolonda (ör. Sektör gezgini şirketler)

@@ -3774,7 +3774,6 @@
     "Kod çalışmadı: hata aday satırında.": "The code did not run: the error is in the candidate row.",
     "Kendi": "Own",
     "Şablon": "Template",
-    "İstek gerekmez: hazır şablonların varyasyonları denenir": "No request needed: template variations are tested",
     "Hazır şablonlar": "Ready-made templates",
     "İstek başına": "Per request",
     "aday": "candidates",
@@ -4547,7 +4546,9 @@
     "Koşullar henüz yüklenmedi: biraz bekleyip yeniden dene.": "The conditions have not loaded yet: wait a moment and try again.",
     "Kalıplarla backtestten:": "From Backtest with patterns:",
     "haftalık ya da aylık değerde kaç mum önce seçilemez": "candles ago cannot be used with a weekly or monthly value",
-    "kendi göstergelerinde haftalık ya da aylık değer seçilemez": "weekly or monthly values cannot be used with your own indicators"
+    "kendi göstergelerinde haftalık ya da aylık değer seçilemez": "weekly or monthly values cannot be used with your own indicators",
+    "Kalıpları test et": "Test patterns",
+    "Henüz sonuç yok.": "No results yet."
   },
   "scoped": {
     "#ayarlar-tema": {

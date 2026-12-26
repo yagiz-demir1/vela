@@ -213,11 +213,8 @@ function setupSource() {
     const single = own || ownRules(); // tek strateji: istek ve deneme sayısı yok, oturumun adı stratejinin adıdır
     $('arastirma-kod-satiri').hidden = !own;
     $('arastirma-kalip-satiri').hidden = currentSource !== 'sablon';
-    $('arastirma-istegi').hidden = single;
-    $('arastirma-baslat').textContent = single ? 'Test et' : 'Fikir üret ve test et';
-    $('arastirma-istegi').placeholder = currentSource === 'sablon'
-      ? 'İstek gerekmez: hazır şablonların varyasyonları denenir'
-      : "ör. BIST30'da trendi takip eden, düşüşte nakde geçen stratejiler bul";
+    $('arastirma-istegi').hidden = currentSource !== 'gemini'; // istek yalnız yapay zekaya yazılır
+    $('arastirma-baslat').textContent = single ? 'Test et' : currentSource === 'sablon' ? 'Kalıpları test et' : 'Fikir üret ve test et';
     // G-903: yapay zekaya özel alan ve notlar öbür kaynaklarda görünmez; kendi kodunda tek aday vardır, sayısı sorulmaz.
     $('arastirma-istek-basina').closest('label').hidden = currentSource !== 'gemini';
     $('arastirma-butce').closest('label').hidden = single;
@@ -225,7 +222,8 @@ function setupSource() {
       note.hidden = note.dataset.kaynakNotu !== (ownRules() ? 'kosul' : currentSource);
     }
     // Durumdaki model satırları da kaynağa bağlı; ekranda bir hata mesajı varsa üstüne yazılmaz.
-    if (page.data && $('arastirma-durum').dataset.durum === page.data.session.status) renderStatus(page.data);
+    const shown = $('arastirma-durum').dataset.durum;
+    if (page.data ? shown === page.data.session.status : shown === 'bos') renderStatus(page.data);
     showKeyWarning();
   };
   for (const button of sourceButtons()) {
@@ -303,7 +301,8 @@ function renderStatus(data) {
   $('arastirma-durdur').hidden = !running;
   if (page.inputError && !running) return;
   if (!data) {
-    status.replaceChildren(element('span', '', 'Henüz fikir yok. İsteğini yazıp "Fikir üret ve test et"e bas.'));
+    status.replaceChildren(element('span', '', currentSource === 'gemini'
+      ? 'Henüz fikir yok. İsteğini yazıp "Fikir üret ve test et"e bas.' : 'Henüz sonuç yok.'));
     status.dataset.durum = 'bos';
     return;
   }
@@ -340,8 +339,8 @@ function renderStatus(data) {
   if (session.message) items.push(element('span', '', session.message));
   status.replaceChildren(...items);
   status.dataset.durum = session.status;
-  // Kendi kodu ve parametre aramasının oturum adı bir istek değildir: Gemini istek kutusuna yazılmaz.
-  if (!$('arastirma-istegi').value && !['kendi', 'parametre'].includes(session.source)) $('arastirma-istegi').value = session.request;
+  // Yalnız yapay zeka oturumunun adı istektir; öbürlerininki istek kutusuna yazılmaz.
+  if (!$('arastirma-istegi').value && aiSession) $('arastirma-istegi').value = session.request;
 }
 
 // --- Aday tablosu ----------------------------------------------------------------
@@ -671,7 +670,7 @@ async function start() {
   const button = $('arastirma-baslat');
   const built = ownRules();
   const source = built ? 'kendi' : chosenSource();
-  let request = source === 'kendi' ? '' : $('arastirma-istegi').value.trim();
+  let request = source === 'gemini' ? $('arastirma-istegi').value.trim() : ''; // kalıp taramasına adını sunucu verir
   let code = source === 'kendi' && !built ? $('arastirma-kodu').value.trim() : '';
   if (!request && source === 'gemini') {
     renderInputError('Önce isteğini yaz.');
@@ -695,7 +694,7 @@ async function start() {
   const status = $('arastirma-durum');
   status.replaceChildren(element('span', '', 'Başlatılıyor…'));
   status.dataset.durum = 'calisiyor';
-  if (built) status.scrollIntoView({ block: 'start' }); // koşul formu uzun: durum ve sonuç ekranın altında kalmasın
+  status.scrollIntoView({ block: 'start' }); // alçak pencerede durum ve sonuç ekranın altında kalmasın
   try {
     if (built) {
       const rules = await rulesTest();

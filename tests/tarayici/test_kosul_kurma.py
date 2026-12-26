@@ -198,9 +198,64 @@ def test_result_is_visible_in_a_low_window_and_names_follow_the_language(app):
     app.page.select_option("#kosul-kalip", "hazir:rsi-donusu")
     assert app.page.input_value("#kosul-adi") == "RSI reversal (30/70)"
     assert "Weak spot:" in app.page.inner_text("#kosul-durum")
-    app.page.select_option("#arastirma-evren", "Emtia")
-    app.page.click("#arastirma-baslat")
-    app.page.wait_for_selector("#aday-tablosu tbody tr")
-    box = app.page.locator("#aday-tablosu tbody tr").first.bounding_box()
+    run(app)  # bitince tablo yeniden çizilmez
+    box = app.page.locator("#aday-tablosu tbody tr[data-aday]").first.bounding_box()
     assert box["y"] + box["height"] < 700
     assert app.problems == []
+
+
+def test_clicks_before_the_lists_arrive_do_not_lose_the_saved_conditions(app):
+    open_rules(app)
+    app.page.locator(f"{ENTRY} input.esik").fill("22")
+    waiting = []
+    app.page.route("**/api/strategy/templates", lambda route: waiting.append(route))
+    app.open()
+    app.open_workshop("arastirma")
+    app.page.wait_for_selector("#kosul-formu", state="visible")
+    app.page.locator("#kosul-adi").click(force=True)
+    app.page.locator("#kosul-giris-ekle").click(force=True)
+    assert app.page.locator(ENTRY).count() == 0
+    for route in waiting:
+        route.continue_()
+    app.page.wait_for_selector(ENTRY)
+    assert app.page.locator(f"{ENTRY} input.esik").input_value() == "22"
+    assert app.problems == []
+
+
+def test_close_is_never_compared_with_itself(app):
+    open_rules(app)
+    left = app.page.locator(f"{ENTRY} select.seri").first
+    left.select_option("sma:sma")
+    right = app.page.locator(f"{ENTRY} select.seri").nth(1)
+    assert right.input_value() == "close"
+    left.select_option("close")
+    assert right.input_value() == "sma:sma"
+
+
+def test_output_that_the_indicator_no_longer_has_is_dropped(app):
+    open_rules(app)
+    save = """async (code) => { await fetch('/api/custom-indicators', {method: 'POST',
+        headers: {'Content-Type': 'application/json'}, body: JSON.stringify({code, overwrite: true})}); }"""
+    app.page.evaluate(save, OWN_INDICATOR)
+    app.open()
+    app.open_workshop("arastirma")
+    app.page.wait_for_selector(ENTRY)
+    app.page.locator(f"{ENTRY} select.seri").first.select_option("ozel:kanalim")
+    app.page.locator(f"{ENTRY} select.cikti").first.select_option("alt")
+    one = OWN_INDICATOR.replace('{"ust": orta * 1.01, "alt": orta * 0.99}', '{"orta": orta}')
+    app.page.evaluate(save, one)
+    with app.page.expect_response("**/api/indicator**"):
+        app.open()  # form saklanan hâliyle ("alt") açılır
+        app.open_workshop("arastirma")
+        app.page.wait_for_selector(ENTRY)
+    app.page.wait_for_timeout(200)
+    app.page.select_option("#arastirma-evren", "Emtia")
+    assert '"alt"' not in run(app)["code"]
+
+
+def test_ranges_need_a_symbol(app):
+    open_rules(app)
+    app.page.select_option("#arastirma-evren", "__secim__")
+    app.page.click("#kosul-aralik")
+    assert "en az bir hisse" in app.page.inner_text("#kosul-hata")
+    assert app.page.is_visible("#arastirma")

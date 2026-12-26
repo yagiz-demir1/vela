@@ -137,10 +137,12 @@ function seriesPicker(initial, label) {
     const item = current();
     output.hidden = true;
     if (!item?.custom) return;
-    const names = await outputsOf(item.name).catch(() => []); // okunamadı: göstergenin ilk çıktısı kullanılır
-    if (current() !== item || names.length < 2) return;
+    const names = await outputsOf(item.name).catch(() => null);
+    if (current() !== item || !names) return; // okunamadı: seçim olduğu gibi kalır
+    if (!names.includes(column)) column = null; // gösterge değişmiş, o çıktı artık yok: ilk çıktısı
+    if (names.length < 2) return;
     output.replaceChildren(...names.map((name) => new Option(name, name)));
-    if (names.includes(column)) output.value = column;
+    if (column) output.value = column;
     column = output.value;
     output.hidden = false;
   };
@@ -184,6 +186,7 @@ function seriesPicker(initial, label) {
     select,
     current,
     choose,
+    isPlainClose: () => select.value === 'close' && !timeframe.value && !Number(lag.value),
     refresh: () => choose({ name: current()?.name ?? select.value, column: current()?.custom ? column : current()?.column, params: readParams(false) }),
     read() {
       const item = current();
@@ -236,6 +239,8 @@ function ruleRow(initial, container, showError) {
         right.choose(item.name === 'close' ? { name: 'sma', params: { window: 50 } } : { name: 'close' });
       }
       showRight();
+    } else if (kind.value !== NUMBER && left.isPlainClose() && right.isPlainClose()) {
+      right.choose({ name: 'sma', params: { window: 50 } }); // kapanış kendisiyle karşılaştırılmaz
     } else if (kind.value === NUMBER || (!onPrice && right.current()?.display === 'fiyat')) {
       kind.value = NUMBER;
       const below = op.value === '<' || op.value === 'crosses_below';

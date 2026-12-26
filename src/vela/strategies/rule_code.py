@@ -8,7 +8,7 @@ böylece test edilen strateji tek başına çalışır ve gösterge sonradan de�
 import json
 from typing import List
 from vela.indicators import registry as indicator_registry
-from vela.indicators.custom import embedded_source
+from vela.indicators.custom import OUTPUT_NAME, embedded_source
 from vela.indicators.timeframe import CODE_NAMES, TIMEFRAME_NAMES
 
 OPERATOR_TEXT = {">": "büyüktür", "<": "küçüktür", "crosses_above": "yukarı keser", "crosses_below": "aşağı keser"}
@@ -91,6 +91,8 @@ def rules_to_code(name: str, entry: List[dict], exit: List[dict],
                 if ind_name in custom:
                     if timeframe:
                         raise ValueError("kendi göstergelerinde haftalık ya da aylık değer seçilemez")
+                    if spec.get("column") and not OUTPUT_NAME.fullmatch(spec["column"]):  # koda ve açıklamasına yazılır
+                        raise ValueError(f"Geçersiz çıktı adı: {spec['column']}")
                     known_params = custom[ind_name]["params"]
                 else:
                     try:
@@ -118,9 +120,11 @@ def rules_to_code(name: str, entry: List[dict], exit: List[dict],
                             # Haftalık/aylık parçanın parametresi ayrı ad alır (tarama ikisini ayrı değiştirebilsin).
                             prefix = f"{CODE_NAMES[timeframe]}_" if timeframe else ""
                             base = f"{prefix}{_python_name(ind_name)}_{pk}"
-                            count = param_base_counts.get(base, 0)
-                            p_name = base if count == 0 else f"{base}_{count + 1}"
-                            param_base_counts[base] = count + 1
+                            count = param_base_counts.get(base, 0) + 1
+                            # Kendi göstergesinin ayarı "n_2" adını taşıyabilir: alınmış ad atlanır.
+                            while (p_name := base if count == 1 else f"{base}_{count}") in strat_params:
+                                count += 1
+                            param_base_counts[base] = count
                             mapping[pk] = p_name
                             strat_params[p_name] = pv
                         unique_indicator_defs[key] = mapping

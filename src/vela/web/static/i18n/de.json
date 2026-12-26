@@ -3774,7 +3774,6 @@
     "Kod çalışmadı: hata aday satırında.": "Der Code lief nicht: Der Fehler steht in der Kandidatenzeile.",
     "Kendi": "Eigene",
     "Şablon": "Vorlage",
-    "İstek gerekmez: hazır şablonların varyasyonları denenir": "Keine Anfrage nötig: Vorlagenvarianten werden getestet",
     "Hazır şablonlar": "Fertige Vorlagen",
     "İstek başına": "Pro Anfrage",
     "aday": "Kandidaten",
@@ -4547,7 +4546,9 @@
     "Koşullar henüz yüklenmedi: biraz bekleyip yeniden dene.": "Die Bedingungen sind noch nicht geladen: Warte kurz und versuche es erneut.",
     "Kalıplarla backtestten:": "Aus Backtest mit Mustern:",
     "haftalık ya da aylık değerde kaç mum önce seçilemez": "Kerzen zurück geht nicht mit einem Wochen- oder Monatswert",
-    "kendi göstergelerinde haftalık ya da aylık değer seçilemez": "bei eigenen Indikatoren sind keine Wochen- oder Monatswerte möglich"
+    "kendi göstergelerinde haftalık ya da aylık değer seçilemez": "bei eigenen Indikatoren sind keine Wochen- oder Monatswerte möglich",
+    "Kalıpları test et": "Muster testen",
+    "Henüz sonuç yok.": "Noch keine Ergebnisse."
   },
   "scoped": {
     "#ayarlar-tema": {

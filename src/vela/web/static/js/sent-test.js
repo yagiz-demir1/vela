@@ -38,11 +38,12 @@ function banner(sent, notes, onCancel) {
   cancel.title = 'Gönderilen stratejiyi bırak, sayfanın önceki seçimine dön';
   cancel.addEventListener('click', onCancel);
   title.append(element('span', '', sent.origin ? 'Sonuç geçmişinden:' : 'Kalıplarla backtestten:'), name, cancel);
-  if (!sent.origin) return [title]; // G-1642: varsayımlar zaten kullanıcının ⚙ seçimidir
+  const warnings = notes.map((text) => element('p', '', text));
+  if (!sent.origin) return [title, ...warnings]; // G-1642: varsayımlar zaten kullanıcının ⚙ seçimidir
   const label = sent.assumptions ? assumptionsLabel({ ...carried(sent), execution_label: sent.assumptions.execution_label }) : 'eski hesap (kapanışta işlem, nakit faizsiz)';
   const rules = element('p', '', 'Test o sonucun varsayımlarıyla yapılır; ⚙ seçimin değişmez: ');
   rules.append(element('span', '', label));
-  return [title, rules, ...notes.map((text) => element('p', '', text))];
+  return [title, rules, ...warnings];
 }
 
 /** Sayfanın gönderilen stratejisini gösterir (`null`: bırakır, kutular eski haline döner). Aynı strateji yeniden

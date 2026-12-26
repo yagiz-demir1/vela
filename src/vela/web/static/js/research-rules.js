@@ -9,7 +9,7 @@ import { openIndicatorEditor } from './custom-indicators.js';
 import { $, confirmFirst, element } from './dom.js';
 import { t } from './i18n.js';
 import { sendToParamSearch } from './param-search.js';
-import { chosenUniverse } from './research-symbols.js';
+import { chosenUniverse, universeRequest } from './research-symbols.js';
 import { createRuleForm, loadRuleSeries } from './rule-form.js';
 
 const MODE_KEY = 'vela.arastirma.kalip-kipi'; // "kosul" ya da "tara"
@@ -115,6 +115,7 @@ function deletePattern(button) {
 
 /** Formun son hâli saklanır; yarım kalmış satır (boş sayı) varken eski kayıt kalır. */
 function keepForm() {
+  if (form.isEmpty()) return;
   try { store(FORM_KEY, JSON.stringify(form.read())); } catch { /* koşul henüz tamam değil */ }
 }
 
@@ -126,6 +127,7 @@ export async function openRules() {
     form.showError(error.message);
     return;
   }
+  $('kosul-formu').inert = false;
   renderPatterns($('kosul-kalip').value);
   if (!form.isEmpty()) return;
   const last = stored(FORM_KEY, null);
@@ -143,6 +145,7 @@ export async function rulesTest() {
 
 async function sendToRanges() {
   try {
+    if (universeRequest().symbols?.length === 0) throw new Error('Önce test edilecek en az bir hisse ekle.');
     const { name, code } = await rulesTest();
     sendToParamSearch({
       label: name, code, cost: $('arastirma-maliyet').value, start: $('arastirma-baslangic').value,
@@ -156,6 +159,7 @@ async function sendToRanges() {
 /** onMode(): seçenek değişince sayfanın geri kalanı (düğme, notlar) yenilenir. */
 export function setupRules(onMode) {
   form.setup();
+  $('kosul-formu').inert = true; // göstergeler okunup saklanan koşullar yazılana dek (openRules)
   const buttons = [...$('kosul-kip').querySelectorAll('button[data-kip]')];
   const showMode = () => {
     for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.kip === mode));

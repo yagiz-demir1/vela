@@ -412,11 +412,16 @@ def test_template_source_runs_without_key_labels_candidates_and_is_remembered(ap
     app.page.click('#arastirma-kaynak [data-kaynak="sablon"]')
     app.page.click('#kosul-kip [data-kip="tara"]')  # G-1642: varsayılan "Kendi koşulların"
     assert app.page.is_hidden("#anahtar-uyarisi")
-    app.page.fill("#arastirma-istegi", "")
+    # İstek yalnız yapay zekaya yazılır: kutu gizli, önceden yazılmış yazı teste ad olarak gitmez.
+    assert app.page.is_hidden("#arastirma-istegi")
+    assert app.page.inner_text("#arastirma-baslat") == "Kalıpları test et"
+    app.page.evaluate("() => { document.getElementById('arastirma-istegi').value = 'eski istek'; }")
     app.page.click("#arastirma-ayarlar-dugmesi")
     app.page.select_option("#arastirma-evren", "Emtia")
     app.page.fill("#arastirma-butce", "3")
-    app.page.click("#arastirma-baslat")
+    with app.page.expect_request("**/api/research/start") as sent:
+        app.page.click("#arastirma-baslat")
+    assert sent.value.post_data_json["request"] == ""
     app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
               None, RESEARCH_TIMEOUT, "Şablon taraması bitmedi")
     status = app.page.inner_text("#arastirma-durum")

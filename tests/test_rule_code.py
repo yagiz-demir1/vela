@@ -215,3 +215,40 @@ def test_own_indicator_refuses_unknown_settings_and_weekly_values():
                                 custom=custom)
     with pytest.raises(ValueError, match="bilinmeyen gösterge"):
         rule_code.rules_to_code("x", [rule(ind("ozel:yok"), ">", 1)], [rule(ind("close"), "<", 1)], custom=custom)
+
+
+STATEFUL = '''K = 1
+
+if True:
+    @gosterge(ad="Sayan", parametreler={"n": 5, "n_2": 9})
+    def sayan(f, g, p):
+        global K, SONRA
+        K = K + 1
+        SONRA = p.n_2
+        return f.close.rolling(p.n).mean() * K + SONRA
+'''
+
+
+def test_own_indicator_with_module_state_and_numbered_settings_equals_the_chart():
+    """Kod incelemesi: `global`, `if` içindeki tanım ve "n_2" adlı ayar grafikte çalışır; kuralda da aynısını vermeli."""
+    prices = _wave()
+    code = rule_code.rules_to_code(
+        "Sayan", [rule(ind("ozel:sayan", n=5, n_2=9), ">", ind("ozel:sayan", n=20, n_2=9))], [rule(ind("close"), "<", 0)],
+        custom=own("sayan", STATEFUL, n=5, n_2=9))
+    check_code(code)
+    strategy = compile_strategy(code)
+    assert sorted(strategy.params.values()) == [0.0, 5, 9, 9, 20]
+    expected = [compile_indicator(STATEFUL).compute(prices, n=n, n_2=9)["deger"] for n in (5, 20)]
+    pd.testing.assert_series_equal(strategy.signals(prices)[0], expected[0] > expected[1], check_names=False)
+
+
+def test_own_indicator_output_name_cannot_add_code():
+    with pytest.raises(ValueError, match="Geçersiz çıktı adı"):
+        rule_code.rules_to_code("x", [rule(ind("ozel:bant", "ust\nprint(1)"), ">", 1)], [rule(ind("close"), "<", 1)],
+                                custom=own("bant", BAND, n=10))
+
+
+def test_two_marked_functions_are_refused():
+    twice = SMOOTH + SMOOTH.replace("Yumuşak RSI", "İkinci")
+    with pytest.raises(ValueError, match="Birden fazla @gosterge"):
+        rule_code.rules_to_code("x", [rule(ind("ozel:iki"), ">", 1)], [rule(ind("close"), "<", 1)], custom=own("iki", twice, n=1))
