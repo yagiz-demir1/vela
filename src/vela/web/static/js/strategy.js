@@ -912,7 +912,7 @@ export function setupStrategyPanel({ getSymbol, onOpenSymbol }) {
   setupMenus();
   showMeasureHints();
   setupBatchTest({ getCode: () => $('strateji-kodu').value, getCost: costBps, onOpenSymbol });
-  setupStrategyBuilder({ writeCode, runTest }); // G-129, G-200 // G-130
+  setupStrategyBuilder({ writeCode, runTest }); // G-129, G-200
   setupStrategyCompare({ // G-131 (toplu) ve 07.12 (seçili sembolde)
     getCode: () => $('strateji-kodu').value, getCost: costBps, onOpenSymbol, getSymbol,
     getPeriod: () => $('strateji-donem').value, showComparison,

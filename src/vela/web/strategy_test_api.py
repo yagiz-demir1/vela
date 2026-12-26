@@ -277,12 +277,10 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         if period_prices.empty:
             raise HTTPException(400, f"{body.symbol} için {PERIOD_NAMES[body.period]} döneminde veri yok.")
         if today:  # ilk gün testinkiyle aynı, son gün verinin sonu
-            if body.start is not None:
-                first = body.start
-            elif body.period == "gelistirme":
-                first = default_first_day(development, body.symbol, body.assumptions)
-            else:
-                first = final.index[0]
+            if body.period == "gelistirme":
+                first = body.start or default_first_day(development, body.symbol, body.assumptions, body.end)
+            else:  # testte sınırdan önceki başlangıç sınıra çekilir (`chosen_range`)
+                first = max(pd.Timestamp(body.start or final.index[0]), final.index[0])
             body = body.model_copy(update={"period": "final", "start": first, "end": None, "cutoff": None})
             period_prices = prices if first is None else prices[prices.index >= pd.Timestamp(first)]
         default_day = None
@@ -498,7 +496,8 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             trades["net_getiri"] = paid_returns(filled, trade_positions, cost_bps, options["borrow_bps"],
                                                 next_open=not (by_steps or by_orders) and execution == "next_open")
         if today:
-            still_open = trades[trades["cikis_tarihi"].isna()]
+            # ayrılmış dönemi de kapsar: sadece pozisyon ve girişten beri getiri; uçlar, süre ve net getiri dönmez
+            still_open = trades[trades["cikis_tarihi"].isna()].assign(en_kotu=None, en_iyi=None, net_getiri=None, gun=None)
             return {"as_of": prices.index[-1].date().isoformat(),
                     "trades": [trade_to_json(row) for row in still_open.to_dict("records")]}
         metrics.update(trade_summary(trades))  # G-1420, G-1460

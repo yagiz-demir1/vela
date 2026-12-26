@@ -63,3 +63,11 @@ def test_status_tab_is_gone(client):
     html = client.get("/").text
     assert 'id="sekme-bugun"' not in html and 'id="alt-bugun"' not in html
     assert client.post("/api/strategy/status", json={"code": MA, "universe": "x"}, headers=OWN).status_code == 404
+
+
+def test_today_starts_where_the_test_starts_and_returns_only_position_figures(client):
+    body = {"period": "final", "start": "2023-03-01"}  # sınırdan önce: test sınıra çeker
+    (trade,) = ask(client, "/api/strategy/today", **body)["trades"]
+    tested = ask(client, "/api/strategy/test", **body)["trades"][-1]
+    assert trade["giris_tarihi"] == tested["giris_tarihi"] >= "2024-11-29"
+    assert trade["en_kotu"] is trade["en_iyi"] is trade["net_getiri"] is trade["gun"] is None

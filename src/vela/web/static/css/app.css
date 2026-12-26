@@ -895,8 +895,6 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .kural-satiri .kural-sil { margin-left: auto; }
 .kural-grubu > .dugme { justify-self: start; }
 
-/* Bugünkü durum (G-130) */
-
 /* Strateji karşılaştırması (G-131) */
 .secim-listesi { max-height: 320px; overflow-y: auto; }
 .secim-listesi label { display: flex; align-items: center; gap: 8px; font-size: 13px; }
