@@ -172,12 +172,6 @@
           <button type="button" class="dugme" data-donem="quarterly" aria-pressed="false">Çeyreklik</button>
           <button type="button" class="dugme" id="finansal-tum" aria-pressed="false" title="Kaynaktaki bütün dönemler (ABD hisselerinde SEC ile 2009'dan beri)">Tüm geçmiş</button>
         </div>
-        <div id="finansal-secimi" class="dugme-grubu" role="group" aria-label="Tablo seçimi">
-          <button type="button" class="dugme" data-tablo="gelir" aria-pressed="true">Gelir tablosu</button>
-          <button type="button" class="dugme" data-tablo="bilanco" aria-pressed="false">Bilanço</button>
-          <button type="button" class="dugme" data-tablo="nakit" aria-pressed="false">Nakit akışı</button>
-        </div>
-        <button type="button" class="dugme" id="finansal-ayrintili" aria-pressed="false" aria-controls="finansal-ayrinti" title="Seçili tablonun kaynakta dolu olan bütün kalemlerini altta göster">Ayrıntılı</button>
       </div>
       <div id="finansal-ozet" class="finansal-ozet" hidden></div>
       <p id="finansal-dayanak" class="finansal-dayanak"></p>
@@ -207,6 +201,14 @@
         <div class="karsilastirma-kaydirma"><table id="karsilastirma-tablo" class="finansal-tablo karsilastirma-tablo"></table></div>
         <p class="soluk-not">Aynı pazar ve sektördeki en çok 10 şirket, oranlar aynı dönem türünden. Ortanca seçili şirket hariç hesaplanır. Bilgi içindir, yatırım tavsiyesi değildir.</p>
       </section>
+      <div id="finansal-tablo-secimi" class="finansal-kontroller" hidden>
+        <div id="finansal-secimi" class="dugme-grubu" role="group" aria-label="Tablo seçimi">
+          <button type="button" class="dugme" data-tablo="gelir" aria-pressed="true">Gelir tablosu</button>
+          <button type="button" class="dugme" data-tablo="bilanco" aria-pressed="false">Bilanço</button>
+          <button type="button" class="dugme" data-tablo="nakit" aria-pressed="false">Nakit akışı</button>
+        </div>
+        <button type="button" class="dugme" id="finansal-ayrintili" aria-pressed="false" aria-controls="finansal-ayrinti" title="Seçili tablonun kaynakta dolu olan bütün kalemlerini altta göster">Ayrıntılı</button>
+      </div>
       <figure id="kalem-karti" class="grafik-karti kalem-karti" hidden>
         <figcaption><strong id="kalem-adi"></strong><span><span id="kalem-birim" class="birim"></span> <button type="button" id="kalem-kapat" class="dugme" title="Kalem grafiğini kapat">×</button></span></figcaption>
         <div id="kalem-grafigi" class="cubuk-grafik"></div>
