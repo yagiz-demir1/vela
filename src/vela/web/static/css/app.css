@@ -259,6 +259,31 @@ a:hover { color: var(--parlak); }
 .finansal-tablo tbody tr:hover { background: var(--kontrol); }
 .finansal-tablo td { font-variant-numeric: tabular-nums; font-size: 12px; }
 
+/* G-1620: endeksin bileşenleri (Finansallar'ın yerinde) */
+.endeks-tablosu th button { padding: 0; color: inherit; background: none; border: 0; font: inherit; cursor: pointer; }
+.endeks-tablosu th[aria-sort] { color: var(--parlak); }
+.endeks-tablosu :is(th, td):nth-child(-n+3) { text-align: left; }
+.endeks-tablosu td:is(:nth-child(2), :nth-child(3)) { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.endeks-tablosu :is(th, td) { padding-inline: 8px; }
+.endeks-tablosu.sepet :is(th, td):last-child { display: none; } /* döviz çiftinin piyasa değeri yok */
+.endeks-sayfasi .finansal-ozet .kartlar { grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); }
+.endeks-tablosu tbody tr { cursor: pointer; }
+.endeks-tablosu tbody tr:is(:hover, :focus-visible) { background: var(--kontrol); }
+.endeks-pay { display: inline-block; width: 44px; height: 6px; margin-right: 8px; vertical-align: middle; background: var(--izgara); border-radius: 3px; overflow: hidden; }
+.endeks-pay i { display: block; height: 100%; background: var(--vurgu); }
+.endeks-sayfasi .bilgi-kutusu:empty { display: none; }
+.endeks-satir { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.endeks-satir > :first-child { min-width: 0; overflow: hidden; color: var(--soluk); text-overflow: ellipsis; white-space: nowrap; }
+.endeks-satir > :last-child { text-align: right; }
+#endeks-degisiklikler .endeks-satir > :last-child { flex: none; }
+#endeks-degisiklikler { max-height: 420px; overflow-y: auto; } /* BIST 100'ün bir gününde 54 değişiklik var */
+/* Tablo kendi boyunu alır (kayan kutunun satırı sıfıra kadar küçülüyordu); yan kutuların fazlası son satıra düşer. */
+.endeks-sayfasi { grid-template-rows: repeat(4, auto) max-content 1fr; }
+@media (max-width: 1300px) { /* dar pencerede bilgiler tablonun altında */
+  .endeks-sayfasi { grid-template-columns: minmax(0, 1fr); }
+  .endeks-sayfasi .finansal-bilgi { grid-column: 1; grid-row: auto; margin-top: 16px; }
+}
+
 .alt-panel[hidden] { display: none; }
 /* G-896: alçak açılır (grafiğe yer), üst kenarından sürüklenir (js/panel-height.js); küçük pencerede grafik kaybolmaz. */
 .alt-panel { position: relative; flex: 0 0 var(--alt-panel-yuksekligi, 230px); max-height: max(120px, calc(100vh - 330px)); display: flex; flex-direction: column; min-height: 0; border-top: 1px solid var(--kenar); }

@@ -247,7 +247,7 @@ def test_first_answer_already_says_it_is_a_site(tmp_path, site):
 # --- Arama motorları -----------------------------------------------------------------------------------------------
 
 def test_every_answer_is_closed_to_search_engines(tmp_path, site, monkeypatch):
-    monkeypatch.setattr("vela.web.app.explorer_tree", lambda: 1 / 0)
+    monkeypatch.setattr("vela.web.index_api.explorer_tree", lambda: 1 / 0)
     page = client(tmp_path, raise_server_exceptions=False)
     answers = {"/": 200, "/static/js/app.js": 200, "/api/surum": 200, "/api/yedek": 404, "/olmayan": 404,
                "/api/explorer": 500, "/robots.txt": 200}
