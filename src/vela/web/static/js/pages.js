@@ -6,7 +6,7 @@
 // - Strateji atölyesi (06.12): geçmiş, ileri test ve araştırma. G-540 (12.12): ileri test sekmesi kalktı,
 //   yerine Strateji fikirleri'nin sağında çapraz test. G-830 (19.12): ikisinin arasında parametre arama.
 // - Haberler (07.12): ekonomik takvim; 11.12: başlıklar (resmi duyurular, şirket bildirimleri); G-784 (18.12):
-//   haber arşivi.
+//   haber arşivi. G-1601 (26.12): en solda olaylar.
 // - Piyasa bakışı (08.12): genel bakış (piyasa özeti), ısı haritası (G-1110), sektör gezgini (G-380) ve veri sağlığı (G-136).
 // - Tarama sistemleri (G-930, 22.12): Piyasa bakışının sağında; tarayıcı ve faktör testleri.
 const GROUPS = {
@@ -24,6 +24,7 @@ const PAGES = {
   faktor: { section: 'faktor', button: 'sayfa-faktor', group: 'tarama' }, // faktör testleri (Tarayıcı'nın sağında)
   gecmis: { section: 'gecmis', button: 'sayfa-gecmis', group: 'atolye' }, // G-117: sonuç geçmişi
   piyasa: { section: 'piyasa', button: 'sayfa-piyasa', group: 'piyasa' }, // 06.12: piyasa özeti; 08.12: Piyasa bakışı → Genel bakış
+  olaylar: { section: 'olaylar', button: 'sayfa-olaylar', group: 'haberler' }, // G-1601: olaylar cetveli
   takvim: { section: 'takvim', button: 'sayfa-takvim', group: 'haberler' }, // 07.12: ekonomik takvim
   basliklar: { section: 'basliklar', button: 'sayfa-basliklar', group: 'haberler' }, // 11.12: haber başlıkları
   'haber-arsivi': { section: 'haber-arsivi', button: 'sayfa-haber-arsivi', group: 'haberler' }, // G-784: haber arşivi

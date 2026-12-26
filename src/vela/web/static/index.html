@@ -68,6 +68,7 @@
 </nav>
 
 <nav id="haberler-sekmeleri" class="alt-baslik" aria-label="Haberler" hidden>
+  <button type="button" id="sayfa-olaylar" class="dugme" aria-pressed="false" title="Dünya olayları ve büyük ülke seçimleri: ne oldu, ne kadar sürdü, sonrasında piyasalar ne yaptı">Olaylar</button>
   <button type="button" id="sayfa-takvim" class="dugme" aria-pressed="false" title="Faiz kararları ve önemli veri açıklamaları: resmi tarihler ve açıklanan değerler">Ekonomik takvim</button>
   <button type="button" id="sayfa-basliklar" class="dugme" aria-pressed="false" title="Merkez bankası duyuruları ve şirket bildirimleri (KAP, SEC, NSM): başlık, kaynak ve zaman">Başlıklar</button>
   <button type="button" id="sayfa-haber-arsivi" class="dugme" aria-pressed="false" title="Sınıflanmış haber başlıklarının arşivi: en yeni üstte, olay türü ve bölgesiyle">Haber arşivi</button>
@@ -1295,6 +1296,24 @@
         <thead><tr><th>Sembol</th><th>Ad</th><th>Son veri</th><th>Durum</th><th>Sorunlar</th></tr></thead>
         <tbody><tr><td class="soluk-not" colspan="5">Listeyi seçip "Denetle"ye bas.</td></tr></tbody>
       </table>
+    </div>
+  </div>
+</section>
+
+<section id="olaylar" class="arastirma" aria-label="Olaylar" hidden>
+  <div id="olaylar-kaydirma">
+    <div class="olaylar-ic">
+      <div id="olaylar-durum" class="durum-satiri" role="status" data-durum="bos" hidden></div>
+      <div id="olaylar-liste">
+        <div id="olaylar-suzgec" role="group" aria-label="Olay türü">
+          <button type="button" data-tur="all" aria-pressed="true">Tümü</button>
+          <button type="button" data-tur="event" aria-pressed="false">Dünya olayları</button>
+          <button type="button" data-tur="election" aria-pressed="false">Seçimler</button>
+          <span id="olaylar-sayi" class="olaylar-soluk"></span>
+        </div>
+        <div id="olaylar-cetvel"></div>
+      </div>
+      <article id="olaylar-dosya" hidden></article>
     </div>
   </div>
 </section>

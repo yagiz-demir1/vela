@@ -7,7 +7,7 @@
 // kutusu olur; sorun yoksa görünmez.
 
 import { autoRefreshNewsArchive, fetchArchiveSummary, fetchNewsArchive, refreshNewsArchive } from './api.js';
-import { $, element, setBoxStatus, statBox } from './dom.js';
+import { $, element, setBoxStatus, statBox, svgNode } from './dom.js';
 import { bindPageButton } from './pages.js';
 import { newsTime } from './news.js';
 import { dayStart } from './clock.js';
@@ -18,7 +18,6 @@ import { ARCHIVE_MISSING, signInButton } from './sign-in.js';
 const STEP = 500;
 const MAX_ROWS = 2000; // API'nin tek seferde verdiği en çok satır
 const page = { request: 0, shown: 0, filled: false, period: 'day', summaryRequest: 0 };
-const SVG = 'http://www.w3.org/2000/svg';
 const OTHER_TYPES = '_diger_turler';
 const WIDE_KEY = 'vela.haberArsiviGenis';
 
@@ -31,12 +30,6 @@ function storeWide(on) {
 }
 
 // --- Özet grafik (18.12): dönem başına önemli başlık sayısı, olay türüne göre yığılmış çubuk -------------------
-
-function svgNode(tag, attributes = {}) {
-  const node = document.createElementNS(SVG, tag);
-  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, String(value));
-  return node;
-}
 
 /** Türün rengi: sırası sabit (en çok görülen ilk renk), "Diğer türler" gri. */
 function seriesColor(code, index) {

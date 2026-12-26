@@ -344,6 +344,8 @@ export const fetchDataHealth = (universe, refresh = false) =>
 
 // 06.12: ileri test günlüğü (G-053; GitHub'da her iş günü kaydedilir).
 export const fetchCalendar = (refresh = false) => getJson(`/api/calendar?refresh=${refresh}`); // 07.12
+export const fetchWorldEvents = () => getJson('/static/olaylar.json'); // Haberler → Olaylar: elle yazılan liste (G-1599)
+export const fetchWorldEventEffects = () => getJson('/api/world-events/effects'); // olaylardan sonraki piyasa hareketi (G-1600)
 
 // G-146: Strateji atölyesi → Nedensellik
 export const fetchCausalStatus = () => getJson('/api/causal/status');

@@ -1,0 +1,494 @@
+// Haberler → Olaylar (G-1601): solda tarih cetveli, yanında dünya olayları ve büyük ülke seçimleri. Başlığa basınca
+// başlık büyüyerek üste çıkar; altında açıklama, süre ve olaydan sonraki piyasa hareketi açılır.
+// Liste `static/olaylar.json`dan, piyasa hareketi `/api/world-events/effects`ten gelir. Sayılar olaydan SONRAKİ
+// değişimdir, neden söylemez: ekranda "etkiledi" ya da "neden oldu" yazılmaz.
+
+import { fetchWorldEvents, fetchWorldEventEffects } from './api.js';
+import { $, element, span, svgNode } from './dom.js';
+import { isoDay, percent, tone } from './format.js';
+import { languageChoice, locale } from './i18n.js';
+import { bindPageButton, currentPage } from './pages.js';
+
+const MARKETS = {
+  '^GSPC': 'S&P 500', '^GDAXI': 'DAX', '^N225': 'Nikkei 225', 'BZ=F': 'Brent petrol', 'CL=F': 'WTI petrol', 'GC=F': 'Altın',
+  '^FTSE': 'FTSE 100', '^FCHI': 'CAC 40', '^BSESN': 'Sensex', '000001.SS': 'Şangay Bileşik',
+};
+const YEAR_WATCHED = 250; // sunucunun izlediği en uzun süre (`event_effect.MEMORY`), işlem günü
+const DAY_MS = 86400000;
+const EASE = 'cubic-bezier(.22,.8,.2,1)';
+
+const state = { records: [], effects: null, failed: false, missing: [], loading: false, kind: 'all', open: null, scroll: 0 };
+
+export const marketName = (symbol) => MARKETS[symbol] ?? symbol;
+
+export function filterRecords(records, kind) {
+  return kind === 'all' ? records : records.filter((record) => record.kind === kind);
+}
+
+/** Aynı gün başlayan öbür olaylar: piyasa sayıları ikisinde de aynıdır, ayırt edilemez. */
+export function sameStart(record, records) {
+  return records.filter((other) => other !== record && other.date === record.date);
+}
+
+// --- Süreler ------------------------------------------------------------------------------------------------------
+
+/** İki uç gün de sayılır: 13–24 Haziran = 12 gün. */
+export function dayCount(from, to) {
+  return Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS) + 1;
+}
+
+function unitText(value, unit) {
+  return new Intl.NumberFormat(locale(), { style: 'unit', unit, unitDisplay: 'long' }).format(value);
+}
+
+/** Takvim ayı olarak uzunluk; artan günler en yakın aya yuvarlanır. */
+function monthCount(from, to) {
+  const start = new Date(`${from}T00:00:00Z`);
+  const end = new Date(Date.parse(to) + DAY_MS);
+  const after = (months) => { // başlangıçtan bu kadar ay sonrası; 31'i olmayan ayda ayın son günü
+    const last = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + months + 1, 0)).getUTCDate();
+    return Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + months, Math.min(start.getUTCDate(), last));
+  };
+  let months = (end.getUTCFullYear() - start.getUTCFullYear()) * 12 + end.getUTCMonth() - start.getUTCMonth();
+  if (after(months) > end) months -= 1;
+  return end - after(months) >= after(months + 1) - end ? months + 1 : months;
+}
+
+/** "12 gün", "3 ay", "4 yıl 10 ay" (seçili dilde). */
+export function lengthText(from, to) {
+  const days = dayCount(from, to);
+  if (days < 60) return unitText(days, 'day');
+  const months = monthCount(from, to);
+  const parts = [[Math.floor(months / 12), 'year'], [months % 12, 'month']];
+  return parts.filter(([value]) => value).map(([value, unit]) => unitText(value, unit)).join(' ');
+}
+
+/** Olayın ya da görevin süresi: büyük yazı ve altındaki tarihler. */
+export function eventLength(record, today, language = languageChoice()) {
+  const from = record.start ?? record.date;
+  if (record.status === 'lasting') return { text: 'Kalıcı değişiklik', detail: isoDay(from) };
+  if (from > today) return { text: 'Henüz başlamadı', detail: `Başlangıç: ${isoDay(from)}` };
+  if (!record.end) return { text: `Şimdiye kadar ${lengthText(from, today)}`, detail: `${isoDay(from)} – sürüyor` };
+  const dates = from === record.end ? isoDay(from) : `${isoDay(from)} – ${isoDay(record.end)}`;
+  return {
+    text: record.days ? unitText(record.days, 'day') : lengthText(from, record.end),
+    detail: [dates, record.until?.[language]].filter(Boolean).join(' · '),
+  };
+}
+
+/** Olaydan sonra en çok oynayan piyasanın (seçimde ülkenin endeksinin) eski seviyesine dönme süresi. */
+export function effectLength(market) {
+  if (!market) return { text: 'Ölçülemedi', detail: 'Bu tarihin fiyatı yok' };
+  const name = marketName(market.symbol);
+  if (!market.unusual) return { text: 'Belirgin etki yok', detail: `${name} her zamanki kadar oynadı` };
+  if (market.back) return { text: `${market.back} işlem günü`, detail: `${name} bu sürede eski seviyesine döndü` };
+  if (market.watched >= YEAR_WATCHED) return { text: '1 yıldan uzun', detail: `${name} eski seviyesine dönmedi` };
+  return { text: `En az ${market.watched} işlem günü`, detail: `${name} eski seviyesine henüz dönmedi` };
+}
+
+// --- Cetvel -------------------------------------------------------------------------------------------------------
+
+const TOP = 30;
+const GAP = { min: 56, max: 130, perMonth: 4 };
+
+/** Tarihin ay olarak yeri: "2026-01-16" → 24312,48. Tam sayı o ayın ilk günüdür. */
+function monthOf(day) {
+  const [year, month, date] = day.split('-').map(Number);
+  return year * 12 + month - 1 + (date - 1) / 31;
+}
+
+/** Satırların yüksekliği (piksel): aralık geçen zamanla büyür, ama satırlar binmez ve uzun boşluk sayfayı uzatmaz. */
+export function rulerPositions(records) {
+  let y = TOP;
+  return records.map((record, i) => {
+    if (i) y += Math.min(GAP.max, Math.max(GAP.min, (monthOf(records[i - 1].date) - monthOf(record.date)) * GAP.perMonth));
+    return y;
+  });
+}
+
+/** Cetvelin çizgileri: her ay bir çizgi, `year` yalnız ocakta. Yer, iki satırın arasında orantıyla bulunur. */
+export function rulerTicks(records, positions) {
+  const ticks = [];
+  for (let i = 1; i < records.length; i += 1) {
+    const newer = monthOf(records[i - 1].date);
+    const older = monthOf(records[i].date);
+    for (let month = Math.floor(newer); month >= older; month -= 1) {
+      if (ticks.at(-1)?.month === month) continue; // ayın ilk günündeki olay iki aralığın da ucudur
+      const share = newer === older ? 0 : (newer - month) / (newer - older);
+      const y = positions[i - 1] + share * (positions[i] - positions[i - 1]);
+      ticks.push({ month, y, year: month % 12 ? null : month / 12, quarter: month % 3 === 0 });
+    }
+  }
+  return ticks;
+}
+
+const visible = () => filterRecords(state.records, state.kind);
+const marketsOf = (record) => state.effects?.[record.id] ?? [];
+
+/** Kaydın kendi metni (seçili dilde); sözlükten geçmez. */
+function ownText(tag, className, text) {
+  const node = element(tag, className, text);
+  node.translate = false;
+  return node;
+}
+
+function change(value) {
+  const node = span(`olaylar-oran ${tone(value)}`.trim(), percent(value, true));
+  node.translate = false;
+  return node;
+}
+
+function reaction(record) {
+  const cell = span('olaylar-tepki');
+  const [first] = marketsOf(record);
+  if (first?.unusual) cell.append(span('', marketName(first.symbol)), ' ', change(first.d5));
+  return cell;
+}
+
+const isOngoing = (record) => record.kind === 'event' && record.status === 'ongoing';
+
+function rowButton(record, y) {
+  const row = element('button', 'olaylar-satir');
+  row.type = 'button';
+  row.dataset.kayit = record.id;
+  row.style.top = `${y}px`;
+  const kind = isOngoing(record) ? 'suren' : record.kind === 'election' ? 'secim' : '';
+  const name = span('olaylar-baslik');
+  name.append(ownText('span', 'olaylar-ad', record.title[languageChoice()]));
+  if (isOngoing(record)) name.append(span('olaylar-hap', 'Sürüyor'));
+  row.append(span(`olaylar-nokta ${kind}`.trim()), ownText('span', 'olaylar-tarih', isoDay(record.date)), name, reaction(record));
+  return row;
+}
+
+function drawRuler() {
+  const records = visible();
+  const positions = rulerPositions(records);
+  const nodes = [];
+  for (const { y, year, quarter } of rulerTicks(records, positions)) {
+    const tick = element('i', `olaylar-cizgi ${year ? 'yilbasi' : quarter ? 'ceyrek' : ''}`.trim());
+    tick.style.top = `${y}px`;
+    nodes.push(tick);
+    if (!year) continue;
+    const label = ownText('span', 'olaylar-yil', String(year));
+    label.style.top = `${y}px`;
+    nodes.push(label);
+  }
+  const ruler = $('olaylar-cetvel');
+  ruler.replaceChildren(...nodes, ...records.map((record, i) => rowButton(record, positions[i])));
+  ruler.style.height = `${(positions.at(-1) ?? 0) + TOP + 10}px`;
+  $('olaylar-sayi').textContent = `${records.length} kayıt`;
+}
+
+// --- Açılan olay --------------------------------------------------------------------------------------------------
+
+function box(title, { text, detail }, tip) {
+  const node = element('div', 'olaylar-kutu');
+  const heading = element('small', '', title);
+  if (tip) heading.append(tipMark(tip));
+  node.append(heading, element('strong', '', text), element('span', 'olaylar-soluk', detail));
+  return node;
+}
+
+function tipMark(text) {
+  const mark = span('soru', '?');
+  mark.tabIndex = 0;
+  const tip = span('soru-metin', text);
+  tip.setAttribute('role', 'tooltip');
+  mark.append(tip);
+  return mark;
+}
+
+function marketTable(markets) {
+  const table = element('table');
+  const head = element('tr');
+  head.append(...['Piyasa', '1 gün', '1 hafta', '1 ay'].map((text) => element('th', '', text)));
+  const body = element('tbody');
+  body.append(...markets.map((market) => {
+    const row = element('tr');
+    row.append(element('td', '', marketName(market.symbol)), ...[market.d1, market.d5, market.d20].map((value) => {
+      const cell = element('td');
+      cell.append(change(value));
+      return cell;
+    }));
+    return row;
+  }));
+  const top = element('thead');
+  top.append(head);
+  table.append(top, body);
+  return table;
+}
+
+const CHART = { height: 190, left: 58, right: 6, top: 14, bottom: 30 };
+
+/** İlk piyasanın çizgisi: olaydan 20 işlem günü önce, 60 gün sonra; sıfır = olay öncesi kapanış. */
+function drawChart(svg, { base, path }) {
+  const width = svg.clientWidth;
+  if (!width) return;
+  const values = path.map(([, value]) => value);
+  const [low, high] = [Math.min(0, ...values), Math.max(0, ...values)];
+  const eventAt = path.findIndex(([day]) => day === base);
+  const after = path.length - 1 - eventAt;
+  const x = (i) => CHART.left + (i / (eventAt + 60)) * (width - CHART.left - CHART.right);
+  const y = (value) => CHART.top + ((high - value) / (high - low || 1)) * (CHART.height - CHART.top - CHART.bottom);
+  const label = (text, at, anchor, className) => {
+    const node = svgNode('text', { x: at[0], y: at[1], 'text-anchor': anchor, class: className });
+    node.textContent = text;
+    return node;
+  };
+  const levels = [0, ...[high, low].filter((value) => Math.abs(y(value) - y(0)) > 16)];
+  const nodes = levels.map((value) => {
+    const node = label(percent(value, true), [CHART.left - 8, y(value) + 4], 'end', 'olaylar-eksen');
+    node.setAttribute('translate', 'no');
+    return node;
+  });
+  const bottom = CHART.height - 8;
+  nodes.push(
+    svgNode('line', { x1: CHART.left, x2: width - CHART.right, y1: y(0), y2: y(0), class: 'olaylar-sifir' }),
+    svgNode('line', { x1: x(eventAt), x2: x(eventAt), y1: 6, y2: CHART.height - 24, class: 'olaylar-an' }),
+    svgNode('path', { d: `M${values.map((value, i) => `${x(i).toFixed(1)} ${y(value).toFixed(1)}`).join('L')}`, pathLength: 1 }),
+    label('Olay', [x(eventAt), bottom], 'middle', 'olaylar-an-adi'),
+  );
+  if (after >= 30) nodes.push(label(`${after} işlem günü sonra`, [x(path.length - 1), bottom], 'end', 'olaylar-eksen'));
+  svg.replaceChildren(...nodes);
+}
+
+function marketCard(record) {
+  const card = element('div', 'olaylar-kutu olaylar-piyasa');
+  const heading = element('h2', '', 'Sonrasında piyasalar');
+  heading.append(tipMark('Olaydan önceki son kapanışa göre değişim. Aynı günlerde başka nedenler de olabilir; nedeni kanıtlamaz.'));
+  card.append(heading);
+  const markets = marketsOf(record);
+  if (!markets.length) {
+    const text = state.effects ? 'Bu tarihin fiyatı yok' : state.failed ? 'Fiyatlar alınamadı' : 'Fiyatlar yükleniyor…';
+    card.append(element('p', 'olaylar-soluk', text));
+    return card;
+  }
+  const columns = element('div', 'olaylar-iki');
+  columns.append(marketTable(markets));
+  const [first] = markets;
+  if (first.path?.length) {
+    const name = marketName(first.symbol);
+    const chart = element('div');
+    const svg = svgNode('svg', { role: 'img', 'aria-label': `${name}, olay öncesine göre` });
+    chart.append(element('div', 'olaylar-soluk', `${name}, olay öncesine göre`), svg);
+    columns.append(chart);
+  }
+  card.append(columns);
+  const twins = sameStart(record, state.records);
+  if (twins.length) {
+    const line = element('p', 'olaylar-aynigun olaylar-soluk');
+    line.append(span('', 'Aynı gün başladı, sayılar ayrılamaz:'));
+    for (const twin of twins) line.append(' ', jumpButton(twin, twin.title[languageChoice()]));
+    card.append(line);
+  }
+  return card;
+}
+
+function jumpButton(record, text, direction) {
+  const button = ownText('button', '', text);
+  button.type = 'button';
+  button.dataset.git = record.id;
+  if (direction) button.dataset.yon = direction;
+  return button;
+}
+
+function sourceLine(record) {
+  const line = element('p', 'olaylar-kaynak olaylar-soluk');
+  line.append(span('', 'Kaynak:'));
+  for (const url of record.sources) {
+    const link = ownText('a', '', new URL(url).hostname.replace(/^www\./, ''));
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    line.append(' ', link);
+  }
+  return line;
+}
+
+function localToday() {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+function fillRecord(record) {
+  const language = languageChoice();
+  const back = element('button', 'olaylar-geri', '‹ Olaylar');
+  back.type = 'button';
+  back.id = 'olaylar-geri';
+  const marks = element('div', 'olaylar-alt');
+  marks.append(ownText('span', '', isoDay(record.date)));
+  if (record.kind === 'election') marks.append(span('olaylar-hap secim', 'Seçim ve yönetim'));
+  if (isOngoing(record)) marks.append(span('olaylar-hap', 'Sürüyor'));
+  const lengths = element('div', 'olaylar-iki');
+  const effect = state.effects ? effectLength(marketsOf(record)[0])
+    : { text: '–', detail: state.failed ? 'Fiyatlar alınamadı' : 'Fiyatlar yükleniyor…' };
+  lengths.append(
+    box(record.kind === 'election' ? 'Yönetim ne kadar sürdü?' : 'Olay ne kadar sürdü?', eventLength(record, localToday())),
+    box('Piyasa etkisi ne kadar sürdü?', effect,
+      'İlk haftada her zamankinin en az 2 katı oynayan piyasa, olay öncesi fiyatına kaç işlem gününde döndü?'),
+  );
+  const list = visible();
+  const at = list.indexOf(record);
+  const [newer, older] = [list[at - 1], at < 0 ? undefined : list[at + 1]];
+  const neighbours = element('div', 'olaylar-komsu');
+  neighbours.append(newer ? jumpButton(newer, `↑ ${newer.title[language]}`, 'yeni') : span());
+  if (older) neighbours.append(jumpButton(older, `${older.title[language]} ↓`, 'eski'));
+  $('olaylar-dosya').replaceChildren(back, ownText('h1', '', record.title[language]), marks,
+    ownText('p', 'olaylar-metin', record.text[language]), lengths, marketCard(record), sourceLine(record), neighbours);
+  drawOpenChart();
+}
+
+function drawOpenChart() {
+  const svg = $('olaylar-dosya').querySelector('svg');
+  if (svg) drawChart(svg, marketsOf(state.open)[0]);
+}
+
+// --- Açılma ve kapanma animasyonu ---------------------------------------------------------------------------------
+
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const rowTitle = (record) => document.querySelector(`#olaylar-cetvel [data-kayit="${record.id}"] .olaylar-ad`);
+
+/** `to` kutusunu `from` kutusunun yerinde ve boyunda gösteren dönüşüm (yazının yüksekliği ölçüdür). */
+function placeOver(from, to, scale) {
+  return `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${scale})`;
+}
+
+const fontSize = (node) => parseFloat(getComputedStyle(node).fontSize);
+
+function appear() {
+  const parts = [...$('olaylar-dosya').children].filter((node) => node.tagName !== 'H1');
+  parts.forEach((node, i) => node.animate(
+    [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }],
+    { duration: 380, delay: 120 + i * 60, easing: EASE, fill: 'backwards' },
+  ));
+  $('olaylar-dosya').querySelector('svg path')?.animate(
+    [{ strokeDasharray: '1 1', strokeDashoffset: 1 }, { strokeDasharray: '1 1', strokeDashoffset: 0 }],
+    { duration: 900, delay: 520, easing: 'ease-out', fill: 'backwards' },
+  );
+}
+
+function openRecord(record, fromRow) {
+  const scroller = $('olaylar-kaydirma');
+  const title = fromRow ? rowTitle(record) : null;
+  const start = title?.getBoundingClientRect();
+  const small = title ? fontSize(title) : 0;
+  if (!state.open) {
+    state.scroll = scroller.scrollTop;
+    $('olaylar-liste').style.top = `${-state.scroll}px`; // sönerken yerinden oynamasın
+  }
+  state.open = record;
+  $('olaylar-dosya').hidden = false;
+  $('olaylar-kaydirma').classList.add('acik');
+  fillRecord(record);
+  scroller.scrollTop = 0;
+  if (!calm()) {
+    const heading = $('olaylar-dosya').querySelector('h1');
+    const first = start ? { transform: placeOver(start, heading.getBoundingClientRect(), small / fontSize(heading)) }
+      : { opacity: 0, transform: 'translateY(20px)' };
+    heading.animate([first, start ? { transform: 'none' } : { opacity: 1, transform: 'none' }],
+      { duration: start ? 560 : 360, easing: EASE });
+    appear();
+  }
+  $('olaylar-geri').focus({ preventScroll: true });
+}
+
+function closeRecord() {
+  const record = state.open;
+  if (!record) return;
+  const heading = $('olaylar-dosya').querySelector('h1');
+  const [from, big] = [heading.getBoundingClientRect(), fontSize(heading)];
+  state.open = null;
+  $('olaylar-dosya').hidden = true;
+  const scroller = $('olaylar-kaydirma');
+  scroller.classList.remove('acik');
+  $('olaylar-liste').style.top = '';
+  scroller.scrollTop = state.scroll;
+  const title = rowTitle(record);
+  if (!title) return;
+  const row = title.closest('button');
+  const [seen, place] = [scroller.getBoundingClientRect(), row.getBoundingClientRect()];
+  if (place.top < seen.top || place.bottom > seen.bottom) row.scrollIntoView({ block: 'center' });
+  if (!calm()) {
+    title.classList.add('kuculen');
+    title.animate([{ transform: placeOver(from, title.getBoundingClientRect(), big / fontSize(title)) }, { transform: 'none' }],
+      { duration: 460, easing: EASE }).finished.catch(() => {}).then(() => title.classList.remove('kuculen'));
+  }
+  row.focus({ preventScroll: true });
+}
+
+// --- Veri ---------------------------------------------------------------------------------------------------------
+
+function showStatus(text, retry) {
+  const line = $('olaylar-durum');
+  line.replaceChildren(...(text ? [span('', text)] : []));
+  line.dataset.durum = text ? 'uyari' : 'bos';
+  line.hidden = !text;
+  if (!retry) return;
+  const button = element('button', 'dugme', 'Yeniden dene');
+  button.type = 'button';
+  button.addEventListener('click', load);
+  line.append(button);
+}
+
+function redraw() {
+  drawRuler();
+  if (state.open) fillRecord(state.open);
+}
+
+async function load() {
+  if (state.loading) return;
+  state.loading = true;
+  state.failed = false;
+  showStatus('');
+  try {
+    if (!state.records.length) state.records = (await fetchWorldEvents()).records;
+    redraw();
+    const { effects, missing } = await fetchWorldEventEffects();
+    Object.assign(state, { effects, missing });
+    if (missing.length) showStatus(`Fiyatı alınamayan piyasalar: ${missing.map(marketName).join(', ')}`, true);
+  } catch (error) {
+    state.failed = true;
+    showStatus(state.records.length ? 'Piyasa fiyatları alınamadı.' : error.message, true);
+  } finally {
+    state.loading = false;
+  }
+  if (state.records.length) redraw();
+}
+
+/** Sayfa açılınca: süreler bugüne göre yazıldığı için ekran yeniden çizilir; fiyat günde bir, eksikse her açılışta alınır. */
+let loadedOn = '';
+function openPage() {
+  if (state.effects && !state.missing.length && loadedOn === localToday()) redraw();
+  else load().then(() => { loadedOn = localToday(); });
+}
+
+export function setupWorldEventsPage() {
+  bindPageButton('olaylar', openPage);
+  const byId = (id) => state.records.find((record) => record.id === id);
+  $('olaylar-cetvel').addEventListener('click', (event) => {
+    const row = event.target.closest('[data-kayit]');
+    if (row) openRecord(byId(row.dataset.kayit), true);
+  });
+  $('olaylar-dosya').addEventListener('click', (event) => {
+    const jump = event.target.closest('[data-git]');
+    if (jump) openRecord(byId(jump.dataset.git), false);
+    else if (event.target.closest('#olaylar-geri')) closeRecord();
+  });
+  $('olaylar-suzgec').addEventListener('click', (event) => {
+    const chosen = event.target.closest('[data-tur]');
+    if (!chosen) return;
+    state.kind = chosen.dataset.tur;
+    for (const button of $('olaylar-suzgec').querySelectorAll('[data-tur]')) button.setAttribute('aria-pressed', String(button === chosen));
+    drawRuler();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.defaultPrevented || currentPage() !== 'olaylar') return;
+    if (!document.querySelector('dialog[open]')) closeRecord();
+  });
+  let width = 0;
+  new ResizeObserver(([entry]) => { // yalnız genişlik: açılan olayın çizgisi yeni ene göre çizilir
+    if (entry.contentRect.width === width) return;
+    width = entry.contentRect.width;
+    if (state.open && width) drawOpenChart();
+  }).observe($('olaylar-kaydirma'));
+}
