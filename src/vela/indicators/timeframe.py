@@ -21,6 +21,7 @@ from vela.indicators.periods import PERIOD_RULES
 TIMEFRAME_NAMES = {"1w": "haftalık", "1mo": "aylık"}
 # Strateji kodundaki adlar: g.haftalik.sma(20), f.aylik.close
 CODE_NAMES = {"1w": "haftalik", "1mo": "aylik"}
+BAR_SIZE = "mum_boyu"  # G-1710: testin kendi mumları haftalıksa fiyatların `attrs`'ında "1w" yazar
 # İçinde bulunulan takvim ayını anlatan gösterge üst dilimde de grafiğin mumlarıyla hesaplanır: biten ayın mumundan
 # okunsaydı bir önceki ayın değeri görünürdü (G-1582).
 CALENDAR_INDICATORS = frozenset(("mevsimsellik", "takvim"))

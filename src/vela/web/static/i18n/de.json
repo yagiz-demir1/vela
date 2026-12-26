@@ -4778,7 +4778,6 @@
     "Katman (spot, vadeli, opsiyon) döndüren strateji saatlik testte henüz ölçülemiyor.": "Eine Strategie mit Ebenen (Spot, Future, Option) kann im stündlichen Test noch nicht gemessen werden.",
     "emir(...) saatlik testte henüz yok; çıkışı koşulla yaz.": "emir(...) gibt es im stündlichen Test noch nicht; schreibe den Ausstieg als Bedingung.",
     "Strateji testi günlük (1d) ya da kriptoda saatlik (1h) veride yapılır.": "Der Strategietest läuft mit Tagesdaten (1d) oder bei Krypto mit Stundendaten (1h).",
-    "Saatlik test sonucu başka teste gönderilemez: öteki testler günlük mumla çalışır.": "Ein stündliches Testergebnis kann nicht an einen anderen Test gesendet werden: Die anderen Tests nutzen Tageskerzen.",
     "Karşılaştırma günlük mumla çalışır; Test ayarlarında mumu Günlük seç.": "Der Vergleich nutzt Tageskerzen; wähle in den Testeinstellungen tägliche Kerzen.",
     "Saatlik test şimdilik sadece kripto çiftlerinde var: öteki piyasalarda 29.11.2024 öncesi saatlik veri yok. Bu sembolü günlük mumla test et.": "Den stündlichen Test gibt es vorerst nur für Kryptopaare: Für andere Märkte fehlen Stundendaten vor dem 29.11.2024. Teste dieses Symbol mit Tageskerzen.",
     "Bileşenler": "Zusammensetzung",
@@ -4845,13 +4844,11 @@
     "Kalıbın adı": "Name des Musters",
     "Kalıbın koşulları forma yazılır; hepsini değiştirebilir, yenilerini ekleyebilirsin.": "Die Bedingungen des Musters werden ins Formular geschrieben; du kannst alle ändern und neue hinzufügen.",
     "Kalıptan başla": "Mit Muster beginnen",
-    "Kendi göstergelerin (★) yalnız günlük değerle kullanılır.": "Deine eigenen Indikatoren (★) lassen sich nur mit Tageswerten verwenden.",
     "Kendi göstergeni Python ile yaz; kaydedince koşul listelerinin başında çıkar": "Schreibe deinen eigenen Indikator in Python; nach dem Speichern steht er oben in den Bedingungslisten",
     "Kendi koşulların": "Eigene Bedingungen",
     "Kod yazmadan: göstergelerden kendi koşullarını kur ya da 13 klasik stratejinin (kalıbın) sayılarını toplu dene. Anahtar istemez, ücretsizdir.": "Ohne Code: Baue eigene Bedingungen aus Indikatoren oder probiere die Zahlen von 13 klassischen Strategien (Mustern) gesammelt aus. Kein Schlüssel nötig, kostenlos.",
     "Koşullar bu adla saklanır; sonra \"Kalıptan başla\"dan açıp değiştirirsin.": "Die Bedingungen werden unter diesem Namen gespeichert; später öffnest und änderst du sie über „Mit Muster beginnen“.",
     "Koşullar nasıl okunur?": "Wie liest man die Bedingungen?",
-    "Mum formasyonları ve kırılımlar: 0'dan büyükse o gün görülmüş demektir.": "Kerzenmuster und Ausbrüche: größer als 0 bedeutet, dass es an diesem Tag aufgetreten ist.",
     "Ne denensin": "Was getestet wird",
     "Sayıları aralıkla dene": "Zahlen im Bereich testen",
     "✎ Yeni gösterge yaz": "✎ Neuen Indikator schreiben",
@@ -4921,7 +4918,24 @@
     "2000 yılından bugüne dünya olayları ve büyük ülke seçimleri; en yenisi üstte, solda tarih cetveli.": "Weltereignisse und Wahlen in großen Ländern seit 2000; das neueste oben, links ein Datumslineal.",
     "Başlığa bas: ne oldu, ne kadar sürdü, sonrasında piyasalar ne yaptı. Sayılar nedeni kanıtlamaz.": "Titel anklicken: was geschah, wie lange es dauerte, was die Märkte danach taten. Die Zahlen beweisen keine Ursache.",
     "Ölçmek için erken": "Zu früh zum Messen",
-    "En az 5 işlem günü gerekir": "Mindestens 5 Handelstage nötig"
+    "En az 5 işlem günü gerekir": "Mindestens 5 Handelstage nötig",
+    "Koşullar bu mumlarla hesaplanır.": "Bedingungen werden auf diesen Kerzen berechnet.",
+    "Saatlik: yalnız kripto. Öteki piyasalarda 29.11.2024 öncesi saatlik veri yok.": "Stündlich: nur Krypto. Für andere Märkte gibt es vor dem 29.11.2024 keine Stundendaten.",
+    "Haftalık: karar hafta bitince verilir.": "Wöchentlich: entschieden wird am Ende der Woche.",
+    "Mum formasyonları ve kırılımlar: 0'dan büyükse o mumda görülmüş demektir.": "Kerzenmuster und Ausbrüche: größer als 0 bedeutet, dass es auf dieser Kerze aufgetreten ist.",
+    "Kendi göstergelerin (★) hep testin mumuyla hesaplanır.": "Deine eigenen Indikatoren (★) werden immer auf den Kerzen des Tests berechnet.",
+    "Saatlik mum yalnız kriptoda var: önce kripto sembol seç.": "Stundenkerzen gibt es nur für Krypto: Wähle zuerst Krypto-Symbole.",
+    "Çapraz test günlük mumla çalışır.": "Der Kreuztest nutzt Tageskerzen.",
+    "Kaydedilen kod takipte ve çapraz testte günlük mumla çalışır; sonucu bu testten farklı çıkar.": "Nach dem Speichern läuft der Code in Verfolgung und Kreuztest auf Tageskerzen; die Ergebnisse weichen von diesem Test ab.",
+    "Parametre arama günlük mumla çalışır: önce Mum seçimini Günlük yap.": "Die Parametersuche nutzt Tageskerzen: Stelle die Kerzen zuerst auf Täglich.",
+    "Saatlik ve haftalık test sonucu başka teste gönderilemez: öteki testler günlük mumla çalışır.": "Ein stündliches oder wöchentliches Testergebnis kann nicht an einen anderen Test gesendet werden: Die anderen Tests nutzen Tageskerzen.",
+    "Saatlik mumda test çiftin kendi parasıyla (dolar) ölçülür; Varsayımlar'da para birimini \"yerel\" seç.": "Der Stundentest wird in der Währung des Paares (Dollar) gemessen; wähle in den Annahmen die Währung \"lokal\".",
+    "Saatlik mumda final dönemi kapalı.": "Für Stundenkerzen ist die finale Phase gesperrt.",
+    "Haftalık mum: karar haftanın son işlem gününün kapanışında verilir; ölçüler günlük sermayeden.": "Wochenkerzen: Entschieden wird zum Schluss des letzten Handelstags der Woche; Kennzahlen aus dem täglichen Kapital.",
+    "Katmanlı strateji (spot, vadeli, opsiyon) yalnız günlük mumda ölçülür.": "Eine mehrschichtige Strategie (Spot, Futures, Option) wird nur auf Tageskerzen gemessen.",
+    "emir(...) yalnız günlük mumda ölçülür; günlük mum seç ya da çıkışı koşulla yaz.": "emir(...) wird nur auf Tageskerzen gemessen; wähle Tageskerzen oder schreibe den Ausstieg als Bedingung.",
+    "Mum boyu": "Kerzengröße",
+    "sonraki mumun açılışı": "Eröffnung der nächsten Kerze"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -6031,6 +6045,10 @@
     "En az {} işlem günü": "Mindestens {1} Handelstage",
     "{} işlem günü sonra": "{1} Handelstage später",
     "{}, olay öncesine göre": "{1}, gegenüber dem Stand davor",
-    "Fiyatı alınamayan piyasalar: {}": "Märkte ohne Kurse: {1}"
+    "Fiyatı alınamayan piyasalar: {}": "Märkte ohne Kurse: {1}",
+    "{} saatlik mum: karar mumun kapanışında, işlem sonraki mumun açılışında. Ölçüler gün sonu (UTC) sermayesinden; gün içindeki en derin düşüş görünmez.": "{1}-Stunden-Kerzen: Entscheidung zum Kerzenschluss, Handel zur nächsten Eröffnung. Kennzahlen aus Tagesendkapital (UTC); der tiefste Rückgang im Tag fehlt.",
+    "zaman=\"{}\" yalnız günlük mumda kullanılabilir; kodda zaman=... kısmını sil.": "zaman=\"{1}\" ist nur auf Tageskerzen nutzbar; entferne zaman=... aus dem Code.",
+    "{} saatlik mumda kullanılamaz: günde bir değeri var ve günün ilk saatinde henüz bilinmiyor; test geleceğe bakardı.": "{1} ist auf Stundenkerzen nicht nutzbar: Es gibt einen Wert pro Tag, der in der ersten Stunde noch unbekannt ist; der Test sähe in die Zukunft.",
+    "Saatlik mum yalnız kriptoda var ({} değil): öteki piyasalarda 29.11.2024 öncesi saatlik veri yok. Günlük ya da haftalık seç.": "Stundenkerzen gibt es nur für Krypto (nicht {1}): Für andere Märkte fehlen Stundendaten vor dem 29.11.2024. Wähle täglich oder wöchentlich."
   }
 }

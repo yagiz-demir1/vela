@@ -10,6 +10,7 @@
   `source`: "gemini" (varsayılan), "sablon" (G-809: hazır şablon taraması, anahtar istemez) ya da "kendi" (G-828:
   `code` alanındaki kullanıcı kodu tek aday olarak; anahtar istemez) ya da "parametre" (G-829: `code`'un sayı
   parametreleri `ranges` aralıklarıyla; her kombinasyon bir aday, en çok `param_grid.MAX_COMBOS`).
+  `timeframe`: koşulların hesaplandığı mum (G-1710: "1w"; G-1711: "1h", "2h", "4h", yalnız kripto).
 - `GET /api/research/param-limits`: parametre aramanın sınırları ve süre tahmininin payları (G-906).
 - `POST /api/research/param-steps` `{ranges}`: sınırlara sığan en küçük adımlar (G-904).
 - `GET /api/research/active`: süren oturumun ilerlemesi ve kalan süresi; yoksa null (G-906).
@@ -31,12 +32,13 @@ from pydantic import BaseModel, Field
 
 import vela.ui.watchlists as watchlists
 from vela.data import fundamentals_pit, yahoo_errors
+from vela.data.binance import is_crypto
 from vela.data.history import (DEFAULT_START, EARLY_STARTS, LATE_DAYS, default_test_start, lacks_early_years, shared_history,
                                without_early_years)
 from vela.data.membership import ESTIMATED_UNTIL, HISTORY_START, load_events
 from vela.data.symbols import ADDED_INDEXES, NOT_STOCK_INDEX, load_symbols
 from vela.engine.sessions import TIMINGS
-from vela.research import param_grid, store
+from vela.research import bars, param_grid, store
 from vela.research.gemini import GeminiProposer, QuotaExhausted
 from vela.research.keys import key_file, load_keys
 from vela.research.own_code import OwnCodeProposer, checked_code
@@ -48,7 +50,7 @@ from vela.research.evaluate import evaluate_candidate, weekly_points
 from vela.strategies.sandbox import run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
 from vela.validation.holdout import holdout_start
-from vela.web.assumptions import Assumptions, describe_for_model, native_currency, symbol_currency, usd_window
+from vela.web.assumptions import Assumptions, describe_for_model, measure_currency, native_currency, symbol_currency, usd_window
 from vela.web.benchmarks import LIST_INDEX
 from vela.web.history_api import ORIGIN_PATTERN
 from vela.web.portfolio_measure import evaluate_universe, portfolio_cash
@@ -126,16 +128,32 @@ class ResearchStart(BaseModel):
     origin: str | None = Field(default=None, pattern=ORIGIN_PATTERN)  # G-1262: gönderildiği geçmiş kaydı
     # G-123: ekrandaki testlerle aynı varsayımlar; verilmezse eski hesap (kapanışta işlem, faizsiz).
     assumptions: Assumptions = Field(default_factory=Assumptions)
+    timeframe: Literal["1h", "2h", "4h", "1d", "1w"] = "1d"  # G-1710, G-1711: koşulların hesaplandığı mum
+
+
+def refuse_hours(symbols: list[str], codes: list[str], assumptions: Assumptions) -> None:
+    """G-1711: saatlik mumda ölçülemeyen istek nedeniyle 400."""
+    if others := [symbol for symbol in symbols if not is_crypto(symbol)]:
+        raise HTTPException(400, f"Saatlik mum yalnız kriptoda var ({', '.join(others[:3])} değil): öteki piyasalarda 29.11.2024 "
+                                 "öncesi saatlik veri yok. Günlük ya da haftalık seç.")
+    if any(measure_currency(symbol, assumptions) != symbol_currency(symbol) for symbol in symbols):
+        raise HTTPException(400, "Saatlik mumda test çiftin kendi parasıyla (dolar) ölçülür; Varsayımlar'da para birimini \"yerel\" seç.")
+    try:
+        for code in codes:
+            bars.refuse_hourly_code(code)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
 
 
 def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], results_db: str,
                              check_own_page: Callable[[Request], None], proposer_factory=None,
                              runner: Callable | None = None,
+                             read_hours: Callable[[str, str], pd.DataFrame] | None = None,
                              prefetch: Callable[[list[str]], None] = lambda symbols: None) -> None:
     """Araştırma yollarını uygulamaya ekler.
 
     read_daily(sembol): grafiğin gördüğü günlük mumlar (saat dilimsiz tarih indeksi); hata → istisna.
-    proposer_factory(anahtarlar): `Proposer`; verilmezse Gemini. runner: kodu evrende çalıştıran fonksiyon.
+    read_hours(sembol, mum): saatlik mumlar (UTC). proposer_factory(anahtarlar): `Proposer`; verilmezse Gemini. runner: kodu evrende çalıştıran fonksiyon.
     """
     uses_gemini = proposer_factory is None
     factory = proposer_factory or (lambda keys: GeminiProposer(keys))
@@ -145,8 +163,12 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
     # kapanışta.
     run_own_code = runner or partial(run_strategy_code_many, timings=TIMINGS, read_daily=read_daily, layers=True, orders=True)
 
-    def runner_for(session: dict) -> Callable:
-        return run_own_code if session.get("source") in ("kendi", "parametre") else run_code
+    def runner_for(session: dict, hours: dict[str, pd.DataFrame] | None = None) -> Callable:
+        run = run_own_code if session.get("source") in ("kendi", "parametre") else run_code
+        timeframe = session.get("timeframe") or bars.DAILY
+        if timeframe == bars.WEEKLY:
+            return bars.weekly_runner(run)
+        return bars.hourly_runner(run, hours, timeframe) if timeframe in bars.HOURLY else run
 
     active: dict = {"session": None, "stop": None, "thread": None}
     proposers: dict[int, object] = {}
@@ -172,15 +194,27 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         first = min(pd.Timestamp(EARLY_STARTS[symbol]) for symbol in symbols)
         return (first + pd.Timedelta(days=LATE_DAYS)).date().isoformat()
 
-    def load_frames(symbols: list[str], currency: str = "local", session_id: int | None = None) -> tuple[dict, list[str]]:
+    def load_frames(symbols: list[str], currency: str = "local", session_id: int | None = None,
+                    hours: dict[str, pd.DataFrame] | None = None, timeframe: str = bars.DAILY) -> tuple[dict, list[str]]:
+        """(günlük mumlar, yüklenemeyenler). `hours` verilirse saatlik mumlar okunup oraya yazılır, günler onlardan kurulur."""
+        def read(symbol: str) -> pd.DataFrame:
+            if hours is None:
+                return read_daily(symbol)
+            table = read_hours(symbol, timeframe)
+            if table.empty:
+                return table
+            hours[symbol] = table.set_axis(table.index.tz_convert("UTC").tz_localize(None)) if table.index.tz is not None else table
+            return bars.day_candles(hours[symbol])
+
         frames, failed = {}, []
         with yahoo_errors.patient(LIMIT_WAIT_SECONDS):  # G-1032: sınıra takılan eski üyeler sessizce düşmesin
-            prefetch(list(symbols))
+            if hours is None:
+                prefetch(list(symbols))
         for number, symbol in enumerate(symbols, 1):
             if session_id is not None:
                 store.update_session(results_db, session_id, "calisiyor", f"Veri yükleniyor ({number}/{len(symbols)})")
             try:
-                frame = read_daily(symbol)
+                frame = read(symbol)
             except Exception:  # indirilemeyen sembol atlanır; mesajda yazılır
                 failed.append(symbol)
                 continue
@@ -199,11 +233,12 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             return evaluate_candidate
         assumptions = Assumptions(**session["assumptions"])
         members = session_universe(session)
+        bar_notes = bars.notes(session.get("timeframe"))
 
         def evaluator(frames, positions, cost_bps, **timing) -> dict:
             result = evaluate_universe(frames, positions, cost_bps, assumptions, read_daily, compare_cash=True,
                                        member=members.member, **timing)
-            result["notes"] += member_notes(members, positions, frames)[0]  # G-1032
+            result["notes"] = bar_notes + result["notes"] + member_notes(members, positions, frames)[0]  # G-1032
             return result
 
         return evaluator
@@ -233,7 +268,10 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
     def background(session_id: int, symbols: list[str], proposer, stop: threading.Event, batch: int, codes: list[str]) -> None:
         try:
             fundamentals_pit.want(*codes)  # G-1553: g.fk() gibi oran varsa finansal veri indirilir (G-285)
-            frames, failed = load_frames(symbols, session_currency(store.get_session(results_db, session_id)), session_id)
+            session = store.get_session(results_db, session_id)
+            timeframe = session["timeframe"] or bars.DAILY
+            hours = {} if timeframe in bars.HOURLY else None
+            frames, failed = load_frames(symbols, session_currency(session), session_id, hours, timeframe)
             if not frames:
                 store.update_session(results_db, session_id, "hata", "Evrendeki hiçbir sembolün verisi yüklenemedi.")
                 return
@@ -241,12 +279,11 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             development = {s: df[df.index < boundary] for s, df in frames.items() if (df.index < boundary).any()}
             note = f"Yüklenemeyen semboller: {', '.join(failed)}. " if failed else ""
             store.update_session(results_db, session_id, "calisiyor", f"{note}Adaylar isteniyor…")
-            session = store.get_session(results_db, session_id)
             day = session["start_date"]
             if day and not any((df.index >= day).any() for df in development.values()):
                 store.update_session(results_db, session_id, "hata", f"Başlangıç gününden ({day}) sonra geliştirme döneminde fiyat yok.")
                 return
-            run_session(results_db, session_id, proposer, development, stop=stop, runner=runner_for(session), batch=batch,
+            run_session(results_db, session_id, proposer, development, stop=stop, runner=runner_for(session, hours), batch=batch,
                         evaluator=evaluator_for(session))
         except Exception as exc:  # beklenmeyen hata da oturumda görünsün
             store.update_session(results_db, session_id, "hata", str(exc))
@@ -313,6 +350,7 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             result.append({"name": name, "count": len(symbols), "index": index,
                            "index_name": names.get(index) if index else None,
                            "stocks": bool(symbols) and all(s in stock for s in symbols),
+                           "crypto": bool(symbols) and all(is_crypto(s) for s in symbols),  # G-1711: saatlik mum açılır
                            "history_since": HISTORY_START.get(name),  # G-1032: o günkü üyelerle ölçülebilen liste
                            "history_estimated_until": ESTIMATED_UNTIL.get(name),  # G-995: öncesi tahmin
                            "tested": len(universe(name, lists, events).symbols) if symbols else 0})  # eski üyelerle
@@ -398,6 +436,9 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             members = universe(body.universe)
             symbols, universe_name = [s for s in members.symbols if s not in members.former], body.universe
             former = members.former if members.index else None
+        hourly, timeframe = body.timeframe in bars.HOURLY, None if body.timeframe == bars.DAILY else body.timeframe
+        if hourly:
+            refuse_hours(symbols + (former or []), codes, body.assumptions)
         if day is None:  # G-1162: oturuma yazılır; günü boş eski oturumlar verinin ilk gününden kalır
             day = default_test_start(symbols + (former or []), native_currency(symbols, body.assumptions.currency))
             day = None if cutoff and day and day >= cutoff else day
@@ -410,19 +451,21 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
                 proposer = TemplateProposer(store.tried_codes(
                     results_db, symbols, "sablon", former, tested_from(symbols, body.assumptions), day,
                     lambda cost, stored: same_conditions(body.assumptions, body.cost_bps, stored, cost),
-                    own_interest=body.assumptions.cash == "rate" and len({symbol_currency(symbol) for symbol in symbols}) > 1))
+                    own_interest=body.assumptions.cash == "rate" and len({symbol_currency(symbol) for symbol in symbols}) > 1,
+                    timeframe=timeframe))
             else:
                 proposer = factory(load_keys())
         except QuotaExhausted as exc:
             raise HTTPException(400, str(exc)) from None
         if hasattr(proposer, "conditions"):  # modele test koşulları da anlatılır (Gemini)
-            proposer.conditions = describe_for_model(body.assumptions, body.cost_bps)
+            proposer.conditions = "\n".join([describe_for_model(body.assumptions, body.cost_bps, bars.UNITS[timeframe or bars.DAILY]),
+                                             *bars.for_model(timeframe)])
         with guard:
             if active["session"] is not None:
                 raise HTTPException(409, "Bir araştırma zaten çalışıyor; önce durdur ya da bitmesini bekle.")
             session_id = store.create_session(results_db, text, symbols, universe_name, budget, body.cost_bps,
                                               assumptions=body.assumptions.model_dump(), source=body.source, former=former,
-                                              start_date=day, origin=body.origin)
+                                              start_date=day, origin=body.origin, timeframe=timeframe)
             stop = threading.Event()
             per_request = body.per_request if body.source == "gemini" else BATCH  # G-903: yalnız modelin ayarı
             thread = threading.Thread(target=background, args=(session_id, symbols + (former or []), proposer, stop, per_request, codes), daemon=True)
@@ -477,6 +520,8 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             raise HTTPException(404, str(exc)) from None
         if candidate["final"] is not None:
             raise HTTPException(400, "Final dönemi bu aday için zaten açıldı; her aday için bir kez açılır.")
+        if session["timeframe"] in bars.HOURLY:
+            raise HTTPException(400, "Saatlik mumda final dönemi kapalı.")
         frames, _ = load_frames(session_universe(session).symbols, session_currency(session))
         result = candidate["result"] or {}
         if result.get("warm_from", result.get("first_date", "")) >= DEFAULT_START:  # G-1033: aday 2000'den ölçülmüştü; final

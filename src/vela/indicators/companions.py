@@ -100,15 +100,24 @@ class AlarmLoader:
 
 class StrictLoader:
     """Toplanan kapanışların okuyucusu; `strict`: göstergeler veri yokken boş değer yerine hata verir. `fresh`: aynı
-    piyasanın son günü de gelmiş olmalı (takip: yazılan pozisyon sonradan değişmez)."""
+    piyasanın son günü de gelmiş olmalı (takip: yazılan pozisyon sonradan değişmez). `own_bars` (G-1710): testin kendi
+    mumları haftalık, tarihleri haftanın son işlem günü; başka sembollerin mumları da öyle verilir. `g.haftalik`'te ise
+    tarih dönemin son takvim günüdür."""
 
     strict = True
 
-    def __init__(self, closes: Closes, fresh: bool = False, members: dict[str, breadth.Members] | None = None):
+    def __init__(self, closes: Closes, fresh: bool = False, members: dict[str, breadth.Members] | None = None,
+                 own_bars: bool = False):
+        self.own_bars = own_bars
         self.closes = closes
         self.members = members or {}
         self.fresh = fresh
 
     def __call__(self, symbol: str, timeframe: str) -> pd.DataFrame:
         frame = self.closes[symbol]
-        return higher_bars(frame, timeframe) if timeframe in PERIOD_RULES else frame
+        if timeframe not in PERIOD_RULES:
+            return frame
+        if not self.own_bars:
+            return higher_bars(frame, timeframe)
+        known = frame.dropna(subset=["close"])
+        return known.groupby(known.index.to_period(PERIOD_RULES[timeframe])).tail(1)

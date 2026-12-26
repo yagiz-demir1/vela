@@ -528,7 +528,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         return prices
 
     register_research_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
-                             proposer_factory=research_proposer, runner=research_runner, prefetch=prefetch_daily)
+                             proposer_factory=research_proposer, runner=research_runner, prefetch=prefetch_daily,
+                             read_hours=lambda symbol, timeframe: clean_candles(read_or_download(symbol, timeframe)[0]))
     register_scan_routes(app, refresh_daily=lambda symbol: read_or_download(symbol, "1d", read=False),
                          store_root=store_root,
                          enrich=with_fundamentals,
