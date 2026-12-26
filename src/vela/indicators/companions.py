@@ -17,7 +17,6 @@ from concurrent.futures import ThreadPoolExecutor
 import pandas as pd
 
 from vela.data import breadth, yahoo_errors
-from vela.data.store import resample_prices
 from vela.indicators import genislik, relative, sector
 from vela.indicators.timeframe import PERIOD_RULES, higher_bars
 
@@ -118,4 +117,7 @@ class StrictLoader:
         frame = self.closes[symbol]
         if timeframe not in PERIOD_RULES:
             return frame
-        return resample_prices(frame, timeframe) if self.own_bars else higher_bars(frame, timeframe)
+        if not self.own_bars:
+            return higher_bars(frame, timeframe)
+        known = frame.dropna(subset=["close"])
+        return known.groupby(known.index.to_period(PERIOD_RULES[timeframe])).tail(1)

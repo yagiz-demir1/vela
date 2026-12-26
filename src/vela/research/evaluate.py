@@ -262,14 +262,18 @@ def order_details(details: dict, closes: pd.DataFrame, daily: dict[str, pd.Serie
             "avg_hold_days": sum(row["days_held"] for row in symbols) / trades if trades else None}
 
 
-def hour_details(details: dict, closes: pd.DataFrame, shares: dict[str, pd.Series]) -> dict:
-    """G-1711: saatlik mumda süreler günün pozisyonda geçen payından (`shares`) sayılır; al-tut ilk kapanıştan."""
+def hour_details(details: dict, closes: pd.DataFrame, held: dict[str, pd.Series]) -> dict:
+    """G-1711: saatlik mumda süreler pozisyonda geçen mumlardan (`held`) sayılır; al-tut ilk kapanıştan."""
     symbols = []
     for row in details["symbols"]:
-        close, share = closes[row["symbol"]].dropna(), shares[row["symbol"]]
-        symbols.append({**row, "days_held": float(share.sum()), "exposure": float(share.mean()), "buy_hold": buy_hold_return(close)})
+        bars = held[row["symbol"]]
+        days = bars.groupby(bars.index.normalize()).mean()
+        symbols.append({**row, "days_held": float(days.sum()), "exposure": float(bars.mean()),
+                        "buy_hold": buy_hold_return(closes[row["symbol"]].dropna())})
     trades = sum(row["trades"] for row in symbols)
-    return {**details, "symbols": symbols, "avg_hold_days": sum(row["days_held"] for row in symbols) / trades if trades else None}
+    any_bar = pd.concat(held, axis=1).eq(True).any(axis=1)
+    return {**details, "symbols": symbols, "exposure": float(any_bar.mean()),
+            "avg_hold_days": sum(row["days_held"] for row in symbols) / trades if trades else None}
 
 
 def shared_closes(frames: dict[str, pd.DataFrame], shared: dict | None = None) -> pd.DataFrame:
@@ -303,7 +307,7 @@ def evaluate_candidate(
     steps: "dict[str, pd.DataFrame] | None" = None, member: Member | None = None,
     short_interest: Collection[str] = (), book: LayeredBook | None = None,
     daily: dict[str, pd.Series] | None = None, skip: Collection[str] = (), shared: dict | None = None,
-    shares: dict[str, pd.Series] | None = None
+    held_bars: dict[str, pd.Series] | None = None
 ) -> dict:
     """Adayın evrendeki sonucu (JSON'a hazır).
 
@@ -319,7 +323,7 @@ def evaluate_candidate(
     üyeliğe göre kesilmiş olmalıdır: üye değilken görülen pozisyon, kilitli günde satılamamış sayılır (`members_only`).
     `short_interest` (G-1038): açığa satışta teminatı ve satış tutarı da faiz kazanan semboller (`run_portfolio`).
     `daily` (G-1411): adımlar gün içi emirlerden geliyorsa sembol başına günlük pozisyon (süreler ondan sayılır).
-    `shares` (G-1711): adımlar saatlik mumlardan geliyorsa sembol başına günün pozisyonda geçen payı.
+    `held_bars` (G-1711): adımlar saatlik mumlardan geliyorsa sembol başına mumda pozisyon olup olmadığı.
     `book` (G-1220): katmanlı stratejinin hesapları; stratejinin getirisi, işlemleri ve ayrıntıları ondan okunur, sonuca
     `layers` (katman raporu) eklenir. `positions` o zaman spot ve vadelilerin toplam hedefidir.
     `skip` (G-1290): çağıranın okumayacağı bölümler (`SKIPPABLE`'dan); hesaplanmaz ve sonuçta yer almaz. Öteki bölümler
@@ -440,8 +444,8 @@ def evaluate_candidate(
         if "cost" in parts:
             free = {symbol: 0.0 for symbol in closes.columns}
             parts["cost"]["free_return"] = finite_or_none(equity_metrics(strategy_run(free)["equity"])["total_return"])
-        if "details" in parts and shares is not None:
-            parts["details"] = hour_details(parts["details"], closes, shares)
+        if "details" in parts and held_bars is not None:
+            parts["details"] = hour_details(parts["details"], closes, held_bars)
         elif "details" in parts:
             parts["details"] = (daily_details(parts["details"], closes, member) if daily is None
                                 else order_details(parts["details"], closes, daily, member))

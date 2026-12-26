@@ -15,6 +15,8 @@ from vela.indicators.custom import embedded_source
 from vela.research import bars
 from vela.strategies.sandbox import run_strategy_code_many
 from vela.web.app import create_app
+from vela.web.assumptions import Assumptions, describe_for_model
+from vela.web.portfolio_measure import evaluate_universe
 
 BASE = "http://127.0.0.1:8000"
 OWN = {"Origin": BASE}
@@ -115,6 +117,14 @@ def test_weekly_reads_the_index_known_on_that_day():
     assert (held.iloc[2:] == expected.iloc[2:]).mean() > 0.99
 
 
+def test_weekly_reads_the_sector_peers():
+    """Sektör göstergesi haftalıkta da çalışır: öteki hisselerin yalnız kapanışları okunur."""
+    code = '@strateji(ad="S")\ndef k(f, g, p):\n    v = g.sektor_rsi_fark()\n    return v > 0, v <= 0\n'
+    held = run_strategy_code_many(code, {"GARAN.IS": bars.weekly_bars(daily_candles(1))},
+                                  read_daily=lambda symbol: daily_candles(sum(map(ord, symbol))))["positions"]["GARAN.IS"]
+    assert 0.2 < held.mean() < 0.8
+
+
 # --- Saatlik ----------------------------------------------------------------------------
 
 
@@ -132,6 +142,36 @@ def test_hourly_equals_the_chart_panels_hourly_test(client, assumptions, span):
     assert ours["details"]["avg_hold_days"] == pytest.approx(hours / 24 / len(panel["trades"]), rel=0.02)
     assert 0.2 < ours["details"]["exposure"] < 0.8
     assert ours["last_date"] == "2023-03-31"  # final dönemi hiç okunmaz
+
+
+def test_time_in_the_market_counts_bars_not_steps():
+    """Gün sonu adımı fazladandır: yalnız günün son 4 saatinde pozisyonda olan strateji zamanın altıda birinde piyasadadır."""
+    index = pd.date_range("2024-01-01", periods=600, freq="4h")
+    table = pd.DataFrame({"open": 100.0, "high": 100.0, "low": 100.0, "close": 100.0}, index=index)
+    decided = pd.Series((index.hour == 16).astype(float), index=index)
+    days = index.normalize().unique()
+    frames = {"BTCUSDT": bars.day_candles(table.assign(volume=1.0))}
+    positions = {"BTCUSDT": pd.Series(0.0, index=days)}
+    details = evaluate_universe(frames, positions, 0, Assumptions(), None, hours={"BTCUSDT": (table, decided)})["details"]
+    assert details["exposure"] == details["symbols"][0]["exposure"] == pytest.approx(1 / 6, abs=0.01)
+
+
+def test_hanging_code_cannot_lock_the_workshop_for_long():
+    limits = []
+    hours = {f"C{i}": hourly_candles() for i in range(50)}
+
+    def run(code, frames, timeout):
+        limits.append(timeout)
+        return {"positions": {symbol: pd.Series(0.0, index=frame.index) for symbol, frame in frames.items()}}
+    frames = {symbol: bars.day_candles(table) for symbol, table in hours.items()}
+    bars.hourly_runner(run, hours, "1h")(FAST, frames)
+    assert limits == [300.0]
+
+
+@pytest.mark.parametrize("timeframe, expected", [("4h", "sonraki mumun açılışında"), ("1w", "haftanın son işlem gününün")])
+def test_model_is_told_the_real_execution_time(timeframe, expected):
+    text = "\n".join([describe_for_model(Assumptions(), 10, bars.UNITS[timeframe]), *bars.for_model(timeframe)])
+    assert expected in text and "sinyal günün kapanışında" not in text and bars.NAMES[timeframe] in text
 
 
 @pytest.mark.parametrize("timeframe, count", [("2h", 2), ("4h", 4)])

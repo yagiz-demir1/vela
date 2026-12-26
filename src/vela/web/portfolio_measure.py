@@ -188,7 +188,7 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
         compare_cash = False
     steps: dict[str, pd.DataFrame] | None = None if timing == "kapanis" and orders is None and hours is None else {}
     daily: dict[str, pd.Series] | None = None if orders is None else {}
-    shares: dict[str, pd.Series] | None = None if hours is None else {}
+    held_bars: dict[str, pd.Series] | None = None if hours is None else {}
     counts: list[dict] = []
     skipped: dict[str, float] = {}
     errors: dict[str, str] = {}
@@ -230,7 +230,7 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
         if short_note:
             blocked += 1
         if hours is not None:
-            price, kept[symbol], shares[symbol] = hour_steps(*hours[symbol], frame.index)
+            price, kept[symbol], held_bars[symbol] = hour_steps(*hours[symbol], frame.index)
             rate = (measure.close / frame["close"]).reindex(price.index.normalize()).to_numpy(dtype=float)
             steps[symbol] = price.mul(rate, axis=0)
             continue
@@ -301,7 +301,7 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
     result = evaluate_candidate(measured_frames, portfolio_positions, cost_bps, cash_returns=cash_returns,
                                 risk_free=risk_free, steps=steps, member=member, short_interest=futures,
                                 book=None if legs is None else LayeredBook(accounts, earned(cash_returns)), daily=daily,
-                                shared=shared, shares=shares)
+                                shared=shared, held_bars=held_bars)
     if orders is not None:
         result["orders"] = totals
     if legs is not None:

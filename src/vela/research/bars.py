@@ -23,7 +23,8 @@ DAILY, WEEKLY = "1d", "1w"
 HOURLY = ("1h", "2h", "4h")
 TIMEFRAMES = (*HOURLY, DAILY, WEEKLY)
 NAMES = {"1h": "1 saatlik", "2h": "2 saatlik", "4h": "4 saatlik", DAILY: "günlük", WEEKLY: "haftalık"}
-HOURLY_TIMEOUT = 60.0  # sembol başına: yedi yıllık saatlik veride geleceğe bakma denetimi kodu onlarca kez çalıştırır
+UNITS = {**dict.fromkeys(HOURLY, "saat"), DAILY: "gün", WEEKLY: "hafta"}
+HOURLY_TIMEOUT = (60.0, 10.0, 300.0)  # saniye: taban, sembol başına, en çok (takılan kod atölyeyi uzun süre kilitlemesin)
 WEEKLY_NOTE = "Haftalık mum: karar haftanın son işlem gününün kapanışında verilir; ölçüler günlük sermayeden."
 HOURLY_NOTE = ("{name} mum: karar mumun kapanışında, işlem sonraki mumun açılışında. Ölçüler gün sonu (UTC) sermayesinden; "
                "gün içindeki en derin düşüş görünmez.")
@@ -40,8 +41,12 @@ def for_model(timeframe: str | None) -> list[str]:
     """Yapay zekâya verilen istemde mum boyu satırı; günlükte yok."""
     if timeframe in (None, DAILY):
         return []
-    line = f"- Mumlar: kod {NAMES[timeframe]} mumlarda çalışır; uzunluklar bu mumların sayısıdır."
-    return [line + (" İşlem sonraki mumun açılışında; faiz, makro, endeks ve sektör göstergeleri kullanılamaz." if timeframe in HOURLY else "")]
+    name = NAMES[timeframe]
+    lines = [f'- Mumlar: kod {name} mumlarda çalışır. Bu istemde "günlük" ya da "gün" geçen yerde {name} mum anla; '
+             "gösterge uzunlukları bu mumların sayısıdır."]
+    if timeframe in HOURLY:
+        lines.append("- Faiz, makro, endeks ve sektör göstergeleri kullanılamaz.")
+    return lines
 
 
 def _refuse(result: dict) -> None:
@@ -97,7 +102,8 @@ def hourly_runner(run: Callable, hours: dict[str, pd.DataFrame], timeframe: str)
     def runner(code: str, frames: dict[str, pd.DataFrame]) -> dict:
         refuse_hourly_code(code)
         seen = {symbol: hours[symbol][hours[symbol].index.normalize().isin(frame.index)] for symbol, frame in frames.items()}
-        result = run(code, seen, timeout=10.0 + HOURLY_TIMEOUT * len(seen))
+        base, each, most = HOURLY_TIMEOUT
+        result = run(code, seen, timeout=min(base + each * len(seen), most))
         _refuse(result)
         decided = {symbol: held.astype(float) for symbol, held in result["positions"].items()}
         return {**result, "hours": {symbol: (seen[symbol], held) for symbol, held in decided.items()},
@@ -107,7 +113,7 @@ def hourly_runner(run: Callable, hours: dict[str, pd.DataFrame], timeframe: str)
 
 
 def hour_steps(bars: pd.DataFrame, decided: pd.Series, days: pd.DatetimeIndex) -> tuple[pd.DataFrame, pd.Series, pd.Series]:
-    """(adımların fiyatı `close` sütununda, adımlarda tutulan pozisyon, günün pozisyonda geçen payı).
+    """(adımların fiyatı `close` sütununda, adımlarda tutulan pozisyon, mumda pozisyon var mı).
 
     Adımlar her mumun açılışı ve gün sonu kapanışıdır; mumun kararı sonraki mumun açılışında uygulanır. Zaman damgası
     yalnız sıra içindir: günün saatleri 00:00–12:00 arasına sıkıştırılır, gün sonu `CLOSE_STEP`'tedir (`sessions.is_close`).
@@ -124,5 +130,4 @@ def hour_steps(bars: pd.DataFrame, decided: pd.Series, days: pd.DatetimeIndex) -
     ends = pd.Series(bars["close"].to_numpy(dtype=float)[last], index=day[last] + CLOSE_STEP)
     price = pd.concat([opens, ends]).sort_index()
     positions = pd.concat([pd.Series(held, index=opens.index), pd.Series(held[last], index=ends.index)]).sort_index()
-    share = pd.Series((held != 0).astype(float), index=day).groupby(level=0).mean()
-    return price.to_frame("close"), positions, share
+    return price.to_frame("close"), positions, pd.Series(held != 0, index=bars.index)

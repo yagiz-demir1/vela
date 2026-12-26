@@ -458,7 +458,8 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         except QuotaExhausted as exc:
             raise HTTPException(400, str(exc)) from None
         if hasattr(proposer, "conditions"):  # modele test koşulları da anlatılır (Gemini)
-            proposer.conditions = "\n".join([describe_for_model(body.assumptions, body.cost_bps), *bars.for_model(timeframe)])
+            proposer.conditions = "\n".join([describe_for_model(body.assumptions, body.cost_bps, bars.UNITS[timeframe or bars.DAILY]),
+                                             *bars.for_model(timeframe)])
         with guard:
             if active["session"] is not None:
                 raise HTTPException(409, "Bir araştırma zaten çalışıyor; önce durdur ya da bitmesini bekle.")
