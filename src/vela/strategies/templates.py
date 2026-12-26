@@ -34,8 +34,8 @@ def _r(left: dict, op: str, right) -> dict:
 
 
 def _above(left: dict, right) -> dict:
-    """Üstündeyken içeride, altına inince nakitte."""
-    return {"entry": [_r(left, ">", right)], "exit": [_r(left, "<", right)]}
+    """Üstündeyken içeride, değilken nakitte (ayrı çıkış koşulu yok)."""
+    return {"entry": [_r(left, ">", right)], "exit": None}
 
 
 _CLOSE = _s("close")

@@ -4746,10 +4746,8 @@
     "\"Yukarı keser\": önceki mumda altındaydı, bu mumda üstünde.": "„Kreuzt nach oben“: in der vorherigen Kerze darunter, in dieser Kerze darüber.",
     "13 klasik stratejinin (kalıbın) parametre varyasyonları kendiliğinden denenir.": "Parametervarianten von 13 klassischen Strategien (Mustern) werden automatisch ausprobiert.",
     "Aynı koşulları Parametre arama'ya gönderir: uzunluklar ve eşikler aralıklarla denenir": "Schickt dieselben Bedingungen an die Parametersuche: Längen und Schwellen werden über Bereiche ausprobiert",
-    "Bütün kalıpları tara": "Alle Muster durchsuchen",
     "Eklemek istediğin koşullar": "Bedingungen, die du hinzufügen willst",
     "Giriş doğru olduğu gün pozisyon açılır, çıkış doğru olduğu gün kapanır; arada pozisyon korunur.": "Eine Position wird am Tag eröffnet, an dem der Einstieg zutrifft, und am Tag geschlossen, an dem der Ausstieg zutrifft; dazwischen wird sie gehalten.",
-    "Göstergeleri, ayarlarını ve giriş çıkış koşullarını sen seçersin; kurduğun kural bir kez test edilir.": "Du wählst die Indikatoren, ihre Einstellungen und die Bedingungen für Einstieg und Ausstieg; deine Regel wird einmal getestet.",
     "Kalıbı kaydet": "Muster speichern",
     "Kalıbı sil": "Muster löschen",
     "Kalıbın adı": "Name des Musters",
@@ -4761,7 +4759,6 @@
     "Kod yazmadan: göstergelerden kendi koşullarını kur ya da 13 klasik stratejinin (kalıbın) sayılarını toplu dene. Anahtar istemez, ücretsizdir.": "Ohne Code: Baue eigene Bedingungen aus Indikatoren oder probiere die Zahlen von 13 klassischen Strategien (Mustern) gesammelt aus. Kein Schlüssel nötig, kostenlos.",
     "Koşullar bu adla saklanır; sonra \"Kalıptan başla\"dan açıp değiştirirsin.": "Die Bedingungen werden unter diesem Namen gespeichert; später öffnest und änderst du sie über „Mit Muster beginnen“.",
     "Koşullar nasıl okunur?": "Wie liest man die Bedingungen?",
-    "Kurduğun kural bir kez test edilir ve bir deneme sayılır; model çağrılmaz.": "Deine Regel wird einmal getestet und zählt als ein Versuch; kein Modell wird aufgerufen.",
     "Mum formasyonları ve kırılımlar: 0'dan büyükse o gün görülmüş demektir.": "Kerzenmuster und Ausbrüche: größer als 0 bedeutet, dass es an diesem Tag aufgetreten ist.",
     "Ne denensin": "Was getestet wird",
     "Sayıları aralıkla dene": "Zahlen im Bereich testen",
@@ -4783,7 +4780,24 @@
     "haftalık ya da aylık değerde kaç mum önce seçilemez": "Kerzen zurück geht nicht mit einem Wochen- oder Monatswert",
     "kendi göstergelerinde haftalık ya da aylık değer seçilemez": "bei eigenen Indikatoren sind keine Wochen- oder Monatswerte möglich",
     "Kalıpları test et": "Muster testen",
-    "Henüz sonuç yok.": "Noch keine Ergebnisse."
+    "Henüz sonuç yok.": "Noch keine Ergebnisse.",
+    "Ayrı giriş ve çıkış koşulları, ve/veya seçimi, kaç mum önceki değer, sayıları aralıkla deneme ve kendi göstergeni yazma.": "Getrennte Bedingungen für Einstieg und Ausstieg, und/oder, Werte früherer Kerzen, Zahlenbereiche testen und eigene Indikatoren schreiben.",
+    "Koşulları alt alta yazarsın: hepsi doğruyken pozisyonda kalır, biri bozulunca çıkar.": "Du listest die Bedingungen auf: Die Position bleibt, solange alle gelten, und endet, sobald eine nicht mehr gilt.",
+    "Kendi koşulların (gelişmiş)": "Eigene Bedingungen (erweitert)",
+    "Bütün kalıplar": "Alle Muster",
+    "Hepsi doğruyken pozisyonda, biri bozulunca çıkar": "In der Position, solange alle gelten; raus, sobald eine nicht mehr gilt",
+    "giriş koşulu bozulunca": "sobald die Einstiegsbedingung nicht mehr gilt",
+    "Önceki test": "Vorheriger Test",
+    "Diğer ayarlar": "Weitere Einstellungen",
+    "Karşılaştırılan gösterge": "Verglichener Indikator",
+    "En az bir koşul olmalı.": "Mindestens eine Bedingung ist nötig.",
+    "Yazarak ara ya da listeden seç.": "Tippe zum Suchen oder wähle aus der Liste.",
+    "Eşleşen gösterge yok.": "Kein passender Indikator.",
+    "Bu kalıbın ayrı çıkışı ya da gelişmiş bir koşulu var: gelişmiş hâlde açıldı.": "Dieses Muster hat einen eigenen Ausstieg oder eine erweiterte Bedingung und wurde deshalb im erweiterten Formular geöffnet.",
+    "Koşulların buraya taşındı.": "Deine Bedingungen wurden hierher übernommen.",
+    "Her hisse sadece endekste olduğu günlerde sayılır.": "Jede Aktie zählt nur an den Tagen, an denen sie im Index war.",
+    "Önceki koşullarıma dön": "Zurück zu meinen früheren Bedingungen",
+    "Basit koşullar buraya taşınmadan önceki koşulların": "Deine Bedingungen, bevor die einfachen hierher übernommen wurden"
   },
   "scoped": {
     "#ayarlar-tema": {
@@ -5716,8 +5730,6 @@
     "{} strateji testinde kullanılamaz: OECD bu güven serisinin geçmiş değerlerini sonradan değiştiriyor, yani test o gün bilinmeyen veriyi görür. Grafikte kullanılabilir.": "{1} kann nicht in einem Strategietest verwendet werden: Die OECD ändert die früheren Werte dieser Vertrauensreihe nachträglich, der Test sähe also Daten, die an dem Tag noch nicht bekannt waren. Im Chart ist sie weiter nutzbar.",
     "Geleceğe bakıyor: {} serisinin geçmiş değerleri sonradan değişiyor. Bu sonuç gerçekte elde edilemez.": "Lookahead: Frühere Werte der Reihe {1} ändern sich nachträglich. Dieses Ergebnis ist in der Realität nicht erreichbar.",
     "Fikirler sadece {} üzerinde test edilir (tek sembol); al-tut da endeksi alıp tutmaktır. Endeks getiri endeksidir: temettüler dahil.": "Ideen werden nur mit {1} getestet (ein Symbol); Buy & Hold heißt, den Index zu halten. Es ist ein Performance-Index: Dividenden sind enthalten.",
-    "Her hisse sadece endekste olduğu günlerde sayılır (üyelik geçmişi {} gününden beri; {} öncesi tahmin). Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.": "Jede Aktie zählt nur an den Tagen, an denen sie im Index war (Mitgliederhistorie seit {1}; vor dem {2} geschätzt). Frühere Mitglieder ohne Kurse fehlen; das Ergebnis kann daher etwas zu gut aussehen.",
-    "Her hisse sadece endekste olduğu günlerde sayılır (üyelik geçmişi {} gününden beri). Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.": "Jede Aktie zählt nur an den Tagen, an denen sie im Index war (Mitgliederhistorie seit {1}). Frühere Mitglieder ohne Kurse fehlen; das Ergebnis kann daher etwas zu gut aussehen.",
     "{} (önceki veri sadece göstergeleri ısıttı)": "{1} (frühere Daten nur zum Einschwingen der Indikatoren)",
     "Başlangıç günü final döneminden ({}) önce olmalı.": "Der Starttag muss vor der finalen Phase ({1}) liegen.",
     "Başlangıç gününden ({}) sonra geliştirme döneminde fiyat yok.": "Nach dem Starttag ({1}) gibt es in der Entwicklungsphase keine Kurse.",
@@ -5878,6 +5890,9 @@
     "Girişte ve çıkışta en çok {n} koşul olabilir.": "Einstieg und Ausstieg können je höchstens {1} Bedingungen haben.",
     "Kendi koşullarım: {}": "Eigene Bedingungen: {1}",
     "Kendi göstergen bulunamadı (silinmiş olabilir): {}": "Dein eigener Indikator wurde nicht gefunden (vielleicht gelöscht): {1}",
-    "kaç mum önce sayısı 0 ile {n} arasında tam sayı olmalı: {}": "Kerzen zurück muss eine ganze Zahl zwischen 0 und {1} sein: {2}"
+    "kaç mum önce sayısı 0 ile {n} arasında tam sayı olmalı: {}": "Kerzen zurück muss eine ganze Zahl zwischen 0 und {1} sein: {2}",
+    "Üyelik geçmişi {} gününden beri. Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.": "Mitgliederhistorie seit {1}. Frühere Mitglieder ohne Kurse fehlen; das Ergebnis kann deshalb etwas zu optimistisch sein.",
+    "Üyelik geçmişi {} gününden beri; {} öncesi tahmin. Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.": "Mitgliederhistorie seit {1}; vor dem {2} geschätzt. Frühere Mitglieder ohne Kurse fehlen; das Ergebnis kann deshalb etwas zu optimistisch sein.",
+    "En çok {} koşul olabilir.": "Höchstens {1} Bedingungen sind möglich."
   }
 }

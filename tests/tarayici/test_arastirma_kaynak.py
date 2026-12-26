@@ -61,6 +61,7 @@ def test_without_key_only_ai_is_locked_and_templates_run(app):
     app.page.click("#arastirma-ayarlar-dugmesi")
     app.page.select_option("#arastirma-evren", "Emtia")
     app.page.fill("#arastirma-butce", "2")
+    app.page.keyboard.press("Escape")  # açık menü düğmeyi örtebilir
     app.page.click("#arastirma-baslat")
     app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
               None, RESEARCH_TIMEOUT, "Kalıplarla backtest bitmedi")
@@ -198,6 +199,7 @@ def test_start_day_is_sent_shown_and_optional(app):
         app.page.click("#arastirma-ayarlar-dugmesi")
         app.page.fill("#arastirma-baslangic", day)
         app.page.click("#arastirma-ayarlar-dugmesi")
+        app.page.keyboard.press("Escape")  # açık menü düğmeyi örtebilir
         app.page.click("#arastirma-baslat")
         app.page.wait_for_function("n => document.querySelectorAll('#aday-tablosu tbody tr[data-aday]').length > 0"
                                    " && document.getElementById('arastirma-durum').dataset.durum === 'bitti'"
@@ -249,6 +251,7 @@ def test_series_that_starts_late_is_shown_as_missing_data(app):
     app.page.fill("#arastirma-kodu", LATE_CODE)
     app.page.click("#arastirma-ayarlar-dugmesi")
     app.page.select_option("#arastirma-evren", "BIST30")
+    app.page.keyboard.press("Escape")  # açık menü düğmeyi örtebilir
     app.page.click("#arastirma-baslat")
     app._wait("() => ['bitti', 'hata'].includes(document.getElementById('arastirma-durum').dataset.durum)",
               None, RESEARCH_TIMEOUT, "Kendi kodu bitmedi")
