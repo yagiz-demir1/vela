@@ -496,7 +496,7 @@
     <div id="arastirma-evren-satiri">
       <span id="arastirma-kaynak" class="alan-etiketi kaynak-secimi" role="group" aria-label="Aday kaynağı">Aday kaynağı
         <button type="button" class="dugme" data-kaynak="kendi" aria-pressed="false" title="Python kodunu sen yazarsın ya da kayıtlı stratejini yüklersin; aynı ölçümle bir kez test edilir. Anahtar istemez.">Kendi stratejini yaz</button>
-        <button type="button" class="dugme" data-kaynak="sablon" aria-pressed="false" title="13 klasik stratejinin (kalıbın) parametre varyasyonları denenir. Anahtar istemez, ücretsizdir; yeni fikir üretmez.">Kalıplarla backtest</button>
+        <button type="button" class="dugme" data-kaynak="sablon" aria-pressed="false" title="Kod yazmadan: göstergelerden kendi koşullarını kur ya da 13 klasik stratejinin (kalıbın) sayılarını toplu dene. Anahtar istemez, ücretsizdir.">Kalıplarla backtest</button>
         <button type="button" class="dugme" data-kaynak="gemini" aria-pressed="false" title="Yapay zekâ isteğine göre yeni strateji kodu yazar (Gemini anahtarı gerekir, ücretli olabilir).">Yapay zekayla</button>
       </span>
       <label class="alan-etiketi" title="Fikirler bu sembollerde test edilir: bir varlık türü (endeksler, emtialar, vadeliler), bir listenin hisseleri, listenin endeksinin kendisi ya da kendi seçtiğin hisseler (birden çoksa eşit ağırlıklı)">Test edilecek semboller <select id="arastirma-evren" class="kucuk-kontrol" aria-label="Varlık evreni"></select></label>
@@ -552,9 +552,50 @@
       </details>
       <textarea id="arastirma-kodu" class="kod-alani arastirma-kodu" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Kendi strateji kodun"></textarea>
     </div>
+    <div id="arastirma-kalip-satiri" class="arastirma-kod-satiri" hidden>
+      <span id="kosul-kip" class="alan-etiketi kaynak-secimi" role="group" aria-label="Ne denensin">
+        <button type="button" class="dugme" data-kip="kosul" aria-pressed="true" title="Göstergeleri, ayarlarını ve giriş çıkış koşullarını sen seçersin; kurduğun kural bir kez test edilir.">Kendi koşulların</button>
+        <button type="button" class="dugme" data-kip="tara" aria-pressed="false" title="13 klasik stratejinin (kalıbın) parametre varyasyonları kendiliğinden denenir.">Bütün kalıpları tara</button>
+      </span>
+      <div id="kosul-formu" class="kosul-formu">
+        <span class="kucuk-baslik">Eklemek istediğin koşullar</span>
+        <div class="arastirma-kod-araclari">
+          <label class="alan-etiketi" title="Kalıbın koşulları forma yazılır; hepsini değiştirebilir, yenilerini ekleyebilirsin.">Kalıptan başla <select id="kosul-kalip" class="kucuk-kontrol"></select></label>
+          <button type="button" id="kosul-sil" class="dugme kucuk-dugme" hidden>Kalıbı sil</button>
+          <label class="alan-etiketi">Kalıbın adı <input id="kosul-adi" class="kucuk-kontrol kalip-adi" type="text" maxlength="80" autocomplete="off"></label>
+          <button type="button" id="kosul-kaydet" class="dugme kucuk-dugme" title="Koşullar bu adla saklanır; sonra &quot;Kalıptan başla&quot;dan açıp değiştirirsin.">Kalıbı kaydet</button>
+          <label class="alan-etiketi">Yön <select id="kosul-yon" class="kucuk-kontrol"><option value="uzun">Uzun: kural doğruysa al</option><option value="kisa">Kısa: kural doğruysa açığa sat</option></select></label>
+          <button type="button" id="kosul-gosterge" class="dugme kucuk-dugme" title="Kendi göstergeni Python ile yaz; kaydedince koşul listelerinin başında çıkar">✎ Yeni gösterge yaz</button>
+          <button type="button" id="kosul-aralik" class="dugme kucuk-dugme" title="Aynı koşulları Parametre arama'ya gönderir: uzunluklar ve eşikler aralıklarla denenir">Sayıları aralıkla dene</button>
+        </div>
+        <fieldset class="kural-grubu">
+          <legend>Giriş <select id="kosul-giris-bag" class="kucuk-kontrol" aria-label="Giriş koşullarının bağlacı"><option value="ve">hepsi doğruysa (ve)</option><option value="veya">biri doğruysa (veya)</option></select></legend>
+          <div id="kosul-giris-satirlari" class="kural-satirlari"></div>
+          <button type="button" id="kosul-giris-ekle" class="dugme kucuk-dugme">+ Koşul</button>
+        </fieldset>
+        <fieldset class="kural-grubu">
+          <legend>Çıkış <select id="kosul-cikis-bag" class="kucuk-kontrol" aria-label="Çıkış koşullarının bağlacı"><option value="veya">biri doğruysa (veya)</option><option value="ve">hepsi doğruysa (ve)</option></select></legend>
+          <div id="kosul-cikis-satirlari" class="kural-satirlari"></div>
+          <button type="button" id="kosul-cikis-ekle" class="dugme kucuk-dugme">+ Koşul</button>
+        </fieldset>
+        <p id="kosul-hata" class="pencere-hata" role="alert"></p>
+        <span id="kosul-durum" class="soluk-not" role="status"></span>
+        <details class="arastirma-zaman-notu">
+          <summary>Koşullar nasıl okunur?</summary>
+          <ul class="soluk-not">
+            <li><span>Giriş doğru olduğu gün pozisyon açılır, çıkış doğru olduğu gün kapanır; arada pozisyon korunur.</span></li>
+            <li><span>"Yukarı keser": önceki mumda altındaydı, bu mumda üstünde.</span></li>
+            <li><span>Mum formasyonları ve kırılımlar: 0'dan büyükse o gün görülmüş demektir.</span></li>
+            <li><span>"Kaç mum önce" 1 ise önceki mumun değeri kullanılır; göstergeyi kendi eski değeriyle karşılaştırırsan yükselip yükselmediğini sorarsın.</span></li>
+            <li><span>Kendi göstergelerin (★) yalnız günlük değerle kullanılır.</span></li>
+          </ul>
+        </details>
+      </div>
+    </div>
     <p id="arastirma-amac-notu" class="soluk-not">
       <span data-kaynak-notu="gemini">Yapay zeka senin isteğine göre al-sat stratejisi yazar; Velmast onu geçmiş veride test edip al-tut'la karşılaştırır. "A olunca B olur mu?" gibi neden-sonuç soruları için İlişki istatistiği sayfasını kullan.</span>
       <span data-kaynak-notu="sablon" hidden>Hazır strateji kalıplarının parametreleri denenir; model çağrılmaz.</span>
+      <span data-kaynak-notu="kosul" hidden>Kurduğun kural bir kez test edilir ve bir deneme sayılır; model çağrılmaz.</span>
       <span data-kaynak-notu="kendi" hidden>Yazdığın tek strateji test edilir; model çağrılmaz.</span>
     </p>
     <div id="arastirma-durum" class="durum-satiri" role="status" data-durum="bos"></div>
@@ -1756,7 +1797,7 @@
       <button type="button" id="kural-cikis-ekle" class="dugme kucuk-dugme">+ Koşul</button>
     </fieldset>
     <p class="pencere-not">Her koşul soldan sağa okunur: <b>zaman dilimi</b> (Grafik: grafiğin mumları; Haftalık/Aylık: biten haftanın/ayın değeri) → <b>gösterge</b> → <b>ayarı</b> (Uzunluk: kaç mum üzerinden hesaplandığı, ör. 20 günlük ortalama) → <b>karşılaştırma</b> → <b>bir sayıyla</b> ya da <b>başka göstergeyle</b>. Örnek: "Haftalık · Kapanış · büyüktür · başka göstergeyle · Haftalık · Basit Hareketli Ortalama · Uzunluk 10" = haftalık trend yukarı.</p>
-    <p class="pencere-not">Giriş doğru olduğu gün pozisyon açılır, çıkış doğru olduğu gün kapanır; arada pozisyon korunur. "Yukarı keser": dün altındaydı, bugün üstünde. Göstergelerin uzunlukları ve eşikler kodda parametre olur (Strateji atölyesi → Parametre arama sekmesinde denenebilir). Kod editöre yazılır; test etmek için "Test et"e bas.</p>
+    <p class="pencere-not">Giriş doğru olduğu gün pozisyon açılır, çıkış doğru olduğu gün kapanır; arada pozisyon korunur. "Yukarı keser": dün altındaydı, bugün üstünde. "Kaç mum önce" 1 ise önceki mumun değeri kullanılır. Göstergelerin uzunlukları ve eşikler kodda parametre olur (Strateji atölyesi → Parametre arama sekmesinde denenebilir). Kod editöre yazılır; test etmek için "Test et"e bas.</p>
     <p id="kural-hata" class="pencere-hata" role="alert"></p>
     <div class="pencere-dugmeleri">
       <span class="bosluk"></span>

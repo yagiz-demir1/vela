@@ -1,5 +1,6 @@
 // G-1263: Sonuç geçmişinden başka test sayfasına gönderilen strateji. Sayfanın üstünde nereden geldiği görünür;
 // test, o sonucun kendi varsayımlarıyla yapılır (kullanıcının ⚙ seçimi değişmez) ve kaynağıyla birlikte kaydedilir.
+// "Kalıplarla backtest"te kurulan koşullar da böyle gönderilir (G-1642); onların kaynak kaydı (`origin`) yoktur.
 // Gönderilen: `{origin, label, code, assumptions, risk, cost, start, symbols, universe, discovery, discoveryName}`.
 import { assumptionsLabel } from './assumptions.js';
 import { $, element } from './dom.js';
@@ -11,7 +12,7 @@ const shown = new Map(); // sayfa öneki → { sent, restore }
 
 /** Test isteğine eklenecek alanlar; `sent` yoksa boş (sayfanın kendi seçimi geçerli). */
 export function sentFields(sent) {
-  return sent ? { origin: sent.origin, assumptions: carried(sent) } : {}; // eski oturumda kayıt yok: eski hesap
+  return sent?.origin ? { origin: sent.origin, assumptions: carried(sent) } : {}; // eski oturumda kayıt yok: eski hesap
 }
 
 const carried = ({ assumptions }) => Object.fromEntries(Object.entries(assumptions ?? {}).filter(([key]) => FIELDS.includes(key)));
@@ -36,7 +37,8 @@ function banner(sent, notes, onCancel) {
   cancel.dataset.islem = 'vazgec';
   cancel.title = 'Gönderilen stratejiyi bırak, sayfanın önceki seçimine dön';
   cancel.addEventListener('click', onCancel);
-  title.append(element('span', '', 'Sonuç geçmişinden:'), name, cancel);
+  title.append(element('span', '', sent.origin ? 'Sonuç geçmişinden:' : 'Kalıplarla backtestten:'), name, cancel);
+  if (!sent.origin) return [title]; // G-1642: varsayımlar zaten kullanıcının ⚙ seçimidir
   const label = sent.assumptions ? assumptionsLabel({ ...carried(sent), execution_label: sent.assumptions.execution_label }) : 'eski hesap (kapanışta işlem, nakit faizsiz)';
   const rules = element('p', '', 'Test o sonucun varsayımlarıyla yapılır; ⚙ seçimin değişmez: ');
   rules.append(element('span', '', label));

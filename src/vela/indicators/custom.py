@@ -1,6 +1,8 @@
 """Kullanıcı tarafından yazılan Python göstergelerini derleme ve hesaplama modülü (G-132)."""
 
+import ast
 import re
+import textwrap
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -124,6 +126,40 @@ def compile_indicator(code: str) -> CustomIndicator:
         raise ValueError("Birden fazla @gosterge fonksiyonu tanımlanamaz.")
 
     return CustomIndicator(**collected[0])
+
+
+def embedded_source(code: str, name: str) -> str:
+    """Göstergeyi strateji kodunun içinde çağrılabilir yapan parça (G-1641): `name(f, g, Ayar_name(ayarlar…), çıktı)`.
+
+    Kodun tamamı `name` fonksiyonunun içine alınır: iki göstergenin aynı adlı yardımcı fonksiyonları karışmaz. `Ayar_name`
+    göstergenin gördüğü `p`dir; ayarlar `@gosterge(parametreler=...)` sırasıyla verilir. çıktı None ise ilk çıktı."""
+    tree = ast.parse(code)
+    params: list[str] = []
+    function = None
+    for node in tree.body:
+        for decorator in getattr(node, "decorator_list", []):
+            if isinstance(decorator, ast.Call) and getattr(decorator.func, "id", None) == "gosterge":
+                function = node.name
+                values = [*decorator.args[1:2], *(k.value for k in decorator.keywords if k.arg == "parametreler")]
+                params = list(ast.literal_eval(values[0]) or {}) if values else []
+                node.decorator_list = []
+    if function is None:
+        raise ValueError("@gosterge ile işaretli bir fonksiyon bulunamadı.")
+    check_params(dict.fromkeys(params, 0))  # adlar koda yazılacak: düz ad olmalı
+    settings = [f"        self.{key} = ayar_{key}" for key in params] or ["        pass"]
+    return "\n".join([
+        f"class Ayar_{name}:",
+        f"    def __init__({', '.join(['self', *(f'ayar_{key}' for key in params)])}):",
+        *settings,
+        "",
+        f"def {name}(f_, g_, ayar_, cikti_):",  # göstergenin kendi f, g, p gibi adlarıyla karışmasın
+        textwrap.indent(ast.unparse(tree), "    "),
+        f"    sonuc_ = {function}(f_, g_, ayar_)",
+        "    if isinstance(sonuc_, dict):",
+        "        sonuc_ = sonuc_[cikti_ or list(sonuc_)[0]]",
+        "    return sonuc_.astype(float)",
+        "",
+    ])
 
 
 def _unusual_days(output: pd.DataFrame) -> List[np.ndarray]:

@@ -410,6 +410,7 @@ def test_template_source_runs_without_key_labels_candidates_and_is_remembered(ap
     seçim sayfa yenilenince kalır."""
     open_research(app)
     app.page.click('#arastirma-kaynak [data-kaynak="sablon"]')
+    app.page.click('#kosul-kip [data-kip="tara"]')  # G-1642: varsayılan "Kendi koşulların"
     assert app.page.is_hidden("#anahtar-uyarisi")
     app.page.fill("#arastirma-istegi", "")
     app.page.click("#arastirma-ayarlar-dugmesi")

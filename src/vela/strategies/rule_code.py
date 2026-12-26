@@ -1,11 +1,18 @@
-"""Kural kurucudan Python strateji kodu üreten modül (G-126)."""
+"""Kural kurucudan Python strateji kodu üreten modül (G-126).
+
+Bir seri `{"name", "params", "column", "timeframe", "lag"}` sözlüğüdür. `lag` (G-1640) kaç mum önceki değerin
+kullanıldığıdır. Adı `ozel:` ile başlayan seri kullanıcının kendi göstergesidir (G-1641): kodu stratejinin içine yazılır,
+böylece test edilen strateji tek başına çalışır ve gösterge sonradan değişse de eski sonuç değişmez.
+"""
 
 import json
 from typing import List
 from vela.indicators import registry as indicator_registry
+from vela.indicators.custom import embedded_source
 from vela.indicators.timeframe import CODE_NAMES, TIMEFRAME_NAMES
 
 OPERATOR_TEXT = {">": "büyüktür", "<": "küçüktür", "crosses_above": "yukarı keser", "crosses_below": "aşağı keser"}
+MAX_LAG = 250  # en çok bu kadar mum önceki değer (yaklaşık bir yıl)
 
 
 def _describe(rule: dict) -> str:
@@ -16,14 +23,23 @@ def _describe(rule: dict) -> str:
         params = ", ".join(f"{k}={v}" for k, v in (spec.get("params") or {}).items())
         text = spec["name"] if spec["name"] == "close" and not params else f"{spec['name']}({params})"
         text = f"{text}[{spec['column']}]" if spec.get("column") else text
+        text = f"{text} {spec['lag']} mum önce" if spec.get("lag") else text
         return f"{text} ({TIMEFRAME_NAMES[spec['timeframe']]})" if spec.get("timeframe") else text
     return " ".join([part(rule["left"]), OPERATOR_TEXT.get(rule["op"], str(rule["op"])), part(rule["right"])])
 
 
+def _python_name(name: str) -> str:
+    """Kodda kullanılan ad: `ozel:yumusak-rsi` → `ozel_yumusak_rsi`; yerleşik göstergenin adı değişmez."""
+    return name.replace(":", "_").replace("-", "_")
+
+
 def rules_to_code(name: str, entry: List[dict], exit: List[dict], 
                   entry_join: str = "ve", exit_join: str = "veya", 
-                  direction: str = "uzun") -> str:
-    """Kural listelerini çalıştırılabilir Python strateji koduna çevirir."""
+                  direction: str = "uzun", custom: dict[str, dict] | None = None) -> str:
+    """Kural listelerini çalıştırılabilir Python strateji koduna çevirir.
+
+    `custom`: kurallarda geçen kendi göstergeleri, adıyla (`ozel:<dosya>`): {"file", "code", "params"}."""
+    custom = custom or {}
     # Girdi doğrulamaları
     if not name or not name.strip():
         raise ValueError("strateji adı (name) boş olamaz")
@@ -64,22 +80,32 @@ def rules_to_code(name: str, entry: List[dict], exit: List[dict],
                 # 08.12: parçanın zaman dilimi; boşsa grafiğin (stratejinin) kendi mumları.
                 if timeframe and timeframe not in CODE_NAMES:
                     raise ValueError(f"bilinmeyen zaman dilimi: {timeframe} (haftalık için 1w, aylık için 1mo)")
+                lag = spec.get("lag") or 0
+                if isinstance(lag, bool) or not isinstance(lag, int) or not 0 <= lag <= MAX_LAG:
+                    raise ValueError(f"kaç mum önce sayısı 0 ile {MAX_LAG} arasında tam sayı olmalı: {lag!r}")
+                if lag and timeframe:
+                    raise ValueError("haftalık ya da aylık değerde kaç mum önce seçilemez")
                 if ind_name == "close":
                     continue
                 
-                try:
-                    defn = indicator_registry.get(ind_name)
-                except ValueError:
-                    raise ValueError(f"bilinmeyen gösterge: {ind_name}")
-                
-                col = spec.get("column")
-                if col and col not in defn.outputs:
-                    raise ValueError(f"göstergede ({ind_name}) olmayan çıktı sütunu: {col}")
+                if ind_name in custom:
+                    if timeframe:
+                        raise ValueError("kendi göstergelerinde haftalık ya da aylık değer seçilemez")
+                    known_params = custom[ind_name]["params"]
+                else:
+                    try:
+                        defn = indicator_registry.get(ind_name)
+                    except ValueError:
+                        raise ValueError(f"bilinmeyen gösterge: {ind_name}")
+                    col = spec.get("column")
+                    if col and col not in defn.outputs:
+                        raise ValueError(f"göstergede ({ind_name}) olmayan çıktı sütunu: {col}")
+                    known_params = defn.param_specs
                 
                 p_dict = spec.get("params") or {}
                 # Parametre adları koda yazılır: sadece göstergenin kendi parametreleri ve sayı değerleri kabul edilir.
                 for pk, pv in p_dict.items():
-                    if pk not in defn.param_specs:
+                    if pk not in known_params:
                         raise ValueError(f"{ind_name} göstergesinde bilinmeyen parametre: {pk}")
                     if isinstance(pv, bool) or not isinstance(pv, (int, float)):
                         raise ValueError(f"{ind_name} göstergesinin {pk} parametresi sayı olmalı: {pv!r}")
@@ -91,7 +117,7 @@ def rules_to_code(name: str, entry: List[dict], exit: List[dict],
                         for pk, pv in p_items:
                             # Haftalık/aylık parçanın parametresi ayrı ad alır (tarama ikisini ayrı değiştirebilsin).
                             prefix = f"{CODE_NAMES[timeframe]}_" if timeframe else ""
-                            base = f"{prefix}{ind_name}_{pk}"
+                            base = f"{prefix}{_python_name(ind_name)}_{pk}"
                             count = param_base_counts.get(base, 0)
                             p_name = base if count == 0 else f"{base}_{count + 1}"
                             param_base_counts[base] = count + 1
@@ -121,7 +147,8 @@ def rules_to_code(name: str, entry: List[dict], exit: List[dict],
         p_items = tuple(sorted(p_dict.items()))
         col = spec.get("column")
         timeframe = spec.get("timeframe")
-        key = (ind_name, p_items, col, timeframe)
+        lag = spec.get("lag") or 0
+        key = (ind_name, p_items, col, timeframe, lag)
         
         if key in unique_vars:
             return unique_vars[key]
@@ -131,8 +158,15 @@ def rules_to_code(name: str, entry: List[dict], exit: List[dict],
         unique_vars[key] = v_name
         
         within = f"{CODE_NAMES[timeframe]}." if timeframe else ""  # f.haftalik.close, g.aylik.rsi(...)
+        shifted = f".shift({lag})" if lag else ""
         if ind_name == "close":
-            var_lines.append(f"    {v_name} = f.{within}close")
+            var_lines.append(f"    {v_name} = f.{within}close{shifted}")
+        elif ind_name in custom:
+            p_map = unique_indicator_defs.get((ind_name, p_items, timeframe), {})
+            values = ", ".join(f"p.{p_map[k]}" if k in p_map else repr(v) for k, v in custom[ind_name]["params"].items())
+            own = _python_name(ind_name)
+            output = json.dumps(col) if col else "None"  # None: göstergenin ilk çıktısı
+            var_lines.append(f"    {v_name} = {own}(f, g, Ayar_{own}({values}), {output}){shifted}")
         else:
             p_map = unique_indicator_defs.get((ind_name, p_items, timeframe), {})
             args = ", ".join(f"{k}=p.{v}" for k, v in p_map.items())
@@ -141,13 +175,13 @@ def rules_to_code(name: str, entry: List[dict], exit: List[dict],
             call = f"g.{within}{ind_name}({args})"
             if col:
                 if len(defn.outputs) > 1:
-                    var_lines.append(f"    {v_name} = {call}[{json.dumps(col)}]")
+                    var_lines.append(f"    {v_name} = {call}[{json.dumps(col)}]{shifted}")
                 else:
-                    var_lines.append(f"    {v_name} = {call}")
+                    var_lines.append(f"    {v_name} = {call}{shifted}")
             elif len(defn.outputs) > 1:
-                var_lines.append(f"    {v_name} = {call}.iloc[:, 0]")
+                var_lines.append(f"    {v_name} = {call}.iloc[:, 0]{shifted}")
             else:
-                var_lines.append(f"    {v_name} = {call}")
+                var_lines.append(f"    {v_name} = {call}{shifted}")
         return v_name
 
     cond_counter = 1
@@ -194,10 +228,12 @@ def rules_to_code(name: str, entry: List[dict], exit: List[dict],
     # Türkçe karakterler kodda okunur kalsın (ensure_ascii=False); tırnak ve satır sonu yine kaçışlı yazılır.
     header = (f"@strateji(ad={json.dumps(name, ensure_ascii=False)}, "
               f"parametreler={json.dumps(strat_params, ensure_ascii=False)}, yon={json.dumps(direction)})")
+    used = sorted({key[0] for key in unique_vars if key[0] in custom})
     lines = [
         "# Kural kurucu ile oluşturuldu (değiştirilebilir).",
         f"# Giriş ({entry_join}): " + "; ".join(_describe(r) for r in entry),
         f"# Çıkış ({exit_join}): " + "; ".join(_describe(r) for r in exit),
+        *[embedded_source(custom[own]["code"], _python_name(own)) for own in used],
         header,
         "def strategy(f, g, p):",
     ] + var_lines + [

@@ -3,24 +3,17 @@
 // G-200: hazır stratejiler türe göre gruplanır; seçilince editörün üstünde parametre formu açılır. Formdaki sayılar
 // sunucuda koda yazılır (POST /api/strategy/template-code): kullanıcı kod yazmadan sayıları değiştirip test eder.
 
-import { fetchIndicators, fetchStrategyTemplates, postRulesCode, postTemplateCode } from './api.js';
+import { fetchStrategyTemplates, postRulesCode, postTemplateCode } from './api.js';
 import { $, element } from './dom.js';
-import { SOURCE_TIMEFRAMES } from './timeframes.js';
-import { paramLabel, outputLabel, CHART_ONLY_INDICATORS } from './indicators.js';
 import { localCode } from './code-notes.js';
+import { createRuleForm, loadRuleSeries } from './rule-form.js';
 
-const OPERATORS = [
-  ['crosses_above', 'yukarı keser'],
-  ['crosses_below', 'aşağı keser'],
-  ['>', 'büyüktür'],
-  ['<', 'küçüktür'],
-];
 // Açılıştaki örnek: SMA(20) SMA(50)'yi yukarı keserse al, aşağı keserse sat.
 const DEFAULT_ENTRY = { left: { name: 'sma', params: { window: 20 } }, op: 'crosses_above', right: { name: 'sma', params: { window: 50 } } };
 const DEFAULT_EXIT = { left: { name: 'sma', params: { window: 20 } }, op: 'crosses_below', right: { name: 'sma', params: { window: 50 } } };
-const NUMBER = '__sayi__';
 
-const builder = { writeCode: () => {}, runTest: () => {}, templates: null, series: null, current: null };
+const builder = { writeCode: () => {}, runTest: () => {}, templates: null, current: null };
+const rules = createRuleForm('kural');
 
 // --- Hazır stratejiler -----------------------------------------------------------
 
@@ -157,169 +150,26 @@ function placeMenu(menu, button) {
 
 // --- Kural kurucu ----------------------------------------------------------------
 
-/** Seçilebilen seriler: kapanış ve her göstergenin her çıktısı (ör. "MACD · signal"). */
-async function loadSeries() {
-  if (builder.series) return builder.series;
-  const indicators = await fetchIndicators();
-  const series = [{ value: 'close', label: 'Kapanış', name: 'close', column: null, params: {} }];
-  for (const indicator of indicators) {
-    if (CHART_ONLY_INDICATORS.has(indicator.name)) continue; // G-1030: strateji testinde yasak
-    for (const output of indicator.outputs) {
-      const many = indicator.outputs.length > 1;
-      series.push({
-        value: `${indicator.name}:${output}`,
-        label: many ? `${indicator.title} · ${outputLabel(output, indicator.name)}` : indicator.title,
-        name: indicator.name,
-        column: many ? output : null,
-        params: indicator.params ?? {},
-      });
-    }
-  }
-  builder.series = series;
-  return series;
-}
-
-function seriesValue(part) {
-  // Sütunu verilmeyen çok çıktılı gösterge ilk çıktısıyla seçilir (sunucudaki kural da böyle).
-  const exact = builder.series.find((s) => s.name === part.name && s.column === (part.column ?? null));
-  return exact?.value ?? builder.series.find((s) => s.name === part.name)?.value ?? 'close';
-}
-
-/** Seri seçici: açılır liste + seçilen göstergenin parametre kutuları. read() → {name, params, column}. */
-function seriesPicker(initial, label) {
-  const wrap = element('span', 'seri-secici');
-  const select = element('select', 'kucuk-kontrol seri');
-  select.setAttribute('aria-label', label);
-  select.append(...builder.series.map((item) => new Option(item.label, item.value)));
-  select.value = seriesValue(initial);
-  // 08.12 çoklu zaman dilimi: seri haftalık/aylık mumlardan da alınabilir (ör. "haftalık kapanış > haftalık SMA").
-  const timeframe = element('select', 'kucuk-kontrol zaman-dilimi');
-  timeframe.setAttribute('aria-label', `${label} zaman dilimi`);
-  timeframe.title = 'Haftalık/aylık değer, hafta (ay) bittikten sonraki ilk günden itibaren kullanılır.';
-  timeframe.append(...SOURCE_TIMEFRAMES.map((item) => new Option(item.code ? item.label : 'Grafik', item.code)));
-  timeframe.value = initial.timeframe ?? '';
-  const params = element('span', 'parametreler');
-  const renderParams = (values = {}) => {
-    const item = builder.series.find((s) => s.value === select.value);
-    params.replaceChildren(...Object.entries(item.params).map(([key, spec]) => {
-      const box = element('label', 'param', paramLabel(key, item.name)); // "window" değil "Uzunluk" (08.12)
-      const input = element('input', 'kucuk-kontrol sayi');
-      input.type = 'number';
-      input.dataset.param = key;
-      input.dataset.tip = spec.type;
-      if (spec.min !== undefined) input.min = String(spec.min);
-      if (spec.max !== undefined) input.max = String(spec.max);
-      input.step = String(spec.step ?? (spec.type === 'int' ? 1 : 0.1));
-      input.value = String(values[key] ?? spec.default);
-      box.append(input);
-      return box;
-    }));
-  };
-  renderParams(initial.params ?? {});
-  select.addEventListener('change', () => renderParams());
-  wrap.append(timeframe, select, params);
-  return {
-    node: wrap,
-    read() {
-      const item = builder.series.find((s) => s.value === select.value);
-      const values = {};
-      for (const input of params.querySelectorAll('input[data-param]')) {
-        const number = Number(input.value);
-        if (input.value.trim() === '' || !Number.isFinite(number)) throw new Error(`${item.label}: "${paramLabel(input.dataset.param, item.name)}" sayı olmalı.`);
-        values[input.dataset.param] = input.dataset.tip === 'int' ? Math.round(number) : number;
-      }
-      return { name: item.name, params: values, column: item.column, ...(timeframe.value ? { timeframe: timeframe.value } : {}) };
-    },
-  };
-}
-
-/** Bir koşul satırı: sol seri, işlem, sağ taraf (sayı ya da seri), sil düğmesi. */
-function ruleRow(initial, container) {
-  const row = element('div', 'kural-satiri');
-  const left = seriesPicker(initial.left, 'Sol taraf');
-  const op = element('select', 'kucuk-kontrol islem');
-  op.setAttribute('aria-label', 'Karşılaştırma');
-  op.append(...OPERATORS.map(([value, text]) => new Option(text, value)));
-  op.value = initial.op;
-  const kind = element('select', 'kucuk-kontrol sag-tur');
-  kind.setAttribute('aria-label', 'Sağ taraf türü');
-  kind.append(new Option('bir sayıyla', NUMBER), new Option('başka göstergeyle', 'seri'));
-  const numeric = typeof initial.right === 'number';
-  kind.value = numeric ? NUMBER : 'seri';
-  const threshold = element('input', 'kucuk-kontrol esik');
-  threshold.type = 'number';
-  threshold.step = 'any';
-  threshold.setAttribute('aria-label', 'Eşik');
-  threshold.value = numeric ? String(initial.right) : '50';
-  const right = seriesPicker(numeric ? { name: 'close' } : initial.right, 'Sağ taraf');
-  const showRight = () => {
-    threshold.hidden = kind.value !== NUMBER;
-    right.node.hidden = kind.value === NUMBER;
-  };
-  kind.addEventListener('change', showRight);
-  showRight();
-  const remove = element('button', 'dugme kucuk-dugme kural-sil', '✕');
-  remove.type = 'button';
-  remove.title = 'Koşulu sil';
-  remove.setAttribute('aria-label', 'Koşulu sil');
-  remove.addEventListener('click', () => {
-    if (container.children.length > 1) row.remove();
-    else $('kural-hata').textContent = 'Girişte ve çıkışta en az bir koşul olmalı.';
-  });
-  row.append(left.node, op, kind, threshold, right.node, remove);
-  row.read = () => {
-    let value;
-    if (kind.value === NUMBER) {
-      value = Number(threshold.value);
-      if (threshold.value.trim() === '' || !Number.isFinite(value)) throw new Error('Eşik bir sayı olmalı.');
-    } else {
-      value = right.read();
-    }
-    return { left: left.read(), op: op.value, right: value };
-  };
-  return row;
-}
-
-function addRule(group, initial) {
-  const container = $(`kural-${group}-satirlari`);
-  container.append(ruleRow(initial, container));
-}
-
 async function openRuleBuilder() {
-  const dialog = $('kural-penceresi');
-  $('kural-hata').textContent = '';
+  rules.showError('');
   try {
-    await loadSeries();
+    await loadRuleSeries();
   } catch (error) {
-    builder.writeCode(null, `Göstergeler okunamadı: ${error.message}`);
+    builder.writeCode(null, error.message);
     return;
   }
-  if (!$('kural-giris-satirlari').children.length) addRule('giris', DEFAULT_ENTRY);
-  if (!$('kural-cikis-satirlari').children.length) addRule('cikis', DEFAULT_EXIT);
-  dialog.showModal();
-}
-
-function readRules() {
-  const read = (group) => [...$(`kural-${group}-satirlari`).children].map((row) => row.read());
-  return {
-    name: $('kural-adi').value.trim() || 'Kural stratejisi',
-    direction: $('kural-yon').value,
-    entry_join: $('kural-giris-bag').value,
-    exit_join: $('kural-cikis-bag').value,
-    entry: read('giris'),
-    exit: read('cikis'),
-  };
+  if (rules.isEmpty()) rules.fill({ name: $('kural-adi').value, entry: [DEFAULT_ENTRY], exit: [DEFAULT_EXIT] });
+  $('kural-penceresi').showModal();
 }
 
 async function submitRules(event) {
   event.preventDefault();
-  const error = $('kural-hata');
-  error.textContent = '';
+  rules.showError('');
   let body;
   try {
-    body = readRules();
+    body = rules.read();
   } catch (problem) {
-    error.textContent = problem.message;
+    rules.showError(problem.message);
     return;
   }
   const button = $('kural-tamam');
@@ -329,7 +179,7 @@ async function submitRules(event) {
     $('kural-penceresi').close();
     builder.writeCode(localCode(code), `"${body.name}" kurallardan koda çevrildi. Test etmek için "Test et"e bas.`);
   } catch (problem) {
-    error.textContent = problem.message;
+    rules.showError(problem.message);
   } finally {
     button.disabled = false;
   }
@@ -349,9 +199,7 @@ export function setupStrategyBuilder({ writeCode, runTest }) {
   });
   window.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeTemplateMenu(); });
   $('kural-kurucu').addEventListener('click', openRuleBuilder);
-  // Yeni koşulun örneği: RSI(14) 30'un altında (giriş) / 70'in üstünde (çıkış); kullanıcı değiştirir.
-  $('kural-giris-ekle').addEventListener('click', () => addRule('giris', { left: { name: 'rsi', params: { window: 14 } }, op: '<', right: 30 }));
-  $('kural-cikis-ekle').addEventListener('click', () => addRule('cikis', { left: { name: 'rsi', params: { window: 14 } }, op: '>', right: 70 }));
+  rules.setup();
   $('kural-formu').addEventListener('submit', submitRules);
   $('kural-iptal').addEventListener('click', () => $('kural-penceresi').close());
 }
