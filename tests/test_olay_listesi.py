@@ -80,6 +80,16 @@ def test_end_exists_only_for_ended_records():
             assert start <= date.fromisoformat(r["end"]) <= checked, r["id"]
 
 
+def test_only_an_elected_term_may_start_later_than_its_day():
+    """Göreve sonra başlanır; olay ise en geç kendi gününde başlamıştır. Başlamamış görev `ongoing` yazılır, ekran
+    `start` bugünden sonraysa süre yerine o günü gösterir."""
+    for r in records():
+        if r.get("start", r["date"]) > r["date"]:
+            assert r["kind"] == "election", r["id"]
+        if r.get("start", "") > content()["checked"]:
+            assert r["status"] == "ongoing", r["id"]
+
+
 def test_duration_is_the_one_in_the_source():
     for name, (day, length) in FROM_SOURCE.items():
         assert (by_id(name)["date"], duration_days(by_id(name))) == (day, length), name
