@@ -106,6 +106,7 @@ from vela.web.status_api import register_status_routes
 from vela.web.strategies_api import register_strategy_routes
 from vela.web.strategy_test_api import StrategyTest, register_strategy_test_routes
 from vela.web.ui_settings_api import register_ui_settings_routes
+from vela.web.world_events_api import register_world_event_routes
 from vela.web.version import installed_version
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -552,6 +553,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_history_routes(app, results_db=results_db, check_own_page=check_own_page)
     register_quote_routes(app, read_daily=read_daily, prefetch=prefetch_daily)
     register_market_routes(app, read_daily=read_daily, prefetch=prefetch_daily)  # 06.12: piyasa özeti
+    register_world_event_routes(app, read_daily=read_daily, prefetch=prefetch_daily)  # G-1600: olayların piyasa etkisi
     register_heatmap_routes(app, store_root=store_root, read_daily=read_daily, prefetch=prefetch_daily,  # G-1110: ısı haritası
                             refresh_daily=lambda symbol: read_or_download(symbol, "1d", read=False),
                             read_record=lambda symbol: fundamentals_pit.on_hand(symbol, fundamentals_cache,
