@@ -75,6 +75,8 @@ export function buildIndicatorWindow(menu, { search, write, sections, empty }) {
     picked = null;
     const limit = list.getBoundingClientRect().top + 24;
     const shown = entries.filter((entry) => !entry.box.hidden);
+    // Sona gelindiyse kısa son bölüm en üste çıkamaz; o işaretlenir.
+    if (list.scrollTop + list.clientHeight >= list.scrollHeight - 1) return shown[shown.length - 1];
     return shown.filter((entry) => entry.box.getBoundingClientRect().top <= limit).pop() || shown[0];
   }
 

@@ -577,6 +577,11 @@ def test_indicator_window_is_large_with_a_category_list(app):
         assert app.page.is_visible("#gosterge-menusu")
     assert abs(heading.bounding_box()["y"] - box(app, "#gosterge-menusu .gm-liste")["y"]) < 20
 
+    # Elle sona kaydırınca kısa son bölüm işaretlenir.
+    app.page.evaluate("() => { const l = document.querySelector('.gm-liste'); l.scrollTop = 0; }")
+    app.page.wait_for_function("() => document.querySelector('.gm-kategori.active') === document.querySelector('.gm-kategori')")
+    app.page.evaluate("() => { const l = document.querySelector('.gm-liste'); l.scrollTop = l.scrollHeight; }")
+    app.page.wait_for_function("() => document.querySelector('.gm-kategori.active') === document.querySelector('.gm-yan').lastElementChild")
     # Aramada eşleşmesi olmayan kategori soldan da gizlenir, sayılar eşleşenleri gösterir.
     app.page.fill("#gosterge-ara", "süper")
     assert sides.count() == 1
