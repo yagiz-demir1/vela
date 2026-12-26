@@ -190,7 +190,7 @@ export const TOPICS = [
     title: 'Genel bakış',
     covers: ['sayfa:piyasa'],
     text: [
-      'Endeks, döviz, emtia ve faizler tek ekranda; 1 gün, hafta, ay, 3 ay, yıl ve yılbaşından beri değişim.',
+      'Üstte ana göstergeler ve günün en çok artan ve düşenleri; altta endeks, döviz, emtia, tahvil ve faiz sekmeleri.',
       'Son günlük kapanışa göre, gecikmeli. Satıra basınca grafiği açılır.',
     ],
     target: () => $('sayfa-piyasa'),

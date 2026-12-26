@@ -236,11 +236,11 @@ def test_english_market_overview_and_scanner(app):
     open_in(app, "en")
     app.open_market("piyasa")
     app.page.wait_for_selector("#piyasa-gruplari .piyasa-tablosu tbody tr")
+    app.page.click('#piyasa-grup-sekmeleri button[data-grup="tahvil"]')  # G-1675: faiz kartları bu sekmede
     app.page.wait_for_selector(".faiz-karti .ayrinti")
     assert turkish_leftovers(app) == []
     heads = app.page.eval_on_selector_all(".piyasa-tablosu[data-grup]:first-of-type th", "es => es.map(e => e.innerText)")
-    assert heads[0] in ("Indices", "Currencies", "Commodities", "Bond yields")
-    assert heads[1:9] == ["Name", "Last", "1D", "1W", "1M", "3M", "YTD", "1Y"]
+    assert heads[0:8] == ["Name", "Last", "1D", "1W", "1M", "3M", "YTD", "1Y"]
     assert app.page.locator(".faiz-karti .ad", has_text="Policy rate · Turkey (CBRT)").count() == 1
     app.open_market("tarayici")
     app.page.click('#tarama-ornekleri button:has-text("Above the 200-day average")')
