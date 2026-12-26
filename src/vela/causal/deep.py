@@ -40,7 +40,7 @@ NOTE = ("{screened} aday tarandı, {finalists} zincir doğrulamaya çıktı, {su
 
 def tail_kinds(panel: pd.DataFrame, spec: dict, period=None) -> list[str | None]:
     """Her adım için: büyük hareket değilse None; yoksa "yön", "oynaklık" ya da "yetersiz" (modül açıklaması)."""
-    steps = list(spec["steps"])
+    steps = chain.timed(spec["cause"]["column"], spec["steps"])
     outcomes = [step.outcome(panel, item["column"], **chain._step_args(item)) for item in steps]
     frame, chosen, _ = chain._path_frame(chain.within(chain._cause_event(panel, spec["cause"]), period), outcomes, steps)
     values = frame.iloc[:, 1:].to_numpy()[chosen] > 0.5

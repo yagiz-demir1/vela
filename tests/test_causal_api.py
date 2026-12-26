@@ -30,7 +30,7 @@ def _prices():
             continue
         r = rng.normal(0, 0.012, n)
         if symbol.startswith("B"):
-            r[1:] += 0.012 * np.sign(oil[:-1])  # petrol düşünce ertesi gün enerji düşer
+            r[2:] += 0.012 * np.sign(oil[:-2])  # petrol düşer, enerji iki gün sonra düşer (ertesi gün tepkidir: G-1597)
         out[symbol] = r
     return {s: pd.DataFrame({"close": 100 * np.cumprod(1 + r)}, index=DAYS) for s, r in out.items()}
 
@@ -68,7 +68,7 @@ def setup(tmp_path, monkeypatch):
 
 
 SPEC = {"cause": {"column": "close:BZ=F", "direction": "down"},
-        "steps": [{"column": "close:B1.IS", "direction": "down", "lag": [1, 1]},
+        "steps": [{"column": "close:B1.IS", "direction": "down", "lag": [2, 2]},  # listede yok: borsası bilinmez, saat kaymaz
                   {"column": "close:USDTRY=X", "direction": "up", "lag": [1, 1]}]}
 
 

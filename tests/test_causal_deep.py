@@ -23,8 +23,8 @@ def _wide_panel(**kwargs):
 
 def test_tail_outcome_marks_about_the_tail_share_and_only_in_its_direction():
     panel = _abc_panel(n=3000)
-    down = step.outcome(panel, "close:B", lag=(1, 3), direction="down", tail=0.1)
-    plain = step.outcome(panel, "close:B", lag=(1, 3), direction="down")
+    down = step.outcome(panel, "close:V", lag=(1, 3), direction="down", tail=0.1)
+    plain = step.outcome(panel, "close:V", lag=(1, 3), direction="down")
     assert 0.07 < down.mean() < 0.13  # kendi geçmişinin en uç %10'u
     assert ((down == 1) <= (plain == 1)).all()  # büyük düşüş her zaman düşüştür
     assert down.iloc[:252].isna().all()  # eşik için bir yıllık geçmiş yoksa karar yok
@@ -33,11 +33,11 @@ def test_tail_outcome_marks_about_the_tail_share_and_only_in_its_direction():
 def test_tail_threshold_uses_only_moves_finished_by_the_event_day():
     panel = _abc_panel(n=1500)
     lag = (1, 3)
-    before = step.outcome(panel, "close:B", lag=lag, direction="up", tail=0.1)
+    before = step.outcome(panel, "close:V", lag=lag, direction="up", tail=0.1)
     changed = panel.copy()
     cut = 1000
-    changed.iloc[cut:, changed.columns.get_loc("close:B")] *= np.linspace(1, 3, len(panel) - cut)
-    after = step.outcome(changed, "close:B", lag=lag, direction="up", tail=0.1)
+    changed.iloc[cut:, changed.columns.get_loc("close:V")] *= np.linspace(1, 3, len(panel) - cut)
+    after = step.outcome(changed, "close:V", lag=lag, direction="up", tail=0.1)
     # D gününün sonucu en geç D+3 kapanışını okur: cut−3'ten önceki günler değişmez
     pd.testing.assert_series_equal(before.iloc[:cut - lag[1]], after.iloc[:cut - lag[1]])
 
@@ -92,9 +92,10 @@ def test_search_with_pool_finds_the_link_and_keep_bounds_the_work(tmp_path):
     assert trials.family_size(register, "derin") == len(head["screened_p"]) + head["screened_more"] + 2
 
 
-def _two_link_panel():
+def _two_link_panel(branch=False):
     """Gerçek zincir: petrol ↓ → Enerji ↓ → Kimya ↓ (birer gün arayla). Nedenle ilgisiz, çok güçlü genel bağ:
-    Banka ↓ → BIST 100 ↓."""
+    Banka ↓ → BIST 100 ↓. `branch`: Enerji ↓ → Banka ↓ bağı da var;
+    yol iki kola ayrılır, biri Kimya'da biter, öteki Banka üzerinden BIST 100'e sürer."""
     panel = _panel(n=5500, link=1.0, seed=2)
     rng = np.random.default_rng(9)
 
@@ -106,6 +107,8 @@ def _two_link_panel():
             panel[f"close:{symbol}"] = 100 * np.cumprod(1 + r)
 
     follow("B1.IS", ["D1.DE", "D2.DE", "D3.DE"], 0.6)
+    if branch:
+        follow("B1.IS", ["A1.IS", "A2.IS", "A3.IS"], 0.6)
     follow("A1.IS", ["XU100.IS"], 1.5)
     return sectors.add_sector_series(panel, _symbols())
 
@@ -135,7 +138,7 @@ def test_conditional_search_follows_the_cause_and_stops_when_the_path_runs_out_o
 def test_short_path_and_its_extensions_are_both_finalists_without_duplicates(tmp_path):
     """Kısa yol uzatmalarıyla birlikte finalist kalır ve iki kez yazılmaz. (Kod incelemesi: `keep` bir yolun bütün
     uzatmalarını kesince yol kayboluyordu; o durum bu test verisinde oluşmuyor, düzeltme sadece çift kaydı sınar.)"""
-    panel = _two_link_panel()
+    panel = _two_link_panel(branch=True)
     cause = {"column": "close:BZ=F", "direction": "down", "quantile": 0.1}
     items = search.pool(panel, _symbols(), lags=[(1, 1)])
 

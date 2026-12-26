@@ -14,10 +14,11 @@ ENERJI = "close:sektor:BIST/Enerji"
 BANKA = "close:sektor:BIST/Banka"
 
 
-def _write_panel(second_link: bool = False, geopolitics: bool = False, shake: bool = False,
+def _write_panel(second_link: bool = False, reaction: bool = False, geopolitics: bool = False, shake: bool = False,
                  aftermath: bool = False, rates: bool = False, schema: int | None = workspace.SCHEMA,
                  era: bool = False) -> None:
-    """Sahte hizalanmış tablo: petrol düşünce ertesi gün enerji sektörü düşer. `second_link`: enerjiden bir gün
+    """Sahte hizalanmış tablo: petrol düşünce iki gün sonra enerji sektörü düşer (ertesi günkü BIST kapanışı
+    tepkidir, G-1597; `reaction`: o tepki de var). `second_link`: enerjiden bir gün
     sonra banka da aynı yöne gider (iki adımlı gerçek zincir, G-371). `geopolitics`: jeopolitik risk endeksinin eylem
     sütunu da vardır (G-427): "savaş ya da çatışma" türünün geçmiş örnekleri oluşur. `shake`: petrolün sert düştüğü
     gün BIST 100 **rastgele yönde** sert oynar (G-471): yön etkisi yok, büyük hareket var. `aftermath`: petrolün sert
@@ -31,7 +32,9 @@ def _write_panel(second_link: bool = False, geopolitics: bool = False, shake: bo
     n = len(days)
     oil = rng.normal(0, 0.02, n)
     energy = rng.normal(0, 0.012, n)
-    energy[1:] += 0.012 * np.sign(oil[:-1])
+    energy[2:] += 0.012 * np.sign(oil[:-2])
+    if reaction:
+        energy[1:] += 0.012 * np.sign(oil[:-1])
     bank = rng.normal(0, 0.014, n)
     if second_link:
         bank[1:] += 0.014 * np.sign(energy[:-1])
@@ -1018,7 +1021,7 @@ def test_both_directions_search_shows_rate_hikes_and_cuts_separately(app):
 def test_target_only_search_lists_what_affects_the_target(app):
     """G-742 (Yağız 13.12): Sektör araması ve Derin aramada "Hedeften geri": sadece hedef seçilir, yön kutusu gizlenir;
     sonuç hedefi etkileyen nedenleri hükümleriyle listeler."""
-    _write_panel(second_link=True)
+    _write_panel(second_link=True, reaction=True)
     app.open()
     _open(app, "arama")
     app.page.wait_for_function("() => document.querySelector('#nd-ara-neden').options.length > 3")
@@ -1048,6 +1051,9 @@ def test_target_only_search_lists_what_affects_the_target(app):
     app.page.wait_for_selector("#nd-derin-sonuc table", timeout=30000)
     deep = app.page.inner_text("#nd-derin-sonuc")
     assert "Destekleniyor" in deep and "petrol" in deep.lower() and "(bulma)" in deep
+    heading = app.page.locator("#nd-derin-sonuc h4", has_text="Tepki: olaydan sonraki ilk kapanış")
+    told = heading.locator("xpath=following-sibling::table[1]").inner_text()  # G-1597: tepki ayrı tabloda, hükümsüz
+    assert "petrol" in told.lower() and "Destekleniyor" not in told
     app.page.select_option("#nd-derin-kip", "neden")
     assert app.page.is_visible("#nd-derin-yon") and app.page.inner_text("#nd-derin-etiket") == "Neden"
     assert app.problems == []

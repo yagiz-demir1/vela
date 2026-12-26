@@ -44,7 +44,7 @@ from pathlib import Path
 import pandas as pd
 
 from vela import config
-from vela.causal import chain
+from vela.causal import chain, clock
 from vela.data.atomic import atomic_write_text
 
 START = "2000-01-01"
@@ -305,11 +305,21 @@ def _ends(spec: dict | None) -> dict:
     return {"cause": cause.get("column"), "target": steps[-1].get("column") if steps else None}
 
 
+def _before_clock(row: dict) -> bool:
+    """G-1597 öncesi ölçülmüş ve saat kuralının değiştirdiği zincir: bir düğüm, öncekinden sonra değil önce kapanıyor. O
+    ölçümde ilk günün tepkisi öngörü sayılmıştı."""
+    if row.get("clock") or not row.get("spec"):
+        return False
+    spec = row["spec"]
+    return any(item["timing"].wait for item in chain.timed(spec["cause"]["column"], spec["steps"]))
+
+
 def fdr_table(register: Register, q: float = Q) -> list[dict]:
     """Kayıttaki bütün denemeler için güncel FDR sonucu (kayıt sırasıyla).
 
     `verdict` deneme anındaki hüküm, `verdict_now` bugünkü aileyle: sonraki denemeler bir zincirin düzeltilmiş değerini
-    eşiğin üstüne ittiyse "destekleniyor" artık "desteklenmiyor" okunur.
+    eşiğin üstüne ittiyse "destekleniyor" artık "desteklenmiyor" okunur. Saat kuralından önce ölçülmüş ve o kuralın
+    değiştirdiği zincir "belirsiz" okunur (`_before_clock`): yeniden ölçülmeli.
     """
     rows = register.all()
     by_row: dict[int, tuple] = {}
@@ -329,12 +339,14 @@ def fdr_table(register: Register, q: float = Q) -> list[dict]:
             continue  # arama satırı: kendi p'si yok, taradıkları aileye girdi
         ok, q_value, size, name, held = by_row[i]
         original = row.get("verdict")
-        now = original
+        now, old_clock = original, False
         if original == "destekleniyor" and not (ok and held):
             now = "desteklenmiyor"  # sonraki denemeler düzeltilmiş değeri eşiğin üstüne itti
+        elif original == "destekleniyor" and _before_clock(row):
+            now, old_clock = "belirsiz", True
         table.append({"id": row.get("id"), "source": row.get("source"), "label": row.get("label"),
                       "p_discovery": row.get("p_discovery"), "q_value": q_value, "passed": ok,
-                      "verdict": original, "verdict_now": now, "suspicious": row.get("suspicious"),
+                      "verdict": original, "verdict_now": now, "old_clock": old_clock, "suspicious": row.get("suspicious"),
                       "family": size, "family_name": name, "split": row.get("split") or LEGACY_SPLIT,
                       "n_confirmation": row.get("n_confirmation"), **_ends(row.get("spec"))})
     return table
@@ -404,7 +416,8 @@ def evaluate(panel: pd.DataFrame, spec: dict, register: Register, *, source: str
         holdout = {"passed": conf_passed[-1], "q_value": conf_adjusted[-1], "p_value": p_holdout, "family": len(conf_p)}
     decision, reason = verdict(discovery, confirmation, fdr["passed"],
                                holdout_passed=holdout is None or holdout["passed"], holdout_reason=holdout_reason)
-    record = register.add({"spec": spec, "source": source, "label": label, "p_discovery": p_discovery, "split": split,
+    record = register.add({"clock": clock.VERSION, "spec": spec, "source": source, "label": label,
+                           "p_discovery": p_discovery, "split": split,
                            **({"family": family, "p_confirmation_fdr": p_holdout} if family is not None else {}),
                            "p_discovery_shift": _direct_p(discovery), "p_confirmation": _direct_p(confirmation),
                            "verdict": decision, "reason": reason,

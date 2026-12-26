@@ -4,8 +4,9 @@ Okuma sırası:
 1. `event`: X'in olay günleri (1/0, karar verilemeyen gün NaN). Getiri eşiği sadece o güne kadarki veriyle,
    önceki `window` günün `quantile` diliminden hesaplanır (geleceğe bakmaz). Olay günü ayrıca o yönde gerçek bir
    hareket ister (G-476): faiz gibi çoğu gün değişmeyen seride olay, değerin o yönde değiştiği gündür.
-2. `outcome`: olaydan `lag=(a, b)` iş günü sonrası Y'nin getirisi istenen yönde mi (a ≥ 1: farklı saatlerde
-   kapanan piyasalar için en az bir gün gecikme). `market` verilirse aynı penceredeki endeks getirisi çıkarılır.
+2. `outcome`: D gününden `lag=(a, b)` iş günü sonrası Y'nin getirisi istenen yönde mi (a ≥ 1). Y o gün olaydan önce
+   kapanıyorsa çağıran pencereyi bir gün kaydırır (`clock`, G-1597); ilk kapanışa kadarki hareket `reaction`'dır.
+   `market` verilirse aynı penceredeki endeks getirisi çıkarılır.
 3. `stats`: P(Y | X), taban oran P(Y), fark, örnek sayısı, %95 Wilson aralığı ve şans p-değeri.
    - Örtüşen pencereler iki kez sayılmaz: bir olaydan sonra pencere boyunca gelen olaylar atlanır.
    - p-değeri: olay dizisi zamanda dairesel kaydırılır (kendi kümelenmesi korunur), 1000 kez; çift yönlü.
@@ -20,6 +21,8 @@ import math
 
 import numpy as np
 import pandas as pd
+
+from vela.causal import clock
 
 MIN_SAMPLE = 30  # bundan az olaylı sonuç "yetersiz"
 PERMUTATIONS = 1000
@@ -75,7 +78,8 @@ def outcome(panel: pd.DataFrame, symbol: str, *, lag: tuple[int, int] = (1, 1), 
     dış seride (`faiz:`, `enflasyon:`, `reel:`) aynı penceredeki fark ölçülür (G-141: zincir düğümü dış seri olabilir).
     Dış seriler tabloda her iş günü "o gün bilinen değer"dir; değişmeyen gün gerçek "değişmedi" gözlemidir (`event` gibi).
     `market` sadece kapanış sütunlarıyla kullanılır.
-    D+b günü sembolün işlem günü değilse (tatil) sonuç boş kalır; yoksa sıfır getiri "yükselmedi" sayılırdı.
+    D+b günü sembolün işlem günü değilse (tatil) sonuç boş kalır; yoksa sıfır getiri "yükselmedi" sayılırdı. D+a−1 günü
+    tatilse de boş kalır (G-1597): eldeki son kapanış olaydan öncedir, pencere olayın ilk etkisini de içerirdi.
     """
     start, end = lag
     if start < 1 or end < start:
@@ -89,7 +93,7 @@ def outcome(panel: pd.DataFrame, symbol: str, *, lag: tuple[int, int] = (1, 1), 
         if column.startswith("close:"):
             close = raw.ffill(limit=5)
             ret = close.shift(-end) / close.shift(-(start - 1)) - 1
-            return ret.where(raw.shift(-end).notna())  # pencere sonu işlem günü değilse (tatil) karar yok
+            return ret.where(raw.shift(-end).notna() & raw.shift(-(start - 1)).notna())  # iki uç da işlem günü olmalı
         series = raw.ffill()
         return (series.shift(-end) - series.shift(-(start - 1))).where(series.shift(-(start - 1)).notna())
 
@@ -111,6 +115,14 @@ def outcome(panel: pd.DataFrame, symbol: str, *, lag: tuple[int, int] = (1, 1), 
     result = hit.astype("float64").where(known)
     result.attrs["span"] = end
     return result.rename(symbol)
+
+
+def reaction(panel: pd.DataFrame, symbol: str, timing, **options) -> pd.Series:
+    """D satırındaki olay için hedefin tepkisi (G-1597): olaydan önceki son kapanıştan sonraki ilk kapanışa hareket,
+    `outcome` ölçüsüyle. `timing`: `clock.timing`. Öngörü değildir: pencere olaydan önce başlar."""
+    result = outcome(panel, symbol, lag=(1, timing.before + timing.wait), **options).shift(timing.before)
+    result.attrs["span"] = 1
+    return result
 
 
 def wilson(hits: int, n: int, z: float = 1.959964) -> tuple[float, float]:
@@ -276,12 +288,19 @@ def stats(ev: pd.Series, out: pd.Series, *, spacing: int | None = None, permutat
     }
 
 
+def brief(stats: dict) -> dict:
+    return {k: stats.get(k) for k in ("n", "p_cond", "base_rate", "lift", "p_value")}
+
+
 def run_step(panel: pd.DataFrame, cause: str, effect: str, *, direction: str = "down", quantile: float = 0.1,
               window: int = 252, kind: str = "return", lag: tuple[int, int] = (1, 1),
               outcome_direction: str = "up", threshold: float = 0.0, market: str | None = None) -> dict:
-    """Tek adım X → Y: olay, sonuç ve özet bir arada; sonuçta kullanılan ayarlar da döner."""
+    """Tek adım X → Y: olay, sonuç ve özet bir arada; sonuçta kullanılan ayarlar da döner. Pencere, olaydan sonraki ilk
+    kapanıştan sayılır (`clock`)."""
+    column = effect if ":" in effect else f"close:{effect}"
+    shifted = tuple(clock.shifted(lag, clock.timing(cause, column).wait))
     ev = event(panel, cause, direction=direction, quantile=quantile, window=window, kind=kind)
-    out = outcome(panel, effect, lag=lag, direction=outcome_direction, threshold=threshold, market=market)
+    out = outcome(panel, effect, lag=shifted, direction=outcome_direction, threshold=threshold, market=market)
     result = stats(ev, out)
     result.update({"cause": cause, "effect": effect, "lag": list(lag), "direction": direction,
                    "outcome_direction": outcome_direction, "market": market})

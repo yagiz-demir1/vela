@@ -19,7 +19,8 @@ def _symbols():
 
 
 def _panel(n=4500, seed=0, link=0.0, link_after=None, after_sector="Banka"):
-    """Petrol (BZ=F) düşünce ertesi gün BIST Enerji hisseleri düşer (`link`); diğerleri bağımsız.
+    """Petrol (BZ=F) düşünce iki gün sonra BIST Enerji hisseleri düşer (`link`); diğerleri bağımsız. Ertesi gün değil:
+    petrol BIST'ten sonra kapanır, ertesi günkü BIST kapanışı tepkidir; öngörü ondan sonra başlar (G-1597).
 
     `link_after`: 2018'den sonra `after_sector` hisselerine eklenen bağ (bulma döneminde yok).
     """
@@ -33,9 +34,9 @@ def _panel(n=4500, seed=0, link=0.0, link_after=None, after_sector="Banka"):
             continue
         r = rng.normal(0, 0.015, n)
         if row.sector == "Enerji":
-            r[1:] += link * 0.015 * np.sign(oil[:-1])
+            r[2:] += link * 0.015 * np.sign(oil[:-2])
         if link_after is not None and row.sector == after_sector:
-            r[1:] += link_after * 0.015 * np.sign(oil[:-1]) * late[1:]
+            r[2:] += link_after * 0.015 * np.sign(oil[:-2]) * late[2:]
         data[f"close:{row.symbol}"] = 100 * np.cumprod(1 + r)
     panel = pd.DataFrame(data, index=days)
     panel.loc[panel.index[100], "close:A1.IS"] = np.nan  # bir üyenin işlem görmediği gün
@@ -84,11 +85,11 @@ def test_sector_series_works_as_cause_and_effect_in_step():
 def test_analytic_p_value_without_permutations_matches_sign_of_effect():
     panel = sectors.add_sector_series(_panel(link=1.0, seed=1), _symbols())
     ev = step.event(panel, "close:BZ=F", direction="down")
-    out = step.outcome(panel, sectors.column("BIST/Enerji"), direction="down")
+    out = step.outcome(panel, sectors.column("BIST/Enerji"), lag=(2, 2), direction="down")
     fast = step.stats(ev, out, permutations=0)
     slow = step.stats(ev, out)
     assert fast["p_value"] < 0.01 and slow["p_value"] < 0.01
-    none = step.stats(ev, step.outcome(panel, sectors.column("BIST/Banka"), direction="down"), permutations=0)
+    none = step.stats(ev, step.outcome(panel, sectors.column("BIST/Banka"), lag=(2, 2), direction="down"), permutations=0)
     assert none["p_value"] > 0.05
 
 

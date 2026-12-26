@@ -9,7 +9,7 @@ import pandas as pd
 from vela.causal import chain, sharp
 
 SPEC = {"cause": {"column": "close:A", "direction": "down", "quantile": 0.1},
-        "steps": [{"column": "close:B", "direction": "down", "lag": [1, 1]},
+        "steps": [{"column": "close:V", "direction": "down", "lag": [1, 1]},
                   {"column": "close:C", "direction": "down", "lag": [1, 1]}]}
 
 
@@ -25,7 +25,7 @@ def _panel(*, link=0.9, z_hits_c=True, n=5000, seed=0):
     z[jumps] += 0.06
     if z_hits_c:
         c[jumps] += 0.04
-    return pd.DataFrame({"close:A": 100 * np.cumprod(1 + a), "close:B": 100 * np.cumprod(1 + b),
+    return pd.DataFrame({"close:A": 100 * np.cumprod(1 + a), "close:V": 100 * np.cumprod(1 + b),
                          "close:C": 100 * np.cumprod(1 + c), "close:Z": 100 * np.cumprod(1 + z)}, index=days)
 
 
@@ -52,7 +52,7 @@ def test_contrary_search_names_the_factor_that_breaks_the_relation():
     assert result["verdict"] == "belirgin"
     assert any(m["column"] == "close:Z" for case in result["cases"] for m in case["movers"])
     case = result["cases"][0]
-    assert case["broken_column"] in ("close:B", "close:C") and case["expected"] == "down"
+    assert case["broken_column"] in ("close:V", "close:C") and case["expected"] == "down"
     json.dumps(result)
 
 
