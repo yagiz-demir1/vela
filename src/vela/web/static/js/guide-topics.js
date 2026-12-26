@@ -401,12 +401,10 @@ export const TOPICS = [
     covers: ['ayar:yapay', 'ayar:hatalar', 'ayar:hakkinda'],
     text: [
       'Entegrasyon: Gemini anahtarını buraya girersin; sadece bu bilgisayarda kalır.',
-      'Veri → Haber araması: ücretli aramanın aylık sınırı (0 = arama yok).',
       'Detaylar: rehber, hata kaydı (bilgisayarda kalır), sürüm ve güncelleme.',
     ],
     siteText: [
       'Entegrasyon: Gemini anahtarını buraya girersin; bu sitede sana ayrılan alanda saklanır.',
-      'Veri → Haber araması: ücretli aramanın aylık sınırı (0 = arama yok).',
       'Detaylar: rehber, hata kaydı (sitede sana ayrılan alanda) ve sürüm.',
     ],
     target: () => $('ayarlar'),

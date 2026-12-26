@@ -4,6 +4,7 @@ Kullanıcının bilgisayarındaki eski kayıtlar (`veri/nedensellik`) silinmez v
 """
 
 import json
+import re
 from pathlib import Path
 
 from vela.web import backup
@@ -23,7 +24,7 @@ def test_the_old_page_and_its_routes_are_gone(tmp_path):
 def test_no_screen_text_points_to_the_old_page():
     files = [STATIC / "index.html", STATIC / "css" / "app.css", *sorted((STATIC / "js").glob("*.js")),
              *sorted((STATIC / "i18n").glob("*.json"))]
-    words = ("İlişki istatistiği", "api/causal", 'data-sayfa="nedensellik"', "#nd-", '"nd-', ".nd-", "sayfa-nedensellik")
+    words = ("İlişki istatistiği", "Haber araması", "api/causal", 'data-sayfa="nedensellik"', "#nd-", '"nd-', ".nd-", "sayfa-nedensellik")
     left = {f"{path.name}: {word}" for path in files for word in words if word in path.read_text(encoding="utf-8")}
     assert left == set()
 
@@ -36,3 +37,13 @@ def test_old_records_of_the_user_stay_in_the_backup(tmp_path, monkeypatch):
 def test_both_dictionaries_have_the_same_sections():
     english, german = (json.loads((STATIC / "i18n" / f"{code}.json").read_text(encoding="utf-8")) for code in ("en", "de"))
     assert english.keys() == german.keys()
+
+
+def test_gemini_key_errors_are_still_translated():
+    """Ön eki değişkenle kurulan mesaj (`${failed}: …`) sözlük temizliğinde gözden kaçar."""
+    source = (STATIC / "js" / "settings.js").read_text(encoding="utf-8")
+    prefixes = re.findall(r"change\(\w+GeminiKey\(.*'([^']+)'\)", source)
+    assert prefixes == ["Kaydedilemedi", "Silinemedi"]
+    for code in ("en", "de"):
+        patterns = json.loads((STATIC / "i18n" / f"{code}.json").read_text(encoding="utf-8"))["patterns"]
+        assert [prefix for prefix in prefixes if f"{prefix}: {{}}" not in patterns] == []
