@@ -389,7 +389,7 @@ def test_info_boxes_are_shown_and_charts_hidden_without_statements(app):
                                " return t && !t.startsWith('Yükleniyor'); }")  # bekleme metni uzun da olabilir
     assert not app.page.is_visible("#finansal-egilim")
     info = app.page.inner_text(".finansal-bilgi")
-    assert "Varlık türüne göre bu sekme" in info and "Yahoo Finance" in info
+    assert "Varlık türüne göre" not in info and "Yahoo Finance" in info  # G-1665: tür kutusu kaldırıldı
     assert app.problems == []
 
 

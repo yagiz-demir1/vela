@@ -1548,6 +1548,14 @@ body.panel-kucuk .alt-panel { flex: 0 0 auto; }
 .gelen-kod { max-height: 240px; margin: 4px 0 8px; padding: 8px; overflow: auto; border: 1px solid var(--kenar); border-radius: 4px; font-size: 12px; white-space: pre; }
 #hesap-soru .ayar-dugmeler, #hesap-soru + .ayar-guncelleme { margin-top: 8px; }
 
+/* G-1665: kısa, maddeli açıklamalar; ayrıntı "Daha fazla" altında. */
+ul.aciklama { margin: 4px 0; padding-left: 18px; }
+ul.aciklama li { margin-bottom: 3px; }
+.aciklama-ayrinti > summary { cursor: pointer; font-size: 12px; }
+.soru { position: relative; display: inline-block; width: 15px; height: 15px; margin-left: 4px; border: 1px solid var(--kenar-koyu); border-radius: 50%; color: var(--soluk); font-size: 11px; line-height: 13px; text-align: center; cursor: help; }
+.soru-metin { position: absolute; top: 20px; left: -8px; z-index: 5; width: max-content; max-width: 260px; padding: 6px 9px; border: 1px solid var(--kenar-koyu); border-radius: 6px; background: var(--kontrol); color: var(--yazi); font-size: 12px; line-height: 1.4; text-align: left; visibility: hidden; }
+.soru:hover .soru-metin, .soru:focus .soru-metin { visibility: visible; }
+
 /* G-1675…G-1679: Genel bakış. Sayfa bütün olarak kayar (başlık sabit durmaz). */
 .piyasa-bas, .piyasa-hareket, .piyasa-hareket > div, #piyasa-grup-sekmeleri { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .piyasa-bas .bosluk { flex: 1; }
