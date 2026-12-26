@@ -204,10 +204,9 @@ function render() {
 }
 
 /** Fiyatlar 60'ar gelir; gelmeyen parça ötekileri durdurmaz. */
-async function loadPrices(wanted) {
+async function loadPrices(ready, wanted) {
   const { page, rows } = view;
-  const ready = await packReady(wanted, { onWait: (text) => setBoxStatus('endeks-durum', text, 'calisiyor') });
-  if (!ready) return;
+  if (!(await ready)) return;
   const ask = (symbols) => fetchHeatmap(symbols)
     .catch((error) => symbols.map((symbol) => ({ symbol, error: `Veri alınamadı: ${error.message}` })));
   const [own] = await ask([page.index]);
@@ -251,11 +250,13 @@ export async function loadIndexPage() {
       view.weights = answer;
       render();
     }) : null;
-  await Promise.all([weights, loadPrices(wanted), view.page.kind === 'olcu' ? null : loadCharts(symbol, wanted)]);
+  const ready = packReady(wanted, { onWait: (text) => setBoxStatus('endeks-durum', text, 'calisiyor') });
+  await Promise.all([weights, loadPrices(ready, wanted), view.page.kind === 'olcu' ? null : loadCharts(symbol, ready, wanted)]);
 }
 
-async function loadCharts(symbol, wanted) {
+async function loadCharts(symbol, ready, wanted) {
   showCharts(null);
+  if (!(await ready)) return;
   const answer = await fetchIndexStats(symbol).then((stats) => ({ stats }), (error) => ({ error: error.message }));
   if (!wanted()) return;
   view.change5 = answer.stats?.change_5y;

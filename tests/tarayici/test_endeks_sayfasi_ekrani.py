@@ -195,3 +195,23 @@ def test_layout_in_narrow_window(app):
         tops = app.page.eval_on_selector_all("#endeks-grafikler .endeks-grafik", "els => els.map(e => Math.round(e.getBoundingClientRect().top))")
         assert len(set(tops)) == 3 - columns
         assert app.page.evaluate("() => { const e = document.getElementById('endeks-sayfasi'); return e.scrollWidth <= e.clientWidth; }")
+
+
+def test_charts_wait_for_the_first_data_pack(app):
+    """Hazır veri ilk kez inerken grafikler de bekler: yoksa endeks ayrıca Yahoo'dan indirilir ve hatası ekranda kalırdı."""
+    downloading, asked = [True], []
+
+    def pack(route):
+        if not downloading[0]:
+            return route.continue_()
+        route.fulfill(json={"paket": {"ilk_inis": 40_000_000}})
+
+    app.page.route("**/api/veri-guncelleme", pack)
+    app.page.on("request", lambda request: asked.append(request.url) if "/api/index/stats" in request.url else None)
+    app.open("#^GDAXI/finansallar")
+    app.page.wait_for_function("() => document.getElementById('endeks-durum').innerText.includes('40 MB')")
+    app.page.wait_for_timeout(300)
+    assert asked == []
+    downloading[0] = False
+    app.page.wait_for_function(f"() => document.querySelectorAll('{LINES}').length === 2", timeout=60_000)
+    assert len(asked) == 1
