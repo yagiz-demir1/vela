@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Callable
@@ -29,12 +30,13 @@ def register_world_event_routes(app: FastAPI, *, read_daily: Callable[[str], pd.
     @app.get("/api/world-events/effects")
     def world_event_effects() -> dict:  # async değil: indirme diğer istekleri bekletmesin
         prefetch(list(event_effect.SYMBOLS))
-        closes, missing = {}, []
+        closes, missing, now = {}, [], datetime.now(UTC)
         for symbol in event_effect.SYMBOLS:
             try:
                 close = read_daily(symbol)["close"].dropna()
             except Exception:  # alınamayan piyasa öbürlerini düşürmesin; sayfa eksik olduğunu yazar
                 missing.append(symbol)
                 continue
-            closes[symbol] = close[close > 0]  # WTI 20.04.2020'de eksiye indi; oran hesaplanamaz
+            close = close[close > 0]  # WTI 20.04.2020'de eksiye indi; oran hesaplanamaz
+            closes[symbol] = event_effect.finished(close, symbol, now)
         return {"effects": event_effect.effects(world_events(), closes), "missing": missing}

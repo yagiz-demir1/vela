@@ -2,7 +2,7 @@
 
 Ölçülen, olaydan sonraki harekettir; olayın o harekete neden olduğu anlamına gelmez (aynı günlerde başka haberler vardır).
 
-- Taban: piyasanın olaydan önceki son kapanışı (`base_row`). Haberin saati belliyse (`known`) o saatten önce kapanan
+- Taban: piyasanın olaydan önceki son kapanışı (`base_row`). Haberin yaklaşık saati belliyse (`known`) o saatten önce kapanan
   piyasada o günün kapanışı da "önce"dir: 11 Eylül 2001'de Tokyo kapanmıştı.
 - `d1`, `d5`, `d20`: tabandan 1, 5 ve 20 işlem günü sonraki değişim (oran).
 - `strength`: 5 günlük değişim, olaydan önceki 250 günün 5 günlük değişimlerinin standart sapmasının kaç katı.
@@ -15,7 +15,7 @@ Bu ekran açıklama içindir ve 29.11.2024 sonrası fiyatı da okur; strateji te
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -34,14 +34,23 @@ SYMBOLS = tuple(dict.fromkeys((*WORLD, OLD_OIL, *OWN_INDEX.values())))
 # fiyattan ortanca fark: altın 13.30'da 0,8 bp (17.00'de 34), WTI 14.30'da 3,9 bp (21). Brent de en çok 14.30'a uyuyor.
 SETTLEMENT = {"GC=F": "13:30", "BZ=F": "14:30", "CL=F": "14:30"}
 NEW_YORK = ZoneInfo("America/New_York")
+TOKYO, TOKYO_LONGER = "^N225", pd.Timestamp("2024-11-05")  # Tokyo bu günden beri 15.30'da, öncesinde 15.00'te kapanır
 
 
 def _close_time(symbol: str, day: pd.Timestamp) -> datetime:
     clock = SETTLEMENT.get(symbol)
     if clock is None:
-        return market_close.close_time(symbol, day)
+        close = market_close.close_time(symbol, day)
+        return close - timedelta(minutes=30) if symbol == TOKYO and day < TOKYO_LONGER else close
     hour, minute = map(int, clock.split(":"))
     return datetime(day.year, day.month, day.day, hour, minute, tzinfo=NEW_YORK).astimezone(UTC)
+
+
+def finished(close: pd.Series, symbol: str, now: datetime) -> pd.Series:
+    """Bitmemiş son gün atılır: gün içindeki fiyat kapanış değildir, 1 günlük sayı akşama kadar değişirdi."""
+    if len(close) and not market_close.is_final(symbol, close.index[-1], now):
+        return close.iloc[:-1]
+    return close
 
 
 def base_row(index: pd.DatetimeIndex, symbol: str, day: str, known: str | None = None) -> int:

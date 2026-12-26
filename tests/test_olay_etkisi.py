@@ -8,6 +8,7 @@ elle hesaplandı.
 from __future__ import annotations
 
 import math
+from datetime import UTC, datetime
 
 import pandas as pd
 import pytest
@@ -107,6 +108,21 @@ def test_futures_close_at_their_settlement_hour():
     known = "2025-04-02T20:05Z"
     assert [base_day(s, "2025-04-02", known) for s in ("GC=F", "BZ=F", "CL=F")] == ["2025-04-02"] * 3
     assert base_day("BZ=F", "2018-05-08", "2018-05-08T18:13Z") == "2018-05-07"  # 14.13: kapanıştan önce
+
+
+def test_tokyo_closed_half_an_hour_earlier_until_november_2024():
+    assert base_day("^N225", "2006-07-12", "2006-07-12T06:00Z") == "2006-07-12"
+    assert base_day("^N225", "2025-07-09", "2025-07-09T06:00Z") == "2025-07-08"
+
+
+def test_unfinished_day_is_not_measured():
+    """Açık piyasanın son mumu o anki fiyattır; kapanıştan yarım saat sonra sayılır."""
+    close = pd.Series([100.0, 101.0], pd.to_datetime(["2026-12-22", "2026-12-23"]))
+    open_market = datetime(2026, 12, 23, 15, 0, tzinfo=UTC)
+    after_close = datetime(2026, 12, 23, 22, 0, tzinfo=UTC)
+    assert list(event_effect.finished(close, "^GSPC", open_market)) == [100.0]
+    assert list(event_effect.finished(close, "^GSPC", after_close)) == [100.0, 101.0]
+    assert event_effect.finished(close.iloc[:0], "^GSPC", open_market).empty
 
 
 EVENT = {"id": "olay", "kind": "event", "date": str(DAYS[BASE + 1].date())}
