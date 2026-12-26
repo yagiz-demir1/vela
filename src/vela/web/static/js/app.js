@@ -34,6 +34,7 @@ import { setupDrawings } from './drawings.js';
 import { startAccountSync } from './account.js';
 import { setupChartMaximize } from './chart-maximize.js';
 import { setupPanelHeight } from './panel-height.js';
+import { setupPanelCollapse } from './panel-collapse.js';
 import { setupEvents } from './events.js';
 import { MARKS_MISSING } from './sign-in.js';
 import { setupRegimes } from './regime.js';
@@ -456,6 +457,7 @@ async function start() {
   setupLogScale();
   setupChartMaximize(); // G-640: grafiği büyüt
   setupPanelHeight(); // G-896
+  setupPanelCollapse(); // G-1670
   chartSettings = setupChartSettings({ onChange: onChartSettings }).get(); // G-340: Grafik ayarları paneli
   setupTabs();
   setupFinancialControls();

@@ -4,6 +4,7 @@
 // G-103: Kaydet ve "Kayıtlı stratejilerim" sekmesi (aç, sil).
 // G-108: "Toplu test" sekmesi ayrı modülde (strategy-batch.js); buradan sadece bağlanır.
 
+import { expandPanel } from './panel-collapse.js';
 import { BEST_TRADES_LABEL, bestTradesNote } from './best-trades.js';
 import { createChart, LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
 import {
@@ -253,6 +254,7 @@ async function showDefaultPeriods() {
 }
 
 function showTab(name) {
+  expandPanel(); // G-1670
   showTabSettings(name);
   for (const button of document.querySelectorAll('[data-alt-sekme]')) {
     const selected = button.dataset.altSekme === name;
