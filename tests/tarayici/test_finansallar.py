@@ -512,6 +512,31 @@ def test_detailed_table_opens_below_without_changing_the_default(app):
     assert app.problems == []
 
 
+def test_table_buttons_sit_right_above_the_table(app):
+    """G-1630: tablo düğmeleri değişen kısmın hemen üstünde; dönem düğmeleri sayfanın üstünde kalır."""
+    app.open("#THYAO.IS/finansallar")
+    app.wait_until_ready()
+    app.page.wait_for_selector("#finansal-tablo tbody tr")
+
+    def box(selector):
+        return app.page.locator(selector).bounding_box()
+
+    def gap():
+        buttons, table = box("#finansal-secimi"), box("#finansal-tablo-konteyner")
+        return table["y"] - (buttons["y"] + buttons["height"])
+
+    assert 0 <= gap() <= 24, gap()
+    assert box("#finansal-secimi")["y"] > box("#finansal-karsilastirma")["y"]
+    assert abs(box("#finansal-ayrintili")["y"] - box("#finansal-secimi")["y"]) < 8
+    assert box("#finansal-kontroller [data-donem=annual]")["y"] < box("#finansal-ozet")["y"]
+    # Kalem grafiği açılınca düğmeler onun üstünde kalır (grafik de tabloya göre değişir).
+    app.page.click("#finansal-tablo tr[data-kalem=revenue] .kalem-dugmesi")
+    assert box("#finansal-secimi")["y"] < box("#kalem-karti")["y"] < box("#finansal-tablo-konteyner")["y"]
+    app.open("#XU100.IS/finansallar")
+    app.page.wait_for_selector("#finansal-secimi", state="hidden")
+    assert app.problems == []
+
+
 def test_detailed_item_names_are_translated(app):
     app.page.goto(app.base_url)
     app.page.evaluate("localStorage.setItem('vela.dil', 'de')")
