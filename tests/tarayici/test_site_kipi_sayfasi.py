@@ -33,7 +33,9 @@ def site(browser, tmp_path, monkeypatch):
 def open_settings(app) -> list[str]:
     app.page.click("#ayarlar")
     app.page.wait_for_selector("#ayarlar-penceresi[open]")
-    return app.page.eval_on_selector_all("#ayarlar-liste .ayar-oge", "rows => rows.filter(r => r.offsetParent).map(r => r.dataset.bolum)")
+    return app.page.eval_on_selector_all(".ayar-icerik", "es => es.filter(e => { e = e.cloneNode(); e.hidden = false;"
+                                          " document.querySelector('.ayar-govde').append(e); const shown = getComputedStyle(e).display !== 'none';"
+                                          " e.remove(); return shown; }).map(e => e.dataset.bolum)")
 
 
 def test_site_hides_desktop_jobs_and_keeps_the_rest(site):
@@ -45,7 +47,6 @@ def test_site_hides_desktop_jobs_and_keeps_the_rest(site):
         open_section(site, section)
         for selector in selectors:
             assert site.page.is_hidden(selector), selector
-        site.page.click("#ayarlar-geri")
     open_section(site, "yapay")
     text = site.page.inner_text(".ayar-icerik[data-bolum='yapay']")
     assert "sana ayrılan alanda" in text and "bu bilgisayarda" not in text  # anahtar sunucuda durur
@@ -94,4 +95,3 @@ def test_desktop_still_shows_everything(app):
         for selector in selectors:
             assert app.page.is_visible(selector), selector
         assert app.page.locator(f".ayar-icerik[data-bolum='{section}'] .yalniz-site").locator("visible=true").count() == 0
-        app.page.click("#ayarlar-geri")

@@ -39,7 +39,6 @@ function showBirthday(member) {
 function show(state) {
   const signedIn = Boolean(state.eposta);
   $('hesap-satiri').hidden = !state.acik;
-  $('ayarlar-deger-hesap').textContent = signedIn ? state.eposta : 'Giriş yapılmadı';
   $('hesap-giris-alani').hidden = signedIn;
   $('hesap-acik-alani').hidden = !signedIn;
   $('hesap-kim').textContent = state.eposta ?? '';
