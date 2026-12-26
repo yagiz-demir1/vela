@@ -1929,3 +1929,194 @@ def test_main_defers_new_headlines_with_batch_unless_told_to_ask_them_live(tmp_p
     assert headline_log.main([*base, "--bekleyen", "batch", "--yeni", "canli"]) == 0
     assert headline_log.main(base) == 0
     assert [bool(options.get("defer")) for options in given] == [True, False, False]
+
+
+# ---------- G-1655, G-1656 (26.12.2026): gereksiz başlık (filtreye takılan, modelin önemsiz dediği) kaydedilmez ----------
+
+
+def test_filtered_and_unimportant_headlines_are_not_stored_but_are_counted_and_not_asked_again(tmp_path):
+    model = Model()
+    options = {"fetch": _fetch, "feeds": FEEDS, "model": "gemini-test", "skip": _magazine, "discard": True}
+    summary = headline_log.update(tmp_path, model, today=NOW, **options)
+    assert summary["new"] == 4 and summary["filtered"] == 1 and summary["unimportant"] == 1 and summary["unlabelled"] == 0
+    assert summary["stored"] == summary["added"] == 2 and "filter_error" not in summary
+    assert set(_all(tmp_path)["important"]) == {"1"} and len(_all(tmp_path)) == 2
+    assert len(headline_log.load(tmp_path / headline_log.FILE)) == 2  # önemli kayıt eskisi gibi
+    for hours in (4, 8):  # başlıklar akışta duruyor: kayıtta olmasalar da yeniden sorulmaz ve sayılmazlar
+        again = headline_log.update(tmp_path, model, today=_later(hours), **options)
+        assert again["new"] == again["filtered"] == again["unimportant"] == 0 and len(model.prompts) == 1
+
+
+def test_unstored_headline_still_in_the_feed_is_not_asked_again_after_a_long_pause(tmp_path):
+    feeds = (news.Source("bir", "Birinci Ajans", "US", url="https://bir.example/rss"),)
+    old = _feed(("Sıradan haber", "https://bir.example/1", "2026-12-12 14:00"))
+    model = Model()
+    options = {"fetch": lambda url: old, "feeds": feeds, "discard": True}
+    assert headline_log.update(tmp_path, model, today=NOW, **options)["unimportant"] == 1 and len(_all_or_none(tmp_path)) == 0
+    pause = NOW + pd.Timedelta(days=headline_log.SEEN_DAYS + 2)  # tarama 6 gün durdu; pencere o kadar geriye okur
+    summary = headline_log.update(tmp_path, model, today=pause, **options)
+    assert summary["scanned"] == 1 and summary["new"] == 0 and len(model.prompts) == 1
+
+
+def _all_or_none(folder):
+    return _all(folder) if list(folder.glob(headline_log.ALL_PREFIX + "*.csv")) else []
+
+
+def test_headline_the_model_did_not_answer_or_marked_important_over_the_cap_is_kept(tmp_path, monkeypatch):
+    monkeypatch.setattr(headline_log, "MAX_ITEMS", 1)  # iki önemli başlıktan biri sınıra takılır
+    summary = headline_log.update(tmp_path, Model(skip="celebrity"), fetch=_fetch, today=NOW, feeds=FEEDS, discard=True)
+    rows = _all(tmp_path)
+    assert summary["unimportant"] == 1 and summary["unlabelled"] == 1 and summary["added"] == 1 and len(rows) == 3
+    assert sorted(zip(rows["type"], rows["important"], strict=True))[0] == ("", "0")  # cevapsız kalan başlık
+    assert set(rows[rows["type"] != ""]["type"]) == {"faiz_artis:USD", "sert_dusus:BZ=F"}
+
+
+def test_waiting_headline_leaves_the_log_when_its_batch_answer_says_unimportant(tmp_path):
+    from test_causal_wiki_log import Jobs
+    from vela.causal import headline_archive, scan_health
+
+    jobs, live, kayit, arsiv = Jobs(), Model(), tmp_path / "kayit", tmp_path / "arsiv"
+    options = {"fetch": _fetch, "feeds": FEEDS, "batch": jobs, "defer": True, "discard": True}
+    first = headline_log.update(kayit, live, today=NOW, **options)
+    assert first["waiting"] == 4 and first["unimportant"] == 0 and len(_all(kayit)) == 4  # cevap gelene kadar bekler
+    assert headline_log.archive(kayit, arsiv, allow_shrink=0)
+    jobs.finish("batches/is-1", model=Model())
+    done = headline_log.update(kayit, live, today=_later(4), **options)
+    assert done["batch"]["collected"] == done["reclassified"] == 4 and done["unimportant"] == 2 and done["stale"] == 0
+    assert len(_all(kayit)) == 2 and set(_all(kayit)["important"]) == {"1"}
+    # çıkarılan satırlar arşivin küçülme korumasına takılmaz
+    drops = scan_health.load(kayit)["drops"]
+    assert drops == 2 and headline_log.archive(kayit, arsiv, allow_shrink=drops)
+    assert headline_archive.read_manifest(arsiv)["rows"] == 2
+    after = headline_log.update(kayit, live, today=_later(8), **options)
+    assert after["new"] == 0 and len(jobs.sent) == 1 and live.prompts == []  # ikinci kez gönderilmez
+
+
+def test_waiting_headline_leaves_the_log_when_the_live_answer_says_unimportant(tmp_path):
+    options = _backlog(tmp_path)
+    summary = headline_log.update(tmp_path, Model(), today=_later(4), discard=True, **options)
+    assert summary["reclassified"] == 4 and summary["unimportant"] == 3  # bekleyen ikisi + yeni gelen
+    assert set(_all(tmp_path)["important"]) == {"1"} and len(_all(tmp_path)) == 2
+
+
+def test_rows_classified_before_the_rule_stay_even_when_asked_again(tmp_path, monkeypatch):
+    headline_log.update(tmp_path, Model(), fetch=_fetch, today=NOW, feeds=FEEDS)  # eski düzen: 4 satır, 2'si önemsiz
+    monkeypatch.setattr(headline_log, "PROMPT_VERSION", "99")
+    summary = headline_log.update(tmp_path, Model(), fetch=_fetch, today=_later(4), feeds=FEEDS, discard=True)
+    assert summary["reclassified"] == 4 and summary["unimportant"] == 0 and len(_all(tmp_path)) == 4
+
+
+def test_unstored_headline_still_counts_as_an_organisation_of_its_event_and_keeps_the_event_open(tmp_path):
+    from vela.causal import headline_archive
+
+    kayit, arsiv = tmp_path / "kayit", tmp_path / "arsiv"
+    feeds = tuple(news.Source(code, title, "US", url=f"https://{code}.example/rss")
+                  for code, title in (("bir", "Birinci Ajans"), ("iki", "İkinci Ajans")))
+    pages = {"https://bir.example/rss": _feed(("Banka toplantısı", "https://bir.example/1", "2026-12-12 14:00"))}
+    model = Model(events={"toplant": "bank-emergency-meeting", "fed": "bank-emergency-meeting"})
+    options = {"fetch": lambda url: pages.get(url) or _feed(), "feeds": feeds, "discard": True}
+    headline_log.update(kayit, model, today=NOW, **options)
+    text = (kayit / headline_log.TRACE_FILE).read_text(encoding="utf-8")
+    assert "20261212-bank-emergency-meeting" in text and "Banka" not in text and "https" not in text  # başlık saklanmaz
+    pages["https://iki.example/rss"] = _feed(("Fed acil toplandı", "https://iki.example/2", "2026-12-13 10:00"))
+    headline_log.update(kayit, model, today=NOW + pd.Timedelta(days=1), **options)
+    assert "- bank-emergency-meeting: bank emergency meeting" in model.prompts[-1]  # açık olay istemde görünür
+    headline_log.archive(kayit, arsiv)
+    (row,) = headline_archive.read(arsiv).to_dict("records")
+    assert row["event"] == "20261212-bank-emergency-meeting" and row["orgs"] == "2"  # aynı olay, iki kuruluş
+    headline_log.update(kayit, model, today=NOW + pd.Timedelta(days=headline_log.TRACE_DAYS + 5), **{
+        **options, "fetch": lambda url: _feed(("Yeni toplantı", "https://bir.example/9", "2027-03-27 10:00"))})
+    assert "20261212" not in (kayit / headline_log.TRACE_FILE).read_text(encoding="utf-8")  # eski izler birikmez
+
+
+def _busy(filtered, total):
+    return lambda url: _feed(*((f"{'Celebrity' if k < filtered else 'Petrol'} haberi {k}", f"https://bir.example/{k}",
+                                "2026-12-12 14:00") for k in range(total)))
+
+
+def test_scan_that_filters_too_many_headlines_keeps_them_marked_and_reports_it(tmp_path):
+    from vela.causal import prefilter
+
+    options = {"today": NOW, "feeds": FEEDS[:1], "skip": _magazine, "discard": True}
+    summary = headline_log.update(tmp_path / "bozuk", Model(), fetch=_busy(30, 50), **options)
+    assert summary["filtered"] == 30 and "30" in summary["filter_error"] and summary["unlabelled"] == 0
+    assert (_all(tmp_path / "bozuk")["model"] == prefilter.MARK).sum() == 30  # akıştan düşen başlık geri gelmez
+    summary = headline_log.update(tmp_path / "olagan", Model(), fetch=_busy(10, 50), **options)
+    assert summary["filtered"] == 10 and "filter_error" not in summary
+    assert (_all(tmp_path / "olagan")["model"] == prefilter.MARK).sum() == 0
+    small = headline_log.update(tmp_path / "az", Model(), fetch=_busy(3, 5), **options)  # az başlıkta pay söylenmez
+    assert "filter_error" not in small
+
+
+def test_main_discards_useless_headlines_logs_the_counts_and_turns_red_on_a_filter_flood(tmp_path, monkeypatch):
+    from vela.causal import scan_health
+
+    class Proposer:
+        model, last, tokens = "gemini-test", {}, {}
+
+        def __init__(self, keys, **options):
+            pass
+
+        def ask(self, prompt, schema=None):
+            return "[]"
+
+    # günlük dosyası bu sütunlardan önce başlamış: eski satır durur, yeni sütunları boştur
+    old = [column for column in scan_health.RUN_COLUMNS if column not in ("filtered", "unimportant")]
+    (tmp_path / scan_health.RUN_FILE).write_text(",".join(old) + "\n2026-12-25T08:00:00Z" + "," * (len(old) - 1) + "\n",
+                                                 encoding="utf-8")
+    given, answers = {}, [{"time": "2026-12-26T12:00:00Z", "filtered": 40, "filter_error": "ön filtre çok eledi"},
+                          {"time": "2026-12-26T08:00:00Z", "filtered": 3, "unimportant": 70}]
+    monkeypatch.setattr("vela.research.gemini.GeminiProposer", Proposer)
+    monkeypatch.setattr(headline_log, "update", lambda folder, ask, **options: given.update(options) or answers.pop())
+    assert headline_log.main(["--klasor", str(tmp_path)]) == 0 and given["discard"] is True
+    assert headline_log.main(["--klasor", str(tmp_path)]) == 1
+    frame = pd.read_csv(tmp_path / scan_health.RUN_FILE, dtype=str, keep_default_na=False)
+    assert list(frame["filtered"]) == ["", "3", "40"] and list(frame["unimportant"]) == ["", "70", ""]
+    assert frame["error"].iloc[-1] == "ön filtre çok eledi"
+
+
+def test_failed_archive_upload_does_not_trip_the_shrink_guard_at_the_next_scan(tmp_path, monkeypatch):
+    """Kayıt gönderildi ama arşiv sürüme yüklenemedi: sonraki tarama eski içerik listesini indirir."""
+    import shutil
+
+    from vela.causal import headline_archive
+
+    class Proposer:
+        model, last, tokens = "gemini-test", {}, {}
+
+        def __init__(self, keys, **options):
+            self.ask = Model()
+
+    kayit, surum = tmp_path / "kayit", tmp_path / "surum"
+    headline_log.update(kayit, Tired(), fetch=_fetch, today=NOW, feeds=FEEDS, unavailable=(Down,))  # 4 bekleyen başlık
+    headline_log.archive(kayit, surum)
+    real, hours = headline_log.update, iter((4, 8, 12))
+    monkeypatch.setattr("vela.research.gemini.GeminiProposer", Proposer)
+    monkeypatch.setattr(headline_log, "update", lambda folder, ask, **options: real(folder, ask, **{
+        **options, "fetch": _fetch, "feeds": FEEDS, "today": _later(next(hours))}))
+
+    def scan(name):
+        shutil.copytree(surum, tmp_path / name)  # sürümden indirilen
+        code = headline_log.main(["--klasor", str(kayit), "--arsiv", str(tmp_path / name)])
+        return code, json.loads((kayit / headline_log.SUMMARY_FILE).read_text(encoding="utf-8")), tmp_path / name
+
+    code, summary, _ = scan("bir")  # yükleme düştü: `surum` eski kaldı
+    assert code == 0 and summary["unimportant"] == 2
+    code, summary, written = scan("iki")
+    assert code == 0 and "archive_error" not in summary and headline_archive.read_manifest(written)["rows"] == 2
+    shutil.rmtree(surum)
+    shutil.copytree(written, surum)  # bu kez yüklendi: izin bitti, kırpılan kayıt yine yakalanır
+    path = kayit / headline_log.all_file("2026-12")
+    for file in (path, kayit / headline_log.FILE):
+        columns = headline_log.ALL_COLUMNS if file == path else headline_log.COLUMNS
+        headline_log.load(file, columns).iloc[:1].to_csv(file, index=False)
+    code, summary, _ = scan("uc")
+    assert code == 1 and "2 satır yerine 1" in summary["archive_error"]
+
+
+def test_waiting_headline_whose_two_batch_answers_differ_is_kept_even_if_the_second_says_unimportant(tmp_path):
+    """İlk cevap nadir bir tür ve "önemli" dedi, ikincisi önemsiz: kesin gereksiz değildir, kaydı silinmez."""
+    options, jobs, live, _ = _held(tmp_path)
+    jobs.finish("batches/is-2", model=Model(plain="fed"))
+    summary = headline_log.update(tmp_path, live, today=_later(12), batch=jobs, discard=True, **options)
+    assert _all(tmp_path).set_index("title").loc[FED, "type"] == events.UNSURE and summary["unimportant"] == 0

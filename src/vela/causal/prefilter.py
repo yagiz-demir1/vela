@@ -1,8 +1,9 @@
 """Ön filtre (G-816, Yağız 18.12): açıkça ilgisiz başlıklar modele gönderilmez.
 
 Yağız'ın kuralı: spor, magazin, hava durumu, yaşam tarzı ve kültür-sanat başlıkları Gemini'ye gitmesin (harcama
-düşsün). Elenen başlık silinmez: genel kayda türsüz ve `MARK` işaretiyle girer (kaydın `model` sütunu), çünkü anahtar
-kelime beklenmedik bir olayı da eleyebilir; satır dururken kural düzeltilip başlık yeniden sorulabilir.
+düşsün). G-1655'ten (26.12) beri elenen yeni haber başlığı kayda da girmez, yalnız sayısı tutulur
+(`headline_log.update(discard=...)`); geri gelmediği için piyasa haberi olabilecek başlığı `koru` kalıpları korur.
+Eski satırlar ve Wikipedia kaydının elenen maddeleri `MARK` işaretiyle durur (kaydın `model` sütunu).
 
 Kurallar tek dosyadadır (`FILE`; sütunlar `konu,alan,kalip`):
 - `konu`: `TOPICS`'ten biri.
@@ -13,6 +14,8 @@ Kurallar tek dosyadadır (`FILE`; sütunlar `konu,alan,kalip`):
   (`sampiyonlar ligi*`); kısa kökte kullanılmaz (`super lig*` "super light"ı da tutardı: özel adın eki kesme
   işaretiyle ayrılır, "Süper Lig'de" zaten "super lig de" diye katlanır). Kalıp dosyaya katlanmış hâliyle yazılır;
   biçime uymayan kuralı `load` reddeder (yanlış yazılan kural sessizce etkisiz kalmasın).
+- `alan` = `koru` (G-1655): `baslik` gibi yazılır, ters çalışır: bu kalıp geçen başlık hangi konuya takılırsa takılsın
+  elenmez, modele gider ("Hürmüz Boğazı hava durumu nedeniyle kapandı"). `konu` kalıbın hangi konu için eklendiğini söyler.
 - `alan` = `wiki` (G-822): Wikipedia "Güncel olaylar" sayfasının konu başlığı, katlanmış hâliyle ve tam eşleşmeyle
   (`sports`, `arts and culture`; `heading`). Haber başlığına uygulanmaz. Başlığı olmayan eski Wikipedia maddesi
   `baslik` kalıplarıyla elenir (`causal.wiki_log`).
@@ -42,10 +45,11 @@ from vela.causal import question
 FILE = Path(__file__).resolve().parents[3] / "veri" / "haber" / "on_filtre.csv"
 MARK = "elendi (filtre)"  # elenen satırın `model` sütunu (Yağız'ın yazdığı işaret)
 TOPICS = ("spor", "magazin", "hava", "yasam", "kultur")
-FIELDS = ("adres", "baslik", "wiki")
+FIELDS = ("adres", "baslik", "koru", "wiki")
 LIMIT = 0.01  # modelin "önemli" dediği başlıklardan elenebilecek en büyük pay (Yağız 18.12)
 _WORD = re.compile(r"[a-z0-9]+")
-_SHAPES = {"adres": re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*"), "baslik": re.compile(r"[a-z0-9]+\*?(?: [a-z0-9]+\*?)*"),
+_PHRASE = re.compile(r"[a-z0-9]+\*?(?: [a-z0-9]+\*?)*")
+_SHAPES = {"adres": re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*"), "baslik": _PHRASE, "koru": _PHRASE,
            "wiki": re.compile(r"[a-z0-9]+(?: [a-z0-9]+)*")}
 
 Rules = tuple[tuple[str, str, str], ...]
@@ -75,30 +79,42 @@ def _repo() -> Rules:
     return load()
 
 
+def _pattern(phrases: list[str]) -> re.Pattern:
+    """Kalıpların tek düzenli ifadesi: bütün kelimelerle eşleşir, `*` kelimenin devamını serbest bırakır."""
+    return re.compile(rf"(?<![a-z0-9])(?:{'|'.join(phrases).replace('*', '[a-z0-9]*')})(?![a-z0-9])")
+
+
 @functools.cache
-def _matchers(rules: Rules) -> tuple[dict[str, str], tuple[tuple[str, re.Pattern], ...], dict[str, str]]:
-    """(bölüm adı → konu, konu başına tek başlık kalıbı, Wikipedia konu başlığı → konu); ilk yazılan kural önce gelir."""
+def _matchers(rules: Rules) -> tuple[dict[str, str], tuple[tuple[str, re.Pattern], ...], dict[str, str], re.Pattern | None]:
+    """(bölüm adı → konu, konu başına tek başlık kalıbı, Wikipedia konu başlığı → konu, koruma kalıbı ya da None); ilk
+    yazılan kural önce gelir."""
     sections: dict[str, str] = {}
     phrases: dict[str, list[str]] = {}
     headings: dict[str, str] = {}
+    kept: list[str] = []
     for topic, field, pattern in rules:
         if field == "adres":
             sections.setdefault(pattern, topic)
         elif field == "wiki":
             headings.setdefault(pattern, topic)
+        elif field == "koru":
+            kept.append(pattern)
         else:
-            phrases.setdefault(topic, []).append(pattern.replace("*", "[a-z0-9]*"))
-    return sections, tuple((topic, re.compile(rf"(?<![a-z0-9])(?:{'|'.join(found)})(?![a-z0-9])"))
-                           for topic, found in phrases.items()), headings
+            phrases.setdefault(topic, []).append(pattern)
+    return (sections, tuple((topic, _pattern(found)) for topic, found in phrases.items()), headings,
+            _pattern(kept) if kept else None)
 
 
 def category(title: str, url: str = "", *, rules: Rules | None = None) -> str:
-    """Elenecek başlığın konusu (`TOPICS`) ya da "" (başlık modele gider). Önce bağlantının bölümüne, sonra başlığa bakar."""
-    sections, phrases, _ = _matchers(_repo() if rules is None else rules)
+    """Elenecek başlığın konusu (`TOPICS`) ya da "" (başlık modele gider). Önce koruma kalıplarına, sonra
+    bağlantının bölümüne, sonra başlığa bakar."""
+    sections, phrases, _, kept = _matchers(_repo() if rules is None else rules)
+    folded = fold(title or "")
+    if kept is not None and kept.search(folded):
+        return ""
     for part in urlsplit(str(url or "")).path.lower().split("/"):
         if part in sections:
             return sections[part]
-    folded = fold(title or "")
     return next((topic for topic, pattern in phrases if pattern.search(folded)), "")
 
 
