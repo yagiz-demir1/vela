@@ -28,7 +28,6 @@ def test_user_turns_the_link_on_copies_the_command_and_turns_it_off(app):
     used = app.page.request.post(f"http://127.0.0.1:{port}/mcp", headers={"Authorization": f"Bearer {key}"},
                                  data={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "scan_presets"}})
     assert used.json()["result"]["isError"] is False
-    app.page.click("#ayarlar-geri")
     open_section(app, "yapay")
     app.page.wait_for_function("() => /Son kullanım: .*\\d.* \\(scan_presets\\)/.test(document.getElementById('ayarlar-baglanti-son').textContent)")
     app.page.click("#ayarlar-baglanti-kapat")

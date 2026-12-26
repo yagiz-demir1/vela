@@ -745,6 +745,11 @@
     "Son kapanış": "Last close",
     "Geri": "Back",
     "Tema": "Theme",
+    "Arayüz": "Interface",
+    "Entegrasyon": "Integrations",
+    "Detaylar": "Details",
+    "Fiyat verisi": "Price data",
+    "Rehberi yeniden göster": "Show the guide again",
     "Dil": "Language",
     "Hakkında": "About",
     "Çıkış": "Exit",
@@ -4512,9 +4517,6 @@
   },
   "scoped": {
     "#ayarlar-tema": {
-      "Açık": "Light"
-    },
-    "#ayarlar-deger-tema": {
       "Açık": "Light"
     },
     "#mum-bilgisi": {

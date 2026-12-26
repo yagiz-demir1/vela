@@ -745,6 +745,11 @@
     "Son kapanış": "Letzter Schlusskurs",
     "Geri": "Zurück",
     "Tema": "Design",
+    "Arayüz": "Oberfläche",
+    "Entegrasyon": "Integrationen",
+    "Detaylar": "Details",
+    "Fiyat verisi": "Kursdaten",
+    "Rehberi yeniden göster": "Anleitung erneut zeigen",
     "Dil": "Sprache",
     "Hakkında": "Über",
     "Çıkış": "Beenden",
@@ -4512,9 +4517,6 @@
   },
   "scoped": {
     "#ayarlar-tema": {
-      "Açık": "Hell"
-    },
-    "#ayarlar-deger-tema": {
       "Açık": "Hell"
     },
     "#mum-bilgisi": {

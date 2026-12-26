@@ -118,7 +118,6 @@ def test_signed_out_page_never_syncs(app, cloud):
     app.page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
     app.page.wait_for_timeout(200)
     calls = len(cloud.calls)
-    app.page.click("#ayarlar-geri")
     open_section(app, "hesap")
     assert app.page.is_hidden("#hesap-esitle") and len(cloud.calls) == calls
 
@@ -158,7 +157,6 @@ def test_signed_in_person_is_not_asked_for_a_data_key(app, cloud, monkeypatch, t
     open_account(app)
     sign_in(app)
     wait_synced(app)
-    app.page.click("#ayarlar-geri")
     open_section(app, "veri")
     app.page.wait_for_selector("#ayarlar-paket-hesap", state="visible")
     assert app.page.is_hidden("#ayarlar-paket-uyari")
