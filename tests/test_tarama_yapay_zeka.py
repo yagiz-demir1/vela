@@ -145,7 +145,7 @@ def test_api_without_gemini_key_says_where_to_write_it(tmp_path, monkeypatch):
     monkeypatch.setenv("VELA_ANAHTAR_DOSYASI", str(tmp_path / "yok.env"))
     client = TestClient(create_app(source=source, store_root=tmp_path / "depo"))
     response = client.post("/api/scan/natural", json={"text": "RSI 30 altı"})
-    assert response.status_code == 400 and "Ayarlar → Yapay zeka" in response.json()["detail"]  # G-920: dosya yerine Ayarlar
+    assert response.status_code == 400 and "Ayarlar → Entegrasyon" in response.json()["detail"]  # G-920: dosya yerine Ayarlar
 
 
 def test_api_lists_sectors_and_filters_scan_by_sector(client):

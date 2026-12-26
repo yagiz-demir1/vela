@@ -94,7 +94,17 @@
           <option value="alan">Alan</option>
           <option value="heikin">Heikin-Ashi</option>
         </select>
-        <p id="grafik-heikin-notu" class="ga-not" hidden>Heikin-Ashi mumları gerçek fiyat değildir: her mum kendi fiyatından ve bir önceki Heikin-Ashi mumundan hesaplanır (geleceğe bakmaz). Mum bilgisi ve göstergeler gerçek fiyatları kullanır.</p>
+        <div id="grafik-heikin-notu" class="ga-not" hidden>
+          <ul class="aciklama">
+            <li>Heikin-Ashi mumları gerçek fiyat değildir.</li>
+          </ul>
+          <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+            <ul class="aciklama">
+              <li>Her mum kendi fiyatından ve önceki Heikin-Ashi mumundan hesaplanır; geleceğe bakmaz.</li>
+              <li>Mum bilgisi ve göstergeler gerçek fiyatları kullanır.</li>
+            </ul>
+          </details>
+        </div>
         <div class="ga-baslik">Renkler</div>
         <label class="ga-renk"><input type="color" id="grafik-renk-yukselen" value="#26a69a"><span>Yükselen</span></label>
         <label class="ga-renk"><input type="color" id="grafik-renk-dusen" value="#ef5350"><span>Düşen</span></label>
@@ -183,7 +193,20 @@
           </div>
           <div id="egilim-grafikler" class="finansal-grafikler"></div>
           <p id="egilim-uyari" class="grafik-notu"></p>
-          <p class="grafik-notu">Kesikli çizgi: en çok son 10 yılın ortancası; açık bant: günlerin ortadaki yarısı. Her gün yalnız o gün açıklanmış bilançolar kullanılır; PEG geçmiş kâr büyümesiyledir. Zararda F/K, kâr büyümesi yokken PEG hesaplanmaz. Son 12 ay grafikleri en az 2 yıl gösterir.</p>
+          <div class="grafik-notu">
+            <ul class="aciklama">
+              <li>Kesikli çizgi: ortanca (en çok son 10 yıl).</li>
+              <li>Açık bant: günlerin ortadaki yarısı.</li>
+            </ul>
+            <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+              <ul class="aciklama">
+                <li>Her gün yalnız o güne kadar açıklanmış bilançolar kullanılır.</li>
+                <li>PEG geçmiş kâr büyümesiyle hesaplanır; kâr büyümesi yoksa hesaplanmaz.</li>
+                <li>Zarar eden dönemde F/K hesaplanmaz.</li>
+                <li>Son 12 ay grafikleri en az 2 yıl gösterir.</li>
+              </ul>
+            </details>
+          </div>
         </div>
         <div id="egilim-ipucu" class="egilim-ipucu" hidden></div>
       </section>
@@ -199,7 +222,18 @@
         </div>
         <p id="karsilastirma-mesaj" class="grafik-notu" role="status"></p>
         <div class="karsilastirma-kaydirma"><table id="karsilastirma-tablo" class="finansal-tablo karsilastirma-tablo"></table></div>
-        <p class="soluk-not">Aynı pazar ve sektördeki en çok 10 şirket, oranlar aynı dönem türünden. Ortanca seçili şirket hariç hesaplanır. Bilgi içindir, yatırım tavsiyesi değildir.</p>
+        <div class="soluk-not">
+          <ul class="aciklama">
+            <li>Aynı pazar ve sektörden en çok 10 şirket.</li>
+            <li>Bilgi içindir, yatırım tavsiyesi değildir.</li>
+          </ul>
+          <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+            <ul class="aciklama">
+              <li>Oranlar aynı dönem türünden alınır.</li>
+              <li>Ortanca, seçili şirket hariç hesaplanır.</li>
+            </ul>
+          </details>
+        </div>
       </section>
       <div id="finansal-tablo-secimi" class="finansal-kontroller" hidden>
         <div id="finansal-secimi" class="dugme-grubu" role="group" aria-label="Tablo seçimi">
@@ -226,19 +260,20 @@
       <div id="finansal-mesaj" class="finansal-mesaj" role="status"></div>
       <aside class="finansal-bilgi" aria-label="Finansallar hakkında">
         <div class="bilgi-kutusu">
-          <strong>Varlık türüne göre bu sekme</strong>
-          <ul>
-            <li><b>Hisse:</b> özet oranlar, grafikler, gelir tablosu, bilanço, nakit akışı.</li>
-            <li><b>Endeks:</b> sekmenin adı Bileşenler olur; üyeler, ağırlıklar ve genel bilgiler.</li>
-            <li><b>Fon:</b> finansal tablo yok.</li>
-            <li><b>Emtia:</b> finansal tablo yok.</li>
-            <li><b>Döviz:</b> finansal tablo yok.</li>
+          <strong>Veri kaynağı</strong>
+          <ul class="aciklama">
+            <li><b>BIST:</b> İş Yatırım</li>
+            <li><b>ABD:</b> SEC</li>
+            <li><b>Diğerleri:</b> Yahoo Finance</li>
           </ul>
-        </div>
-        <div class="bilgi-kutusu">
-          <strong>Veri</strong>
-          <p>BIST'te İş Yatırım, ABD'de SEC, diğerlerinde Yahoo Finance; öncelikli kaynakta yoksa Yahoo Finance. Bulunamayan kalem – olarak gösterilir, grafikte boş kalır.</p>
-          <p class="soluk-not">Testlerde finansal veri açıklandığı günden itibaren kullanılır; açıklanma günü bilinmeyen dönemde yasal bildirim süresinin sonu varsayılır.</p>
+          <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+            <ul class="aciklama">
+              <li>Eksik kalem Yahoo Finance'ten aranır; orada da yoksa "–" yazar.</li>
+              <li>Eksik kalem grafikte boş kalır.</li>
+              <li>Testler bir bilançoyu ancak açıklandığı günden sonra kullanır.</li>
+              <li>Açıklanma günü bilinmiyorsa yasal son bildirim günü alınır.</li>
+            </ul>
+          </details>
         </div>
       </aside>
     </section>
@@ -301,7 +336,17 @@
               <label class="alan-etiketi" title="Final (saklanan) döneminin başladığı gün; öncesi geliştirme dönemidir">Final başlangıcı
                 <input id="test-siniri" class="kucuk-kontrol" type="date" aria-label="Final döneminin başladığı gün">
               </label>
-              <p id="test-siniri-uyarisi" class="test-araligi-notu test-araligi-uyari">Dikkat: ayar yaparken final (ayrılmış) dönemine bakma. Strateji o veriye uydurulur; sonuç iyi görünür ama ileride tutma olasılığı düşer. Final başlangıcını ileri almak saklanan veriyi geliştirmeye katar.</p>
+              <div id="test-siniri-uyarisi" class="test-araligi-notu test-araligi-uyari">
+                <ul class="aciklama">
+                  <li>Dikkat: ayar yaparken final (ayrılmış) dönemine bakma; strateji o veriye uydurulur.</li>
+                </ul>
+                <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+                  <ul class="aciklama">
+                    <li>Sonuç iyi görünür ama ileride tutma olasılığı düşer.</li>
+                    <li>Final başlangıcını ileri almak saklanan veriyi geliştirmeye katar.</li>
+                  </ul>
+                </details>
+              </div>
               <button type="button" id="test-araligi-temizle" class="dugme" title="Tarihleri sil: varsayılan dönem test edilir">Tarihleri temizle</button>
               <p id="test-araligi-varsayilan" class="soluk-not test-araligi-notu">Boş bırakılırsa seçili dönemin tamamı test edilir; 1995 öncesi sadece göstergeleri ısıtır.</p>
               <p id="test-araligi-eski" class="soluk-not test-araligi-notu" hidden></p>
@@ -415,13 +460,34 @@
             <label data-alan="fiyat">Seviye <input id="alarm-seviye" type="number" step="any" min="0"></label>
             <label data-alan="kosul" hidden>Koşul <input id="alarm-formul" type="text" maxlength="500" placeholder="rsi(close, 14) < 30" autocomplete="off"></label>
             <label data-alan="strateji" hidden>Strateji <select id="alarm-strateji"></select></label>
-            <p class="soluk-not" id="alarm-emir-notu" data-alan="strateji" hidden>Stratejide emir(...) varsa: giriş ve limit emri, konacak seviyelerle birlikte sinyal gününün kapanışında haber verilir. Stop, kâr al ya da limit gün içinde çalıştıysa bunu piyasa kapandıktan sonra öğrenirsin; anlık uyarı değildir.</p>
+            <div data-alan="strateji" id="alarm-emir-notu" class="soluk-not" hidden>
+              <ul class="aciklama">
+                <li>emir(...) seviyeleri sinyal günü kapanışında bildirilir.</li>
+                <li>Anlık uyarı değildir.</li>
+              </ul>
+              <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+                <ul class="aciklama">
+                  <li>Stop, kâr al ya da limit gün içinde çalışırsa bunu kapanıştan sonra öğrenirsin.</li>
+                </ul>
+              </details>
+            </div>
             <label>Not <input id="alarm-not" type="text" maxlength="200" autocomplete="off"></label>
             <label class="kutu-etiketi"><input id="alarm-bir-kez" type="checkbox"> Bir kez çalsın</label>
             <button type="submit" id="alarm-ekle" class="dugme birincil">Alarm kur</button>
             <button type="button" id="alarm-kontrol" class="dugme">Şimdi kontrol et</button>
           </form>
-          <p class="soluk-not">Alarm günlük kapanışa bakar (veri gün sonu, gecikmeli). Program açıkken 10 dakikada bir kendiliğinden kontrol edilir; tetiklenince sekmede sayı çıkar. Alarm sadece kurulduğu günden sonraki kapanışlara bakar. Emir gönderilmez.</p>
+          <div class="soluk-not">
+            <ul class="aciklama">
+              <li>Alarm günlük kapanışa bakar (veri gecikmeli).</li>
+              <li>Emir gönderilmez.</li>
+            </ul>
+            <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+              <ul class="aciklama">
+                <li>Program açıkken 10 dakikada bir kontrol edilir; tetiklenince sekmede sayı çıkar.</li>
+                <li>Yalnız kurulduğu günden sonraki kapanışlara bakar.</li>
+              </ul>
+            </details>
+          </div>
           <div id="alarm-durum" class="strateji-durum" role="status" data-durum="bos"></div>
         </div>
         <div class="tablo-kaydirma alarm-sag">
@@ -541,23 +607,36 @@
       <details class="arastirma-zaman-notu" id="arastirma-katman-notu">
         <summary>Katmanlar: kaldıraç, vadeli, opsiyon ve korunma</summary>
         <ul class="soluk-not">
-          <li><span>Giriş ve çıkış yerine katman listesi döndür; hepsi aynı hesapta birlikte ölçülür:</span> <code>return [spot(1.0), vadeli(-0.5 * riskli)]</code></li>
+          <li><span>Giriş ve çıkış yerine katman listesi döndür:</span> <code>return [spot(1.0), vadeli(-0.5 * riskli)]</code></li>
+          <li><span>Katmanlar aynı hesapta birlikte ölçülür.</span></li>
           <li><code>spot(oran)</code> <span>varlığın kendisi; oran sermayenin payı (0 ile 1 arası).</span></li>
-          <li><code>vadeli(kaldirac, teminat=10, gecis_ay=3, gecis_bps=None, denge=0)</code> <span>2 iki kat alış, -0.5 yarısı kadar açığa satış. teminat: yüzde. gecis_ay: kaç ayda bir yeni vadeye geçilir, gecis_bps: geçişin maliyeti (boşsa iki işlem maliyeti). denge: kaç günde bir hedef kaldıraca dönülür (0: hedef değişince).</span></li>
-          <li><code>opsiyon("satim", kullanim=95, vade=30, adet=1, kosul=riskli, makas=3)</code> <span>satim: düşüşe karşı (put), alim: yükselişe (call). kullanim: fiyatın yüzdesi. adet -1: opsiyon satma. kosul doğruyken tutulur, vade dolunca yenilenir. makas: alış satış farkı, primin yüzdesi.</span></li>
+          <li><code>vadeli(kaldirac, teminat=10, gecis_ay=3, gecis_bps=None, denge=0)</code></li>
+          <li><span>kaldirac: 2 iki kat alış, -0.5 yarım açığa satış. teminat: yüzde.</span></li>
+          <li><span>gecis_ay: kaç ayda bir yeni vade. gecis_bps: geçiş maliyeti (boş: iki işlem).</span></li>
+          <li><span>denge: hedef kaldıraca kaç günde bir dönülür (0: hedef değişince).</span></li>
+          <li><code>opsiyon("satim", kullanim=95, vade=30, adet=1, kosul=riskli, makas=3)</code></li>
+          <li><span>satim: put, alim: call. kullanim: fiyatın yüzdesi. adet -1: opsiyon satma.</span></li>
+          <li><span>kosul doğruyken tutulur, vade dolunca yenilenir. makas: primin yüzdesi.</span></li>
           <li><code>konum(giris, cikis)</code> <span>giriş ve çıkış koşulunu katmanda kullanılacak 1/0 serisine çevirir.</span></li>
-          <li><span>Opsiyon primi tahminidir: S&amp;P 500, NASDAQ-100 ve DAX'ta oynaklık endeksinden, öteki sembollerde kodda verdiğin oynaklıktan hesaplanır:</span> <code>oynaklik=g.hv(30)</code> <span>Bu, varlığın kendi oynaklığıdır; piyasanın eklediği primi program kendisi ekler, çarpan yazma.</span></li>
-          <li><span>Teminat her gün kapanışta denetlenir; yetmezse pozisyon küçültülür ve raporda "teminat çağrısı" yazar. Sermaye biterse hesap 0'da kalır.</span></li>
+          <li><span>Opsiyon primi tahminidir.</span></li>
+          <li><span>S&amp;P 500, NASDAQ-100, DAX: oynaklık endeksinden. Diğerlerinde kodda ver:</span> <code>oynaklik=g.hv(30)</code></li>
+          <li><span>Varlığın kendi oynaklığını ver; piyasa primini program ekler, çarpan yazma.</span></li>
+          <li><span>Teminat her kapanışta denetlenir; yetmezse pozisyon küçülür.</span></li>
+          <li><span>Raporda "teminat çağrısı" yazar. Sermaye biterse hesap 0'da kalır.</span></li>
         </ul>
       </details>
       <details class="arastirma-zaman-notu" id="arastirma-emir-notu">
         <summary>Gün içi emirler: zarar kes, kâr al, takip eden stop ve limitli giriş</summary>
         <ul class="soluk-not">
-          <li><span>Giriş ve çıkıştan sonra emirleri de döndür; fiyat gün içinde seviyeye gelince gerçekleşir:</span> <code>return giris, cikis, emir(stop=5, kar_al=10)</code></li>
-          <li><code>emir(stop=5, kar_al=10, takip=8, limit=1, limit_gun=5)</code> <span>hepsi yüzde; istediğini yaz. stop ve kar_al giriş fiyatından, takip işlemdeki en iyi fiyattan ölçülür. limit: sinyal günü kapanışının bu kadar altından alınır, emir limit_gun işlem günü bekler.</span></li>
+          <li><span>Giriş ve çıkıştan sonra emirleri de döndür:</span> <code>return giris, cikis, emir(stop=5, kar_al=10)</code></li>
+          <li><span>Fiyat gün içinde seviyeye gelince gerçekleşir.</span></li>
+          <li><code>emir(stop=5, kar_al=10, takip=8, limit=1, limit_gun=5)</code></li>
+          <li><span>Hepsi yüzde. stop ve kar_al girişten, takip en iyi fiyattan ölçülür.</span></li>
+          <li><span>limit: sinyal günü kapanışının altından alır; limit_gun gün bekler.</span></li>
           <li><span>Uzaklık her gün değişebilir. 2 ATR uzaklıkta stop:</span> <code>emir(stop=200 * g.atr(14) / f.close)</code></li>
           <li><span>Sadece emirle çıkmak için çıkış yerine None yaz:</span> <code>return giris, None, emir(stop=5, kar_al=10)</code></li>
-          <li><span>Fiyat stopun ötesinde açılırsa açılış fiyatından çıkılır. Aynı gün hem stop hem kâr al görülürse stop önce sayılır; raporda kaç gün böyle olduğu yazar.</span></li>
+          <li><span>Fiyat stopun ötesinde açılırsa açılıştan çıkılır.</span></li>
+          <li><span>Stop ve kâr al aynı gün görülürse stop sayılır; raporda gün sayısı yazar.</span></li>
           <li><span>Emirle çıkıldıktan sonra giriş koşulu yeniden oluşana kadar beklenir.</span></li>
           <li><span>Koda yazılan emirler strateji karmasında, sanal portföyde ve alarmlarda da çalışır.</span></li>
         </ul>
@@ -600,14 +679,16 @@
             <li class="yalniz-gelismis"><span>Giriş doğru olduğu gün pozisyon açılır, çıkış doğru olduğu gün kapanır; arada pozisyon korunur.</span></li>
             <li class="yalniz-gelismis"><span>"Yukarı keser": önceki mumda altındaydı, bu mumda üstünde.</span></li>
             <li><span>Mum formasyonları ve kırılımlar: 0'dan büyükse o gün görülmüş demektir.</span></li>
-            <li class="yalniz-gelismis"><span>"Kaç mum önce" 1 ise önceki mumun değeri kullanılır; göstergeyi kendi eski değeriyle karşılaştırırsan yükselip yükselmediğini sorarsın.</span></li>
+            <li class="yalniz-gelismis"><span>"Kaç mum önce" 1: önceki mumun değeri.</span></li>
+            <li class="yalniz-gelismis"><span>Göstergeyi eski değeriyle karşılaştırırsan yükselip yükselmediğini sorarsın.</span></li>
             <li><span>Kendi göstergelerin (★) yalnız günlük değerle kullanılır.</span></li>
           </ul>
         </details>
       </div>
     </div>
     <p id="arastirma-amac-notu" class="soluk-not">
-      <span data-kaynak-notu="gemini">Yapay zeka senin isteğine göre al-sat stratejisi yazar; Velmast onu geçmiş veride test edip al-tut'la karşılaştırır. "A olunca B olur mu?" gibi neden-sonuç soruları için İlişki istatistiği sayfasını kullan.</span>
+      <span data-kaynak-notu="gemini">Yapay zeka senin isteğine göre al-sat stratejisi yazar; Velmast al-tut'la kıyaslar.</span>
+      <span data-kaynak-notu="gemini">Neden-sonuç soruları için İlişki istatistiği sayfasını kullan.</span>
       <span data-kaynak-notu="sablon" hidden>Hazır strateji kalıplarının parametreleri denenir; model çağrılmaz.</span>
       <span data-kaynak-notu="kendi" hidden>Yazdığın tek strateji test edilir; model çağrılmaz.</span>
     </p>
@@ -661,7 +742,19 @@
     <div class="arastirma-baslik-satiri">
       <span class="kucuk-baslik">Parametre arama: stratejinin sayılarını aralıklarla dene</span>
     </div>
-    <p class="soluk-not">Kayıtlı stratejini seç; her sayı için başlangıç, bitiş ve adım yaz. Bütün kombinasyonlar seçtiğin sembollerde, sadece geliştirme döneminde test edilir ve en iyiden kötüye sıralanır. Her kombinasyon bir deneme sayılır: çok kombinasyon denemek en iyisinin şansla iyi çıkma ihtimalini artırır (şans testi bunu hesaba katar). En iyisini raporda kaydedip çapraz testte ve finalde dene.</p>
+    <div class="soluk-not">
+      <ul class="aciklama">
+        <li>Stratejini seç; her sayıya başlangıç, bitiş ve adım yaz.</li>
+        <li>Çok kombinasyon, şansla iyi çıkma ihtimalini artırır.</li>
+      </ul>
+      <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+        <ul class="aciklama">
+          <li>Bütün kombinasyonlar yalnız geliştirme döneminde test edilir ve iyiden kötüye sıralanır.</li>
+          <li>Her kombinasyon bir deneme sayılır; şans testi bunu hesaba katar.</li>
+          <li>En iyisini raporda kaydet, sonra çapraz testte ve finalde dene.</li>
+        </ul>
+      </details>
+    </div>
     <div class="ayar-satiri parametre-ayarlar">
       <label class="alan-etiketi">Strateji <select id="parametre-strateji" class="kucuk-kontrol" aria-label="Parametreleri aranacak strateji"></select></label>
       <label class="alan-etiketi" title="Bu sembollerde test edilir: bir varlık türü, bir listenin hisseleri, listenin endeksinin kendisi ya da kendi seçtiğin semboller (birden çoksa eşit ağırlıklı)">Test edilecek semboller <select id="parametre-evren" class="kucuk-kontrol" aria-label="Varlık evreni"></select></label>
@@ -689,7 +782,7 @@
       <button type="button" id="parametre-baslat" class="dugme birincil" disabled>▶ Aramayı başlat</button>
       <button type="button" id="parametre-durdur" class="dugme" hidden>Durdur</button>
     </div>
-    <p id="parametre-cok" class="uyari-kutusu" hidden>Çok kombinasyon denemek en iyisinin şansla iyi çıkma ihtimalini artırır; şans testi bütün adayları (araştırmadaki öteki adaylar dahil) birlikte hesaba katar.</p>
+    <p id="parametre-cok" class="uyari-kutusu" hidden>Çok kombinasyon, en iyisinin şansla iyi çıkma ihtimalini artırır; şans testi bunu hesaba katar.</p>
     <div id="parametre-durum" class="durum-satiri" role="status" data-durum="bos"></div>
   </div>
   <div class="aday-kolonu">
@@ -711,7 +804,18 @@
     <div class="arastirma-baslik-satiri">
       <span class="kucuk-baslik">Çapraz test: strateji başka sembollerde de çalışıyor mu?</span>
     </div>
-    <p class="soluk-not">Bir sembolde iyi görünen strateji oraya şansla uymuş olabilir. Burada aynı kod seçtiğin listelerin her sembolünde ayrı ayrı test edilir ve al-tut'la karşılaştırılır. Sadece geliştirme dönemi kullanılır; final dönemi harcanmaz.</p>
+    <div class="soluk-not">
+      <ul class="aciklama">
+        <li>Aynı kod seçtiğin listelerin her sembolünde ayrı test edilir.</li>
+        <li>Yalnız geliştirme dönemi; final dönemi harcanmaz.</li>
+      </ul>
+      <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+        <ul class="aciklama">
+          <li>Tek sembolde iyi görünen strateji oraya şansla uymuş olabilir.</li>
+          <li>Sonuç al-tut ile karşılaştırılır.</li>
+        </ul>
+      </details>
+    </div>
     <div class="ayar-satiri capraz-ayarlar">
       <label class="alan-etiketi">Strateji <select id="capraz-strateji" class="kucuk-kontrol" aria-label="Test edilecek strateji"></select></label>
       <label class="alan-etiketi">Maliyet <input id="capraz-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"> bps</label>
@@ -742,7 +846,17 @@
         <tbody><tr><td class="soluk-not" colspan="12">Henüz çapraz test yapılmadı.</td></tr></tbody>
       </table>
     </div>
-    <p class="soluk-not">Nasıl okunur: aynı piyasadaki hisseler birlikte hareket eder, bu yüzden 100 hisse 100 ayrı kanıt değildir. "Etkin sembol sayısı" bu benzerliği hesaba katar; şans olasılığı onunla hesaplanır. Her sembol bir deneme olarak kaydedilir.</p>
+    <div class="soluk-not">
+      <ul class="aciklama">
+        <li>100 hisse 100 ayrı kanıt değildir: aynı piyasa birlikte hareket eder.</li>
+      </ul>
+      <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+        <ul class="aciklama">
+          <li>"Etkin sembol sayısı" bu benzerliği hesaba katar; şans olasılığı onunla hesaplanır.</li>
+          <li>Her sembol bir deneme olarak kaydedilir.</li>
+        </ul>
+      </details>
+    </div>
   </div>
 </section>
 
@@ -815,7 +929,23 @@
       <div id="tarama-kosullari" class="kosul-kutucuklari" aria-label="Seçilen koşullar" title="Formül kutusu elle değiştirildi: yeni koşul eklenince yazdığın metin de kutucuk olur"></div>
     </div>
     <div id="tarama-ornekleri" class="ornekler" aria-label="Örnek koşullar"></div>
-    <p class="soluk-not formul-yardimi">Formül: <code>open high low close volume</code>, <code>sma(x, n)</code>, <code>ema(x, n)</code>, <code>rsi(x, n)</code>, <code>highest(x, n)</code>, <code>lowest(x, n)</code>, <code>shift(x, n)</code>, <code>change(x)</code>, <code>crosses_above(a, b)</code>, <code>crosses_below(a, b)</code>, faiz ve enflasyon: <code>faiz_try()</code>, <code>enflasyon_us()</code>, <code>reel_usd()</code>, makro: <code>issizlik_tr()</code>, <code>buyume_us()</code>, <code>is_guveni_de()</code>; finansal oranlar (hisselerde, açıklandığı günden sonra): <code>fk()</code>, <code>pddd()</code>, <code>roe()</code>, <code>net_marj()</code>, <code>satis_buyume()</code>, <code>roa()</code>, <code>peg()</code>, <code>cari_oran()</code>, <code>piotroski()</code>, <code>altman_z()</code>; <code>and</code>, <code>or</code>, <code>not</code>. Koşul her sembolün son günlük mumunda denenir.</p>
+    <div class="soluk-not formul-yardimi">
+      <ul class="aciklama">
+        <li>Formül, fiyat, gösterge, makro ve finansal oran fonksiyonlarıyla yazılır.</li>
+      </ul>
+      <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+        <ul class="aciklama">
+          <li><b>Fiyat:</b> <code>open high low close volume</code></li>
+          <li><b>Gösterge:</b> <code>sma(x, n)</code>, <code>ema(x, n)</code>, <code>rsi(x, n)</code>, <code>highest(x, n)</code>, <code>lowest(x, n)</code>, <code>shift(x, n)</code>, <code>change(x)</code>, <code>crosses_above(a, b)</code>, <code>crosses_below(a, b)</code></li>
+          <li><b>Faiz ve enflasyon:</b> <code>faiz_try()</code>, <code>enflasyon_us()</code>, <code>reel_usd()</code></li>
+          <li><b>Makro:</b> <code>issizlik_tr()</code>, <code>buyume_us()</code>, <code>is_guveni_de()</code></li>
+          <li><b>Finansal oran (hisse):</b> <code>fk()</code>, <code>pddd()</code>, <code>roe()</code>, <code>net_marj()</code>, <code>satis_buyume()</code>, <code>roa()</code>, <code>peg()</code>, <code>cari_oran()</code>, <code>piotroski()</code>, <code>altman_z()</code></li>
+          <li><b>Bağlaç:</b> <code>and</code>, <code>or</code>, <code>not</code></li>
+          <li>Finansal oranlar açıklandığı günden sonra kullanılır.</li>
+          <li>Koşul her sembolün son günlük mumunda denenir.</li>
+        </ul>
+      </details>
+    </div>
     <div id="tarama-durum" class="durum-satiri" role="status" data-durum="bos"></div>
   </div>
   <div class="aday-kolonu">
@@ -845,7 +975,20 @@
           <tbody></tbody>
         </table>
       </div>
-      <p class="soluk-not">Ucuz işaret: geçmiş yüzdeliği %25 ya da altı, sektöre oran 0,8 ya da altı. Pahalı işaret: %75 ya da üstü, 1,25 ya da üstü. En az 1 yıllık geçmiş ve sektörde en az 3 şirket gerekir. Zarar eden şirkette F/K, bankalarda FD/FAVÖK hesaplanmaz. Ucuz görünmek fiyatın yükseleceği, pahalı görünmek düşeceği anlamına gelmez; değer yaklaşımının geçmişte işe yarayıp yaramadığını Tarama sistemleri → Faktör testleri ölçer.</p>
+      <div class="soluk-not">
+        <ul class="aciklama">
+          <li>Ucuz: geçmiş yüzdeliği ≤ %25, sektöre oran ≤ 0,8.</li>
+          <li>Pahalı: yüzdelik ≥ %75, oran ≥ 1,25.</li>
+          <li>Ucuz görünmek yükseleceği, pahalı görünmek düşeceği anlamına gelmez.</li>
+        </ul>
+        <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+          <ul class="aciklama">
+            <li>En az 1 yıllık geçmiş ve sektörde en az 3 şirket gerekir.</li>
+            <li>Zarar eden şirkette F/K, bankalarda FD/FAVÖK hesaplanmaz.</li>
+            <li>Değer yaklaşımını Tarama sistemleri → Faktör testleri ölçer.</li>
+          </ul>
+        </details>
+      </div>
     </div>
   </div>
 </section>
@@ -857,10 +1000,39 @@
       <span class="bosluk"></span>
       <button type="button" id="gecmis-karsilastir" class="dugme birincil" disabled>Karşılaştır</button>
     </div>
-    <p class="soluk-not">Strateji panelindeki her test (tek sembol, toplu test) ve Strateji atölyesinin her denemesi kendiliğinden burada görünür. Toplu testte portföy özeti saklanır; parametre aramasında arama başına en iyi ayar tek satırdır, bütün denemeleri ayrıntısındadır.</p>
-    <p class="soluk-not">Satıra basınca ayrıntısı altında açılır: eğri, ölçüler, geçtiği ve kaldığı sınavlar. Oradan aynı stratejiyi çapraz teste, parametre aramaya ya da yeniden geriye dönük teste gönder; sonuçları da bu listeye, kaynağıyla (↳) yazılır.</p>
+    <div class="soluk-not">
+      <ul class="aciklama">
+        <li>Her test ve atölye denemesi kendiliğinden burada görünür.</li>
+      </ul>
+      <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+        <ul class="aciklama">
+          <li>Toplu testte portföy özeti saklanır.</li>
+          <li>Parametre aramasında en iyi ayar tek satırdır; bütün denemeler ayrıntısındadır.</li>
+        </ul>
+      </details>
+    </div>
+    <div class="soluk-not">
+      <ul class="aciklama">
+        <li>Satıra bas: eğri, ölçüler ve sınavlar açılır.</li>
+      </ul>
+      <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+        <ul class="aciklama">
+          <li>Oradan çapraz teste, parametre aramaya ya da yeniden teste gönderebilirsin.</li>
+          <li>Yeni sonuçlar kaynağıyla (↳) bu listeye yazılır.</li>
+        </ul>
+      </details>
+    </div>
     <label class="soluk-not"><input type="checkbox" id="gecmis-zayiflar"> Zayıfları göster</label>
-    <p class="soluk-not">Atölye denemelerinden yalnız umut verenler listelenir: al-tut'u riske göre geçen (Sharpe'ı daha yüksek), en az 3 işlemli ve geleceğe bakmayanlar. Gerisi zayıf sayılır ve gizlenir; kayıtları silinmez.</p>
+    <div class="soluk-not">
+      <ul class="aciklama">
+        <li>Atölyeden yalnız umut veren denemeler listelenir; kayıtlar silinmez.</li>
+      </ul>
+      <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+        <ul class="aciklama">
+          <li>Umut veren: Sharpe'ı al-tut'tan yüksek, en az 3 işlemli, geleceğe bakmayan.</li>
+        </ul>
+      </details>
+    </div>
     <p class="soluk-not">Sütun başlığına basınca liste sıralanır; üçüncü basışta en yeni üstte sırasına döner. Satırdaki yıldızla kaydı favori listelerine ekle.</p>
     <div class="gecmis-liste-satiri">
       <div id="gecmis-listeleri" class="gecmis-listeleri" role="group" aria-label="Favori listeleri"></div>
@@ -931,7 +1103,18 @@
   <div id="isi-kutular" class="isi-kutular" translate="no"></div>
   <div class="isi-alt">
     <div id="isi-olcek" class="isi-olcek" aria-hidden="true"></div>
-    <p class="soluk-not">Son günlük kapanışa göre (gecikmeli veri). Kutunun boyu piyasa değeri, rengi seçilen dönemdeki değişim; kesik çizgili kutunun piyasa değeri bilinmiyor. Hisseye tıklayınca grafiği açılır, sektör adına tıklayınca o sektör büyür.</p>
+    <div class="soluk-not">
+      <ul class="aciklama">
+        <li>Kutu boyu: piyasa değeri. Renk: seçilen dönemdeki değişim.</li>
+        <li>Son günlük kapanışa göre (gecikmeli veri).</li>
+      </ul>
+      <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+        <ul class="aciklama">
+          <li>Kesik çizgili kutunun piyasa değeri bilinmiyor.</li>
+          <li>Hisseye tıkla: grafiği açılır. Sektör adına tıkla: sektör büyür.</li>
+        </ul>
+      </details>
+    </div>
   </div>
   <div id="isi-ipucu" class="isi-ipucu" translate="no" hidden></div>
 </section>
@@ -1012,7 +1195,18 @@
         <div id="faktor-guncel-notlar" class="strateji-notlar"></div>
       </div>
       <div class="faktor-bolum" data-faktor-gorunum="portfoy">
-        <p class="soluk-not">Her dönemin ilk işlem günü listenin o gün üye olan hisseleri, o gün bilinen orana göre sıralanır; en iyi ve en kötü N hisse eşit ağırlıkla alınır ve dönem sonuna kadar tutulur. Sadece geliştirme dönemi; her test bir deneme sayılır.</p>
+        <div class="soluk-not">
+          <ul class="aciklama">
+            <li>Her dönem başında en iyi ve en kötü N hisse alınır.</li>
+            <li>Yalnız geliştirme dönemi; her test bir deneme sayılır.</li>
+          </ul>
+          <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+            <ul class="aciklama">
+              <li>O gün üye olan hisseler, o gün bilinen orana göre sıralanır.</li>
+              <li>Hisseler eşit ağırlıklıdır ve dönem sonuna kadar tutulur.</li>
+            </ul>
+          </details>
+        </div>
         <div id="faktor-durum" class="strateji-durum" role="status" data-durum="bos"></div>
         <div id="faktor-baslik" class="toplu-baslik"></div>
         <div id="faktor-ozet" class="kartlar"></div>
@@ -1052,7 +1246,22 @@
         </label>
         <button type="button" id="puan-hesapla" class="dugme birincil" title="Listenin hisselerini bugünkü verilerle puanlar (test değil)">▶ Puanla</button>
       </div>
-      <p class="soluk-not">Her hisse 69 üzerinden puan alır: 46 temel (23 ucuzluk: F/K, PD/DD, FD/FAVÖK; 23 kalite: Piotroski, net kâr marjı, brüt kâr / varlık, borç) ve 23 teknik (son 12 ayın getirisi, son ay hariç). Ölçüler sektörde en az 5 hisse varsa sektör içinde, yoksa bütün listede sıralanır. Puan listedeki yeri gösterir, getiri tahmini değildir; brüt kâr / varlık eklenmeden önceki hali BIST 100 ve S&amp;P 500'de geçmişe dönük test edildi, işe yaradığı kanıtlanmadı. Tarayıcı'daki 69 teknik koşulluk puan sisteminden ayrıdır.</p>
+      <div class="soluk-not">
+        <ul class="aciklama">
+          <li>Puan (en çok 69) listedeki yeri gösterir.</li>
+          <li>Getiri tahmini değildir; işe yaradığı kanıtlanmadı.</li>
+        </ul>
+        <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+          <ul class="aciklama">
+            <li>Temel 46 puan: ucuzluk 23 (F/K, PD/DD, FD/FAVÖK).</li>
+            <li>Kalite 23: Piotroski, net kâr marjı, brüt kâr / varlık, borç.</li>
+            <li>Teknik 23 puan: son 12 ayın getirisi (son ay hariç).</li>
+            <li>Sektörde 5+ hisse varsa sektör içinde, yoksa bütün listede sıralanır.</li>
+            <li>BIST 100 ve S&amp;P 500 testi, brüt kâr / varlık eklenmeden önceki hâliyleydi.</li>
+            <li>Tarayıcı'daki 69 koşullu puandan ayrıdır.</li>
+          </ul>
+        </details>
+      </div>
       <div id="puan-durum" class="strateji-durum" role="status" data-durum="bos"></div>
       <div id="puan-notlar" class="strateji-notlar"></div>
     </div>
@@ -1100,7 +1309,21 @@
       <label class="takvim-suzgec">Tür <select id="takvim-tur"><option value="hepsi">Hepsi</option></select></label>
       <button type="button" id="takvim-yenile" class="dugme">Yenile</button>
     </div>
-    <p class="soluk-not">Tarihler resmi takvimlerden: merkez bankaları (Fed, ECB, BoE, BoJ, TCMB) ve istatistik kurumları (ABD: BLS, Euro bölgesi: Eurostat, Birleşik Krallık: ONS). Saatler Ayarlar → Saat dilimi'ndeki seçimle (varsayılan: bu bilgisayarın saati). Faiz kararında "Açıklanan" karardan sonraki politika faizidir (ABD: hedef aralığın ortası), enflasyonda yıllık değişim, istihdamda aylık değişim. Takvim her iş günü GitHub'da yenilenir. Beklenti (piyasa tahmini) için resmi kaynak yok; sonra eklenecek. Olay adına tıklayınca resmi sayfası açılır.</p>
+    <div class="soluk-not">
+      <ul class="aciklama">
+        <li>Tarihler resmi merkez bankası ve istatistik takvimlerinden gelir.</li>
+        <li>Piyasa beklentisi henüz yok. Olay adına tıkla: resmi sayfa.</li>
+      </ul>
+      <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+        <ul class="aciklama">
+          <li>Kaynaklar: Fed, ECB, BoE, BoJ, TCMB, BLS, Eurostat, ONS.</li>
+          <li>Saatler Ayarlar → Arayüz → Saat seçimine göredir.</li>
+          <li>Açıklanan: faizde karar sonrası faiz (ABD: aralığın ortası).</li>
+          <li>Enflasyonda yıllık, istihdamda aylık değişim.</li>
+          <li>Takvim her iş günü GitHub'da yenilenir.</li>
+        </ul>
+      </details>
+    </div>
     <div id="takvim-durum" class="durum-satiri" role="status" data-durum="bos"></div>
   </div>
   <div class="aday-kolonu">
@@ -1134,7 +1357,19 @@
       <label class="takvim-suzgec"><input type="checkbox" id="basliklar-sembol"> <span id="basliklar-sembol-adi">Sadece seçili sembol</span></label>
       <button type="button" id="basliklar-guncelle" class="dugme" title="Gizli arşiv (giriş yapıldıysa), merkez bankaları ve KAP/NSM şirket bildirimleri (30 dakikada bir) okunur">Başlıkları güncelle</button>
     </div>
-    <p class="soluk-not">Resmi kurum duyuruları (TCMB, Fed, ECB, BoE, BoJ, EIA) ve şirket bildirimleri (KAP, SEC EDGAR, FCA NSM). Sadece başlık, kaynak ve zaman saklanır; başlığa tıklayınca kaynağı tarayıcıda açılır. Saatler Ayarlar → Saat dilimi'ndeki seçimle. Arşiv bu bilgisayarda (İlişki istatistiği ekranıyla aynı dosya); "Başlıkları güncelle" ile büyür. Sosyal medya: veri yok.</p>
+    <div class="soluk-not">
+      <ul class="aciklama">
+        <li>Resmi kurum duyuruları ve şirket bildirimleri.</li>
+        <li>Başlığa tıkla: kaynağı açılır.</li>
+      </ul>
+      <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+        <ul class="aciklama">
+          <li>Kaynaklar: TCMB, Fed, ECB, BoE, BoJ, EIA, KAP, SEC EDGAR, FCA NSM.</li>
+          <li>Yalnız başlık, kaynak ve zaman saklanır; arşiv bu bilgisayardadır.</li>
+          <li>Arşiv "Başlıkları güncelle" ile büyür. Sosyal medya: veri yok.</li>
+        </ul>
+      </details>
+    </div>
     <p id="basliklar-giris" class="soluk-not" hidden><span>Giriş yapılmadı: bu listede sadece bu bilgisayarın okuduğu başlıklar var, saatlik gizli arşiv eklenmez.</span> <button type="button" id="basliklar-giris-gir" class="dugme">Giriş yap</button></p>
     <div id="basliklar-durum" class="durum-satiri" role="status" data-durum="bos"></div>
   </div>
@@ -1167,7 +1402,19 @@
       <span class="bosluk"></span>
       <button type="button" id="haber-arsivi-guncelle" class="dugme yalniz-masaustu" title="Veri paketini şimdi eşitle (arşiv gizli depoda 4 saatte bir büyür; sadece değişen dosyalar iner)">Arşivi güncelle</button>
     </div>
-    <p class="soluk-not">Dünya ve Türkiye haber sitelerinden ve resmi kurumlardan toplanan başlıklar; her başlık bir kez sınıflanır (olay türü, bölge, önemli mi). 26.12.2026’dan beri önemsiz ve ilgisiz (spor, magazin vb.) başlıklar kaydedilmez. En yeni üstte, her başlık kendi satırında; aynı olayın başlıkları şimdilik gruplanmaz ve satırın içi açılmaz. Başlığa tıklayınca kaynağı tarayıcıda açılır.</p>
+    <div class="soluk-not">
+      <ul class="aciklama">
+        <li>Haber siteleri ve resmi kurumlardan toplanan başlıklar; en yeni üstte.</li>
+        <li>Başlığa tıkla: kaynağı açılır.</li>
+      </ul>
+      <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+        <ul class="aciklama">
+          <li>Her başlık bir kez sınıflanır: olay türü, bölge, önem.</li>
+          <li>26.12.2026'dan beri önemsiz ve ilgisiz başlıklar kaydedilmez.</li>
+          <li>Aynı olayın başlıkları şimdilik gruplanmaz; satır içi açılmaz.</li>
+        </ul>
+      </details>
+    </div>
     <div id="haber-arsivi-saglik" class="uyari-kutusu arsiv-saglik" role="note" hidden>
       <span class="kucuk-baslik">Tarama sorunları</span>
       <div id="haber-arsivi-kaynak-sorunlari" hidden><span>Sorunlu kaynaklar</span></div>
@@ -1209,12 +1456,37 @@
       <button type="button" id="nd-hazirla" class="dugme" title="Bütün sembolleri depodan okur (eskiyse indirir), takvim ve faizle tek tabloda hizalar. İlk sefer birkaç dakika sürer.">Veriyi hazırla</button>
     </div>
     <p id="nd-ayrim-not" class="soluk-not" role="status"></p>
-    <p id="nd-ayrim-uyari" class="soluk-not nd-uyari" hidden>Doğrulama dönemi 3 yıldan kısa: olay sayısı azalır, 30 olayın altında hüküm verilmez ve tek bir piyasa dönemi sonucu belirleyebilir. Ayrımı değiştirip aynı zinciri yeniden test etmek yeni bir denemedir; eski kayıtlar kendi ayrımlarıyla kalır.</p>
-    <p id="nd-eski-not" class="soluk-not" hidden>"X olduktan sonra Y ne yaptı" olasılıklarla ölçülür. Zincir önce bulma döneminde (2000'den ayrım tarihine) bulunur, sonra hiç değiştirilmeden ayrım tarihinden bugüne doğrulanır; bütün denemeler birlikte şans düzeltmesinden geçer. Varsayılan düzey sektördür; hisse sadece kendi yazdığın zincirde ya da sorunda adı geçince. Öngörü gücü nedensellik değildir.</p>
+    <div id="nd-ayrim-uyari" class="soluk-not nd-uyari" hidden>
+      <ul class="aciklama">
+        <li>Doğrulama dönemi 3 yıldan kısa: sonuç daha az güvenilir.</li>
+      </ul>
+      <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+        <ul class="aciklama">
+          <li>30 olayın altında hüküm verilmez; tek bir piyasa dönemi sonucu belirleyebilir.</li>
+          <li>Ayrımı değiştirip yeniden test etmek yeni bir denemedir.</li>
+          <li>Eski kayıtlar kendi ayrımlarıyla kalır.</li>
+        </ul>
+      </details>
+    </div>
+    <div id="nd-eski-not" class="soluk-not" hidden>
+      <ul class="aciklama">
+        <li>"X olduktan sonra Y ne yaptı" olasılıklarla ölçülür.</li>
+        <li>Öngörü gücü nedensellik değildir.</li>
+      </ul>
+      <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+        <ul class="aciklama">
+          <li>Zincir bulma döneminde (2000 → ayrım tarihi) bulunur.</li>
+          <li>Sonra değiştirilmeden ayrım tarihinden bugüne doğrulanır.</li>
+          <li>Bütün denemeler birlikte şans düzeltmesinden geçer.</li>
+          <li>Varsayılan düzey sektördür; hisse ancak adını sen yazınca.</li>
+        </ul>
+      </details>
+    </div>
     <div id="nd-durum" class="durum-satiri" role="status" data-durum="bos"></div>
     <!-- G-397: tablo yokken listeler boş kalır; sebebi ve çaresi burada açıkça yazar. -->
     <div id="nd-hazir-degil" class="nd-hazir-degil" hidden>
-      <p><strong>Neden ve Hedef listeleri boş: veri tablosu henüz hazırlanmadı.</strong> Listeler haberlerden değil, fiyat, faiz ve takvim serilerinden gelir. Tablo bir kez hazırlanınca dolar.</p>
+      <p><strong>Neden ve Hedef listeleri boş.</strong> Listeler haberlerden değil, fiyat, faiz ve takvim serilerinden gelir.</p>
+      <p>Veri tablosu bir kez hazırlanınca dolar.</p>
       <div class="nd-satir">
         <button type="button" id="nd-hazirla-buyuk" class="dugme birincil">Veriyi hazırla</button>
         <span id="nd-hazir-ilerleme" class="soluk-not" role="status">İlk sefer birkaç dakika sürer.</span>
@@ -1266,7 +1538,18 @@
           <option value="google">Google araması (ücretli)</option>
         </select>
       </div>
-      <p class="soluk-not">Hisse kodunu büyük harfle (THYAO) ya da şirketin tam adını yaz. Cevap geçmişteki benzer olaylardan ölçülür: olaydan sonra hedefin yükselme sıklığı olağan günlerle karşılaştırılır. Bu bir tepki ölçümüdür, nedensellik kanıtı ya da yatırım tavsiyesi değildir.</p>
+      <div class="soluk-not">
+        <ul class="aciklama">
+          <li>Hisse kodunu büyük harfle (THYAO) ya da tam şirket adını yaz.</li>
+          <li>Nedensellik kanıtı ya da yatırım tavsiyesi değildir.</li>
+        </ul>
+        <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+          <ul class="aciklama">
+            <li>Cevap geçmişteki benzer olaylardan ölçülen bir tepkidir.</li>
+            <li>Olay sonrası yükselme sıklığı olağan günlerle karşılaştırılır.</li>
+          </ul>
+        </details>
+      </div>
       <div id="nd-tek-sonuc"></div>
     </div>
     <div class="nd-bolum" data-bolum="zincir" hidden>
@@ -1330,8 +1613,32 @@
         <span class="bosluk"></span>
         <button type="button" id="nd-derin" class="dugme birincil">Derin aramayı başlat</button>
       </div>
-      <p class="soluk-not">5 adıma kadar, üç geçişte arar: her hareket, büyük hareket (serinin kendi en uç %10'u), nadir neden (en uç %5). Arka planda çalışır, birkaç dakika sürebilir; bu sırada başka sekmeye geçebilirsin. On binlerce aday taranır: çoğu sonuç şanstır ve düzeltmelerden geçemez. Desteklenen zincir de adaydır; ileri teste ekleyip gerçek zamanlı izle.</p>
-      <p class="soluk-not">Hedeften geri: sektör, endeks, emtia, döviz, tahvil, faiz, makro, jeopolitik risk, siyasi olaylar (savaş, yaptırım, ateşkes haberlerinin payı) ve takvim olaylarının hepsi iki yönde, hedefin iki yönü ve dört gecikmeyle taranır; desteklenen en iyi üç neden için hedefe giden ara adımlı zincirler de aranır.</p>
+      <div class="soluk-not">
+        <ul class="aciklama">
+          <li>5 adıma kadar arar; birkaç dakika arka planda çalışır.</li>
+          <li>Çoğu sonuç şanstır. Desteklenen zincir de yalnız adaydır.</li>
+        </ul>
+        <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+          <ul class="aciklama">
+            <li>Üç geçiş: her hareket, büyük hareket (en uç %10), nadir neden (en uç %5).</li>
+            <li>Bu sırada başka sekmeye geçebilirsin.</li>
+            <li>Desteklenen zinciri ileri teste ekleyip izle.</li>
+          </ul>
+        </details>
+      </div>
+      <div class="soluk-not">
+        <ul class="aciklama">
+          <li>Hedeften geri gidip olası nedenleri tarar.</li>
+        </ul>
+        <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+          <ul class="aciklama">
+            <li>Sektör, endeks, emtia, döviz, tahvil, faiz ve makro serileri.</li>
+            <li>Jeopolitik risk, siyasi olaylar ve takvim olayları.</li>
+            <li>İki yönde, hedefin iki yönü ve dört gecikmeyle taranır.</li>
+            <li>En iyi üç neden için ara adımlı zincirler de aranır.</li>
+          </ul>
+        </details>
+      </div>
       <div id="nd-derin-ilerleme" class="soluk-not" role="status"></div>
       <div id="nd-derin-sonuc"></div>
     </div>
@@ -1346,7 +1653,18 @@
         <span class="bosluk"></span>
         <button type="button" id="nd-ara" class="dugme birincil">Ara</button>
       </div>
-      <p class="soluk-not">Sadece sektörlerde arar. Taranan her aday bir deneme sayılır: geniş arama düzeltmeden geçmeyi zorlaştırır. Bulunan zinciri hipotez olarak not al ve ileriye dönük izle. Hedeften geri: hedefi etkileyen sektörler taranır (zincir aranmaz).</p>
+      <div class="soluk-not">
+        <ul class="aciklama">
+          <li>Sadece sektörlerde arar; her aday bir deneme sayılır.</li>
+        </ul>
+        <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+          <ul class="aciklama">
+            <li>Geniş arama, düzeltmeden geçmeyi zorlaştırır.</li>
+            <li>Bulunan zinciri hipotez olarak not al ve ileriye dönük izle.</li>
+            <li>Hedeften geri: hedefi etkileyen sektörler taranır, zincir aranmaz.</li>
+          </ul>
+        </details>
+      </div>
       <div id="nd-ara-sonuc"></div>
     </div>
     <div class="nd-bolum" data-bolum="gemini" hidden>
@@ -1367,7 +1685,19 @@
         <span class="bosluk"></span>
         <button type="button" id="nd-dongu" class="dugme birincil">Döngüyü başlat</button>
       </div>
-      <p class="soluk-not">Aynı soruyla tur tur: Gemini önerir, motor ölçer, sonraki turda model sadece bulma dönemi sonuçlarını görüp yeniden önerir (doğrulama sonucu gösterilmez). Her öneri deneme sayılır: tur arttıkça şans düzeltmesi sertleşir. Günlük tur sınırı var. Tur başına öneri sayısı yukarıdaki seçimdir.</p>
+      <div class="soluk-not">
+        <ul class="aciklama">
+          <li>Tur tur çalışır: Gemini önerir, motor ölçer.</li>
+          <li>Tur arttıkça şans düzeltmesi sertleşir.</li>
+        </ul>
+        <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+          <ul class="aciklama">
+            <li>Model yalnız bulma dönemi sonuçlarını görür, doğrulamayı görmez.</li>
+            <li>Her öneri deneme sayılır. Günlük tur sınırı vardır.</li>
+            <li>Tur başına öneri sayısı yukarıdaki seçimdir.</li>
+          </ul>
+        </details>
+      </div>
       <div id="nd-dongu-sonuc"></div>
     </div>
     <div class="nd-bolum" data-bolum="sert" hidden>
@@ -1379,7 +1709,21 @@
         <span class="bosluk"></span>
         <button type="button" id="nd-sert" class="dugme birincil">Göster</button>
       </div>
-      <p class="soluk-not">Sert hareket: serinin kendi son bir yılının en uç %2'lik günü. Bilinen neden: aynı gün ya da önceki işlem günü ilgili takvim olayı, faiz kararı ya da petrol, kur, ABD faizinde sert hareket. Haber: resmi kaynak ve şirket bildirimi (KAP, NSM) başlıkları ("Başlıkları güncelle" ile; anahtar varsa saatlik gizli arşivin tamamı da gelir; arşivden önceki günlerde haber yok). Sosyal medya: veri yok.</p>
+      <div class="soluk-not">
+        <ul class="aciklama">
+          <li>Sert hareket: son bir yılın en uç %2'lik günü.</li>
+          <li>Neden ve haber, takvim, fiyat ve resmi bildirimlerde aranır.</li>
+        </ul>
+        <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+          <ul class="aciklama">
+            <li>Bilinen neden: aynı ya da önceki günün takvim olayı veya faiz kararı.</li>
+            <li>Ya da petrol, kur veya ABD faizinde sert hareket.</li>
+            <li>Haber: resmi kaynak ve şirket bildirimi (KAP, NSM) başlıkları.</li>
+            <li>"Başlıkları güncelle" ile gelir; anahtar varsa saatlik gizli arşiv de.</li>
+            <li>Arşivden önceki günlerde haber yok. Sosyal medya: veri yok.</li>
+          </ul>
+        </details>
+      </div>
       <div id="nd-sert-sonuc"></div>
     </div>
     <div class="nd-bolum" data-bolum="kayit" hidden>
@@ -1456,7 +1800,9 @@
         </div>
         <div id="hesap-acik-alani" hidden>
           <p class="soluk-not">Giriş yapılan hesap: <strong id="hesap-kim" translate="no"></strong></p>
-          <p id="hesap-onay" class="nd-uyari" hidden><span>Hesabın onay bekliyor. Ayarların, listelerin, çizimlerin, alarmların, göstergelerin ve stratejilerin şimdiden eşitlenir; veri paketi ve haber arşivi onaydan sonra iner. Onay için bu kodu programı sana veren kişiye gönder:</span> <strong id="hesap-kod" translate="no"></strong></p>
+          <div id="hesap-onay" class="nd-uyari" hidden><span>Hesabın onay bekliyor. Onay için bu kodu programı sana veren kişiye gönder:</span> <strong id="hesap-kod" translate="no"></strong>
+            <p>Ayarların ve listelerin şimdiden eşitlenir; veri paketi ve haber arşivi onaydan sonra iner.</p>
+          </div>
           <p id="hesap-dogum-satiri" class="soluk-not" hidden>Doğum tarihin: <strong id="hesap-dogum-yazili" translate="no"></strong></p>
           <div id="hesap-dogum-eksik" class="ayar-guncelleme hesap-formu" hidden>
             <p class="nd-uyari">Doğum tarihin eksik.</p>
@@ -1466,7 +1812,12 @@
           </div>
           <div id="hesap-soru" hidden>
             <p class="nd-uyari yalniz-masaustu">Hem bu bilgisayarda hem hesabında kayıtlı veri var. Hangisi kalsın? İki seçenekte de önce bu bilgisayardaki verinin yedeği alınır.</p>
-            <p class="nd-uyari yalniz-site">Hem sitede hem hesabında kayıtlı veri var. Hangisi kalsın? İki seçenekte de önce sitedeki verinin yedeği alınır; yedeği programı yöneten kişi geri yükleyebilir.</p>
+            <div class="nd-uyari yalniz-site">
+              <ul class="aciklama">
+                <li>Hem sitede hem hesabında veri var. Hangisi kalsın?</li>
+                <li>Önce sitedeki verinin yedeği alınır; programı yöneten kişi geri yükleyebilir.</li>
+              </ul>
+            </div>
             <p id="hesap-soru-baska" class="nd-uyari" hidden>Bu bilgisayardaki veri başka bir hesaba bağlıydı. Sana ait değilse "Hesaptakini al"ı seç.</p>
             <p id="hesap-soru-burada" class="soluk-not"></p>
             <p id="hesap-soru-hesapta" class="soluk-not"></p>
@@ -1489,7 +1840,12 @@
             <button type="button" id="hesap-sil" class="dugme">Hesabımı sil…</button>
           </div>
           <div id="hesap-sil-onay" class="ayar-guncelleme" hidden>
-            <p class="nd-uyari">Hesabın ve buluttaki bütün verin kalıcı olarak silinir; geri alınamaz. Bu bilgisayardaki ayarların, listelerin, çizimlerin, alarmların, göstergelerin ve stratejilerin kalır.</p>
+            <div class="nd-uyari">
+              <ul class="aciklama">
+                <li>Hesabın ve buluttaki verin kalıcı olarak silinir; geri alınamaz.</li>
+                <li>Bu bilgisayardaki kayıtların kalır.</li>
+              </ul>
+            </div>
             <input id="hesap-sil-sifre" type="password" autocomplete="off" class="anahtar-kutusu" placeholder="Onay için şifren" aria-label="Onay için şifren">
             <div class="ayar-dugmeler">
               <button type="button" id="hesap-sil-evet" class="dugme tehlikeli">Evet, hesabımı sil</button>
@@ -1545,8 +1901,28 @@
         <h4 class="ayar-alt-baslik">Fiyat verisi</h4>
         <p id="ayarlar-veri-durum" class="soluk-not"></p>
         <p id="ayarlar-paket-durum" class="soluk-not" title="Gece hazırlanan fiyat paketi (giriş ister). Paketteki semboller Yahoo'ya gitmeden açılır; Yahoo sadece paketten sonraki günler ve paketsiz semboller için kullanılır."></p>
-        <p id="ayarlar-paket-uyari" class="nd-uyari" hidden>Veri paketi kapalı. Açmak için giriş yap (Ayarlar → Hesap). Şu an fiyatlar Yahoo'dan, finansallar canlı kaynaklardan gelir. Testlerin sonucu veri paketini kullanan bilgisayarlardakinden farklı çıkabilir.</p>
-        <p id="ayarlar-paket-onay" class="nd-uyari" hidden>Veri paketi hesabın onaylanınca iner. O zamana kadar fiyatlar Yahoo'dan, finansallar canlı kaynaklardan gelir; testlerin sonucu veri paketini kullanan bilgisayarlardakinden farklı çıkabilir.</p>
+        <div id="ayarlar-paket-uyari" class="nd-uyari" hidden>
+          <ul class="aciklama">
+            <li>Veri paketi kapalı. Açmak için giriş yap (Ayarlar → Hesap).</li>
+            <li>Testlerin sonucu paketli bilgisayarlardakinden farklı çıkabilir.</li>
+          </ul>
+          <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+            <ul class="aciklama">
+              <li>Şu an fiyatlar Yahoo'dan, finansallar canlı kaynaklardan gelir.</li>
+            </ul>
+          </details>
+        </div>
+        <div id="ayarlar-paket-onay" class="nd-uyari" hidden>
+          <ul class="aciklama">
+            <li>Veri paketi hesabın onaylanınca iner.</li>
+            <li>O zamana kadar test sonuçları farklı çıkabilir.</li>
+          </ul>
+          <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+            <ul class="aciklama">
+              <li>Fiyatlar Yahoo'dan, finansallar canlı kaynaklardan gelir.</li>
+            </ul>
+          </details>
+        </div>
         <p id="ayarlar-paket-hesap" class="soluk-not" hidden>Veri paketi ve haber arşivi hesabınla iner.</p>
         <div class="ayar-guncelleme">
           <button type="button" id="ayarlar-veri-guncelle" class="dugme yalniz-masaustu" title="Bu bilgisayarda kayıtlı bütün sembollerin fiyatlarını şimdi yeniden indirir">Şimdi güncelle</button>
@@ -1556,7 +1932,20 @@
       <!-- G-424 (12.12): Google aramalı haber taramasının aylık sınırı (Nedensellik → Soru). -->
       <section class="ayar-icerik" data-bolum="arama" data-grup="veri" hidden>
         <h4 class="ayar-alt-baslik">Haber araması</h4>
-        <p class="soluk-not">İlişki istatistiği → Soru bölümündeki "Güncel haberleri de ara" seçeneği, kaynak olarak Google araması seçiliyken Gemini'nin Google aramasını kullanır (ücretli anahtar); haber siteleri (RSS) seçiliyken bu sınıra sayılmaz. Aramalar aylık sayılır; sınıra gelince arama yapılmaz, sadece ölçülen olaylar gösterilir. Aynı hedef aynı gün ikinci kez aranmaz. Otomatik (zamanlanmış) arama yoktur.</p>
+        <div class="soluk-not">
+          <ul class="aciklama">
+            <li>"Güncel haberleri de ara" Google araması seçiliyken ücretlidir.</li>
+            <li>Aylık sınıra gelince arama yapılmaz.</li>
+          </ul>
+          <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+            <ul class="aciklama">
+              <li>Seçenek İlişki istatistiği → Soru bölümündedir; Gemini'nin Google aramasını kullanır.</li>
+              <li>Haber siteleri (RSS) seçiliyken sınıra sayılmaz.</li>
+              <li>Sınır dolunca sadece ölçülen olaylar gösterilir.</li>
+              <li>Aynı hedef aynı gün ikinci kez aranmaz; zamanlanmış arama yoktur.</li>
+            </ul>
+          </details>
+        </div>
         <label class="ayar-satiri genis">Aylık arama sınırı
           <input id="ayarlar-arama-sinir" type="number" min="0" max="100000" step="50" class="kucuk-kontrol" title="0 yazarsan haber araması hiç yapılmaz">
         </label>
@@ -1568,7 +1957,18 @@
       <!-- G-186 (11.12): kullanıcı verisi tek dosyaya yedeklenir ve geri yüklenir. -->
       <section class="ayar-icerik" data-bolum="yedek" data-grup="veri" hidden>
         <h4 class="ayar-alt-baslik">Yedekleme</h4>
-        <p class="soluk-not">Stratejiler, kendi göstergelerin, kağıt işlemler, alarmlar, çizimler, listeler, ileri test ve ilişki istatistiği kayıtları, deneme geçmişi ve bu ayarlar tek dosyaya yazılır. API anahtarları ve fiyat verisi yedeğe girmez.</p>
+        <div class="soluk-not">
+          <ul class="aciklama">
+            <li>Kayıtların ve ayarların tek dosyaya yazılır.</li>
+            <li>API anahtarları ve fiyat verisi yedeğe girmez.</li>
+          </ul>
+          <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+            <ul class="aciklama">
+              <li>Stratejiler, göstergeler, kağıt işlemler, alarmlar, çizimler ve listeler.</li>
+              <li>İleri test, ilişki istatistiği ve deneme geçmişi.</li>
+            </ul>
+          </details>
+        </div>
         <div class="ayar-dugmeler">
           <button type="button" id="ayarlar-yedek-al" class="dugme">Yedek al</button>
           <button type="button" id="ayarlar-yedek-klasor" class="dugme" title="Yedeklerin bulunduğu klasörü açar">Klasörü aç</button>
@@ -1589,7 +1989,17 @@
       <!-- G-920: Gemini anahtarı buradan girilir; nasıl alınacağı adım adım yazar. -->
       <section class="ayar-icerik" data-bolum="yapay" data-grup="entegrasyon" hidden>
         <h4 class="ayar-alt-baslik">Yapay zeka</h4>
-        <p class="soluk-not">Yapay zekayla strateji üretmek ve bazı İlişki istatistiği soruları Google'ın Gemini modelini kullanır ve senin anahtarını ister. Anahtarsız da çalışanlar: grafik, tarayıcı, "Kendi stratejini yaz" ve "Kalıplarla backtest".</p>
+        <div class="soluk-not">
+          <ul class="aciklama">
+            <li>Yapay zeka özellikleri Gemini kullanır; kendi anahtarını girmen gerekir.</li>
+            <li>Anahtarsız çalışır: grafik, tarayıcı, "Kendi stratejini yaz", "Kalıplarla backtest".</li>
+          </ul>
+          <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+            <ul class="aciklama">
+              <li>Anahtar ister: yapay zekayla strateji üretmek, bazı İlişki istatistiği soruları.</li>
+            </ul>
+          </details>
+        </div>
         <p class="soluk-not"><span>1. Google AI Studio'yu aç ve Google hesabınla gir:</span> <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" translate="no">aistudio.google.com/apikey</a></p>
         <p class="soluk-not">2. "Create API key" düğmesiyle anahtar oluştur (ücretsiz kota yeter) ve kopyala.</p>
         <p class="soluk-not yalniz-masaustu">3. Aşağıya yapıştır ve "Kaydet"e bas. Anahtar Google'a sorularak denetlenir ve sadece bu bilgisayarda kalır.</p>
@@ -1603,7 +2013,19 @@
         <!-- G-1550: kullanıcının kendi yapay zeka yardımcısının bağlandığı kapı (MCP); varsayılan kapalı, sitede yok. -->
         <div class="yalniz-masaustu">
           <h3 class="kucuk-baslik">Yapay zeka bağlantısı</h3>
-          <p class="soluk-not">Açarsan bu bilgisayardaki yapay zeka programın (Claude Code, Gemini CLI, Codex, Cursor ya da MCP destekleyen başka biri) Velmast'ı ekrana tıklamadan kullanır: strateji testi, arama ve tarama yapar, sonuç geçmişini okur, favorilere ekler. Yaptığı testler Sonuç geçmişi'nde görünür ve deneme sayısına girer. Silemez, üstüne yazamaz ve final dönemini açamaz. Sonuçları okuyan yapay zekanın sağlayıcısı da görür.</p>
+          <div class="soluk-not">
+            <ul class="aciklama">
+              <li>Yapay zeka programın Velmast'ı kullanabilir: test, tarama, favoriler.</li>
+              <li>Silemez ve final dönemini açamaz. Sağlayıcısı sonuçları görür.</li>
+            </ul>
+            <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+              <ul class="aciklama">
+                <li>Claude Code, Gemini CLI, Codex, Cursor ya da MCP destekleyen başka biri.</li>
+                <li>Strateji testi, arama ve tarama yapar; geçmişi okur, favorilere ekler.</li>
+                <li>Testleri Sonuç geçmişi'nde görünür ve deneme sayılır; üstüne yazamaz.</li>
+              </ul>
+            </details>
+          </div>
           <div class="ayar-dugmeler">
             <button type="button" id="ayarlar-baglanti-ac" class="dugme" hidden>Bağlantıyı aç</button>
             <button type="button" id="ayarlar-baglanti-kapat" class="dugme" hidden>Bağlantıyı kapat</button>
@@ -1614,7 +2036,17 @@
             <p id="ayarlar-baglanti-adim" class="soluk-not"></p>
             <pre id="ayarlar-baglanti-metin" class="hata-kaydi" tabindex="0" translate="no"></pre>
             <div class="ayar-dugmeler"><button type="button" id="ayarlar-baglanti-kopyala" class="dugme">Kopyala</button></div>
-            <p class="soluk-not">Bu metinde bilgisayarına özel bir anahtar var; kimseyle paylaşma. Bağlantıyı kapatınca anahtar silinir. Yeniden açarsan yapay zeka programındaki eski kaydı silip yenisini ekle.</p>
+            <div class="soluk-not">
+              <ul class="aciklama">
+                <li>Bu metinde özel anahtarın var; kimseyle paylaşma.</li>
+              </ul>
+              <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+                <ul class="aciklama">
+                  <li>Bağlantıyı kapatınca anahtar silinir.</li>
+                  <li>Yeniden açarsan programdaki eski kaydı silip yenisini ekle.</li>
+                </ul>
+              </details>
+            </div>
             <pre id="ayarlar-baglanti-kaldir" class="hata-kaydi" translate="no" hidden></pre>
             <p id="ayarlar-baglanti-son" class="soluk-not"></p>
           </div>
@@ -1645,7 +2077,17 @@
           <button type="button" id="ayarlar-hata-klasor" class="dugme yalniz-masaustu" title="Kayıt dosyasının bulunduğu klasörü açar">Klasörü aç</button>
           <button type="button" id="ayarlar-hata-temizle" class="dugme">Temizle</button>
         </div>
-        <p class="soluk-not yalniz-masaustu">Kayıt sadece bu bilgisayarda tutulur, hiçbir yere gönderilmez. Anahtar ve şifreye benzeyen değerler "***" olarak yazılır. Sorun raporunu göndermek istersen dosyayı kendin paylaşırsın; önce içine bakabilirsin.</p>
+        <div class="soluk-not yalniz-masaustu">
+          <ul class="aciklama">
+            <li>Kayıt yalnız bu bilgisayarda; hiçbir yere gönderilmez.</li>
+          </ul>
+          <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+            <ul class="aciklama">
+              <li>Anahtar ve şifreye benzeyen değerler "***" olarak yazılır.</li>
+              <li>Raporu istersen dosyayla kendin paylaşırsın; önce içine bakabilirsin.</li>
+            </ul>
+          </details>
+        </div>
         <p class="soluk-not yalniz-site">Kayıt bu sitede sana ayrılan alanda tutulur, başka yere gönderilmez. Anahtar ve şifreye benzeyen değerler "***" olarak yazılır.</p>
       </section>
     </div>
@@ -1707,8 +2149,36 @@
         <input id="risk-dusus" type="number" min="0" max="99" step="1" placeholder="boş: sınır yok">
       </label>
     </fieldset>
-    <p class="pencere-not">Zarar kes: işleme girilen fiyattan bu kadar ters gidince çıkılır; strateji yeni sinyal verene kadar yeniden girilmez. Kontrol günlük kapanışla ya da seçersen gün içinde yapılır. İşlem başına risk: pozisyon, zarar keste kayıp sermayenin bu yüzdesi olacak şekilde küçültülür (ör. risk %1, zarar kes %4 → pozisyonun %25'i). Oynaklık hedefi: pozisyon, son 20 günün yıllık oynaklığına göre küçültülür (ör. hedef %15, hisse %30 → pozisyonun %50'si); boyut 10 puandan fazla değişince güncellenir. İkisi birlikte seçilirse küçük boyut kullanılır. Azami düşüş: sermaye zirvesinden bu kadar düşünce bütün işlemler durur. Toplu testte ve strateji karmasında zarar kes ve boyut her sembolde, düşüş sınırı portföyde uygulanır.</p>
-    <details class="pencere-not"><summary>Gün içi emirler nasıl hesaplanır?</summary><p>Gün içi emirler günün en yüksek ve en düşük fiyatıyla ölçülür. Fiyat stopun ötesinde açılırsa açılış fiyatından çıkılır. Aynı gün hem stop hem kâr al seviyesi görülürse sıra bilinmez; stop önce çalıştı sayılır ve sonuçta kaç gün böyle olduğu yazar. Takip eden stop, işlemdeki en iyi fiyattan ölçülür. Limitli giriş, sinyal günü kapanışının bu kadar altına emir bırakır (açığa satışta üstüne); dolmazsa işlem yapılmaz. Bunlardan biri seçilince zarar kes de gün içinde çalışır. Buradaki emirler testte ve strateji karmasında geçerlidir, stratejiyle birlikte kaydedilmez. Sanal portföyde ve alarmda da çalışsın istiyorsan emri koda yaz: return giris, cikis, emir(stop=5).</p></details>
+    <div class="pencere-not">
+      <ul class="aciklama">
+        <li><b>Zarar kes:</b> fiyat bu kadar ters giderse çıkılır.</li>
+        <li><b>İşlem başına risk:</b> zarar kes çalışınca kayıp bu kadar olacak boyutta girilir.</li>
+        <li><b>Oynaklık hedefi:</b> oynak hissede daha küçük girilir.</li>
+        <li><b>Azami düşüş:</b> zirveden bu kadar düşünce işlemler durur.</li>
+      </ul>
+      <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+        <ul class="aciklama">
+          <li>Zarar kes sonrası, yeni sinyale kadar tekrar girilmez.</li>
+          <li>Kontrol günlük kapanışla ya da seçersen gün içinde yapılır.</li>
+          <li>Örnek: risk %1, zarar kes %4 → pozisyon %25.</li>
+          <li>Örnek: hedef %15, hisse %30 → pozisyon %50 (son 20 günün oynaklığı).</li>
+          <li>Boyut 10 puandan fazla değişince güncellenir; ikisi seçiliyse küçüğü alınır.</li>
+          <li>Toplu test ve karmada stop ve boyut sembolde, düşüş sınırı portföyde.</li>
+        </ul>
+      </details>
+    </div>
+    <details class="pencere-not"><summary>Gün içi emirler nasıl hesaplanır?</summary>
+      <ul class="aciklama">
+        <li>Günün en yüksek ve en düşük fiyatıyla ölçülür.</li>
+        <li>Fiyat stopun ötesinde açılırsa açılış fiyatından çıkılır.</li>
+        <li>Aynı gün stop ve kâr al görülürse stop önce sayılır; sonuçta gün sayısı yazar.</li>
+        <li>Takip eden stop, işlemdeki en iyi fiyattan ölçülür.</li>
+        <li>Limitli giriş kapanışın altına (açığa satışta üstüne) emir bırakır.</li>
+        <li>Dolmazsa işlem yapılmaz. Bunlar seçilince zarar kes de gün içinde çalışır.</li>
+        <li>Yalnız testte ve karmada geçerlidir; stratejiyle kaydedilmez.</li>
+        <li>Sanal portföy ve alarm için emri koda yaz: return giris, cikis, emir(stop=5).</li>
+      </ul>
+    </details>
     <p id="risk-hata" class="pencere-hata" role="alert"></p>
     <div class="pencere-dugmeleri">
       <button type="button" id="risk-temizle" class="dugme">Kuralları kaldır</button>
@@ -1723,7 +2193,7 @@
   <form id="varsayim-formu" novalidate>
     <h2 id="varsayim-baslik">Test varsayımları</h2>
     <fieldset>
-      <label class="ayar-satiri genis">İşlem zamanı
+      <label class="ayar-satiri genis"><span>İşlem zamanı <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">Ertesi gün açılışı: sinyalden sonraki ilk açılış fiyatı kullanılır.</span></span></span>
         <select id="varsayim-islem">
           <option value="next_open">Ertesi gün açılışı (gerçekçi)</option>
           <option value="close">Aynı gün kapanışı</option>
@@ -1737,14 +2207,14 @@
           <option value="EUR">EUR</option>
         </select>
       </label>
-      <label class="ayar-satiri genis">Karşılaştırma
+      <label class="ayar-satiri genis"><span>Karşılaştırma <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">Yalnız tek testte; endeks, sonuç para birimine çevrilir.</span></span></span>
         <select id="varsayim-karsilastirma">
           <option value="hold">Al-tut (varlığın kendisi)</option>
           <option value="index">Piyasanın endeksi (BIST 100, S&amp;P 500 …)</option>
           <option value="cash">Mevduat (politika faizi)</option>
         </select>
       </label>
-      <label class="ayar-satiri genis">Ödünç maliyeti (yıllık, bps)
+      <label class="ayar-satiri genis"><span>Ödünç maliyeti (yıllık, bps) <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">Yalnız açığa satışta düşülür.</span></span></span>
         <input id="varsayim-odunc" type="number" min="0" max="5000" step="10" value="0">
       </label>
       <label class="ayar-satiri genis">Boştaki nakit
@@ -1766,24 +2236,43 @@
           <option value="allow">Her yerde serbest</option>
         </select>
       </label>
-      <label class="ayar-satiri genis">Tavan/taban
+      <label class="ayar-satiri genis"><span>Tavan/taban <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">Fiyat tavan/tabana kilitliyse alım ya da satım ertesi güne kalır.</span></span></span>
         <select id="varsayim-tavan">
           <option value="market">BIST hissede uygula (gerçekçi)</option>
           <option value="none">Yok say</option>
         </select>
       </label>
-      <label class="ayar-satiri genis">Kazanç vergisi (%)
+      <label class="ayar-satiri genis"><span>Kazanç vergisi (%) <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">0 = kapalı; ana sonuç değişmez, vergi sonrası getiri notlarda yazar.</span></span></span>
         <input id="varsayim-vergi" type="number" min="0" max="60" step="any" value="0">
       </label>
-      <label class="ayar-satiri genis">Vergiden muaf pay (%)
+      <label class="ayar-satiri genis"><span>Vergiden muaf pay (%) <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">Almanya örneği: vergi 26,375, hisse fonunda muaf pay 30.</span></span></span>
         <input id="varsayim-muaf" type="number" min="0" max="100" step="any" value="0">
       </label>
-      <label class="ayar-satiri genis">Fon gideri (yıllık, %)
+      <label class="ayar-satiri genis"><span>Fon gideri (yıllık, %) <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">0 = kapalı; vergi gibi yalnız tek testte, notlarda hesaplanır.</span></span></span>
         <input id="varsayim-fon" type="number" min="0" max="5" step="any" value="0">
       </label>
     </fieldset>
-    <p class="pencere-not">Gerçek emir gönderilmez; bunlar testin hesap varsayımlarıdır. Sinyal kapanışta oluşur; "ertesi gün açılışı" işlemi bir sonraki günün açılış fiyatından sayar. Ödünç maliyeti sadece açığa satışta düşülür. Nakit faizi açıkken endeks ve emtiada açığa satış vadeliyle yapılmış sayılır: teminat ve satış tutarı da faiz kazanır. Başka para birimi (TL, USD, EUR) seçilince sonuç her gün o günün kuruyla çevrilir; sinyaller yine yerel fiyattan hesaplanır. Karşılaştırma (sadece tek testte): al-tut, sembolün piyasasının endeksi (ölçüm parasına çevrilir) ya da ölçüm parasının politika faizi. Nakit faizi: pozisyonda olmayan para o para biriminin politika faizini kazanır ve Sharpe bu faizin üstündeki getiriyle ölçülür. Piyasaya göre maliyet her alım ve satımda: BIST hissesi 20, ABD 5, Almanya ve Japonya 10, Londra 35 (damga vergisi dahil), emtia ve endeks 5 bps. "Piyasa + hacim" seçilince az işlem gören hissede kayma artar: her gün önceki 60 günün oynaklığı ve dolar hacminden tahmin edilir (ör. günde 1 milyon $ işlem gören hissede ~40 bps, en çok 300). BIST hisselerinde açığa satış bireysel yatırımcıya fiilen kapalı sayılır; kısa pozisyon nakitte bekler. Tavan/taban: BIST hissesinde fiyat günün sınırında (bugün ±%10; 30.11.2015–12.03.2020 arası ±%20) kilitliyse o gün alım (tavanda) ya da satım (tabanda) yapılamaz, işlem ertesi güne kalır.</p>
-    <p class="pencere-not">Vergi ve fon gideri 0 iken kapalıdır. Şimdilik yalnız tek strateji testinde hesaplanır ve ana sonucu değiştirmez: vergi ve gider sonrası getiri sonucun notlarında yazar. Almanya için: vergi 26,375; hisse fonunda muaf pay 30.</p>
+    <div class="pencere-not">
+      <ul class="aciklama">
+        <li>Gerçek emir gönderilmez.</li>
+      </ul>
+      <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+        <ul class="aciklama">
+          <li>Sinyal gün kapanışında oluşur.</li>
+          <li>Her günün kuruyla çevrilir; sinyaller yerel fiyattan hesaplanır.</li>
+          <li>Boştaki para politika faizi kazanır; Sharpe bu faizin üstünü ölçer.</li>
+          <li>Her alım-satımda: BIST 20, ABD 5, Almanya/Japonya 10, Londra 35, emtia/endeks 5 bps.</li>
+          <li>BIST hissesinde kapalı sayılır; kısa pozisyon nakitte bekler.</li>
+          <li>Maliyetin birimi bps: 1 bps = %0,01. Londra maliyeti damga vergisini içerir.</li>
+          <li>"Piyasa + hacim": az işlem gören hissede kayma artar.</li>
+          <li>Kayma, 60 günlük oynaklık ve dolar hacminden tahmin edilir.</li>
+          <li>Örnek: günde 1 milyon $ hacimde ~40 bps; en çok 300 bps.</li>
+          <li>BIST günlük sınırı ±%10; 30.11.2015–12.03.2020 arası ±%20.</li>
+          <li>Nakit faizi açıkken endeks ve emtiada açığa satış vadeli sayılır.</li>
+          <li>Vadelide teminat ve satış tutarı da faiz kazanır.</li>
+        </ul>
+      </details>
+    </div>
     <p id="varsayim-hata" class="pencere-hata" role="alert"></p>
     <div class="pencere-dugmeleri">
       <span class="bosluk"></span>
@@ -1817,8 +2306,33 @@
       <div id="kural-cikis-satirlari" class="kural-satirlari"></div>
       <button type="button" id="kural-cikis-ekle" class="dugme kucuk-dugme">+ Koşul</button>
     </fieldset>
-    <p class="pencere-not">Her koşul soldan sağa okunur: <b>zaman dilimi</b> (Grafik: grafiğin mumları; Haftalık/Aylık: biten haftanın/ayın değeri) → <b>gösterge</b> → <b>ayarı</b> (Uzunluk: kaç mum üzerinden hesaplandığı, ör. 20 günlük ortalama) → <b>karşılaştırma</b> → <b>bir sayıyla</b> ya da <b>başka göstergeyle</b>. Örnek: "Haftalık · Kapanış · büyüktür · başka göstergeyle · Haftalık · Basit Hareketli Ortalama · Uzunluk 10" = haftalık trend yukarı.</p>
-    <p class="pencere-not">Giriş doğru olduğu gün pozisyon açılır, çıkış doğru olduğu gün kapanır; arada pozisyon korunur. "Yukarı keser": dün altındaydı, bugün üstünde. "Kaç mum önce" 1 ise önceki mumun değeri kullanılır. Göstergelerin uzunlukları ve eşikler kodda parametre olur (Strateji atölyesi → Parametre arama sekmesinde denenebilir). Kod editöre yazılır; test etmek için "Test et"e bas.</p>
+    <div class="pencere-not">
+      <ul class="aciklama">
+        <li>Koşul soldan sağa okunur: zaman dilimi → gösterge → ayar → karşılaştırma.</li>
+        <li>Karşılaştırma bir sayıyla ya da başka göstergeyle yapılır.</li>
+      </ul>
+      <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+        <ul class="aciklama">
+          <li>Zaman dilimi: grafiğin mumları ya da biten hafta/ayın değeri.</li>
+          <li>Uzunluk: kaç mum üzerinden hesaplandığı.</li>
+          <li>Örnek: haftalık kapanış &gt; haftalık 10'luk ortalama = trend yukarı.</li>
+        </ul>
+      </details>
+    </div>
+    <div class="pencere-not">
+      <ul class="aciklama">
+        <li>Giriş koşulu doğruysa pozisyon açılır, çıkış doğruysa kapanır.</li>
+        <li>Kod editöre yazılır; denemek için "Test et"e bas.</li>
+      </ul>
+      <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+        <ul class="aciklama">
+          <li>Arada pozisyon korunur.</li>
+          <li>"Kaç mum önce" 1 ise önceki mumun değeri kullanılır.</li>
+          <li>"Yukarı keser": dün altındaydı, bugün üstünde.</li>
+          <li>Uzunluk ve eşikler kodda parametre olur; Parametre arama'da denenebilir.</li>
+        </ul>
+      </details>
+    </div>
     <p id="kural-hata" class="pencere-hata" role="alert"></p>
     <div class="pencere-dugmeleri">
       <span class="bosluk"></span>
@@ -1832,7 +2346,14 @@
   <form id="karsilastir-formu" novalidate>
     <h2 id="karsilastir-baslik">Stratejileri karşılaştır</h2>
     <fieldset id="karsilastir-secenekleri" class="secim-listesi"></fieldset>
-    <p id="karsilastir-not" class="pencere-not">Seçilen her strateji Toplu test sekmesindeki listede ayrı ayrı toplu test edilir (geliştirme dönemi, aynı varsayımlar ve maliyet). Her strateji × sembol bir deneme sayılır; her stratejinin portföy özeti Geçmiş'e yazılır. Tabloda hücre: stratejinin Sharpe'ı eksi o sembolü alıp tutmanın Sharpe'ı.</p>
+    <div id="karsilastir-not" class="pencere-not">
+      <ul class="aciklama">
+        <li>Seçilen her strateji Toplu test listesinde ayrı ayrı test edilir.</li>
+        <li>Hücre: stratejinin Sharpe'ı eksi al-tut Sharpe'ı.</li>
+        <li>Geliştirme dönemi; her strateji × sembol bir deneme sayılır.</li>
+        <li>Aynı varsayım, maliyet ve risk kuralları; portföy özeti Geçmiş'e yazılır.</li>
+      </ul>
+    </div>
     <p id="karsilastir-hata" class="pencere-hata" role="alert"></p>
     <div class="pencere-dugmeleri">
       <span class="bosluk"></span>
@@ -1867,7 +2388,20 @@
       <button type="button" id="gosterge-editor-sil" class="dugme" hidden>Sil</button>
     </div>
     <textarea id="gosterge-kodu" class="kod-alani" rows="14" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Python göstergesi"></textarea>
-    <p class="pencere-not">Fonksiyon <code>(f, g, p)</code> alır: <code>f</code> fiyatlar (f.close, f.high…), <code>g</code> hazır göstergeler (g.rsi(14), g.sma(20)…), <code>p</code> parametreler. Bir seri ya da <code>{"ad": seri}</code> sözlüğü döndürür. <code>panel="fiyat"</code> fiyatın üstüne, <code>"alt"</code> ayrı panele çizer. Kod ayrı süreçte, sınırlı izinle çalışır.</p>
+    <div class="pencere-not">
+      <ul class="aciklama">
+        <li>Bir seri döndüren Python fonksiyonu yaz; kod sınırlı izinle çalışır.</li>
+      </ul>
+      <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
+        <ul class="aciklama">
+          <li><code>f</code> fiyatlar: <code>f.close</code>, <code>f.high</code></li>
+          <li><code>g</code> hazır göstergeler: <code>g.rsi(14)</code>, <code>g.sma(20)</code></li>
+          <li><code>p</code> parametreler</li>
+          <li>Dönüş: bir seri ya da <code>{"ad": seri}</code></li>
+          <li><code>panel="fiyat"</code> fiyatın üstüne, <code>"alt"</code> ayrı panele çizer.</li>
+        </ul>
+      </details>
+    </div>
     <p id="gosterge-editor-durum" class="durum-satiri" role="status" data-durum="bos"></p>
     <div class="pencere-dugmeleri">
       <button type="button" id="gosterge-editor-dene" class="dugme">Dene</button>

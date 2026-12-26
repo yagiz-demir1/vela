@@ -240,8 +240,7 @@ def test_late_answer_of_the_same_choice_keeps_typed_ranges(app):
 
 # --- G-906: süre tahmini, büyük arama uyarısı ve onayı, sayfa değişse de süren arama ------------------------------------
 
-LONG_WARNING = ("Çok kombinasyon denemek en iyisinin şansla iyi çıkma ihtimalini artırır; şans testi bütün adayları "
-                "(araştırmadaki öteki adaylar dahil) birlikte hesaba katar.")
+LONG_WARNING = "Çok kombinasyon, en iyisinin şansla iyi çıkma ihtimalini artırır; şans testi bunu hesaba katar."
 RATES = {"max_values": 200, "max_combos": 5000, "base_seconds": 0.6, "symbol_seconds": 0.004}
 
 
