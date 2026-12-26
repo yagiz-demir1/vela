@@ -10,12 +10,14 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
+from vela.data.fx_close import is_rate
 from vela.data.symbols import get_symbol
 
 BUFFER = timedelta(minutes=30)  # kapanıştan sonra Yahoo'nun günlük mumu kesinleşsin
 
 # Borsa → (saat dilimi, kapanış saati). Vadeli emtia ve ICE: CME günlük oturum sonu 17:00 New York.
-# Döviz: Yahoo'nun günlük mumu Londra gününü kapsar; gün bitmeden kesin sayılmaz.
+# Döviz: Yahoo'nun günlük mumu Londra gününü kapsar; gün bitmeden kesin sayılmaz. Kapanış sonraki açılıştan okunduğu için
+# (G-1596, `fx_close`) cuma ancak pazar gecesi biter (`close_time`).
 MARKET_CLOSE = {
     "BIST": ("Europe/Istanbul", "18:10"),
     "XETRA": ("Europe/Berlin", "17:35"),
@@ -66,10 +68,12 @@ def close_time(symbol: str, day) -> datetime:
     try:
         exchange = str(get_symbol(symbol)["exchange"])
     except KeyError:
-        exchange = ""
+        exchange = "FX" if is_rate(symbol) else ""
     zone, hour = MARKET_CLOSE.get(exchange, FALLBACK_CLOSE)
     hh, mm = (int(part) for part in hour.split(":"))
     day = pd.Timestamp(day)
+    if exchange == "FX" and day.dayofweek >= 4:
+        day += pd.Timedelta(days=6 - day.dayofweek)
     local = datetime(day.year, day.month, day.day, hh, mm, tzinfo=ZoneInfo(zone))
     return local.astimezone(UTC)
 

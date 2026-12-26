@@ -16,6 +16,7 @@ from typing import Any, Callable, Dict, Optional
 
 import pandas as pd
 
+from vela.data.fx_close import ROUND_THE_CLOCK
 from vela.engine.sessions import CLOSE_ONLY
 from vela.indicators import companions, coverage, relative
 from vela.indicators.external_series import refuse_smoothed
@@ -287,7 +288,8 @@ def _with_companions(code: str, frames: dict, read_daily: Optional[Callable],
     named = {}
     for key, prices in frames.items():
         named[key] = prices.copy(deep=False)
-        named[key].attrs = {"symbol": key.split("|")[0] if key else None, "timeframe": "1d"}
+        named[key].attrs = {"symbol": key.split("|")[0] if key else None, "timeframe": "1d",
+                            ROUND_THE_CLOCK: bool(prices.attrs.get(ROUND_THE_CLOCK))}
     ends = [prices.index[-1] for prices in frames.values() if len(prices)]
     if read_daily is None or not ends:
         return named, None

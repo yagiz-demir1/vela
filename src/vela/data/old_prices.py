@@ -40,7 +40,8 @@ Hatalı kur günleri (`fix_rate`, G-993): Yahoo'nun kurlarında tek günlük yan
 aralığından uzaklığı gerçek kriz günlerinde en çok %4,7 (2021-12-27 TRY), hatalı 10 günde %5,4–%16,9. Bu aralığın
 `RATE_LIMIT` dışındaki gün ECB'den alınır. Gün içi en yüksek/en düşük gerçekten uzağa gidebilir (2015-01-15 CHF %16):
 onlar ancak `WICK_LIMIT` dışındaysa (GBPTRY 280,54) mumun gövdesine çekilir. Küçük hatalar (%2–3) gerçek hareketten
-ayrılamadığı için kalır.
+ayrılamadığı için kalır. G-1596: kapanış artık ertesi günün açılışıdır (`fx_close`), hatalı değer o günün açılışında da durur:
+`RATE_LIMIT` dışındaki açılış boş yazılır, mumun ucu aralığa çekilir.
 """
 
 from __future__ import annotations
@@ -282,8 +283,8 @@ def fix_close(df: pd.DataFrame, old: pd.DataFrame | None) -> pd.DataFrame:
 
 def fix_rate(df: pd.DataFrame, old: pd.DataFrame | None) -> pd.DataFrame:
     """`df`'nin (Yahoo kuru) ECB'den (`old`) `RATE_LIMIT`'ten çok ayrılan günlerini ECB'den alır, `WICK_LIMIT` dışındaki
-    en yüksek/en düşüğü gövdeye çeker. Sonraki ECB günü henüz yoksa gün yargılanmaz. Hata yoksa ya da çok gün
-    ayrılıyorsa (`RATE_MAX_WRONG`: kaynaklar uyuşmuyor) `df` aynen döner."""
+    en yüksek/en düşüğü gövdeye çeker, `RATE_LIMIT` dışındaki açılışı boşaltır. Sonraki ECB günü henüz yoksa gün
+    yargılanmaz. Hata yoksa ya da çok gün ayrılıyorsa (`RATE_MAX_WRONG`: kaynaklar uyuşmuyor) `df` aynen döner."""
     if old is None or old.empty or df.empty:
         return df
     known = old["close"].to_numpy()
@@ -299,14 +300,18 @@ def fix_rate(df: pd.DataFrame, old: pd.DataFrame | None) -> pd.DataFrame:
     body = rows[["open", "close"]]
     spike = ~wrong & (rows["high"] > high * (1 + WICK_LIMIT))
     dip = ~wrong & (rows["low"] < low * (1 - WICK_LIMIT))
-    if not (wrong | spike | dip).any() or wrong.mean() > RATE_MAX_WRONG:
+    high_open = ~wrong & (rows["open"] > high * (1 + RATE_LIMIT))
+    low_open = ~wrong & (rows["open"] < low * (1 - RATE_LIMIT))
+    if not (wrong | spike | dip | high_open | low_open).any() or wrong.mean() > RATE_MAX_WRONG:
         return df
     fixed = df.copy()
     fixed.loc[days[spike], "high"] = body.max(axis=1)[spike]
     fixed.loc[days[dip], "low"] = body.min(axis=1)[dip]
+    fixed.loc[days[high_open], "high"] = pd.concat([high, rows["close"]], axis=1).max(axis=1)[high_open]
+    fixed.loc[days[low_open], "low"] = pd.concat([low, rows["close"]], axis=1).min(axis=1)[low_open]
     for column in fixed.columns.intersection(["high", "low", "close", "raw_close"]):
         fixed.loc[days[wrong], column] = band.loc[wrong, "same"]
-    fixed.loc[days[wrong], "open"] = float("nan")
+    fixed.loc[days[wrong | high_open | low_open], "open"] = float("nan")
     return fixed
 
 
@@ -346,7 +351,8 @@ def apply(prices: dict[str, pd.DataFrame], history: dict[str, pd.DataFrame]) -> 
                 joined = fix_rate(splice(prices[symbol], old, RATES[symbol][2], rescale=False), old)
             else:
                 joined = splice(fix_close(fix_raw(prices[symbol], old), old), old)
-            if joined is not prices[symbol]:
+            # G-1596: eski günü eklenmeyen kurun da sürümü yazılır; kapanışları değişince program önbelleğini yeniler
+            if joined is not prices[symbol] or (symbol in RATES and RATES[symbol][2] == START):
                 result[symbol] = joined
                 done[symbol] = _version(prices[symbol], joined, symbol in RATES)
     return result, done

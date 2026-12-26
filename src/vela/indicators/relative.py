@@ -20,6 +20,7 @@ from contextvars import ContextVar
 import numpy as np
 import pandas as pd
 
+from vela.data.fx_close import is_rate
 from vela.data.symbols import get_symbol
 from vela.indicators import coverage
 from vela.indicators.periods import INTRADAY, PERIOD_RULES
@@ -182,7 +183,10 @@ def on_days(prices: pd.DataFrame, known: pd.Series, name: str) -> pd.Series:
 
 
 def same_zone(symbol: str | None, ticker: str) -> bool:
-    """İkisi aynı saat diliminde mi işlem görüyor (aynı günün kapanışı kullanılabilir)?"""
+    """İkisi aynı saat diliminde mi işlem görüyor (aynı günün kapanışı kullanılabilir)? Kur gece yarısı kapanır (G-1596):
+    Londra hissesiyle aynı günü paylaşmaz."""
+    if symbol and is_rate(symbol) != is_rate(ticker):
+        return False
     zone = _info(symbol).get("timezone") if symbol else None
     return zone is not None and zone == _info(ticker).get("timezone")
 
