@@ -56,7 +56,7 @@ from vela.web.benchmarks import CASH_LABEL, HOLD_LABEL, benchmark_equity
 from vela.web.candles import clean_candles, known_symbol, series_to_points
 from vela.web.history_api import remember
 from vela.web.hourly_test import hourly_test
-from vela.web.layered_measure import LAYERED_EXECUTIONS, account_for, layer_notes, layered_assumptions, layered_trades
+from vela.web.layered_measure import LAYERED_EXECUTIONS, RISK_WITH_LAYERS, account_for, layer_notes, layered_assumptions, layered_trades
 from vela.web.order_measure import IN_CODE_AND_WINDOW, NO_OVERNIGHT, order_notes, order_steps, step_result, used_orders
 from vela.web.real_returns import real_summary
 from vela.web.regime_api import strategy_regimes
@@ -304,8 +304,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             raise HTTPException(400, "Risk kuralları (zarar kes, boyut, azami düşüş) açılışta, gün içinde ya da gecelik "
                                      "işlem yapan stratejide kullanılamaz; zarar kesi \"gün içinde\" seç ya da Risk penceresinden kapat.")
         if layered and body.risk.active:
-            raise HTTPException(400, "Risk kuralları (zarar kes, boyut, azami düşüş) katmanlı stratejide (vadeli, opsiyon) "
-                                     "kullanılamaz; Risk penceresinden kapatıp yeniden dene.")
+            raise HTTPException(400, RISK_WITH_LAYERS)
         layered_notes: list[str] = []
         if layered:
             chosen_assumptions, layered_notes = layered_assumptions(body.assumptions, [body.symbol])

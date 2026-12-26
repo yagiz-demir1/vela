@@ -36,7 +36,7 @@ from vela.metrics.trades import net_trade_returns, profit_factor
 from vela.research.evaluate import members_only, weekly_points
 from vela.results.db import log_screen_trials, screen_trials
 from vela.strategies import sandbox
-from vela.strategies.sandbox import check_code, run_strategy_code_many
+from vela.strategies.sandbox import run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, limited_positions, portfolio_cost,
                                   short_interest_notes, symbol_notes)
@@ -47,6 +47,7 @@ from vela.web.portfolio_measure import (lag_for_execution, measured_frame, perio
 from vela.web.real_returns import real_return
 from vela.web.universe import load_development, lookahead_found, survivorship_text, universe
 from vela.web.risk_settings import RiskSettings, risk_notes, risk_summary, sized_positions
+from vela.web.strategy_support import check_supported
 import vela.data.fundamentals_pit as fundamentals_pit
 
 MAX_SLEEVES = 8
@@ -239,7 +240,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         check_own_page(request)
         for number, sleeve in enumerate(body.sleeves, start=1):
             try:
-                check_code(sleeve.code)
+                check_supported(sleeve.code, "karma")
                 fundamentals_pit.want(sleeve.code)  # G-285
             except ValueError as exc:
                 raise HTTPException(400, f"{number}. strateji: {exc}") from None

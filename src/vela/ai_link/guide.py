@@ -78,8 +78,8 @@ Examples:
   return [spot(1.0), vadeli(-0.5 * (f.close < g.sma(200)))]                   # half hedged with futures in a downtrend
   return [spot(1.0), opsiyon("satim", kullanim=95, vade=30, kosul=g.hv(20) > 20)]   # protective put when volatile
 
-Limits: works in run_test and start_search, not in run_list_test, run_mix, risk rules or tax. Option premiums are model estimates, not
-market prices. Yahoo's continuous futures (CL=F, NG=F, ZW=F ...) are not adjusted for contract rolls and can look far too good;
+Limits: works in run_test, run_list_test and start_search, not in run_mix, risk rules or tax. In run_list_test a symbol without a
+volatility index is reported in `errors`, not estimated. Option premiums are model estimates, not market prices. Yahoo's continuous futures (CL=F, NG=F, ZW=F ...) are not adjusted for contract rolls and can look far too good;
 prefer funds such as USO, UNG or DBC for commodities. `layers` in the answer shows what each layer earned and cost."""
 
 _SETTINGS = """Test settings. What you leave out is the app's default.

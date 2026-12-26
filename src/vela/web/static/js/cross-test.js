@@ -3,7 +3,7 @@
 // sembollerin benzerliğiyle düzeltilmiş şans olasılığı. Hesap sunucuda (`/api/strategy/batch`, `cross: true`).
 
 import {
-  fetchSavedStrategies, fetchSavedStrategy, fetchResearchSessions, fetchResearch, fetchUniverses, postCrossBatch,
+  fetchSavedStrategies, fetchSavedStrategy, fetchResearchSessions, fetchResearch, fetchUniverses, fetchRefusal, postCrossBatch,
 } from './api.js';
 import { percent, decimal, tone } from './format.js';
 import { $, element, setBoxStatus, messageRow, isDataWarning, isDefaultStart } from './dom.js';
@@ -24,6 +24,7 @@ const page = {
   sent: null, // G-1263: Sonuç geçmişinden gönderilen; "Vazgeç"e kadar seçeneklerde kalır
   preselect: null, // G-771: Strateji fikirlerindeki kayıtlı stratejiden gelen seçenek değeri ("kayit:<dosya>")
   running: false,
+  refused: null, // G-1700: seçili strateji burada ölçülemiyorsa nedeni; düğme o zaman pasiftir
   results: [], // { list, data?, error? }
   getEditorCode: () => '',
   onOpenSymbol: () => {},
@@ -141,7 +142,7 @@ async function loadStrategies() {
   if (page.pending) select.value = 'secilen';
   else if (page.preselect && page.sources.has(page.preselect)) select.value = page.preselect;
   else if (page.sources.has(previous)) select.value = previous;
-  showDiscovery();
+  await showSelected();
 }
 
 function candidateSource(candidate, session) {
@@ -165,6 +166,35 @@ function showDiscovery() {
     note.textContent = `Bu fikir ${source.discoveryName ?? '–'} listesinde bulundu (${source.discovery.length} sembol). `
       + 'O semboller sayıma girmez: strateji zaten onlara uydu; sonuçları ayrıca gösterilir.';
   }
+}
+
+function showSelected() {
+  showDiscovery();
+  return checkSelected();
+}
+
+const riskOf = (source) => (source && source === page.sent ? source.risk ?? {} : getRisk());
+
+/** G-1700: seçili strateji çapraz testte ölçülemiyorsa bunu test başlamadan söyler: tek mesaj, pasif düğme, gizli tablolar. */
+async function checkSelected() {
+  const source = page.sources.get($('capraz-strateji').value);
+  let refused = null;
+  try {
+    const code = source && (await codeOf(source))?.trim();
+    if (code) refused = await fetchRefusal(code, 'capraz', riskOf(source));
+  } catch { /* kayıt ya da sunucu okunamadı: nedenini "Çapraz test et" yazar */ }
+  if (source !== page.sources.get($('capraz-strateji').value)) return; // bu arada başka strateji seçildi
+  showRefusal(refused);
+}
+
+function showRefusal(refused) {
+  const before = page.refused;
+  page.refused = refused;
+  if (page.running) return; // test bitince yeniden bakılır
+  $('capraz-baslat').disabled = refused !== null;
+  $('capraz-sonuclar').hidden = refused !== null;
+  if (refused !== null) setBoxStatus('capraz-durum', refused, 'uyari');
+  else if (before !== null) setBoxStatus('capraz-durum', '', 'bos');
 }
 
 function dropSent() {
@@ -196,6 +226,14 @@ async function run() {
     return setBoxStatus('capraz-durum', error.message, 'hata');
   }
   if (!code) return setBoxStatus('capraz-durum', 'Editörde strateji kodu yok.', 'uyari');
+  const risk = riskOf(source);
+  try { // seçimden sonra Risk penceresi değişmiş olabilir
+    const refused = await fetchRefusal(code, 'capraz', risk);
+    if (refused !== null) return showRefusal(refused);
+  } catch (error) {
+    return setBoxStatus('capraz-durum', error.message, 'hata');
+  }
+  if (page.running) return;
   const cost = Number.parseFloat($('capraz-maliyet').value);
   page.running = true;
   page.results = [];
@@ -207,7 +245,7 @@ async function run() {
       try {
         const data = await postCrossBatch({
           code, universe: list, cost_bps: Number.isFinite(cost) && cost >= 0 ? cost : 10,
-          assumptions: getAssumptions(), risk: sent ? sent.risk ?? {} : getRisk(), cross: true,
+          assumptions: getAssumptions(), risk, cross: true,
           discovery: source.discovery ?? [], ...(source.origin && { origin: source.origin }),
           ...sentFields(sent),
         });
@@ -222,7 +260,7 @@ async function run() {
       done ? 'tamam' : 'hata');
   } finally {
     page.running = false;
-    $('capraz-baslat').disabled = false;
+    showRefusal(page.refused);
   }
 }
 
@@ -273,7 +311,12 @@ function notes() {
         + `${cross.tested} sembol yaklaşık ${decimal(cross.effective_n)} bağımsız deneme gibi sayıldı.`);
     }
     for (const text of (data.notes ?? []).filter((note) => isDataWarning(note) || isDefaultStart(note))) items.push(`${list}: ${text}`);
+    const failed = Object.entries(data.errors ?? {});
+    if (failed.length) items.push(`${list}: ${failed.length} sembol ölçülemedi (ör. ${failed[0][0]}: ${failed[0][1]})`);
     if (data.survivorship) items.push(`${list}: ${data.survivorship}`);
+  }
+  if (page.results.some((result) => result.data?.layers?.rows.some((row) => row.kind === 'opsiyon'))) {
+    items.push('Opsiyon primleri tahmindir: ücretsiz geçmiş opsiyon fiyatı yok.');
   }
   if (page.results.some((result) => result.data)) {
     items.push('Yenme ölçüsü Sharpe (risk başına getiri): al-sat stratejileri çoğu zaman nakitte beklediği için '
@@ -363,6 +406,6 @@ export function setupCrossTestPage({ getEditorCode, onOpenSymbol }) {
   };
   bindPageButton('capraz', openPage);
   $('capraz-baslat').addEventListener('click', run);
-  $('capraz-strateji').addEventListener('change', showDiscovery);
+  $('capraz-strateji').addEventListener('change', showSelected);
   render();
 }

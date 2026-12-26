@@ -249,16 +249,16 @@ def _worker(
             pass
 
 
-LAYERS_REFUSED = ("Bu strateji katmanlı (spot, vadeli, opsiyon); bu bölüm onu ölçemez. Geriye dönük test → Kendi stratejini "
-                  "yaz, Parametre arama ya da grafiğin altındaki tek sembol testinde dene.")
+LAYERS_REFUSED = ("Bu katmanlı strateji (spot, vadeli, opsiyon) burada ölçülemez. Kendi stratejini yaz, Parametre "
+                  "arama ya da tek sembol testinde dene.")
 
 
-ORDERS_REFUSED = ("Bu strateji gün içi emir (stop, kâr al, limit) kullanıyor; bu bölüm onu ölçemez. Geriye dönük test → "
-                  "Kendi stratejini yaz, Parametre arama, toplu test ya da grafiğin altındaki tek sembol testinde dene.")
+ORDERS_REFUSED = ("Bu strateji gün içi emir kullanıyor, burada ölçülemez. Kendi stratejini yaz, Parametre arama, "
+                  "toplu test ya da tek sembol testinde dene.")
 
 
 def _check_timing(msg: dict, timings: tuple, layers: bool, orders: bool) -> None:
-    """G-970: pozisyonu kapanış pozisyonu sanan bölümler (toplu test, takip, alarm…) açılışla işlem yapan stratejiyi
+    """G-970: pozisyonu kapanış pozisyonu sanan bölümler (karma, takip, alarm…) açılışla işlem yapan stratejiyi
     çalıştırmaz: sonuç sessizce yanlış çıkardı. Bu zamanları ölçebilen çağıran `timings` ile izin verir. Katmanlı
     strateji (vadeli, opsiyon; G-1220) için aynı izin `layers`, gün içi emirler (G-1411) için `orders`'tır."""
     if msg["orders"] and not orders:
@@ -266,9 +266,13 @@ def _check_timing(msg: dict, timings: tuple, layers: bool, orders: bool) -> None
     if msg["legs"] is not None and not layers:
         raise ValueError(LAYERS_REFUSED)
     if msg["timing"] not in timings:
-        raise ValueError(f'Bu strateji açılış fiyatıyla işlem yapıyor (zaman="{msg["timing"]}"); bu bölüm yalnız kapanışta '
-                         "işlem yapan stratejileri çalıştırır. Geriye dönük test → Kendi stratejini yaz, Parametre arama ya "
-                         "da grafiğin altındaki tek sembol testinde dene.")
+        raise ValueError(timing_refused(msg["timing"]))
+
+
+def timing_refused(timing: str) -> str:
+    """Açılışla işlem yapan stratejinin (G-970) reddedilme metni."""
+    return (f'Bu strateji açılış fiyatıyla işlem yapıyor (zaman="{timing}"), burada ölçülemez. Kendi stratejini yaz, '
+            "Parametre arama ya da tek sembol testinde dene.")
 
 
 COMPANION_MEMORY_MB = 2048

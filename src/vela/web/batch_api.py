@@ -6,6 +6,8 @@ sembollerinde çalıştırır; sembol başına sonucu al-tut'la yan yana döndü
 - Sadece kendi sayfamızdan kabul edilir (kod çalıştırır).
 - Sadece geliştirme dönemi: kod sabit final sınırından (G-045) sonraki veriyi görmez. Final testi tek sembolde,
   uyarıyla yapılır (`/api/strategy/test`); otuz sembolde birden final açmak o veriyi tek seferde tüketirdi.
+- Katmanlı strateji (spot, vadeli, opsiyon) her sembolde tek sembol testinin hesabıyla ölçülür (G-1701); gereken verisi
+  (opsiyonda oynaklık, vadelide faiz) olmayan sembol tahminle doldurulmaz, `errors`'a yazılır.
 - Her sembol bir deneme sayılır (kaynak "ekran"): deflated Sharpe eşiği denenen her şeyi görsün.
 """
 
@@ -21,21 +23,25 @@ from pydantic import BaseModel, Field
 from vela.data.symbols import display_name
 from vela.engine.backtest import run_backtest, run_buy_and_hold
 from vela.metrics import equity_metrics, finite_or_none, hit_rate, sortino, trade_count
-from vela.engine.mixed_cash import with_slots
+from vela.engine.layers import Leg
+from vela.engine.mixed_cash import earned, with_slots
 from vela.engine.orders import Orders, add_summaries
 from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
 from vela.engine.risk import halt_on_drawdown
 from vela.engine.sessions import daily_result, spread_cash
 from vela.indicators.coverage import flat_notes, late_notes, roll_notes
 from vela.research.evaluate import SKIPPABLE, Member, evaluate_candidate, members_only, portfolio_weights
+from vela.research.layered import LayeredBook
 from vela.results.db import log_screen_trials, screen_trials
-from vela.strategies.sandbox import check_code, run_strategy_code_many
+from vela.strategies.sandbox import run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
 from vela.ui.workshop import excursion_values, next_open_fill
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost,
                                   limited_positions, measure_currency, measured, portfolio_cost, short_interest_notes, symbol_notes,
                                   usd_window)
 from vela.web.history_api import ORIGIN_PATTERN, remember, seen_along
+from vela.web.layered_measure import (LAYERED_EXECUTIONS, RISK_WITH_LAYERS, account_for, layer_notes, layered_assumptions,
+                                      layered_trades)
 from vela.web.order_measure import (IN_CODE_AND_WINDOW, NO_ORDERS, OrderSteps, order_notes, order_steps, step_result,
                                     used_orders)
 from vela.web.portfolio_measure import lag_for_execution, portfolio_cash, portfolio_currencies, short_interest_symbols
@@ -43,6 +49,7 @@ from vela.web.real_returns import inflation_between, real_return
 from vela.web.trade_measures import measure_summary, paid_returns, trade_summary
 from vela.web.universe import Universe, load_development, lookahead_found, member_notes, universe
 from vela.web.risk_settings import RiskSettings, risk_notes, risk_summary, sized_positions, stored_assumptions
+from vela.web.strategy_support import check_supported
 import vela.data.fundamentals_pit as fundamentals_pit
 from vela.validation.cross_symbol import beats, summarize as cross_summary
 
@@ -68,7 +75,7 @@ class StrategyBatch(BaseModel):
 def symbol_row(symbol: str, close: pd.Series, positions: pd.Series, cost_bps: float, options: dict | None = None,
                risk_free: pd.Series | None = None, inflation: float | None = None,
                excess: dict[str, pd.Series] | None = None, hold: pd.Series | None = None,
-               stepped: OrderSteps | None = None, prices: pd.DataFrame | None = None) -> dict:
+               stepped: OrderSteps | None = None, prices: pd.DataFrame | None = None, book: LayeredBook | None = None) -> dict:
     """Bir sembolün satırı: strateji ve al-tut metrikleri (tek sembol testiyle aynı hesap).
 
     close ölçüm para birimindedir; options `run_backtest`'in varsayım seçenekleridir (G-111; nakit faizi dahil).
@@ -76,11 +83,14 @@ def symbol_row(symbol: str, close: pd.Series, positions: pd.Series, cost_bps: fl
     excess verilirse sembolün günlük fazla getirisi (strateji − al-tut) oraya yazılır (G-540 çapraz test).
     hold verilirse al-tut o pozisyonlarla ölçülür (G-1160: endeks listesinde sadece üyelik günleri 1); yoksa hep 1.
     stepped (G-1412): gün içi emirli stratejinin adımları; verilirse strateji onlardan ölçülür.
+    book (G-1701): katmanlı stratejinin bu sembollük hesabı; getiri ve işlemler ondan okunur.
     prices: aynı günlerin yerel mumları; verilirse kâr faktörü ile ortalama en kötü / en iyi nokta da ölçülür (G-1460).
     """
     options = options or {}
     positions = positions.loc[close.index]
-    if stepped is None:
+    if book is not None:
+        strategy_equity = book.portfolio(pd.DataFrame({symbol: True}, index=close.index))["equity"]
+    elif stepped is None:
         strategy_equity = run_backtest(close, positions, cost_bps=cost_bps, **options)["equity"]
     else:
         positions = stepped.positions
@@ -107,13 +117,20 @@ def symbol_row(symbol: str, close: pd.Series, positions: pd.Series, cost_bps: fl
         "sharpe": sharpe,
         "sortino": ratio,
         "max_drawdown": finite_or_none(strategy["max_drawdown"]),
-        "trades": int(trade_count(positions)),
+        "trades": int(trade_count(positions)) if book is None else book.trade_count(),
         "bench_total_return": bench_total,
         "bench_sharpe": bench_sharpe,
         "bench_sortino": bench_ratio,
         "beat": beats(sharpe, bench_sharpe),
-        **(_trade_measures(prices, close, positions, cost_bps, options, stepped) if prices is not None else {}),
+        **(_layer_measures(symbol, book) if book is not None else
+           _trade_measures(prices, close, positions, cost_bps, options, stepped) if prices is not None else {}),
     }
+
+
+def _layer_measures(symbol: str, book: LayeredBook) -> dict:
+    """Katmanlı stratejide sembolün işlem ölçüleri: tek testteki işlem listesinden."""
+    return {**trade_summary(layered_trades(book.accounts[symbol], book.symbol_runs()[symbol])),
+            "hit_rate": finite_or_none(book.win_rate())}
 
 
 def _trade_measures(prices: pd.DataFrame, close: pd.Series, positions: pd.Series, cost_bps, options: dict,
@@ -145,6 +162,14 @@ class _Measured:
     late_fx: list[tuple[str, pd.Timestamp]] = field(default_factory=list)  # USD ölçümünde dönemi kısalanlar
     stepped: dict[str, OrderSteps] = field(default_factory=dict)  # G-1412: gün içi emirlerin adımları
     plain_stepped: dict[str, OrderSteps] = field(default_factory=dict)  # aynı adımlarda, Risk penceresi olmadan
+    books: dict[str, LayeredBook] = field(default_factory=dict)  # G-1701: katmanlı stratejide sembolün hesabı
+
+    def book(self, cash: pd.Series | None) -> LayeredBook | None:
+        """Bütün sembollerin hesapları tek kitapta (yeniden hesaplanmaz); katmanlı strateji değilse None."""
+        if not self.books:
+            return None
+        runs = {symbol: own.symbol_runs()[symbol] for symbol, own in self.books.items()}
+        return LayeredBook({symbol: own.accounts[symbol] for symbol, own in self.books.items()}, cash, {1.0: runs})
 
 
 @dataclass
@@ -165,18 +190,39 @@ class _Ordered:
                            body.assumptions, self.history[symbol], RiskSettings() if plain else body.risk)
 
 
+@dataclass
+class _Layered:
+    """G-1701: her sembolün katmanları ve kesilmemiş mumları. `assumptions`: kullanıcının işlem zamanı burada durur;
+    `body.assumptions` "kapanış"tır, çünkü gecikme katmanların içindedir (tek sembol testindeki gibi)."""
+    legs: dict[str, list[Leg]]
+    history: dict[str, pd.DataFrame]
+    assumptions: Assumptions
+
+    def book(self, symbol: str, window: pd.DataFrame, close: pd.Series, cost_bps, cash: pd.Series | None,
+             read_daily: Callable[[str], pd.DataFrame], member: Member | None) -> LayeredBook:
+        if symbol not in self.legs:
+            raise ValueError("Strateji bu sembolde katman döndürmedi.")
+        inside = None if member is None else member(symbol, window.index).to_numpy(dtype=bool)
+        account = account_for(symbol, window, self.legs[symbol], cost_bps, self.assumptions, read_daily, close,
+                              self.history[symbol], inside)
+        return LayeredBook({symbol: account}, cash)
+
+
 def measure_symbols(body: StrategyBatch, development: dict[str, pd.DataFrame], positions: dict[str, pd.Series],
                     raw_positions: dict[str, pd.Series], errors: dict[str, str],
                     read_daily: Callable[[str], pd.DataFrame], excess: dict | None,
-                    member: Member | None = None, ordered: _Ordered | None = None) -> _Measured:
+                    member: Member | None = None, ordered: _Ordered | None = None,
+                    layered: _Layered | None = None) -> _Measured:
     """G-111: her sembol kendi ölçüm serisiyle (USD çevrimi, açılış fiyatı); sembol satırları ve portföy özetinin girdisi.
 
     `positions` portföy özetinin pozisyonlarıyla, `raw_positions` risk kuralsız (ama piyasa kurallı) pozisyonlarla,
     `development` USD ölçümünde kısalan dönemle güncellenir. Ölçülemeyen sembol `errors`'a yazılır ve çıkarılır.
     `member` (endeks listesinde): satırın al-tut'u da sadece üyelik günlerinde alımdadır ve stratejiyle aynı
     kurallarla girer çıkar (tavan/taban, maliyet, boştaki paranın faizi; G-1160). `ordered` (G-1412): gün içi emirler.
+    `layered` (G-1701): katmanlı strateji; açığa satış kısıtı ona uygulanmaz (vadeliyle yapılır).
     """
     out = _Measured()
+    rules = body.assumptions if layered is None else body.assumptions.model_copy(update={"shorts": "allow"})
     inflations: dict[tuple, tuple] = {}  # (para birimi, ilk gün, son gün) → (bilgi, not): dosya bir kez okunur
     for symbol, series in list(positions.items()):
         try:
@@ -184,8 +230,8 @@ def measure_symbols(body: StrategyBatch, development: dict[str, pd.DataFrame], p
             window, window_note = usd_window(development[symbol], symbol, body.assumptions, read_daily)
             close, options, risk_free, symbol_notes = measured(window, symbol, body.assumptions, read_daily)
             # 07.12: piyasaya göre koşullar (seçiliyse): açığa satış kısıtı ve sembolün maliyeti.
-            series, short_note = allowed_positions(series, symbol, body.assumptions)
-            raw_positions[symbol] = allowed_positions(raw_positions[symbol], symbol, body.assumptions)[0]
+            series, short_note = allowed_positions(series, symbol, rules)
+            raw_positions[symbol] = allowed_positions(raw_positions[symbol], symbol, rules)[0]
             # G-169: tavan/taban (seçiliyse) yerel fiyatla; risk kurallarından sonra. Portföy özeti "ertesi gün
             # açılışı"nda ertesi kapanıştan dolar: kilidi ayrı ölçülür (sembol satırı açılıştan).
             locks: dict = {}  # G-1290: aşağıdaki çağrılar aynı fiyatlara bakar; kilitli günler bir kez hesaplanır
@@ -202,14 +248,17 @@ def measure_symbols(body: StrategyBatch, development: dict[str, pd.DataFrame], p
                 limit_note = stepped.run.postponed > 0
                 if body.risk.active:
                     plain_stepped = ordered.steps(body, window, close, series, symbol, plain=True)
-            out.costs[symbol] = effective_cost(symbol, body.cost_bps, body.assumptions, development[symbol],
+            out.costs[symbol] = effective_cost(symbol, body.cost_bps, body.assumptions,
+                                               development[symbol] if layered is None else layered.history[symbol],
                                                read_daily)  # G-310: yerel, kırpılmamış geçmiş
+            book = None if layered is None else layered.book(symbol, window, close, out.costs[symbol],
+                                                             options.get("cash_returns"), read_daily, member)
             hold = None
             if member is not None:
                 inside = member(symbol, development[symbol].index).astype(float)
                 hold = limited_positions(inside, development[symbol], symbol, body.assumptions, locks=locks)[0]
             row = symbol_row(symbol, close, series, out.costs[symbol], options, risk_free, None, excess, hold,
-                             stepped, window)
+                             stepped, window, book)
         except ValueError as exc:  # sembolün verisi ölçülemiyor (ör. sıfır/negatif fiyat): diğerleri sürer
             errors[symbol] = str(exc)
             del positions[symbol]
@@ -224,6 +273,8 @@ def measure_symbols(body: StrategyBatch, development: dict[str, pd.DataFrame], p
             row["real_total_return"] = real_return(row["total_return"], info["inflation"])
             row["bench_real_total_return"] = real_return(row["bench_total_return"], info["inflation"])
         out.rows.append(row)
+        if book is not None:
+            out.books[symbol] = book
         if stepped is not None:
             out.stepped[symbol] = stepped
         if plain_stepped is not None:
@@ -282,6 +333,8 @@ def portfolio_summary(body: StrategyBatch, done: _Measured, positions: dict[str,
     stepped = done.stepped  # G-1412: gün içi emirler; işlemler kendi fiyatlarında dolar, gecikme gerekmez
     if stepped:
         portfolio_positions = {symbol: item.positions for symbol, item in stepped.items()}
+    elif done.books:
+        portfolio_positions = positions  # G-1701: gecikme katmanların içinde
     else:
         portfolio_positions, lag_notes = lag_for_execution(positions, body.assumptions)
         notes += lag_notes
@@ -291,7 +344,10 @@ def portfolio_summary(body: StrategyBatch, done: _Measured, positions: dict[str,
         notes.append("Portföy özeti ödünç maliyetini içermez; sembol satırları içerir.")
     cash_returns, risk_free, cash_notes = portfolio_cash(done.frames, body.assumptions, read_daily)
     notes += [text for text in cash_notes if text not in notes]  # faiz verisi notu satırlardan gelmiş olabilir
-    notes += short_interest_notes(portfolio_positions, body.assumptions) + symbol_notes(done.frames)
+    book = done.book(earned(cash_returns))
+    if book is None:
+        notes += short_interest_notes(portfolio_positions, body.assumptions)
+    notes += symbol_notes(done.frames, fx_note=book is None)
     futures = short_interest_symbols(done.frames)
     costs = portfolio_cost(done.frames, body.cost_bps, body.assumptions, read_daily, development)  # 07.12
 
@@ -303,7 +359,7 @@ def portfolio_summary(body: StrategyBatch, done: _Measured, positions: dict[str,
         # karşılaştırmadan sadece ölçüler okunur. Okunmayan bölüm hesaplanmaz.
         unread = SKIPPABLE if only_metrics else ("stats", "windows", "cost")
         return evaluate_candidate(done.frames, chosen, costs, cash_returns=cash_returns, risk_free=risk_free,
-                                  member=member, short_interest=futures, skip=unread, **ordered)
+                                  member=member, short_interest=futures, skip=unread, book=book, **ordered)
 
     halted, without = None, None
     if body.risk.active:
@@ -387,13 +443,13 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                           prefetch: Callable[[list[str]], None] = lambda symbols: None,
                           check_own_page: Callable[[Request], None], runner: Callable | None = None) -> None:
     """Toplu test yolunu ekler. read_daily(sembol): günlük mumlar; runner: kodu evrende çalıştıran fonksiyon."""
-    run_code = runner or partial(run_strategy_code_many, read_daily=read_daily, orders=True)
+    run_code = runner or partial(run_strategy_code_many, read_daily=read_daily, orders=True, layers=True)
 
     @app.post("/api/strategy/batch")
     def strategy_batch(request: Request, body: StrategyBatch) -> dict:  # async değil: test sunucuyu bekletmesin
         check_own_page(request)  # önce: reddedilen istekte hiçbir şey çalışmaz
         try:
-            check_code(body.code)  # izin verilmeyen kod veri indirilmeden reddedilir
+            check_supported(body.code, "capraz" if body.cross else "toplu", body.risk)  # izin verilmeyen kod veri indirilmeden reddedilir
             fundamentals_pit.want(body.code)  # fk() gibi oran varsa finansal veri indirilir (G-285)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
@@ -417,6 +473,14 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         positions = result["positions"]
         if not positions:
             raise HTTPException(400, "Strateji hiçbir sembolde çalışmadı.")
+        layered, stored = None, stored_assumptions(body.assumptions, body.risk)
+        if result.get("legs"):  # G-1701: tek sembol testiyle aynı kurallar (`strategy_test_api`)
+            if body.risk.active:
+                raise HTTPException(400, RISK_WITH_LAYERS)
+            chosen, layer_texts = layered_assumptions(body.assumptions, positions)
+            layered = _Layered(result["legs"], development, chosen)
+            stored = {**chosen.model_dump(), "execution_label": LAYERED_EXECUTIONS[chosen.execution]}
+            body = body.model_copy(update={"assumptions": chosen.model_copy(update={"execution": "close"})})
         if members.member is not None:
             for symbol, series in list(positions.items()):
                 positions[symbol] = series.where(members.member(symbol, series.index).to_numpy(), 0.0)
@@ -434,10 +498,12 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         errors = dict(result.get("errors") or {})
         excess: dict[str, pd.Series] | None = {} if body.cross else None  # G-540
         done = measure_symbols(body, development, positions, raw_positions, errors, read_daily, excess, members.member,
-                               ordered)
+                               ordered, layered)
         rows = done.rows
         if not rows:
-            raise HTTPException(400, "Hiçbir sembol test edilemedi: " + "; ".join(errors.values()))
+            reasons = list(dict.fromkeys(errors.values()))  # G-1701: 500 sembollük listede 500 cümle değil
+            rest = f" (ve {len(reasons) - 1} hata daha)" if len(reasons) > 1 else ""
+            raise HTTPException(400, f"Hiçbir sembol test edilemedi: {reasons[0]}" + rest)
         extra_notes, survivorship = row_notes(body, done, members, development)
         first_day = min(frame.index[0] for frame in done.frames.values())
         flat = flat_notes({row["symbol"]: history[row["symbol"]] for row in rows}, first_day)  # G-1240
@@ -456,6 +522,8 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
 
         portfolio, halted, without = portfolio_summary(body, done, positions, raw_positions, development, read_daily,
                                                        notes, members.member)
+        if layered is not None:
+            notes += layer_texts + layer_notes(done.book(None).accounts, portfolio["layers"], layered.assumptions)
         portfolio_currency = portfolio_currencies(done.frames, body.assumptions)[1]
         portfolio_info, portfolio_real_note = inflation_between(portfolio["first_date"], portfolio["last_date"],
                                                                 portfolio_currency)
@@ -477,7 +545,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         cross = cross_summary(rows, pd.DataFrame(excess), set(discovery)) if excess is not None else None
         history_id = remember(  # G-117: toplu testin portföy özeti geçmişe yazılır
             results_db, kind="capraz" if body.cross else "toplu", strategy=result["name"], target=body.universe, period="gelistirme",
-            cost_bps=body.cost_bps, assumptions=stored_assumptions(body.assumptions, body.risk), params=result["params"],
+            cost_bps=body.cost_bps, assumptions=stored, params=result["params"],
             metrics={**portfolio_metrics, "trades": sum(row["trades"] for row in rows)}, benchmark=portfolio_benchmark,
             start=start, end=end, code=body.code, origin=body.origin, cross=cross,
             detail={"curves": {key: portfolio["curves"][key] for key in ("equity", "benchmark_equity")}, "lookahead": lookahead_found(result), "discovery": discovery,
@@ -503,7 +571,8 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             },
             "real": portfolio_info,  # portföy döneminin enflasyonu ve serisi; hesaplanamadıysa None
             "errors": errors,
-            "assumptions": body.assumptions.model_dump(),
+            "assumptions": {key: value for key, value in stored.items() if key != "risk"},
+            "layers": portfolio.get("layers"),  # G-1701: katman raporu, sembollerin ortalaması; katmansız stratejide None
             "notes": notes,
             "survivorship": survivorship,
             "history_id": history_id,

@@ -16,9 +16,10 @@ from pydantic import BaseModel, Field
 import vela.ui.watchlists as watchlists
 from vela.data.symbols import display_name
 from vela.results.status import position_status, summarize
-from vela.strategies.sandbox import check_code, run_strategy_code_many
+from vela.strategies.sandbox import run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
 from vela.web.batch_api import MAX_SYMBOLS
+from vela.web.strategy_support import check_supported
 import vela.data.fundamentals_pit as fundamentals_pit
 
 NOTE = ("Sinyaller günün kapanışına göredir; \"bugün değişti\" satırlarında işlem ertesi gün açılışında yapılır. "
@@ -41,7 +42,7 @@ def register_status_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
     def strategy_status(request: Request, body: StrategyStatus) -> dict:  # async değil: hesap sunucuyu bekletmesin
         check_own_page(request)
         try:
-            check_code(body.code)
+            check_supported(body.code, "durum")
             fundamentals_pit.want(body.code)  # fk() gibi oran varsa finansal veri indirilir (G-285)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None

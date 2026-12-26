@@ -6,7 +6,7 @@
 // yana; al-tut'un Sharpe'ını geçemeyen strateji elenir. Tablo Sonuç sekmesinde, eğriler aynı grafikte.
 
 import {
-  fetchSavedStrategies, fetchSavedStrategy, fetchStrategyTemplates, postStrategyBatch, postStrategyCompare,
+  fetchSavedStrategies, fetchSavedStrategy, fetchStrategyTemplates, fetchRefusal, postStrategyBatch, postStrategyCompare,
 } from './api.js';
 import { decimal, isoDay, percent, tone } from './format.js';
 import { $, card, element, setBoxStatus, resultNote } from './dom.js';
@@ -249,15 +249,29 @@ async function run(event) {
     error.textContent = 'Önce Toplu test sekmesinde bir liste seç.';
     return;
   }
+  // G-1700: ölçülemeyen strateji yarıda değil, hiçbiri test edilmeden söylenir.
+  const codes = [];
+  try {
+    for (const value of values) {
+      const code = await codeFor(value);
+      const refused = await fetchRefusal(code, 'toplu', getRisk());
+      if (refused !== null) throw new Error(refused);
+      codes.push(code);
+    }
+  } catch (problem) {
+    error.textContent = `${codes.length + 1}. strateji: ${problem.message}`;
+    return;
+  }
+  if (compare.running) return;
   $('karsilastir-penceresi').close();
   compare.running = true;
   const buttons = [$('toplu-karsilastir'), $('toplu-test-et')];
   for (const button of buttons) button.disabled = true;
   const results = [];
   try {
-    for (const [index, value] of values.entries()) {
+    for (const [index, code] of codes.entries()) {
       setStatus(`${index + 1}/${values.length}: ${universe} listesinde test ediliyor…`, 'calisiyor');
-      results.push(await postStrategyBatch(await codeFor(value), universe, compare.getCost(), getAssumptions(), getRisk()));
+      results.push(await postStrategyBatch(code, universe, compare.getCost(), getAssumptions(), getRisk()));
     }
     renderMatrix(universe, results);
     setStatus(`${results.length} strateji karşılaştırıldı.`, 'tamam');

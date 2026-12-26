@@ -220,6 +220,9 @@ export const postStrategyBatch = (code, universe, costBps, assumptions, risk = {
 });
 
 // G-540: çapraz test (toplu testin `cross: true` hali; keşif sembolleri sayılmaz).
+// G-1700: strateji bu bölümde ölçülebilir mi (kod çalıştırılmaz)? Ölçülemiyorsa neden, ölçülüyorsa null.
+export const fetchRefusal = async (code, section, risk = {}) =>
+  (await sendJson('POST', '/api/strategy/support', { code, section, risk })).refused;
 export const postCrossBatch = (payload) => sendJson('POST', '/api/strategy/batch', payload);
 
 // 07.12: seçili sembolde birkaç strateji ve al-tut yan yana (her strateji bir deneme sayılır).
