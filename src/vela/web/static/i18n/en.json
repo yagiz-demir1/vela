@@ -1,7 +1,7 @@
 {
   "exact": {
-    "Koşulu sağlayan": "Meet condition",
-    "Veri hatası": "Data errors",
+    "Son mumda sağlayan": "Meet condition on last bar",
+    "Veri/hesap hatası": "Data/calculation errors",
     "Verisi alınamayan": "No data",
     "Yapay zeka bağlantısı": "AI connection",
     "Açarsan bu bilgisayardaki yapay zeka programın (Claude Code, Gemini CLI, Codex, Cursor ya da MCP destekleyen başka biri) Velmast'ı ekrana tıklamadan kullanır: strateji testi, arama ve tarama yapar, sonuç geçmişini okur, favorilere ekler. Yaptığı testler Sonuç geçmişi'nde görünür ve deneme sayısına girer. Silemez, üstüne yazamaz ve final dönemini açamaz. Sonuçları okuyan yapay zekanın sağlayıcısı da görür.": "When this is on, your AI program on this computer (Claude Code, Gemini CLI, Codex, Cursor or any other that supports MCP) can use Velmast without clicking: it runs strategy tests, searches and scans, reads the result history and adds to favorites. Its tests appear in Result history and count as trials. It cannot delete, overwrite or open the final period. The provider of that AI also sees the results it reads.",

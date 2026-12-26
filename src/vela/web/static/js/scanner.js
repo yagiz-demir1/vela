@@ -89,7 +89,7 @@ function renderResults(data, fresh = true) {
   });
   if (rows.length === 0) {
     const row = element('tr');
-    const cell = element('td', 'soluk-not', 'Koşulu sağlayan sembol yok.');
+    const cell = element('td', 'soluk-not', 'Son mumda sağlayan sembol yok.');
     cell.colSpan = 8;
     row.append(cell);
     rows.push(row);
@@ -114,8 +114,8 @@ async function run() {
     setValuationSymbols(data.results);
     const failed = Object.keys(data.errors).length;
     const where = data.sector ? `${data.universe} · ${data.sector}` : data.universe;
-    setBoxStats('tarama-durum', [where, statBox('Koşulu sağlayan', `${data.count} / ${data.total}`, data.count ? 'tamam' : 'sifir'),
-      failed && statBox('Veri hatası', failed, 'uyari'), failed && `(${Object.keys(data.errors).join(', ')})`], 'tamam');
+    setBoxStats('tarama-durum', [where, statBox('Son mumda sağlayan', `${data.count} / ${data.total}`, data.count ? 'tamam' : 'sifir'),
+      failed && statBox('Veri/hesap hatası', failed, 'uyari'), failed && `(${Object.keys(data.errors).join(', ')})`], 'tamam');
   } catch (error) {
     $('tarama-sonuclari').querySelector('tbody').replaceChildren(); // eski taramanın satırları hata satırının altında kalmasın (G-1204)
     setValuationSymbols([]);

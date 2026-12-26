@@ -267,7 +267,7 @@ function render() {
   const up = shown.filter(({ change }) => change > 0).length;
   const down = shown.filter(({ change }) => change < 0).length;
   const missing = shown.filter(({ row }) => row.error).length;
-  setBoxStats('isi-ozet', [index.name, choice.group, statBox('Hisse', shown.length), statBox('Yükselen', up, 'tamam'),
+  setBoxStats('isi-ozet', [[index.name, choice.group].filter(Boolean).join(' · '), statBox('Hisse', shown.length), statBox('Yükselen', up, 'tamam'),
     statBox('Düşen', down, 'hata'), newest && isoDay(newest), missing && statBox('Verisi alınamayan', missing, 'uyari')],
   missing && missing === shown.length ? 'hata' : 'tamam');
 }

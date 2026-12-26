@@ -470,6 +470,8 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .sayi-kutusu.sifir b { font-weight: 400; color: var(--soluk); }
 .durum-satiri:has(> .sayi-kutusu) { align-items: center; gap: 6px 8px; }
 .durum-satiri.onceki .sayi-kutusu b { color: inherit; }
+.durum-satiri.onceki .sayi-kutusu { border-top-color: var(--kenar); }
+.durum-satiri[data-durum]:has(> .sayi-kutusu)::before { margin-right: 0; }
 #takvim-sayilar, #basliklar-sayilar, #haber-arsivi-sayilar { display: inline-flex; align-items: center; gap: 8px; }
 .onceki-arama { padding: 0 6px; border: 1px solid var(--kenar); border-radius: 4px; }
 .arastirma-govde { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 420px; }

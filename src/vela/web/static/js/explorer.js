@@ -165,7 +165,7 @@ function renderCompanies(country) {
   const parts = [country.name];
   if (choice.index) parts.push(names[choice.index] ?? choice.index);
   if (choice.sector) parts.push(choice.sector);
-  setBoxStats('gezgin-ozet', [...parts, statBox('Şirket', rows.length)]);
+  setBoxStats('gezgin-ozet', [parts.join(' · '), statBox('Şirket', rows.length)]);
 }
 
 function render() {

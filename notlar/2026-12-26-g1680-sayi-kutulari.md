@@ -13,6 +13,3 @@ Veri sağlığı, strateji atölyesi durumu, parametre arama durumu, tarayıcı 
 takvim, başlıklar ve haber arşivi sayıları.
 
 Dışarıda bırakılan: cümle olan ilerleme/hata yazıları, nedensellik sayfası, genel bakış sayfası.
-
-## Test
-`tests/tarayici/test_sayi_kutulari.py`; eski testlerdeki düz metin beklentileri kutu metnine çevrildi.

@@ -21,7 +21,7 @@ def test_scan_lists_all_symbols_for_an_always_true_condition(app):
     open_scanner(app)
     run_scan(app, "close > 0")
     assert app.page.get_attribute("#tarama-durum", "data-durum") == "tamam"
-    assert "Koşulu sağlayan9 / 9" in app.page.text_content("#tarama-durum")
+    assert "Son mumda sağlayan9 / 9" in app.page.text_content("#tarama-durum")
     assert app.page.locator("#tarama-sonuclari tbody tr").count() == 9
     header = app.page.inner_text("#tarama-sonuclari thead")
     for text in ("Sembol", "Kapanış", "Günlük değişim", "RSI 14"):
@@ -282,7 +282,7 @@ def test_text_is_turned_into_an_editable_formula_with_sector_and_scanned(app):
     app._wait("() => ['tamam', 'hata'].includes(document.getElementById('tarama-durum').dataset.durum)", None,
               60_000, "Tarama bitmedi")
     status = app.page.text_content("#tarama-durum")
-    assert "BIST30 · BankaKoşulu sağlayan" in status, status
+    assert "BIST30 · BankaSon mumda sağlayan" in status, status
     rows = app.page.locator("#tarama-sonuclari tbody tr")
     assert 0 < rows.count() < 30
     assert app.problems == []

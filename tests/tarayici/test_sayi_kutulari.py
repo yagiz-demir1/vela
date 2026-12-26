@@ -34,8 +34,8 @@ def test_scanner_result_count_is_a_box_and_boxes_fit_a_narrow_window(app):
     app.page.select_option("#tarama-evren", "Emtia")
     app.page.click("#tarama-baslat")
     app.page.wait_for_selector("#tarama-durum .sayi-kutusu", timeout=60_000)
-    assert boxes(app, "#tarama-durum")["Koşulu sağlayan"][0] == "9 / 9"
-    assert "Veri hatası" not in boxes(app, "#tarama-durum")  # hata yoksa kutusu da yok
+    assert boxes(app, "#tarama-durum")["Son mumda sağlayan"][0] == "9 / 9"
+    assert "Veri/hesap hatası" not in boxes(app, "#tarama-durum")  # hata yoksa kutusu da yok
     assert app.page.evaluate("() => { const e = document.getElementById('tarama-durum'); return e.scrollWidth <= e.clientWidth; }")
     assert app.problems == []
 
