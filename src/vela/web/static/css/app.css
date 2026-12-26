@@ -1664,3 +1664,22 @@ ul.aciklama li { margin-bottom: 3px; }
   .olaylar-metin { font-size: 17px; }
 }
 .veri-tablosu tr.bugun-satiri td { background: rgba(41, 98, 255, 0.12); font-weight: 600; }
+
+/* G-1715: düğmenin içi, menü çizgisi gibi ortadan iki yana dolar, imleç gidince ortaya kapanır. Renk çizgi renginden
+   gelir (Ayarlar → Tema), saydam olduğu için yazı okunur kalır. Üst menü düğmelerinde çizgi var, onlar dolmaz.
+   `!important`: düğme kurallarındaki `background:` ve `transition:` kısaltmaları dolguyu sıfırlamasın. */
+:is(.dugme:not([id^="sayfa-"]), .dugme-grubu button, .arac, .simge-dugme) {
+  --dolgu: color-mix(in srgb, var(--cizgi) 22%, transparent);
+  background-image: linear-gradient(var(--dolgu), var(--dolgu)) !important;
+  background-repeat: no-repeat !important; background-position: center !important; background-size: 0% 100% !important;
+  transition: background-size 220ms ease, background-color 140ms ease, border-color 140ms ease, color 140ms ease,
+    transform 90ms ease, filter 140ms ease, box-shadow 140ms ease !important;
+}
+:is(.dugme:not([id^="sayfa-"]), .dugme-grubu button, .arac, .simge-dugme):not(:disabled):hover { background-size: 100% 100% !important; }
+/* Zaten dolu (ana ve seçili) düğmede çizgi rengi görünmez: dolgu yazı renginden hafif bir ton olur. */
+/* Seçili düğme "Test et" gibi dolu. `:is` en ağır seçicinin ağırlığını verir: üzerine gelme kuralları ezemez. */
+:is(.dugme-grubu button[aria-pressed="true"], .arac.secili, .arac[aria-pressed="true"], .dugme.acik,
+  .grafik-ayarlari .ga-satir .dugme[aria-pressed="true"]) { color: var(--vurgu-yazi); background: var(--vurgu); border-color: var(--vurgu); }
+:is(.dugme.birincil, .dugme[aria-pressed="true"], .dugme.acik, .dugme-grubu button[aria-pressed="true"], .arac.secili,
+  .arac[aria-pressed="true"]):not([id^="sayfa-"]) { --dolgu: color-mix(in srgb, var(--vurgu-yazi) 18%, transparent); }
+.dugme.tehlikeli { --dolgu: var(--hata-zemin); }
