@@ -129,3 +129,14 @@ def test_index_is_pinned_on_top_of_its_list(app):
     app.open_list("Emtia")
     assert app.page.locator(HEAD).count() == 0
     assert app.problems == []
+
+
+def test_long_prices_fit_the_last_column(app):
+    """G-1723: endeks fiyatı (DAX 24.340,00, Nikkei 51.234,56) "Son" sütununa sığar."""
+    app.open()
+    app.page.wait_for_selector(f"{HEAD} .fiyat")
+    app._wait("() => document.querySelector('#endeks-satiri .fiyat').textContent !== ''", None, 30_000, "Fiyat yok")
+    for selector in (f"{HEAD} .fiyat", f"{ROWS} .fiyat"):
+        fits = app.page.eval_on_selector(selector, """(cell) => { cell.textContent = '124.000,00';
+            return cell.scrollWidth <= cell.clientWidth; }""")
+        assert fits, selector

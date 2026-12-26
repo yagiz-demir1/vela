@@ -4,7 +4,7 @@
 // değişimdir, neden söylemez: ekranda "etkiledi" ya da "neden oldu" yazılmaz.
 
 import { fetchWorldEvents, fetchWorldEventEffects } from './api.js';
-import { $, element, span, svgNode } from './dom.js';
+import { $, element, span, svgNode, tipMark } from './dom.js';
 import { isoDay, percent, tone } from './format.js';
 import { languageChoice, locale, t } from './i18n.js';
 import { bindPageButton, currentPage, showPage } from './pages.js';
@@ -194,15 +194,6 @@ function box(title, { text, detail }, tip) {
   if (tip) heading.append(tipMark(tip));
   node.append(heading, element('strong', '', text), element('span', 'olaylar-soluk', detail));
   return node;
-}
-
-function tipMark(text) {
-  const mark = span('soru', '?');
-  mark.tabIndex = 0;
-  const tip = span('soru-metin', text);
-  tip.setAttribute('role', 'tooltip');
-  mark.append(tip);
-  return mark;
 }
 
 function marketTable(markets) {
