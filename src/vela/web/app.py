@@ -104,6 +104,7 @@ from vela.web.scan_api import register_scan_routes
 from vela.web.scorecard_api import register_scorecard_routes, workspace_chain_rows
 from vela.web.status_api import register_status_routes
 from vela.web.strategies_api import register_strategy_routes
+from vela.web.strategy_support import register_support_routes
 from vela.web.strategy_test_api import StrategyTest, register_strategy_test_routes
 from vela.web.ui_settings_api import register_ui_settings_routes
 from vela.web.world_events_api import register_world_event_routes
@@ -537,6 +538,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     strategy_test = register_strategy_test_routes(app, read_or_download=read_or_download, read_daily=read_daily,
                                                   results_db=results_db, check_own_page=check_own_page)
     register_strategy_routes(app, check_own_page=check_own_page)
+    register_support_routes(app)
     register_compare_routes(app, check_own_page=check_own_page,  # 07.12: tek sembolde strateji karşılaştırması
                             run_single=lambda request, payload: strategy_test(request, StrategyTest(**payload)))
     register_batch_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,

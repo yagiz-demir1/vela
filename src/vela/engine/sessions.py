@@ -37,6 +37,10 @@ COPIED_SHARE = 0.4
 MIN_QUARTER_DAYS = 10
 
 
+def unknown_timing(timing: str) -> str:
+    return f'zaman şunlardan biri olmalı: {", ".join(TIMINGS)}; "{timing}" yazılmış.'
+
+
 def _round_the_clock(prices: pd.DataFrame) -> bool:
     """Piyasa iki gün arasında kapanmıyor mu: açılışın dünkü kapanışla aynı olması kopya değil, gerçektir. Kripto her gün
     işlem görür (G-1471); kurda kapanış sonraki açılıştan okunur (G-1596), okuyan `ROUND_THE_CLOCK` ile işaretler."""

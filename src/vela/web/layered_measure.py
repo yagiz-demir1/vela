@@ -24,6 +24,8 @@ from vela.web.assumptions import TOTAL_RETURN_INDEXES, Assumptions, symbol_curre
 LATE_DAYS = 30  # oynaklık verisi testten bu kadar geç başlıyorsa uyarılır
 # G-1365: katmanlı stratejide işlemin gerçekten yapıldığı zaman (opsiyon ve vadeli açılış fiyatı yok).
 LAYERED_EXECUTIONS = {"close": "aynı gün kapanışı", "next_open": "ertesi gün kapanışı"}
+RISK_WITH_LAYERS = ("Risk kuralları (zarar kes, boyut, azami düşüş) katmanlı stratejide (vadeli, opsiyon) "
+                    "kullanılamaz; Risk penceresinden kapatıp yeniden dene.")
 OWN_VOL_NOTE = ("Oynaklığın 1,15 ile çarpıldı, kullanım farkı eklendi; çarpan yazma. Endekste fark ~1,3 puan/yıl. "
                 "Hissede gerçek opsiyon fiyatıyla karşılaştırılmadı.")
 
