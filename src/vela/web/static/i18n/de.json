@@ -4565,8 +4565,9 @@
     "Eşleşen gösterge yok.": "Kein passender Indikator.",
     "Bu kalıbın ayrı çıkışı ya da gelişmiş bir koşulu var: gelişmiş hâlde açıldı.": "Dieses Muster hat einen eigenen Ausstieg oder eine erweiterte Bedingung und wurde deshalb im erweiterten Formular geöffnet.",
     "Koşulların buraya taşındı.": "Deine Bedingungen wurden hierher übernommen.",
-    "Önceki gelişmiş koşullarıma dön": "Zurück zu meinen früheren erweiterten Bedingungen",
-    "Her hisse sadece endekste olduğu günlerde sayılır.": "Jede Aktie zählt nur an den Tagen, an denen sie im Index war."
+    "Her hisse sadece endekste olduğu günlerde sayılır.": "Jede Aktie zählt nur an den Tagen, an denen sie im Index war.",
+    "Önceki koşullarıma dön": "Zurück zu meinen früheren Bedingungen",
+    "Basit koşullar buraya taşınmadan önceki koşulların": "Deine Bedingungen, bevor die einfachen hierher übernommen wurden"
   },
   "scoped": {
     "#ayarlar-tema": {

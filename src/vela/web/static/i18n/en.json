@@ -4565,8 +4565,9 @@
     "Eşleşen gösterge yok.": "No matching indicator.",
     "Bu kalıbın ayrı çıkışı ya da gelişmiş bir koşulu var: gelişmiş hâlde açıldı.": "This pattern has its own exit or an advanced condition, so it was opened in the advanced form.",
     "Koşulların buraya taşındı.": "Your conditions were moved here.",
-    "Önceki gelişmiş koşullarıma dön": "Back to my earlier advanced conditions",
-    "Her hisse sadece endekste olduğu günlerde sayılır.": "Each stock counts only on the days it was in the index."
+    "Her hisse sadece endekste olduğu günlerde sayılır.": "Each stock counts only on the days it was in the index.",
+    "Önceki koşullarıma dön": "Back to my earlier conditions",
+    "Basit koşullar buraya taşınmadan önceki koşulların": "Your conditions from before the simple ones were moved here"
   },
   "scoped": {
     "#ayarlar-tema": {

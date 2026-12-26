@@ -18,8 +18,9 @@ const SIMPLE = 'kosul';
 const ADVANCED = 'gelismis';
 const SCAN = 'tara';
 const MODE_KEY = 'vela.arastirma.kalip-kipi';
-const FORM_KEY = 'vela.arastirma.kosullar'; // gelişmiş formun son hâli
-const SIMPLE_KEY = 'vela.arastirma.kosullar-basit'; // basit formun son hâli; `yeni`: gelişmişe henüz aktarılmadı
+const FORM_KEY = 'vela.arastirma.kosullar'; // gelişmiş formun son hâli; `tasinan`: basitten geldi, değiştirilmedi
+const SIMPLE_KEY = 'vela.arastirma.kosullar-basit'; // basit formun son hâli; `yeni`: gelişmişe henüz taşınmadı
+const BACK_KEY = 'vela.arastirma.kosullar-onceki'; // basitten taşınanın yerini aldığı gelişmiş koşullar
 const OWN_KEY = 'vela.arastirma.kaliplar'; // kaydedilen kalıplar: [{name, direction, entry, …}]
 const READY = 'hazir:';
 const OWN = 'benim:';
@@ -89,9 +90,10 @@ function choosePattern() {
   const rules = template ? { name: t(template.title), ...template.rules } : ownPatterns().find((item) => OWN + item.name === value);
   if (!rules) return;
   const move = mode === SIMPLE && !isSimple(rules); // anlamı değişeceği için basite çevrilmez
-  if (move) setMode(ADVANCED);
-  form.fill(rules, mode === SIMPLE);
-  shown = mode;
+  if (move) {
+    setMode(ADVANCED);
+    moveToAdvanced(rules);
+  } else form.fill(rules, mode === SIMPLE);
   say(...(move ? ['Bu kalıbın ayrı çıkışı ya da gelişmiş bir koşulu var: gelişmiş hâlde açıldı.'] : []),
     ...(template ? [template.how, `Zayıf yanı: ${template.weak}`] : []));
   keepForm();
@@ -134,37 +136,54 @@ function deletePattern(button) {
 /** Formun son hâli saklanır; yarım kalmış satır (boş sayı) varken eski kayıt kalır. */
 function keepForm() {
   if (form.isEmpty()) return;
+  const key = mode === SIMPLE ? SIMPLE_KEY : FORM_KEY;
   let rules;
   try { rules = form.read(); } catch { return; /* koşul henüz tamam değil */ }
-  if (mode === ADVANCED) {
-    store(FORM_KEY, JSON.stringify(rules));
-    return;
-  }
-  const { yeni, ...before } = stored(SIMPLE_KEY, {});
-  store(SIMPLE_KEY, JSON.stringify({ ...rules, yeni: Boolean(yeni) || JSON.stringify(before) !== JSON.stringify(rules) }));
+  const { yeni, tasinan, ...before } = stored(key, {});
+  if (JSON.stringify(before) !== JSON.stringify(rules)) store(key, JSON.stringify({ ...rules, ...(mode === SIMPLE && { yeni: true }) }));
+}
+
+const showBack = () => { $('kosul-geri').hidden = !isRules(stored(BACK_KEY, null)); };
+
+/** Basitten gelen koşulları gelişmiş forma yazar; oradaki kullanıcının kendi koşulları geri alınabilsin diye saklanır. */
+function moveToAdvanced(rules) {
+  const { tasinan, ...last } = stored(FORM_KEY, {});
+  form.fill(rules);
+  shown = ADVANCED;
+  let moved = { ...rules, tasinan: true };
+  try { moved = { ...form.read(), tasinan: true }; } catch { /* silinmiş gösterge: test edilirken sorulur */ }
+  if (isRules(last) && !tasinan && JSON.stringify({ ...last, tasinan: true }) !== JSON.stringify(moved)) store(BACK_KEY, JSON.stringify(last));
+  store(FORM_KEY, JSON.stringify(moved));
+  const { yeni, ...basic } = stored(SIMPLE_KEY, {});
+  store(SIMPLE_KEY, JSON.stringify(basic)); // aynı koşullar ikinci kez taşınmaz
+  showBack();
+}
+
+function goBack() {
+  form.fill(stored(BACK_KEY, null));
+  localStorage.removeItem(BACK_KEY);
+  $('kosul-kalip').value = '';
+  $('kosul-sil').hidden = true;
+  showBack();
+  say();
+  keepForm();
 }
 
 /** Seçili formu son hâliyle doldurur. Basitte değişen koşullar gelişmişe geçince oraya taşınır; tersi yapılmaz. */
 function fillForm() {
   const simple = mode === SIMPLE;
-  shown = mode;
-  const last = stored(simple ? SIMPLE_KEY : FORM_KEY, null);
   const { yeni, ...basic } = stored(SIMPLE_KEY, {});
-  if (simple || !yeni || !isRules(basic)) {
-    form.fill(isRules(last) && (!simple || isSimple(last)) ? last : { ...EMPTY[mode], name: t(EMPTY[mode].name) }, simple);
-    if (simple) try { store(SIMPLE_KEY, JSON.stringify({ ...form.read(), yeni: Boolean(yeni) })); } catch { /* silinmiş gösterge */ }
+  if (!simple && yeni && isRules(basic)) {
+    moveToAdvanced(basic);
+    say('Koşulların buraya taşındı.');
     return;
   }
-  form.fill(basic);
-  store(SIMPLE_KEY, JSON.stringify({ ...basic, yeni: false }));
-  say('Koşulların buraya taşındı.');
-  if (isRules(last) && JSON.stringify(last) !== JSON.stringify(basic)) {
-    const back = element('button', 'dugme kucuk-dugme', 'Önceki gelişmiş koşullarıma dön');
-    back.type = 'button';
-    back.addEventListener('click', () => { form.fill(last); say(); keepForm(); });
-    $('kosul-durum').append(back);
-  }
-  keepForm();
+  const last = simple ? basic : stored(FORM_KEY, null);
+  form.fill(isRules(last) && (!simple || isSimple(last)) ? last : { ...EMPTY[mode], name: t(EMPTY[mode].name) }, simple);
+  shown = mode;
+  if (!simple || yeni) return;
+  // Açılan hâl saklanır ki yalnız tıklamak "değişti" sayılmasın.
+  try { store(SIMPLE_KEY, JSON.stringify(form.read())); } catch { /* silinmiş gösterge */ }
 }
 
 /** Sayfa açılınca: göstergeler ve kalıplar okunur, form ilk kez son hâliyle dolar. */
@@ -229,7 +248,14 @@ export function setupRules(onMode) {
     button.addEventListener('click', () => {
       const next = button.dataset.kip;
       if (next === mode) return;
-      if (mode !== SCAN) keepForm();
+      if (mode !== SCAN && !form.isEmpty()) {
+        form.showError('');
+        try { form.read(); } catch (error) { // yarım satır saklanamaz: form değişirse kaybolurdu
+          form.showError(error.message);
+          return;
+        }
+        keepForm();
+      }
       setMode(next);
       // Taramadan aynı forma dönüşte form olduğu gibi durur; göstergeler henüz okunmadıysa openRules doldurur.
       if (next === SCAN || next === shown || $('kosul-formu').inert) return;
@@ -243,6 +269,8 @@ export function setupRules(onMode) {
   $('kosul-kalip').addEventListener('change', choosePattern);
   $('kosul-kaydet').addEventListener('click', (event) => savePattern(event.currentTarget));
   $('kosul-sil').addEventListener('click', (event) => deletePattern(event.currentTarget));
+  $('kosul-geri').addEventListener('click', goBack);
+  showBack();
   $('kosul-gosterge').addEventListener('click', openIndicatorEditor);
   $('kosul-aralik').addEventListener('click', sendToRanges);
 }

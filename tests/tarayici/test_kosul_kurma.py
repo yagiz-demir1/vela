@@ -356,7 +356,11 @@ def test_simple_conditions_move_to_advanced_and_nothing_is_lost(app):
     app.page.locator(f"{ENTRY} input[data-param=window]:visible").fill("44")
     app.page.click('[data-kip="gelismis"]')
     assert "taşındı" in app.page.inner_text("#kosul-durum")
-    app.page.click("#kosul-durum button")
+    app.open()  # düğme program yeniden açılınca da durur
+    app.open_workshop("arastirma")
+    app.page.wait_for_selector(ENTRY)
+    app.page.click("#kosul-geri")
+    assert app.page.is_hidden("#kosul-geri")
     assert app.page.locator(f"{ENTRY} input[data-param=window]:visible").input_value() == "33"
     assert app.problems == []
 
@@ -379,6 +383,39 @@ def test_pattern_with_its_own_exit_opens_in_advanced(app):
     app.page.wait_for_selector(ENTRY)
     app.page.select_option("#kosul-kalip", index=1)  # kendi kalıbı: ayrı çıkışsız saklanır
     assert app.page.get_attribute('[data-kip="kosul"]', "aria-pressed") == "true"
+    assert app.problems == []
+
+
+def test_pattern_opened_from_simple_keeps_the_advanced_conditions(app):
+    open_rules(app, "gelismis")
+    app.page.locator(f"{ENTRY} input.esik").fill("21")
+    app.page.click('[data-kip="kosul"]')
+    app.page.locator(f"{ENTRY} input[data-param=window]:visible").fill("33")
+    app.page.select_option("#kosul-kalip", "hazir:rsi-donusu")  # gelişmişte açılır
+    app.page.locator(f"{EXIT} input.esik").fill("61")
+    app.open()  # basitteki eski değişiklik, sonradan düzenlenen kalıbın üstüne yazılmaz
+    app.open_workshop("arastirma")
+    app.page.wait_for_selector(ENTRY)
+    assert app.page.locator(f"{EXIT} input.esik").input_value() == "61"
+    app.page.click("#kosul-geri")
+    assert app.page.locator(f"{ENTRY} input.esik").input_value() == "21"
+    app.page.click('[data-kip="kosul"]')
+    assert app.page.locator(f"{ENTRY} input[data-param=window]:visible").input_value() == "33"
+    assert app.problems == []
+
+
+def test_unfinished_row_blocks_the_switch_and_says_why(app):
+    open_rules(app, "gelismis")
+    app.page.locator(f"{ENTRY} input.esik").fill("")
+    app.page.click("#kosul-giris-ekle")
+    app.page.click('[data-kip="kosul"]')
+    assert app.page.get_attribute('[data-kip="gelismis"]', "aria-pressed") == "true"
+    assert app.page.inner_text("#kosul-hata") == "Eşik bir sayı olmalı."
+    assert app.page.locator(ENTRY).count() == 2
+    app.page.locator(f"{ENTRY} input.esik").first.fill("25")
+    app.page.click('[data-kip="kosul"]')
+    app.page.click('[data-kip="gelismis"]')
+    assert app.page.locator(ENTRY).count() == 2
     assert app.problems == []
 
 
