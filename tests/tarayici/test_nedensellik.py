@@ -14,11 +14,11 @@ ENERJI = "close:sektor:BIST/Enerji"
 BANKA = "close:sektor:BIST/Banka"
 
 
-def _write_panel(second_link: bool = False, reaction: bool = False, geopolitics: bool = False, shake: bool = False,
+def _write_panel(second_link: bool = False, energy_days: tuple = (2,), geopolitics: bool = False, shake: bool = False,
                  aftermath: bool = False, rates: bool = False, schema: int | None = workspace.SCHEMA,
                  era: bool = False) -> None:
     """Sahte hizalanmış tablo: petrol düşünce iki gün sonra enerji sektörü düşer (ertesi günkü BIST kapanışı
-    tepkidir, G-1597; `reaction`: o tepki de var). `second_link`: enerjiden bir gün
+    tepkidir, G-1597). `energy_days`: enerjinin petrolü izlediği günler. `second_link`: enerjiden bir gün
     sonra banka da aynı yöne gider (iki adımlı gerçek zincir, G-371). `geopolitics`: jeopolitik risk endeksinin eylem
     sütunu da vardır (G-427): "savaş ya da çatışma" türünün geçmiş örnekleri oluşur. `shake`: petrolün sert düştüğü
     gün BIST 100 **rastgele yönde** sert oynar (G-471): yön etkisi yok, büyük hareket var. `aftermath`: petrolün sert
@@ -32,9 +32,8 @@ def _write_panel(second_link: bool = False, reaction: bool = False, geopolitics:
     n = len(days)
     oil = rng.normal(0, 0.02, n)
     energy = rng.normal(0, 0.012, n)
-    energy[2:] += 0.012 * np.sign(oil[:-2])
-    if reaction:
-        energy[1:] += 0.012 * np.sign(oil[:-1])
+    for later in energy_days:
+        energy[later:] += 0.012 * np.sign(oil[:-later])
     bank = rng.normal(0, 0.014, n)
     if second_link:
         bank[1:] += 0.014 * np.sign(energy[:-1])
@@ -802,7 +801,7 @@ def test_question_without_a_target_explains_what_to_write(app):
 
 def test_clear_answer_is_tracked_in_the_forward_test_and_listed_in_records(app):
     """G-425: belirgin çıkan olay cevabı kendiliğinden ileri teste yazılır; Kayıt bölümünde durumu görünür."""
-    _write_panel()  # petrol düşünce ertesi gün enerji sektörü düşer: belirgin bir olay etkisi
+    _write_panel(energy_days=(1,))  # petrol düşünce ertesi gün enerji sektörü düşer: belirgin bir olay etkisi
     app.open()
     _open(app, "kayit")
     app.page.wait_for_function("() => document.querySelector('#nd-olay-ileri').textContent.includes('Henüz olay tahmini yok')")
@@ -1021,7 +1020,7 @@ def test_both_directions_search_shows_rate_hikes_and_cuts_separately(app):
 def test_target_only_search_lists_what_affects_the_target(app):
     """G-742 (Yağız 13.12): Sektör araması ve Derin aramada "Hedeften geri": sadece hedef seçilir, yön kutusu gizlenir;
     sonuç hedefi etkileyen nedenleri hükümleriyle listeler."""
-    _write_panel(second_link=True, reaction=True)
+    _write_panel(second_link=True, energy_days=(1, 2))
     app.open()
     _open(app, "arama")
     app.page.wait_for_function("() => document.querySelector('#nd-ara-neden').options.length > 3")
