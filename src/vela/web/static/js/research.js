@@ -1,6 +1,7 @@
 // Strateji fikirleri sayfası (G-099; G-412'ye kadar adı "Yapay zeka araştırması"): istek, ayarlar, durum, aday tablosu ve seçili adayın ayrıntısı.
 // Hesaplar sunucuda (G-097, G-098); bu modül sadece gösterir. Çalışan araştırma birkaç saniyede bir yenilenir.
 
+import { expandPanel } from './panel-collapse.js';
 import {
   fetchResearchKeys, fetchResearchSessions, fetchResearch, fetchResearchCandidate, startResearch, stopResearch, runFinalTest,
   fetchSavedStrategies, fetchSavedStrategy,
@@ -763,6 +764,7 @@ function openInWorkshop(code) {
     editor.value = code;
     editor.dispatchEvent(new Event('input')); // strateji paneli kodu saklar (G-095)
   }
+  expandPanel();
   showPage(null);
 }
 

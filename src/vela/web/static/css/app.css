@@ -953,7 +953,6 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 /* Strateji atölyesi alt başlık şeridi (06.12) */
 .alt-baslik { display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-bottom: 1px solid var(--kenar); background: var(--panel); }
 .alt-baslik[hidden] { display: none; }
-.alt-baslik .kucuk-baslik { margin-right: 6px; }
 .alt-baslik .dugme { white-space: nowrap; padding: 4px 10px; }
 /* G-1040: alt başlıkta yalnız seçili sayfa dolu; ötekiler sade, üzerine gelince zemin belirir. */
 .alt-baslik .dugme[aria-pressed="false"] { color: var(--ikincil); background: transparent; border-color: transparent; }
@@ -1410,6 +1409,9 @@ body.grafik-buyuk :is(.ust, .alt-baslik, #alt-panel, .izleme) { display: none !i
 /* G-898: grafiği gizle: strateji paneli bütün yüksekliği kullanır; üst çubuk ve liste kalır */
 body.panel-buyuk :is(.grafik-alani, #cizim-araclari, .alt-panel-ayirici) { display: none !important; }
 body.panel-buyuk .alt-panel { flex: 1 1 0; max-height: none; }
+/* G-1670: paneli küçült: yalnız sekme çubuğu kalır, grafik boşalan yeri kaplar */
+body.panel-kucuk :is(.alt-icerik, .alt-panel-ayirici) { display: none !important; }
+body.panel-kucuk .alt-panel { flex: 0 0 auto; }
 /* G-771: Strateji fikirlerinde adayı adlandırıp kaydetme ve kayıtlı stratejiler tablosu */
 .aday-kayit { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .aday-kayit .aday-kayit-adi { flex: 1 1 160px; min-width: 0; }
