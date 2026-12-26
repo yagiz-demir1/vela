@@ -268,6 +268,7 @@ a:hover { color: var(--parlak); }
 .endeks-satir > :first-child { min-width: 0; overflow: hidden; color: var(--soluk); text-overflow: ellipsis; white-space: nowrap; }
 .endeks-satir > :last-child { text-align: right; }
 #endeks-degisiklikler .endeks-satir > :last-child { flex: none; }
+#endeks-degisiklikler { max-height: 420px; overflow-y: auto; } /* BIST 100'ün bir gününde 54 değişiklik var */
 /* Tablo kendi boyunu alır (kayan kutunun satırı sıfıra kadar küçülüyordu); yan kutuların fazlası son satıra düşer. */
 .endeks-sayfasi { grid-template-rows: repeat(4, auto) max-content 1fr; }
 @media (max-width: 1300px) { /* dar pencerede bilgiler tablonun altında */

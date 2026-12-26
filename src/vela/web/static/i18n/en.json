@@ -4479,6 +4479,7 @@
     "Ağırlıklar yükleniyor…": "Loading weights…",
     "Ağırlıklar endeksin kuralında sabittir.": "The weights are fixed in the index rules.",
     "Tahmin: ağırlık kaynağı şu an okunamadı; paylar toplam piyasa değerinden hesaplandı. Halka açık pay oranı bilinmediği için gerçek ağırlık birkaç puan farklı olabilir.": "Estimate: the weight source could not be read right now; the shares are calculated from total market cap. The free float is not known, so the real weight can differ by a few points.",
+    "Endeksin kendi fiyatı alınamadı": "The index's own price could not be loaded",
     "Ağırlıklar şu an okunamadı. Bu endekste ağırlık hisse fiyatına göredir; piyasa değerinden tahmin edilmez.": "The weights could not be read right now. This index is weighted by share price, so they are not estimated from market cap.",
     "Bu endeksin üye listesi programda yok; bileşenleri ve ağırlıkları gösterilemiyor.": "The member list of this index is not in the program, so its constituents and weights cannot be shown.",
     "Halka açık piyasa değeri": "Free-float market cap",

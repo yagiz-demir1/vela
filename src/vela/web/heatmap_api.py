@@ -23,16 +23,18 @@ LONDON = "GBP"  # Londra'da dolar/euro ile fiyatlanan hisselerin (CPG, IHG, MTLN
 
 
 def in_index_currency(row: dict, read_daily: Callable[[str], pd.DataFrame]) -> dict:
-    """Piyasa değeri endeksteki ötekilerle aynı parada (son günün kuru); kur yoksa değer bilinmiyor sayılır."""
-    row["value_currency"] = row["currency"]
-    if not row["symbol"].endswith(".L") or row["currency"] == LONDON or row["market_value"] is None:
+    """Piyasa değeri endeksteki ötekilerle aynı parada (son günün kuru); kur yoksa değer bilinmiyor sayılır.
+    `comparable`: fiyat, endeksteki öteki fiyatlarla sıralanabilsin diye aynı birimde (Londra'da peni)."""
+    row = {**row, "value_currency": row["currency"], "comparable": row["last"]}
+    if not row["symbol"].endswith(".L") or row["currency"] == LONDON:
         return row
     try:
         rate = measure_per_unit(row["symbol"], pd.DatetimeIndex([row["last_date"]]), LONDON, read_daily)
-        value = row["market_value"] * float(rate.iloc[-1])
+        pounds = float(rate.iloc[-1])
     except ValueError:
-        value = None
-    return {**row, "market_value": value, "value_currency": LONDON}
+        return {**row, "market_value": None, "value_currency": LONDON, "comparable": None}
+    return {**row, "market_value": row["market_value"] and row["market_value"] * pounds, "value_currency": LONDON,
+            "comparable": row["last"] * pounds * 100}
 
 
 def register_heatmap_routes(app: FastAPI, *, store_root, refresh_daily: Callable[[str], object],

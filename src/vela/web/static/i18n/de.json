@@ -4479,6 +4479,7 @@
     "Ağırlıklar yükleniyor…": "Gewichte werden geladen…",
     "Ağırlıklar endeksin kuralında sabittir.": "Die Gewichte sind in den Indexregeln festgelegt.",
     "Tahmin: ağırlık kaynağı şu an okunamadı; paylar toplam piyasa değerinden hesaplandı. Halka açık pay oranı bilinmediği için gerçek ağırlık birkaç puan farklı olabilir.": "Schätzung: Die Quelle der Gewichte war gerade nicht lesbar; die Anteile sind aus der gesamten Marktkapitalisierung berechnet. Der Streubesitz ist nicht bekannt, das echte Gewicht kann um einige Punkte abweichen.",
+    "Endeksin kendi fiyatı alınamadı": "Der Kurs des Index selbst konnte nicht geladen werden",
     "Ağırlıklar şu an okunamadı. Bu endekste ağırlık hisse fiyatına göredir; piyasa değerinden tahmin edilmez.": "Die Gewichte waren gerade nicht lesbar. Dieser Index ist nach Aktienkurs gewichtet, deshalb werden sie nicht aus der Marktkapitalisierung geschätzt.",
     "Bu endeksin üye listesi programda yok; bileşenleri ve ağırlıkları gösterilemiyor.": "Die Mitgliederliste dieses Index ist nicht im Programm; Mitglieder und Gewichte können nicht angezeigt werden.",
     "Halka açık piyasa değeri": "Streubesitz-Marktkapitalisierung",

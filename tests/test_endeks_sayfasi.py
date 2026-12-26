@@ -61,6 +61,11 @@ def test_page_facts_changes_and_future():
     assert 0 < len(days) <= 10 and days == sorted(days, reverse=True)
     assert {row["change"] for row in page["changes"]} <= {"giris", "cikis"}
 
+    # BIST 100'ün bir gözden geçirmesinde 27 giren, 27 çıkan var: gün ortadan bölünmez, girenler de görünür
+    big = index_page("XU100.IS")["changes"]
+    latest = [row["change"] for row in big if row["date"] == big[0]["date"]]
+    assert latest.count("giris") == latest.count("cikis") > 0 and latest == sorted(latest, reverse=True)
+
     future = index_page("NQ=F")
     assert future["future"] and future["index"] == "^NDX" and len(future["members"]) == len(members("^NDX"))
     with pytest.raises(ValueError):
@@ -157,6 +162,18 @@ def test_file_is_kept_a_day_and_old_file_survives_a_failure(tmp_path):
     assert ask() == first and len(asked) == 2  # indirilemedi: eski dosya kendi tarihiyle
     assert ask() == first and len(asked) == 2  # hemen yeniden denenmez
     assert json.loads(file.read_text(encoding="utf-8"))["day"] == "2026-12-24"
+
+
+def test_unwritable_folder_does_not_hide_the_weights(tmp_path, monkeypatch):
+    asked = []
+
+    def full(*args):
+        raise OSError("disk dolu")
+
+    monkeypatch.setattr(index_weights, "atomic_write_text", full)
+    ask = lambda: index_weights.current("^GDAXI", dax(), store_root=tmp_path, fetch=lambda url: asked.append(url) or dax_file())  # noqa: E731
+    first = ask()
+    assert first["kind"] == "fon" and ask() == first and len(asked) == 1
 
 
 def test_estimate_only_where_market_value_decides(tmp_path):

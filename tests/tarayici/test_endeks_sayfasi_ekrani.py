@@ -120,3 +120,26 @@ def test_table_uses_the_window(app):
     app.page.set_viewport_size({"width": 1100, "height": 1000})
     table, facts = (app.page.evaluate(box, name) for name in ("endeks-cerceve", "endeks-bilgi"))
     assert facts[1] >= table[1] + table[3] and table[2] > 600
+
+
+def test_london_prices_carry_their_unit(app):
+    """FTSE 100'de fiyatlar peni, üç hissede dolar ya da avro: birimi yazılır, sıralama aynı birimde yapılır."""
+    open_index(app, "^FTSE")
+    assert cell(app, "SHEL.L", 5).endswith(" p") and cell(app, "CPG.L", 5).endswith(" $") and cell(app, "MTLN.L", 5).endswith(" €")
+    app.page.click('#endeks-tablosu th[data-sirala="last"] button')
+    shown = app.page.eval_on_selector_all(ROWS, SYMBOLS)
+    row = app.page.evaluate("async () => (await (await fetch('/api/heatmap?symbols=CPG.L')).json())[0]")
+    pence = app.page.eval_on_selector_all(ROWS, "els => els.map(e => e.children[4].innerText).filter(t => t.endsWith(' p'))")
+    above = sum(float(text[:-2].replace(".", "").replace(",", ".")) > row["comparable"] for text in pence)
+    foreign_above = sum(s in shown[:shown.index("CPG.L")] for s in ("IHG.L", "MTLN.L"))
+    assert shown.index("CPG.L") == above + foreign_above
+
+
+def test_missing_index_price_is_said(app):
+    def fail(route):
+        route.fulfill(json=[{"symbol": "^VIX", "error": "Veri alınamadı: kaynak kapalı"}])
+
+    app.page.route("**/api/heatmap?*", fail)
+    app.open("#^VIX/finansallar")
+    app.page.wait_for_function("() => document.getElementById('endeks-durum').innerText === 'Endeksin kendi fiyatı alınamadı'")
+    assert app.page.get_attribute("#endeks-durum", "data-durum") == "uyari"

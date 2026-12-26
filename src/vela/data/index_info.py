@@ -131,10 +131,13 @@ def recent_changes(tag: str | None) -> list[dict[str, str]]:
     if tag is None:
         return []
     events = load_events()
-    own = events[events["index"] == tag].iloc[::-1].head(RECENT_CHANGES)
+    own = events[events["index"] == tag].sort_values(["date", "change"], ascending=False, kind="stable")  # günde önce girenler
+    shown = own.head(RECENT_CHANGES)
+    if len(own) > len(shown):  # gün ortadan bölünmez: sığmayan gün gösterilmez, en yeni gün her zaman bütün
+        shown = own[(own["date"] > own["date"].iloc[RECENT_CHANGES]) | (own["date"] == own["date"].iloc[0])]
     names = dict(load_symbols()[["symbol", "name"]].itertuples(index=False, name=None))
     return [{"date": row.date.date().isoformat(), "symbol": row.symbol, "name": names.get(row.symbol, row.symbol),
-             "known": row.symbol in names, "change": row.change} for row in own.itertuples()]
+             "known": row.symbol in names, "change": row.change} for row in shown.itertuples()]
 
 
 def index_page(symbol: str, total_return: frozenset[str] | set[str] = frozenset()) -> dict[str, Any]:

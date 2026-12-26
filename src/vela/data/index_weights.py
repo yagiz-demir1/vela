@@ -178,6 +178,7 @@ def _source(tag: str) -> tuple[str, str]:
 
 _guard = threading.Lock()
 _locks: dict[str, threading.Lock] = {}
+_unsaved: dict[str, tuple[float, Weights]] = {}  # indi ama yazılamadı (disk dolu, klasör salt okunur): (indiği an, ağırlıklar)
 _failed: dict[str, float] = {}  # dosya yolu → son başarısız denemenin anı (time.monotonic)
 
 
@@ -205,14 +206,21 @@ def current(index: str, symbols: list[str], *, store_root=None, fetch: Fetch | N
     with lock:  # aynı endeks iki kez açılırsa dosya bir kez iner
         weights = _saved(path)
         fresh = weights is not None and time.time() - path.stat().st_mtime < MAX_AGE
+        if not fresh and key in _unsaved and time.monotonic() - _unsaved[key][0] < MAX_AGE:
+            weights, fresh = _unsaved[key][1], True
         waiting = key in _failed and time.monotonic() - _failed[key] < RETRY_AFTER
         if not fresh and not waiting:
             try:
                 weights = _read(info.tag, symbols, fetch or _fetch)
-                atomic_write_text(path, json.dumps({"day": weights.day, "values": weights.values}))
-                _failed.pop(key, None)
             except Exception:  # noqa: BLE001 (kaynak kapalı ya da biçimi değişmiş: eldeki dosya ya da tahmin)
                 _failed[key] = time.monotonic()
+            else:
+                _failed.pop(key, None)
+                _unsaved.pop(key, None)
+                try:
+                    atomic_write_text(path, json.dumps({"day": weights.day, "values": weights.values}))
+                except OSError:
+                    _unsaved[key] = (time.monotonic(), weights)
     if weights is None:
         return {**empty, "kind": None if info.method == BY_PRICE else "tahmin"}
     kind, source = _source(info.tag)

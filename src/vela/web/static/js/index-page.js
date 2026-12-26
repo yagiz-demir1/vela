@@ -125,6 +125,13 @@ function renderChanges() {
     })] : []));
 }
 
+/** Londra'da hisseler peni, birkaçı dolar ya da avroyla işlem görür: birim yazılmazsa fiyatlar karışır. */
+function priceText(row, decimals) {
+  const price = formatPrice(row.last, decimals);
+  if (view.page.currency !== 'GBP' || isMissing(row.last)) return price;
+  return `${price} ${{ GBP: 'p', USD: '$', EUR: '€' }[row.currency] ?? row.currency}`;
+}
+
 function weightCell(weight, largest) {
   const cell = element('td');
   if (isMissing(weight)) {
@@ -149,7 +156,7 @@ function renderTable(values) {
   }
   const largest = Math.max(...Object.values(values), 0);
   const lines = page.members.map((member) => ({ ...rows.get(member.symbol), ...member, weight: values[member.symbol] }));
-  $('endeks-tablosu').tBodies[0].replaceChildren(...sortScanResults(lines, sort.key, sort.descending).map((row) => {
+  $('endeks-tablosu').tBodies[0].replaceChildren(...sortScanResults(lines, sort.key === 'last' ? 'comparable' : sort.key, sort.descending).map((row) => {
     const tr = element('tr');
     tr.dataset.sembol = row.symbol;
     tr.tabIndex = 0;
@@ -161,7 +168,7 @@ function renderTable(values) {
     sector.title = row.sector ?? '';
     const decimals = page.kind === 'sepet' ? 4 : 2;
     tr.append(element('td', '', row.symbol), name, sector, weightCell(row.weight, largest),
-      element('td', '', formatPrice(row.last, decimals)), element('td', tone(row['1g']), percent(row['1g'], true)),
+      element('td', '', priceText(row, decimals)), element('td', tone(row['1g']), percent(row['1g'], true)),
       element('td', tone(row['1y']), percent(row['1y'], true)),
       element('td', '', row.market_value ? formatAmount(row.market_value, row.value_currency) : '–'));
     return tr;
@@ -179,12 +186,14 @@ function render() {
   note.classList.toggle('uyari-kutusu', Boolean(weights) && [null, 'tahmin'].includes(weights.kind));
   note.textContent = !page.members.length ? '' : weights ? sourceText(weights, Object.keys(values).length > 0) : 'Ağırlıklar yükleniyor…';
   const failed = page.members.filter(({ symbol }) => rows.get(symbol)?.error).length;
+  const noPrice = view.own?.error ? 'Endeksin kendi fiyatı alınamadı' : '';
+  const status = (text) => [text, noPrice].filter(Boolean).join(' · ');
   if (!page.members.length) {
-    setBoxStatus('endeks-durum', page.kind === 'olcu' ? '' : 'Bu endeksin üye listesi programda yok; bileşenleri ve ağırlıkları gösterilemiyor.');
+    setBoxStatus('endeks-durum', status(page.kind === 'olcu' ? '' : 'Bu endeksin üye listesi programda yok; bileşenleri ve ağırlıkları gösterilemiyor.'), noPrice ? 'uyari' : 'tamam');
   } else if (!allLoaded()) {
     setBoxStatus('endeks-durum', `Fiyatlar yükleniyor… ${rows.size}/${page.members.length} hisse`, 'calisiyor');
   } else {
-    setBoxStatus('endeks-durum', failed ? `${failed} hissenin verisi alınamadı` : '', failed ? 'uyari' : 'tamam');
+    setBoxStatus('endeks-durum', status(failed ? `${failed} hissenin verisi alınamadı` : ''), failed || noPrice ? 'uyari' : 'tamam');
   }
 }
 
