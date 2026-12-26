@@ -16,7 +16,7 @@ def test_country_index_sector_company_and_open_chart(app):
     catalog = load_symbols()
     total = int(((catalog["asset_class"] == "hisse") & (catalog["exchange"] == "BIST")).sum())
     assert total > 100  # bugünkü 100 üye ve endeksten çıkmış hisseler (G-995; ABD ve Almanya'daki gibi)
-    assert app.page.inner_text("#gezgin-ozet") == f"Türkiye · {total} şirket"
+    assert app.page.text_content("#gezgin-ozet") == f"TürkiyeŞirket{total}"
     assert len(rows(app)) == total
     app.page.click('#gezgin-endeksler [data-endeks="BIST100"]')
     assert len(rows(app)) == 100
@@ -35,12 +35,12 @@ def test_country_index_sector_company_and_open_chart(app):
     assert banks.locator('.gezgin-grafik[data-sembol="XBANK.IS"]').count() == 1  # sektör endeksi grafiği
     banks.click()
     assert len(rows(app)) == count
-    assert app.page.inner_text("#gezgin-ozet") == f"Türkiye · BIST 30 · Banka · {count} şirket"
+    assert app.page.text_content("#gezgin-ozet") == f"Türkiye · BIST 30 · BankaŞirket{count}"
 
     # Ülke değişince endeks ve sektör sıfırlanır; ABD'de NASDAQ ve NYSE birlikte. Üye listesi olmayan endeks (Dow
     # Jones) sadece grafik; S&P 500 üye listesi (#338) gelince üyeli endeks ve S&P 100 onun alt endeksi.
     app.page.click('#gezgin-ulkeler [data-ulke="us"]')
-    assert app.page.inner_text("#gezgin-ozet").startswith("ABD · ")
+    assert app.page.text_content("#gezgin-ozet").startswith("ABDŞirket")
     assert "sadece-grafik" in app.page.get_attribute('#gezgin-endeksler [data-endeks="^DJI"]', "class")
     assert app.page.locator('#gezgin-endeksler [data-endeks="SP500"] .gezgin-grafik[data-sembol="^GSPC"]').count() == 1
     assert "alt-1" in app.page.get_attribute('#gezgin-endeksler [data-endeks="SP100"]', "class")
@@ -86,7 +86,7 @@ def test_selection_is_restored_after_reload(app):
     app.page.wait_for_selector('#gezgin-ulkeler [data-ulke="de"][aria-selected="true"]')
     assert app.page.get_attribute('#gezgin-endeksler [data-endeks="DAX40"]', "aria-selected") == "true"
     assert app.page.get_attribute('#gezgin-sektorler [data-sektor="Otomotiv"]', "aria-selected") == "true"
-    assert app.page.inner_text("#gezgin-ozet").startswith("Almanya · DAX 40 · Otomotiv · ")
+    assert app.page.text_content("#gezgin-ozet").startswith("Almanya · DAX 40 · OtomotivŞirket")
     assert app.problems == []
 
 

@@ -3,7 +3,7 @@
 // `/api/heatmap`'ten 60'ar hisse gelir; her parça gelince harita yeniden çizilir. Seçim `vela.isi-haritasi`'nda saklanır.
 
 import { fetchExplorer, fetchHeatmap } from './api.js';
-import { $, element, setBoxStatus } from './dom.js';
+import { $, element, setBoxStats, setBoxStatus, statBox } from './dom.js';
 import { decimal, isMissing, isoDay, percent } from './format.js';
 import { t } from './i18n.js';
 import { packReady } from './pack-ready.js';
@@ -267,9 +267,9 @@ function render() {
   const up = shown.filter(({ change }) => change > 0).length;
   const down = shown.filter(({ change }) => change < 0).length;
   const missing = shown.filter(({ row }) => row.error).length;
-  const parts = [index.name, ...(choice.group ? [choice.group] : []), `${shown.length} hisse`, `${up} yükselen`,
-    `${down} düşen`, ...(newest ? [isoDay(newest)] : []), ...(missing ? [`${missing} hissenin verisi alınamadı`] : [])];
-  setBoxStatus('isi-ozet', parts.join(' · '), missing && missing === shown.length ? 'hata' : 'tamam');
+  setBoxStats('isi-ozet', [[index.name, choice.group].filter(Boolean).join(' · '), statBox('Hisse', shown.length), statBox('Yükselen', up, 'tamam'),
+    statBox('Düşen', down, 'hata'), newest && isoDay(newest), missing && statBox('Verisi alınamayan', missing, 'uyari')],
+  missing && missing === shown.length ? 'hata' : 'tamam');
 }
 
 // G-1273: hazır veri gelmiyorsa piyasa değerleri boş, fiyatlar eksik kalır; harita nedenini söyler.

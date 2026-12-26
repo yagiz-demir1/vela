@@ -57,7 +57,7 @@ def test_headlines_page_tells_what_is_missing_without_sign_in(app, no_access):
 def test_headlines_page_has_no_access_note_with_key(app, monkeypatch):
     monkeypatch.setenv(news_sync.TOKEN_NAME, "deneme")
     open_page(app, "basliklar")
-    app.page.wait_for_function("() => document.getElementById('basliklar-sayilar').innerText.includes('başlık')")
+    app.page.wait_for_function("() => document.getElementById('basliklar-sayilar').textContent.includes('Başlık')")
     assert not app.page.is_visible("#basliklar-giris")
 
 

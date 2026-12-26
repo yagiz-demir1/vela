@@ -1,5 +1,8 @@
 {
   "exact": {
+    "Son mumda sağlayan": "Bedingung am letzten Balken",
+    "Veri/hesap hatası": "Daten-/Rechenfehler",
+    "Verisi alınamayan": "Ohne Daten",
     "Bu sayfa nasıl okunur?": "So liest man diese Seite",
     "Son günlük kapanışa göre (gecikmeli veri).": "Stand: letzter Tagesschluss (verzögerte Daten).",
     "1g: önceki kapanışa göre; 1h, 1a, 3a, 1y: hafta, ay, 3 ay, yıl öncesine göre.": "1T: ggü. Vortag; 1W, 1M, 3M, 1J: ggü. Woche, Monat, 3 Monaten, Jahr zuvor.",
@@ -4677,6 +4680,7 @@
     }
   },
   "patterns": {
+    "en yeni {} gösteriliyor": "neueste {1} angezeigt",
     "Son kapanış {} · gecikmeli": "Letzter Schluss {1} · verzögert",
     "1. Metni kopyala. 2. {} dosyasına ekle (dosya yoksa oluştur). 3. Programı yeniden başlat. Velmast açıkken çalışır.": "1. Text kopieren. 2. In die Datei {1} einfügen (falls nicht vorhanden, anlegen). 3. Das Programm neu starten. Es funktioniert, solange Velmast geöffnet ist.",
     "Son kullanım: {} ({})": "Zuletzt benutzt: {1} ({2})",

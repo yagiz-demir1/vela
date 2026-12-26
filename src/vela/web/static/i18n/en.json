@@ -1,5 +1,8 @@
 {
   "exact": {
+    "Son mumda sağlayan": "Meet condition on last bar",
+    "Veri/hesap hatası": "Data/calculation errors",
+    "Verisi alınamayan": "No data",
     "Bu sayfa nasıl okunur?": "How to read this page",
     "Son günlük kapanışa göre (gecikmeli veri).": "Based on the last daily close (delayed data).",
     "1g: önceki kapanışa göre; 1h, 1a, 3a, 1y: hafta, ay, 3 ay, yıl öncesine göre.": "1D: vs previous close; 1W, 1M, 3M, 1Y: vs a week, month, 3 months, year ago.",
@@ -4677,6 +4680,7 @@
     }
   },
   "patterns": {
+    "en yeni {} gösteriliyor": "newest {1} shown",
     "Son kapanış {} · gecikmeli": "Last close {1} · delayed",
     "1. Metni kopyala. 2. {} dosyasına ekle (dosya yoksa oluştur). 3. Programı yeniden başlat. Velmast açıkken çalışır.": "1. Copy the text. 2. Add it to the file {1} (create the file if it does not exist). 3. Restart that program. It works while Velmast is open.",
     "Son kullanım: {} ({})": "Last used: {1} ({2})",

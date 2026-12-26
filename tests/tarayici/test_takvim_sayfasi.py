@@ -31,7 +31,7 @@ def test_news_header_opens_economic_calendar(app):
     app.page.select_option("#takvim-ulke", "hepsi")
     app.page.select_option("#takvim-tur", "enflasyon")
     assert app.page.locator(UPCOMING).count() == 1 and app.page.locator(PAST).count() == 1
-    assert "2 yaklaşan" not in app.page.inner_text("#takvim-sayilar")
+    assert app.page.text_content("#takvim-sayilar").startswith("Yaklaşan1")
 
     app.page.click("#sayfa-haberler")  # G-853: başlık açıkken basılırsa sayfa açık kalır
     assert app.page.is_visible("#takvim")

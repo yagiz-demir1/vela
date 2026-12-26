@@ -13,7 +13,7 @@ import {
 } from './api.js';
 import { percent, decimal, isoDay } from './format.js';
 import { locale } from './i18n.js';
-import { $, element, messageRow, splitDataWarning } from './dom.js';
+import { $, element, messageRow, splitDataWarning, statBox } from './dom.js';
 import { bindPageButton, onPageChange, showPage } from './pages.js';
 import { getAssumptions } from './assumptions.js';
 import { createSymbolPicker } from './research-symbols.js';
@@ -311,9 +311,9 @@ function renderStatus() {
   $('parametre-baslat').hidden = running;
   $('parametre-durdur').hidden = !running;
   const items = [
-    statusItem('Durum', STATUS_NAMES[session.status] ?? session.status),
-    statusItem('Kombinasyon', `${running ? Math.max(live?.done ?? 0, candidates.length) : page.data.evaluated} / ${session.budget}`),
-    ...(live && live.seconds_left !== null ? [statusItem('Kalan süre', durationText(live.seconds_left))] : []),
+    statBox('Durum', STATUS_NAMES[session.status] ?? session.status, { bitti: 'tamam', hata: 'hata', durduruldu: 'uyari' }[session.status]),
+    statBox('Kombinasyon', `${running ? Math.max(live?.done ?? 0, candidates.length) : page.data.evaluated} / ${session.budget}`),
+    ...(live && live.seconds_left !== null ? [statBox('Kalan süre', durationText(live.seconds_left))] : []),
     statusItem('Arama', session.request.replace(/^Parametre arama: /, ''), false),
     statusItem('Evren', session.universe_name, false),
   ];

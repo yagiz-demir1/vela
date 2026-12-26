@@ -35,20 +35,20 @@ def test_headlines_page_lists_filters_and_refreshes(app):
     app.page.wait_for_function("() => document.querySelectorAll('#basliklar-tablosu tbody tr[data-kaynak]').length === 4")
     assert "ASELS" in rows.nth(0).inner_text()  # en yeni üstte
     assert not app.page.is_visible("#grafik")  # sayfa grafiğin yerine açılır
-    assert "4 başlık" in app.page.inner_text("#basliklar-sayilar")
+    assert "Başlık4" in app.page.text_content("#basliklar-sayilar")
     link = app.page.locator("#basliklar-tablosu a", has_text="FOMC")
     assert link.get_attribute("href") == "https://www.federalreserve.gov/a.htm"
     assert link.get_attribute("target") == "_blank"
 
     app.page.check("#basliklar-sembol")
-    app.page.wait_for_function("() => document.getElementById('basliklar-sayilar').innerText.startsWith('2 ')")
+    app.page.wait_for_function("() => document.getElementById('basliklar-sayilar').querySelector('b')?.textContent === '2'")
     assert "THYAO.IS" in app.page.inner_text("#basliklar-sembol-adi")
     app.page.uncheck("#basliklar-sembol")
     app.page.select_option("#basliklar-tur", "resmi")
-    app.page.wait_for_function("() => document.getElementById('basliklar-sayilar').innerText.startsWith('1 ')")
+    app.page.wait_for_function("() => document.getElementById('basliklar-sayilar').querySelector('b')?.textContent === '1'")
     app.page.select_option("#basliklar-tur", "")
     app.page.fill("#basliklar-ara", "uçak")
-    app.page.wait_for_function("() => document.getElementById('basliklar-sayilar').innerText.startsWith('1 ')")
+    app.page.wait_for_function("() => document.getElementById('basliklar-sayilar').querySelector('b')?.textContent === '1'")
 
     app.page.click("#basliklar-guncelle")
     app.page.wait_for_function("() => document.getElementById('basliklar-durum').innerText.includes('yeni başlık')")
@@ -102,7 +102,7 @@ def test_news_archive_page_lists_newest_first_without_detail(app):
     assert "Asgari ücret" in rows.nth(0).inner_text()  # en yeni üstte
     assert "Election" in rows.nth(3).inner_text()
     assert "Savaş ya da silahlı çatışma" in rows.nth(1).inner_text() and "Orta Doğu" in rows.nth(1).inner_text()
-    assert "4 başlık" in app.page.inner_text("#haber-arsivi-sayilar")
+    assert "Başlık4" in app.page.text_content("#haber-arsivi-sayilar")
     assert not app.page.is_visible("#haber-arsivi-saglik")  # G-803: sorun yokken tarama uyarısı görünmez
 
     rows.nth(1).locator("td").first.click()  # satırın içi açılmaz: ayrıntı / özet yok
@@ -112,16 +112,16 @@ def test_news_archive_page_lists_newest_first_without_detail(app):
     assert link.get_attribute("target") == "_blank" and link.get_attribute("href").startswith("https://")
 
     app.page.select_option("#haber-arsivi-tur", "jeopolitik:catisma")
-    app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').innerText.startsWith('2 ')")
+    app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').querySelector('b')?.textContent === '2'")
     app.page.select_option("#haber-arsivi-tur", "")
     app.page.check("#haber-arsivi-onemli")
-    app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').innerText.startsWith('3 ')")
+    app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').querySelector('b')?.textContent === '3'")
     app.page.uncheck("#haber-arsivi-onemli")
     app.page.fill("#haber-arsivi-ara", "ucret")
-    app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').innerText.startsWith('1 ')")
+    app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').querySelector('b')?.textContent === '1'")
     app.page.fill("#haber-arsivi-ara", "")
     app.page.fill("#haber-arsivi-baslangic", "2026-12-16")
-    app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').innerText.startsWith('3 ')")
+    app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').querySelector('b')?.textContent === '3'")
     assert app.problems == []
 
 
@@ -179,18 +179,18 @@ def test_news_archive_organisation_filter_is_off_by_default_and_remembered(app):
     app.open("#THYAO.IS")
     app.page.click("#sayfa-haberler")
     app.page.click("#sayfa-haber-arsivi")
-    app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').innerText.startsWith('4 ')")
+    app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').querySelector('b')?.textContent === '4'")
     assert not app.page.is_checked("#haber-arsivi-genis")
     assert "3" in app.page.inner_text("#haber-arsivi-genis-etiket")
     gaza = app.page.locator("#haber-arsivi-tablosu tbody tr", has_text="Gaza one")
     assert gaza.locator("td.kurulus").inner_text().strip() == "3"
     app.page.check("#haber-arsivi-genis")
-    app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').innerText.startsWith('3 ')")
+    app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').querySelector('b')?.textContent === '3'")
     app.page.reload()  # seçim saklanır
     app.wait_until_ready()
     app.page.click("#sayfa-haberler")
     app.page.click("#sayfa-haber-arsivi")
-    app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').innerText.startsWith('3 ')")
+    app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').querySelector('b')?.textContent === '3'")
     assert app.page.is_checked("#haber-arsivi-genis")
     assert app.problems == []
 
@@ -357,7 +357,7 @@ def test_auto_synced_news_archive_keeps_the_filter_and_the_loaded_rows(app, monk
     app.page.wait_for_function(
         "() => document.getElementById('haber-arsivi-tablosu').innerText.includes('Synced headline')")
     assert app.page.evaluate(rows) == 600  # yeni gelen en üstte; gösterilen satır sayısı aynı kalır
-    assert "601" in app.page.inner_text("#haber-arsivi-sayilar")
+    assert "601" in app.page.text_content("#haber-arsivi-sayilar")
     assert app.page.input_value("#haber-arsivi-tur") == "siyaset:secim"
     assert app.page.locator('#haber-arsivi-tur option[value="siyaset:hukumet"]').count() == 1
     assert app.problems == []

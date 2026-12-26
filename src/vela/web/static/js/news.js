@@ -2,7 +2,7 @@
 // bilgisayarda (news_api.py); süzme sunucuda yapılır. Başlığa tıklayınca kaynak tarayıcıda açılır.
 
 import { fetchNews, refreshNews } from './api.js';
-import { $, element, setBoxStatus } from './dom.js';
+import { $, element, setBoxStatus, statBox } from './dom.js';
 import { bindPageButton } from './pages.js';
 import { formatMoment } from './clock.js';
 import { headlineText } from './format.js';
@@ -71,8 +71,8 @@ async function load() {
       tr.append(cell);
       body.replaceChildren(tr);
     }
-    $('basliklar-sayilar').textContent = data.total > data.rows.length
-      ? `${data.total} başlık (en yeni ${data.rows.length} gösteriliyor)` : `${data.total} başlık`;
+    $('basliklar-sayilar').replaceChildren(statBox('Başlık', data.total),
+      ...(data.total > data.rows.length ? [element('span', '', `en yeni ${data.rows.length} gösteriliyor`)] : []));
     return data;
   } catch (error) {
     if (mine !== page.request) return;
