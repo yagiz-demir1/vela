@@ -99,8 +99,11 @@ def legend_has(app, text):
 
 
 def value_color(app, row=0):
-    return app.page.locator("#gosterge-listesi .gosterge-satiri").nth(row).locator(".degerler span").first.evaluate(
-        "(el) => getComputedStyle(el).color")
+    # Değerler her çizimde yeniden kurulur: bulma ve okuma tek adımda yapılır, yoksa sayfadan kalkmış öğenin rengi boş okunur.
+    return app.page.wait_for_function("""(row) => {
+        const value = document.querySelectorAll('#gosterge-listesi .gosterge-satiri')[row]?.querySelector('.degerler span');
+        return value && getComputedStyle(value).color;
+    }""", arg=row).json_value()
 
 
 def test_indicator_settings_change_params_and_color(app):
