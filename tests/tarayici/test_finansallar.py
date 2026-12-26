@@ -42,8 +42,8 @@ def test_direct_financials_link_and_header(app):
 
 
 def test_financials_unavailable_message(app):
-    # Endeksler için finansal veri uygun değil (XU100.IS hisse değil)
-    app.open("#XU100.IS/finansallar")
+    # Emtiada finansal tablo yok (G-1620: endekste bu sekme "Bileşenler"dir, `test_endeks_sayfasi_ekrani.py`)
+    app.open("#GC%3DF/finansallar")
     app.wait_until_ready()
     # Mesajın gelmesini bekle (Yükleniyor... metninden kurtulana kadar)
     app.page.wait_for_function("() => { const t = document.getElementById('finansal-mesaj').innerText; return t && !t.startsWith('Yükleniyor'); }")  # bekleme metni uzun da olabilir
@@ -190,9 +190,10 @@ def test_financial_tables_and_switching(app):
     assert app.problems == []
 
 
-def test_no_summary_cards_or_period_buttons_for_index(app):
+def test_no_summary_cards_or_period_buttons_without_statements(app):
+    # G-1620: endekste sekme artık "Bileşenler"; tablosu olmayan varlık olarak emtia denenir.
     # Ayrı sayfa: aynı sayfada sadece adresin # kısmını değiştirmek sayfayı yeniden yüklemez.
-    app.open("#XU100.IS/finansallar")
+    app.open("#GC%3DF/finansallar")
     app.wait_until_ready()
     app.page.wait_for_function("() => { const t = document.getElementById('finansal-mesaj').innerText; return t && !t.startsWith('Yükleniyor'); }")  # bekleme metni uzun da olabilir
     assert not app.page.locator("#finansal-ozet").is_visible()
@@ -383,7 +384,7 @@ def test_long_history_table_scrolls_and_opens_at_the_newest_period(app):
 
 
 def test_info_boxes_are_shown_and_charts_hidden_without_statements(app):
-    app.open("#XU100.IS/finansallar")
+    app.open("#GC%3DF/finansallar")
     app.page.wait_for_function("() => { const t = document.getElementById('finansal-mesaj').innerText;"
                                " return t && !t.startsWith('Yükleniyor'); }")  # bekleme metni uzun da olabilir
     assert not app.page.is_visible("#finansal-egilim")
@@ -451,8 +452,8 @@ def test_peer_comparison(app):
     assert app.problems == []
 
 
-def test_no_peer_comparison_for_index(app):
-    app.open("#XU100.IS/finansallar")
+def test_no_peer_comparison_without_statements(app):
+    app.open("#GC%3DF/finansallar")
     app.wait_until_ready()
     app.page.wait_for_function("() => document.getElementById('finansal-mesaj').textContent.length > 0 "
                                "&& !document.getElementById('finansal-mesaj').textContent.includes('Yükleniyor')")
@@ -531,7 +532,8 @@ def test_table_buttons_sit_right_above_the_table(app):
     # Kalem grafiği açılınca düğmeler onun üstünde kalır (grafik de tabloya göre değişir).
     app.page.click("#finansal-tablo tr[data-kalem=revenue] .kalem-dugmesi")
     assert box("#finansal-secimi")["y"] < box("#kalem-karti")["y"] < box("#finansal-tablo-konteyner")["y"]
-    app.open("#XU100.IS/finansallar")
+    app.open("#GC%3DF/finansallar")
+    app.page.wait_for_selector("#finansallar", state="visible")
     app.page.wait_for_selector("#finansal-secimi", state="hidden")
     assert app.problems == []
 

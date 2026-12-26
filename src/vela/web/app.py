@@ -7,7 +7,7 @@ Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olar
 - `GET /api/indicators`, `GET /api/indicator`: göstergeler ve hesaplanmış değerleri (`indicator_api.py`).
 - `GET /api/financials`, `/api/financials/peers`, `/api/events`: finansal tablolar, sektör karşılaştırması, grafikteki
   temettü/bölünme/bilanço işaretleri (`company_api.py`).
-- `GET /api/explorer`: sektör gezgini; ülkeler, endeksler, sektörler ve şirketler (G-380).
+- `GET /api/explorer`: sektör gezgini; ülkeler, endeksler, sektörler ve şirketler (G-380, `index_api.py`).
 - `GET /api/heatmap`: ısı haritası; hisselerin dönem değişimi ve piyasa değeri (G-1110).
 - `/api/watchlists...`, `/api/drawings`: izleme listeleri ve grafikteki çizimler (`chart_data_api.py`).
 - `/api/research/...`: yapay zeka araştırması (G-099, `research_api.py`).
@@ -55,7 +55,6 @@ import vela.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayıt sis
 from vela.indicators.coverage import roll_short_note
 from vela import site_mode
 from vela.ai_link import server as ai_link
-from vela.data.explorer import explorer_tree
 from vela.data.history import DEFAULT_START, EARLY_MISSING, EARLY_STARTS, EarlyYears, history_start, lacks_early_years
 from vela.data.loader import forget_latest_day, needs_final_close
 from vela.data.quality import clean_prices
@@ -92,6 +91,7 @@ from vela.web.guide_api import register_guide_routes
 from vela.web.health_api import register_health_routes
 from vela.web.heatmap_api import register_heatmap_routes
 from vela.web.history_api import register_history_routes
+from vela.web.index_api import register_index_routes
 from vela.web.indicator_api import register_indicator_routes
 from vela.web.market_api import register_market_routes
 from vela.web.news_api import register_news_routes
@@ -225,7 +225,8 @@ def main_page() -> Response:
 def create_app(source=None, store_root=None, hourly_source=None, financials_source=None,
                results_db=None, research_proposer=None, research_runner=None, forward_fetch=None, paper_clock=None,
                calendar_fetch=None, events_source=None, causal_ask=None, news_fetch=None,
-               news_refresh=None, fundamentals_pit_source=None, causal_search=None, scan_ask=None) -> FastAPI:
+               news_refresh=None, fundamentals_pit_source=None, causal_search=None, scan_ask=None,
+               index_weights_fetch=None) -> FastAPI:
     """Uygulamayı kurar.
 
     source: fiyat kaynağı (`load_prices` biçiminde); testler sahte kaynak verir, yoksa yfinance.
@@ -244,7 +245,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     news_fetch: başlık akışı okuyucu; testlerde sahte, yoksa internet. news_refresh: "Başlıkları güncelle"
     (G-167: gizli arşiv + KAP/NSM); testlerde sahte, yoksa `news_sync.refresh`.
     fundamentals_pit_source: nokta-zamanlı finansal kaynak (G-285, `fundamentals_pit.load` biçiminde); testlerde sahte.
-    scan_ask: Tarayıcı'da yazıdan formül çeviren model (G-650; fabrika); testlerde sahte, yoksa Gemini.
+    scan_ask: Tarayıcı'da yazıdan formül çeviren model (G-650; fabrika); testlerde sahte, yoksa Gemini. index_weights_fetch: endeks ağırlığı indiricisi (G-1621).
     """
     results_db = str(results_db or os.environ.get("VELA_SONUC_DB", DEFAULT_RESULTS_DB))
     app = FastAPI(title="Vela", docs_url=None, redoc_url=None, openapi_url=None)
@@ -492,11 +493,6 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         records = load_symbols().to_dict("records")
         return [{field: row[field] for field in SYMBOL_FIELDS} for row in records]
 
-    @app.get("/api/explorer")
-    def explorer() -> dict:
-        """Sektör gezgini (G-380): ülke → endeks/sektör → şirket, sembol listesinden."""
-        return explorer_tree()
-
     @app.get("/api/candles")
     def candles(symbol: str = Query(...), timeframe: str = Query("1d"), currency: str | None = Query(None)) -> dict:
         info = known_symbol(symbol)
@@ -560,6 +556,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                             refresh_daily=lambda symbol: read_or_download(symbol, "1d", read=False),
                             read_record=lambda symbol: fundamentals_pit.on_hand(symbol, fundamentals_cache,
                                                                                 fundamentals_pit_source))
+    register_index_routes(app, store_root=store_root, fetch=index_weights_fetch)  # G-1620: endeksin bileşenleri
     register_forward_routes(app, fetch=forward_fetch)  # 06.12: ileri test günlüğü
     register_paper_routes(app, read_daily=read_daily, check_own_page=check_own_page,  # 07.12: kağıt işlem
                           runner=research_runner, clock=paper_clock)

@@ -290,8 +290,16 @@ def test_english_financials_tab(app):
     app.page.click('#finansal-kontroller button[data-donem="quarterly"]')
     app.page.wait_for_function("() => /\\d{4} Q[1-4]/.test(document.getElementById('finansal-tablo').innerText)")
     assert turkish_leftovers(app) == []
-    app.page.goto(app.base_url + "#XU100.IS/finansallar")
-    app.page.wait_for_function("() => document.getElementById('finansal-mesaj').innerText === 'No financial statements for an index.'")
+    app.page.goto(app.base_url + "#GC%3DF/finansallar")
+    app.page.wait_for_function("() => document.getElementById('finansal-mesaj').innerText === 'No financial statements for a commodity.'")
+    app.page.goto(app.base_url + "#^GDAXI/finansallar")  # G-1620: endekste finansal yerine bileşenler sayfası
+    app.page.wait_for_function("() => document.getElementById('endeks-kaynak').innerText.startsWith('Weights: holdings')"
+                               " && document.getElementById('endeks-durum').dataset.durum === 'tamam'", timeout=60_000)
+    shown = app.page.eval_on_selector_all("#endeks-sayfasi :not([translate=no])", """es => es.flatMap(e => [e.title,
+      ...[...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent)])""")
+    for name in sorted(company_names(app), key=len, reverse=True):
+        shown = [text.replace(name, "") for text in shown]
+    assert [text for text in shown if any(c in TURKISH_LETTERS for c in text)] == []
 
 
 def test_english_first_run_guide(fresh_app):

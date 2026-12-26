@@ -20,6 +20,7 @@ import numpy as np
 import pandas as pd
 import uvicorn
 
+from vela.data.index_info import members as index_members
 from vela.data.symbols import get_symbol
 from vela.web.app import create_app
 
@@ -129,6 +130,16 @@ class FakeResearchProposer:
 
     def cost_summary(self):  # G-808: durum satırındaki "Model istekleri N · tahmini ≈ X ¢"
         return {"requests": 1, "usd": 0.0123, "unknown": [], "models": {}}
+
+
+def fake_index_weights(url: str) -> str:
+    """Endeks ağırlıkları (G-1621): DAX'ın fon dosyası (ilk hisse 41, ötekiler 1'er; toplam 80). Öteki kaynaklar kapalı."""
+    if "portfolioId=251464&" not in url:
+        raise ConnectionError("sahte kaynak kapalı (test)")
+    lines = ['Fund Holdings as of,"Dec 24, 2026"', "Ticker,Name,Asset Class,Weight (%)"]
+    symbols = sorted(row["symbol"] for row in index_members("^GDAXI"))
+    lines += [f"{symbol.removesuffix('.DE')},x,Equity,{41 if at == 0 else 1}" for at, symbol in enumerate(symbols)]
+    return "\n".join([*lines, "EUR,x,Cash,0.4"])
 
 
 def free_port() -> int:
@@ -367,7 +378,7 @@ class RunningServer:
                          paper_clock=lambda: PAPER_CLOCK["now"], causal_ask=fake_causal_factory,
                          news_refresh=fake_news_refresh, fundamentals_pit_source=fake_pit_source,
                          causal_search=fake_causal_search, news_fetch=fake_news_fetch,
-                         scan_ask=lambda: fake_scan_ask)
+                         scan_ask=lambda: fake_scan_ask, index_weights_fetch=fake_index_weights)
         self.requests = RequestCounter(app)
         self.server = uvicorn.Server(uvicorn.Config(self.requests, host="127.0.0.1", port=self.port,
                                                     log_level="warning"))
