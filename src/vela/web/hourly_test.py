@@ -42,8 +42,8 @@ if TYPE_CHECKING:
 
 EXECUTION = "sonraki saatin açılışı"
 TIMEOUT = 60.0  # yedi yıllık saatlik veri 64 bin mum: geleceğe bakma denetimi kodu onlarca kez çalıştırır
-HOURLY_NOTE = ("Saatlik test: karar saatin kapanışında, işlem sonraki saatin açılışında; ölçüler gün sonu (UTC) sermayesinden. "
-               "Kâğıt işlem, alarm ve toplu test günlük mumla çalışır, bu sonucu tekrarlamaz.")
+HOURLY_NOTE = ("Saatlik test: karar saat kapanışında, işlem sonraki açılışta. Kâğıt işlem, alarm ve toplu test "
+               "günlük çalışır, bunu tekrarlamaz.")
 
 
 def refuse_unsupported(body: StrategyTest) -> None:

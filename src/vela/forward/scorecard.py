@@ -50,8 +50,8 @@ CHAIN_COLUMN = {"tutuyor": "tutuyor", "zayif": "zayif", "tutmuyor": "tutmuyor", 
 
 NOTES = [
     f"Hüküm için en az {MIN_DAYS} iş günü (≈3 ay) gerekir; daha kısa kayıtta getiriler şanstan ayırt edilemez.",
-    "Fark: strateji getirisi − aynı sembolleri alıp tutmak. Aralık %95 güvenle; aynı anda değerlendirilen satır "
-    "sayısı arttıkça genişler (şansla 'iyi' çıkmasın diye).",
+    "Fark: strateji − aynı sembolleri alıp tutmak. Aralık %95; aynı anda değerlendirilen satır arttıkça genişler "
+    "(şans payı).",
     "İsabet: pozisyonda geçen günlerin kaçında kazandırdığı. Yarı yarıya civarı yazı turadan farksızdır.",
     "Kağıt işlemlerde maliyet düşülür; GitHub'daki sabit stratejilerde düşülmez.",
 ]

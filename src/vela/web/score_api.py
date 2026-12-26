@@ -31,8 +31,8 @@ BANK_NOTE = ("Bankalar enflasyon muhasebesi yapmadığı için temel ölçülerd
              "aralarında karşılaştırıldı.")
 FINANCIAL_NOTE = ("Banka, sigorta ve diğer finans şirketlerinde Brüt kâr/varlık kullanılmadı: varlıklarının çoğu müşteri "
                   "parasıdır. Kalite puanları kalan ölçülerden hesaplandı.")
-HEALTH_NOTE = ("Hastane, sağlık sigortası ve laboratuvar şirketlerinde Brüt kâr/varlık kullanılmadı: çoğu personel ve tazminat "
-               "giderini satış maliyetine yazmaz, brüt kâr olduğundan yüksek görünür.")
+HEALTH_NOTE = ("Hastane, sağlık sigortası ve laboratuvar şirketlerinde Brüt kâr/varlık kullanılmadı: personel "
+               "giderini maliyete yazmazlar, yüksek görünür.")
 
 
 class ScoreRequest(BaseModel):

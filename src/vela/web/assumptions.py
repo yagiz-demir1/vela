@@ -67,8 +67,8 @@ def describe_for_model(assumptions: Assumptions, cost_bps: float) -> str:
     else:
         lines.append("- İşlem zamanı: sinyal günün kapanışında işlem yapılır.")
     if assumptions.cash == "rate":
-        lines.append("- Boştaki para: piyasada olmayan para politika faizini kazanır (TRY'de yüksek) ve Sharpe faizin "
-                     "üstündeki getiriye göre ölçülür. Sürekli piyasada kalan strateji bu faizi kaçırır. Endeks ve "
+        lines.append("- Boştaki para: politika faizini kazanır (TRY'de yüksek), Sharpe faizin üstüne göre ölçülür; "
+                     "hep piyasada kalan bu faizi kaçırır. Endeks ve "
                      "emtiada açığa satış vadeliyle yapılmış sayılır: açıkken faizin iki katı kazanılır.")
     else:
         lines.append("- Boştaki para: getiri kazanmaz; Sharpe faiz düşülmeden ölçülür.")
@@ -89,8 +89,8 @@ def describe_for_model(assumptions: Assumptions, cost_bps: float) -> str:
     if assumptions.shorts == "market":
         lines.append("- Açığa satış: BIST hisselerinde yapılamaz (kısa pozisyon nakitte bekler).")
     if assumptions.limits == "market":
-        lines.append("- Tavan/taban: BIST hisselerinde fiyat günün sınırında (bugün ±%10; 30.11.2015–12.03.2020 arası ±%20) kilitliyse o gün alım (tavanda) ya da "
-                     "satım (tabanda) yapılamaz; işlem ertesi güne kalır.")
+        lines.append("- Tavan/taban: BIST hissesi günün sınırında (±%10; 2015-2020 arası ±%20) kilitliyse alım ya "
+                     "da satım ertesi güne kalır.")
     if assumptions.borrow_bps:
         lines.append("- Açığa satışın ödünç maliyeti portföy hesabına girmez.")
     lines.append("- Sonuç ayrıca enflasyondan arındırılarak (reel getiri) raporlanır; karar şans testiyle, aynı "
