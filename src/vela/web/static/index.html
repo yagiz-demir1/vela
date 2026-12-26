@@ -706,21 +706,9 @@
       <label class="alan-etiketi karsilastirma-secimi" title="Her aday iki hesapla ölçülür: boştaki para faiz kazanırsa ve kazanmazsa. Karar, araştırmanın varsayımına göre verilir; öteki hesap karşılaştırma içindir."><input type="checkbox" id="arastirma-karsilastir" checked> Faizli ve faizsiz hesabı karşılaştır</label>
       <div class="tablo-cercevesi">
         <table id="aday-tablosu" class="veri-tablosu aday-tablosu">
-          <thead><tr><th>Aday strateji</th><th>Sharpe</th><th>Al-tut'a fark</th><th>Kayan pencere</th><th>Şans olasılığı</th><th>Karar</th></tr></thead>
+          <thead><tr><th>Aday strateji</th><th>Sharpe</th><th>Al-tut'a fark</th><th>Kayan pencere</th><th title="Her deneme sayılır. Çok deneme yapıldıkça &quot;şans eseri iyi&quot; sonuç çıkma ihtimali artar; şans testi (Romano-Wolf) bütün denemeleri birlikte hesaba katar ve stratejiyi aynı piyasa riskindeki al-tut'la kıyaslar. Şans olasılığı %5'in üstündeki aday zayıf sayılır.">Şans olasılığı</th><th>Karar</th></tr></thead>
           <tbody></tbody>
         </table>
-      </div>
-      <div class="soluk-not">
-        <ul class="aciklama">
-          <li>Her deneme sayılır; çok deneme, şans eseri iyi sonuç ihtimalini artırır.</li>
-          <li>Şans olasılığı %5'in üstündeki aday zayıf sayılır.</li>
-        </ul>
-        <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
-          <ul class="aciklama">
-            <li>Şans testi (Romano-Wolf) bütün denemeleri birlikte hesaba katar.</li>
-            <li>Strateji aynı piyasa riskindeki al-tut'la kıyaslanır.</li>
-          </ul>
-        </details>
       </div>
       <span class="kucuk-baslik">Kayıtlı stratejiler</span>
       <label class="alan-etiketi">Takip listesi <select id="takip-listesi" class="kucuk-kontrol" aria-label="Takibe alınacak liste"><option value="">Keşif listesi</option></select></label>
@@ -1068,30 +1056,30 @@
   </div>
 </section>
 
-<section id="piyasa" class="arastirma" aria-label="Piyasa özeti" hidden>
-  <div class="arastirma-ust">
-    <div class="arastirma-baslik-satiri">
-      <span class="kucuk-baslik">Piyasa özeti</span>
-      <span class="bosluk"></span>
-      <button type="button" id="piyasa-yenile" class="dugme">Yenile</button>
-    </div>
-    <div class="soluk-not">
-      <ul class="aciklama">
-        <li>Son günlük kapanışa göre (gecikmeli veri).</li>
-        <li>Satıra tıklayınca grafiği açılır.</li>
-      </ul>
-      <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
-        <ul class="aciklama">
+<section id="piyasa" class="arastirma" aria-label="Genel bakış" hidden>
+  <div id="piyasa-icerik" class="aday-kolonu">
+    <div class="piyasa-bas">
+      <span id="piyasa-tarih" class="soluk-not"></span>
+      <details class="piyasa-yardim"><summary title="Bu sayfa nasıl okunur?" aria-label="Bu sayfa nasıl okunur?">?</summary>
+        <ul>
+          <li>Son günlük kapanışa göre (gecikmeli veri).</li>
           <li>1g: önceki kapanışa göre; 1h, 1a, 3a, 1y: hafta, ay, 3 ay, yıl öncesine göre.</li>
           <li>YBB: yıl başından beri. Küçük grafik son 90 gün.</li>
           <li>Tahvilde değişim puandır (4,00'dan 4,40'a: +0,40).</li>
+          <li>Satıra tıklayınca grafiği açılır.</li>
         </ul>
       </details>
+      <span class="bosluk"></span>
+      <button type="button" id="piyasa-yenile" class="dugme">Yenile</button>
     </div>
-    <div id="piyasa-faizler" class="faiz-kartlari"></div>
     <div id="piyasa-durum" class="durum-satiri" role="status" data-durum="bos"></div>
+    <div id="piyasa-kartlar"></div>
+    <div class="piyasa-hareket"><span class="soluk-not">En çok artan</span><div id="piyasa-artan"></div></div>
+    <div class="piyasa-hareket"><span class="soluk-not">En çok düşen</span><div id="piyasa-dusen"></div></div>
+    <div id="piyasa-grup-sekmeleri" role="group" aria-label="Piyasa grubu"></div>
+    <div id="piyasa-faizler" class="faiz-kartlari" hidden></div>
+    <div id="piyasa-gruplari"></div>
   </div>
-  <div id="piyasa-gruplari" class="aday-kolonu"></div>
 </section>
 
 <section id="isi-haritasi" class="arastirma" aria-label="Isı haritası" hidden>

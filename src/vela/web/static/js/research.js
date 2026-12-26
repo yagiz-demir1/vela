@@ -27,6 +27,7 @@ const MAX_ROWS = 500; // G-906
 const CONFIRM_MS = 4000;
 const CHANCE_LIMIT = 0.05; // G-885: sunucudaki vela.validation.luck.ALPHA
 const COMPARE_KEY = 'vela.arastirma.karsilastir'; // "0" ise faizli/faizsiz karşılaştırma satırları gizli
+const ROLL_NOTE = 'Vadeli seri: '; // sunucudaki coverage.ROLL_PREFIX
 const CASH_NAMES = { rate: 'faizli', none: 'faizsiz' };
 const STATUS_NAMES = { calisiyor: 'çalışıyor', bitti: 'bitti', durduruldu: 'durduruldu', hata: 'hata' };
 const DECISION_CLASSES = {
@@ -292,6 +293,16 @@ function statusItem(label, value) {
   return item;
 }
 
+/** Metni üzerine gelince (ve klavyeyle odaklanınca okuyucuda) çıkan küçük uyarı işareti. */
+function warningSign(text) {
+  const sign = element('span', 'uyari-isareti', '⚠');
+  sign.title = text;
+  sign.tabIndex = 0;
+  sign.setAttribute('role', 'img');
+  sign.setAttribute('aria-label', text);
+  return sign;
+}
+
 /** G-808: "Model istekleri N · tahmini ≈ X ¢" (tabloda olmayan ücretli model varsa maliyet bilinmiyor). */
 function costText(usage) {
   if (usage.usd === null || usage.usd === undefined) {
@@ -329,7 +340,8 @@ function renderStatus(data) {
   }
   const { session } = data;
   const items = [statusItem('Durum', `${STATUS_NAMES[session.status] ?? session.status} · ${data.evaluated} / ${session.budget} deneme`)];
-  items.push(statusItem('Evren', session.universe_name));
+  const universe = statusItem('Evren', session.universe_name);
+  items.push(universe);
   if (session.start_date) items.push(statusItem('Başlangıç günü', `${isoDay(session.start_date)} (önceki veri sadece göstergeleri ısıttı)`)); // G-1037
   if (data.period) {
     items.push(statusItem('Dönem', `${isoDay(data.period.start)} – ${isoDay(data.period.end)} geliştirme `
@@ -339,7 +351,8 @@ function renderStatus(data) {
     }
   }
   for (const text of data.period?.missing ?? []) { // G-1161, G-1520
-    items.push(statusItem(...splitDataWarning(text)));
+    if (text.startsWith(ROLL_NOTE)) universe.append(' ', warningSign(text)); // G-1647: uzun not satırda yer kaplamaz
+    else items.push(statusItem(...splitDataWarning(text)));
   }
   items.push(statusItem('Yöntem', 'Romano-Wolf şans testi, geleceğe bakma testi, kayan pencere 3/1 yıl'));
   // G-123: oturumun test varsayımları; kayıtlı değilse eski hesap (kapanışta işlem, faizsiz).

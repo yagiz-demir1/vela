@@ -18,8 +18,8 @@ def test_market_page_shows_groups_and_opens_a_symbol(app):
     assert app.page.locator('#piyasa-gruplari tr[data-sembol]').count() == 94
     # Tahvil getirisi: son değer yüzde ("%4,25"), değişimler puan (yüzde işareti yok).
     cells = app.page.locator('#piyasa-gruplari tr[data-sembol="^TNX"] td').all_text_contents()
-    assert cells[2].startswith("%") and all("%" not in cell for cell in cells[3:9])
-    assert any(cell[0] in "+-" for cell in cells[3:9])
+    assert cells[1].startswith("%") and all("%" not in cell for cell in cells[2:8])
+    assert any(cell[0] in "+-" for cell in cells[2:8])
     assert app.page.locator('#piyasa-gruplari tr[data-sembol="^N225"]').count() == 1
     assert app.page.locator("#piyasa-faizler .faiz-karti").count() == 3
     row.click()

@@ -1,4 +1,5 @@
 // Piyasa özeti sayfası (06.12): endeksler, döviz, emtia, tahvil getirileri (07.12) ve politika faizleri tek ekranda.
+// G-1675…G-1679: üstte ana göstergelerin kartları ve günün en çok artan/düşenleri, altta seçilen grubun tablosu.
 // Hesaplar sunucuda (vela.data.market_summary, G-134). Her grup ayrı istenir: biri gecikirse ötekiler beklemez.
 
 import { fetchMarketGroup, fetchMarketRates } from './api.js';
@@ -6,13 +7,18 @@ import { changeText, decimal, tone, isoDay, formatPrice, withPercent, rateText }
 import { $, element, setBoxStatus } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 
-const GROUPS = ['endeksler', 'doviz', 'emtia', 'tahvil'];
+const GROUPS = [['endeksler', 'Endeksler'], ['doviz', 'Döviz'], ['emtia', 'Emtia'], ['tahvil', 'Tahvil ve faiz']];
+const CARDS = [['XU100.IS', 'BIST 100'], ['^GDAXI', 'DAX'], ['^NDX', 'NASDAQ-100'], ['^GSPC', 'S&P 500'],
+  ['USDTRY=X', 'Dolar / TL'], ['GC=F', 'Altın'], ['BZ=F', 'Brent petrol'], ['^TNX', 'ABD 10 yıllık faiz']];
+const TAB_KEY = 'vela.piyasa.sekme';
+const MOVERS = 5;
 const PERIODS = [['1g', '1g'], ['1h', '1h'], ['1a', '1a'], ['3a', '3a'], ['ybb', 'YBB'], ['1y', '1y']];
 const SVG = 'http://www.w3.org/2000/svg';
 const UP = '#26a69a';
 const DOWN = '#ef5350';
 let openSymbol = () => {};
 let request = 0;
+const loaded = new Map(); // grup → satırlar
 
 function setStatus(text, kind) {
   setBoxStatus('piyasa-durum', text, kind);
@@ -47,37 +53,105 @@ function sparkline(values) {
   return svg;
 }
 
+// Tahvil getirisi (unit "puan"): son değer yüzde, değişimler puan.
+const lastText = (item) => (item.unit === 'puan' ? withPercent(decimal(item.last))
+  : formatPrice(item.last, item.last < 10 ? 4 : 2));
+
+function open(symbol) {
+  showPage(null);
+  openSymbol(symbol);
+}
+
+/** Grafiği açan düğme (kart ve artan/düşen etiketi). */
+function symbolButton(item, className) {
+  const button = element('button', className);
+  button.type = 'button';
+  button.dataset.sembol = item.symbol;
+  button.title = `${item.symbol} grafiğini aç`;
+  button.addEventListener('click', () => open(item.symbol));
+  return button;
+}
+
+/** Sayfanın günü: satırlarda en sık görülen son kapanış tarihi (eşitlikte en yenisi). */
+export function commonDate(rows) {
+  const counts = new Map();
+  for (const row of rows) if (row.last_date) counts.set(row.last_date, (counts.get(row.last_date) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0]))[0]?.[0] ?? null;
+}
+
+/** Günün en çok artan ve düşenleri. Getiri (puan) ve VIX sayılmaz; o güne ait olmayan eski kapanış da sayılmaz. */
+export function movers(rows, date, count = MOVERS) {
+  const pool = rows.filter((row) => !row.error && row.unit !== 'puan' && row.symbol !== '^VIX'
+    && row.last_date >= date && Number.isFinite(row['1g'])).sort((a, b) => b['1g'] - a['1g']);
+  return {
+    up: pool.filter((row) => row['1g'] > 0).slice(0, count),
+    down: pool.filter((row) => row['1g'] < 0).reverse().slice(0, count),
+  };
+}
+
+function summaryCard(item, label) {
+  const button = symbolButton(item, 'piyasa-karti');
+  const text = element('span', 'metin');
+  text.append(element('span', 'soluk-not', label), element('strong', '', lastText(item)),
+    element('span', tone(item['1g']), changeText(item['1g'], item.unit)));
+  button.append(text, sparkline(item.spark));
+  return button;
+}
+
+function chip(item) {
+  const button = symbolButton(item, 'dugme piyasa-etiketi');
+  button.append(element('span', '', item.name), element('b', tone(item['1g']), changeText(item['1g'], item.unit)));
+  return button;
+}
+
+/** Tarih, kartlar ve artan/düşenler: o ana kadar gelen gruplardan yeniden çizilir. */
+function renderSummary() {
+  const rows = [...loaded.values()].flat().filter((row) => !row.error);
+  const date = commonDate(rows);
+  $('piyasa-tarih').textContent = date ? `Son kapanış ${isoDay(date)} · gecikmeli` : '';
+  const bySymbol = new Map(rows.map((row) => [row.symbol, row]));
+  $('piyasa-kartlar').replaceChildren(...CARDS.filter(([symbol]) => bySymbol.has(symbol))
+    .map(([symbol, label]) => summaryCard(bySymbol.get(symbol), label)));
+  const { up, down } = movers(rows, date);
+  $('piyasa-artan').replaceChildren(...up.map(chip));
+  $('piyasa-dusen').replaceChildren(...down.map(chip));
+  for (const row of document.querySelectorAll('#piyasa-gruplari tr[data-tarih]')) {
+    row.querySelector('.eski-tarih').textContent = row.dataset.tarih === date ? '' : isoDay(row.dataset.tarih);
+  }
+}
+
 function groupTable(group) {
   const table = element('table', 'veri-tablosu aday-tablosu piyasa-tablosu');
   table.dataset.grup = group.group;
   const head = element('tr');
-  for (const title of [group.title, 'Ad', 'Son', ...PERIODS.map(([, label]) => label), 'Son 90 gün', 'Tarih']) {
-    head.append(element('th', title === 'Son 90 gün' ? 'sola' : '', title));
+  for (const title of ['Ad', 'Son', ...PERIODS.map(([, label]) => label), 'Son 90 gün']) {
+    head.append(element('th', title === 'Ad' || title === 'Son 90 gün' ? 'sola' : '', title));
   }
   const thead = element('thead');
   thead.append(head);
   const body = element('tbody');
   for (const item of group.rows) {
     const row = element('tr');
-    row.append(element('td', '', item.symbol), element('td', 'ad', item.name ?? ''));
+    const name = element('td', 'ad');
+    name.title = item.name ?? item.symbol;
+    const code = element('small', '', item.symbol);
+    code.setAttribute('translate', 'no');
+    name.append(element('span', '', item.name ?? ''), code, element('small', 'eski-tarih'));
+    row.append(name);
     if (item.error) {
       const cell = element('td', 'soluk-not', item.error);
-      cell.colSpan = PERIODS.length + 3;
+      cell.colSpan = PERIODS.length + 2;
       row.append(cell);
     } else {
       row.dataset.sembol = item.symbol;
+      row.dataset.tarih = item.last_date;
       row.title = `${item.symbol} grafiğini aç`;
-      row.addEventListener('click', () => {
-        showPage(null);
-        openSymbol(item.symbol);
-      });
-      // Tahvil getirisi (unit "puan"): son değer yüzde, değişimler puan.
-      const last = item.unit === 'puan' ? withPercent(decimal(item.last)) : formatPrice(item.last, item.last < 10 ? 4 : 2);
-      row.append(element('td', '', last));
+      row.addEventListener('click', () => open(item.symbol));
+      row.append(element('td', '', lastText(item)));
       for (const [key] of PERIODS) row.append(element('td', tone(item[key]), changeText(item[key], item.unit)));
       const spark = element('td');
       spark.append(sparkline(item.spark));
-      row.append(spark, element('td', 'ad', isoDay(item.last_date)));
+      row.append(spark);
     }
     body.append(row);
   }
@@ -102,26 +176,65 @@ function rateCard(item) {
   return card;
 }
 
+function selectedTab() {
+  let stored = null;
+  try { stored = localStorage.getItem(TAB_KEY); } catch { /* saklama kapalı */ }
+  return GROUPS.some(([group]) => group === stored) ? stored : GROUPS[0][0];
+}
+
+function showTab(selected) {
+  for (const button of $('piyasa-grup-sekmeleri').children) {
+    button.setAttribute('aria-pressed', String(button.dataset.grup === selected));
+  }
+  for (const panel of $('piyasa-gruplari').children) panel.hidden = panel.dataset.grup !== selected;
+  $('piyasa-faizler').hidden = selected !== 'tahvil';
+}
+
+function setupTabs() {
+  $('piyasa-grup-sekmeleri').replaceChildren(...GROUPS.map(([group, title]) => {
+    const button = element('button', 'dugme');
+    button.type = 'button';
+    button.dataset.grup = group;
+    button.append(element('span', '', title), element('small'));
+    button.addEventListener('click', () => {
+      try { localStorage.setItem(TAB_KEY, group); } catch { /* sadece bu açılışta */ }
+      showTab(group);
+    });
+    return button;
+  }));
+}
+
 async function load() {
   const current = ++request;
-  const box = $('piyasa-gruplari');
   setStatus('Yükleniyor… (ilk açılışta veriler indirilir, biraz sürebilir)', 'calisiyor');
   fetchMarketRates()
     .then((rates) => { if (current === request) $('piyasa-faizler').replaceChildren(...rates.map(rateCard)); })
     .catch(() => {});
-  const slots = new Map(GROUPS.map((group) => [group, element('div')]));
-  box.replaceChildren(...slots.values());
+  loaded.clear();
+  const slots = new Map(GROUPS.map(([group]) => {
+    const panel = element('div');
+    panel.dataset.grup = group;
+    return [group, panel];
+  }));
+  $('piyasa-gruplari').replaceChildren(...slots.values());
+  showTab(selectedTab());
+  renderSummary();
   let failed = 0;
-  await Promise.all(GROUPS.map(async (group) => {
+  await Promise.all(GROUPS.map(async ([group]) => {
+    const count = $('piyasa-grup-sekmeleri').querySelector(`[data-grup="${group}"] small`);
+    count.textContent = '';
     try {
       const data = await fetchMarketGroup(group);
       if (current !== request) return;
-      slots.get(group).replaceWith(groupTable(data));
+      slots.get(group).replaceChildren(groupTable(data));
+      count.textContent = String(data.rows.length);
+      loaded.set(group, data.rows);
+      renderSummary();
       failed += data.rows.filter((row) => row.error).length;
     } catch (error) {
       if (current !== request) return;
       failed += 1;
-      slots.get(group).replaceWith(element('p', 'soluk-not', `${group}: ${error.message}`));
+      slots.get(group).replaceChildren(element('p', 'soluk-not', `${group}: ${error.message}`));
     }
   }));
   if (current !== request) return;
@@ -130,6 +243,7 @@ async function load() {
 
 export function setupMarketPage({ onOpenSymbol } = {}) {
   openSymbol = onOpenSymbol ?? (() => {});
+  setupTabs();
   $('piyasa-yenile').addEventListener('click', load);
   bindPageButton('piyasa', load);
 }
