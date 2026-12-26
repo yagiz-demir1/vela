@@ -108,7 +108,29 @@ def test_a_wrong_open_after_a_weekend_is_pulled_into_the_range(bad, back):
     assert fixed.loc[friday, ["High", "Low"]].tolist() == [1.136, 1.133]
     assert fixed.loc[friday, "Close"] == (1.133 if bad < 1.1 else 1.136)
     raw = raw.loc[:monday]  # sonraki açılış henüz yok: büyük sıçrama doğrulanamaz
-    assert fx_close.true_closes("KRW=X", raw, LATER).loc[friday, "Close"] in (1.133, 1.136)
+    assert pd.isna(fx_close.true_closes("KRW=X", raw, LATER).loc[friday, "Close"])
+
+
+def test_a_saturday_row_does_not_become_fridays_close():
+    raw = yahoo()
+    saturday = DAYS[4] + pd.Timedelta(days=1)
+    extra = raw.loc[[DAYS[4]]].set_axis([saturday]).assign(Open=1.129)
+    fixed = fx_close.true_closes("EURUSD=X", pd.concat([raw, extra]).sort_index(), LATER)
+    pd.testing.assert_frame_equal(fixed, fx_close.true_closes("EURUSD=X", raw, LATER), check_freq=False)
+    alone = pd.concat([raw.drop(DAYS[4]), extra]).sort_index()  # cuması yok: cumartesi satırı onun yerindedir
+    assert fx_close.true_closes("EURUSD=X", alone, LATER).loc[saturday, "Close"] == 1.103
+
+
+def test_a_missing_weekday_is_not_a_holiday():
+    raw = yahoo()
+    tuesday = DAYS[1]
+    raw.loc[tuesday, ["High", "Low"]] = [1.1315, 1.1305]
+    fixed = fx_close.true_closes("EURUSD=X", raw.drop(DAYS[2]), LATER)  # çarşamba yok; perşembe 1,133'te açılır
+    assert fixed.loc[tuesday, ["High", "Close"]].tolist() == [1.1315, 1.1315]
+    holiday = pd.DatetimeIndex(["2014-12-24", "2014-12-26", "2014-12-29"])  # noel perşembe: aradaki gün tatildir
+    raw = yahoo([1.22, 1.215, 1.214], holiday)
+    raw.loc[holiday[0], ["High", "Low"]] = [1.221, 1.219]
+    assert fx_close.true_closes("EURUSD=X", raw, LATER).loc[holiday[0], ["Low", "Close"]].tolist() == [1.215, 1.215]
 
 
 def test_days_before_the_fault_and_other_symbols_are_untouched():
@@ -254,6 +276,16 @@ def test_every_corrected_rate_carries_a_version_so_the_app_renews_its_cache():
     ecb = pd.DataFrame({c: 1.2 for c in old_prices.COLUMNS}, index=days).assign(volume=0.0)
     versions = [old_prices.apply({"JPY=X": df}, {"JPY=X": ecb})[1].get("JPY=X") for df in frames]
     assert all(versions) and versions[0] != versions[1]
+
+
+def test_a_rate_without_an_ecb_series_also_carries_a_version(monkeypatch):
+    """TWD: kapanış kuralı değişince sürüm de değişir, yeni günler gelince değişmez."""
+    days = pd.bdate_range("2012-01-02", periods=60)
+    df = pd.DataFrame({c: 30.0 for c in old_prices.COLUMNS}, index=days).assign(volume=0.0)
+    first = old_prices.apply({"TWD=X": df.iloc[:-5], "AAPL": df}, {})[1]
+    assert set(first) == {"TWD=X"} and old_prices.apply({"TWD=X": df}, {})[1] == first
+    monkeypatch.setattr(old_prices, "RULE", "sonraki")
+    assert old_prices.apply({"TWD=X": df}, {})[1] != first
 
 
 def test_a_wrong_open_is_dropped_with_its_candle_ends():

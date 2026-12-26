@@ -28,7 +28,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 import pandas as pd
 
-from vela.data.fx_close import ROUND_THE_CLOCK
+from vela.data.fx_close import ROUND_THE_CLOCK, before_break
 from vela.engine.market_rules import has_price_limits, locked_days
 from vela.engine.risk import VOL_BAND
 from vela.engine.sessions import CLOSE_STEP, is_close, usable_opens
@@ -155,13 +155,15 @@ def _column(series: pd.Series | None, index: pd.DatetimeIndex, scale: float = 1.
     return None if series is None else (series.reindex(index).to_numpy(dtype=float) * scale).tolist()
 
 
-def _closed_after(prices: pd.DataFrame) -> pd.Series:
-    """Kurda hafta sonu ve tatilden önceki günler (G-1750). O günün kapanışı sonraki açılıştır ve mumun ucu onu kapsar: uç
-    kapanışın kendisiyse stop seviyesi gün içinde görülmemiş olabilir; emir sonraki açılışta, yani kapanış fiyatıyla çalışır."""
-    if not prices.attrs.get(ROUND_THE_CLOCK):
-        return pd.Series(False, index=prices.index)
-    days = prices.index.to_series()
-    return (days.shift(-1) - days) > pd.Timedelta(days=1)
+def _seen_extremes(prices: pd.DataFrame, history: pd.DataFrame) -> tuple[list[float], list[float]]:
+    """(en yüksek, en düşük), emirlerin gün içinde gördüğü. Kurda hafta sonu ve tatilden önceki günün kapanışı sonraki
+    açılıştır ve mumun ucu onu kapsar (G-1750): uç kapanışın kendisiyse o fiyat gün içinde görülmemiş olabilir. Orada
+    açılıştan ötesi sayılmaz; emir sonraki açılışta, açılış kurallarıyla çalışır."""
+    first, high, low, close = (prices[name].astype(float) for name in ("open", "high", "low", "close"))
+    if history.attrs.get(ROUND_THE_CLOCK):
+        shut = before_break(pd.DatetimeIndex(prices.index))
+        high, low = high.mask(shut & (high == close), first), low.mask(shut & (low == close), first)
+    return high.tolist(), low.tolist()
 
 
 def run_orders(prices: pd.DataFrame, signal: pd.Series, orders: Orders, decide: str = "close", *,
@@ -183,11 +185,11 @@ def run_orders(prices: pd.DataFrame, signal: pd.Series, orders: Orders, decide: 
     history = prices if history is None else history
     n = len(index)
     high, low, close = (prices[name].astype(float).tolist() for name in ("high", "low", "close"))
+    seen_high, seen_low = _seen_extremes(prices, history)
     good = usable_opens(history).reindex(index)
     usable = good.notna().tolist()
     raw = prices["open"].astype(float)
     opens = raw.where(raw > 0).fillna(prices["close"].astype(float).shift(1)).fillna(prices["close"]).tolist()
-    shut = _closed_after(history).reindex(index, fill_value=False).tolist()
     want = np.sign(signal.to_numpy(dtype=float)).tolist()
     renewed = [False] * n if fresh is None else fresh.reindex(index, fill_value=False).astype(bool).tolist()
     stop_d, take_d, trail_d, limit_d = (_column(getattr(orders, name), index, 0.01) for name in LIMITS)
@@ -344,16 +346,16 @@ def run_orders(prices: pd.DataFrame, signal: pd.Series, orders: Orders, decide: 
             if ok and way * (first - price) <= 0:
                 if not locked("open", i, way):
                     enter(i, 0, first, way, k, True)
-            elif way * ((low[i] if way > 0 else high[i]) - price) < 0:
+            elif way * ((seen_low[i] if way > 0 else seen_high[i]) - price) < 0:
                 enter(i, 1, price, way, k, True)
                 inside = True
             if side:
                 pending = None
         if side and watch and not owed:
-            worst, best = (low[i], high[i]) if side > 0 else (high[i], low[i])
+            worst, best = (seen_low[i], seen_high[i]) if side > 0 else (seen_high[i], seen_low[i])
             stopped = side * (worst - stop_level) <= 0
             maybe = side * (best - take_level) > 0
-            sure = side * (c - take_level) > 0 if inside else maybe
+            sure = maybe and (not inside or side * (c - take_level) > 0)
             unclear = maybe and (stopped or not sure)
             if unclear:
                 mark("unclear", i, 2)
@@ -364,8 +366,7 @@ def run_orders(prices: pd.DataFrame, signal: pd.Series, orders: Orders, decide: 
             if (unclear and best_case) or (sure and not stopped):
                 leave(i, 2, take_level, TAKE)
             elif stopped:
-                at_level = (ok and not (shut[i] and worst == c)) or side * (c - stop_level) >= 0
-                price = stop_level if at_level else c
+                price = stop_level if ok or side * (c - stop_level) >= 0 else c
                 leave(i, 2, price, stop_reason())
             elif turned:
                 out.turns[len(out.reasons) - 1] = best

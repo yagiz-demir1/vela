@@ -499,7 +499,8 @@ def price_references(node: ast.AST) -> set[str]:
         if not isinstance(part, ast.Call):
             continue
         if part.func.id in RETURNS:
-            found.add(ast.unparse(part))
+            chosen = [item for item in part.keywords if item.arg != "column"]  # aynı dönemin iki seviyesi tek karşılaştırmadır
+            found.add(ast.unparse(ast.Call(part.func, part.args, chosen)))
         elif part.func.id in ("shift", "change") and _is_price(part.args[0]) and _period(part) > 1:
             found.add(f"{ast.unparse(part.args[0])} {_period(part):g}")
         elif part.func.id in ("sum", "sma", "ema") and any(isinstance(inner, ast.Call) and inner.func.id in ("shift", "change") for inner in ast.walk(part.args[0])):

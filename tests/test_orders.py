@@ -277,3 +277,27 @@ def test_stop_in_the_weekend_gap_of_a_currency_fills_at_the_next_open():
     midweek = candles([FLAT, (100, 101, 93, 93), (93, 94, 92, 93)])
     midweek.attrs["kesintisiz"] = True
     assert trades(run(midweek, [1] * 3, stop=5)) == [(100, 95, STOP)]
+
+
+def test_the_weekend_gap_of_a_currency_fills_limits_and_profits_at_the_next_open():
+    def rate(friday, monday):
+        prices = candles([FLAT] * 4 + [friday, monday])
+        prices.attrs["kesintisiz"] = True
+        return prices
+
+    down = rate((100, 101, 93, 93), (93, 94, 92, 93))
+    signal = [0, 0, 0, 1, 1, 1]
+    bought = run(down, signal, limit=3, stop=2)
+    assert trades(bought)[0][0] == 93 and bought.entry_days[0] == down.index[5]  # cumada 97'den değil
+    assert trades(run(down, signal, limit=3, limit_gun=1)) == []  # cumada biten emir hafta sonu boşluğuyla dolmaz
+    up = rate((100, 107, 99, 107), (107, 108, 106, 107))
+    assert trades(run(up, [1] * 6, kar_al=5)) == [(100, 107, TAKE)]
+    both = run(rate((100, 107, 94, 107), (107, 108, 106, 107)), [1] * 6, stop=5, kar_al=5)
+    assert trades(both) == [(100, 95, STOP)] and both.unclear == 0
+
+
+def test_the_last_friday_of_a_currency_waits_for_the_next_open():
+    """Sanal takip geçmişi o güne kadar keser: cuma son satırdır, stop seviyesinden dolmuş yazılmaz."""
+    friday = candles([FLAT] * 4 + [(100, 101, 93, 93)])
+    friday.attrs["kesintisiz"] = True
+    assert trades(run(friday, [1] * 5, stop=5)) == [(100, None, None)]

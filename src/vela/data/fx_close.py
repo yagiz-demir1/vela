@@ -12,19 +12,22 @@ Hafta sonu ve tatilden önceki günde de kapanış sonraki açılıştır (G-175
 olmadığı için kapanışta verilen karar o açılışta gerçekleşir ve sonraki günün getirisi oradan başlar. Önce bu değer günün
 aralığına çekiliyordu: pazartesi aralığın üstünde açılınca cuma tam tepesinde kapanmış görünüyor, "kapanış = tepe" koşulu
 pazartesinin yükselişini önceden söylüyordu. Aralıktan `SLIP`'ten çok taşan açılış ancak bir sonraki açılış da onu
-doğrularsa alınır. Bu değer ancak sonraki açılışta bilinir: `market_close.close_time` cumayı pazar 23:59 Londra'da biter sayar.
+doğrularsa alınır; o gelene kadar gün boş kalır. Bu değer ancak sonraki açılışta bilinir: `market_close.close_time` cumayı
+pazar 23:59 Londra'da biter sayar.
 """
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
 
+import numpy as np
 import pandas as pd
 
 FAULTY_SINCE = pd.Timestamp("2010-08-01")
 MAX_GAP = pd.Timedelta(days=5)  # sonraki açılış bundan uzaksa bu günün kapanışı sayılmaz (hafta sonu ve tatil sığar)
 SLIP = 0.01  # sonraki açılış günün aralığından bundan çok taşıyorsa hatalı olabilir: aralığa çekilir (`true_closes`)
 MAX_CLIPPED = 5  # tabloda aralığın dışında açılan bu kadardan çok tatil ertesi varsa kapanışlar eski düzeltmeyledir (G-1750)
+RULE = "G-1750"  # kapanış kuralı; değişince değiştir: programın kur önbelleği yenilenir (`old_prices._version`)
 ROUND_THE_CLOCK = "kesintisiz"  # tablo `attrs` anahtarı (`store.read_prices` yazar): açılış, dünkü kapanışın ta kendisidir
 SAME = 0.1  # kapanışın açılıştan farkı günün aralığının bu kadarından azsa kapanış, açılışın kopyasıdır (günlerin %95–99'u)
 
@@ -33,18 +36,46 @@ def is_rate(symbol: str) -> bool:
     return symbol.endswith("=X")
 
 
+HOLIDAYS = ((12, 25), (1, 1))  # kur piyasasının kapalı günleri; Yahoo'da eksik öteki hafta içi günler veri boşluğudur
+
+
+def next_sessions(days: pd.DatetimeIndex) -> pd.DatetimeIndex:
+    """Her günden sonraki işlem günü, takvime göre (tabloda satırı olmasa da)."""
+    following = days + pd.Timedelta(days=1)
+    for _ in range(5):  # en uzun kapalı dönem: hafta sonuna bitişik tatil
+        closed = following.dayofweek >= 5
+        for month, day in HOLIDAYS:
+            closed = closed | ((following.month == month) & (following.day == day))
+        following = following + pd.to_timedelta(closed.astype(int), unit="D")
+    return following
+
+
+def before_break(days: pd.DatetimeIndex) -> np.ndarray:
+    """Ardından piyasa kapanan günler (hafta sonu, tatil)."""
+    return (next_sessions(days) - days) > pd.Timedelta(days=1)
+
+
+def _without_weekends(df: pd.DataFrame, days: pd.DatetimeIndex) -> pd.DataFrame:
+    """Yahoo ara sıra cumartesi satırı koyar: cuması varsa atılır, yoksa cumanın yerine geçer (`nightly` cumaya taşır)."""
+    friday = days - pd.to_timedelta(np.maximum(days.dayofweek - 4, 0), unit="D")
+    return df[~((friday != days) & friday.isin(days))]
+
+
 def true_closes(symbol: str, raw: pd.DataFrame, now: datetime | None = None) -> pd.DataFrame:
     """Yahoo'nun ham tablosu (`Open` … `Adj Close`), kur ise kapanışları ertesi işlem gününün açılışıyla.
 
     Sonraki açılış yoksa: süren günün canlı fiyatı kalır; biten günün kapanışı açılışın kopyasıysa boş yazılır (gerçek
     kapanış ertesi gün gelir), değilse kalır. Sonraki açılış aralıktan `SLIP`'e kadar taşıyorsa mumun ucu onu kapsar; daha
     çok taşıyorsa aralığa çekilir. Tatil ve hafta sonu sıçraması gerçekten büyük olabilir: ondan sonraki açılış aralığın
-    ucundan çok ona yakınsa olduğu gibi alınır. `raw` değişmez."""
+    ucundan çok ona yakınsa olduğu gibi alınır, henüz yoksa kapanış boş yazılır. `raw` değişmez."""
     if not is_rate(symbol) or raw is None or raw.empty:
         return raw
     df = raw.copy()
     if isinstance(df.columns, pd.MultiIndex):
         df.columns = df.columns.get_level_values(0)
+    days = pd.DatetimeIndex(df.index)
+    days = (days.tz_localize(None) if days.tz else days).normalize()
+    df = _without_weekends(df, days)
     days = pd.DatetimeIndex(df.index)
     days = (days.tz_localize(None) if days.tz else days).normalize()
     opens = df["Open"].astype(float)
@@ -57,14 +88,16 @@ def true_closes(symbol: str, raw: pd.DataFrame, now: datetime | None = None) -> 
     inside = following.clip(df["Low"], df["High"])
     after = opens.dropna().shift(-1).reindex(df.index).bfill().shift(-1)  # sonraki açılıştan bir sonraki
     kept = (after / following - 1).abs() < (after / inside - 1).abs()
+    # Kapalı dönemden sonraki ilk işlem günü: arada eksik gün ya da açılışı boş gün varsa o açılış bu günün kapanışı değildir.
+    shut = before_break(days) & (own.shift(-1) == pd.Series(next_sessions(days), index=df.index)) & opens.shift(-1).notna()
     long = distance > pd.Timedelta(days=1)
-    shut = long & opens.shift(-1).notna()  # aradaki gün yoksa piyasa kapalıydı; açılışı boş gün kapalı sayılmaz
     following = following.mask((long & ~shut) | (beyond & ~(shut & kept)), inside)
+    doubtful = shut & beyond & after.isna()  # büyük sıçrama ancak bir sonraki açılışta doğrulanır: o güne dek boş
 
     today = pd.Timestamp(now or datetime.now(UTC)).tz_convert("Europe/London").tz_localize(None).normalize()
     copied = (df["Close"] - df["Open"]).abs() <= SAME * (df["High"] - df["Low"])
     faulty = days >= FAULTY_SINCE
-    replaced, unknown = faulty & known, faulty & ~known & copied & (days < today)
+    replaced, unknown = faulty & known, faulty & ((~known & copied & (days < today)) | (known & doubtful))
     for column in df.columns.intersection(["Close", "Adj Close"]):
         df[column] = df[column].astype(float).mask(replaced, following).mask(unknown)
     df["High"] = df["High"].mask(replaced, df[["High", "Close"]].max(axis=1))
@@ -79,7 +112,7 @@ def clipped(symbol: str, prices: pd.DataFrame) -> bool:
         return False
     df = prices[prices.index >= FAULTY_SINCE]
     days = df.index.to_series()
-    distance, following = days.shift(-1) - days, df["open"].shift(-1)
+    following = df["open"].shift(-1)
     outside = (following / df["high"] - 1).clip(lower=0) + (1 - following / df["low"]).clip(lower=0)
-    held = (distance > pd.Timedelta(days=1)) & (distance <= MAX_GAP)
-    return int((held & (outside > 1e-6) & (outside <= SLIP)).sum()) > MAX_CLIPPED
+    shut = before_break(df.index) & (days.shift(-1) == pd.Series(next_sessions(df.index), index=df.index))
+    return int((shut & (outside > 1e-6) & (outside <= SLIP)).sum()) > MAX_CLIPPED

@@ -454,6 +454,7 @@ def test_scan_cannot_measure_returns_over_the_reserved_period(assistant):
     "close > fibonacci()", 'close > emir_blogu(column="boga_ust")', "close > halftrend(5)", "crosses_above(close, fibonacci())",  # G-1752
     "sum(elder_impulse() > 0, 60) > 0", "sum(elder_impulse(), 60) > 0 and change(close, 60) > 0",
     "close > camarilla(3) and roc(20) > 0", "close > cpr(3) and change(close, 60) > 0", "close > vwap_bant(3) and close > shift(close, 40)",
+    "close > pivot(2) and close > pivot(3)",
 ])
 def test_scan_refuses_old_events(assistant, condition):
     assert "describes today" in assistant.refused("scan", condition=condition, universe="DAX40")
@@ -466,7 +467,8 @@ def test_scan_refuses_old_events(assistant, condition):
     'close > shift(ichimoku(column="senkou_a"), 26) and rsi(close, 14) < 70', "bars_since(crosses_above(sma(close, 50), sma(close, 200))) <= 15",
     "close > shift(close, 20)", "close > shift(close, --40)", "close > shift(close, -0)", "roc(120) > 10 and rsi(close, 14) < 60",
     "bollinger_width() <= lowest(bollinger_width(), 120)", "crosses_above(roc(20), 0)", "iff(bars_since(rsi(close, 14) < 30) <= 5, 1, 0) > 0",
-    "close > shift(close, 20) and volume > 2 * sma(volume, 20)", "elder_impulse() > 0 and kdj() < 20", "close > camarilla()"])
+    "close > shift(close, 20) and volume > 2 * sma(volume, 20)", "elder_impulse() > 0 and kdj() < 20", "close > camarilla()",
+    'close > pivot(column="s1") and close < pivot(column="r1")', 'close > cpr(column="alt") and close < cpr(column="ust")'])
 def test_scan_accepts_descriptions_of_today(condition):
     tree = parse_formula(condition).tree
     assert tools.describes_today(tree) and tools.lookback(tree) <= tools.SCAN_DAYS

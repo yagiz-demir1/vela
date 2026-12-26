@@ -16,7 +16,7 @@ söylüyordu. 31 kur, 2011–28.11.2024, yılda ortalama, maliyetsiz:
 | Uçta kapanan cumanın yönünde işlem | Getiri |
 |---|---|
 | Aralığa çekilmiş kapanış | +%1,26 |
-| Sonraki açılış | −%1,08 |
+| Sonraki açılış | −%1,03 |
 
 Eksi sonuç sızıntı değil, boşluğun bir kısmının geri kapanmasıdır: Yahoo'nun kapanışı doğru yazdığı 2003–2010'da da açılıştan
 sonra aynıdır (işlem başına −%0,068; sonrasında −%0,074).
@@ -24,10 +24,13 @@ sonra aynıdır (işlem başına −%0,068; sonrasında −%0,074).
 Elenenler: günün ortası (açılıştan ortaya olan yön pazartesiyi söyler, yılda +%1,8–2,1); günün açılışı ya da günü silmek (kur
 bir gün geç görünür). Yahoo cumanın son fiyatını vermiyor.
 
-- Aralıktan %1'den çok taşan açılış ancak ondan sonraki açılış doğrularsa alınır. 203 günün 91'i böyle; ötekiler
-  çoğunlukla KRW, TWD ve CNY'nin hatalı açılışlarıdır, eskisi gibi çekilir.
-- Mumun ucu yeni kapanışı kapsadığı için o uçtaki stop, seviyesinden değil sonraki açılıştan dolar (`engine/orders.py`).
-- Gece dosyası eski düzeltmeyi kendi tanır (`fx_close.clipped`) ve kurları bir kez baştan indirir; program sürümden anlar.
+- Aralıktan %1'den çok taşan açılış ancak ondan sonraki açılış doğrularsa alınır (203 günün 91'i; ötekiler çoğunlukla KRW,
+  TWD ve CNY'nin hatalı açılışları, eskisi gibi çekilir). O açılış gelene kadar cuma boş kalır: sanal takip yanlış
+  kapanış kaydetmesin.
+- Kapalı gün takvimden bilinir (hafta sonu, 25 Aralık, 1 Ocak). Yahoo'da eksik öteki hafta içi gün tatil sayılmaz.
+- Mumun ucu yeni kapanışı kapsar; emirler o ucu gün içinde görülmüş saymaz, sonraki açılışta dolar (`engine/orders.py`).
+- Gece dosyası eski düzeltmeyi kendi tanır (`fx_close.clipped`) ve kurları bir kez baştan indirir. Programın önbelleği
+  `fx_close.RULE` değişince yenilenir (TWD dahil).
 
 ## Kalan
 - Kayıtlı eski kur testleri kendiliğinden yeniden hesaplanmaz.
