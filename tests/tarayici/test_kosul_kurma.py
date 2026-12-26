@@ -471,3 +471,18 @@ def test_old_result_is_marked_until_the_form_is_tested(app):
     app._wait("() => document.getElementById('arastirma-durum').textContent.includes('Önceki test')", None, 10_000,
               "Eski sonuç belli edilmedi")
     assert app.problems == []
+
+
+def test_new_indicators_are_found_and_tested_in_simple_conditions(app):
+    """G-1690, G-1691: yeni göstergelerin çıktıları basit koşulda aranır, seçilir ve test edilir."""
+    open_rules(app, "kosul")
+    pick(app.page.locator(f"{ENTRY} .tek-kutu input").first, "ortalamaya uzaklık", "ortalama_uzaklik:ortalama_uzaklik")
+    app.page.locator(f"{ENTRY} input.esik").first.fill("0")
+    app.page.click("#kosul-giris-ekle")
+    row = app.page.locator(ENTRY).nth(1)
+    pick(row.locator(".tek-kutu input").first, "kaçıncı işlem", "takvim:ay_gunu")
+    row.locator("input.esik").fill("3")
+    sent = run(app)
+    assert "ortalama_uzaklik(" in sent["code"] and "takvim(" in sent["code"] and "ay_gunu" in sent["code"]
+    assert app.page.locator("#aday-tablosu tbody tr[data-aday]").count() == 1
+    assert app.problems == []

@@ -15,7 +15,6 @@ import numpy as np
 import pandas as pd
 
 from vela.indicators import relative
-from vela.indicators.atr import atr
 from vela.indicators.extra import _period_keys, _streak, previous_period
 from vela.indicators.klasikler import _add, _check, _float, _int, fractal_points
 from vela.indicators.moving_averages import ema, sma

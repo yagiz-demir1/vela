@@ -631,3 +631,13 @@ def test_indicator_window_fits_a_small_screen(app):
     app.page.click("#gosterge-menusu button[data-gosterge='sma']")
     app.page.wait_for_selector("#gosterge-menusu", state="hidden")
     assert app.problems == []
+
+
+def test_name_with_a_parenthesis_is_translated_on_the_chart(app):
+    """G-1690: "Emir bloğu (order block) (5)" İngilizcede Türkçe kalıyordu."""
+    app.page.add_init_script("localStorage.setItem('vela.dil', 'en')")
+    app.open()
+    pick(app, "emir_blogu")
+    app.page.wait_for_function(
+        "() => document.querySelector('#gosterge-listesi .etiket')?.textContent.trim() === 'Order block (5)'")
+    assert app.problems == []

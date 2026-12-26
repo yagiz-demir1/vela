@@ -13,6 +13,9 @@ Doğrulama: MAMA (TA-Lib), KDJ, Camarilla ve VWAP'ın orta çizgisi (pandas-ta) 
 genişliğinde pandas-ta başka bir tanım kullanır; ikisi testte düz yazılmış hesapla karşılaştırılır, ötekiler de öyle ya da
 elle bulunan örnekle. 26 yıllık günlük veride her biri en çok 140 ms.
 
+Yan düzeltme: adında parantez olan gösterge ("Emir bloğu (order block) (5)") İngilizce ve Almancada grafikte Türkçe kalıyordu;
+ad ve ayarlar artık ayrı metin parçası.
+
 ## Karar: geleceğe bakmamak için
 - Tepe ve dip, onaylandığı mumdan itibaren kullanılır (uyumsuzluk, Fibonacci, likidite avı, emir bloğu). İşaret bu yüzden
   dipten `pivot` mum sonra gelir; grafiklerde yaygın olan geriye çizim yoktur.

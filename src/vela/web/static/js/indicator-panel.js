@@ -80,8 +80,10 @@ export function renderIndicatorLegend(index) {
   for (const ind of state.indicators) {
     const row = list.querySelector(`[data-id="${ind.id}"]`);
     if (!row) continue;
-    row.querySelector('.etiket').textContent = indicatorLabel(ind.def, ind.params)
-      + sourceSuffix(ind.source, state.timeframe, isHigherTimeframe);
+    // Ad ayrı metin parçasıdır: adında parantez olan gösterge ("Emir bloğu (order block)") ayarlarıyla birlikte çevrilemezdi.
+    const name = indicatorLabel(ind.def);
+    row.querySelector('.etiket').replaceChildren(name, indicatorLabel(ind.def, ind.params).slice(name.length)
+      + sourceSuffix(ind.source, state.timeframe, isHigherTimeframe));
     row.classList.toggle('gizli-gosterge', Boolean(ind.hidden));
     const eye = row.querySelector('.gosterge-goz');
     eye.textContent = ind.hidden ? '◌' : '◉';
