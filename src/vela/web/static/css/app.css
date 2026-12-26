@@ -1512,7 +1512,7 @@ body.panel-kucuk .alt-panel { flex: 0 0 auto; }
 .piyasa-karti .metin { display: flex; flex-direction: column; min-width: 0; }
 .piyasa-karti strong { font-size: 18px; }
 .piyasa-karti .soluk-not { margin: 0; }
-.piyasa-hareket > span { width: 90px; }
+.piyasa-hareket > span { min-width: 110px; }
 .piyasa-hareket > div { flex: 1; min-width: 0; }
 .piyasa-etiketi { display: inline-flex; gap: 6px; padding: 3px 10px; font-size: 12px; }
 #piyasa-grup-sekmeleri { border-bottom: 1px solid var(--kenar); padding-bottom: 6px; }
@@ -1530,3 +1530,11 @@ body.panel-kucuk .alt-panel { flex: 0 0 auto; }
   .piyasa-tablosu svg.kivilcim { width: 70px; }
 }
 @media (max-width: 760px) { #piyasa-kartlar { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Seçilen taslaktaki simgeler; metin değil süs, çeviriye girmez. */
+#piyasa-grup-sekmeleri [data-grup="endeksler"]::before { content: "▤ " / ""; }
+#piyasa-grup-sekmeleri [data-grup="doviz"]::before { content: "⇄ " / ""; }
+#piyasa-grup-sekmeleri [data-grup="emtia"]::before { content: "◆ " / ""; }
+#piyasa-grup-sekmeleri [data-grup="tahvil"]::before { content: "% " / ""; }
+.piyasa-hareket:has(#piyasa-artan) > span::before { content: "▲ " / ""; }
+.piyasa-hareket:has(#piyasa-dusen) > span::before { content: "▼ " / ""; }
+#piyasa-yenile::before { content: "⟳ " / ""; }
