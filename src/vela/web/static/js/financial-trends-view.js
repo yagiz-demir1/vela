@@ -72,7 +72,8 @@ function panelReason(panel, data, estimated, missing) {
   if (uses.length) {
     const guessed = uses.some((key) => estimated[key]?.some((flag, i) => flag && data[panel.series.findIndex(([k]) => k === key)][i] !== null));
     if (guessed) {
-      return 'Noktalı çizgi tahminidir: şirket amortismanı yalnız yıllık raporda veriyor; arada FAVÖK, son 12 ayın faaliyet kârına son yıllık amortisman eklenerek hesaplanır. Dolu nokta yıllık rapordaki kesin değerdir.';
+      return 'Noktalı çizgi tahmin: amortisman yalnız yıllık raporda var, arada son yıllık değer eklenir. Dolu '
+        + 'nokta kesin değerdir.';
     }
     const empty = uses.every((key) => data[panel.series.findIndex(([k]) => k === key)].every((value) => value === null));
     if (empty && missing?.length && missing.every(Boolean)) return 'FAVÖK hesaplanamıyor: şirket amortismanı kaynağa standart kalemle vermiyor (sigorta ve finans şirketlerinde olağan).';

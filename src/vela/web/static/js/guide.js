@@ -17,8 +17,8 @@ const STEPS = [
   {
     title: 'Velmast\'a hoş geldin',
     text: [
-      'Velmast bir strateji araştırma aracıdır: fikrini geçmiş veride, işlem maliyetleri dahil test eder ve al-tut ile '
-        + 'karşılaştırır. İşlem yapmaz, aracı kuruma bağlanmaz. Sonuçlar geçmişi ölçer; yatırım tavsiyesi değildir.',
+      'Velmast fikrini geçmiş veride, maliyetler dahil test eder ve al-tut\'la karşılaştırır. İşlem yapmaz; '
+        + 'yatırım tavsiyesi değildir.',
       'Bu rehber bir fikri baştan sona test etmeyi adım adım gösterir. Çerçeveli öğeyi rehber açıkken deneyebilirsin.',
       'Her pencerenin anlatımı için yukarıdaki "Konu" listesini kullan.',
     ],
@@ -77,8 +77,8 @@ const STEPS = [
     title: 'Strateji atölyesi: geriye dönük test',
     text: [
       '1. İsteğini yaz ve "Fikir üret ve test et"e bas. Model strateji önerir, Velmast onu aynı kurallarla test eder.',
-      '2. Üç seçenek var: "Kendi stratejini yaz", "Kalıplarla backtest" (ikisi anahtarsız) ve "Yapay zekayla" (Gemini anahtarı ister). Sonuç geçmişi ölçer; geleceği garanti etmez.'
-        + ' "Kalıplarla backtest"te göstergelerden, kendi yazdıkların dahil, kod yazmadan kendi koşullarını kurarsın.',
+      '2. "Kendi stratejini yaz" ve "Kalıplarla backtest" anahtarsız (kendi koşullarını kodsuz kur); "Yapay '
+        + 'zekayla" Gemini anahtarı ister.',
       '3. Gemini anahtarı Google AI Studio\'dan ücretsiz alınır; nasıl alınacağı ve girileceği yer: Ayarlar → Entegrasyon.',
     ],
     target: () => $('sayfa-arastirma'),
@@ -91,8 +91,8 @@ const STEPS = [
       '1. Atölyede Parametre arama (rehber şimdi açtı). Kayıtlı stratejini seç; koddaki sayılar tabloya dolar.',
       '2. Her sayı için başlangıç, bitiş ve adım yaz, test edilecek sembolleri seç, "▶ Aramayı başlat"a bas.',
       '3. Sonuçlar en iyi Sharpe üstte sıralanır. 3\'ten az işlemli kombinasyonlar "İşlem yok" yazar, en iyi sayılmaz.',
-      '4. İki parametre değiştiyse sağlamlık haritası çıkar: en iyi ayar komşularında da iyiyse kural daha sağlamdır; '
-        + '◆ sağlam bölgenin ortası. Her kombinasyon bir deneme sayılır.',
+      '4. İki parametrede sağlamlık haritası çıkar: komşular da iyiyse kural sağlamdır; ◆ sağlam bölgenin ortası. '
+        + 'Her deneme sayılır.',
     ],
     target: () => $('parametre-araliklar'),
     page: 'parametre',
@@ -104,8 +104,8 @@ const STEPS = [
       'Soru: strateji tek sembole şansla mı uydu, yoksa başka yerlerde de çalışıyor mu?',
       '1. Geriye dönük testte bir aday seçip "Başka sembollerde test et"e bas ya da burada kayıtlı bir strateji seç.',
       '2. Listeleri seç (ör. BIST100, SP100, Emtia) ve "Çapraz test et"e bas. Sadece geliştirme dönemi kullanılır.',
-      '3. Her liste için: al-tut\'u kaç sembolde yendi, ortanca fark ve bu oranın şansla çıkma olasılığı. Aynı '
-        + 'piyasadaki hisseler birlikte hareket ettiği için sayı "etkin sembol sayısı"yla küçültülür.',
+      '3. Liste başına: al-tut\'u yenen sembol sayısı, ortanca fark, şans olasılığı. Hisseler birlikte gittiği '
+        + 'için "etkin sembol sayısı" kullanılır.',
     ],
     target: () => $('capraz-baslat'),
     page: 'capraz',
@@ -117,9 +117,8 @@ const STEPS = [
     text: [
       'Bu sekme bir olaydan sonra piyasaların nasıl tepki verdiğinin istatistiğini tutar: olay olunca hedef ne yaptı, '
         + 'olağan günlerden farklı mı?',
-      '0. Önce "Veriyi hazırla": bütün semboller, faizler, makro seriler (enflasyon, büyüme, işsizlik, güven), takvim '
-        + 'olayları ve jeopolitik risk endeksi 2000\'den bugüne gün gün tek bir tabloda hizalanır. Bütün ölçümler bu '
-        + 'tablodan yapılır; ilk sefer birkaç dakika sürer.',
+      '0. "Veriyi hazırla": semboller, faiz, makro, takvim ve jeopolitik risk 2000\'den beri tek bir tabloda '
+        + 'hizalanır; ilk sefer dakikalar sürer.',
       '1. Bir olay seçilir (ör. TCMB faiz artırdı). Her olay gününden 1, 5 ve 20 iş günü sonra hedefin yükselip '
         + 'yükselmediği sayılır.',
       '2. Aynı sayım olağan günlerle (taban oran) karşılaştırılır. Ör. olaydan sonra %62 yükseldi, olağan günlerde %53.',
@@ -135,9 +134,8 @@ const STEPS = [
     text: [
       '1. Soru: sorunu yaz ve "Sor"a bas (ör. "TCMB faiz artırırsa GARAN ne olur?"). Gemini sadece soruyu sınıflar; '
         + 'bütün sayılar ölçümdür.',
-      '2. Diğer bölümler → Zincir: "Neden" listesinden seriyi, yanındaki ikinci kutudan hangi günlerin olay sayılacağını '
-        + 'seçersin. Fiyatta sert yükseliş ya da düşüş (en uç %10 gün), faizde artırım ya da indirim, makro seride '
-        + 'yükseldi ya da düştü, takvimde olay günü.',
+      '2. Zincir: "Neden"i ve yanındaki ikinci kutuda olay gününü seç: fiyatta en uç %10 hareket, faiz '
+        + 'artırım/indirim, makro yükseldi/düştü, takvim.',
       '3. "Zincir kur": yazdığın gelişmeden Gemini neden-sonuç zincirleri kurar. Mekanizma "YZ çıkarımı" diye '
         + 'etiketlenir; sadece ölçülebilen adımlar motorla ölçülür.',
       '4. Bütün sonuçlar geçmişteki ilişkiyi gösterir; yatırım tavsiyesi değildir. Rehber Ayarlar → Detaylar\'den '

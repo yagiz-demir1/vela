@@ -1,10 +1,14 @@
 """G-1665: programdaki açıklamalar kısa ve maddeli; uzun paragraf yok."""
 
+import ast
+import json
+import re
 from html.parser import HTMLParser
 
 from vela.web.app import STATIC_DIR
 
 LIMIT = 160
+APP_DIR = STATIC_DIR.parents[1]
 BLOCKS = {"p", "li", "summary"}
 VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 
@@ -62,3 +66,24 @@ def test_warnings_that_protect_the_user_stay_visible():
     assert "Getiri tahmini değildir; işe yaradığı kanıtlanmadı." in visible
     assert "Gerçek emir gönderilmez." in visible
     assert "final (ayrılmış) dönemine bakma" in visible
+
+
+def _script_and_server_texts() -> str:
+    """JS ve sunucu kaynağındaki metinler; parçalara bölünmüş olanlar birleşik. Nedensellik kapsam dışı."""
+    parts = []
+    for path in sorted(APP_DIR.rglob("*.py")):
+        if "causal" not in str(path):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            parts += [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+    for path in sorted((STATIC_DIR / "js").glob("*.js")):
+        if "causal" not in path.name:
+            source = path.read_text(encoding="utf-8").replace("\\'", "'").replace('\\"', '"')
+            parts.append(re.sub(r"['`]\s*\+\s*\n?\s*['`]", "", source))
+    return "\n".join(parts)
+
+
+def test_no_text_from_scripts_or_server_is_longer_than_the_limit():
+    exact = json.loads((STATIC_DIR / "i18n" / "en.json").read_text(encoding="utf-8"))["exact"]
+    texts = _script_and_server_texts()
+    assert len(texts) > 100_000  # denetim gerçekten kaynak okuyor
+    assert [key for key in exact if len(key) > LIMIT and key in texts] == []

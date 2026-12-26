@@ -24,18 +24,16 @@ from vela.web.assumptions import TOTAL_RETURN_INDEXES, Assumptions, symbol_curre
 LATE_DAYS = 30  # oynaklık verisi testten bu kadar geç başlıyorsa uyarılır
 # G-1365: katmanlı stratejide işlemin gerçekten yapıldığı zaman (opsiyon ve vadeli açılış fiyatı yok).
 LAYERED_EXECUTIONS = {"close": "aynı gün kapanışı", "next_open": "ertesi gün kapanışı"}
-OWN_VOL_NOTE = ("Kodda verilen oynaklık varlığın gerçekleşen oynaklığı sayıldı ve 1,15 ile çarpıldı (piyasa opsiyonu bundan pahalı "
-                "fiyatlar), kullanım fiyatı farkı eklendi; koda ayrıca çarpan yazma. S&P 500 ve NASDAQ-100'de g.hv(30) ile gerçek "
-                "opsiyon endekslerinden fark yılda en çok yaklaşık 1,3 puan. Hissede gerçek opsiyon fiyatıyla karşılaştırılmadı; "
-                "hata daha büyük olabilir.")
+OWN_VOL_NOTE = ("Oynaklığın 1,15 ile çarpıldı, kullanım farkı eklendi; çarpan yazma. Endekste fark ~1,3 puan/yıl. "
+                "Hissede gerçek opsiyon fiyatıyla karşılaştırılmadı.")
 
 
 def layered_assumptions(assumptions: Assumptions, symbols: Iterable[str] = ()) -> tuple[Assumptions, list[str]]:
     """Katmanlı stratejide geçerli varsayımlar ve değişenlerin notu."""
     notes = []
     if assumptions.cash != "rate":
-        notes.append("Boştaki para faiz kazandı: vadelinin ve opsiyonun fiyatında faiz vardır, faizsiz ölçüm kaldıracı "
-                     "bedava gösterirdi. Varsayımlardaki \"faizsiz\" seçimi bu stratejide kullanılmadı.")
+        notes.append("Boştaki para faiz kazandı: vadeli ve opsiyon fiyatında faiz var, yoksa kaldıraç bedava "
+                     "görünür. \"faizsiz\" seçimi kullanılmadı.")
     if assumptions.limits == "market" and any(has_price_limits(symbol) for symbol in symbols):  # G-1406
         notes.append("Tavan/taban kuralı katmanlı stratejide uygulanmadı: kilitli günde de işlem yapılmış sayıldı.")
     return assumptions.model_copy(update={"cash": "rate", "limits": "none"}), notes
@@ -101,12 +99,11 @@ def _option_notes(accounts: dict[str, Account], report: dict) -> list[str]:
     if own:  # G-1280
         notes.append(OWN_VOL_NOTE)
     if set(indexed) - {"^GDAXI"}:
-        notes.append("Prim tahmini S&P 500 ve NASDAQ-100'ün gerçek opsiyon endeksleriyle karşılaştırıldı: uzun dönemde fark yılda "
-                     "en çok yaklaşık 1 puan, tek ayda genelde 0,5–0,8 puan, sert düşüşte 2 puan ve üstü.")
+        notes.append("S&P 500 ve NASDAQ-100 primi gerçek opsiyon endeksleriyle karşılaştırıldı: uzun dönemde yılda "
+                     "~1, sert düşüşte 2+ puan sapabilir.")
     if "^GDAXI" in indexed:  # G-1282
-        notes.append("Prim DAX'ta gerçek opsiyon fiyatıyla karşılaştırılmadı (ücretsiz veri yok). Oynaklık tahmini yerine gerçek "
-                     "VDAX endeksi konunca sonuç 2005–2024'te yılda en çok 0,6 puan değişti; 2005 öncesi denetlenemedi, "
-                     "2000–2004'te satım opsiyonu olasılıkla olduğundan ucuz.")
+        notes.append("Prim DAX'ta gerçek opsiyon fiyatıyla karşılaştırılmadı; VDAX ile 2005-2024'te fark yılda en "
+                     "çok 0,6 puan. 2000-2004'te satım ucuz sayılmış.")
     notes.append("Vade haftasının şansı opsiyonlu sonucu yılda 1–3 puan oynatabilir.")
     if any(leg.kind == OPTION and leg.term > 45 for account in accounts.values() for leg in account.legs):
         notes.append("45 günden uzun vadeli opsiyonda prim tahmini daha zayıftır (oynaklık endeksleri 30 günlüktür).")
@@ -128,8 +125,8 @@ def _option_notes(accounts: dict[str, Account], report: dict) -> list[str]:
 
 
 def _futures_notes(accounts: dict[str, Account]) -> list[str]:
-    notes = ["Vadelinin fiyatı endeksin (ya da varlığın) kapanışından ve faizden hesaplandı; vade farkı faiz kadar sayıldı. "
-             "Teminat her gün kapanışta denetlendi, gün içi teminat çağrısı görülmez."]
+    notes = ["Vadeli fiyatı kapanış ve faizden hesaplandı. Teminat yalnız kapanışta denetlendi; gün içi teminat "
+             "çağrısı görülmez."]
     price_only, rolled, fx = [], [], []
     for symbol in accounts:
         try:
