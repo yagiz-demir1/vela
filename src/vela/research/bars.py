@@ -154,6 +154,16 @@ def weekly_runner(run: Callable, live: bool = False) -> Callable:
     return runner
 
 
+def batch_runner(run: Callable, timeframe: str) -> Callable:
+    """Kodun mumuna göre çalıştırıcı: haftalıkta `weekly_runner`, günlükte `run`."""
+    return weekly_runner(run) if timeframe == WEEKLY else run
+
+
+def tag(key: str, timeframe: str) -> dict[str, str]:
+    """Kayda yazılan mum; günlükte boş."""
+    return {} if timeframe == DAILY else {key: timeframe}
+
+
 def weekly_single(run: Callable, live: bool = False) -> Callable:
     """`weekly_runner`, tek sembolün çalıştırıcısı için (`run_strategy_code` biçimi). `live`: alarm."""
     def runner(code: str, prices: pd.DataFrame, **options) -> dict:

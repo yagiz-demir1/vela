@@ -488,7 +488,6 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         timeframe = bars.chosen(body.timeframe, body.code)
-        weekly = timeframe == bars.WEEKLY
         # Endeks listesinde eski üyeler de teste girer (hayatta kalma yanılgısı, 07.12; `web.universe`).
         members = universe(body.universe)
         listed = len(members.symbols) - len(members.former)
@@ -503,15 +502,14 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             raise HTTPException(400, f"{body.universe} listesinde geliştirme döneminde veri yok.")
 
         try:
-            result = (bars.weekly_runner(run_code) if weekly else run_code)(body.code, development, params=body.params)
+            result = bars.batch_runner(run_code, timeframe)(body.code, development, params=body.params)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         positions = result["positions"]
         if not positions:
             raise HTTPException(400, "Strateji hiçbir sembolde çalışmadı.")
         body, layered, stored = layered_setup(body, result.get("legs"), development, positions)
-        if weekly:
-            stored["timeframe"] = timeframe
+        stored.update(bars.tag("timeframe", timeframe))
         if members.member is not None:
             for symbol, series in list(positions.items()):
                 positions[symbol] = series.where(members.member(symbol, series.index).to_numpy(), 0.0)
@@ -543,8 +541,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             notes.insert(0, loaded.start_note)
         rows.sort(key=lambda row: (row["sharpe"] is None, -(row["sharpe"] or 0.0), row["symbol"]))
         notes += log_screen_trials(results_db, [{  # her sembol bir deneme; tek işlemde yazılır (08.12)
-            "ticker": row["symbol"], "strategy": f"python:{result['name']}",
-            "params": {**result["params"], **({"mum": timeframe} if weekly else {})},
+            "ticker": row["symbol"], "strategy": f"python:{result['name']}", "params": {**result["params"], **bars.tag("mum", timeframe)},
             "start": development[row["symbol"]].index[0].date().isoformat(),
             "end": development[row["symbol"]].index[-1].date().isoformat(),
             "period": "gelistirme", "source": "ekran",

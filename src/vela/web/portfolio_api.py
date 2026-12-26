@@ -120,6 +120,21 @@ def refusal(sentence: str, reasons: dict[str, str], keys: list[str]) -> HTTPExce
     return HTTPException(400, f"{sentence}: {found[0]}" + (f" (ve {len(found) - 1} hata daha)" if len(found) > 1 else ""))
 
 
+def run_sleeve(number: int, sleeve: Sleeve, own: dict[str, pd.DataFrame], run_code: Callable) -> tuple[dict, str]:
+    """Kolun kodunu kendi mumunda çalıştırır (G-1772): (sonuç, mum); çalışmazsa 400."""
+    try:
+        timeframe = bars.daily_or_weekly(None, sleeve.code)
+        return bars.batch_runner(run_code, timeframe)(sleeve.code, own), timeframe
+    except ValueError as exc:
+        raise HTTPException(400, f"{number}. strateji: {exc}") from None
+
+
+def sleeve_notes(number: int, timeframe: str) -> list[str]:
+    if timeframe == bars.DAILY:
+        return []
+    return [f"{number}. strateji haftalık mumla çalıştı: karar haftanın son işlem gününün kapanışında verilir."]
+
+
 def common_period(frames: dict[str, pd.DataFrame], sleeve_positions: list[dict], default_start: pd.Timestamp | None,
                   start_note: str | None = None) -> tuple[pd.DataFrame, list[str]]:
     """Ortak dönemin kapanışları (en geç başlayan kolun ilk gününden en erken biten kolun son gününe) ve notları."""
@@ -280,15 +295,10 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                 raise refusal(f"{number}. strateji ({sleeve.target}): geliştirme döneminde veri yok", {**loaded.failed, **loaded.late}, target["symbols"])
             if warm:
                 sandbox.prewarm(len(body.sleeves) - number + 1)
-            try:
-                weekly = bars.daily_or_weekly(None, sleeve.code) == bars.WEEKLY  # G-1772: kol kendi mumunda çalışır
-                result = (bars.weekly_runner(run_code) if weekly else run_code)(sleeve.code, own)
-            except ValueError as exc:
-                raise HTTPException(400, f"{number}. strateji: {exc}") from None
+            result, timeframe = run_sleeve(number, sleeve, own, run_code)
             names.append(str(result["name"]))
-            timeframes.append(bars.WEEKLY if weekly else bars.DAILY)
-            if weekly:
-                notes.append(f"{number}. strateji haftalık mumla çalıştı: karar haftanın son işlem gününün kapanışında verilir.")
+            timeframes.append(timeframe)
+            notes += sleeve_notes(number, timeframe)
             for symbol, text in (result.get("errors") or {}).items():
                 errors[f"{number}. {symbol}"] = text
             lookahead = lookahead or lookahead_found(result)
