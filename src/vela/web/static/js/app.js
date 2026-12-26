@@ -52,6 +52,7 @@ import { setupParamSearchPage } from './param-search.js';
 import { setupParamProgress } from './param-progress.js';
 import { setupCausalPage } from './causal.js';
 import { setupCalendarPage } from './calendar.js';
+import { setupWorldEventsPage } from './world-events.js';
 import { setupNewsPage } from './news.js';
 import { setupNewsArchivePage } from './news-archive.js';
 import { setupCustomIndicatorEditor, refreshEditor } from './custom-indicators.js';
@@ -483,6 +484,7 @@ async function start() {
   setupParamSearchPage({ getEditorCode: () => document.getElementById('strateji-kodu')?.value ?? '' }); // G-830
   setupParamProgress(); // G-906: süren arama başka sayfalarda da görünür
   setupCausalPage(); // G-146: Strateji atölyesi → Nedensellik
+  setupWorldEventsPage(); // G-1601: Haberler → Olaylar
   setupCalendarPage(); // 07.12: ekonomik takvim
   setupNewsPage({ getSymbol: () => state.symbol }); // 11.12: Haberler → Başlıklar
   setupNewsArchivePage(); // G-784: Haberler → Haber arşivi

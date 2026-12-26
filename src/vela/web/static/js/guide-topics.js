@@ -320,6 +320,17 @@ export const TOPICS = [
   },
   {
     group: 'Haberler',
+    title: 'Olaylar',
+    covers: ['sayfa:olaylar'],
+    text: [
+      '2000 yılından bugüne dünya olayları ve büyük ülke seçimleri; en yenisi üstte, solda tarih cetveli.',
+      'Başlığa bas: ne oldu, ne kadar sürdü, sonrasında piyasalar ne yaptı. Sayılar nedeni kanıtlamaz.',
+    ],
+    target: () => $('sayfa-olaylar'),
+    page: 'olaylar',
+  },
+  {
+    group: 'Haberler',
     title: 'Ekonomik takvim',
     covers: ['sayfa:takvim'],
     text: [

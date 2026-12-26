@@ -14,6 +14,13 @@ export function span(className, text) {
   return element('span', className, text);
 }
 
+/** Yeni SVG öğesi, nitelikleriyle. */
+export function svgNode(tag, attributes = {}) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, String(value));
+  return node;
+}
+
 /** Test sonucunun notu; "Eksik veri:" ya da "Vadeli seri:" ile başlayan not uyarı kutusunda görünür (G-1161, G-1520). */
 export function resultNote(text) {
   return element('p', isDataWarning(text) ? 'uyari-kutusu' : 'not', text);
