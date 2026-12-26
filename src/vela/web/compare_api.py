@@ -17,6 +17,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from vela.strategies import sandbox
+from vela.research import bars
 from vela.ui.saved_strategies import MAX_CODE
 from vela.validation.cross_symbol import beats
 from vela.web.assumptions import Assumptions
@@ -25,7 +26,7 @@ from vela.web.risk_settings import RiskSettings
 MIN_STRATEGIES = 2
 MAX_STRATEGIES = 8
 # Tablo ve grafik için tek testin yanıtından alınan alanlar.
-ROW_KEYS = ("name", "params", "direction", "metrics", "equity", "sharpe_test", "lookahead", "history_id", "real",
+ROW_KEYS = ("name", "params", "timeframe", "direction", "metrics", "equity", "sharpe_test", "lookahead", "history_id", "real",
             "risk", "deflated_sharpe", "dsr_trials")
 
 
@@ -38,6 +39,7 @@ class StrategyCompare(BaseModel):
     """Karşılaştırma isteği. JSON olmalı: başka sitenin formu JSON gönderemez."""
     symbol: str
     strategies: list[CompareItem] = Field(min_length=MIN_STRATEGIES, max_length=MAX_STRATEGIES)
+    timeframe: str | None = None  # G-1772: boşsa her strateji kendi mumunda çalışır
     period: str = "gelistirme"
     cost_bps: float = 10.0
     assumptions: Assumptions = Assumptions()
@@ -81,7 +83,7 @@ def register_compare_routes(app: FastAPI, *, run_single: Callable[[Request, dict
     @app.post("/api/strategy/compare")
     def strategy_compare(request: Request, body: StrategyCompare) -> dict:  # async değil: testler sunucuyu bekletmesin
         check_own_page(request)  # önce: reddedilen istekte hiçbir şey çalışmaz
-        common = {"symbol": body.symbol, "timeframe": "1d", "period": body.period, "cost_bps": body.cost_bps,
+        common = {"symbol": body.symbol, "period": body.period, "cost_bps": body.cost_bps,
                   "assumptions": body.assumptions, "risk": body.risk}
         results, rows, errors = [], [], []
         try:
@@ -89,7 +91,11 @@ def register_compare_routes(app: FastAPI, *, run_single: Callable[[Request, dict
                 # Her strateji ayrı (tek kullanımlık) süreçte çalışır; kalanların süreçleri şimdiden açılır (G-246).
                 sandbox.prewarm(len(body.strategies) - done)
                 try:
-                    result = run_single(request, {**common, "code": item.code, "params": item.params})
+                    try:
+                        timeframe = bars.daily_or_weekly(body.timeframe, item.code)
+                    except ValueError as exc:
+                        raise HTTPException(400, str(exc)) from None
+                    result = run_single(request, {**common, "timeframe": timeframe, "code": item.code, "params": item.params})
                 except HTTPException as exc:
                     if exc.status_code != 400:  # sembol yok, veri yok: bütün stratejiler için aynı, karşılaştırma durur
                         raise

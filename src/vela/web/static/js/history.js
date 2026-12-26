@@ -8,6 +8,7 @@ import { beats, percent, decimal, tone, isoDay } from './format.js';
 import { $, element, confirmFirst, messageRow, setBoxStatus } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 import { assumptionsLabel } from './assumptions.js';
+import { withBar } from './bar-line.js';
 import { BAR_NAMES } from './research-bars.js';
 import { riskLabel } from './risk.js';
 import { formatMoment } from './clock.js';
@@ -61,7 +62,7 @@ async function openCode(id) {
       return;
     }
     const editor = $('strateji-kodu');
-    editor.value = item.code;
+    editor.value = withBar(item.code, item.assumptions?.timeframe); // G-1774: kaydın mumuyla
     editor.dispatchEvent(new Event('input')); // strateji paneli kodu saklar (G-095)
     expandPanel();
     showPage(null);

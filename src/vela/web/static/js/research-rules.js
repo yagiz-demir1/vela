@@ -11,6 +11,7 @@ import { openIndicatorEditor } from './custom-indicators.js';
 import { $, confirmFirst, element } from './dom.js';
 import { t } from './i18n.js';
 import { sendToParamSearch } from './param-search.js';
+import { withBar } from './bar-line.js';
 import { chosenBar } from './research-bars.js';
 import { chosenUniverse, universeRequest } from './research-symbols.js';
 import { createRuleForm, isSimple, loadRuleSeries } from './rule-form.js';
@@ -211,11 +212,10 @@ export async function rulesTest() {
 
 async function sendToRanges() {
   try {
-    if (chosenBar() !== '1d') throw new Error('Parametre arama günlük mumla çalışır: önce Mum seçimini Günlük yap.');
     if (universeRequest().symbols?.length === 0) throw new Error('Önce test edilecek en az bir hisse ekle.');
     const { name, code } = await rulesTest();
     sendToParamSearch({
-      label: name, code, cost: $('arastirma-maliyet').value, start: $('arastirma-baslangic').value,
+      label: name, code: withBar(code, chosenBar()), cost: $('arastirma-maliyet').value, start: $('arastirma-baslangic').value,
       ...chosenUniverse(),
     });
   } catch (error) {

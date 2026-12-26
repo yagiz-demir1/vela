@@ -16,7 +16,8 @@ import { EXAMPLE_GROUPS, OWN_CODE_EXAMPLES } from './own-code-examples.js';
 import { openCrossTest } from './cross-test.js';
 import { sentFields, showSent } from './sent-test.js';
 import { openSettings } from './settings.js';
-import { BAR_NAMES, borrowDaily, chosenBar, setupBars } from './research-bars.js';
+import { HOURLY_BARS, barOf, editorCode, withBar } from './bar-line.js';
+import { BAR_NAMES, borrowBar, choose as chooseBar, chosenBar, setupBars } from './research-bars.js';
 import { buildsOwnRules, openRules, rulesTest, setupRules } from './research-rules.js';
 import { chooseUniverse, loadUniverses, setupSymbolPicker, universeRequest } from './research-symbols.js';
 import { maximizeButton, reportSections, setReportBig, setupReportKeys } from './research-report.js';
@@ -131,6 +132,15 @@ function setOwnCode(code) {
   const box = $('arastirma-kodu');
   box.value = code;
   try { localStorage.setItem(OWN_CODE_KEY, code); } catch { /* kod bu oturumda geçerli */ }
+  if (barOf(code)) chooseBar(barOf(code)); // G-1774: kodda yazan mum seçilir
+}
+
+/** Mum düğmesine basılınca kodda yazan mum da değişir: ikisi ayrı şey söylemesin. */
+function writeBar(bar) {
+  const box = $('arastirma-kodu');
+  if (currentSource !== 'kendi' || !barOf(box.value)) return;
+  if (page.sent) box.value = withBar(box.value, bar);
+  else setOwnCode(withBar(box.value, bar));
 }
 
 /** G-1263: gönderilen kodu ve sembolleri yerleştirir; dönen işlev kullanıcının kendi kodunu ve seçimlerini geri koyar.
@@ -139,7 +149,7 @@ function fillSent(sent) {
   const box = $('arastirma-kodu');
   const before = { code: box.value, source: currentSource };
   const restoreSymbols = chooseUniverse(sent);
-  const restoreBar = borrowDaily();
+  const restoreBar = borrowBar(barOf(sent.code) ?? '1d');
   applySource('kendi');
   box.value = sent.code;
   return () => {
@@ -186,6 +196,7 @@ function setupOwnCode() {
     if (examples.value) dropSent();
     if (examples.value) {
       const { code } = OWN_CODE_EXAMPLES[Number(examples.value)];
+      chooseBar('1d'); // örnekler günlük mum için yazıldı
       setOwnCode(localCode(code));
       $('arastirma-kod-notu').hidden = !code.includes('opsiyon('); // G-1373: oynaklık endeksi her sembolde yok
     }
@@ -197,6 +208,7 @@ function setupOwnCode() {
     try {
       const { code } = await fetchSavedStrategy(load.value);
       dropSent(); // başka kod seçildi: gönderilen strateji bırakılır
+      chooseBar('1d'); // satırı olmayan kayıt günlüktür
       $('arastirma-kod-notu').hidden = true;
       setOwnCode(code);
     } catch (error) {
@@ -204,7 +216,7 @@ function setupOwnCode() {
     }
     load.value = '';
   });
-  $('arastirma-kod-editorden').addEventListener('click', () => { dropSent(); setOwnCode($('strateji-kodu')?.value ?? ''); });
+  $('arastirma-kod-editorden').addEventListener('click', () => { dropSent(); chooseBar('1d'); setOwnCode(editorCode()); });
 }
 
 function setupSource() {
@@ -240,7 +252,10 @@ function setupSource() {
       if (button.disabled) return;
       if (button.dataset.kaynak !== 'kendi') dropSent();
       applySource(button.dataset.kaynak, true);
-      if (currentSource === 'kendi') loadOwnCodeList(); // bu arada kaydedilen stratejiler de görünsün
+      if (currentSource !== 'kendi') return;
+      loadOwnCodeList(); // bu arada kaydedilen stratejiler de görünsün
+      const written = barOf($('arastirma-kodu').value);
+      if (written) chooseBar(written); // öbür kaynakta başka mum seçilmiş olabilir
     });
   }
   setupRules(() => applySource(currentSource));
@@ -621,10 +636,11 @@ function renderDetail(candidate, trials) {
   side.append(element('span', `karar ${DECISION_CLASSES[candidate.decision] ?? ''}`, capital(candidate.decision)),
     maximizeButton(fitChart)); // G-770: rapor bütün sayfada
   header.append(title, side);
-  const code = element('pre', 'aday-kodu', localCode(candidate.code));
+  const { universe, universe_name: universeName, timeframe } = page.data.session;
+  const ownBar = { ...candidate, code: withBar(candidate.code, timeframe) }; // G-1774: gittiği her yerde aynı mumda çalışır
+  const code = element('pre', 'aday-kodu', localCode(ownBar.code));
   code.id = 'aday-kodu';
   code.translate = false; // kodun kendisi çevrilmez; hazır yorum satırları sayfanın dilinde (G-1359)
-  const { universe, universe_name: universeName } = page.data.session;
   const chartLabel = element('div', 'grafik-etiketi', `Sermaye eğrisi · strateji (beyaz) ve al-tut (gri, ${universeName}${universe.length === 1 ? '' : ' eşit ağırlıklı'})`);
   const chart = element('div', 'aday-grafigi');
   chart.id = 'aday-grafigi';
@@ -637,17 +653,16 @@ function renderDetail(candidate, trials) {
   const workshop = element('button', 'dugme', 'Atölyede aç');
   workshop.type = 'button';
   workshop.id = 'atolyede-ac';
-  workshop.addEventListener('click', () => openInWorkshop(localCode(candidate.code)));
+  workshop.addEventListener('click', () => openInWorkshop(localCode(ownBar.code)));
   // G-540: fikir tek evrene şansla uymuş olabilir; aynı kodu başka listelerde dene (Çapraz test sekmesi).
   const cross = element('button', 'dugme', 'Başka sembollerde test et');
   cross.type = 'button';
   cross.id = 'capraza-gonder';
-  const { timeframe } = page.data.session; // G-1712: öteki testler günlük mumla çalışır
-  cross.disabled = !candidate.result || Boolean(timeframe);
-  if (timeframe) cross.title = 'Çapraz test günlük mumla çalışır.';
+  const hourly = HOURLY_BARS.includes(timeframe); // saatlikte çapraz test yok, final dönemi hiç açılmaz
+  cross.disabled = !candidate.result || hourly;
+  if (hourly) cross.title = 'Çapraz test saatlik mumla çalışmaz.';
   cross.addEventListener('click', () => openCrossTest(candidate, page.data.session));
   const buttons = element('div', 'detay-dugmeleri');
-  const hourly = Boolean(timeframe) && timeframe !== '1w'; // saatlikte final dönemi hiç açılmaz
   buttons.append(...(hourly ? [] : [finalButton]), cross, workshop);
 
   const note = hourly ? '' : element('p', 'soluk-not', 'Final dönem her aday için bir kez açılır; sonuca bakıp stratejiyi değiştirmek '
@@ -658,9 +673,9 @@ function renderDetail(candidate, trials) {
   parts.push(...reportSections(candidate));
   parts.push(element('h4', 'rapor-basligi', 'Denetimler'), checks(candidate, trials));
   parts.push(element('h4', 'rapor-basligi', 'Kod'), code, buttons, note,
-    timeframe ? element('p', 'soluk-not', 'Kaydedilen kod takipte ve çapraz testte günlük mumla çalışır; sonucu bu testten farklı çıkar.') : '');
+    hourly ? element('p', 'soluk-not', 'Saatlik strateji takibe, alarma ve çapraz teste alınamaz: orada yalnız günlük ve haftalık mum var.') : '');
   // G-771: adayı adlandırıp kaydet (sol taraftaki "Kayıtlı stratejiler"e eklenir); başlığın hemen altında
-  parts.splice(1, 0, saveRow(candidate, page.data.session));
+  parts.splice(1, 0, saveRow(ownBar, page.data.session));
   detail.replaceChildren(...parts);
   renderChart(chart, candidate.result);
 }
@@ -727,6 +742,10 @@ async function start() {
   }
   if (source === 'kendi' && !built && !code) {
     renderInputError('Önce strateji kodunu yaz ya da kayıtlı bir stratejiyi yükle.');
+    return;
+  }
+  if (barOf(code) && barOf(code) !== chosenBar()) { // saatlik kod, kripto olmayan sembol: günlüğe dönmez
+    renderInputError('Bu kod saatlik mumla çalışıyor: kripto sembol seç ya da Mum seçimini değiştir.');
     return;
   }
   const target = universeRequest(); // G-570: liste ya da elle seçilen hisseler
@@ -825,7 +844,7 @@ export function setupResearchPage() {
   setupReportKeys(fitChart);
   setupSavedList(openInWorkshop);
   setupSymbolPicker();
-  setupBars();
+  setupBars(writeBar);
   setupSource();
   setupOwnCode();
   $('arastirma-baslat').addEventListener('click', start);

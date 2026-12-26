@@ -33,6 +33,7 @@ from vela.engine.portfolio import align_closes, cost_rates, equal_weight, run_po
 from vela.indicators.coverage import flat_notes, late_notes, roll_notes
 from vela.metrics import finite_or_none, hit_rate, trade_count
 from vela.metrics.trades import net_trade_returns, profit_factor
+from vela.research import bars
 from vela.research.evaluate import members_only, weekly_points
 from vela.results.db import log_screen_trials, screen_trials
 from vela.strategies import sandbox
@@ -117,6 +118,21 @@ def refusal(sentence: str, reasons: dict[str, str], keys: list[str]) -> HTTPExce
     if not found:
         return HTTPException(400, f"{sentence}.")
     return HTTPException(400, f"{sentence}: {found[0]}" + (f" (ve {len(found) - 1} hata daha)" if len(found) > 1 else ""))
+
+
+def run_sleeve(number: int, sleeve: Sleeve, own: dict[str, pd.DataFrame], run_code: Callable) -> tuple[dict, str]:
+    """Kolun kodunu kendi mumunda çalıştırır (G-1772): (sonuç, mum); çalışmazsa 400."""
+    try:
+        timeframe = bars.daily_or_weekly(None, sleeve.code)
+        return bars.batch_runner(run_code, timeframe)(sleeve.code, own), timeframe
+    except ValueError as exc:
+        raise HTTPException(400, f"{number}. strateji: {exc}") from None
+
+
+def sleeve_notes(number: int, timeframe: str) -> list[str]:
+    if timeframe == bars.DAILY:
+        return []
+    return [f"{number}. strateji haftalık mumla çalıştı: karar haftanın son işlem gününün kapanışında verilir."]
 
 
 def common_period(frames: dict[str, pd.DataFrame], sleeve_positions: list[dict], default_start: pd.Timestamp | None,
@@ -267,6 +283,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         sleeve_positions: list[dict[str, pd.Series]] = []
         sleeve_orders: list[dict] = []  # G-1450: kolun sembol → (emirler, giriş koşulunun yenilendiği günler); emirsiz kolda boş
         measured_frames: dict[str, pd.DataFrame] = {}
+        timeframes: list[str] = []
         per_symbol = body.assumptions.model_copy(update={"cash": "none"})  # faiz portföy düzeyinde hesaplanır
         lookahead = False
         late_series: list[dict] = []  # G-1161
@@ -278,11 +295,10 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                 raise refusal(f"{number}. strateji ({sleeve.target}): geliştirme döneminde veri yok", {**loaded.failed, **loaded.late}, target["symbols"])
             if warm:
                 sandbox.prewarm(len(body.sleeves) - number + 1)
-            try:
-                result = run_code(sleeve.code, own)
-            except ValueError as exc:
-                raise HTTPException(400, f"{number}. strateji: {exc}") from None
+            result, timeframe = run_sleeve(number, sleeve, own, run_code)
             names.append(str(result["name"]))
+            timeframes.append(timeframe)
+            notes += sleeve_notes(number, timeframe)
             for symbol, text in (result.get("errors") or {}).items():
                 errors[f"{number}. {symbol}"] = text
             lookahead = lookahead or lookahead_found(result)
@@ -385,7 +401,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             returns[index] = alone["returns"] - (idle if cash_returns is not None else 0.0)
             sleeves_out.append({
                 "name": names[index],
-                "target": body.sleeves[index].target,
+                "target": body.sleeves[index].target, "timeframe": timeframes[index],
                 "weight": allocation[index], "symbols": len(sleeve_positions[index]),
                 "metrics": {**summary_metrics(alone["equity"], sleeve_base),
                             **pooled_ratios(prices, [own_weights[own]], [chosen], costs)},

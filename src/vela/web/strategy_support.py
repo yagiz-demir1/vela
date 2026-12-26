@@ -1,5 +1,6 @@
 """Strateji bu bölümde ölçülebilir mi (G-1700)? Kod çalıştırılmadan, veri indirilmeden cevaplanır.
 
+Saatlik strateji bu bölümlerin hiçbirinde, haftalık strateji katman, emir ya da açılış işlemi varsa ölçülemez (G-1772).
 Çapraz test ve toplu test katmanlı stratejiyi (G-1701) ve gün içi emirleri ölçer; açılışla işlem yapanı ölçemez. Karma katmanlıyı da ölçemez. Çalıştırıcı da reddeder (`sandbox._check_timing`), ama ancak bütün listenin verisi
 okunduktan sonra. `POST /api/strategy/support` `{code, section, risk?}` → `{refused: mesaj ya da null}`.
 """
@@ -10,6 +11,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
 from vela.engine.sessions import CLOSE_ONLY, TIMINGS, unknown_timing
+from vela.research import bars
 from vela.strategies.sandbox import LAYERS_REFUSED, ORDERS_REFUSED, check_code, timing_refused
 from vela.ui.saved_strategies import MAX_CODE, strategy_timing, uses_layers, uses_orders
 from vela.web.layered_measure import RISK_WITH_LAYERS
@@ -26,8 +28,14 @@ class SupportCheck(BaseModel):
     risk: RiskSettings = RiskSettings()
 
 
-def refusal_reason(code: str, section: Section, risk: RiskSettings = RiskSettings()) -> str | None:
+def refusal_reason(code: str, section: Section, risk: RiskSettings = RiskSettings(), timeframe: str | None = None) -> str | None:
     """Bölümün bu kodu ölçememe nedeni; ölçebiliyorsa None. Çalıştırıcının sırası ve metinleriyle aynıdır."""
+    try:
+        weekly = bars.daily_or_weekly(timeframe, code) == bars.WEEKLY
+    except ValueError as exc:
+        return str(exc)
+    if weekly and (reason := bars.refusal(strategy_timing(code), uses_layers(code), uses_orders(code))):
+        return reason
     if section not in ORDER_SECTIONS and uses_orders(code):
         return ORDERS_REFUSED
     if uses_layers(code):
@@ -41,10 +49,10 @@ def refusal_reason(code: str, section: Section, risk: RiskSettings = RiskSetting
     return None if timing in CLOSE_ONLY else timing_refused(timing)
 
 
-def check_supported(code: str, section: Section, risk: RiskSettings = RiskSettings()) -> None:
+def check_supported(code: str, section: Section, risk: RiskSettings = RiskSettings(), timeframe: str | None = None) -> None:
     """Kod izinli ve bölümde ölçülebilir mi; değilse ValueError. Veri indirilmeden önce çağrılır."""
     check_code(code)
-    if (reason := refusal_reason(code, section, risk)) is not None:
+    if (reason := refusal_reason(code, section, risk, timeframe)) is not None:
         raise ValueError(reason)
 
 

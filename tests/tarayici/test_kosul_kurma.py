@@ -535,7 +535,8 @@ def test_weekly_candles_are_tested_and_remembered(app):
     assert "Haftalık" in status.inner_text() and "Önceki test" not in status.inner_text()
     app.page.click("#aday-tablosu tbody tr[data-aday]")
     assert "haftanın son işlem gününün kapanışında" in app.page.inner_text("#aday-detay")
-    assert app.page.locator("#aday-detay button", has_text="Başka sembollerde test et").is_disabled()
+    assert app.page.inner_text("#aday-kodu").startswith("# Mum: 1w")
+    assert app.page.locator("#aday-detay button", has_text="Başka sembollerde test et").is_enabled()
     set_bar(app, "1d")
     assert status.inner_text().startswith("Önceki test")  # mum değişince sonuç eski sayılır
     set_bar(app, "1w")
@@ -543,6 +544,54 @@ def test_weekly_candles_are_tested_and_remembered(app):
     app.open_workshop("arastirma")
     app._wait("() => document.querySelector('#arastirma-mum [data-mum=\"1w\"]').getAttribute('aria-pressed') === 'true'",
               None, 10_000, "Mum seçimi hatırlanmadı")
+    assert app.problems == []
+
+
+def test_weekly_candidate_stays_weekly_in_the_cross_test_and_the_saved_list(app):
+    """G-1774: aday kaydedilir, çapraz teste gider, atölyede açılır; hepsinde ölçüldüğü mumla."""
+    open_rules(app, "kosul")
+    set_bar(app, "1w")
+    run(app)
+    app.page.click("#aday-tablosu tbody tr[data-aday]")
+    app.page.fill("#aday-kayit-adi", "Haftalık aday")
+    app.page.click("#aday-kaydet")
+    app._wait("() => document.querySelector('#kayitli-fikirler tbody').textContent.includes('haftalık')", None, 10_000,
+              "Kayıtlı stratejide mum yazmıyor")
+    app.page.click("#aday-detay button:has-text('Başka sembollerde test et')")
+    app.page.wait_for_selector("#capraz-listeler input")
+    for box in app.page.locator("#capraz-listeler input").all():
+        box.set_checked(box.get_attribute("value") == "Emtia")
+    with app.page.expect_request("**/api/strategy/batch") as sent:
+        app.page.click("#capraz-baslat")
+    assert "# Mum: 1w\n" in sent.value.post_data_json["code"]
+    app._wait("() => document.getElementById('capraz-notlar').textContent.includes('Haftalık mum')", None, 60_000,
+              "Çapraz test haftalık çalışmadı")
+    app.open_workshop("arastirma")
+    app.page.click("#aday-detay button:has-text('Atölyede aç')")
+    assert app.page.evaluate("() => document.getElementById('strateji-mum').value") == "1w"
+    assert app.problems == []
+
+
+def test_hourly_code_is_never_tested_on_daily_candles(app):
+    """G-1774: saatlik yazılmış kod kripto olmayan sembolde günlüğe dönmez; Günlük'e basınca koddaki mum da değişir."""
+    app.open()
+    app.open_workshop("arastirma")
+    app.page.click('#arastirma-kaynak [data-kaynak="kendi"]')
+    app.page.select_option("#arastirma-evren", "Emtia")
+    app.page.fill("#arastirma-kodu", '# Mum: 4h\n@strateji(ad="Dört saat")\ndef k(f, g, p):\n    ust = f.close > g.sma(20)\n    return ust, ~ust\n')
+    app.page.click("#arastirma-baslat")
+    assert "saatlik mumla çalışıyor" in app.page.inner_text("#arastirma-durum")
+    app.page.click('#arastirma-kaynak [data-kaynak="sablon"]')
+    set_bar(app, "1w")  # kalıpların mumu; öbür kaynakta duran koda dokunmaz
+    app.page.click('#arastirma-kaynak [data-kaynak="kendi"]')
+    assert app.page.input_value("#arastirma-kodu").startswith("# Mum: 4h\n")
+    app.page.fill("#arastirma-kodu", "# Mum: 1w\nx = 1\n")
+    assert pressed(app) == "1w"
+    app.page.select_option("#arastirma-kod-ornek", "0")
+    assert pressed(app) == "1d"  # örnekler günlük mum için yazıldı
+    app.page.fill("#arastirma-kodu", "# Mum: 1w\n@strateji(ad='x')\n")
+    set_bar(app, "1d")
+    assert app.page.input_value("#arastirma-kodu").startswith("@strateji")
     assert app.problems == []
 
 
