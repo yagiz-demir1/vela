@@ -736,6 +736,9 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .gecmis-ayrinti .rapor-bolumleri { display: block; }
 .gecmis-ayrinti .rapor-tablo-cercevesi { max-height: 440px; overflow: auto; }
 .gecmis-ayrinti .sinav-tablosu thead th { text-align: left; }
+/* G-1595: dış listenin sütun kuralları (dar ve ortalı ilk hücre, sola yaslı 5. başlık) iç tabloya uygulanmaz */
+#gecmis-tablosu .arama-denemeleri .deneme-adi { width: auto; min-width: 260px; text-align: left; white-space: normal; }
+#gecmis-tablosu .arama-denemeleri th:not(:first-child) { text-align: right; }
 .gecmis-ayrinti .aday-grafigi { height: 240px; margin-top: 6px; }
 .gecmis-ayrinti .rapor-tablosu td.sinav-nedeni { text-align: left; white-space: normal; }
 .gecmis-ayrinti .rapor-tablosu tr[data-sinav] > :not(.sinav-nedeni) { text-align: left; vertical-align: top; }
