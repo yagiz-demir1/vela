@@ -19,6 +19,7 @@ import { getAssumptions } from './assumptions.js';
 import { createSymbolPicker } from './research-symbols.js';
 import { openResearchCandidate } from './research.js';
 import { renderAverage, renderParamMap } from './param-map.js';
+import { changingParams, decisionCell, orderRuns, reportButton } from './search-runs.js'; // G-1595: ortak tablo parçaları
 import { sentFields, showSent } from './sent-test.js';
 import { onProgress, watchSearch, durationText } from './param-progress.js';
 
@@ -32,11 +33,6 @@ const EDITOR = '__editor__';
 const SENT = '__gonderilen__'; // G-1263: Sonuç geçmişinden gönderilen kod
 const CHOICE_KEY = 'vela.parametre.strateji';
 const STATUS_NAMES = { calisiyor: 'çalışıyor', bitti: 'bitti', durduruldu: 'durduruldu', hata: 'hata' };
-const DECISION_CLASSES = {
-  'final testine hazır': 'hazir', 'geleceğe bakıyor': 'ciddi', 'zayıf': 'zayif', hata: 'hata', 'ölçülüyor': 'zayif', 'ölçülemedi': 'zayif',
-};
-
-const capital = (text) => text.charAt(0).toLocaleUpperCase('tr-TR') + text.slice(1);
 const symbols = createSymbolPicker('parametre', () => updateEstimate());
 const page = {
   code: '', params: {}, sessionId: null, data: null, pollTimer: null, token: 0, getEditorCode: () => '',
@@ -338,8 +334,7 @@ function render() {
   const { session, candidates } = page.data;
   const running = session.status === 'calisiyor';
   // Parametre sütunları: bu oturumda değişen sayı parametreleri (adayların kodundan; hatalı adaylarda da görünür)
-  const values = candidates.map((c) => c.code_params ?? {});
-  const names = Object.keys(values[0] ?? {}).filter((name) => new Set(values.map((v) => v[name])).size > 1);
+  const names = changingParams(candidates);
   const head = $('parametre-sonuclar').querySelector('thead tr');
   const fixed = ['Sharpe', "Al-tut'a fark", 'Kayan pencere', 'Şans olasılığı', 'İşlem', 'Karar', ''];
   head.replaceChildren(...names.map((name) => {
@@ -347,10 +342,7 @@ function render() {
     th.translate = false;
     return th;
   }), ...fixed.map((text) => element('th', '', text)));
-  // G-844: 3'ten az işlemli kombinasyon (nakit faiziyle yüksek Sharpe gösterebilir) en iyi sayılmaz: işlemlilerin altında
-  const rank = (c) => (c.result ? (c.few_trades ? 1 : 0) : 2);
-  const ordered = [...candidates].sort((a, b) => rank(a) - rank(b)
-    || (b.result?.metrics.sharpe ?? -Infinity) - (a.result?.metrics.sharpe ?? -Infinity));
+  const ordered = orderRuns(candidates);
   const shown = page.allRows ? ordered : ordered.slice(0, FIRST_ROWS);
   const more = $('parametre-hepsi');
   more.hidden = shown.length === ordered.length;
@@ -361,29 +353,17 @@ function render() {
     row.dataset.aday = String(candidate.id);
     const result = candidate.result;
     const excess = result ? result.metrics.total_return - result.benchmark.total_return : null;
-    const open = element('button', 'dugme kucuk-dugme', 'Raporu aç');
-    open.type = 'button';
-    open.title = 'Geriye dönük testte bu kombinasyonun raporunu aç: kaydet, final ve çapraz test oradan';
-    open.addEventListener('click', () => openResearchCandidate(page.sessionId, candidate.id));
     const action = element('td');
-    action.append(open);
-    const error = element('td', 'karar hata', 'Hata');
-    if (candidate.error) error.title = candidate.error;
-    const trades = result?.metrics.trades;
-    let decision = result ? element('td', `karar ${DECISION_CLASSES[candidate.decision] ?? ''}`, capital(candidate.decision)) : error;
-    if (candidate.few_trades) {
-      row.dataset.islemYok = '1';
-      decision = element('td', 'karar zayif', trades ? `Çok az işlem (${trades})` : 'İşlem yok');
-      decision.title = "3'ten az işlem: Sharpe'ı anlamlı değil (para nakitte faiz kazanmış olabilir); en iyi sayılmaz";
-    }
+    action.append(reportButton(() => openResearchCandidate(page.sessionId, candidate.id)));
+    if (candidate.few_trades) row.dataset.islemYok = '1';
     row.append(
       ...names.map((name) => element('td', 'parametre-degeri', String(params[name] ?? '–'))),
       element('td', '', result ? decimal(result.metrics.sharpe) : '–'),
       element('td', '', percent(excess, true)),
       element('td', '', windowsText(result)),
       element('td', '', percent(candidate.chance_p)),
-      element('td', '', result ? String(trades) : '–'),
-      decision,
+      element('td', '', result ? String(result.metrics.trades) : '–'),
+      decisionCell(candidate),
       action,
     );
     return row;

@@ -12,6 +12,7 @@ import { sendToParamSearch } from './param-search.js';
 import { openResearchCandidate, sendToBacktest } from './research.js';
 import { WORST_BEST_LABEL, profitFactorText, worstBestText } from './trade-measures.js';
 import { metricsSection, reportSections, section, table } from './research-report.js';
+import { runsSection } from './search-runs.js';
 
 const MARKS = { gecti: ['✓', 'Geçti'], kaldi: ['✗', 'Kaldı'], orta: ['!', 'Sınırda'], yok: ['–', 'Ölçülmedi'] };
 const isWorkshop = (item) => item.kind === 'atolye' || item.kind === 'parametre';
@@ -200,6 +201,8 @@ export async function historyDetail(item, rows, tools) {
   parts.push(childSection(item, rows, tools));
   const grid = element('div', 'gecmis-ayrinti-bolumleri');
   grid.append(...parts);
-  node.append(...originLine(item, rows, tools), actions, note, grid);
+  const runs = item.kind !== 'parametre' ? [] : [runsSection(data.candidates, { makeTable: table, makeSection: section,
+    open: (id) => openResearchCandidate(item.session_id, id) })]; // G-1595
+  node.append(...originLine(item, rows, tools), actions, note, ...runs, grid);
   return { node, draw };
 }
