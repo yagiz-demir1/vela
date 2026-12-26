@@ -36,13 +36,13 @@ def test_default_index_country_change_and_restore(app):
     wait_loaded(app)
     assert pressed(app, "isi-ulkeler") == "tr" and pressed(app, "isi-endeksler") == "BIST30"
     assert set(boxes(app)) == members("BIST30") and len(boxes(app)) == 30
-    assert app.page.inner_text("#isi-ozet").startswith("BIST 30 · 30 hisse · ")
+    assert app.page.text_content("#isi-ozet").startswith("BIST 30Hisse30Yükselen")
 
     app.page.click('#isi-ulkeler [data-deger="us"]')
     wait_loaded(app)
     assert pressed(app, "isi-endeksler") == "NASDAQ100"
     assert set(boxes(app)) == members("NASDAQ100")  # 60'tan çok hisse: iki parça
-    assert "1 hissenin verisi alınamadı" in app.page.inner_text("#isi-ozet")  # sahte kaynakta SNDK hata verir
+    assert "Verisi alınamayan1" in app.page.text_content("#isi-ozet")  # sahte kaynakta SNDK hata verir
 
     app.page.click('#isi-ulkeler [data-deger="de"]')
     wait_loaded(app)
@@ -163,12 +163,12 @@ def test_failed_part_does_not_stop_the_rest(app):
     app.page.click('#isi-ulkeler [data-deger="us"]')
     wait_loaded(app)
     app.page.click('#isi-donemler [data-deger="1a"]')
-    text = app.page.inner_text("#isi-ozet")
-    assert len(asked) == 2 and "Yükleniyor" not in text and "hissenin verisi alınamadı" in text
+    text = app.page.text_content("#isi-ozet")
+    assert len(asked) == 2 and "Yükleniyor" not in text and "Verisi alınamayan" in text
     assert set(boxes(app)) == members("NASDAQ100")
     app.page.click("#isi-yenile")
     wait_loaded(app)
-    assert "1 hissenin verisi alınamadı" in app.page.inner_text("#isi-ozet")
+    assert "Verisi alınamayan1" in app.page.text_content("#isi-ozet")
     app.problems.clear()  # beklenen 500
 
 

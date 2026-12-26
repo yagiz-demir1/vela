@@ -4,7 +4,7 @@
 // içeride durur. Satıra tıklayınca şirketin, "Grafik" düğmesine basınca endeksin grafiği açılır.
 
 import { fetchExplorer } from './api.js';
-import { $, element, span } from './dom.js';
+import { $, element, setBoxStats, span, statBox } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 
 const KEY = 'vela.gezgin';
@@ -165,8 +165,7 @@ function renderCompanies(country) {
   const parts = [country.name];
   if (choice.index) parts.push(names[choice.index] ?? choice.index);
   if (choice.sector) parts.push(choice.sector);
-  parts.push(`${rows.length} şirket`);
-  $('gezgin-ozet').textContent = parts.join(' · ');
+  setBoxStats('gezgin-ozet', [parts.join(' · '), statBox('Şirket', rows.length)]);
 }
 
 function render() {

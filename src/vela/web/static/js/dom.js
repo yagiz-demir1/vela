@@ -89,6 +89,20 @@ export function setBoxStatus(id, text, kind = 'bos') {
   box.dataset.durum = kind;
 }
 
+/** G-1680: sayı hapı (etiket ve değer yan yana). "0" sönüktür; renk `kind` ile gelir: hata, uyari, tamam, sifir. */
+export function statBox(label, value, kind = '') {
+  const box = element('span', `sayi-kutusu ${String(value) === '0' ? 'sifir' : kind}`.trim());
+  box.append(element('small', '', label), element('b', '', String(value)));
+  return box;
+}
+
+/** Sonuç satırı: düz yazı parçaları ve sayı kutuları yan yana; boş parçalar atlanır. */
+export function setBoxStats(id, parts, kind = 'bos') {
+  const box = $(id);
+  box.replaceChildren(...parts.filter(Boolean).map((part) => (typeof part === 'string' ? element('span', '', part) : part)));
+  box.dataset.durum = kind;
+}
+
 /** Tablonun bütün sütunlarını kaplayan tek bilgi satırı (boş liste, yükleniyor, hata). */
 export function messageRow(text, columns) {
   const cell = element('td', 'soluk-not', text);
