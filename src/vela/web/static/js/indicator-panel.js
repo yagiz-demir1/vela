@@ -14,6 +14,7 @@ import {
   LINE_STYLES, MAX_PANELS, PRICE_SOURCES, bandFill, cleanExtras, coloredPoints, colorModes, compactLook, fillPair,
   levelsOf, levelsText, lineLook, parseLevels, readPreset, rowColors, usesOwnColor, withAlpha, writePreset,
 } from './indicator-style.js';
+import { buildIndicatorWindow } from './indicator-menu.js';
 import { SOURCE_TIMEFRAMES, isHigherTimeframe } from './timeframes.js';
 import { state } from './state.js';
 import { $, span, setStatus } from './dom.js';
@@ -272,6 +273,7 @@ function setupIndicatorMenu() {
 
   const close = () => { menu.style.display = 'none'; };
   const open = () => {
+    menu.style.setProperty('--gm-ust', `${Math.round(btn.getBoundingClientRect().bottom) + 4}px`);
     menu.style.display = 'block';
     const search = $('gosterge-ara');
     if (search) {
@@ -345,6 +347,8 @@ export function foldText(text) {
   return String(text ?? '').toLocaleLowerCase('tr').replace(/[çğıöşüâîû]/g, (ch) => FOLD[ch] ?? ch);
 }
 
+let refreshIndicatorWindow = () => {};
+
 /** Menüyü süzer: eşleşen gösterge düğmeleri kalır, boş kalan grup başlığı gizlenir. Döner: görünen ilk düğme. */
 function filterIndicatorMenu(query) {
   const menu = $('gosterge-menusu');
@@ -355,9 +359,7 @@ function filterIndicatorMenu(query) {
     button.hidden = !show;
     if (show && !first) first = button;
   }
-  for (const group of menu.querySelectorAll('.menu-grup')) {
-    group.hidden = ![...group.querySelectorAll('button[data-gosterge]')].some((b) => !b.hidden);
-  }
+  refreshIndicatorWindow();
   const empty = menu.querySelector('.menu-bos');
   if (empty) empty.hidden = first !== null;
   return first;
@@ -370,6 +372,7 @@ function renderIndicatorMenu() {
     b.type = 'button';
     b.className = className;
     b.textContent = text;
+    b.title = text; // dar sütunda "…" ile kısalan ad
     b.onclick = () => {
       menu.style.display = 'none';
       onClick();
@@ -383,16 +386,6 @@ function renderIndicatorMenu() {
     b.dataset.arama = foldText(`${def.title} ${def.name} ${(def.outputs || []).join(' ')} ${groupTitle}`);
     return b;
   };
-  const group = (title, buttons) => {
-    const box = document.createElement('div');
-    box.className = 'menu-grup';
-    const heading = document.createElement('div');
-    heading.className = 'menu-grup-basligi';
-    heading.textContent = title;
-    box.append(heading, ...buttons);
-    return box;
-  };
-
   const write = item('✎ Kendin yap…', () => openCustomEditor?.(), 'menu-ozel');
   write.id = 'gosterge-yaz';
   write.title = 'Kendi göstergeni Python ile yaz';
@@ -421,21 +414,22 @@ function renderIndicatorMenu() {
   const byName = new Map(defs.filter((def) => !def.custom).map((def) => [def.name, def]));
   const sections = [];
   const custom = defs.filter((def) => def.custom);
-  if (custom.length) sections.push(group('Kendi göstergelerim', custom.map((def) => entry(def, 'kendi', '★ '))));
+  if (custom.length) sections.push({ title: 'Kendi göstergelerim', buttons: custom.map((def) => entry(def, 'kendi', '★ ')) });
   const placed = new Set();
   for (const [title, names] of INDICATOR_GROUPS) {
     const buttons = names.filter((name) => byName.has(name)).map((name) => { placed.add(name); return entry(byName.get(name), title); });
-    if (buttons.length) sections.push(group(title, buttons));
+    if (buttons.length) sections.push({ title, buttons });
   }
   const rest = defs.filter((def) => !def.custom && !placed.has(def.name)).map((def) => entry(def, 'Diğer'));
-  if (rest.length) sections.push(group('Diğer', rest));
+  if (rest.length) sections.push({ title: 'Diğer', buttons: rest });
 
   const empty = document.createElement('div');
   empty.className = 'menu-bos';
   empty.textContent = 'Gösterge bulunamadı.';
   empty.hidden = true;
 
-  menu.replaceChildren(write, search, ...sections, empty);
+  refreshIndicatorWindow = buildIndicatorWindow(menu, { search, write, sections, empty });
+  refreshIndicatorWindow();
 }
 
 /** Gösterge tanımlarını yeniden okur (kendi göstergesi kaydedilince ya da silinince, 06.12).

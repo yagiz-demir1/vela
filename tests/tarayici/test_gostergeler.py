@@ -193,9 +193,9 @@ def test_menu_starts_with_custom_button_and_search_filters(app):
     app.open()
     app.page.click("#gostergeler")
     app.page.wait_for_selector("#gosterge-menusu", state="visible")
-    # İlk öğe "Kendin yap", hemen altında arama kutusu, arama odakta.
-    first = app.page.locator("#gosterge-menusu > *").first
-    assert first.get_attribute("id") == "gosterge-yaz"
+    # G-1685: üst satırda arama kutusu ile "Kendin yap", arama odakta.
+    head = app.page.locator("#gosterge-menusu .gm-ust")
+    assert head.locator("#gosterge-ara, #gosterge-yaz").count() == 2
     assert app.page.evaluate("() => document.activeElement?.id") == "gosterge-ara"
     names = menu_names(app)
     for name in ("sma", "rsi", "supertrend", "psar", "mfi", "stoch_rsi", "aroon", "hma", "vwma", "cmf"):
@@ -547,4 +547,55 @@ def test_sixth_indicator_pack_is_in_the_menu_and_draws(app):
     app.page.wait_for_function(
         "() => [...document.querySelectorAll('#gosterge-listesi .degerler')].length === 6"
         " && [...document.querySelectorAll('#gosterge-listesi .degerler')].every((el) => /\\d/.test(el.innerText))")
+    assert app.problems == []
+
+
+def box(app, selector):
+    return app.page.locator(selector).first.bounding_box()
+
+
+def test_indicator_window_is_large_with_a_category_list(app):
+    """G-1685, G-1686, G-1687: büyük pencere; solda simgeli kategoriler, tıklayınca sağdaki liste o bölüme atlar."""
+    app.open()
+    app.page.click("#gostergeler")
+    window = box(app, "#gosterge-menusu")
+    assert window["width"] >= 900 and window["height"] >= 500
+    sides = app.page.locator("#gosterge-menusu .gm-kategori:visible")
+    groups = app.page.locator("#gosterge-menusu .menu-grup:visible")
+    assert sides.count() == groups.count() >= 10
+    assert app.page.locator("#gosterge-menusu .gm-kategori svg").count() == sides.count()
+    assert "active" in sides.first.get_attribute("class")
+
+    for title in ("Makro", "Hacim"):
+        side = app.page.locator("#gosterge-menusu .gm-kategori", has_text=title)
+        side.click()
+        app.page.wait_for_function(
+            "(title) => document.querySelector('.gm-kategori.active')?.textContent.includes(title)", arg=title)
+        heading = app.page.locator("#gosterge-menusu .menu-grup-basligi", has_text=title)
+        assert heading.bounding_box()["y"] >= box(app, "#gosterge-menusu .gm-liste")["y"] - 1
+        assert heading.is_visible()
+        assert app.page.is_visible("#gosterge-menusu")
+    assert abs(heading.bounding_box()["y"] - box(app, "#gosterge-menusu .gm-liste")["y"]) < 20
+
+    # Aramada eşleşmesi olmayan kategori soldan da gizlenir, sayılar eşleşenleri gösterir.
+    app.page.fill("#gosterge-ara", "süper")
+    assert sides.count() == 1
+    assert sides.first.locator(".gm-sayi").inner_text() == "2"
+    app.page.fill("#gosterge-ara", "")
+    assert sides.count() == groups.count() >= 10
+    assert app.problems == []
+
+
+def test_indicator_window_fits_a_small_screen(app):
+    """G-1688: küçük pencerede taşmaz, liste kaydırılır."""
+    app.page.set_viewport_size({"width": 640, "height": 480})
+    app.open()
+    app.page.click("#gostergeler")
+    window = box(app, "#gosterge-menusu")
+    assert window["x"] >= 0 and window["x"] + window["width"] <= 640
+    assert window["y"] >= 0 and window["y"] + window["height"] <= 480
+    assert app.page.evaluate("() => { const l = document.querySelector('.gm-liste'); "
+                             "return l.scrollHeight > l.clientHeight && l.scrollWidth <= l.clientWidth; }")
+    app.page.click("#gosterge-menusu button[data-gosterge='sma']")
+    app.page.wait_for_selector("#gosterge-menusu", state="hidden")
     assert app.problems == []
