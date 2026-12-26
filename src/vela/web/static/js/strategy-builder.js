@@ -5,6 +5,7 @@
 
 import { fetchStrategyTemplates, postRulesCode, postTemplateCode } from './api.js';
 import { $, element } from './dom.js';
+import { withBar } from './bar-line.js';
 import { localCode } from './code-notes.js';
 import { createRuleForm, loadRuleSeries } from './rule-form.js';
 
@@ -124,7 +125,7 @@ async function applyTemplateForm(thenTest) {
   }
   try {
     const { code } = await postTemplateCode(item.key, params);
-    builder.writeCode(localCode(code), `"${item.title}" yeni sayılarla editöre yazıldı.`);
+    builder.writeCode(withBar(localCode(code), $('strateji-mum').value), `"${item.title}" yeni sayılarla editöre yazıldı.`);
   } catch (failure) {
     error.textContent = failure.message;
     return false;
@@ -177,7 +178,7 @@ async function submitRules(event) {
   try {
     const { code } = await postRulesCode(body);
     $('kural-penceresi').close();
-    builder.writeCode(localCode(code), `"${body.name}" kurallardan koda çevrildi. Test etmek için "Test et"e bas.`);
+    builder.writeCode(withBar(localCode(code), $('strateji-mum').value), `"${body.name}" kurallardan koda çevrildi. Test etmek için "Test et"e bas.`);
   } catch (problem) {
     rules.showError(problem.message);
   } finally {

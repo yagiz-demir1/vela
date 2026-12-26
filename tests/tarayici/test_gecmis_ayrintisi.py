@@ -174,8 +174,8 @@ def test_details_and_sent_banner_have_no_turkish_text_in_english(app):
     assert app.problems == []
 
 
-def test_hourly_result_cannot_be_sent_to_the_daily_tests(app):
-    """G-1472: öteki testler günlük mumla çalışır; saatlik sonucun kodu orada başka bir strateji olurdu."""
+def test_hourly_result_keeps_its_candle_and_stays_out_of_the_cross_test(app):
+    """G-1774: saatlik sonuç kendi mumuyla gönderilir; çapraz test saatlik ölçemez, düğmesi nedenini yazar."""
     app.open("#BTCUSDT/1d")
     clear_history(app)
     app.reveal("#strateji-mum")
@@ -184,9 +184,13 @@ def test_hourly_result_cannot_be_sent_to_the_daily_tests(app):
     app.page.unroute("**/api/history")
     open_history(app)
     open_detail(app, f'{TABLE} tr[data-kayit="{record_key(app)}"]')
-    for name in ("gonder-test", "gonder-parametre", "gonder-capraz"):
-        assert app.page.locator(f"{DETAIL} button[data-islem={name}]").is_disabled(), name
-    assert "günlük mumla" in app.page.inner_text(DETAIL)
+    assert app.page.locator(f"{DETAIL} button[data-islem=gonder-capraz]").is_disabled()
+    assert "saatlik mumla çalışmaz" in app.page.inner_text(DETAIL)
+    app.page.click(f"{DETAIL} button[data-islem=gonder-test]")
+    app.page.wait_for_selector("#arastirma-gonderilen", state="visible")
+    assert app.page.input_value("#arastirma-kodu").startswith("# Mum: 1h\n")
+    assert app.page.get_attribute('#arastirma-mum button[aria-pressed="true"]', "data-mum") == "1h"
+    assert app.problems == []
 
 
 def test_history_strategy_that_cross_test_cannot_measure_is_told_on_arrival(app):

@@ -34,7 +34,7 @@ function strategyRow(row) {
   }
   const trades = row.metrics.trades ?? null;
   return {
-    kind: 'strateji', verdict: row.verdict, tone: row.metrics.total_return,
+    kind: 'strateji', bar: row.timeframe, verdict: row.verdict, tone: row.metrics.total_return,
     cells: [strategyLabel(row), VERDICT_TEXT[row.verdict] ?? row.verdict,
       ...metricCells(row.metrics, trades === null ? '–' : String(trades)), decimal(row.sharpe_test?.p_value ?? null)],
   };

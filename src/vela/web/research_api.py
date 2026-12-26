@@ -128,7 +128,8 @@ class ResearchStart(BaseModel):
     origin: str | None = Field(default=None, pattern=ORIGIN_PATTERN)  # G-1262: gönderildiği geçmiş kaydı
     # G-123: ekrandaki testlerle aynı varsayımlar; verilmezse eski hesap (kapanışta işlem, faizsiz).
     assumptions: Assumptions = Field(default_factory=Assumptions)
-    timeframe: Literal["1h", "2h", "4h", "1d", "1w"] = "1d"  # G-1710, G-1711: koşulların hesaplandığı mum
+    # G-1710, G-1711: koşulların hesaplandığı mum; boşsa kodun kendi mumu, o da yoksa günlük (G-1770)
+    timeframe: Literal["1h", "2h", "4h", "1d", "1w"] | None = None
 
 
 def refuse_hours(symbols: list[str], codes: list[str], assumptions: Assumptions) -> None:
@@ -436,7 +437,8 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             members = universe(body.universe)
             symbols, universe_name = [s for s in members.symbols if s not in members.former], body.universe
             former = members.former if members.index else None
-        hourly, timeframe = body.timeframe in bars.HOURLY, None if body.timeframe == bars.DAILY else body.timeframe
+        bar = bars.chosen(body.timeframe, body.code if codes else "")
+        hourly, timeframe = bar in bars.HOURLY, None if bar == bars.DAILY else bar
         if hourly:
             refuse_hours(symbols + (former or []), codes, body.assumptions)
         if day is None:  # G-1162: oturuma yazılır; günü boş eski oturumlar verinin ilk gününden kalır

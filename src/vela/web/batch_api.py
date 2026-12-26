@@ -14,7 +14,7 @@ sembollerinde çalıştırır; sembol başına sonucu al-tut'la yan yana döndü
 import statistics
 from dataclasses import dataclass, field
 from functools import partial
-from typing import Callable
+from typing import Callable, Literal
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
@@ -30,6 +30,7 @@ from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
 from vela.engine.risk import halt_on_drawdown
 from vela.engine.sessions import daily_result, spread_cash
 from vela.indicators.coverage import flat_notes, late_notes, roll_notes
+from vela.research import bars
 from vela.research.evaluate import SKIPPABLE, Member, evaluate_candidate, members_only, portfolio_weights
 from vela.research.layered import LayeredBook
 from vela.results.db import log_screen_trials, screen_trials
@@ -69,6 +70,7 @@ class StrategyBatch(BaseModel):
     cross: bool = False  # G-540: çapraz test özeti de dönsün (benzerlik düzeltmeli şans hesabı)
     discovery: list[str] = Field(default_factory=list, max_length=5000)  # G-540: fikrin bulunduğu semboller
     origin: str | None = Field(default=None, pattern=ORIGIN_PATTERN)  # G-1262: gönderildiği geçmiş kaydı
+    timeframe: Literal["1h", "2h", "4h", "1d", "1w"] | None = None  # G-1772: boşsa kodun kendi mumu; saatlik reddedilir
 
 
 
@@ -481,10 +483,11 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
     def strategy_batch(request: Request, body: StrategyBatch) -> dict:  # async değil: test sunucuyu bekletmesin
         check_own_page(request)  # önce: reddedilen istekte hiçbir şey çalışmaz
         try:
-            check_supported(body.code, "capraz" if body.cross else "toplu", body.risk)  # izin verilmeyen kod veri indirilmeden reddedilir
+            check_supported(body.code, "capraz" if body.cross else "toplu", body.risk, body.timeframe)  # izin verilmeyen kod veri indirilmeden reddedilir
             fundamentals_pit.want(body.code)  # fk() gibi oran varsa finansal veri indirilir (G-285)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
+        timeframe = bars.chosen(body.timeframe, body.code)
         # Endeks listesinde eski üyeler de teste girer (hayatta kalma yanılgısı, 07.12; `web.universe`).
         members = universe(body.universe)
         listed = len(members.symbols) - len(members.former)
@@ -499,13 +502,14 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             raise HTTPException(400, f"{body.universe} listesinde geliştirme döneminde veri yok.")
 
         try:
-            result = run_code(body.code, development, params=body.params)
+            result = bars.batch_runner(run_code, timeframe)(body.code, development, params=body.params)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         positions = result["positions"]
         if not positions:
             raise HTTPException(400, "Strateji hiçbir sembolde çalışmadı.")
         body, layered, stored = layered_setup(body, result.get("legs"), development, positions)
+        stored.update(bars.tag("timeframe", timeframe))
         if members.member is not None:
             for symbol, series in list(positions.items()):
                 positions[symbol] = series.where(members.member(symbol, series.index).to_numpy(), 0.0)
@@ -530,14 +534,14 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         extra_notes, survivorship = row_notes(body, done, members, development)
         first_day = min(frame.index[0] for frame in done.frames.values())
         flat = flat_notes({row["symbol"]: history[row["symbol"]] for row in rows}, first_day)  # G-1240
-        notes = (late_notes(result.get("late_series"), first_day) + flat + roll_notes(row["symbol"] for row in rows)
+        notes = (bars.notes(timeframe) + late_notes(result.get("late_series"), first_day) + flat + roll_notes(row["symbol"] for row in rows)
                  + done.notes + extra_notes)  # G-1161, G-1520
         order_summary = order_totals(done.stepped, ordered, risk_info, notes)
         if loaded.start is not None:
             notes.insert(0, loaded.start_note)
         rows.sort(key=lambda row: (row["sharpe"] is None, -(row["sharpe"] or 0.0), row["symbol"]))
         notes += log_screen_trials(results_db, [{  # her sembol bir deneme; tek işlemde yazılır (08.12)
-            "ticker": row["symbol"], "strategy": f"python:{result['name']}", "params": result["params"],
+            "ticker": row["symbol"], "strategy": f"python:{result['name']}", "params": {**result["params"], **bars.tag("mum", timeframe)},
             "start": development[row["symbol"]].index[0].date().isoformat(),
             "end": development[row["symbol"]].index[-1].date().isoformat(),
             "period": "gelistirme", "source": "ekran",
@@ -572,6 +576,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             "params": result["params"],
             "direction": result["direction"],
             "universe": body.universe,
+            "timeframe": timeframe,
             "period": "gelistirme",
             "cutoff": loaded.boundary.date().isoformat(),
             "start": start,

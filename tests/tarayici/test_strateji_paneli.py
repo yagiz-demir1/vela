@@ -661,6 +661,44 @@ def k(f, g, p):
 '''
 
 
+def test_strategy_keeps_its_candle_when_saved_and_opened(app):
+    """G-1774: haftalık ölçülen strateji haftalık kaydedilir; açılınca mum yeniden seçilir, satırı olmayan kod günlüktür."""
+    app.open("#AAPL/1d")
+    app.page.fill("#strateji-kodu", HOURLY_CODE)
+    app.reveal("#strateji-mum")
+    app.page.select_option("#strateji-mum", "1w")
+    assert "haftalık" in app.page.inner_text("#test-ayar-ozet")
+    run_test(app)
+    assert app.page.inner_text("#strateji-ozet .baslik").endswith("· haftalık")
+    assert "haftanın son işlem gününün kapanışında" in app.page.inner_text("#strateji-notlar")
+    app.page.click("#strateji-kaydet")
+    app.page.wait_for_function("() => document.getElementById('strateji-durum').textContent.startsWith('Kaydedildi')")
+    saved = app.page.evaluate("async () => { const [item] = await (await fetch('/api/strategies')).json();"
+                              " return (await fetch('/api/strategies/' + item.file)).json(); }")
+    assert saved["code"].startswith("# Mum: 1w\n")
+    app.page.select_option("#strateji-mum", "1d", force=True)
+    app.strategy_tab("kayitli")
+    app.page.click("#kayitli-tablosu button[data-islem=ac]")
+    app.page.wait_for_function("() => document.getElementById('strateji-mum').value === '1w'")
+    assert app.page.input_value("#strateji-kodu") == saved["code"]
+    app.page.fill("#strateji-kodu", HOURLY_CODE)
+    app.reveal("#strateji-mum")
+    app.page.select_option("#strateji-mum", "1d")
+    app.strategy_tab("kayitli")
+    app.page.click("#kayitli-tablosu button[data-islem=ac]")
+    app.page.wait_for_function("() => document.getElementById('strateji-mum').value === '1w'")
+    app.page.focus("#strateji-kodu")
+    app.page.keyboard.press("Control+z")
+    assert app.page.input_value("#strateji-kodu") == HOURLY_CODE
+    assert app.page.input_value("#strateji-mum") == "1d"  # geri gelen kodun mumu
+    app.reveal("#strateji-mum")
+    app.page.select_option("#strateji-mum", "1d")
+    assert "# Mum" not in app.page.input_value("#strateji-kodu")  # kod ile seçim ayrı şey söylemez
+    app.page.fill("#strateji-kodu", saved["code"])
+    assert app.page.input_value("#strateji-mum") == "1w"
+    assert app.problems == []
+
+
 def test_hourly_test_runs_for_crypto_and_explains_itself_elsewhere(app):
     """G-1472: Test ayarlarında mum boyu; kriptoda saatli işlem listesi, hissede nedeni yazan ret."""
     app.open("#BTCUSDT/1d")
@@ -676,7 +714,7 @@ def test_hourly_test_runs_for_crypto_and_explains_itself_elsewhere(app):
     assert "Süre (saat)" in head and "Gün" not in head
     assert ":00" in app.page.inner_text("#islem-tablosu tbody tr:first-child")
     app.page.click("#strateji-karsilastir")
-    assert "günlük mumla" in app.page.inner_text("#strateji-durum")
+    assert "saatlik mumla çalışmaz" in app.page.inner_text("#strateji-durum")
     assert not app.page.is_visible("#karsilastir-penceresi")
     assert app.problems == []
 

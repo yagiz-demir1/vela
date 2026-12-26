@@ -26,6 +26,7 @@ from vela.engine.sessions import TIMING_TEXTS, TIMINGS, daily_result, day_trades
 from vela.indicators.coverage import flat_notes, late_notes, roll_notes
 from vela.metrics import equity_metrics, finite_or_none, hit_rate, sharpe, sortino, trade_count
 from vela.metrics.trades import best_trades_report
+from vela.research import bars
 from vela.research.layered import LayeredBook
 from vela.research.evaluate import weekly_points
 from vela.results import history as results_history
@@ -76,7 +77,7 @@ class StrategyTest(BaseModel):
     """Strateji testi isteği (G-094). JSON olmalı: başka sitenin formu JSON gönderemez."""
     code: str
     symbol: str
-    timeframe: str = "1d"
+    timeframe: str | None = None  # "1d", "1w" (G-1771), kriptoda "1h", "2h", "4h"; boşsa kodun kendi mumu (`bars.chosen`)
     params: dict[str, Any] = {}
     cost_bps: float = 10.0
     period: str = "gelistirme"  # "gelistirme" ya da "final" (G-095)
@@ -251,12 +252,15 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         """`today` (G-1705): aynı test son veri gününe kadar sürdürülür; sadece açık pozisyon döner, hiçbir şey yazılmaz."""
         check_own_page(request)  # önce: reddedilen istekte hiçbir şey çalışmaz
         known_symbol(body.symbol)
-        if body.timeframe == "1h":  # G-1472
+        timeframe = bars.chosen(body.timeframe, body.code)
+        if timeframe in bars.HOURLY:  # G-1472, G-1771
+            body = body.model_copy(update={"timeframe": timeframe})
             if today:  # saatlik testte "bugün" satırı yok
                 return {"as_of": None, "trades": []}
             return hourly_test(body, read_or_download=read_or_download, read_daily=read_daily, results_db=results_db)
-        if body.timeframe != "1d":
-            raise HTTPException(400, "Strateji testi günlük (1d) ya da kriptoda saatlik (1h) veride yapılır.")
+        if timeframe not in bars.TIMEFRAMES:
+            raise HTTPException(400, f"Bilinmeyen mum: {timeframe!r}; seçenekler: {', '.join(bars.TIMEFRAMES)}.")
+        weekly = timeframe == bars.WEEKLY
         if body.period not in PERIODS:
             raise HTTPException(400, f"Bilinmeyen dönem: {body.period!r}; seçenekler: {', '.join(PERIODS)}.")
 
@@ -292,8 +296,10 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         try:
-            result = run_strategy_code(body.code, development if body.period == "gelistirme" else prices,
-                                       params=body.params, timings=TIMINGS, layers=True, orders=True, **companion_options(body.code, body.symbol, read_daily))
+            run_code = bars.weekly_single(run_strategy_code) if weekly else run_strategy_code
+            result = run_code(body.code, development if body.period == "gelistirme" else prices,
+                              params=body.params, timings=TIMINGS, layers=True, orders=True,
+                              **companion_options(body.code, body.symbol, read_daily))
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         timing = result["timing"]  # G-970: açılışta, gün içinde ya da gecelik işlem yapan kod
@@ -333,6 +339,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         notes += late_notes(result.get("late_series"), prices.index[0])  # G-1161
         notes += flat_notes({body.symbol: prices_all.loc[:prices.index[-1]]}, prices.index[0])  # G-1240
         notes += roll_notes([body.symbol])  # G-1520
+        notes = bars.notes(timeframe) + notes
         if window_note:
             notes.insert(0, window_note)
         if range_note:
@@ -504,7 +511,8 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
 
         try:
             notes += log_screen_trials(results_db, [{
-                "ticker": body.symbol, "strategy": f"python:{result['name']}", "params": result["params"],
+                "ticker": body.symbol, "strategy": f"python:{result['name']}",
+                "params": {**result["params"], **({"mum": timeframe} if weekly else {})},
                 "start": prices.index[0].date().isoformat(), "end": prices.index[-1].date().isoformat(),
                 "period": body.period, "source": "ekran",
             }])
@@ -529,7 +537,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         # G-1284: Monte Carlo blokları katman işlemlerinden; aynı gün başlayanlar (yenilenen iki opsiyon) tek bloktur.
         layer_starts = None if book is None else sorted({start for _, start, _ in book.symbol_runs()[body.symbol].trades})
         shown_execution = {"execution_label": execution_label} if execution_label else {}
-        stored = {**stored_assumptions(chosen_assumptions, body.risk), **shown_execution}
+        stored = {**stored_assumptions(chosen_assumptions, body.risk), **shown_execution, **({"timeframe": timeframe} if weekly else {})}
         if net:
             stored["tax"] = net["settings"]
         if benchmark_label != HOLD_LABEL:  # geçmişte neye karşı test edildiği (al-tut eski kayıtlar gibi yazılmaz)
@@ -549,6 +557,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             "params": result["params"],
             "direction": result["direction"],
             "timing": timing,
+            "timeframe": timeframe,
             "warning": warning,
             "metrics": clean_metrics,
             "benchmark": clean_benchmark,

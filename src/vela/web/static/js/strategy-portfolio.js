@@ -12,6 +12,7 @@ import { $, card, element, statRow, setBoxStatus, resultNote } from './dom.js';
 import { t } from './i18n.js'; // G-160: grafik (tuval) seri adları
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { getRisk, riskLabel, ordersRow } from './risk.js';
+import { barsLabel } from './bar-line.js';
 import { profitFactorText } from './trade-measures.js';
 import { panelCurveChart } from './equity-chart.js';
 import { fitCurve } from './theme.js';
@@ -152,7 +153,7 @@ function renderSummary(result) {
   const { portfolio, benchmark, diversification } = result;
   $('portfoy-baslik').textContent = `${result.sleeves.length} strateji · Geliştirme dönemi ${isoDay(result.start)} – `
     + `${isoDay(result.end)} · ${['market', 'liquidity'].includes(result.assumptions?.costs) ? '' : `${result.cost_bps} bps · `}`
-    + `${assumptionsLabel(result.assumptions)} · günlük` + (result.risk ? ` · ${riskLabel(result.risk.settings)}` : '');
+    + `${assumptionsLabel(result.assumptions)} · ${barsLabel(result.sleeves.map((sleeve) => sleeve.timeframe))}` + (result.risk ? ` · ${riskLabel(result.risk.settings)}` : '');
   const items = [
     card('Karma getirisi', percent(portfolio.total_return, true), tone(portfolio.total_return)),
     card('Karma Sharpe', decimal(portfolio.sharpe)),

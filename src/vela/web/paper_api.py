@@ -23,6 +23,7 @@ from vela.web.candles import known_symbol
 from vela.forward import paper
 from vela.forward.scorecard import evidence
 from vela.indicators.external_series import refuse_smoothed
+from vela.research import bars
 from vela.strategies.sandbox import LAYERS_REFUSED, run_strategy_code_many
 from vela.ui import saved_strategies
 import vela.data.fundamentals_pit as fundamentals_pit
@@ -73,6 +74,7 @@ def register_paper_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         def run(code, frames):
             return runner(code, frames)
         record = run
+    run, record = bars.tracking_runner(run), bars.tracking_runner(record)  # G-1773: kod kendi mumunda
 
     @app.get("/api/paper")
     def paper_list() -> dict:
@@ -97,6 +99,9 @@ def register_paper_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         if saved_strategies.uses_layers(saved["code"]):  # G-1283: çalıştırıcı katmanlı kodu reddeder, takip hiç gün yazmazdı
             raise HTTPException(400, LAYERS_REFUSED)
         try:
+            weekly = bars.daily_or_weekly(None, saved["code"]) == bars.WEEKLY  # saatlik strateji günlük kaydedilmez
+            if weekly and saved_strategies.uses_orders(saved["code"]):
+                raise ValueError(bars.refusal("kapanis", False, True))
             refuse_smoothed(saved["code"])  # G-1030: eski takip sürer, yenisi başlamaz
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
@@ -154,7 +159,7 @@ def register_paper_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             detail = paper.compare(tracking, read_daily, run)
         except ValueError as exc:  # strateji kodu artık çalışmıyor
             raise HTTPException(400, str(exc)) from None
-        return {**_with_code_note(detail), "notes": NOTES,
+        return {**_with_code_note(detail), "notes": NOTES + bars.tracking_notes(tracking["code"]),
                 "order_note": ORDER_NOTE if saved_strategies.uses_orders(tracking["code"]) else None}
 
     @app.post("/api/paper/{tracking_id}/active")
