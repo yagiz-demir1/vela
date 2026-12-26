@@ -56,7 +56,7 @@
     "Stop ve kâr al aynı gün görülürse stop sayılır; raporda gün sayısı yazar.": "Stop und Take-Profit am selben Tag: Stop zählt; der Bericht nennt die Tage.",
     "\"Kaç mum önce\" 1: önceki mumun değeri.": "„Kerzen zurück“ 1: Wert der vorigen Kerze.",
     "Göstergeyi eski değeriyle karşılaştırırsan yükselip yükselmediğini sorarsın.": "Der Vergleich mit dem alten Wert fragt, ob er steigt.",
-    "Yapay zeka senin isteğine göre strateji yazar; Velmast test edip al-tut'la karşılaştırır.": "Die KI schreibt eine Strategie; Velmast testet sie gegen Buy-and-Hold.",
+    "Yapay zeka senin isteğine göre al-sat stratejisi yazar; Velmast al-tut'la kıyaslar.": "Die KI schreibt eine Strategie; Velmast testet sie gegen Buy-and-Hold.",
     "Neden-sonuç soruları için İlişki istatistiği sayfasını kullan.": "Für Ursache-Wirkung-Fragen die Seite Beziehungsstatistik nutzen.",
     "Her deneme sayılır; çok deneme, şans eseri iyi sonuç ihtimalini artırır.": "Jeder Versuch zählt; mehr Versuche erhöhen die Chance auf Zufallstreffer.",
     "Şans olasılığı %5'in üstündeki aday zayıf sayılır.": "Kandidaten mit Zufallswahrscheinlichkeit über 5 % gelten als schwach.",
