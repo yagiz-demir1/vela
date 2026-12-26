@@ -42,7 +42,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from vela.data import market_close, old_prices, pack
+from vela.data import market_close, old_prices, pack, parquet_file
 from vela.data.loader import own_days
 from vela.data.atomic import atomic_write_text, atomic_write_with
 from vela.data.history import DEFAULT_START as START, history_start, lacks_early_years
@@ -186,7 +186,7 @@ def read_prices(path: str | Path, raw: bool = False) -> dict[str, pd.DataFrame]:
     path = Path(path)
     if not path.exists():
         return {}
-    long = pd.read_parquet(path)
+    long = parquet_file.read(path)
     keep = raw and RAW_CLOSE in long.columns
     result = {}
     for symbol, part in long.groupby("symbol", sort=True):

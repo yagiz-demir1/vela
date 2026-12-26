@@ -403,12 +403,14 @@ def parquet_works() -> bool:
 
     import pandas as pd
 
+    from vela.data import parquet_file
+
     try:
         frame = pd.DataFrame({"close": [1.0, 2.0]}, index=pd.date_range("2024-01-01", periods=2, name="date"))
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "deneme.parquet"
             frame.to_parquet(path, compression="zstd")
-            return pd.read_parquet(path).equals(frame)
+            return parquet_file.read(path).equals(frame)
     except Exception as error:  # eksik DLL ya da modül
         print(f"TEST: Parquet çalışmıyor: {error}")
         return False
