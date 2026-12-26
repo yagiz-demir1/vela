@@ -5,6 +5,7 @@ import { fetchWatchlists, changeWatchlist, deleteWatchlist, fetchQuotes } from '
 import { formatPrice, priceDecimals, quoteChangeText, quoteChangeValue, tone } from './format.js';
 import { state } from './state.js';
 import { sortableRows } from './sortable.js';
+import { setupRowMenu, closeRowMenu } from './list-menu.js';
 import { addTab, removeTab, setupListTabs, tabButtons } from './list-tabs.js';
 import { $, element, span, setStatus, confirmFirst } from './dom.js';
 
@@ -200,9 +201,45 @@ function setupColumnSort() {
   }
 }
 
+function symbolButton(item) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.title = `${item.symbol} · ${item.name}`;
+  button.setAttribute('aria-current', String(item.symbol === state.symbol));
+  button.append(span('kod', displayCode(item.symbol)), span('ad', item.name), span('fiyat', ''), span('degisim', ''));
+  button.addEventListener('click', () => selectSymbol(item.symbol));
+  return button;
+}
+
+/** G-1722: endeks listesinin başında, sıralamadan ve kaydırmadan etkilenmeyen endeks satırı. */
+function renderIndexRow(head) {
+  const box = $('endeks-satiri');
+  box.hidden = !head;
+  box.replaceChildren();
+  if (!head) return;
+  const li = document.createElement('li');
+  li.dataset.endeks = head.symbol;
+  li.append(symbolButton(head));
+  box.append(li);
+}
+
+/**
+ * G-1721: `symbol`, `before` satırının hemen üstüne girer (listede varsa oraya taşınır). Sütuna göre sıralıyken
+ * eklenirse liste kendi sırasına döner.
+ */
+async function addAbove(list, symbol, before) {
+  if (symbol === before) return;
+  const order = orderedItems(list).map((item) => item.symbol).filter((s) => s !== symbol);
+  order.splice(order.indexOf(before), 0, symbol);
+  const orders = { ...savedOrders(), [list.key]: order };
+  try { localStorage.setItem(ORDER_KEY, JSON.stringify(orders)); } catch { /* sıra saklanamaz: sembol sona eklenir */ }
+  await storeUserList(list.name, { ekle: [symbol] });
+}
+
 export function renderSymbolList() {
   const ul = $('sembol-listesi');
   if (!ul) return;
+  closeRowMenu();
   ul.replaceChildren();
   const list = currentList();
   if (drawnList !== state.list) {
@@ -224,13 +261,7 @@ export function renderSymbolList() {
     const li = document.createElement('li');
     li.dataset.sembol = item.symbol;
     li.draggable = !columnSort; // G-890
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.title = `${item.symbol} · ${item.name}`;
-    button.setAttribute('aria-current', String(item.symbol === state.symbol));
-    button.append(span('kod', displayCode(item.symbol)), span('ad', item.name), span('fiyat', ''), span('degisim', ''));
-    button.addEventListener('click', () => selectSymbol(item.symbol));
-    li.append(button);
+    li.append(symbolButton(item));
     if (list.user) {
       const remove = document.createElement('button');
       remove.type = 'button';
@@ -245,7 +276,9 @@ export function renderSymbolList() {
     }
     ul.append(li);
   }
+  renderIndexRow(list?.head);
   shownSymbols = (list?.symbols ?? []).map((item) => item.symbol); // not önceki listeyi saymasın
+  if (list?.head) shownSymbols.splice(QUOTE_CHUNK - 1, 0, list.head.symbol); // endeksin fiyatı ilk parçayla gelir
   fillQuotes();
   loadQuotes(shownSymbols);
 }
@@ -261,8 +294,8 @@ let shownSymbols = []; // ekrandaki listenin sembolleri (son çizim)
 
 /** Ekrandaki satırlara eldeki fiyatları yazar (satırlar yeniden kurulmaz: kaydırma ve tıklama bozulmaz). */
 function fillQuotes() {
-  for (const li of document.querySelectorAll('#sembol-listesi li[data-sembol]')) {
-    const entry = quotes.get(li.dataset.sembol);
+  for (const li of document.querySelectorAll('#endeks-satiri li, #sembol-listesi li[data-sembol]')) {
+    const entry = quotes.get(li.dataset.sembol ?? li.dataset.endeks);
     const price = li.querySelector('.fiyat');
     const change = li.querySelector('.degisim');
     if (!entry || !price || !change) continue;
@@ -362,6 +395,18 @@ export async function setupListPanel({ onSelect }) {
     redraw: renderListChips,
   });
   setupColumnSort();
+  setupRowMenu($('sembol-listesi'), {
+    list: () => (currentList()?.user ? currentList() : null),
+    symbols: () => state.symbols,
+    remove: (list, symbol) => storeUserList(list.name, { cikar: [symbol] }),
+    addAbove,
+    beforeAdd: () => { // ekleme kutusu satırın üstünde durur: satırlar kendi sırasında olmalı
+      if (!columnSort) return;
+      columnSort = null;
+      showColumnSort();
+      arrangeRows();
+    },
+  });
   renderListChips();
   renderSymbolList();
 }
