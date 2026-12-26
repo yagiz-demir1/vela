@@ -1,5 +1,18 @@
 {
   "exact": {
+    "Bu sayfa nasıl okunur?": "So liest man diese Seite",
+    "Son günlük kapanışa göre (gecikmeli veri).": "Stand: letzter Tagesschluss (verzögerte Daten).",
+    "1g: önceki kapanışa göre; 1h, 1a, 3a, 1y: hafta, ay, 3 ay, yıl öncesine göre.": "1T: ggü. Vortag; 1W, 1M, 3M, 1J: ggü. Woche, Monat, 3 Monaten, Jahr zuvor.",
+    "YBB: yıl başından beri. Küçük grafik son 90 gün.": "YTD: seit Jahresbeginn. Kleines Diagramm: letzte 90 Tage.",
+    "Tahvilde değişim puandır (4,00'dan 4,40'a: +0,40).": "Bei Anleihen in Punkten (4,00 auf 4,40: +0,40).",
+    "Satıra tıklayınca grafiği açılır.": "Klick auf eine Zeile öffnet das Diagramm.",
+    "En çok artan": "Größte Gewinner",
+    "En çok düşen": "Größte Verlierer",
+    "Piyasa grubu": "Marktgruppe",
+    "Tahvil ve faiz": "Anleihen & Zinsen",
+    "Dolar / TL": "Dollar / Lira",
+    "ABD 10 yıllık faiz": "US-Rendite 10 Jahre",
+    "Üstte ana göstergeler ve günün en çok artan ve düşenleri; altta endeks, döviz, emtia, tahvil ve faiz sekmeleri.": "Oben die wichtigsten Märkte und die Tagesgewinner und -verlierer; darunter Reiter für Indizes, Währungen, Rohstoffe, Anleihen und Zinsen.",
     "Yapay zeka bağlantısı": "KI-Verbindung",
     "Açarsan bu bilgisayardaki yapay zeka programın (Claude Code, Gemini CLI, Codex, Cursor ya da MCP destekleyen başka biri) Velmast'ı ekrana tıklamadan kullanır: strateji testi, arama ve tarama yapar, sonuç geçmişini okur, favorilere ekler. Yaptığı testler Sonuç geçmişi'nde görünür ve deneme sayısına girer. Silemez, üstüne yazamaz ve final dönemini açamaz. Sonuçları okuyan yapay zekanın sağlayıcısı da görür.": "Wenn aktiv, kann dein KI-Programm auf diesem Computer (Claude Code, Gemini CLI, Codex, Cursor oder ein anderes mit MCP) Velmast ohne Klicks bedienen: Strategietests, Suchen und Scans ausführen, den Ergebnisverlauf lesen und Favoriten hinzufügen. Seine Tests erscheinen im Ergebnisverlauf und zählen als Versuche. Es kann nichts löschen, nichts überschreiben und den finalen Zeitraum nicht öffnen. Der Anbieter dieser KI sieht auch die gelesenen Ergebnisse.",
     "Yapay zeka programın": "Dein KI-Programm",
@@ -622,7 +635,6 @@
     "Hedef": "Ziel",
     "Piyasa özeti": "Marktzusammenfassung",
     "Yenile": "Aktualisieren",
-    "Son günlük kapanışa göre (gecikmeli veri). 1g: önceki kapanışa göre; 1h, 1a, 3a, 1y: bir hafta, ay, üç ay, yıl öncesine göre; YBB: yıl başından beri. Küçük grafik son 90 gün. Tahvil getirilerinde değişim yüzde değil puandır (4,00'dan 4,40'a çıkış: +0,40). Satıra tıklayınca grafiği açılır.": "Basierend auf dem letzten Tagesschlusskurs (verzögerte Daten). 1T: ggü. dem vorherigen Schlusskurs; 1W, 1M, 3M, 1J: ggü. vor einer Woche, einem Monat, drei Monaten, einem Jahr; YTD: seit Jahresbeginn. Der kleine Chart zeigt die letzten 90 Tage. Bei Anleiherenditen ist die Veränderung in Punkten, nicht in Prozent (4,00 auf 4,40: +0,40). Klicke auf eine Zeile, um ihren Chart zu öffnen.",
     "Denetlenecek liste": "Zu prüfende Liste",
     "Önce güncelle": "Vorher aktualisieren",
     "Sadece sorunlu": "Nur Probleme",
@@ -3991,7 +4003,6 @@
     "Bugünkü sıralama: hisseleri bir finansal orana göre bugün sıralar (test değil).": "Heutige Rangliste: sortiert Aktien heute nach einer Kennzahl (kein Test).",
     "Teknik temel puanlama: her hisseye 69 üzerinden puan verir; puan getiri tahmini değildir.": "Technisch-fundamentale Punkte: jede Aktie erhält bis zu 69 Punkte; das ist keine Renditeprognose.",
     "Portföy testi: her dönem en iyi ve en kötü N hisseyi o gün bilinen verilerle seçip geçmişte dener.": "Portfoliotest: wählt je Periode die besten und schlechtesten N Aktien mit damals bekannten Daten und testet sie.",
-    "Endeks, döviz, emtia ve faizler tek ekranda; 1 gün, hafta, ay, 3 ay, yıl ve yılbaşından beri değişim.": "Indizes, Devisen, Rohstoffe und Zinsen auf einem Blick; Veränderung über Tag, Woche, Monat, 3 Monate, Jahr und seit Jahresbeginn.",
     "Son günlük kapanışa göre, gecikmeli. Satıra basınca grafiği açılır.": "Nach dem letzten Tagesschluss, verzögert. Ein Klick auf eine Zeile öffnet den Chart.",
     "Ülke ve endeks seç: her hisse bir kutudur. Kutunun boyu piyasa değeri, rengi seçtiğin dönemdeki değişimdir.": "Land und Index wählen: jede Aktie ist ein Kästchen. Die Größe ist der Börsenwert, die Farbe die Veränderung im gewählten Zeitraum.",
     "Kesik çizgili kutunun piyasa değeri bilinmiyor. Veri son günlük kapanışa göredir (gecikmeli).": "Gestrichelter Rand heißt Börsenwert unbekannt. Stand ist der letzte Tagesschluss (verzögert).",
@@ -4595,6 +4606,7 @@
     }
   },
   "patterns": {
+    "Son kapanış {} · gecikmeli": "Letzter Schluss {1} · verzögert",
     "1. Metni kopyala. 2. {} dosyasına ekle (dosya yoksa oluştur). 3. Programı yeniden başlat. Velmast açıkken çalışır.": "1. Text kopieren. 2. In die Datei {1} einfügen (falls nicht vorhanden, anlegen). 3. Das Programm neu starten. Es funktioniert, solange Velmast geöffnet ist.",
     "Son kullanım: {} ({})": "Zuletzt benutzt: {1} ({2})",
     "İzin verilmeyen içe aktarma: {}": "Import nicht erlaubt: {1}",

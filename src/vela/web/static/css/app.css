@@ -924,11 +924,9 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .faiz-karti .ad { color: var(--soluk); font-size: 11px; }
 .faiz-karti .oran { color: var(--parlak); font-size: 18px; font-weight: 600; }
 .faiz-karti .ayrinti { color: var(--ikincil); font-size: 11px; }
-#piyasa-gruplari { gap: 14px; }
 .piyasa-tablosu tbody tr[data-sembol] { cursor: pointer; }
-.piyasa-tablosu td.ad { color: var(--ikincil); }
-.piyasa-tablosu svg.kivilcim { width: 110px; height: 26px; display: block; }
-.piyasa-tablosu svg.kivilcim polyline { fill: none; stroke-width: 1.4; }
+.piyasa-tablosu svg.kivilcim, .piyasa-karti svg.kivilcim { width: 110px; height: 26px; display: block; }
+.piyasa-tablosu svg.kivilcim polyline, .piyasa-karti svg.kivilcim polyline { fill: none; stroke-width: 1.4; }
 
 /* İleri test günlüğü sayfası (06.12) */
 
@@ -1497,3 +1495,36 @@ body.panel-buyuk .alt-panel { flex: 1 1 0; max-height: none; }
 #hesap-gelen-liste li { padding: 8px 0; border-top: 1px solid var(--kenar); }
 .gelen-kod { max-height: 240px; margin: 4px 0 8px; padding: 8px; overflow: auto; border: 1px solid var(--kenar); border-radius: 4px; font-size: 12px; white-space: pre; }
 #hesap-soru .ayar-dugmeler, #hesap-soru + .ayar-guncelleme { margin-top: 8px; }
+
+/* G-1675…G-1679: Genel bakış. Sayfa bütün olarak kayar (başlık sabit durmaz). */
+.piyasa-bas, .piyasa-hareket, .piyasa-hareket > div, #piyasa-grup-sekmeleri { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.piyasa-bas .bosluk { flex: 1; }
+.piyasa-bas .soluk-not, .piyasa-hareket .soluk-not { margin: 0; }
+.piyasa-yardim { position: relative; }
+.piyasa-yardim summary { list-style: none; cursor: pointer; width: 18px; height: 18px; line-height: 16px; text-align: center; border: 1px solid var(--kenar); border-radius: 50%; color: var(--soluk); font-size: 11px; }
+.piyasa-yardim summary::-webkit-details-marker { display: none; }
+.piyasa-yardim ul { position: absolute; z-index: 5; top: 24px; left: 0; width: max-content; max-width: min(460px, 80vw); margin: 0; padding: 8px 12px 8px 26px; background: var(--panel); border: 1px solid var(--kenar); border-radius: 6px; font-size: 12px; }
+#piyasa-kartlar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.piyasa-karti { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; text-align: left; font: inherit; color: var(--parlak); background: var(--panel); border: 1px solid var(--kenar); border-radius: 8px; cursor: pointer; }
+.piyasa-karti:hover { background: var(--kontrol-ust); }
+.piyasa-karti .metin { display: flex; flex-direction: column; min-width: 0; }
+.piyasa-karti strong { font-size: 18px; }
+.piyasa-karti .soluk-not { margin: 0; }
+.piyasa-hareket > span { width: 90px; }
+.piyasa-hareket > div { flex: 1; min-width: 0; }
+.piyasa-etiketi { display: inline-flex; gap: 6px; padding: 3px 10px; font-size: 12px; }
+#piyasa-grup-sekmeleri { border-bottom: 1px solid var(--kenar); padding-bottom: 6px; }
+#piyasa-grup-sekmeleri small { margin-left: 6px; opacity: 0.6; }
+#piyasa-grup-sekmeleri [aria-pressed="false"] { background: transparent; color: var(--ikincil); }
+.piyasa-tablosu { width: 100%; }
+.piyasa-tablosu td.ad { text-align: left; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.piyasa-tablosu td.ad small { margin-left: 6px; color: var(--soluk); }
+@media (max-width: 1100px) {
+  .piyasa-karti { padding: 6px 8px; }
+  .piyasa-karti svg.kivilcim { width: 70px; }
+  .piyasa-tablosu :is(th, td) { padding-left: 5px; padding-right: 5px; }
+  .piyasa-tablosu td.ad { max-width: 190px; }
+  .piyasa-tablosu td.ad small:not(.eski-tarih) { display: none; }
+  .piyasa-tablosu svg.kivilcim { width: 70px; }
+}
+@media (max-width: 760px) { #piyasa-kartlar { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

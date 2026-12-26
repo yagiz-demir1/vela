@@ -1,5 +1,18 @@
 {
   "exact": {
+    "Bu sayfa nasıl okunur?": "How to read this page",
+    "Son günlük kapanışa göre (gecikmeli veri).": "Based on the last daily close (delayed data).",
+    "1g: önceki kapanışa göre; 1h, 1a, 3a, 1y: hafta, ay, 3 ay, yıl öncesine göre.": "1D: vs previous close; 1W, 1M, 3M, 1Y: vs a week, month, 3 months, year ago.",
+    "YBB: yıl başından beri. Küçük grafik son 90 gün.": "YTD: since the start of the year. Small chart: last 90 days.",
+    "Tahvilde değişim puandır (4,00'dan 4,40'a: +0,40).": "Bond changes are in points (4.00 to 4.40: +0.40).",
+    "Satıra tıklayınca grafiği açılır.": "Click a row to open its chart.",
+    "En çok artan": "Top gainers",
+    "En çok düşen": "Top losers",
+    "Piyasa grubu": "Market group",
+    "Tahvil ve faiz": "Bonds & rates",
+    "Dolar / TL": "Dollar / Lira",
+    "ABD 10 yıllık faiz": "US 10-year yield",
+    "Üstte ana göstergeler ve günün en çok artan ve düşenleri; altta endeks, döviz, emtia, tahvil ve faiz sekmeleri.": "Main markets and the day's top gainers and losers on top; index, currency, commodity, bond and rate tabs below.",
     "Yapay zeka bağlantısı": "AI connection",
     "Açarsan bu bilgisayardaki yapay zeka programın (Claude Code, Gemini CLI, Codex, Cursor ya da MCP destekleyen başka biri) Velmast'ı ekrana tıklamadan kullanır: strateji testi, arama ve tarama yapar, sonuç geçmişini okur, favorilere ekler. Yaptığı testler Sonuç geçmişi'nde görünür ve deneme sayısına girer. Silemez, üstüne yazamaz ve final dönemini açamaz. Sonuçları okuyan yapay zekanın sağlayıcısı da görür.": "When this is on, your AI program on this computer (Claude Code, Gemini CLI, Codex, Cursor or any other that supports MCP) can use Velmast without clicking: it runs strategy tests, searches and scans, reads the result history and adds to favorites. Its tests appear in Result history and count as trials. It cannot delete, overwrite or open the final period. The provider of that AI also sees the results it reads.",
     "Yapay zeka programın": "Your AI program",
@@ -622,7 +635,6 @@
     "Hedef": "Target",
     "Piyasa özeti": "Market summary",
     "Yenile": "Refresh",
-    "Son günlük kapanışa göre (gecikmeli veri). 1g: önceki kapanışa göre; 1h, 1a, 3a, 1y: bir hafta, ay, üç ay, yıl öncesine göre; YBB: yıl başından beri. Küçük grafik son 90 gün. Tahvil getirilerinde değişim yüzde değil puandır (4,00'dan 4,40'a çıkış: +0,40). Satıra tıklayınca grafiği açılır.": "Based on the last daily close (delayed data). 1d: vs the previous close; 1w, 1m, 3m, 1y: vs one week, month, three months, a year ago; YTD: since the start of the year. The small chart shows the last 90 days. For bond yields the change is in points, not percent (4.00 to 4.40: +0.40). Click a row to open its chart.",
     "Denetlenecek liste": "List to check",
     "Önce güncelle": "Update first",
     "Sadece sorunlu": "Problems only",
@@ -3991,7 +4003,6 @@
     "Bugünkü sıralama: hisseleri bir finansal orana göre bugün sıralar (test değil).": "Today's ranking: sorts stocks by a financial ratio today (not a test).",
     "Teknik temel puanlama: her hisseye 69 üzerinden puan verir; puan getiri tahmini değildir.": "Technical and fundamental score: gives each stock a score out of 69; it is not a return forecast.",
     "Portföy testi: her dönem en iyi ve en kötü N hisseyi o gün bilinen verilerle seçip geçmişte dener.": "Portfolio test: each period it picks the best and worst N stocks with the data known then and tests them on the past.",
-    "Endeks, döviz, emtia ve faizler tek ekranda; 1 gün, hafta, ay, 3 ay, yıl ve yılbaşından beri değişim.": "Indices, currencies, commodities and rates on one screen; change over 1 day, week, month, 3 months, year and year to date.",
     "Son günlük kapanışa göre, gecikmeli. Satıra basınca grafiği açılır.": "Based on the last daily close, delayed. Click a row to open its chart.",
     "Ülke ve endeks seç: her hisse bir kutudur. Kutunun boyu piyasa değeri, rengi seçtiğin dönemdeki değişimdir.": "Pick a country and index: each stock is a box. The box size is market value, its colour the change over the period you pick.",
     "Kesik çizgili kutunun piyasa değeri bilinmiyor. Veri son günlük kapanışa göredir (gecikmeli).": "A box with a dashed border has an unknown market value. Data is from the last daily close (delayed).",
@@ -4595,6 +4606,7 @@
     }
   },
   "patterns": {
+    "Son kapanış {} · gecikmeli": "Last close {1} · delayed",
     "1. Metni kopyala. 2. {} dosyasına ekle (dosya yoksa oluştur). 3. Programı yeniden başlat. Velmast açıkken çalışır.": "1. Copy the text. 2. Add it to the file {1} (create the file if it does not exist). 3. Restart that program. It works while Velmast is open.",
     "Son kullanım: {} ({})": "Last used: {1} ({2})",
     "İzin verilmeyen içe aktarma: {}": "Import not allowed: {1}",
