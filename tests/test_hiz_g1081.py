@@ -34,7 +34,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from tests.test_hiz_g670 import daily_frame, python_calls
-from vela.data import atomic, loader, old_prices, pack, pack_sync, store, yahoo_errors
+from vela.data import atomic, loader, old_prices, pack, pack_sync, parquet_file, store, yahoo_errors
 from vela.data.history import DEFAULT_START, lacks_early_years
 from vela.data.loader import _fetch_yfinance as real_fetch  # testlerde kapatılmadan önceki gerçek işlev
 from vela.data.quality import without_stray_closes
@@ -89,15 +89,15 @@ class Source:
 
 
 def read_file_names(monkeypatch) -> list[str]:
-    """Bundan sonra `pd.read_parquet` ile okunan dosyaların adları."""
+    """Bundan sonra `parquet_file.read` ile okunan dosyaların adları."""
     names: list[str] = []
-    real = pd.read_parquet
+    real = parquet_file.read
 
     def counting(path, *args, **kwargs):
         names.append(Path(path).name)
         return real(path, *args, **kwargs)
 
-    monkeypatch.setattr(pd, "read_parquet", counting)
+    monkeypatch.setattr(parquet_file, "read", counting)
     return names
 
 

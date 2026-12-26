@@ -31,6 +31,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from vela.data import parquet_file
 from vela.data.atomic import atomic_write_text, atomic_write_with
 
 PACK_DIR = "paket"
@@ -193,7 +194,7 @@ def read_symbol(pack_dir: str | Path, symbol: str, since: int | None = None) -> 
     for name in names:
         path = pack_dir / name
         if path.is_file():
-            part = pd.read_parquet(path, filters=[("symbol", "==", symbol)])
+            part = parquet_file.read(path, filters=[("symbol", "==", symbol)])
             if not part.empty:
                 parts.append(part)
     if not parts:
@@ -201,7 +202,7 @@ def read_symbol(pack_dir: str | Path, symbol: str, since: int | None = None) -> 
                             index=pd.DatetimeIndex([]))
     raw = pd.concat(parts, ignore_index=True).sort_values("date")
     days = pd.DatetimeIndex(raw["date"]).as_unit("ns")
-    factors = pd.read_parquet(pack_dir / FACTORS_FILE, filters=[("symbol", "==", symbol)])
+    factors = parquet_file.read(pack_dir / FACTORS_FILE, filters=[("symbol", "==", symbol)])
     steps = pd.Series(factors["factor"].to_numpy(), index=pd.DatetimeIndex(factors["date"]).as_unit("ns")).sort_index()
     factor = steps.reindex(steps.index.union(days)).ffill().bfill().fillna(1.0).reindex(days).to_numpy()
     out = pd.DataFrame(index=days)
@@ -219,14 +220,14 @@ def read_closes(pack_dir: str | Path, symbols) -> pd.DataFrame:
     pack_dir, wanted = Path(pack_dir), sorted(set(symbols))
     parts = []
     for year in price_years(pack_dir):
-        table = pd.read_parquet(pack_dir / year_file(year), columns=["symbol", "date", "close"])
+        table = parquet_file.read(pack_dir / year_file(year), columns=["symbol", "date", "close"])
         parts.append(table[table["symbol"].isin(wanted)])
     if not parts:
         return pd.DataFrame(index=pd.DatetimeIndex([]))
     wide = pd.concat(parts, ignore_index=True).pivot(index="date", columns="symbol", values="close").astype("float64")
     wide.index, wide.columns.name = pd.DatetimeIndex(wide.index).as_unit("ns"), None
     wide.index.name = None
-    steps = pd.read_parquet(pack_dir / FACTORS_FILE)
+    steps = parquet_file.read(pack_dir / FACTORS_FILE)
     days = wide.index.to_numpy()
     for symbol, own in steps[steps["symbol"].isin(wide.columns)].sort_values("date").groupby("symbol"):
         at = pd.DatetimeIndex(own["date"]).as_unit("ns").to_numpy().searchsorted(days, side="right") - 1

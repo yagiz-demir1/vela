@@ -37,7 +37,7 @@ from pathlib import Path
 import pandas as pd
 
 from vela.causal import analog, events, headline_archive, sectors, step, trials
-from vela.data import pack
+from vela.data import pack, parquet_file
 from vela.data import panel as panel_mod
 from vela.data.atomic import atomic_write_text, atomic_write_with
 
@@ -174,8 +174,8 @@ def read(folder: str | os.PathLike, *, target: str | None = None, kind: str | No
         if not (folder / name).is_file() or _sha(folder / name) != entries[name].get("sha256"):
             raise headline_archive.Corrupt(f"{name}: özet tutmuyor ya da dosya yok")
     wanted = [(column, "==", value) for column, value in (("target", target), ("type", kind)) if value]
-    rows = pd.read_parquet(folder / FILE, filters=wanted or None)
-    base = pd.read_parquet(folder / BASE_FILE, filters=[("target", "==", target)] if target else None)
+    rows = parquet_file.read(folder / FILE, filters=wanted or None)
+    base = parquet_file.read(folder / BASE_FILE, filters=[("target", "==", target)] if target else None)
     return join(_typed(rows, COLUMNS), _typed(base, BASE_COLUMNS))
 
 
