@@ -36,6 +36,8 @@ IZINLI = {
     "vela.causal.effect_pack": "olay etkileri tablosu (iş akışı vela-veri'de)",
     # G-798: Wikipedia güncel olaylar kaydı; iş akışı gizli vela-veri deposunda (python -m vela.causal.wiki_log).
     "vela.causal.wiki_log": "Wikipedia olay kaydı (iş akışı vela-veri'de)",
+    # G-1602: Olaylar listesine yeni olay önerisi; aynı iş akışının son adımı (python -m vela.causal.event_suggestions).
+    "vela.causal.event_suggestions": "yeni olay önerisi (iş akışı vela-veri'de)",
     # G-817: tür doğruluğu ölçümü; elle başlatılan iş akışı gizli vela-veri deposunda (python -m vela.causal.accuracy).
     "vela.causal.accuracy": "tür doğruluğu ölçümü (iş akışı vela-veri'de)",
     # Hizalı tablo (nedensellik altyapısı): doldurulmuş kapanış, nedensellik testleri bağlanınca kullanılacak.
