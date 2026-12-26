@@ -131,7 +131,8 @@ export async function refreshEditor(files) {
   }
 }
 
-async function openEditor() {
+/** Editörü açar: gösterge menüsünden ve "Kalıplarla backtest"teki "Yeni gösterge yaz"dan (G-1641). */
+export async function openIndicatorEditor() {
   await fillSaved(editor.file ?? '');
   if (!$('gosterge-kodu').value) $('gosterge-kodu').value = localCode(TEMPLATE);
   $('gosterge-editoru').showModal();
@@ -139,7 +140,7 @@ async function openEditor() {
 }
 
 export function setupCustomIndicatorEditor() {
-  setCustomEditorOpener(openEditor);
+  setCustomEditorOpener(openIndicatorEditor);
   $('gosterge-editor-kayitli').addEventListener('change', (event) => openSaved(event.target.value));
   $('gosterge-editor-dene').addEventListener('click', tryCode);
   $('gosterge-editor-kapat').addEventListener('click', () => $('gosterge-editoru').close());

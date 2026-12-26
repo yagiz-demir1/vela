@@ -8,6 +8,10 @@ G-200: şablonlar türe göre gruplanır ve her şablon parametrelerini tanımla
 Arayüz bu tanımlarla bir form çizer; `render_code` formdaki sayıları koddaki `parametreler={...}` sözlüğüne yazar.
 Böylece kullanıcı kod yazmadan sayıları değiştirip test eder. Metinler kuralı anlatır; yatırım tavsiyesi değildir.
 Parametreler koddaki sözlükte durduğu için "Parametre arama" onları ızgarada da dener.
+
+G-1642: her şablonun `rules` alanı aynı stratejinin kural kurucudaki koşullarıdır (varsayılan sayılarla). "Kalıplarla
+backtest" onları forma yazar, kullanıcı koşul ekler ya da değiştirir; koddaki stratejiyle aynı pozisyonu verdikleri
+testle sınanır.
 """
 
 import re
@@ -20,6 +24,22 @@ def _p(key: str, label: str, default, low, high) -> dict:
     return {"key": key, "label": label, "default": default, "min": low, "max": high}
 
 
+def _s(name: str, column: str | None = None, lag: int = 0, **params) -> dict:
+    """Kural kurucudaki bir seri (`rules_to_code` biçimi)."""
+    return {"name": name, "params": params, "column": column, "lag": lag}
+
+
+def _r(left: dict, op: str, right) -> dict:
+    return {"left": left, "op": op, "right": right}
+
+
+def _above(left: dict, right) -> dict:
+    """Üstündeyken içeride, altına inince nakitte."""
+    return {"entry": [_r(left, ">", right)], "exit": [_r(left, "<", right)]}
+
+
+_CLOSE = _s("close")
+
 TEMPLATES = [
     {
         "key": "ortalama-kesisimi",
@@ -30,6 +50,7 @@ TEMPLATES = [
         "weak": "Yatay piyasada sık yön değiştirir; geç girer, geç çıkar.",
         "params": [_p("hizli", "Kısa ortalama (gün)", 50, 2, 400), _p("yavas", "Uzun ortalama (gün)", 200, 3, 500)],
         "order": [("hizli", "yavas", "Kısa ortalama uzun ortalamadan kısa olmalı.")],
+        "rules": _above(_s("sma", window=50), _s("sma", window=200)),
         "code": '''# Hazır strateji: ortalama kesişimi (altın kesişim / ölüm kesişimi).
 # Kısa ortalama uzun ortalamanın üstündeyken içeride, altına inince nakitte.
 
@@ -49,6 +70,7 @@ def ortalama_kesisimi(f, g, p):
         "params": [_p("pencere", "RSI penceresi (gün)", 14, 2, 100), _p("alt", "Alt eşik", 30, 1, 50),
                    _p("ust", "Üst eşik", 70, 50, 99)],
         "order": [("alt", "ust", "Alt eşik üst eşikten küçük olmalı.")],
+        "rules": {"entry": [_r(_s("rsi", window=14), "<", 30)], "exit": [_r(_s("rsi", window=14), ">", 70)]},
         "code": '''# Hazır strateji: RSI dönüşü (ortalamaya dönüş).
 # RSI aşırı satım bölgesine inince pozisyon açılır, aşırı alım bölgesine çıkınca kapanır; arada pozisyon korunur.
 
@@ -67,6 +89,7 @@ def rsi_donusu(f, g, p):
         "weak": "Ani trend dönüşlerinde (kriz sonrası toparlanma gibi) geç kalır.",
         "params": [_p("geriye", "Geriye bakış (gün)", 252, 20, 756), _p("atla", "Atlanan son günler", 21, 0, 126)],
         "order": [("atla", "geriye", "Atlanan günler geriye bakıştan az olmalı.")],
+        "rules": _above(_s("momentum_12_1", long=252, short=21), 0),
         "code": '''# Hazır strateji: momentum 12-1 (zaman serisi momentumu).
 # Son 252 işlem gününün getirisi, son 21 gün hariç tutularak ölçülür; pozitifse içeride, değilse nakitte.
 
@@ -86,6 +109,8 @@ def momentum_12_1(f, g, p):
         "weak": "Yalancı kırılımlarda (fiyat bandı aşıp hemen geri döner) küçük zararlar birikir.",
         "params": [_p("pencere", "Pencere (gün)", 20, 5, 200), _p("k", "Bant genişliği (sapma)", 2.0, 0.5, 4.0)],
         "order": [],
+        "rules": {"entry": [_r(_CLOSE, ">", _s("bollinger", "upper", window=20, k=2.0))],
+                  "exit": [_r(_CLOSE, "<", _s("bollinger", "mid", window=20, k=2.0))]},
         "code": '''# Hazır strateji: Bollinger kırılımı (trend başlangıcı).
 # Kapanış üst bandın üstüne çıkınca pozisyon açılır, orta bandın (ortalama) altına inince kapanır.
 
@@ -105,6 +130,7 @@ def bollinger_kirilimi(f, g, p):
         "params": [_p("hizli", "Hızlı ortalama (gün)", 12, 2, 100), _p("yavas", "Yavaş ortalama (gün)", 26, 3, 200),
                    _p("sinyal", "Sinyal ortalaması (gün)", 9, 2, 50)],
         "order": [("hizli", "yavas", "Hızlı ortalama yavaş ortalamadan kısa olmalı.")],
+        "rules": _above(_s("macd", "macd", fast=12, slow=26, signal=9), _s("macd", "signal", fast=12, slow=26, signal=9)),
         "code": '''# Hazır strateji: MACD.
 # MACD çizgisi sinyal çizgisinin üstündeyken içeride, altına inince nakitte.
 
@@ -125,6 +151,7 @@ def macd(f, g, p):
         "weak": "Erken dönmenin bedeli daha çok yanlış dönüştür; yatay piyasada işlem sayısı artar.",
         "params": [_p("hizli", "Kısa ortalama (gün)", 20, 2, 200), _p("yavas", "Uzun ortalama (gün)", 50, 3, 400)],
         "order": [("hizli", "yavas", "Kısa ortalama uzun ortalamadan kısa olmalı.")],
+        "rules": _above(_s("ema", window=20), _s("ema", window=50)),
         "code": '''# Hazır strateji: üstel ortalama kesişimi.
 # Kısa üstel ortalama uzunun üstündeyken içeride, altına inince nakitte.
 
@@ -143,6 +170,7 @@ def ema_kesisimi(f, g, p):
         "weak": "Çarpan küçükse sık çıkar; büyükse düşüşün büyük kısmını taşır.",
         "params": [_p("pencere", "ATR penceresi (gün)", 10, 2, 100), _p("carpan", "ATR çarpanı", 3.0, 0.5, 10.0)],
         "order": [],
+        "rules": _above(_CLOSE, _s("supertrend", window=10, mult=3.0)),
         "code": '''# Hazır strateji: Supertrend takibi.
 # Kapanış Supertrend çizgisinin üstündeyken içeride, altına inince nakitte.
 
@@ -161,6 +189,9 @@ def supertrend_takibi(f, g, p):
         "weak": "ADX gecikmeli bir göstergedir; trendin ilk kısmını kaçırır.",
         "params": [_p("pencere", "Pencere (gün)", 14, 2, 100), _p("esik", "ADX eşiği", 25, 5, 60)],
         "order": [],
+        "rules": {"entry": [_r(_s("adx", "adx", window=14), ">", 25),
+                            _r(_s("adx", "plus_di", window=14), ">", _s("adx", "minus_di", window=14))],
+                  "exit": [_r(_s("adx", "plus_di", window=14), "<", _s("adx", "minus_di", window=14))]},
         "code": '''# Hazır strateji: ADX trend filtresi.
 # ADX eşiğin üstünde (güçlü trend) ve +DI −DI'nin üstündeyse pozisyon açılır; +DI −DI'nin altına inince kapanır.
 
@@ -180,6 +211,7 @@ def adx_trend(f, g, p):
         "weak": "Yatay piyasada noktalar sık yer değiştirir; çok işlem yapar.",
         "params": [_p("adim", "Hızlanma adımı", 0.02, 0.005, 0.1), _p("azami", "En büyük hızlanma", 0.2, 0.05, 0.5)],
         "order": [("adim", "azami", "Hızlanma adımı en büyük hızlanmadan küçük olmalı.")],
+        "rules": _above(_CLOSE, _s("psar", step=0.02, max_step=0.2)),
         "code": '''# Hazır strateji: Parabolik SAR takibi.
 # Kapanış SAR'ın üstündeyken içeride, altına inince nakitte.
 
@@ -198,6 +230,8 @@ def parabolik_sar(f, g, p):
         "weak": "Sert düşüşte fiyat bandın altında kalmaya devam edebilir; zarar kesme ile birlikte denenmeli.",
         "params": [_p("pencere", "Pencere (gün)", 20, 5, 200), _p("k", "Bant genişliği (sapma)", 2.0, 0.5, 4.0)],
         "order": [],
+        "rules": {"entry": [_r(_CLOSE, "<", _s("bollinger", "lower", window=20, k=2.0))],
+                  "exit": [_r(_CLOSE, ">", _s("bollinger", "mid", window=20, k=2.0))]},
         "code": '''# Hazır strateji: Bollinger dönüşü (ortalamaya dönüş).
 # Kapanış alt bandın altına inince pozisyon açılır, orta bandın (ortalama) üstüne çıkınca kapanır.
 
@@ -217,6 +251,8 @@ def bollinger_donusu(f, g, p):
         "params": [_p("pencere", "%K penceresi (gün)", 14, 2, 100), _p("yumusatma", "%D yumuşatma (gün)", 3, 1, 20),
                    _p("alt", "Alt eşik", 20, 1, 50), _p("ust", "Üst eşik", 80, 50, 99)],
         "order": [("alt", "ust", "Alt eşik üst eşikten küçük olmalı.")],
+        "rules": {"entry": [_r(_s("stochastic", "k", k=14, d=3), "<", 20)],
+                  "exit": [_r(_s("stochastic", "k", k=14, d=3), ">", 80)]},
         "code": '''# Hazır strateji: Stokastik dönüşü (ortalamaya dönüş).
 # %K alt eşiğin altına inince pozisyon açılır, üst eşiğin üstüne çıkınca kapanır; arada pozisyon korunur.
 
@@ -235,6 +271,8 @@ def stokastik_donusu(f, g, p):
         "weak": "Yalancı kırılımlarda küçük zararlar birikir; kazancın çoğu az sayıdaki uzun trendden gelir.",
         "params": [_p("giris", "Giriş kanalı (gün)", 20, 2, 250), _p("cikis", "Çıkış kanalı (gün)", 10, 2, 250)],
         "order": [],
+        "rules": {"entry": [_r(_CLOSE, ">", _s("donchian", "upper", lag=1, window=20))],
+                  "exit": [_r(_CLOSE, "<", _s("donchian", "lower", lag=1, window=10))]},
         "code": '''# Hazır strateji: Donchian kırılımı (kanal kırılımı).
 # Kapanış önceki 20 günün en yükseğini aşınca pozisyon açılır, önceki 10 günün en düşüğünün altına inince kapanır.
 # shift(1): kanal bugünü içermez, sadece önceki günlerden hesaplanır.
@@ -255,6 +293,8 @@ def donchian_kirilimi(f, g, p):
         "weak": "Yalancı kırılımlarda küçük zararlar birikir.",
         "params": [_p("pencere", "Ortalama (gün)", 20, 5, 200), _p("carpan", "ATR çarpanı", 2.0, 0.5, 5.0)],
         "order": [],
+        "rules": {"entry": [_r(_CLOSE, ">", _s("keltner", "upper", window=20, atr_window=10, mult=2.0))],
+                  "exit": [_r(_CLOSE, "<", _s("keltner", "mid", window=20, atr_window=10, mult=2.0))]},
         "code": '''# Hazır strateji: Keltner kırılımı.
 # Kapanış üst kanalın üstüne çıkınca pozisyon açılır, orta çizginin altına inince kapanır. ATR penceresi 10 gün.
 

@@ -1,6 +1,8 @@
 """Kullanıcı tarafından yazılan Python göstergelerini derleme ve hesaplama modülü (G-132)."""
 
+import ast
 import re
+import textwrap
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -9,6 +11,9 @@ import pandas as pd
 
 from vela.strategies.guard import check_params, facade
 from vela.strategies.python_strategy import call_arguments, rare_cuts
+
+OUTPUT_NAME = re.compile(r"[a-z_][a-z0-9_]*")
+
 
 @dataclass
 class CustomIndicator:
@@ -41,7 +46,7 @@ class CustomIndicator:
 
         frames = []
         for name, ser in outputs.items():
-            if not re.match(r"^[a-z_][a-z0-9_]*$", name):
+            if not OUTPUT_NAME.fullmatch(name):
                 raise ValueError(f"Geçersiz çıktı adı: {name}")
             if not isinstance(ser, pd.Series):
                 raise ValueError(f"{name} çıktısı bir pandas Serisi olmalıdır.")
@@ -124,6 +129,67 @@ def compile_indicator(code: str) -> CustomIndicator:
         raise ValueError("Birden fazla @gosterge fonksiyonu tanımlanamaz.")
 
     return CustomIndicator(**collected[0])
+
+
+class _Embedding(ast.NodeTransformer):
+    """Modül kodunu bir fonksiyonun içinde aynı çalışır yapar: modül düzeyindeki `@gosterge`yi bulup kaldırır, `global`i
+    `nonlocal`e çevirir (modülün adları artık saran fonksiyonundur)."""
+
+    def __init__(self) -> None:
+        self.depth = 0
+        self.shared: set[str] = set()
+        self.found: list[tuple[str, ast.Call]] = []
+
+    def _scope(self, node):
+        self.depth += 1
+        self.generic_visit(node)
+        self.depth -= 1
+        return node
+
+    visit_ClassDef = _scope
+
+    def visit_FunctionDef(self, node: ast.FunctionDef):
+        if self.depth == 0:
+            marks = [d for d in node.decorator_list if isinstance(d, ast.Call) and getattr(d.func, "id", None) == "gosterge"]
+            self.found += [(node.name, mark) for mark in marks]
+            node.decorator_list = [d for d in node.decorator_list if d not in marks]
+        return self._scope(node)
+
+    def visit_Global(self, node: ast.Global):
+        self.shared.update(node.names)
+        return ast.Nonlocal(node.names) if self.depth else ast.Pass()
+
+
+def embedded_source(code: str, name: str) -> str:
+    """Göstergeyi strateji kodunun içinde çağrılabilir yapan parça (G-1641): `name(f, g, Ayar_name(ayarlar…), çıktı)`.
+
+    Kodun tamamı `name` fonksiyonunun içine alınır: iki göstergenin aynı adlı yardımcı fonksiyonları karışmaz. `Ayar_name`
+    göstergenin gördüğü `p`dir; ayarlar `@gosterge(parametreler=...)` sırasıyla verilir. çıktı None ise ilk çıktı."""
+    embedding = _Embedding()
+    tree = embedding.visit(ast.parse(code))
+    if not embedding.found:
+        raise ValueError("@gosterge ile işaretli bir fonksiyon bulunamadı.")
+    if len(embedding.found) > 1:
+        raise ValueError("Birden fazla @gosterge fonksiyonu tanımlanamaz.")
+    function, mark = embedding.found[0]
+    values = [*mark.args[1:2], *(k.value for k in mark.keywords if k.arg == "parametreler")]
+    params = list(ast.literal_eval(values[0]) or {}) if values else []
+    check_params(dict.fromkeys(params, 0))  # adlar koda yazılacak: düz ad olmalı
+    settings = [f"        self.{key} = ayar_{key}" for key in params] or ["        pass"]
+    return "\n".join([
+        f"class Ayar_{name}:",
+        f"    def __init__({', '.join(['self', *(f'ayar_{key}' for key in params)])}):",
+        *settings,
+        "",
+        f"def {name}(f_, g_, ayar_, cikti_):",  # göstergenin kendi f, g, p gibi adlarıyla karışmasın
+        *[f"    {key}: None" for key in sorted(embedding.shared)],  # değersiz bildirim: `nonlocal` adı burada bulsun
+        textwrap.indent(ast.unparse(tree), "    "),
+        f"    sonuc_ = {function}(f_, g_, ayar_)",
+        "    if isinstance(sonuc_, dict):",
+        "        sonuc_ = sonuc_[cikti_ or list(sonuc_)[0]]",
+        "    return sonuc_.astype(float)",
+        "",
+    ])
 
 
 def _unusual_days(output: pd.DataFrame) -> List[np.ndarray]:

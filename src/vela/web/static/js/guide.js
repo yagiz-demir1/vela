@@ -77,7 +77,8 @@ const STEPS = [
     title: 'Strateji atölyesi: geriye dönük test',
     text: [
       '1. İsteğini yaz ve "Fikir üret ve test et"e bas. Model strateji önerir, Velmast onu aynı kurallarla test eder.',
-      '2. Üç seçenek var: "Kendi stratejini yaz", "Kalıplarla backtest" (ikisi anahtarsız) ve "Yapay zekayla" (Gemini anahtarı ister). Sonuç geçmişi ölçer; geleceği garanti etmez.',
+      '2. Üç seçenek var: "Kendi stratejini yaz", "Kalıplarla backtest" (ikisi anahtarsız) ve "Yapay zekayla" (Gemini anahtarı ister). Sonuç geçmişi ölçer; geleceği garanti etmez.'
+        + ' "Kalıplarla backtest"te göstergelerden, kendi yazdıkların dahil, kod yazmadan kendi koşullarını kurarsın.',
       '3. Gemini anahtarı Google AI Studio\'dan ücretsiz alınır; nasıl alınacağı ve girileceği yer: Ayarlar → Yapay zeka.',
     ],
     target: () => $('sayfa-arastirma'),

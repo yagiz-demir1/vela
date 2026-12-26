@@ -214,6 +214,12 @@ export function createSymbolPicker(prefix, onChange = () => {}) {
     return { universe };
   }
 
+  /** Sayfadaki seçim, başka sayfanın `choose` işlevine verilecek biçimde (G-1642). */
+  function chosen() {
+    const universe = node('evren').value;
+    return universe === OWN_PICK ? { universe: '', symbols: [...state.picked] } : { universe, symbols: [] };
+  }
+
   /** G-1263: gönderilen sonucun sembollerini seçer (saklanan seçime dokunmaz). Dönen işlev önceki seçimi geri koyar;
    * semboller burada seçilemiyorsa (listesi yok, 50'den çok) `false`. */
   function choose({ universe, symbols }) {
@@ -259,7 +265,7 @@ export function createSymbolPicker(prefix, onChange = () => {}) {
     });
   }
 
-  return { load, request, count, setup, choose };
+  return { load, request, count, setup, choose, chosen };
 }
 
 // Strateji fikirleri sayfasının seçicisi (G-570).
@@ -268,3 +274,4 @@ export const loadUniverses = research.load;
 export const universeRequest = research.request;
 export const setupSymbolPicker = research.setup;
 export const chooseUniverse = research.choose;
+export const chosenUniverse = research.chosen;

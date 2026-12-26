@@ -57,6 +57,7 @@ def test_without_key_only_ai_is_locked_and_templates_run(app):
     source_button(app, "kendi").click()
     assert app.page.is_visible("#arastirma-kodu")
     source_button(app, "sablon").click()
+    app.page.click('#kosul-kip [data-kip="tara"]')  # G-1642: varsayılan "Kendi koşulların"
     app.page.click("#arastirma-ayarlar-dugmesi")
     app.page.select_option("#arastirma-evren", "Emtia")
     app.page.fill("#arastirma-butce", "2")
@@ -73,6 +74,8 @@ def test_ai_settings_and_notes_show_only_for_the_ai_source(app):
              "kendi": "Yazdığın tek strateji test edilir; model çağrılmaz."}
     for source in ("sablon", "kendi", "gemini"):
         source_button(app, source).click()
+        if source == "sablon":
+            app.page.click('#kosul-kip [data-kip="tara"]')  # G-1642: varsayılan "Kendi koşulların"
         app.page.click("#arastirma-ayarlar-dugmesi")
         assert app.page.is_visible("#arastirma-ayarlar")
         assert app.page.is_visible("#arastirma-istek-basina") == (source == "gemini"), source
