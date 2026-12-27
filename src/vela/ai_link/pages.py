@@ -1,4 +1,4 @@
-"""Yardımcının sayfa araçları: açık pozisyon (G-1761), Olaylar (G-1762) ve olay türü tablosu (G-1609), endeks sayfası (G-1763), kendi koşulları (G-1764).
+"""Yardımcının sayfa araçları: açık pozisyon (G-1761), Olaylar (G-1762) ve olay türü tablosu (G-1609), endeks sayfası (G-1763), günün haberleri (G-1611), kendi koşulları (G-1764).
 
 Ekran bugünü gösterir; buradaki sayılar ayrılmış dönemden önce biter (`before`). Tek istisna `position_today`: son güne bakar,
 ama yalnız kayıtlı (sayılmış) bir testin yönünü söyler; getiri, fiyat ve büyüklük vermez.
@@ -7,7 +7,7 @@ ama yalnız kayıtlı (sayılmış) bir testin yönünü söyler; getiri, fiyat 
 from __future__ import annotations
 
 from collections import Counter
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING, Literal
 
 import pandas as pd
@@ -40,6 +40,12 @@ class EventArgs(Args):
     kind: Literal["event", "election"] | None = None
     type: str = Field(default="", max_length=40, description="All examples of a type")
     symbol: str = Field(default="", max_length=20, description="With type: market")
+
+
+class NewsArgs(Args):
+    days: int = Field(default=5, ge=1, le=14, description="Days back")
+    day: str = Field(default="", max_length=10, description="Only YYYY-MM-DD")
+    id: str = Field(default="", max_length=90, description="One event")
 
 
 class IndexArgs(Args):
@@ -140,6 +146,31 @@ async def _event_type(context: Context, key: str, symbol: str) -> dict:
     if symbol and symbol not in symbols:
         raise ToolError(f"No table for this symbol. Use one of: {', '.join(symbols)}.")
     return shape.event_type(answer, symbol, before)
+
+
+async def news_today(context: Context, args: NewsArgs) -> dict:
+    days = args.days
+    if args.day:
+        try:
+            asked = date.fromisoformat(args.day)
+            days = (datetime.now(UTC).date() - asked).days + 1 if asked.isoformat() == args.day else 0
+        except ValueError:
+            days = 0
+        if not 1 <= days <= 14:
+            raise ToolError("day must be one of the last 14 days, written YYYY-MM-DD.")
+    answer = await context.api.get("/api/news/candidates", days=days)
+    if answer["missing"] == "yenileniyor":
+        raise ToolError("The news archive is being updated right now. This is temporary; try again in a minute.")
+    if answer["missing"]:
+        raise ToolError("The news archive is not on this computer. The user has to sign in under Settings > Account and let the data load.")
+    if args.day:
+        answer |= {name: [row for row in answer[name] if row["date"] == args.day] for name in ("events", "days")}
+    if not args.id:
+        return shape.news_list(answer, whole=bool(args.day))
+    event = next((row for row in answer["events"] if row["id"] == args.id), None)
+    if event is None:
+        raise ToolError("Unknown event. Call news_today without id, with the same days or day, for the list.")
+    return shape.news_event(event)
 
 
 async def show_index(context: Context, args: IndexArgs) -> dict:

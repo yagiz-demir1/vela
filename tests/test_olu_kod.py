@@ -47,6 +47,7 @@ IZINLI_YOLLAR = {
     "/api/hesap/oturum": "sitenin kapısı çağırır (vela.gate.link, G-1326)",
     "/api/karne": "ileri test karnesi: ekranı G-540'ta kalktı (Yağız: veriyi sakla), biriken kayıtlar bununla ölçülür",
     "/api/forward": "ileri test günlüğünün özeti (G-540)",
+    "/api/news/candidates": "günün kısa haber listesi: yapay zekâ bağlantısı okur (`news_today`, G-1611)",
 }
 JS = SRC / "vela" / "web" / "static" / "js"
 
