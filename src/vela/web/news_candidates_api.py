@@ -58,7 +58,7 @@ def register_news_candidate_routes(app: FastAPI, *, read_daily: Callable[[str], 
             closes[symbol] = event_effect.finished(close[close > 0], symbol, now)
             if _late(closes[symbol], symbol, now):
                 failed.append(symbol)
-        answer = daily_candidates.daily(rows, closes, since, until)
+        answer = daily_candidates.daily(rows, closes, since, until, late=failed)
         for report in (report for event in answer["events"] for report in event["reports"]):
             report["url"] = news_api.safe_url(report["url"])
         return {**answer, "since": since, "until": until, "missing": missing, "prices_missing": failed,

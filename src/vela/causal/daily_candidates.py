@@ -18,6 +18,7 @@ haber olmasa da yaklaşık her dokuz piyasadan biri iki kapanışta bu sınırı
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Collection
 from datetime import date, timedelta
 
 import numpy as np
@@ -37,7 +38,7 @@ REGION_INDEX = {"tr": ("XU100.IS",), "abd": ("^GSPC",), "avrupa": ("^STOXX50E",)
 OIL_AND_GOLD = ("BZ=F", "GC=F")
 TYPE_MARKETS = {"jeopolitik": OIL_AND_GOLD, "enerji": OIL_AND_GOLD, **{kind: ("GC=F",) for kind in events.RATE_LABELS}}
 REGION_MARKETS = {"ortadogu": OIL_AND_GOLD, "rusya_ukrayna": OIL_AND_GOLD}  # bölgenin listede endeksi yok
-ALWAYS = frozenset({"jeopolitik:catisma", *events.RARE})
+ALWAYS = frozenset({"jeopolitik:catisma", events.UNSURE, *events.RARE})  # UNSURE: nadir türde iki cevap uyuşmadı
 
 
 def always(kind: str) -> bool:
@@ -45,8 +46,8 @@ def always(kind: str) -> bool:
 
 
 def _main_type(kinds: pd.Series) -> str:
-    """Olayın en sık türü; eşitlikte `always` tür, sonra "diger" olmayan."""
-    counts = kinds.value_counts()
+    """Olayın en sık türü; eşitlikte `always` tür, sonra "diger" olmayan. "Belirsiz" ancak başka tür yoksa."""
+    counts = (kinds[kinds != events.UNSURE] if (kinds != events.UNSURE).any() else kinds).value_counts()
     return max(counts.index, key=lambda kind: (counts[kind], always(kind), kind not in ("", "diger"), kind))
 
 
@@ -55,9 +56,11 @@ def _related(kind: str, region: str, titles: list[str]) -> list[str]:
         return [kind.split(":", 1)[1]]  # haber o piyasanın kendi hareketi
     named = Counter(symbol for title in titles for symbol in company_names.find(title))
     companies = [symbol for symbol, count in named.most_common(MAX_COMPANIES) if count >= COMPANY_SHARE * len(titles)]
-    if companies:
+    markets = TYPE_MARKETS.get(kind.split(":")[0], ())
+    if companies and not markets:
         return companies
-    return list(dict.fromkeys((*TYPE_MARKETS.get(kind.split(":")[0], ()), *REGION_INDEX.get(region, ()), *REGION_MARKETS.get(region, ()))))
+    # savaş ya da enerji haberindeki şirket adı rastlantı olabilir ("USS Gerald R. Ford"): emtia da ölçülür
+    return list(dict.fromkeys((*companies, *markets, *REGION_INDEX.get(region, ()), *REGION_MARKETS.get(region, ()))))
 
 
 def _reports(rows: pd.DataFrame) -> list[dict]:
@@ -109,7 +112,7 @@ def _move(close: pd.Series, day: str) -> tuple[float | None, bool] | None:
     return (round(float(after.max()) / usual, 1) if len(after) and usual > 0 else None), last - first == SESSIONS
 
 
-def _judge(event: dict, closes: dict[str, pd.Series]) -> dict:
+def _judge(event: dict, closes: dict[str, pd.Series], late: Collection[str]) -> dict:
     """Olaya `moved` ve `reason` ekler: "moved", "always", "waiting", "no_price" ya da "quiet" (elendi)."""
     measured = {symbol: move for symbol in event["symbols"] if symbol in closes and (move := _move(closes[symbol], event["date"]))}
     moved = [{"symbol": symbol, "times": times} for symbol, (times, _) in measured.items() if times is not None and times >= MOVED]
@@ -120,17 +123,19 @@ def _judge(event: dict, closes: dict[str, pd.Series]) -> dict:
     elif len(measured) < len(event["symbols"]):
         reason = "no_price"
     else:
-        reason = "quiet" if all(complete for _, complete in measured.values()) else "waiting"
+        open_ones = {symbol for symbol, (_, complete) in measured.items() if not complete}
+        reason = "no_price" if open_ones & set(late) else "waiting" if open_ones else "quiet"
     return {**event, "moved": sorted(moved, key=lambda row: -row["times"]), "reason": reason}
 
 
-def daily(rows: pd.DataFrame, closes: dict[str, pd.Series], since: str, until: str) -> dict:
+def daily(rows: pd.DataFrame, closes: dict[str, pd.Series], since: str, until: str, late: Collection[str] = ()) -> dict:
     """`rows`: arşiv satırları (`headline_archive.COLUMNS`; olayların ilk günü görülsün diye `since`ten birkaç gün öncesi de).
 
+    `late`: fiyatı gecikmiş semboller; onların beklenen kapanışı "bekliyor" değil "fiyatı yok" sayılır.
     `events`: listeye giren olaylar, yeni gün ve çok kuruluş önce. `days`: her gün kaç başlık, olay, önemli ve geniş olay vardı,
     kaçı kaldı, kaçı kapanış bekliyor, kaçının fiyatı yok."""
     found = _events(rows, since, until)
-    judged = [_judge(event, closes) for event in found if event["wide"]]
+    judged = [_judge(event, closes, late) for event in found if event["wide"]]
     kept = sorted((event for event in judged if event["reason"] in ("moved", "always")),
                   key=lambda event: (event["date"], event["reason"] == "moved", event["orgs"]), reverse=True)
     days, day = [], date.fromisoformat(until)

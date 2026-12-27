@@ -21,6 +21,12 @@ from vela.data import company_names
     ("Visa Inc shares plunge after antitrust suit", ["V"]),
     ("Next plc raises outlook", ["NXT.L"]),
     ("SoftBank to sell stake", ["9984.T"]),
+    ("Bank of America raises guidance", ["BAC"]),
+    ("United Airlines cuts flights", ["UAL"]),
+    ("American Airlines halts flights", ["AAL"]),
+    ("Boeing-Airbus tariff truce ends", ["BA", "AIR.DE"]),
+    ("Microsoft-backed startup files for IPO", ["MSFT"]),
+    ("Mercedes-Benz recalls cars", ["MBG.DE"]),
 ])
 def test_company_in_the_headline_is_found(title, symbols):
     assert company_names.find(title) == symbols
@@ -30,7 +36,7 @@ def test_company_in_the_headline_is_found(title, symbols):
     "Japan Sets Big Uplift in Defense Spending", "RSF Drones Target Sudan City", "Kyiv Car Bomb Kills General",
     "The Iran war is costing American families", "BAE Devlet Başkanı ile görüştü", "Mescid-i Aksa'ya baskın",
     "BM Genel Kurulu'nda ana gündem", "Eisenkot hints at next steps, new block on aid", "Fenerbahçe derbiyi kazandı",
-    "S&P 500 rekor kırdı", "US halts Visa interviews", "Next step for Target group", "Serena Williams'a köpek saldırısı davası", "meta analiz sonuçları açıklandı", ""])
+    "S&P 500 rekor kırdı", "US halts Visa interviews", "Eaton Fire victims sue", "CMS finalizes Medicare rule", "AR-GE merkezi sayısı arttı", "Next step for Target group", "Serena Williams'a köpek saldırısı davası", "meta analiz sonuçları açıklandı", ""])
 def test_common_word_is_not_a_company(title):
     assert company_names.find(title) == []
 
@@ -46,3 +52,12 @@ def test_shortened_name_of_two_companies_belongs_to_neither():
     assert company_names.find("Mitsubishi wins contract") == []
     assert company_names.find("Mitsubishi Motors cuts jobs") == ["7211.T"]
     assert company_names.find("Alphabet beats estimates") == ["GOOGL", "GOOG"]  # aynı şirketin iki payı
+
+
+@pytest.mark.parametrize(("name", "symbol"), [
+    ("AMD", "AMD"), ("Disney", "DIS"), ("Exxon", "XOM"), ("Goldman", "GS"), ("Lockheed", "LMT"), ("Lilly", "LLY"), ("UPS", "UPS"),
+    ("Citi", "C"), ("BofA", "BAC"), ("P&G", "PG"), ("J&J", "JNJ"), ("VW", "VOW3.DE"), ("Mercedes", "MBG.DE"), ("Berkshire", "BRK-B"),
+    ("Lloyds", "LLOY.L"), ("Munich Re", "MUV2.DE"), ("GE", "GE"), ("Raytheon", "RTX"), ("Northrop", "NOC"), ("T-Mobile", "TMUS"),
+    ("CVS", "CVS"), ("Super Micro", "SMCI"), ("Robinhood", "HOOD"), ("Erdemir", "EREGL.IS"), ("BİM", "BIMAS.IS"), ("THY", "THYAO.IS")])
+def test_name_used_by_the_press_is_found(name, symbol):
+    assert company_names.find(f"{name} shares plunge after outlook") == [symbol]

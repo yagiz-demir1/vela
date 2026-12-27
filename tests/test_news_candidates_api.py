@@ -68,7 +68,7 @@ def test_unfinished_candle_is_not_a_move(tmp_path, monkeypatch):
     """Süren günün fiyatı kapanış sayılmaz."""
     seen = {}
     monkeypatch.setattr(news_candidates_api.daily_candidates, "daily",
-                        lambda rows, closes, since, until: seen.update(closes) or {"events": [], "days": []})
+                        lambda rows, closes, since, until, late: seen.update(closes) or {"events": [], "days": []})
     write(QUIET)
     index = pd.date_range(end=day(0), periods=300)
 
@@ -137,7 +137,7 @@ def test_old_prices_are_named(tmp_path):
     write(QUIET)
     app = create_app(source=old, store_root=tmp_path / "d", results_db=tmp_path / "s.sqlite")
     answer = TestClient(app, base_url=BASE).get("/api/news/candidates", params={"days": 6}).json()
-    assert answer["prices_missing"] == ["BZ=F", "GC=F"]
+    assert answer["prices_missing"] == ["BZ=F", "GC=F"] and answer["days"][5]["no_price"] == 1
 
 
 def test_only_web_links_are_given(client):
@@ -152,3 +152,10 @@ def test_one_day_of_a_long_list_can_be_asked(assistant):
     assert older and {one["date"] for one in older} == {day(2)}
     assert rows_of(assistant.use("news_today", day=day(2), id=older[0]["id"])["reports"])
     assert "14 days" in assistant.refused("news_today", day=day(20)) and "14 days" in assistant.refused("news_today", day="x")
+    assert "14 days" in assistant.refused("news_today", day=day(2).replace("-", ""))
+
+
+def test_one_busy_day_is_given_whole(assistant):
+    write([row(f"savas-{i}", name, title=f"Strike {i} reported") for i in range(40) for name in NAMES])
+    answer = assistant.use("news_today", day=day(1))
+    assert len(rows_of(answer["events"])) == 40 and "not_shown" not in answer

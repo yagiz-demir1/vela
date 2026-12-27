@@ -325,12 +325,13 @@ def _moved(event: dict) -> str:
     return ", ".join(f"{row['symbol']} {row['times']}x" for row in event["moved"])
 
 
-def news_list(answer: dict) -> dict:
-    """Günün kısa haber listesi (G-1611): olay başına bir başlık; öteki haberleri `id` ile."""
+def news_list(answer: dict, whole: bool = False) -> dict:
+    """Günün kısa haber listesi (G-1611): olay başına bir başlık; öteki haberleri `id` ile. `whole`: tek gün istendi, kesilmez."""
+    most = len(answer["events"]) if whole else MAX_NEWS
     rows = [{**event, "why": event["reason"], "moved": _moved(event), "title": event["title"][:MAX_HEADLINE], "url": event["reports"][0]["url"]}
             for event in answer["events"]]
-    return _filled({"events": table(rows[:MAX_NEWS], ("id", "date", "type", "orgs", "why", "moved", "title", "url")),
-                    "not_shown": len(rows) - MAX_NEWS if len(rows) > MAX_NEWS else None,
+    return _filled({"events": table(rows[:most], ("id", "date", "type", "orgs", "why", "moved", "title", "url")),
+                    "not_shown": len(rows) - most if len(rows) > most else None,
                     "days": table(answer["days"], ("date", "headlines", "events", "wide", "kept", "waiting", "no_price")),
                     "archive_updated": answer["archive_updated"], "missing_prices": answer["prices_missing"], "note": NEWS_NOTE,
                     "next": "Give day for one day's full list, one id for all reports of an event. Read the pages before you judge an event."})

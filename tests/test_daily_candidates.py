@@ -80,6 +80,26 @@ def test_related_markets_follow_the_type_and_the_region():
     assert related(kind="siyaset:secim", region="diger") == ["^GSPC"]
 
 
+def test_name_in_a_war_headline_does_not_hide_the_oil_price():
+    """"USS Gerald R. Ford" Ford hissesi sanılsa da petrol ve altın ölçülür."""
+    rows = [headline("20261215-gemi", title="USS Gerald R. Ford carrier heads to Middle East", kind="jeopolitik:tehdit", region="ortadogu")]
+    assert set(daily_candidates.symbols_needed(pd.DataFrame(rows), DAY, DAY)) == {"F", "BZ=F", "GC=F"}
+
+
+def test_uncertain_rare_type_is_kept():
+    """Taramanın iki cevabı uyuşmayan nadir tür (darbe, temerrüt…) fiyat beklemeden kalır."""
+    rows = [headline("20261215-x", kind="belirsiz", source=name) for name in "ABC"] + [headline("20261215-x", kind="siyaset:darbe", source="D")]
+    assert listed(rows, {"^GSPC": prices()})["events"][0]["type"] == "siyaset:darbe"
+    assert listed(rows[:3], {"^GSPC": prices()})["events"][0]["reason"] == "always"
+
+
+def test_stuck_price_is_missing_not_waiting():
+    rows = [headline("20261218-son", day="2026-12-18")]
+    old = {"^GSPC": prices().iloc[:-5]}
+    day = daily_candidates.daily(pd.DataFrame(rows), old, "2026-12-18", "2026-12-18", late={"^GSPC"})["days"][0]
+    assert day["waiting"] == 0 and day["no_price"] == 1
+
+
 def test_partly_measured_event_is_not_called_quiet():
     rows = [headline("20261215-opec", title="OPEC", kind="enerji:arz", region="ortadogu")]
     assert listed(rows, {"GC=F": prices()})["days"][0]["no_price"] == 1

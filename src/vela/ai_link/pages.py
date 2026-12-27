@@ -152,7 +152,8 @@ async def news_today(context: Context, args: NewsArgs) -> dict:
     days = args.days
     if args.day:
         try:
-            days = (datetime.now(UTC).date() - date.fromisoformat(args.day)).days + 1
+            asked = date.fromisoformat(args.day)
+            days = (datetime.now(UTC).date() - asked).days + 1 if asked.isoformat() == args.day else 0
         except ValueError:
             days = 0
         if not 1 <= days <= 14:
@@ -165,7 +166,7 @@ async def news_today(context: Context, args: NewsArgs) -> dict:
     if args.day:
         answer |= {name: [row for row in answer[name] if row["date"] == args.day] for name in ("events", "days")}
     if not args.id:
-        return shape.news_list(answer)
+        return shape.news_list(answer, whole=bool(args.day))
     event = next((row for row in answer["events"] if row["id"] == args.id), None)
     if event is None:
         raise ToolError("Unknown event. Call news_today without id, with the same days or day, for the list.")
