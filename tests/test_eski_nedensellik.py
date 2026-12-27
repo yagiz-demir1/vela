@@ -16,7 +16,7 @@ STATIC = Path(__file__).resolve().parents[1] / "src" / "vela" / "web" / "static"
 def test_the_old_page_and_its_routes_are_gone(tmp_path):
     app = create_app(store_root=tmp_path / "depo", results_db=tmp_path / "sonuclar.sqlite")
     paths = {route.path for route in app.routes}
-    assert not [path for path in paths if path.startswith("/api/causal")]
+    assert not [path for path in paths if path == "/api/causal" or path.startswith("/api/causal/")]  # yeni ekranın yolu: /api/causality (G-1615)
     assert "/api/karne/zincirler" not in paths
     assert {"/api/karne", "/api/world-events/effects", "/api/news/archive"} <= paths  # bunlar kalır
 

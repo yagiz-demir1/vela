@@ -28,7 +28,7 @@ def times_usual(moves: pd.Series) -> pd.Series:
     return moves / moves.rolling(WINDOW, min_periods=MIN_DAYS).std().shift(1).replace(0.0, np.nan)
 
 
-def _together(moves: np.ndarray, parts: np.ndarray) -> tuple[float, np.ndarray]:
+def together(moves: np.ndarray, parts: np.ndarray) -> tuple[float, np.ndarray]:
     """(günlerin birleşik hareketi, payların toplamı): paylar birleşik harekete tam toplanır."""
     growth = np.log1p(np.maximum(moves, -99.0) / 100)
     total = np.expm1(growth.sum()) * 100
@@ -86,7 +86,7 @@ def find(measured: Influence, level: pd.Series, since: str) -> list[dict]:
 
 def _block(measured: Influence, level: pd.Series, group: list[int], size: np.ndarray, over: np.ndarray) -> dict:
     rows = measured.days.iloc[group[0]:group[-1] + 1]
-    move, parts = _together(rows["move"].to_numpy(), rows[list(PARTS)].to_numpy())
+    move, parts = together(rows["move"].to_numpy(), rows[list(PARTS)].to_numpy())
     shares = dict(zip(PARTS, parts.tolist(), strict=True))
     own, sector = shares["own"], sum(value for name, value in shares.items() if name != "own")
     kind = "company" if abs(own) > abs(sector) else "against" if own * sector < 0 and abs(own) > AGAINST * abs(sector) else "sector"

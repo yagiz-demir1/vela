@@ -376,9 +376,9 @@ def test_uninstall_button_is_only_in_the_installed_program(app):
 
 def test_enter_in_a_settings_field_does_not_close_the_page(app):
     """G-1660: tam sayfada kutuya yazıp Enter'a basınca sayfa kapanmaz."""
+    app.page.route("**/api/hesap", lambda route: route.fulfill(json={**route.fetch().json(), "acik": True}))  # sahte sunucuda hesap kapalı
     app.open()
     app.page.click("#ayarlar")
-    app.page.evaluate("() => { document.getElementById('hesap-satiri').hidden = false; }")  # sahte sunucuda hesap kapalı
     open_section(app, "hesap")
     app.page.fill("#hesap-eposta", "a@ornek.com")
     app.page.press("#hesap-eposta", "Enter")
