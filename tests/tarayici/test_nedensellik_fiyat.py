@@ -10,18 +10,19 @@ from test_nedensellik_mcp import BUTTON, copied
 from test_tema_uyumu import set_theme, unreadable
 
 BOX = "#nedensel-fiyat-cevap"
-VERDICTS = {"1m": "unclear", "3m": "less", "6m": "reflected", "1y": "more"}
+VERDICTS = {"1w": "more", "1m": "reflected", "3m": "less", "6m": "unclear"}
 WEEKS = [f"{year}-{month:02d}-{day:02d}" for year in (2025, 2026) for month in range(1, 13) for day in (3, 10, 17, 24)]
 
 
-def link(name, beta, *, steady=True, from_sector=False):
+def link(name, beta, *, steady=True, from_sector=False, lasts=True):
+    """`lasts` değilse yalnız kısa süreler gelir."""
     spans = {span: {"moved": 20.0 + i, "expected": 8.0 + i, "actual": -3.0 + 4 * i, "usual": 6.0 + i, "verdict": verdict}
-             for i, (span, verdict) in enumerate(VERDICTS.items())}
+             for i, (span, verdict) in enumerate(VERDICTS.items()) if lasts or span in ("1w", "1m")}
     return {"name": name, "beta": beta, "error": abs(beta) / 5, "steady": steady, "from_sector": from_sector, "until": WEEKS[-1], "spans": spans,
             "path": [round(i / 8, 2) for i in range(len(WEEKS))]}
 
 
-LINKS = [link("oil", 0.45), link("rate10", -0.06, steady=False), link("currency", -0.7, from_sector=True)]
+LINKS = [link("oil", 0.45), link("rate10", -0.06, steady=False, lasts=False), link("currency", -0.7, from_sector=True)]
 
 
 def linked(links=LINKS, **changes):
@@ -77,7 +78,7 @@ def test_another_linked_data_can_be_chosen(app):
     start(app)
     app.page.click('[data-sec="rate10"]')
     assert texts(app, f"{BOX} .nedensel-az .nedensel-rozet") == ["Değişken bağ"]
-    assert app.page.inner_text(f"{BOX} .nedensel-sayilar").startswith("ABD 10 yıllık faizi\n+22 bp")
+    assert app.page.inner_text(f"{BOX} .nedensel-sayilar").startswith("ABD 10 yıllık faizi\n+21 bp")
     assert app.page.evaluate("document.activeElement.dataset.sec") == "rate10"
     app.page.click('[data-sec="currency"]')
     assert texts(app, f"{BOX} .nedensel-az .nedensel-rozet") == ["Tutarlı bağ", "Sektöründen"]
@@ -85,7 +86,7 @@ def test_another_linked_data_can_be_chosen(app):
 
 
 @pytest.mark.parametrize(("span", "name", "result", "expected"), [
-    ("1 ay", "1m", "Ayırt edilemiyor", "+%8,0"), ("3 ay", "3m", "Tam yansımamış", "+%9,0"), ("1 yıl", "1y", "Beklenenden fazla", "+%11,0")])
+    ("1 hafta", "1w", "Beklenenden fazla", "+%8,0"), ("3 ay", "3m", "Tam yansımamış", "+%10,0"), ("6 ay", "6m", "Ayırt edilemiyor", "+%11,0")])
 def test_period_changes_the_result(app, span, name, result, expected):
     start(app)
     assert app.page.inner_text(f"{BOX} .nedensel-sayilar .nedensel-rozet") == "Yansımış"
@@ -95,6 +96,33 @@ def test_period_changes_the_result(app, span, name, result, expected):
     assert app.page.inner_text(f"{BOX} .nedensel-sayilar .nedensel-rozet") == result
     assert texts(app, f"{BOX} .nedensel-pay > b")[0] == expected
     app.page.wait_for_function("(old) => document.querySelector('.nedensel-sure')?.getAttribute('width') !== old", arg=before)
+
+
+def test_opens_with_a_month_and_long_periods_only_where_the_effect_lasts(app):
+    start(app)
+    periods = f"{BOX} .nedensel-kutu-basi button"
+    assert texts(app, periods) == ["1 hafta", "1 ay", "3 ay", "6 ay"]
+    assert app.page.get_attribute('[data-sec="1m"]', "aria-pressed") == "true"
+    app.page.click('[data-sec="6m"]')
+    app.page.click('[data-sec="rate10"]')
+    assert texts(app, periods) == ["1 hafta", "1 ay"] and app.page.get_attribute('[data-sec="1m"]', "aria-pressed") == "true"
+    app.page.click('[data-sec="oil"]')
+    assert app.page.get_attribute('[data-sec="6m"]', "aria-pressed") == "true"  # seçimi unutulmaz
+    assert app.problems == []
+
+
+def test_chart_of_a_short_period_is_short_and_starts_at_zero(app):
+    start(app)
+    first = f"{BOX} .nedensel-anahtar"
+    app.page.wait_for_selector(f"{BOX} svg path.gerceklesen", state="attached")
+    seen = {}
+    for period in ("1m", "6m"):
+        app.page.click(f'[data-sec="{period}"]')
+        app.page.wait_for_selector(f"{BOX} svg path.gerceklesen", state="attached")
+        app.page.mouse.move(0, 0)
+        app.page.hover(f"{BOX} svg", position={"x": 2, "y": 100})
+        seen[period] = app.page.inner_text(first)
+    assert all("%0,0" in words for words in seen.values()) and "Haz 2026" in seen["1m"] and "Oca 2025" in seen["6m"], seen
 
 
 def test_chart_names_the_week_under_the_mouse(app):
@@ -207,6 +235,6 @@ def test_section_fits_a_phone(app):
 def test_fake_answer_has_the_shape_of_the_server():
     from test_linked import DATA, ask, prices, walk
 
-    real, fake = ask(prices(steps=DATA["^GSPC"] + 0.6 * DATA["BZ=F"] + walk(50))), linked()
+    real, fake = ask(prices(steps=DATA["^GSPC"] + 0.6 * DATA["BZ=F"] + walk(50, 0.004))), linked()
     assert set(real) | {"name", "prices_missing"} == set(fake) and set(real["links"][0]) == set(fake["links"][0])
     assert set(real["links"][0]["spans"]) == set(VERDICTS) and set(real["links"][0]["spans"]["1m"]) == set(LINKS[0]["spans"]["1m"])

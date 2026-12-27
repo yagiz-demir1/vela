@@ -6,6 +6,7 @@ Bağ haftalıktır, son beş yılda ve borsanın etkisi çıkarılarak ölçül�
 
 Beklenen = verinin değişimi × bağ, gerçekleşen = hissenin borsadan farkı. İkisi, hissenin o sürede kendiliğinden oynadığı kadarla
 karşılaştırılır; ondan küçük fark "yansıdı" ya da "yansımadı" diye okunmaz. Aynı haftanın ilişkisidir, gelecek için sayı üretmez.
+1 hafta ve 1 ay her bağda, 3 ve 6 ay yalnız etkinin o kadar sürdüğü ölçülebiliyorsa verilir (`lasts`, G-1946).
 
 Hesap logaritmik değişimle (×100) yapılır: haftalar toplanır, inip çıkan veri fazladan etki göstermez. Cevaptaki `beta` ve `error` bu
 ölçektedir (faizde bir baz puan başına), öteki sayılar yüzdedir.
@@ -32,7 +33,8 @@ SAME = 1.65  # önceki dönemde bağın yönü bu kadar belirginse o dönem say�
 MIN_WEEKS = 100
 FOLLOWS = 0.3  # hisse sektörünün en az bu kadarını izliyorsa sektörün bağı onun için de geçerlidir
 USUAL = 1.28  # %80 aralık
-SPANS = {"1m": 4, "3m": 13, "6m": 26, "1y": 52}
+SHORT = {"1w": 1, "1m": 4}  # hafta
+LONG = {"3m": 13, "6m": 26}
 SHOWN = 104  # hafta
 
 
@@ -97,8 +99,10 @@ def sector_weeks(closes: Mapping[str, pd.Series], members: tuple[str, ...], inde
     return found.mean(axis=1).where(found.notna().sum(axis=1) >= MIN_TRADED) if len(found.columns) else pd.Series(np.nan, index)
 
 
-def _fit(value: np.ndarray, *causes: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
-    """(katsayılar, belirsizlikleri, kalanlar); belirsizlik, oynaklığı haftadan haftaya değişen seride de geçerlidir (HC1)."""
+def _fit(value: np.ndarray, *causes: np.ndarray, overlap: int = 1) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
+    """(katsayılar, belirsizlikleri, kalanlar); belirsizlik, oynaklığı haftadan haftaya değişen seride de geçerlidir (HC1).
+
+    `overlap` haftalık toplamlarda komşu satırlar aynı haftaları paylaşır; belirsizlik buna göre büyütülür (Newey-West)."""
     sides = np.column_stack([np.ones(len(value)), *causes])
     known = np.isfinite(value) & np.isfinite(sides).all(axis=1)
     value, sides = value[known], sides[known]
@@ -108,7 +112,11 @@ def _fit(value: np.ndarray, *causes: np.ndarray) -> tuple[np.ndarray, np.ndarray
     slopes = inverse @ sides.T @ value
     rest = value - sides @ slopes
     middle = sides * rest[:, None]
-    errors = np.sqrt(np.diag(inverse @ (middle.T @ middle) @ inverse) * len(value) / (len(value) - sides.shape[1]))
+    spread = middle.T @ middle
+    for gap in range(1, overlap):
+        shared = middle[gap:].T @ middle[:-gap]
+        spread += (1 - gap / overlap) * (shared + shared.T)
+    errors = np.sqrt(np.diag(inverse @ spread @ inverse) * len(value) / (len(value) - sides.shape[1]))
     return slopes, errors, rest
 
 
@@ -158,6 +166,23 @@ def links(stock: pd.Series, sector: pd.Series | None, weeks: pd.DataFrame, since
     return dict(sorted(found.items(), key=lambda item: -item[1].strength))
 
 
+def lasts(value: pd.Series, weeks: pd.DataFrame, name: str, beta: float, count: int) -> bool:
+    """Verinin `count` haftalık değişimi, hissenin aynı `count` haftasında hâlâ bağın yönünde ve şanstan ayrılıyor mu."""
+    sums = (series.rolling(count).sum().to_numpy() for series in (value, weeks["market"], weeks[name]))
+    found = _fit(*sums, overlap=count)
+    return found is not None and bool(found[1][2]) and found[0][2] / found[1][2] * np.sign(beta) > KNOWN
+
+
+def _durations(link: Link, value: pd.Series, weeks: pd.DataFrame, name: str) -> dict[str, int]:
+    """Gösterilecek süreler, kısadan uzuna; etkinin sürmediği ilk sürede biter."""
+    found = dict(SHORT)
+    for span, count in LONG.items():
+        if not lasts(value, weeks, name, link.beta, count):
+            break
+        found[span] = count
+    return found
+
+
 def verdict(expected: float, actual: float, usual: float) -> str:
     """unclear: ayırt edilemiyor, other: başka nedenler baskın, reflected: yansımış, more: beklenenden fazla, less: tam yansımamış.
 
@@ -174,9 +199,9 @@ def _percent(steps: np.ndarray | float) -> np.ndarray | float:
     return np.expm1(np.asarray(steps) / 100) * 100
 
 
-def _spans(link: Link, data: np.ndarray, actual: np.ndarray, usual: float, rate: bool) -> dict:
+def _spans(spans: Mapping[str, int], link: Link, data: np.ndarray, actual: np.ndarray, usual: float, rate: bool) -> dict:
     found = {}
-    for span, count in SPANS.items():
+    for span, count in spans.items():
         moved, happened, room = float(np.nansum(data[-count:])), float(np.nansum(actual[-count:])), usual * count**0.5
         found[span] = {"moved": moved if rate else float(_percent(moved)), "expected": float(_percent(link.beta * moved)),
                        "actual": float(_percent(happened)), "usual": float(_percent(room)), "verdict": verdict(link.beta * moved, happened, room)}
@@ -203,9 +228,10 @@ def answer(symbol: str, closes: Mapping[str, pd.Series], yields: Mapping[str, pd
         fitted = _fit(*(column.to_numpy()[recent] for column in (_calm(measured), known["market"], known[name])))
         usual = USUAL * float(np.nanstd(actual[recent] if fitted is None else fitted[2]))
         ends = weeks.index.get_loc(data.last_valid_index()) + 1  # gecikmiş veri "değişmedi" diye okunmasın: süre onun son haftasında biter
+        spans = _durations(link, _calm(field if link.from_sector else measured)[recent], known[recent], name)
         rows.append({"name": name, "beta": link.beta, "error": link.error, "steady": link.steady, "from_sector": link.from_sector,
                      "until": str(weeks.index[ends - 1].date()),
-                     "spans": _spans(link, data.to_numpy()[:ends], actual[:ends], usual, name in (*RATES, "tcmb")),
+                     "spans": _spans(spans, link, data.to_numpy()[:ends], actual[:ends], usual, name in (*RATES, "tcmb")),
                      "path": _path(link.beta * data.to_numpy()[-SHOWN:ends])})
     hidden = set(RATES) if set(RATES) & set(found) else set()  # öbür faiz ölçülebiliyordur, yalnız zayıf olduğu için gösterilmez
     return {"country": home, "sector": group and {"name": group.name, "shared": group.shared}, "links": rows,

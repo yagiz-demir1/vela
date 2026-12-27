@@ -1,4 +1,4 @@
-// Nedensellik → Ne kadarı fiyatlandı (G-1619): beklenen ve gerçekleşen hareketin iki yılı; seçili süre arkada gölgelidir.
+// Nedensellik → Ne kadarı fiyatlandı (G-1619): beklenen ve gerçekleşen hareketin süreye göre 6 ay, 1 ya da 2 yılı; seçili süre arkada gölgelidir.
 
 import { svgNode } from './dom.js';
 import { rangeText, whole } from './causality-parts.js';

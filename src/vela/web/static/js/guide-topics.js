@@ -585,7 +585,7 @@ export const TOPICS = [
       '"Ne kadarı fiyatlandı" hissenin bağlı olduğu verileri son 5 yılda, borsanın etkisini çıkararak ölçer: petrol, gaz, metaller, faiz ve kur.',
       'Şanstan ayrılmayan bağ gösterilmez; hiç bağı çıkmayan hisse olağandır.',
       '"Yansımış": hisse, verinin değişimi kadar oynadı. "Ayırt edilemiyor": beklenen etki, hissenin kendi olağan oynamasından küçük.',
-      'Tek hissede çoğu zaman "Ayırt edilemiyor" çıkar; sektör daha az gürültülüdür.',
+      'Çoğu zaman "Ayırt edilemiyor" çıkar. Süre 1 ay açılır; 3 ve 6 ay yalnız etkinin o kadar sürdüğü ölçülebilen veride görünür.',
       '"MCP ile incele" ekrandaki hisse için, bağladığın yapay zekâya yapıştıracağın hazır bir metin verir.',
       'Nasıl çalışır: hissenin önceki 250 günde sektörüyle, sektörün nedenlerle ne kadar birlikte oynadığı ölçülür.',
       'Almanya ve İngiltere’de benzer şirket azsa iki ülke birlikte sayılır.',
