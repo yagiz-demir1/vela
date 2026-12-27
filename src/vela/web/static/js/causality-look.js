@@ -21,15 +21,18 @@ const chosen = (id, selector) => [...$(id).querySelectorAll(selector)].map((node
 const QUESTIONS = {
   'nedensel-soru': () => sentence('nedensel-cumle'),
   'nedensel-birlikte': () => `${sentence('nedensel-varlik')} ${chosen('nedensel-sebepler', '[aria-pressed="true"]').join(', ')}`,
+  'nedensel-fiyat': () => [t('{stock} neye bağlı?').replace('{stock}', $('nedensel-fiyat-ara').value),
+    ...chosen('nedensel-fiyat-cevap', '.nedensel-veriler [aria-pressed="true"] b')].join(' '),
   'nedensel-zincir': () => chosen('nedensel-halkalar', 'select').join(' → '),
 };
 
 function requestText({ symbol, name, sector, block }) {
   const ask = QUESTIONS[currentSection()];
-  if (ask) return [t("Velmast'ın MCP araçlarıyla şu soruyu incele:"), ask(), t(GUIDE), t(EXPLAIN)].join('\n');
+  const who = `${t(sector ? 'Hissenin sektörü' : 'Hisse')}: ${name} (${symbol}${sector ? ', sector: true' : ''})`;
+  if (ask) return [t("Velmast'ın MCP araçlarıyla şu soruyu incele:"), ask(), ...(currentSection() === 'nedensel-fiyat' ? [who] : []), t(GUIDE), t(EXPLAIN)].join('\n');
   const days = block && (block.start === block.end ? block.start : `${block.start} – ${block.end}`);
   return [t("Velmast'ın MCP araçlarıyla son 5 yılın sert hareketlerini incele."),
-    `${t(sector ? 'Hissenin sektörü' : 'Hisse')}: ${name} (${symbol}${sector ? ', sector: true' : ''})`,
+    who,
     ...(block ? [`${t('Blok')}: ${days}`] : []),
     t(GUIDE),
     t(block ? 'O günlerin haberlerini kaynağıyla bul, başka neden ara, bulduğunu save_block_note ile bu bloka not olarak yaz.'

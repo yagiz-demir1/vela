@@ -8,7 +8,7 @@ import { fillBlock, noteBox, noteOf } from './causality-file.js';
 import { setupLook } from './causality-look.js';
 import { causesSum, errorBox, linkButton, numberText, points, rangeText, shareRow } from './causality-parts.js';
 import { fillSimilar } from './causality-similar.js';
-import { setupSections } from './causality-sections.js';
+import { currentSection, openSection, setupSections } from './causality-sections.js';
 import { openChain, setupChain } from './chain.js';
 import { $, element, span, svgNode, tipMark } from './dom.js';
 import { ownText } from './event-parts.js';
@@ -17,6 +17,7 @@ import { bindPageButton, currentPage } from './pages.js';
 import { state as main } from './state.js';
 import { attachSuggestions } from './symbol-suggest.js';
 import { openWorldEvent } from './world-events.js';
+import { openPriced, setupPriced } from './priced.js';
 import { openQuestions, setupQuestions } from './questions.js';
 import { openTogether, setupTogether } from './together.js';
 import { calm, EASE, fontSize, placeOver } from './title-motion.js';
@@ -31,7 +32,8 @@ const GROUPS = {
 const SOURCES = { earnings: 'bilanço tarihleri', filings: 'şirket bildirimleri', news: 'haberler', rates: 'faiz kararları', world: 'dünya olayları' };
 
 const state = { symbol: null, sector: false, answer: null, error: null, type: null, records: new Map(), loadedOn: '',
-  open: null, scroll: 0, peers: false, similar: new Map(), year: null };
+  open: null, scroll: 0, peers: false, similar: new Map(), year: null,
+  stale: false }; // stale: hisse başka bölümde değişti, blokları Etkiler açılınca yüklenir
 let look; // "MCP ile incele" paneli
 let request = 0; // geç gelen cevap, sonradan seçilen hissenin üstüne yazılmasın
 
@@ -321,13 +323,20 @@ async function loadRecords() {
   } catch { /* adsız kalır */ }
 }
 
-async function load() {
+/** Eski hissenin blokları ekrandan kalkar; yoldaki cevabı da gelince çizilmez. */
+function clear() {
   look.close();
-  const mine = ++request;
-  Object.assign(state, { answer: null, error: null, type: null, similar: new Map() });
+  request += 1;
+  Object.assign(state, { answer: null, error: null, type: null, similar: new Map(), stale: true });
   hideBlock();
   $('nedensel-ara').value = nameOf(state.symbol);
   fillWaiting();
+}
+
+async function load() {
+  clear();
+  state.stale = false;
+  const mine = request;
   const done = {};
   try {
     [done.answer] = await Promise.all([fetchCausality(state.symbol, state.sector), loadRecords()]);
@@ -341,12 +350,15 @@ async function load() {
   state.year = null;
 }
 
-/** `year`: yüklenince o yılın bloklarına gidilir (açık bloktan sektöre geçiş). */
+const showing = { 'nedensel-etkiler': openEffects, 'nedensel-fiyat': openPriced };
+
+/** Hisse Etkiler ile "Ne kadarı fiyatlandı"da ortaktır. `year`: yüklenince o yılın bloklarına gidilir (açık bloktan sektöre geçiş). */
 function choose(symbol, sector = false, year = null) {
   Object.assign(state, { symbol, sector, year });
   try { localStorage.setItem(KEPT, symbol); } catch { /* saklama kapalı */ }
   $('nedensel-kaydirma').scrollTop = 0;
-  load();
+  clear();
+  showing[currentSection()]();
 }
 
 function firstStock() {
@@ -356,15 +368,17 @@ function firstStock() {
   return [kept, main.symbol, EXAMPLE].find((symbol) => known.has(symbol)) ?? EXAMPLE;
 }
 
-function onOpen() {
-  if (!state.symbol) choose(firstStock());
-  else if (state.error || (state.answer && state.loadedOn !== today())) load();
-  else drawChart(); // sayfa kapalıyken pencere değişmiş olabilir
+function openEffects() {
+  if (state.stale || state.error || (state.answer && state.loadedOn !== today())) load();
+  else drawChart(); // bölüm kapalıyken pencere değişmiş olabilir
 }
 
-function setupSearch() {
-  const box = $('nedensel-ara');
-  const list = $('nedensel-oneriler');
+function onOpen() {
+  if (!state.symbol) choose(firstStock());
+  else showing[currentSection()]?.();
+}
+
+function setupSearch(box, list) {
   attachSuggestions(box, list, stocks, (symbol) => { choose(symbol); box.blur(); });
   box.addEventListener('focus', () => box.select());
   box.addEventListener('blur', () => { box.value = state.symbol ? nameOf(state.symbol) : ''; });
@@ -376,12 +390,14 @@ function setupSearch() {
 
 export function setupCausalityPage() {
   bindPageButton('nedensellik', onOpen);
-  setupSearch();
+  setupSearch($('nedensel-ara'), $('nedensel-oneriler'));
   setupQuestions();
   setupTogether();
   setupChain();
   look = setupLook(subject, showNotes);
-  setupSections({ 'nedensel-soru': openQuestions, 'nedensel-birlikte': openTogether, 'nedensel-zincir': openChain }, look.close);
+  setupPriced({ current: () => ({ symbol: state.symbol, name: nameOf(state.symbol), sector: state.sector }), search: setupSearch, choose,
+    openEffects: () => openSection('nedensel-etkiler') });
+  setupSections({ ...showing, 'nedensel-soru': openQuestions, 'nedensel-birlikte': openTogether, 'nedensel-zincir': openChain }, look.close);
   $('nedensel-suzgec').addEventListener('click', (event) => {
     const type = event.target.closest('[data-tur]')?.dataset.tur;
     if (!type) return;

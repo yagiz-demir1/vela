@@ -1015,6 +1015,7 @@
     <button type="button" data-bolum="nedensel-soru" aria-pressed="false">Soru sor</button>
     <button type="button" data-bolum="nedensel-birlikte" aria-pressed="false">Sebepler birlikte</button>
     <button type="button" data-bolum="nedensel-zincir" aria-pressed="false">Zincir</button>
+    <button type="button" data-bolum="nedensel-fiyat" aria-pressed="false">Ne kadarı fiyatlandı</button>
   </div>
   <button type="button" id="nedensel-mcp" class="yalniz-masaustu" aria-expanded="false" aria-controls="nedensel-mcp-kutu"><span class="genis">MCP ile incele</span><span class="dar" translate="no">MCP</span></button>
   <section id="nedensel-mcp-kutu" class="yalniz-masaustu" aria-label="MCP ile incele" hidden></section>
@@ -1049,6 +1050,14 @@
       <div id="nedensel-zincirler" class="nedensel-hap" role="group" aria-label="Hazır zincirler"></div>
       <section id="nedensel-zincir-cevap" class="nedensel-kutu" aria-live="polite"></section>
       <div id="nedensel-halkalar"></div>
+    </div>
+    <div id="nedensel-fiyat" class="nedensel-bolum" hidden>
+      <div class="nedensel-cumle"><span id="nedensel-fiyat-once"></span><span class="nedensel-arama">
+        <input type="text" id="nedensel-fiyat-ara" role="combobox" aria-label="Hisse ara" aria-expanded="false" aria-controls="nedensel-fiyat-oneriler" autocomplete="off" spellcheck="false" maxlength="40" translate="no">
+        <span id="nedensel-fiyat-oneriler" class="sembol-onerileri" role="listbox" translate="no" hidden></span>
+      </span><span id="nedensel-fiyat-sonra"></span></div>
+      <div id="nedensel-fiyat-kim" class="nedensel-hap" role="group" aria-label="Hisse ya da sektörü"></div>
+      <div id="nedensel-fiyat-cevap" aria-live="polite"></div>
     </div>
   </div>
 </section>
