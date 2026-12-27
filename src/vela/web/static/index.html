@@ -1016,7 +1016,12 @@
 </section>
 
 <section id="nedensellik" class="arastirma" aria-label="Nedensellik" hidden>
+  <div id="nedensel-sekmeler" class="nedensel-hap" role="group" aria-label="Nedensellik bölümleri">
+    <button type="button" data-bolum="nedensel-etkiler" aria-pressed="true">Etkiler</button>
+    <button type="button" data-bolum="nedensel-soru" aria-pressed="false">Soru sor</button>
+  </div>
   <div id="nedensel-kaydirma">
+    <div id="nedensel-etkiler">
     <div id="nedensel-liste" class="nedensel-duzen">
       <div class="nedensel-sol">
         <div class="nedensel-arama">
@@ -1029,6 +1034,12 @@
       <div id="nedensel-icerik"></div>
     </div>
     <article id="nedensel-dosya" hidden></article>
+    </div>
+    <div id="nedensel-soru" hidden>
+      <div id="nedensel-cumle"></div>
+      <div id="nedensel-hazir" class="nedensel-hap" role="group" aria-label="Hazır sorular"></div>
+      <section id="nedensel-cevap" class="nedensel-kutu" aria-live="polite"></section>
+    </div>
   </div>
 </section>
 

@@ -344,6 +344,7 @@ export const fetchWorldEventEffects = () => getJson('/api/world-events/effects')
 export const fetchCausality = (symbol, sector) => getJson(`/api/causality/${encodeURIComponent(symbol)}${sector ? '?sector=true' : ''}`); // Nedensellik (G-1615)
 export const fetchSimilarDays = (symbol, { day, sector, peers }) => getJson(
   `/api/causality/${encodeURIComponent(symbol)}/similar?day=${day}${sector ? '&sector=true' : ''}${peers ? '&peers=true' : ''}`); // benzer geçmiş günler
+export const askQuestion = (question) => getJson(`/api/questions/ask?${new URLSearchParams(question)}`); // Nedensellik → Soru sor (G-1616)
 export const fetchWorldEventType = (kind) => getJson(`/api/world-events/types/${kind}`); // bir türün bütün örnekleri (G-1606)
 
 // 11.12: Haberler → Başlıklar; grafikte şirket bildirimi işaretleri (aynı arşiv)
