@@ -362,9 +362,10 @@ export const TOPICS = [
     title: 'Sektör gezgini',
     covers: ['sayfa:gezgin'],
     text: [
-      'Sırayla seç: ülke → endeks → sektör → şirket.',
-      'Endeks seçersen sektörler o endeksin şirketleriyle sayılır.',
-      'Sektör seçince şirketler listelenir; satıra tıklayınca grafiği açılır.',
+      'Önce ülkeyi seç. Endekse basınca yalnız o endeksin şirketleri kalır; yeniden basınca hepsi döner.',
+      'Her nokta bir şirkettir. Rengi, içinde olduğu endekstir; birden çok endeksteyse en dar olanı. Boş nokta hiçbirinde değildir.',
+      'Sektöre basınca şirketleri altında açılır, şirkete basınca grafiği açılır.',
+      '"Şirketler" bütün şirketleri tek listede gösterir. Küçük grafik simgesi endeksin grafiğini açar.',
     ],
     target: () => $('sayfa-gezgin'),
     page: 'gezgin',
