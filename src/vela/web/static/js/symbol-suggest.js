@@ -2,6 +2,7 @@
 // listelenir; tam kodu (borsa eki dahil) bilmek gerekmez. Hiç eşleşme yoksa yazım hatasına yakın olanlar çıkar.
 
 import { element } from './dom.js';
+import { displayCode } from './lists.js';
 import { fold } from './select-search.js';
 
 const LIMIT = 8;
@@ -21,11 +22,13 @@ function distance(a, b) {
   return previous[b.length];
 }
 
-/** -1: tam kod (borsa ekiyle ya da eksiz), 0: kod böyle başlıyor, 1: ad böyle başlıyor, 2: addaki bir sözcük, 3: içinde geçiyor; eşleşmiyorsa null. */
+/** -3: tam kod, -2: borsa eki ya da işareti olmadan tam kod, -1: tam ad, 0: kod böyle başlıyor, 1: ad böyle başlıyor, 2: addaki bir sözcük, 3: içinde geçiyor; eşleşmiyorsa null. */
 function rank(item, query, words) {
   const code = fold(item.symbol);
   const name = fold(item.name);
-  if (code === query || code.split('.')[0] === query) return -1;
+  if (code === query) return -3;
+  if (code.split('.')[0] === query || fold(displayCode(item.symbol)) === query) return -2;
+  if (name === query) return -1;
   if (code.startsWith(query)) return 0;
   if (name.startsWith(query)) return 1;
   if (words.every((word) => name.split(/\s+/).some((part) => part.startsWith(word)))) return 2;
@@ -40,19 +43,28 @@ function typoDistance(item, query) {
   }));
 }
 
-/** Yazıya uyan şirketler, en iyisi önce; eşitlikte liste sırası korunur. */
-export function suggestSymbols(items, text) {
+/** Adın iki dildeki hâli varsa (`alias`: kaynak dildeki ad) iyi olanın değeri; eşleşmiyorsa null. */
+function bestOfNames(item, score) {
+  const values = [score(item), item.alias && item.alias !== item.name ? score({ ...item, name: item.alias }) : null];
+  return values.reduce((least, value) => (value !== null && (least === null || value < least) ? value : least), null);
+}
+
+/** Yazıya uyan bütün semboller, en iyisi önce; eşitlikte liste sırası korunur. */
+export function matchSymbols(items, text) {
   const query = fold(text).trim();
   if (!query) return [];
   const words = query.split(/\s+/);
-  const best = (score, limit) => items.map((item) => ({ item, at: score(item) }))
+  const best = (score, limit) => items.map((item) => ({ item, at: bestOfNames(item, score) }))
     .filter((entry) => entry.at !== null && entry.at <= limit)
-    .sort((a, b) => a.at - b.at).slice(0, LIMIT).map((entry) => entry.item);
+    .sort((a, b) => a.at - b.at).map((entry) => entry.item);
   const found = best((item) => rank(item, query, words), Infinity);
   if (found.length || query.length < 4) return found;
   // Hiç eşleşme yok: en çok 1 (7 harften uzunsa 2) düzeltme uzaklığındakiler.
   return best((item) => typoDistance(item, query), query.length >= 7 ? 2 : 1);
 }
+
+/** Önerilecek ilk birkaç şirket. */
+export const suggestSymbols = (items, text) => matchSymbols(items, text).slice(0, LIMIT);
 
 /** `input`un altına seçenek listesi bağlar. `candidates()`: önerilebilecek semboller; `onPick(sembol)`: seçim. */
 export function attachSuggestions(input, list, candidates, onPick) {

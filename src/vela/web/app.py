@@ -91,7 +91,7 @@ from vela.web.heatmap_api import register_heatmap_routes
 from vela.web.history_api import register_history_routes
 from vela.web.index_api import register_index_routes
 from vela.web.indicator_api import register_indicator_routes
-from vela.web.market_api import register_market_routes
+from vela.web.market_api import country_of, register_market_routes
 from vela.web.news_api import register_news_routes
 from vela.web.news_candidates_api import register_news_candidate_routes
 from vela.web.paper_api import register_paper_routes
@@ -486,7 +486,11 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     @app.get("/api/symbols")
     def symbols() -> list[dict]:
         records = load_symbols().to_dict("records")
-        return [{field: row[field] for field in SYMBOL_FIELDS} for row in records]
+        rows = [{field: row[field] for field in SYMBOL_FIELDS} for row in records]
+        for row, record in zip(rows, records):
+            if country := country_of(record):  # G-1840: endeks ve tahvilin bayrağı
+                row["country"] = country
+        return rows
 
     @app.get("/api/candles")
     def candles(symbol: str = Query(...), timeframe: str = Query("1d"), currency: str | None = Query(None)) -> dict:
