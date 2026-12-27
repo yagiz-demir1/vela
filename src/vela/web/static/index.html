@@ -1312,48 +1312,37 @@
 </section>
 
 <section id="takvim" class="arastirma" aria-label="Ekonomik takvim" hidden>
-  <div class="arastirma-ust">
-    <div class="arastirma-baslik-satiri">
-      <span class="kucuk-baslik">Ekonomik takvim</span>
-      <span id="takvim-sayilar" class="soluk-not"></span>
-      <span class="bosluk"></span>
-      <label class="takvim-suzgec">Ülke <select id="takvim-ulke"><option value="hepsi">Hepsi</option></select></label>
-      <label class="takvim-suzgec">Tür <select id="takvim-tur"><option value="hepsi">Hepsi</option></select></label>
-      <button type="button" id="takvim-yenile" class="dugme">Yenile</button>
+  <div id="takvim-kaydirma">
+    <div class="takvim-ic">
+      <div id="takvim-durum" class="durum-satiri" role="status" data-durum="bos"></div>
+      <div id="takvim-faizler"></div>
+      <div class="takvim-govde">
+        <div class="takvim-yan">
+          <div>
+            <div class="takvim-ay">
+              <button type="button" id="takvim-onceki-ay" aria-label="Önceki ay">‹</button>
+              <strong id="takvim-ay-adi" translate="no"></strong>
+              <button type="button" id="takvim-sonraki-ay" aria-label="Sonraki ay">›</button>
+            </div>
+            <div id="takvim-izgara"></div>
+          </div>
+          <div id="takvim-turler">
+            <button type="button" data-tur="faiz" aria-pressed="false">Faiz</button>
+            <button type="button" data-tur="enflasyon" aria-pressed="false">Enflasyon</button>
+            <button type="button" data-tur="istihdam" aria-pressed="false">İstihdam</button>
+          </div>
+        </div>
+        <div class="takvim-liste-kolonu">
+          <div class="takvim-bas">
+            <button type="button" id="takvim-yaklasan" aria-pressed="true">Yaklaşan</button>
+            <button type="button" id="takvim-gecmis" aria-pressed="false">Geçmiş</button>
+            <button type="button" id="takvim-yenile" title="Yenile"></button>
+          </div>
+          <div id="takvim-liste"></div>
+          <button type="button" id="takvim-daha" class="dugme" hidden></button>
+        </div>
+      </div>
     </div>
-    <div class="soluk-not">
-      <ul class="aciklama">
-        <li>Tarihler resmi merkez bankası ve istatistik takvimlerinden gelir.</li>
-        <li>Piyasa beklentisi henüz yok. Olay adına tıkla: resmi sayfa.</li>
-      </ul>
-      <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
-        <ul class="aciklama">
-          <li>Kaynaklar: Fed, ECB, BoE, BoJ, TCMB, BLS, Eurostat, ONS.</li>
-          <li>Saatler Ayarlar → Arayüz → Saat seçimine göredir.</li>
-          <li>Açıklanan: faizde karar sonrası faiz (ABD: aralığın ortası).</li>
-          <li>Enflasyonda yıllık, istihdamda aylık değişim.</li>
-          <li>Takvim her iş günü GitHub'da yenilenir.</li>
-        </ul>
-      </details>
-    </div>
-    <div id="takvim-durum" class="durum-satiri" role="status" data-durum="bos"></div>
-  </div>
-  <div class="aday-kolonu">
-    <span class="kucuk-baslik">Yaklaşan</span>
-    <div class="tablo-cercevesi">
-      <table id="takvim-yaklasan" class="veri-tablosu aday-tablosu takvim-tablosu">
-        <thead><tr><th>Gün</th><th>Saat</th><th>Ülke</th><th>Olay</th><th>Dönem</th><th>Açıklanan</th><th>Önceki</th><th>Beklenti</th></tr></thead>
-        <tbody><tr><td class="soluk-not" colspan="8">Yükleniyor…</td></tr></tbody>
-      </table>
-    </div>
-    <span class="kucuk-baslik">Geçmiş</span>
-    <div class="tablo-cercevesi">
-      <table id="takvim-gecmis" class="veri-tablosu aday-tablosu takvim-tablosu">
-        <thead><tr><th>Gün</th><th>Saat</th><th>Ülke</th><th>Olay</th><th>Dönem</th><th>Açıklanan</th><th>Önceki</th><th>Beklenti</th></tr></thead>
-        <tbody></tbody>
-      </table>
-    </div>
-    <button type="button" id="takvim-daha" class="dugme" hidden>Bütün geçmişi göster</button>
   </div>
 </section>
 

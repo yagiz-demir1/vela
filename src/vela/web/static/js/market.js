@@ -4,7 +4,7 @@
 
 import { fetchMarketGroup, fetchMarketRates } from './api.js';
 import { changeText, decimal, tone, isoDay, formatPrice, withPercent, rateText } from './format.js';
-import { $, element, setBoxStatus } from './dom.js';
+import { $, element, flag, setBoxStatus } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 
 const GROUPS = [['endeksler', 'Endeksler'], ['doviz', 'Döviz'], ['emtia', 'Emtia'], ['tahvil', 'Tahvil ve faiz']];
@@ -105,14 +105,6 @@ export function currencyChoices(rows) {
 }
 
 export const hasCurrency = (row, code) => !code || row.name.split('/').includes(code);
-
-/** Ülke bayrağı (G-1800). Windows bayrak emojisi göstermediği için resimdir; ülke adda yazdığından süs sayılır. */
-function flag(country) {
-  const image = element('img', 'bayrak');
-  image.src = `/static/vendor/bayrak/${country}.svg`;
-  image.alt = '';
-  return image;
-}
 
 function summaryCard(item, label) {
   const button = symbolButton(item, 'piyasa-karti');

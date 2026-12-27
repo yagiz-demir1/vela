@@ -335,8 +335,11 @@ export const TOPICS = [
     title: 'Ekonomik takvim',
     covers: ['sayfa:takvim'],
     text: [
-      'Faiz kararları, enflasyon ve istihdam: resmi tarihler ve açıklanan değerler.',
-      'Takvim her iş günü yenilenir. Piyasa beklentisi henüz yok.',
+      'Faiz kararları, enflasyon ve istihdam: resmi tarihler ve açıklanan değerler; kaynak merkez bankaları ve istatistik kurumları.',
+      'Üstte beş merkez bankasının bugünkü faizi ve son değişikliği; basınca sıradaki karar açılır. Fed faizi aralıktır.',
+      'Soldaki ayda renkli nokta olay günüdür; güne bas, listede oraya git. Alttaki renkler türe göre süzer.',
+      'Satıra bas: olayın geçmişi ve resmi sayfası. Enflasyon yıllık, tarım dışı istihdam aylık değişimdir.',
+      'Takvim her gün yenilenir; Son güncelleme yazısına basınca hemen indirir. Saatler Ayarlar → Arayüz → Saat seçimine göredir.',
     ],
     target: () => $('sayfa-takvim'),
     page: 'takvim',

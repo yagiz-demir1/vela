@@ -24,6 +24,14 @@ export function tipMark(text) {
   return mark;
 }
 
+/** Ülke bayrağı (G-1800). Windows bayrak emojisi göstermediği için resimdir; ülke adda yazdığından süs sayılır. */
+export function flag(country) {
+  const image = element('img', 'bayrak');
+  image.src = `/static/vendor/bayrak/${country}.svg`;
+  image.alt = '';
+  return image;
+}
+
 /** Yeni SVG öğesi, nitelikleriyle. */
 export function svgNode(tag, attributes = {}) {
   const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
