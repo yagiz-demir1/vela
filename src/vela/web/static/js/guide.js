@@ -106,7 +106,7 @@ const STEPS = [
     text: [
       'Soru: strateji tek sembole şansla mı uydu, yoksa başka yerlerde de çalışıyor mu?',
       '1. Geriye dönük testte bir aday seçip "Başka sembollerde test et"e bas ya da burada kayıtlı bir strateji seç.',
-      '2. Listeleri seç (ör. BIST100, SP100, Emtia) ve "Çapraz test et"e bas. Sadece geliştirme dönemi kullanılır.',
+      '2. Listeleri seç (ör. BIST100, SP100, Emtia) ve sağdaki düğmeye bas. Sadece geliştirme dönemi kullanılır.',
       '3. Liste başına: al-tut\'u yenen sembol sayısı, ortanca fark, şans olasılığı. Hisseler birlikte gittiği '
         + 'için "etkin sembol sayısı" kullanılır.',
     ],

@@ -2,6 +2,8 @@
 
 import pytest
 from test_arastirma import RESEARCH_TIMEOUT, SUMMARY, open_research, select_row
+from test_capraz_test import choose_lists
+from test_capraz_test import run as run_cross
 from test_gecmis_listeleri import BODY, record
 from test_parametre_arama import MAP_CODE, run_search, save_strategy
 
@@ -201,3 +203,57 @@ def test_map_cell_opens_the_summary_of_that_setting(param_search):
 def test_parameter_page_never_scrolls_sideways(param_search, width):
     param_search.page.set_viewport_size({"width": width, "height": 900})
     assert param_search.page.eval_on_selector("#parametre", "node => node.scrollWidth - node.clientWidth") <= 0
+
+
+# --- G-1853: Çapraz test ------------------------------------------------------------------------------------------
+
+@pytest.fixture
+def cross_test(app):
+    app.open()
+    app.open_workshop("capraz")
+    choose_lists(app, {"BIST30", "Emtia"})
+    run_cross(app)
+    return app
+
+
+def test_cross_test_button_counts_the_chosen_symbols(app):
+    app.open()
+    app.open_workshop("capraz")
+    choose_lists(app, {"BIST30", "Emtia"})
+    counts = app.page.eval_on_selector_all("#capraz-listeler input:checked", "boxes => boxes.map(b => Number(b.dataset.sayi))")
+    assert len(counts) == 2 and app.page.inner_text("#capraz-baslat") == f"{sum(counts)} sembolde test et"
+    choose_lists(app, set())
+    assert app.page.inner_text("#capraz-baslat") == "Çapraz test et"
+    assert app.problems == []
+
+
+def test_cross_test_draws_one_dot_per_symbol_and_filters_by_list(cross_test):
+    page = cross_test.page
+    symbols = page.locator("#capraz-semboller tbody tr")
+    counts = {name: int(page.inner_text(f"#capraz-sekmeleri [data-liste={name}] .sayi")) for name in ("BIST30", "Emtia")}
+    strips = page.locator("#capraz-ozet .nokta-seridi")
+    assert strips.count() == 2 and 0 < strips.nth(1).locator("path:not(.orta)").count() <= counts["Emtia"]
+    page.click("#capraz-rakamlar [data-liste=Emtia]")  # rakam da süzer, ikinci basış geri alır
+    assert symbols.count() == counts["Emtia"]
+    page.click("#capraz-rakamlar [data-liste=Emtia]")
+    assert page.get_attribute("#capraz-sekmeleri [data-liste='']", "aria-pressed") == "true"
+    page.click("#capraz-hepsi")
+    assert symbols.count() == sum(counts.values()) and page.is_hidden("#capraz-hepsi")
+    assert cross_test.problems == []
+
+
+def test_cross_test_notes_have_their_own_tab(cross_test):
+    page = cross_test.page
+    assert page.is_hidden("#capraz-notlar") and page.is_visible("#capraz-semboller")
+    page.click("#capraz-not-sekmesi")
+    assert page.is_visible("#capraz-notlar") and page.is_hidden("#capraz-semboller")
+    assert page.locator("#capraz-notlar li").count() == int(page.inner_text("#capraz-not-sekmesi .sayi"))
+    page.click("#capraz-sekmeleri [data-liste=Emtia]")
+    assert page.is_hidden("#capraz-notlar") and page.is_visible("#capraz-semboller")
+    assert cross_test.problems == []
+
+
+@pytest.mark.parametrize("width", [390, 1000, 1440])
+def test_cross_test_page_never_scrolls_sideways(cross_test, width):
+    cross_test.page.set_viewport_size({"width": width, "height": 900})
+    assert cross_test.page.eval_on_selector("#capraz", "node => node.scrollWidth - node.clientWidth") <= 0

@@ -133,9 +133,11 @@ export function warningSign(text) {
   return sign;
 }
 
-/** Büyük rakam (G-1852): adı, değeri, altında küçük satırlar (metin ya da öğe); `notes` varsa adın yanında "?". */
-export function bigFigure(name, value, details, notes = []) {
-  const box = element('div', 'buyuk-rakam');
+/** Büyük rakam (G-1852): adı, değeri, altında küçük satırlar (metin ya da öğe); `notes` varsa adın yanında "?".
+ * `tag` "button": basılınca süzen rakam. */
+export function bigFigure(name, value, details, notes = [], tag = 'div') {
+  const box = element(tag, 'buyuk-rakam');
+  if (tag === 'button') box.type = 'button';
   const label = element('span', 'rakam-adi', name);
   if (notes.length) label.append(tipMark(...notes));
   box.append(label, element('strong', '', value), ...details.map((text) => (typeof text === 'string' ? element('small', '', text) : text)));

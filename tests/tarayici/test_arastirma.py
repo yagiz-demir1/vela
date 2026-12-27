@@ -380,7 +380,7 @@ def test_save_candidate_with_name_and_send_to_cross_test(app):
     row.locator("button", has_text="Çapraz test").click()
     app._wait("() => document.getElementById('capraz-strateji').value === 'kayit:benim-ortalama-fikrim'", None, 10_000,
               "Kayıtlı strateji çapraz testte seçili değil")
-    assert app.page.is_visible("#capraz-kesif") and "Emtia" in app.page.inner_text("#capraz-kesif")
+    assert app.page.is_visible("#capraz-kesif") and "Emtia" in app.page.text_content("#capraz-kesif")
     assert app.problems == []
 
 

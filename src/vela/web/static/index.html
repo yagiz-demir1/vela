@@ -634,41 +634,40 @@
   </div>
 </section>
 
-<section id="capraz" class="arastirma" aria-label="Çapraz test" hidden>
+<section id="capraz" class="arastirma atolye-sayfasi" aria-label="Çapraz test" hidden>
   <div class="arastirma-ust">
-    <div class="arastirma-baslik-satiri">
-      <span class="kucuk-baslik">Çapraz test: strateji başka sembollerde de çalışıyor mu?</span>
-    </div>
-    <div class="ayar-satiri capraz-ayarlar">
-      <label class="alan-etiketi">Strateji <select id="capraz-strateji" class="kucuk-kontrol" aria-label="Test edilecek strateji"></select></label>
-      <label class="alan-etiketi">Maliyet <input id="capraz-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"> bps</label>
-      <span class="alan-etiketi"><button type="button" id="capraz-varsayimlar" class="dugme" data-varsayim-ac title="Strateji panelindeki test varsayımlarıyla aynı seçim">⚙ Varsayımlar</button> <span data-varsayim-ozeti></span></span>
-      <button type="button" id="capraz-baslat" class="dugme birincil">▶ Çapraz test et</button>
-    </div>
     <div id="capraz-gonderilen" class="gonderilen-test" role="note" hidden></div>
-    <div class="capraz-listeler">
-      <span class="alan-etiketi">Listeler:</span>
-      <div id="capraz-listeler" class="capraz-liste-secimi" role="group" aria-label="Test edilecek listeler"></div>
+    <div class="ayar-baslat">
+      <div class="test-ayarlari">
+        <span class="alan"><label class="alan">Strateji <select id="capraz-strateji" class="kucuk-kontrol" aria-label="Test edilecek strateji"></select></label><span id="capraz-kesif" hidden></span></span>
+        <label class="alan">Maliyet <small>bps</small> <input id="capraz-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"></label>
+        <span class="alan">Varsayımlar <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip" data-varsayim-ozeti></span></span> <button type="button" id="capraz-varsayimlar" class="secenek" data-varsayim-ac title="Strateji panelindeki test varsayımlarıyla aynı seçim">Değiştir</button></span>
+      </div>
+      <button type="button" id="capraz-baslat" class="dugme birincil">Çapraz test et</button>
     </div>
-    <p id="capraz-kesif" class="soluk-not" hidden></p>
+    <div id="capraz-listeler" class="capraz-liste-secimi" role="group" aria-label="Test edilecek listeler"></div>
     <div id="capraz-durum" class="durum-satiri" role="status" data-durum="bos"></div>
   </div>
   <div class="aday-kolonu" id="capraz-sonuclar">
-    <span class="kucuk-baslik">Özet: her liste için</span>
+    <div id="capraz-rakamlar" class="buyuk-rakamlar" hidden></div>
     <div class="tablo-cercevesi">
-      <table id="capraz-ozet" class="veri-tablosu aday-tablosu piyasa-tablosu">
-        <thead><tr><th>Liste</th><th title="Sayıma giren sembol (fikrin bulunduğu semboller hariç)">Sembol</th><th title="Stratejinin Sharpe'ı al-tut'unkinden büyük olan sembol">Al-tut'u yendi (Sharpe)</th><th title="Toplam getirisi al-tut'tan büyük olan sembol">Getiride yendi</th><th title="Strateji getirisi eksi al-tut getirisi; sembollerin ortancası">Ortanca getiri farkı</th><th title="Sembollerin günlük farkları birbirine ne kadar benziyor (ortalama korelasyon); benzerlik arttıkça semboller tek bir bahis gibi davranır">Etkin sembol sayısı</th><th title="Strateji hiçbir şey bilmiyorsa (her sembolde yarı yarıya) bu kadar uç bir oran çıkma olasılığı; etkin sayıyla">Şansla olasılığı</th><th>Hüküm</th></tr></thead>
-        <tbody><tr><td class="soluk-not" colspan="8">Strateji ve en az bir liste seçip "Çapraz test et"e bas.</td></tr></tbody>
+      <table id="capraz-ozet" class="veri-tablosu">
+        <thead><tr><th>Liste</th><th class="serit-basligi"><span>al-tut daha iyi</span> · <span>strateji daha iyi</span></th><th title="Toplam getirisi al-tut'tan büyük olan sembol">Getiride yendi</th><th title="Strateji getirisi eksi al-tut getirisi; sembollerin ortancası">Ortanca getiri farkı</th><th title="Sembollerin günlük farkları birbirine ne kadar benziyor (ortalama korelasyon); benzerlik arttıkça semboller tek bir bahis gibi davranır">Etkin sembol sayısı</th><th title="Strateji hiçbir şey bilmiyorsa (her sembolde yarı yarıya) bu kadar uç bir oran çıkma olasılığı; etkin sayıyla">Şansla olasılığı</th></tr></thead>
+        <tbody></tbody>
       </table>
     </div>
-    <ul id="capraz-notlar" class="soluk-not karne-notlar"></ul>
-    <span id="capraz-ayrinti-baslik" class="kucuk-baslik">Sembol sonuçları</span>
+    <div class="sekme-satiri">
+      <div id="capraz-sekmeleri" role="group" aria-label="Sembol sonuçları"></div>
+      <button type="button" id="capraz-not-sekmesi" class="secenek" aria-pressed="false">Notlar <span class="sayi"></span></button>
+    </div>
+    <ul id="capraz-notlar" class="atolye-notlari" hidden></ul>
     <div class="tablo-cercevesi">
-      <table id="capraz-semboller" class="veri-tablosu aday-tablosu piyasa-tablosu">
-        <thead><tr><th>Liste</th><th>Sembol</th><th>Ad</th><th>Getiri</th><th>Al-tut</th><th>Sharpe</th><th>Al-tut Sharpe</th><th data-olcu="sortino">Sortino</th><th data-olcu="kar-faktoru">Kâr faktörü</th><th data-olcu="en-kotu-iyi">Ort. en kötü / en iyi</th><th>İşlem</th><th>Sonuç</th></tr></thead>
-        <tbody><tr><td class="soluk-not" colspan="12">Henüz çapraz test yapılmadı.</td></tr></tbody>
+      <table id="capraz-semboller" class="veri-tablosu aday-tablosu">
+        <thead><tr><th></th><th>Sembol</th><th>Ad</th><th>Getiri</th><th>Al-tut</th><th>Sharpe</th><th>Al-tut Sharpe</th><th data-olcu="sortino">Sortino</th><th data-olcu="kar-faktoru">Kâr faktörü</th><th data-olcu="en-kotu-iyi">Ort. en kötü / en iyi</th><th>İşlem</th></tr></thead>
+        <tbody></tbody>
       </table>
     </div>
+    <button type="button" id="capraz-hepsi" class="dugme" hidden></button>
   </div>
 </section>
 

@@ -3206,16 +3206,9 @@
     "Sıra": "Rang",
     "Bir stratejiyi başka endeks, hisse ve emtialarda test et: tek sembole şansla mı uydu?": "Eine Strategie an anderen Indizes, Aktien und Rohstoffen testen: Hat sie nur zufällig zu einem Symbol gepasst?",
     "Çapraz test": "Kreuztest",
-    "Çapraz test: strateji başka sembollerde de çalışıyor mu?": "Kreuztest: Funktioniert die Strategie auch bei anderen Symbolen?",
     "Bir sembolde iyi görünen strateji oraya şansla uymuş olabilir. Burada aynı kod seçtiğin listelerin her sembolünde ayrı ayrı test edilir ve al-tut'la karşılaştırılır. Sadece geliştirme dönemi kullanılır; final dönemi harcanmaz.": "Eine Strategie, die bei einem Symbol gut aussieht, kann zufällig dazu gepasst haben. Hier wird derselbe Code bei jedem Symbol der gewählten Listen einzeln getestet und mit Buy & Hold verglichen. Nur der Entwicklungszeitraum wird genutzt; der Finalzeitraum wird nicht verbraucht.",
     "Test edilecek strateji": "Zu testende Strategie",
-    "▶ Çapraz test et": "▶ Kreuztest starten",
-    "Listeler:": "Listen:",
     "Test edilecek listeler": "Zu testende Listen",
-    "Özet: her liste için": "Zusammenfassung je Liste",
-    "Sayıma giren sembol (fikrin bulunduğu semboller hariç)": "Gezählte Symbole (ohne die Symbole, auf denen die Idee gefunden wurde)",
-    "Stratejinin Sharpe'ı al-tut'unkinden büyük olan sembol": "Symbole, bei denen die Sharpe-Ratio der Strategie über der von Buy & Hold liegt",
-    "Al-tut'u yendi (Sharpe)": "Buy & Hold geschlagen (Sharpe)",
     "Toplam getirisi al-tut'tan büyük olan sembol": "Symbole, bei denen die Gesamtrendite über Buy & Hold liegt",
     "Getiride yendi": "Bei der Rendite geschlagen",
     "Strateji getirisi eksi al-tut getirisi; sembollerin ortancası": "Strategierendite minus Buy-&-Hold-Rendite; Median über die Symbole",
@@ -3226,7 +3219,6 @@
     "Şansla olasılığı": "Zufallswahrscheinlichkeit",
     "Strateji ve en az bir liste seçip \"Çapraz test et\"e bas.": "Strategie und mindestens eine Liste wählen, dann „Kreuztest starten“ drücken.",
     "Sembol sonuçları": "Ergebnisse je Symbol",
-    "Henüz çapraz test yapılmadı.": "Noch kein Kreuztest durchgeführt.",
     "Nasıl okunur: aynı piyasadaki hisseler birlikte hareket eder, bu yüzden 100 hisse 100 ayrı kanıt değildir. \"Etkin sembol sayısı\" bu benzerliği hesaba katar; şans olasılığı onunla hesaplanır. Her sembol bir deneme olarak kaydedilir.": "So liest man es: Aktien desselben Marktes bewegen sich gemeinsam, daher sind 100 Aktien keine 100 getrennten Belege. Die „effektive Symbolanzahl“ berücksichtigt diese Ähnlichkeit; die Zufallswahrscheinlichkeit wird damit berechnet. Jedes Symbol wird als Versuch erfasst.",
     "Genele yayılıyor": "Verallgemeinert sich",
     "Şanstan ayırt edilemiyor": "Nicht von Zufall unterscheidbar",
@@ -3250,7 +3242,6 @@
     "Strateji atölyesi: çapraz test": "Strategiewerkstatt: Kreuztest",
     "Soru: strateji tek sembole şansla mı uydu, yoksa başka yerlerde de çalışıyor mu?": "Frage: Hat die Strategie zufällig zu einem Symbol gepasst, oder funktioniert sie auch anderswo?",
     "1. Geriye dönük testte bir aday seçip \"Başka sembollerde test et\"e bas ya da burada kayıtlı bir strateji seç.": "1. Im Backtest einen Kandidaten wählen und „An anderen Symbolen testen“ drücken oder hier eine gespeicherte Strategie wählen.",
-    "2. Listeleri seç (ör. BIST100, SP100, Emtia) ve \"Çapraz test et\"e bas. Sadece geliştirme dönemi kullanılır.": "2. Listen wählen (z. B. BIST100, SP100, Rohstoffe) und „Kreuztest starten“ drücken. Nur der Entwicklungszeitraum wird genutzt.",
     "3. Liste başına: al-tut'u yenen sembol sayısı, ortanca fark, şans olasılığı. Hisseler birlikte gittiği için \"etkin sembol sayısı\" kullanılır.": "3. Je Liste: Symbole besser als Buy-and-Hold, Median-Differenz, Zufallswahrscheinlichkeit. Mit „effektiver Symbolzahl“ (Gleichlauf).",
     "Strateji atölyesi: sonuç geçmişi, geriye dönük test, parametre arama, çapraz test, strateji karması": "Strategiewerkstatt: Ergebnisverlauf, Backtest, Parametersuche, Kreuztest, Strategiemix",
     "Haber kaynağı": "Nachrichtenquelle",
@@ -4599,7 +4590,12 @@
     "Tek bir tepe yerine bunu seçmek geçmişe uydurma riskini azaltır.": "Diesen statt einer einzelnen Spitze zu wählen senkt das Risiko der Überanpassung.",
     "Renk koyulaştıkça Sharpe en iyiye yaklaşır; kırmızı: kaybettiriyor; – : denenmedi ya da hata.": "Je kräftiger die Farbe, desto näher liegt die Sharpe an der besten; rot: verlustbringend; –: nicht probiert oder Fehler.",
     "Bazı ayarlar her sembolde çalışmadı: al-tut'ları farklı sembollerden, buradaki al-tut ayarların çoğununki.": "Einige Einstellungen liefen nicht auf jedem Symbol: Ihr Buy & Hold nutzt andere Symbole; hier steht das der meisten.",
-    "Test o sonucun varsayımlarıyla yapılır; kendi seçimin değişmez:": "Der Test nutzt die Annahmen jenes Ergebnisses; deine eigene Auswahl bleibt:"
+    "Test o sonucun varsayımlarıyla yapılır; kendi seçimin değişmez:": "Der Test nutzt die Annahmen jenes Ergebnisses; deine eigene Auswahl bleibt:",
+    "2. Listeleri seç (ör. BIST100, SP100, Emtia) ve sağdaki düğmeye bas. Sadece geliştirme dönemi kullanılır.": "2. Wähle die Listen (z. B. BIST100, SP100, Emtia) und drücke rechts auf die Schaltfläche. Nur der Entwicklungszeitraum wird genutzt.",
+    "Çapraz test et": "Kreuztest starten",
+    "al-tut daha iyi": "Buy & Hold besser",
+    "strateji daha iyi": "Strategie besser",
+    "sayılan sembol yok": "kein Symbol gezählt"
   },
   "scoped": {
     "#nedensellik": {
@@ -5571,6 +5567,10 @@
     "{} getiri": "{1} Rendite",
     "{} ayarı dene": "{1} Einstellungen probieren",
     "geçen ayar {} / {}": "Einstellungen voraus {1} / {2}",
-    "komşuların ortalaması {}": "Durchschnitt der Nachbarn {1}"
+    "komşuların ortalaması {}": "Durchschnitt der Nachbarn {1}",
+    "{} sembol daha": "{1} weitere Symbole",
+    "{} sembolde test et": "Auf {1} Symbolen testen",
+    "sembolde al-tut'u yendi ({})": "Symbole schlugen Buy & Hold ({1})",
+    "{}: Sharpe {}, al-tut {}": "{1}: Sharpe {2}, Buy & Hold {3}"
   }
 }

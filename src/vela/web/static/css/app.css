@@ -1494,10 +1494,7 @@ html[lang="en"] .ayar-ek { display: none; }
 .uzun-is { margin-left: 14px; color: var(--vurgu); font-variant-numeric: tabular-nums; } /* G-1345 */
 #parametre-araliklar .deger-sayisi.asim { color: var(--uyari-yazi); } /* G-904 */
 #arama-onayi-metni { margin: 0 0 10px; }
-.capraz-listeler { display: flex; gap: 8px; align-items: flex-start; margin-top: 6px; }
-.capraz-liste-secimi { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .secim-kutusu { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; cursor: pointer; white-space: nowrap; }
-.capraz-ayarlar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 
 /* G-640: grafiği büyüt: sadece araç çubuğu ve grafik kalır */
 body.grafik-buyuk :is(.ust, .alt-baslik, #alt-panel, .izleme) { display: none !important; }
@@ -2226,7 +2223,7 @@ button.takvim-satir[aria-expanded="true"] { background: var(--kontrol); }
 .atolye-sayfasi td.deger-noktalari { text-align: left; }
 .atolye-sayfasi td .kucuk-dugme { background: none; border-color: transparent; font-size: 14px; }
 .atolye-sayfasi td .kucuk-dugme:hover { background: var(--kontrol-ust); }
-.deger-noktalari i { display: inline-block; width: 5px; height: 5px; margin-right: 4px; border-radius: 50%; background: var(--vurgu); }
+.deger-noktalari i { display: inline-block; width: 5px; height: 5px; margin-right: 4px; border-radius: 50%; background: var(--suren); }
 .parametre-uyarisi { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 20px; padding: 6px 12px 20px; border-bottom: 1px solid var(--kenar-koyu); color: var(--uyari-yazi); }
 #parametre-harita .harita-baslik { padding-left: 12px; }
 #parametre-sonuclar :is(th, td).parametre-degeri { text-align: left; }
@@ -2237,3 +2234,31 @@ button.takvim-satir[aria-expanded="true"] { background: var(--kontrol); }
 @media (max-width: 640px) { /* dar ekranda açıklama sayfayı yana taşırmaz: altta tam genişlikte durur */
   .atolye-sayfasi .soru .soru-metin { position: fixed; inset: auto 12px 64px; z-index: 30; width: auto; max-width: none; }
 }
+/* G-1853: Çapraz test. Listelerin noktası işaret kutusunun kendisidir. */
+.capraz-liste-secimi { display: flex; flex-wrap: wrap; gap: 2px; }
+.capraz-liste-secimi .secenek:has(input:checked) { color: var(--parlak); background: var(--kontrol-ust); }
+.atolye-sayfasi .capraz-liste-secimi input[type="checkbox"] { width: 9px; height: 9px; border-radius: 50%; }
+.atolye-sayfasi .capraz-liste-secimi input[type="checkbox"]:checked { background: var(--suren); }
+.atolye-sayfasi .capraz-liste-secimi input[type="checkbox"]:checked::after { content: none; }
+button.buyuk-rakam { color: inherit; background: none; border: 0; font: inherit; text-align: left; cursor: pointer; }
+button.buyuk-rakam:is(:hover, [aria-pressed="true"]) { background: var(--kontrol); }
+button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offset: 2px; }
+.tur-noktasi { display: inline-block; }
+.tur-noktasi.bos { background: none; box-shadow: inset 0 0 0 1.5px var(--soluk); }
+#capraz-sonuclar.sonuc-yok > :is(.sekme-satiri, .tablo-cercevesi:has(#capraz-semboller)), #capraz-sonuclar.sonuc-yok #capraz-ozet thead { display: none; }
+#capraz-ozet td { height: 58px; }
+#capraz-ozet :is(th, td):first-child { width: 90px; text-align: left; }
+#capraz-ozet .serit-basligi { width: 55%; text-align: center; }
+#capraz-ozet td.serit { padding: 0 24px; }
+.nokta-seridi { display: block; width: 100%; min-width: 220px; height: 44px; }
+.nokta-seridi path { stroke: var(--soluk); stroke-width: 7; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: 0.85; }
+.nokta-seridi path.yendi { stroke: var(--yukari); }
+.nokta-seridi path.kesif { opacity: 0.3; }
+.nokta-seridi path.orta { stroke: var(--kenar-koyu); stroke-width: 1; opacity: 1; }
+#capraz-sonuclar > .sekme-satiri { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--kenar-koyu); }
+#capraz-sekmeleri { display: flex; flex-wrap: wrap; gap: 2px; }
+#capraz-semboller :is(th, td):first-child { width: 9px; padding-right: 0; }
+#capraz-semboller :is(th, td):is(:nth-child(2), :nth-child(3)) { text-align: left; }
+#capraz-semboller td:nth-child(3) { width: 40%; }
+.atolye-notlari { display: grid; gap: 8px; max-width: 900px; margin: 14px 0 0; padding: 0 12px; list-style: none; color: var(--ikincil); }
+.atolye-notlari[hidden] { display: none; }
