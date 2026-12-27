@@ -2037,3 +2037,22 @@ def test_rare_answer_kept_from_a_kept_version_still_counts_as_the_first_answer(t
     jobs.finish("batches/is-2", model=Model(plain="fed"))
     summary = headline_log.update(tmp_path, live, today=_later(12), batch=jobs, **options)
     assert summary["batch"]["dead"] == [] and _all(tmp_path).set_index("title").loc[FED, "type"] == events.UNSURE
+
+
+def test_deciding_institutions_are_scanned_and_kept_as_official_sources():
+    """G-1920: BIS, USDA, FAO, AB Komisyonu, FDA, EMA, USTR, Beyaz Saray ve FTC resmî kaynaktır; başlıkları iki kayda da girer."""
+    added = {"bis", "usda", "fao", "ab_komisyon", "fda", "ema", "ustr", "beyaz_saray", "ftc"}
+    assert added <= set(news.default_sources())  # Başlıklar sayfası ve ham arşiv
+    assert added <= set(headline_log.OFFICIAL)  # sınıflanan kayıt
+    assert all(news.SOURCES[code].kind == "resmi" for code in added)
+    assert set(headline_log.OFFICIAL) == set(news.default_sources())  # birine eklenen kaynak ötekinde unutulmasın
+
+
+def test_gold_feed_belongs_to_the_same_organisation_and_may_stay_quiet_for_weeks(tmp_path):
+    """G-1921: konu akışı seyrek yazar; bir hafta susunca "sessiz" uyarısı vermez, aynı gazete iki kuruluş sayılmaz."""
+    gold = next(source for source in headlines.EXTRA_FEEDS if source.code == "scmp_altin")
+    owner = headlines.organisations()
+    assert owner[gold.title] == owner["South China Morning Post Economy"]
+    page = _feed(("China buys gold for 25th month", "https://www.scmp.com/1", NOW - pd.Timedelta(days=20)))
+    summary = headline_log.update(tmp_path, Model(), fetch=lambda url: page, today=NOW, feeds=(gold,))
+    assert summary["health"] == []

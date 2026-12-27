@@ -241,3 +241,11 @@ def test_run_saves_a_corrected_sec_time_even_without_new_rows(tmp_path, monkeypa
     summary = news.run(path, now=NOW, sources=["sec_edgar"])
     assert summary["new"] == 0
     assert [row["published_utc"] for row in news.load(path)] == ["2026-12-22T22:19:32Z"]
+
+
+def test_feed_quirks_of_the_added_institutions_are_read():
+    """G-1920: FAO akışı BOM ile başlar ve saati "12:00:00 Z" yazar; FDA "EST" yazar."""
+    page = ('\ufeff<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel><item><title>Food Price Index</title>'
+            '<link>https://x/1</link><description /><pubDate>Fri, 04 Dec 2026 12:00:00 Z</pubDate></item><item><title>Approval</title>'
+            '<link>https://x/2</link><pubDate>Fri, 18 Dec 2026 17:34:36 EST</pubDate></item></channel></rss>').encode("utf-8")
+    assert [row["published_utc"] for row in news.parse_feed(page)] == ["2026-12-04T12:00:00Z", "2026-12-18T22:34:36Z"]

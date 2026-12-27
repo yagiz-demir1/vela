@@ -166,7 +166,8 @@ ALL_COLUMNS = (*COLUMNS, "important")  # important: "1" önemli (önemli kayıtt
 IMPORTANT_ORGS = 3  # G-819: olayı en az bu kadar farklı kuruluş yazdıysa olay önemlidir (seçim: KARARLAR.md, 19.12)
 ORG_LEVELS = (2, 3, 4)  # `measure_breadth` kuralı bu eşiklerle ölçer
 # Resmi kurumların duyuruları (haber arşivindeki kaynaklar, `news.SOURCES`): kayıtta RSS akışlarıyla birlikte sınıflanır.
-OFFICIAL = ("tcmb_basin", "tcmb_ppk", "fed", "ecb", "boe", "boj", "eia")
+OFFICIAL = ("tcmb_basin", "tcmb_ppk", "fed", "ecb", "boe", "boj", "eia",
+            "bis", "usda", "fao", "ab_komisyon", "fda", "ema", "ustr", "beyaz_saray", "ftc")  # G-1920
 REGIONS = {"tr": "Türkiye", "abd": "ABD", "avrupa": "Avrupa", "asya": "Asya", "ortadogu": "Orta Doğu",
            "rusya_ukrayna": "Rusya–Ukrayna", "dunya": "Dünya geneli", "diger": "Diğer"}
 
@@ -1061,7 +1062,7 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     _write(seen, folder / SEEN_FILE)
     health = scan_health.load(folder)
     state = scan_health.step(health, [
-        (source.code, source.title, source.max_quiet_days if source.code in OFFICIAL else scan_health.PRESS_QUIET_DAYS)
+        (source.code, source.title, source.max_quiet_days if source.code in (*OFFICIAL, *headlines.TOPIC_FEEDS) else scan_health.PRESS_QUIET_DAYS)
         for source in feeds], report, moment, since)
     # kayıttan bilerek çıkarılan satırlar arşive işlenene kadar birikir (`main`): küçülme koruması onlara takılmasın
     state["drops"] = int(health.get("drops") or 0) + int(redone.get("dropped") or 0) + len(answered)

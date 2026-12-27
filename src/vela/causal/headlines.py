@@ -74,7 +74,10 @@ EXTRA_FEEDS: tuple[news.Source, ...] = (
     news.Source("haaretz", "Haaretz", "IL", url="https://www.haaretz.com/srv/haaretz-latest-headlines"),
     news.Source("cnbce", "CNBC-e", "TR", url="https://www.cnbce.com/rss"),
     news.Source("scmp_ekonomi", "South China Morning Post Economy", "HK", url="https://www.scmp.com/rss/92/feed"),
+    # G-1921: Dünya Altın Konseyi'nin akışı yok, koşulları izinsiz bağlantıyı bile yasaklıyor; altın talebi haberleri buradan.
+    news.Source("scmp_altin", "South China Morning Post Gold", "HK", max_quiet_days=60, url="https://www.scmp.com/rss/522194/feed"),
 )
+TOPIC_FEEDS = frozenset({"scmp_altin"})  # tek konulu, seyrek akış: sessizlik sınırı haber sitesininki değil kendi `max_quiet_days`'i
 EXTRA_POLITICAL = frozenset({"wsj_dunya", "ft_dunya", "npr_dunya", "politico", "politico_avrupa", "euronews", "france24",
                              "middle_east_eye", "al_monitor", "tass", "moscow_times", "meduza", "kyiv_independent", "jpost",
                              "the_national", "asharq_alawsat", "haaretz"})
@@ -84,7 +87,8 @@ EXTRA_POLITICAL = frozenset({"wsj_dunya", "ft_dunya", "npr_dunya", "politico", "
 ORGANISATIONS = {"Anadolu Ajansı": ("aa_ekonomi", "aa_guncel", "aa_dunya"), "TRT Haber": ("trt_gundem", "trt_dunya"),
                  "CNBC": ("cnbc_ekonomi", "cnbc_finans", "cnbc_dunya"),
                  "Investing.com": ("investing_ekonomi", "investing_borsa", "investing_emtia", "investing_doviz"),
-                 "Politico": ("politico", "politico_avrupa"), "TCMB": ("tcmb_basin", "tcmb_ppk")}
+                 "Politico": ("politico", "politico_avrupa"), "TCMB": ("tcmb_basin", "tcmb_ppk"),
+                 "South China Morning Post": ("scmp_ekonomi", "scmp_altin")}
 READ_WORKERS = 8  # akışlar birlikte okunur: biri zaman aşımına düşse de diğerleri beklemez
 
 
