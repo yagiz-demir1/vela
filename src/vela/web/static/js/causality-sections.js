@@ -5,6 +5,8 @@ import { $ } from './dom.js';
 let current = null;
 export const currentSection = () => current;
 
+export const openSection = (id) => $('nedensel-sekmeler').querySelector(`[data-bolum="${id}"]`).click();
+
 /** `opened`: bölüm kimliği → açılınca çalışacak işlev; `changed`: bölüm her değiştiğinde çalışır. */
 export function setupSections(opened, changed) {
   const scroller = $('nedensel-kaydirma');
