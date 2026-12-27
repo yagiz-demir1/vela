@@ -24,11 +24,11 @@ SUFFIXES = frozenset(
 COMMON = frozenset(
     "1000 a.v.o.d acuity admiral akdeniz aksa aksu alaska align alliant american ana anel apa applied arm arsan ati atmos aviva "
     "ball bae baxter bera besiktas block bloom booking bossa brunswick carnival carrier charter chiba cincinnati citizens cms "
-    "coherent compass constellation continental cooper corning crown dena delta deutsche diploma disco do dogan dogus dominion "
+    "coherent compass constellation continental cooper corning crown dena delta deutsche deva diploma disco do dogan dogus dominion "
     "devon dover dow duke eaton edison efor everest expand fenerbahce flex fortis fossil fox franklin freenet fukuoka general global graham "
     "hartford ig ihlas imi imperial international is itt jacobs japan kervan kiler koc m3 match mosaic nasdaq net news next nh "
-    "moody's nov odas olympus on orge pasifik pearson penguen penn pool principal progressive prudential quanta range rational "
-    "recruit regions renk republic rocket ross s&p sabanci sage sanko screen seven sharp shift shizuoka southern southwest "
+    "moody's msci nov odas olympus on orge pasifik pearson penguen penn pool principal progressive prudential quanta range rational "
+    "recruit regions renk republic rocket ross rtx s&p sabanci sage sanko screen seven sharp shift shizuoka southern southwest "
     "strategy tab tapestry target tat toto trabzonspor travelers tyler tyson united vertex visa vulcan waters wec weir "
     "williams yokohama zebra zorlu".split())
 LEGAL = ("inc", "corp", "corporation", "plc", "ag", "ltd")
@@ -38,6 +38,9 @@ ALIASES = {"thy": "THYAO.IS", "sasa": "SASA.IS", "is bankasi": "ISCTR.IS", "face
            "mercedes": "MBG.DE", "berkshire": "BRK-B", "lloyds": "LLOY.L", "munich re": "MUV2.DE", "ge": "GE", "general electric": "GE",
            "raytheon": "RTX", "northrop": "NOC", "t-mobile": "TMUS", "cvs": "CVS", "super micro": "SMCI", "robinhood": "HOOD",
            "erdemir": "EREGL.IS", "bim": "BIMAS.IS"}  # basının kullandığı, listede olmayan adlar
+OTHER = frozenset({  # şirket adıyla başlayan, başka şeyin adı olan sözler
+    ("girisim", "sermayesi"), ("abbott", "elementary"), ("pat", "cummins"), *((name, "ford") for name in ("doug", "harrison", "tom", "betty", "gerald")),
+    *(("apple", word) for word in ("bowl", "butter", "cider", "cup", "festival", "juice", "orchard", "picking", "pie", "tree", "valley"))})
 JOINING = frozenset(("of", "and", "the", "ve"))  # adın içinde küçük harfle yazılan sözler
 
 
@@ -78,11 +81,15 @@ def find(title: str) -> list[str]:
         parts = word.split("-")
         whole = fold(re.split("['’]", word)[0]) in _hyphenated() or min(map(len, parts)) < 3  # "AR-GE" General Electric değil
         words += [word] if whole else parts
+    words = [word if word != "Über" else word.lower() for word in words]  # Almanca "üzerinde"; Uber değil
     plain = [fold(re.split("['’]", word)[0]) if fold(word) not in _own_apostrophe() else fold(word) for word in words]
     capital = [word[0].isupper() or word[0].isdigit() or any(letter.isupper() for letter in word) or (i > 0 and word in (*LEGAL, *JOINING))
                for i, word in enumerate(words)]
     found, i = [], 0
     while i < len(words):
+        if tuple(plain[i:i + 2]) in OTHER:
+            i += 2
+            continue
         for size in range(min(_LONGEST, len(words) - i), 0, -1):
             symbols_here = forms.get(tuple(plain[i:i + size]))
             if symbols_here and all(capital[i:i + size]):
@@ -92,6 +99,20 @@ def find(title: str) -> list[str]:
         else:
             i += 1
     return list(dict.fromkeys(found))
+
+
+@lru_cache(maxsize=1)
+def _words() -> dict[str, set[str]]:
+    out: dict[str, set[str]] = {}
+    for form, owners in _forms().items():
+        for symbol in owners:
+            out.setdefault(symbol, set()).update(form)
+    return out
+
+
+def words_of(symbol: str) -> frozenset[str]:
+    """Şirketin başlıkta tanındığı adların sözleri: "META" için "meta", "facebook", "instagram"…"""
+    return frozenset(_words().get(symbol, ()))
 
 
 @lru_cache(maxsize=1)

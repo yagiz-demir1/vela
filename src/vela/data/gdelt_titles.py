@@ -1,0 +1,81 @@
+"""Dünya basınının bir gündeki haber başlıkları: GDELT Article List (G-1931).
+
+Kaynak: The GDELT Project (https://www.gdeltproject.org). Her dakika için bir dosya olabilir (`GAL`); çoğu dakikanın dosyası yoktur, 404
+olağandır (günde ~180–330 dosya, ~136 MB). GDELT her türlü kullanıma, dağıtmaya ve yeniden yayımlamaya izin verir, kaynağın
+bağlantıyla yazılmasını ister (https://www.gdeltproject.org/about.html). Haber metni alınmaz: yalnız başlık, site, saat (UTC), bağlantı.
+
+İnternete çıkar; veri hazırlığında çalışır, program açıkken çağrılmaz.
+"""
+
+from __future__ import annotations
+
+import gzip
+import json
+import urllib.error
+import urllib.request
+import zlib
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date
+from typing import NamedTuple
+
+from vela.data import download
+
+GAL = "https://storage.googleapis.com/data.gdeltproject.org/gdeltv3/gal/{day:%Y%m%d}{hour:02d}{minute:02d}00.gal.json.gz"
+HEADERS = {"User-Agent": "vela/1.0"}
+LANGUAGES = frozenset(("en", "de", "tr"))
+MAX_TITLE = 260
+WORKERS = 24
+_LATIN5 = str.maketrans("þýðÞÝÐ", "şığŞİĞ")  # yanlış kodlamayla yayımlanan Türkçe harfler
+
+
+class Headline(NamedTuple):
+    time: str  # "2026-12-16T09:01", UTC
+    language: str
+    site: str
+    title: str
+    url: str
+
+
+def fetch(url: str) -> bytes | None:
+    """Dakikanın dosyası; o dakikada dosya yoksa `None`. Ağ hatasında birkaç kez dener."""
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=HEADERS), timeout=download.TIMEOUT_SECONDS) as response:  # noqa: S310 (sabit https adresi)
+            return response.read()
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return None
+    except OSError:
+        pass
+    return download.fetch_bytes(url, HEADERS)
+
+
+def day(when: date, get: Callable[[str], bytes | None] = fetch) -> list[Headline]:
+    """Günün başlıkları, saat sırasıyla; aynı sitenin aynı başlığı bir kez. Hiç dosya yoksa ValueError: boş gün, habersiz gün sanılmasın."""
+    urls = [GAL.format(day=when, hour=hour, minute=minute) for hour in range(24) for minute in range(60)]
+    with ThreadPoolExecutor(WORKERS) as pool:
+        parts = list(pool.map(lambda url: _read(get(url)), urls))
+    if all(part is None for part in parts):
+        raise ValueError(f"{when:%Y-%m-%d}: haber dosyası yok")
+    unique = {(row.site, row.title): row for part in reversed(parts) for row in reversed(part or [])}  # ilk görüldüğü saat kalır
+    return sorted(unique.values())
+
+
+def _read(body: bytes | None) -> list[Headline] | None:
+    if body is None:
+        return None
+    try:
+        lines = gzip.decompress(body).splitlines()
+    except (OSError, EOFError, zlib.error):
+        return []
+    out = []
+    for line in lines:
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        title = " ".join((row.get("title") or "").split())
+        if title and row.get("lang") in LANGUAGES:
+            title = title.translate(_LATIN5) if row["lang"] == "tr" else title
+            out.append(Headline(row["date"][:16], row["lang"], row["domain"], title[:MAX_TITLE], row["url"]))
+    return out
