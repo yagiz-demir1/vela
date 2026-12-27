@@ -1,24 +1,24 @@
 id,event,country,category,title,date,time_utc,period,actual,forecast,previous,unit,source,url
 tr_tufe:2023-12,tr_tufe,TR,enflasyon,Türkiye TÜFE (yıllık),2024-01-03,07:00,2023-12,64.77,,61.98,%,TÜİK (değer: TCMB),https://www.tuik.gov.tr/Kurumsal/Veri_Takvimi
-ecb_faiz:2024-01-25,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2024-01-25,13:15,,4.5,,4.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+ecb_faiz:2024-01-25,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2024-01-25,13:15,,4,,4,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
 fed_faiz:2024-01-31,fed_faiz,US,faiz,Fed faiz kararı,2024-01-31,19:00,,5.375,,5.375,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
 tr_tufe:2024-01,tr_tufe,TR,enflasyon,Türkiye TÜFE (yıllık),2024-02-05,07:00,2024-01,64.86,,64.77,%,TÜİK (değer: TCMB),https://www.tuik.gov.tr/Kurumsal/Veri_Takvimi
 tr_tufe:2024-02,tr_tufe,TR,enflasyon,Türkiye TÜFE (yıllık),2024-03-04,07:00,2024-02,67.07,,64.86,%,TÜİK (değer: TCMB),https://www.tuik.gov.tr/Kurumsal/Veri_Takvimi
-ecb_faiz:2024-03-07,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2024-03-07,13:15,,4.5,,4.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+ecb_faiz:2024-03-07,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2024-03-07,13:15,,4,,4,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
 fed_faiz:2024-03-20,fed_faiz,US,faiz,Fed faiz kararı,2024-03-20,18:00,,5.375,,5.375,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
 tr_tufe:2024-03,tr_tufe,TR,enflasyon,Türkiye TÜFE (yıllık),2024-04-03,07:00,2024-03,68.5,,67.07,%,TÜİK (değer: TCMB),https://www.tuik.gov.tr/Kurumsal/Veri_Takvimi
-ecb_faiz:2024-04-11,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2024-04-11,12:15,,4.5,,4.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+ecb_faiz:2024-04-11,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2024-04-11,12:15,,4,,4,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
 fed_faiz:2024-05-01,fed_faiz,US,faiz,Fed faiz kararı,2024-05-01,18:00,,5.375,,5.375,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
 tr_tufe:2024-04,tr_tufe,TR,enflasyon,Türkiye TÜFE (yıllık),2024-05-03,07:00,2024-04,69.8,,68.5,%,TÜİK (değer: TCMB),https://www.tuik.gov.tr/Kurumsal/Veri_Takvimi
 tr_tufe:2024-05,tr_tufe,TR,enflasyon,Türkiye TÜFE (yıllık),2024-06-03,07:00,2024-05,75.45,,69.8,%,TÜİK (değer: TCMB),https://www.tuik.gov.tr/Kurumsal/Veri_Takvimi
-ecb_faiz:2024-06-06,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2024-06-06,12:15,,4.25,,4.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+ecb_faiz:2024-06-06,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2024-06-06,12:15,,3.75,,4,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
 fed_faiz:2024-06-12,fed_faiz,US,faiz,Fed faiz kararı,2024-06-12,18:00,,5.375,,5.375,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
 tr_tufe:2024-06,tr_tufe,TR,enflasyon,Türkiye TÜFE (yıllık),2024-07-03,07:00,2024-06,71.6,,75.45,%,TÜİK (değer: TCMB),https://www.tuik.gov.tr/Kurumsal/Veri_Takvimi
-ecb_faiz:2024-07-18,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2024-07-18,12:15,,4.25,,4.25,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+ecb_faiz:2024-07-18,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2024-07-18,12:15,,3.75,,3.75,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
 fed_faiz:2024-07-31,fed_faiz,US,faiz,Fed faiz kararı,2024-07-31,18:00,,5.375,,5.375,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
 tr_tufe:2024-07,tr_tufe,TR,enflasyon,Türkiye TÜFE (yıllık),2024-08-05,07:00,2024-07,61.78,,71.6,%,TÜİK (değer: TCMB),https://www.tuik.gov.tr/Kurumsal/Veri_Takvimi
 tr_tufe:2024-08,tr_tufe,TR,enflasyon,Türkiye TÜFE (yıllık),2024-09-03,07:00,2024-08,51.97,,61.78,%,TÜİK (değer: TCMB),https://www.tuik.gov.tr/Kurumsal/Veri_Takvimi
-ecb_faiz:2024-09-12,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2024-09-12,12:15,,3.5,,4.25,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+ecb_faiz:2024-09-12,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2024-09-12,12:15,,3.5,,3.75,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
 fed_faiz:2024-09-18,fed_faiz,US,faiz,Fed faiz kararı,2024-09-18,18:00,,4.875,,5.375,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
 tr_tufe:2024-09,tr_tufe,TR,enflasyon,Türkiye TÜFE (yıllık),2024-10-03,07:00,2024-09,49.38,,51.97,%,TÜİK (değer: TCMB),https://www.tuik.gov.tr/Kurumsal/Veri_Takvimi
 ecb_faiz:2024-10-17,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2024-10-17,12:15,,3.25,,3.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
@@ -91,8 +91,8 @@ fed_faiz:2025-10-29,fed_faiz,US,faiz,Fed faiz kararı,2025-10-29,18:00,,3.875,,4
 ecb_faiz:2025-10-30,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2025-10-30,13:15,,2,,2,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
 ea_tufe:2025-10,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2025-10-31,10:00,2025-10,2.1,,2.2,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
 tr_tufe:2025-10,tr_tufe,TR,enflasyon,Türkiye TÜFE (yıllık),2025-11-03,07:00,2025-10,32.87,,33.29,%,TÜİK (değer: TCMB),https://www.tuik.gov.tr/Kurumsal/Veri_Takvimi
-us_issizlik:2025-10,us_issizlik,US,istihdam,ABD işsizlik oranı,2025-11-20,13:30,2025-10,,,4.4,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
-us_istihdam:2025-10,us_istihdam,US,istihdam,ABD tarım dışı istihdam (aylık değişim),2025-11-20,13:30,2025-10,-14,,76,bin kişi,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
+us_issizlik:2025-09,us_issizlik,US,istihdam,ABD işsizlik oranı,2025-11-20,13:30,2025-09,4.4,,4.3,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
+us_istihdam:2025-09,us_istihdam,US,istihdam,ABD tarım dışı istihdam (aylık değişim),2025-11-20,13:30,2025-09,119,,-7,bin kişi,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
 ea_tufe:2025-11,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2025-12-02,10:00,2025-11,2.1,,2.1,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
 tr_tufe:2025-11,tr_tufe,TR,enflasyon,Türkiye TÜFE (yıllık),2025-12-03,07:00,2025-11,31.07,,32.87,%,TÜİK (değer: TCMB),https://www.tuik.gov.tr/Kurumsal/Veri_Takvimi
 fed_faiz:2025-12-10,fed_faiz,US,faiz,Fed faiz kararı,2025-12-10,19:00,,3.625,,3.875,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
@@ -216,78 +216,117 @@ tr_tufe:2026-11,tr_tufe,TR,enflasyon,Türkiye TÜFE (yıllık),2026-12-03,07:00,
 us_issizlik:2026-11,us_issizlik,US,istihdam,ABD işsizlik oranı,2026-12-04,13:30,2026-11,4,,4.1,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
 us_istihdam:2026-11,us_istihdam,US,istihdam,ABD tarım dışı istihdam (aylık değişim),2026-12-04,13:30,2026-11,-6,,144,bin kişi,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
 fed_faiz:2026-12-09,fed_faiz,US,faiz,Fed faiz kararı,2026-12-09,19:00,,4.125,,3.875,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
-tcmb_faiz:2026-12-10,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2026-12-10,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
+tcmb_faiz:2026-12-10,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2026-12-10,11:00,,36,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
 us_tufe:2026-11,us_tufe,US,enflasyon,ABD TÜFE (yıllık),2026-12-10,13:30,2026-11,3.7,,3.7,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=10
 uk_tufe:2026-11,uk_tufe,GB,enflasyon,Birleşik Krallık TÜFE (yıllık),2026-12-16,07:00,2026-11,3.6,,3.6,%,ONS,https://www.ons.gov.uk/releasecalendar
-boe_faiz:2026-12-17,boe_faiz,GB,faiz,BoE faiz kararı,2026-12-17,12:00,,,,4,%,Bank of England,https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates
-ecb_faiz:2026-12-17,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2026-12-17,13:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+boe_faiz:2026-12-17,boe_faiz,GB,faiz,BoE faiz kararı,2026-12-17,12:00,,4,,4,%,Bank of England,https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates
+ecb_faiz:2026-12-17,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2026-12-17,13:15,,2.75,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
 jp_tufe:2026-11,jp_tufe,JP,enflasyon,Japonya TÜFE (yıllık),2026-12-17,23:30,2026-11,2.5,,2.3,%,Japonya İstatistik Bürosu,https://www.stat.go.jp/english/data/cpi/1582.htm
-boj_faiz:2026-12-18,boj_faiz,JP,faiz,BoJ faiz kararı,2026-12-18,,,,,1.25,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
+boj_faiz:2026-12-18,boj_faiz,JP,faiz,BoJ faiz kararı,2026-12-18,,,1.5,,1.25,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
+tr_tufe:2026-12,tr_tufe,TR,enflasyon,Türkiye TÜFE (yıllık),2027-01-04,07:00,2026-12,,,30.08,%,TÜİK (değer: TCMB),https://www.tuik.gov.tr/Kurumsal/Veri_Takvimi
 ea_tufe:2026-12,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2027-01-06,10:00,2026-12,,,3.7,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
+us_issizlik:2026-12,us_issizlik,US,istihdam,ABD işsizlik oranı,2027-01-08,13:30,2026-12,,,4,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
+us_istihdam:2026-12,us_istihdam,US,istihdam,ABD tarım dışı istihdam (aylık değişim),2027-01-08,13:30,2026-12,,,-6,bin kişi,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
+us_tufe:2026-12,us_tufe,US,enflasyon,ABD TÜFE (yıllık),2027-01-13,13:30,2026-12,,,3.7,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=10
 uk_tufe:2026-12,uk_tufe,GB,enflasyon,Birleşik Krallık TÜFE (yıllık),2027-01-20,07:00,2026-12,,,3.6,%,ONS,https://www.ons.gov.uk/releasecalendar
 tcmb_faiz:2027-01-21,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2027-01-21,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
 jp_tufe:2026-12,jp_tufe,JP,enflasyon,Japonya TÜFE (yıllık),2027-01-21,23:30,2026-12,,,2.5,%,Japonya İstatistik Bürosu,https://www.stat.go.jp/english/data/cpi/1582.htm
-boj_faiz:2027-01-22,boj_faiz,JP,faiz,BoJ faiz kararı,2027-01-22,,,,,1.25,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
+boj_faiz:2027-01-22,boj_faiz,JP,faiz,BoJ faiz kararı,2027-01-22,,,,,1.5,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
 fed_faiz:2027-01-27,fed_faiz,US,faiz,Fed faiz kararı,2027-01-27,19:00,,,,4.125,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
 ea_tufe:2027-01,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2027-02-02,10:00,2027-01,,,3.7,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
 boe_faiz:2027-02-04,boe_faiz,GB,faiz,BoE faiz kararı,2027-02-04,12:00,,,,4,%,Bank of England,https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates
-ecb_faiz:2027-02-04,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2027-02-04,13:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+ecb_faiz:2027-02-04,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2027-02-04,13:15,,,,2.75,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+us_issizlik:2027-01,us_issizlik,US,istihdam,ABD işsizlik oranı,2027-02-05,13:30,2027-01,,,4,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
+us_istihdam:2027-01,us_istihdam,US,istihdam,ABD tarım dışı istihdam (aylık değişim),2027-02-05,13:30,2027-01,,,-6,bin kişi,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
+us_tufe:2027-01,us_tufe,US,enflasyon,ABD TÜFE (yıllık),2027-02-11,13:30,2027-01,,,3.7,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=10
+uk_tufe:2027-01,uk_tufe,GB,enflasyon,Birleşik Krallık TÜFE (yıllık),2027-02-17,07:00,2027-01,,,3.6,%,ONS,https://www.ons.gov.uk/releasecalendar
 jp_tufe:2027-01,jp_tufe,JP,enflasyon,Japonya TÜFE (yıllık),2027-02-18,23:30,2027-01,,,2.5,%,Japonya İstatistik Bürosu,https://www.stat.go.jp/english/data/cpi/1582.htm
 ea_tufe:2027-02,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2027-03-02,10:00,2027-02,,,3.7,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
+us_issizlik:2027-02,us_issizlik,US,istihdam,ABD işsizlik oranı,2027-03-05,13:30,2027-02,,,4,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
+us_istihdam:2027-02,us_istihdam,US,istihdam,ABD tarım dışı istihdam (aylık değişim),2027-03-05,13:30,2027-02,,,-6,bin kişi,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
+us_tufe:2027-02,us_tufe,US,enflasyon,ABD TÜFE (yıllık),2027-03-10,13:30,2027-02,,,3.7,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=10
 fed_faiz:2027-03-17,fed_faiz,US,faiz,Fed faiz kararı,2027-03-17,18:00,,,,4.125,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
 tcmb_faiz:2027-03-18,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2027-03-18,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
 boe_faiz:2027-03-18,boe_faiz,GB,faiz,BoE faiz kararı,2027-03-18,12:00,,,,4,%,Bank of England,https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates
-ecb_faiz:2027-03-18,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2027-03-18,13:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+ecb_faiz:2027-03-18,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2027-03-18,13:15,,,,2.75,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
 jp_tufe:2027-02,jp_tufe,JP,enflasyon,Japonya TÜFE (yıllık),2027-03-18,23:30,2027-02,,,2.5,%,Japonya İstatistik Bürosu,https://www.stat.go.jp/english/data/cpi/1582.htm
-boj_faiz:2027-03-18,boj_faiz,JP,faiz,BoJ faiz kararı,2027-03-18,,,,,1.25,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
+boj_faiz:2027-03-18,boj_faiz,JP,faiz,BoJ faiz kararı,2027-03-18,,,,,1.5,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
+uk_tufe:2027-02,uk_tufe,GB,enflasyon,Birleşik Krallık TÜFE (yıllık),2027-03-24,07:00,2027-02,,,3.6,%,ONS,https://www.ons.gov.uk/releasecalendar
 ea_tufe:2027-03,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2027-04-01,09:00,2027-03,,,3.7,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
+us_issizlik:2027-03,us_issizlik,US,istihdam,ABD işsizlik oranı,2027-04-02,12:30,2027-03,,,4,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
+us_istihdam:2027-03,us_istihdam,US,istihdam,ABD tarım dışı istihdam (aylık değişim),2027-04-02,12:30,2027-03,,,-6,bin kişi,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
+us_tufe:2027-03,us_tufe,US,enflasyon,ABD TÜFE (yıllık),2027-04-13,12:30,2027-03,,,3.7,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=10
 tcmb_faiz:2027-04-22,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2027-04-22,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
 fed_faiz:2027-04-28,fed_faiz,US,faiz,Fed faiz kararı,2027-04-28,18:00,,,,4.125,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
-boj_faiz:2027-04-28,boj_faiz,JP,faiz,BoJ faiz kararı,2027-04-28,,,,,1.25,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
+boj_faiz:2027-04-28,boj_faiz,JP,faiz,BoJ faiz kararı,2027-04-28,,,,,1.5,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
 boe_faiz:2027-04-29,boe_faiz,GB,faiz,BoE faiz kararı,2027-04-29,11:00,,,,4,%,Bank of England,https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates
-ecb_faiz:2027-04-29,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2027-04-29,12:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+ecb_faiz:2027-04-29,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2027-04-29,12:15,,,,2.75,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
 ea_tufe:2027-04,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2027-05-03,09:00,2027-04,,,3.7,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
+us_issizlik:2027-04,us_issizlik,US,istihdam,ABD işsizlik oranı,2027-05-07,12:30,2027-04,,,4,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
+us_istihdam:2027-04,us_istihdam,US,istihdam,ABD tarım dışı istihdam (aylık değişim),2027-05-07,12:30,2027-04,,,-6,bin kişi,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
+us_tufe:2027-04,us_tufe,US,enflasyon,ABD TÜFE (yıllık),2027-05-12,12:30,2027-04,,,3.7,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=10
 ea_tufe:2027-05,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2027-06-01,09:00,2027-05,,,3.7,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
+us_issizlik:2027-05,us_issizlik,US,istihdam,ABD işsizlik oranı,2027-06-04,12:30,2027-05,,,4,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
+us_istihdam:2027-05,us_istihdam,US,istihdam,ABD tarım dışı istihdam (aylık değişim),2027-06-04,12:30,2027-05,,,-6,bin kişi,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
 fed_faiz:2027-06-09,fed_faiz,US,faiz,Fed faiz kararı,2027-06-09,18:00,,,,4.125,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
 tcmb_faiz:2027-06-10,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2027-06-10,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
-ecb_faiz:2027-06-10,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2027-06-10,12:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
-boj_faiz:2027-06-11,boj_faiz,JP,faiz,BoJ faiz kararı,2027-06-11,,,,,1.25,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
+ecb_faiz:2027-06-10,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2027-06-10,12:15,,,,2.75,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+us_tufe:2027-05,us_tufe,US,enflasyon,ABD TÜFE (yıllık),2027-06-10,12:30,2027-05,,,3.7,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=10
+boj_faiz:2027-06-11,boj_faiz,JP,faiz,BoJ faiz kararı,2027-06-11,,,,,1.5,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
 boe_faiz:2027-06-17,boe_faiz,GB,faiz,BoE faiz kararı,2027-06-17,11:00,,,,4,%,Bank of England,https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates
 ea_tufe:2027-06,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2027-07-01,09:00,2027-06,,,3.7,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
+us_issizlik:2027-06,us_issizlik,US,istihdam,ABD işsizlik oranı,2027-07-02,12:30,2027-06,,,4,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
+us_istihdam:2027-06,us_istihdam,US,istihdam,ABD tarım dışı istihdam (aylık değişim),2027-07-02,12:30,2027-06,,,-6,bin kişi,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
+us_tufe:2027-06,us_tufe,US,enflasyon,ABD TÜFE (yıllık),2027-07-14,12:30,2027-06,,,3.7,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=10
 tcmb_faiz:2027-07-22,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2027-07-22,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
-ecb_faiz:2027-07-22,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2027-07-22,12:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
-boj_faiz:2027-07-22,boj_faiz,JP,faiz,BoJ faiz kararı,2027-07-22,,,,,1.25,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
+ecb_faiz:2027-07-22,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2027-07-22,12:15,,,,2.75,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+boj_faiz:2027-07-22,boj_faiz,JP,faiz,BoJ faiz kararı,2027-07-22,,,,,1.5,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
 fed_faiz:2027-07-28,fed_faiz,US,faiz,Fed faiz kararı,2027-07-28,18:00,,,,4.125,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
 boe_faiz:2027-07-29,boe_faiz,GB,faiz,BoE faiz kararı,2027-07-29,11:00,,,,4,%,Bank of England,https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates
 ea_tufe:2027-07,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2027-08-03,09:00,2027-07,,,3.7,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
+us_issizlik:2027-07,us_issizlik,US,istihdam,ABD işsizlik oranı,2027-08-06,12:30,2027-07,,,4,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
+us_istihdam:2027-07,us_istihdam,US,istihdam,ABD tarım dışı istihdam (aylık değişim),2027-08-06,12:30,2027-07,,,-6,bin kişi,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
+us_tufe:2027-07,us_tufe,US,enflasyon,ABD TÜFE (yıllık),2027-08-11,12:30,2027-07,,,3.7,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=10
 ea_tufe:2027-08,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2027-09-01,09:00,2027-08,,,3.7,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
-ecb_faiz:2027-09-09,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2027-09-09,12:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+us_issizlik:2027-08,us_issizlik,US,istihdam,ABD işsizlik oranı,2027-09-03,12:30,2027-08,,,4,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
+us_istihdam:2027-08,us_istihdam,US,istihdam,ABD tarım dışı istihdam (aylık değişim),2027-09-03,12:30,2027-08,,,-6,bin kişi,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
+ecb_faiz:2027-09-09,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2027-09-09,12:15,,,,2.75,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+us_tufe:2027-08,us_tufe,US,enflasyon,ABD TÜFE (yıllık),2027-09-14,12:30,2027-08,,,3.7,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=10
 fed_faiz:2027-09-15,fed_faiz,US,faiz,Fed faiz kararı,2027-09-15,18:00,,,,4.125,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
 boe_faiz:2027-09-16,boe_faiz,GB,faiz,BoE faiz kararı,2027-09-16,11:00,,,,4,%,Bank of England,https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates
 tcmb_faiz:2027-09-16,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2027-09-16,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
-boj_faiz:2027-09-22,boj_faiz,JP,faiz,BoJ faiz kararı,2027-09-22,,,,,1.25,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
+boj_faiz:2027-09-22,boj_faiz,JP,faiz,BoJ faiz kararı,2027-09-22,,,,,1.5,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
 ea_tufe:2027-09,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2027-10-01,09:00,2027-09,,,3.7,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
+us_issizlik:2027-09,us_issizlik,US,istihdam,ABD işsizlik oranı,2027-10-08,12:30,2027-09,,,4,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
+us_istihdam:2027-09,us_istihdam,US,istihdam,ABD tarım dışı istihdam (aylık değişim),2027-10-08,12:30,2027-09,,,-6,bin kişi,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
+us_tufe:2027-09,us_tufe,US,enflasyon,ABD TÜFE (yıllık),2027-10-14,12:30,2027-09,,,3.7,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=10
 tcmb_faiz:2027-10-21,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2027-10-21,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
 fed_faiz:2027-10-27,fed_faiz,US,faiz,Fed faiz kararı,2027-10-27,18:00,,,,4.125,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
-ecb_faiz:2027-10-28,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2027-10-28,12:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
-boj_faiz:2027-10-29,boj_faiz,JP,faiz,BoJ faiz kararı,2027-10-29,,,,,1.25,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
+ecb_faiz:2027-10-28,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2027-10-28,12:15,,,,2.75,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+boj_faiz:2027-10-29,boj_faiz,JP,faiz,BoJ faiz kararı,2027-10-29,,,,,1.5,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
 ea_tufe:2027-10,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2027-11-04,10:00,2027-10,,,3.7,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
 boe_faiz:2027-11-04,boe_faiz,GB,faiz,BoE faiz kararı,2027-11-04,12:00,,,,4,%,Bank of England,https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates
+us_issizlik:2027-10,us_issizlik,US,istihdam,ABD işsizlik oranı,2027-11-05,12:30,2027-10,,,4,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
+us_istihdam:2027-10,us_istihdam,US,istihdam,ABD tarım dışı istihdam (aylık değişim),2027-11-05,12:30,2027-10,,,-6,bin kişi,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
+us_tufe:2027-10,us_tufe,US,enflasyon,ABD TÜFE (yıllık),2027-11-10,13:30,2027-10,,,3.7,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=10
 fed_faiz:2027-11-17,fed_faiz,US,faiz,Fed faiz kararı,2027-11-17,19:00,,,,4.125,%,Federal Reserve,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
 ea_tufe:2027-11,ea_tufe,EA,enflasyon,Euro bölgesi öncü enflasyon (yıllık),2027-12-01,10:00,2027-11,,,3.7,%,Eurostat,https://ec.europa.eu/eurostat/web/main/news/release-calendar
+us_issizlik:2027-11,us_issizlik,US,istihdam,ABD işsizlik oranı,2027-12-03,13:30,2027-11,,,4,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
+us_istihdam:2027-11,us_istihdam,US,istihdam,ABD tarım dışı istihdam (aylık değişim),2027-12-03,13:30,2027-11,,,-6,bin kişi,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=50
+us_tufe:2027-11,us_tufe,US,enflasyon,ABD TÜFE (yıllık),2027-12-10,13:30,2027-11,,,3.7,%,BLS (takvim ve veri: FRED),https://fred.stlouisfed.org/releases/calendar?rid=10
 tcmb_faiz:2027-12-16,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2027-12-16,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
 boe_faiz:2027-12-16,boe_faiz,GB,faiz,BoE faiz kararı,2027-12-16,12:00,,,,4,%,Bank of England,https://www.bankofengland.co.uk/monetary-policy/upcoming-mpc-dates
-ecb_faiz:2027-12-16,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2027-12-16,13:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
-boj_faiz:2027-12-17,boj_faiz,JP,faiz,BoJ faiz kararı,2027-12-17,,,,,1.25,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
+ecb_faiz:2027-12-16,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2027-12-16,13:15,,,,2.75,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+boj_faiz:2027-12-17,boj_faiz,JP,faiz,BoJ faiz kararı,2027-12-17,,,,,1.5,%,Bank of Japan,https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm
 tcmb_faiz:2028-01-20,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2028-01-20,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
-ecb_faiz:2028-02-03,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2028-02-03,13:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+ecb_faiz:2028-02-03,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2028-02-03,13:15,,,,2.75,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
 tcmb_faiz:2028-03-16,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2028-03-16,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
-ecb_faiz:2028-03-23,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2028-03-23,13:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+ecb_faiz:2028-03-23,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2028-03-23,13:15,,,,2.75,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
 tcmb_faiz:2028-04-27,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2028-04-27,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
-ecb_faiz:2028-05-04,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2028-05-04,12:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
-ecb_faiz:2028-06-08,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2028-06-08,12:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+ecb_faiz:2028-05-04,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2028-05-04,12:15,,,,2.75,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+ecb_faiz:2028-06-08,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2028-06-08,12:15,,,,2.75,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
 tcmb_faiz:2028-06-15,tcmb_faiz,TR,faiz,TCMB faiz kararı (PPK),2028-06-15,11:00,,,,36,%,TCMB,https://www.tcmb.gov.tr/wps/wcm/connect/tr/tcmb+tr/main+menu/duyurular/takvim
-ecb_faiz:2028-07-20,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2028-07-20,12:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
-ecb_faiz:2028-09-07,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2028-09-07,12:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
-ecb_faiz:2028-10-12,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2028-10-12,12:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
-ecb_faiz:2028-12-07,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2028-12-07,13:15,,,,2.5,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+ecb_faiz:2028-07-20,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2028-07-20,12:15,,,,2.75,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+ecb_faiz:2028-09-07,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2028-09-07,12:15,,,,2.75,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+ecb_faiz:2028-10-12,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2028-10-12,12:15,,,,2.75,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
+ecb_faiz:2028-12-07,ecb_faiz,EA,faiz,ECB faiz kararı (mevduat faizi),2028-12-07,13:15,,,,2.75,%,Avrupa Merkez Bankası,https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
