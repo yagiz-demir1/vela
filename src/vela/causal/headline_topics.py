@@ -44,11 +44,15 @@ _DOWN = (r"falls?|fell|falling|drop(?:s|ped|ping)?|slid(?:e|es|ing)?|slip(?:s|pe
 _AMOUNT = (r"production|output|imports?|exports?|reserves?|stocks?|stockpiles?|inventor(?:y|ies)|supply|supplies|demand|sales|shipments?|consumption|"
            r"compan(?:y|ies)|firms|giants?|majors?|producers?|explorers?|mines?|miners?|mining|refin\w+|loans?|investments?|rigs?|tankers?|rates? up by")
 _LINK = r"as|after|on|amid|amidst|over|following|with|due to|because of|despite|in (?:the )?wake of|from|by"
-_SENDS = r"sends?|sent|push(?:es|ed)|drives?|drove|lifts?|lifted|boosts?|boosted|propels?"
+_LIFTS = r"lifts?|lifted|boosts?|boosted|propels?"
 _SINKS = r"sinks|weighs? on|hits?|drags?|knocks?|hammers?|pressures?"
+_SENDS = r"sends?|sent|push(?:es|ed)?|drives?|drove"  # yönü arkasından gelen söz söyler: "sends oil lower"
+_SIDE = re.compile(rf"^[^;|:?]{{0,25}}?\b(?:(?P<up>{_UP})|(?P<down>{_DOWN}))\b")
+_REVERSED = tuple((re.compile(rf"\b(?:par(?:es?|ed)|trim(?:s|med)?|eras(?:es?|ed)|cuts?|giv(?:es?) up|gave up|revers(?:es?|ed)) (?:\w+ )?{noun}\b"), verb)
+                  for noun, verb in ((r"gains?", "falls"), (r"(?:loss(?:es)?|declines?)", "rises")))
 _AFTER = {symbol: re.compile(rf"\b(?:{name})\b(?!-)(?:(?![:;|?]|\b(?:{_AMOUNT})\b).){{0,45}}?\b(?:(?P<up>{_UP})|(?P<down>{_DOWN}))\b(?:(?![;|]).){{0,45}}?"
                              rf"\b(?:{_LINK})\b (?P<why>.+)") for symbol, name in ASSETS.items()}
-_BEFORE = {symbol: re.compile(rf"^(?P<why>.{{8,90}}?) (?:(?P<up>{_SENDS})|(?P<down>{_SINKS})) (?:[\w-]+ ){{0,2}}?(?:{name})\b(?!-| (?:{_AMOUNT})\b)")
+_BEFORE = {symbol: re.compile(rf"^(?P<why>.{{8,90}}?) (?:(?P<up>{_LIFTS})|(?P<down>{_SINKS})|(?:{_SENDS})) (?:[\w-]+ ){{0,2}}?(?:{name})\b(?!-| (?:{_AMOUNT})\b)(?P<rest>.*)")
            for symbol, name in ASSETS.items()}
 _OTHER = re.compile(  # adı benzeyen, başka şey olan başlık
     r"\b(?:olive|palm|edible|cooking|sunflower|vegetable|soybean|soy|essential|coconut|seed|hair|motor|engine) oils?\b|\bsmuggl|\boil (?:firms|paintings?)\b|"
@@ -70,7 +74,7 @@ jetzt gegen als bis unter durch neue neuer neues euro prozent milliarden million
 hisse hissesi hisseleri icin ile bir bu son dakika cok daha yeni oldu ve de da mi ne kadar nasil neden milyar milyon yuzde dolar tl lira bugun gun sonra
 inc corp ltd plc co nyse nasdaq""".split())
 _WORD = re.compile(r"[^\W_][\w+.]*[^\W_]\+?|[^\W_]")
-_DROP = re.compile(r"['’`´]\w*|\b[\w-]+\.(?:com|org|net|cn|de|tr)\b(?:\.\w+)?")  # iyelik eki ve site adı
+_DROP = re.compile(r"(?<=\w)['’`´]\w*|\b[\w-]+\.(?:com|org|net|cn|de|tr)\b(?:\.\w+)?")  # iyelik eki ve site adı
 _SHORT = frozenset(("uk", "eu", "un", "ai"))
 
 
@@ -99,21 +103,25 @@ class Topic:
 
 def reasons(title: str) -> list[tuple[str, int, str]]:
     """Başlığın fiyat hareketi için söylediği sebep; varlık başına (sembol, +1/-1, sebep). Söylemiyorsa boş."""
-    text = re.sub(r"\bu\.s\.", "us", fold(title))
+    text = fold(title).replace("u.s.", "us")
     if _OTHER.search(text):
         return []
+    for phrase, verb in _REVERSED:  # "pares gains" düşüştür
+        text = phrase.sub(verb, text)
     found = []
     for symbol in ASSETS:
-        match = _AFTER[symbol].search(text) or _BEFORE[symbol].search(text)
-        if match and terms(match["why"]):
-            found.append((symbol, 1 if match["up"] else -1, match["why"].strip()))
+        match = side = _AFTER[symbol].search(text) or _BEFORE[symbol].search(text)
+        if match and not match["up"] and not match["down"]:
+            side = _SIDE.search(match["rest"])
+        if side and terms(match["why"]):
+            found.append((symbol, 1 if side["up"] else -1, match["why"].strip()))
     return found
 
 
 def terms(text: str, own: Collection[str] = ()) -> list[str]:
     """Metnin konu olabilecek sözleri: gündelik sözler, sayılar ve şirketin kendi adı (`own`) çıkar, çoğul eki atılır."""
     out = []
-    for word in _WORD.findall(_DROP.sub("", fold(text)).replace("-", " ")):
+    for word in _WORD.findall(_DROP.sub("", fold(text).replace("u.s.", "us")).replace("-", " ")):
         if len(word) < 3 and word not in _SHORT or word[0].isdigit():
             continue
         single = _single(word)
@@ -131,23 +139,26 @@ def _single(word: str) -> str:
 def _stems(rows: Iterable[Row]) -> dict[str, str]:
     """Aynı günün başlıklarında kökü de geçen ekli söz köküne bağlanır: "libyan" → "libya", "iranian" → "iran"."""
     known = {term for row in rows for term in row.terms}
-    out = {}
-    for term in known:
-        for suffix in ("ian", "n", "i", "ed", "ing", "s", "+"):
-            if term.endswith(suffix) and len(term) - len(suffix) >= 3 and term[:-len(suffix)] in known:
-                out[term] = term[:-len(suffix)]
-                break
-    return out
+    return {term: base for term in known if (base := _base(term, known)) != term}
+
+
+def _base(term: str, known: Collection[str]) -> str:
+    for suffix in ("ian", "n", "i", "ed", "ing", "s", "+"):
+        if term.endswith(suffix) and len(term) - len(suffix) >= 3 and term[:-len(suffix)] in known:
+            return term[:-len(suffix)]
+    return term
 
 
 def group(rows: Collection[Row], rarity: Rarity, most: int = 4, usual: Mapping[str, float] | None = None) -> list[Topic]:
     """Başlıkları konulara ayırır, çok siteliden başlayarak. `usual`: sözün olağan günde geçtiği site sayısı; üç katına çıkmayan
     söz konu olmaz (Tesla için "musk" her gün geçer, haber değildir)."""
-    usual = usual or {}
     stems = _stems(rows)
+    normal: Counter = Counter()
+    for term, count in (usual or {}).items():
+        normal[stems.get(term, term)] += count
     left = [row._replace(terms=list(dict.fromkeys(stems.get(term, term) for term in row.terms))) for row in rows]
     sites = _sites(left)
-    allowed = {term for term in sites if len(sites[term]) >= max(MIN_SITES, 3 * usual.get(term, 0))}
+    allowed = {term for term in sites if len(sites[term]) >= max(MIN_SITES, 3 * normal[term])}
     left = [row for row in left if allowed & set(row.terms)]
     out: list[Topic] = []
     while left and len(out) < most:
@@ -186,6 +197,7 @@ def _topic(name: tuple[str, ...], rows: list[Row]) -> Topic:
 def behind(name: tuple[str, ...], rows: Iterable[Row], rarity: Rarity) -> tuple[str, int] | None:
     """Konunun en az iki sözünü taşıyan haberler: en çok yazılan başlık ve kaç sitede geçtiği. Yoksa `None`. Ortak sözler birlikte
     tesadüfen geçemeyecek kadar seyrek olmalıdır (`TOGETHER`): "trump" ile "job" yetmez."""
+    rows = [row._replace(terms=[term if term in name else _base(term, name) for term in row.terms]) for row in rows]
     mine = [row for row in rows if len(both := set(name) & set(row.terms)) >= 2 and sum(map(rarity.of, both)) >= TOGETHER]
     if len({row.site for row in mine}) < MIN_SITES:
         return None

@@ -27,8 +27,8 @@ COMMON = frozenset(
     "coherent compass constellation continental cooper corning crown dena delta deutsche deva diploma disco do dogan dogus dominion "
     "devon dover dow duke eaton edison efor everest expand fenerbahce flex fortis fossil fox franklin freenet fukuoka general global graham "
     "hartford ig ihlas imi imperial international is itt jacobs japan kervan kiler koc m3 match mosaic nasdaq net news next nh "
-    "moody's msci nov odas olympus on orge pasifik pearson penguen penn pool principal progressive prudential quanta range rational "
-    "recruit regions renk republic rocket ross rtx s&p sabanci sage sanko screen seven sharp shift shizuoka southern southwest "
+    "moody's nov odas olympus on orge pasifik pearson penguen penn pool principal progressive prudential quanta range rational "
+    "recruit regions renk republic rocket ross s&p sabanci sage sanko screen seven sharp shift shizuoka southern southwest "
     "strategy tab tapestry target tat toto trabzonspor travelers tyler tyson united vertex visa vulcan waters wec weir "
     "williams yokohama zebra zorlu".split())
 LEGAL = ("inc", "corp", "corporation", "plc", "ag", "ltd")
@@ -40,6 +40,7 @@ ALIASES = {"thy": "THYAO.IS", "sasa": "SASA.IS", "is bankasi": "ISCTR.IS", "face
            "erdemir": "EREGL.IS", "bim": "BIMAS.IS"}  # basının kullandığı, listede olmayan adlar
 OTHER = frozenset({  # şirket adıyla başlayan, başka şeyin adı olan sözler
     ("girisim", "sermayesi"), ("abbott", "elementary"), ("pat", "cummins"), *((name, "ford") for name in ("doug", "harrison", "tom", "betty", "gerald")),
+    ("geforce", "rtx"), *(("msci", word) for word in ("acwi", "all", "em", "emerging", "etf", "europe", "turkey", "turkiye", "usa", "world")),
     *(("apple", word) for word in ("bowl", "butter", "cider", "cup", "festival", "juice", "orchard", "picking", "pie", "tree", "valley"))})
 JOINING = frozenset(("of", "and", "the", "ve"))  # adın içinde küçük harfle yazılan sözler
 
@@ -87,7 +88,7 @@ def find(title: str) -> list[str]:
                for i, word in enumerate(words)]
     found, i = [], 0
     while i < len(words):
-        if tuple(plain[i:i + 2]) in OTHER:
+        if tuple(plain[i:i + 2]) in OTHER or plain[i] == "rtx" and plain[i + 1:] and plain[i + 1].isdigit():  # "RTX 5080" ekran kartı
             i += 2
             continue
         for size in range(min(_LONGEST, len(words) - i), 0, -1):

@@ -10,6 +10,7 @@ bağlantıyla yazılmasını ister (https://www.gdeltproject.org/about.html). Ha
 from __future__ import annotations
 
 import gzip
+import http.client
 import json
 import urllib.error
 import urllib.request
@@ -45,7 +46,7 @@ def fetch(url: str) -> bytes | None:
     except urllib.error.HTTPError as error:
         if error.code == 404:
             return None
-    except OSError:
+    except (OSError, http.client.HTTPException):  # HTTPException: bağlantı dosyanın ortasında kesildi
         pass
     return download.fetch_bytes(url, HEADERS)
 

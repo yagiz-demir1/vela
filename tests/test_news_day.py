@@ -1,6 +1,7 @@
 """G-1931: bir günün haberlerinden varlık ve şirket konuları (`vela.causal.news_day`, `vela.data.gdelt_titles`)."""
 
 import gzip
+import http.client
 import json
 from datetime import date
 
@@ -68,6 +69,51 @@ def test_commodity_topic_keeps_the_direction_and_the_news_behind_it():
     assert (topic["sites"], topic["up"], topic["down"]) == (4, 3, 1)
     assert topic["title"].startswith(("Oil", "Crude"))
     assert topic["news"] == {"title": "Tanker struck by drone near Hormuz", "sites": 3, "url": "https://site4.test/x", "time": "2026-12-16T09:04"}
+
+
+def test_plain_gas_prices_of_europe_reach_the_reader():
+    out = record(news("European gas prices surge as Nord Stream stays shut", "Dutch gas prices jump after Nord Stream halt", "EU gas prices soar on Nord Stream"))
+    assert out["assets"]["NG=F"][0]["up"] == 3
+
+
+def test_adjective_in_the_news_behind_matches_the_country():
+    out = record(news("Oil rises after Libya oilfield halt", "Oil jumps on Libyan oilfield halt", "Oil climbs as Libya oilfield shuts",
+                      "Libyan oilfield guards walk out", "Libyan oilfield guards walk out", "Libyan oilfield guards walk out"))
+    assert out["assets"]["BZ=F"][0]["news"]["sites"] == 3
+
+
+def test_own_name_with_apostrophe_or_hyphen_is_not_a_topic():
+    out = record(news("McDonald's zorblax", "McDonald’s zorblax again", "Zorblax: McDonald's", "T-Mobile frobnitz", "T-Mobile frobnitz again", "Frobnitz T-Mobile"))
+    assert [topic["terms"] for topic in (*out["companies"]["MCD"], *out["companies"]["TMUS"])] == [["zorblax"], ["frobnitz"]]
+
+
+def test_forms_of_an_everyday_word_are_counted_together():
+    usual = news_day.Usual()
+    titles = [f"Tesla {word}" for word in ("launch", "launched", "launching") for _ in range(3)]
+    for _ in range(news_day.ENOUGH):
+        record(news(*titles), usual)
+    assert "TSLA" not in record(news(*titles), usual)["companies"]
+
+
+def test_connection_cut_in_the_middle_is_tried_again(monkeypatch):
+    answers = [http.client.IncompleteRead(b"x"), b"tam"]
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+        def read(self):
+            answer = answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+    monkeypatch.setattr(gdelt_titles.urllib.request, "urlopen", lambda *_, **__: Response())
+    monkeypatch.setattr(gdelt_titles.download.time, "sleep", lambda _: None)
+    assert gdelt_titles.fetch("https://ornek.test") == b"tam"
 
 
 def test_company_topic_needs_no_known_event_type():

@@ -12,6 +12,14 @@ from vela.causal import headline_topics as topics
     ("Libya shutdown sends oil prices higher", "BZ=F", 1, "libya shutdown"),
     ("Natural gas futures plunge after Freeport LNG outage", "NG=F", -1, "freeport lng outage"),
     ("European gas prices surge as Nord Stream stays shut", "NG=F", 1, "nord stream stays shut"),
+    ("Supply surplus sends oil prices tumbling", "BZ=F", -1, "supply surplus"),
+    ("Rate fears push gold lower", "GC=F", -1, "rate fears"),
+    ("Drone attack drives oil prices up", "BZ=F", 1, "drone attack"),
+    ("Libya shutdown lifts oil", "BZ=F", 1, "libya shutdown"),
+    ("Oil pares gains amid supply surplus", "BZ=F", -1, "supply surplus"),
+    ("Gold erases gains on strong dollar data", "GC=F", -1, "strong dollar data"),
+    ("Oil trims losses after OPEC cut", "BZ=F", 1, "opec cut"),
+    ("Oil extends losses after OPEC hike", "BZ=F", -1, "opec hike"),
     ("Brent crude jumps after drone hits refinery", "BZ=F", 1, "drone hits refinery"),
 ])
 def test_reason_is_the_headline_s_own_words(title, symbol, direction, why):
@@ -20,6 +28,7 @@ def test_reason_is_the_headline_s_own_words(title, symbol, direction, why):
 
 @pytest.mark.parametrize("title", [
     "Oil prices rise",  # sebep yok
+    "Supply surplus sends oil prices to the front page",  # yön yok
     "Gas prices fall as summer driving season ends",  # Amerika'da "gas" benzindir
     "Natural gas leak: prices rise after pump falls to $3 a gallon",
     "Brent Faiyaz drops new album with A$AP Rocky",
@@ -68,6 +77,10 @@ def test_country_and_its_adjective_are_one_topic():
 
 def test_words_joined_by_a_hyphen_are_read_one_by_one():
     assert topics.terms("Russia-Ukraine two-week truce") == ["russia", "ukraine", "truce"]
+
+
+def test_quoted_word_stays_and_country_shortening_is_dropped():
+    assert topics.terms("U.S. 'zorblax' ruling: Boeing's appeal") == ["zorblax", "ruling", "boeing", "appeal"]
 
 
 def test_plural_and_singular_are_one_word():

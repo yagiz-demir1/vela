@@ -29,6 +29,8 @@ from vela.data import company_names
     ("Mercedes-Benz recalls cars", ["MBG.DE"]),
     ("Girişim Elektrik ihaleyi kazandı", ["GESAN.IS"]),
     ("Apple cuts iPhone price", ["AAPL"]),
+    ("RTX wins Patriot missile contract", ["RTX"]),
+    ("MSCI shares fall", ["MSCI"]),
 ])
 def test_company_in_the_headline_is_found(title, symbols):
     assert company_names.find(title) == symbols
@@ -41,7 +43,7 @@ def test_company_in_the_headline_is_found(title, symbols):
     "S&P 500 rekor kırdı", "US halts Visa interviews", "Eaton Fire victims sue", "CMS finalizes Medicare rule", "AR-GE merkezi sayısı arttı", "Next step for Target group", "Serena Williams'a köpek saldırısı davası", "meta analiz sonuçları açıklandı", "RE-PIE PORTFÖY YÖNETİMİ A.Ş. GİRİŞİM SERMAYESİ YATIRIM FONU",
     "Apple Butter festival returns", "Apple Bowl final on Saturday",
     "Schwarzwaldmilch: Über 230 Millionen Euro Umsatz", "Doug Ford could benefit from merger", "Pat Cummins wants to play on", "Abbott Elementary wins award",
-    "GeForce RTX 5080 review", "'Deva' trailer drops", "Amundi MSCI World ETF", ""])
+    "GeForce RTX 5080 review", "Laptop with RTX 4090", "MSCI Turkey ETF", "'Deva' trailer drops", "Amundi MSCI World ETF", ""])
 def test_common_word_is_not_a_company(title):
     assert company_names.find(title) == []
 

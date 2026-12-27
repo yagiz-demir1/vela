@@ -34,7 +34,7 @@ WORDS = Path("veri") / "haber-konu" / "sozler.csv.gz"
 PER = 100_000  # tablodaki sayılar bu kadar başlıkta kaç kez
 WINDOW = 20  # olağan gün ölçüsü: şirketin son 20 günü
 ENOUGH = 5  # bu kadar gün birikmeden olağanı bilinmez
-_ASSET = re.compile(r"\b(?:oil|crude|brent|wti|gold|bullion|silver|copper|natural gas|nat ?gas|gas (?:price|futures)|lng|wheat|corn)\b", re.I)
+_ASSET = re.compile(r"\b(?:oil|crude|brent|wti|gold|bullion|silver|copper|natural gas|nat ?gas|gas (?:prices?|futures)|lng|wheat|corn)\b", re.I)
 
 # otomatik portföy bildirimi: "X LLC Acquires New Stake in Y Inc. (NYSE:Y)"
 _NOTICE = re.compile(r"(?=.*(?:\((?:NYSE|NASDAQ|NYSEARCA|LON|OTCMKTS|ETR|TSE|FRA)\w*: ?[\w.]+\)|\b(?:LLC|LP|Advisors|Partners)\b))"
@@ -133,7 +133,8 @@ def _counts(rows: list[Row]) -> dict[str, int]:
 @lru_cache(maxsize=None)
 def _own(symbol: str) -> frozenset[str]:
     """Şirketin adını yapan sözler; haberin konusu olamaz."""
-    return frozenset(part for word in company_names.words_of(symbol) for part in (word, word.rstrip("s")))
+    parts = {part for word in company_names.words_of(symbol) for part in re.split("[-'’]", word)}
+    return frozenset(parts | {part.rstrip("s") for part in parts})
 
 
 def main(argv: list[str]) -> None:
