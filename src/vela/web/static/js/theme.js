@@ -1,9 +1,10 @@
-// Tema (10.12): koyu, açık ya da sistemin seçimi. Ayarlar penceresinden seçilir, bu tarayıcıda saklanır.
+// Tema (10.12): koyu, açık, beş renkli tema (G-1810) ya da sistemin seçimi. Ayarlar penceresinden seçilir, bu tarayıcıda saklanır.
 // Renkler CSS değişkenlerinde (`:root[data-tema="acik"]`); grafikler (lightweight-charts) değişkenleri okur ve
 // tema değişince `themedChart` ile kaydedilenler yeniden boyanır. Açılışta yanıp sönmesin diye index.html'deki küçük
-// betik de aynı anahtarı okuyup `data-tema`'yı ilk çizimden önce koyar.
+// betik de aynı anahtarı okuyup `data-tema`'yı ilk çizimden önce koyar: yeni tema oradaki listeye de eklenir.
 const KEY = 'vela.tema';
-export const THEMES = [['koyu', 'Koyu'], ['acik', 'Açık'], ['sistem', 'Sistemle aynı']];
+export const THEMES = [['koyu', 'Koyu'], ['acik', 'Açık'], ['gece', 'Gece mavisi'], ['grafit', 'Grafit'], ['kahve', 'Kahve'],
+  ['krem', 'Krem'], ['buz', 'Buz mavisi'], ['sistem', 'Sistemle aynı']];
 // G-1180 (23.12): üst menü çizgisi, satır şeridi ve yüklenme simgesinin rengi (CSS `--cizgi`).
 const LINE_KEY = 'vela.cizgiRengi';
 export const LINE_COLORS = [['beyaz', 'Beyaz (açık temada siyah)'], ['mavi', 'Mavi'], ['yesil', 'Yeşil'], ['turuncu', 'Turuncu'], ['mor', 'Mor'], ['sari', 'Sarı']];
