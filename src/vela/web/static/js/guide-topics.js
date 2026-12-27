@@ -608,6 +608,8 @@ export const TOPICS = [
     text: [
       '2000 yılından bugüne dünya olayları ve büyük ülke seçimleri; en yenisi üstte, solda tarih cetveli.',
       'Başlığa bas: ne oldu, ne kadar sürdü, sonrasında piyasalar ne yaptı. Sayılar nedeni kanıtlamaz.',
+      'Detaylı: 2005’ten bugüne küçük ama önemli olaylar ve çok konuşulan haberler; her haber değil. Kalın satırlar büyük olaylardır.',
+      'Detaylı listede konu ve yıl seç ya da sözcük ara. Sağdaki sayı, olayın kendi piyasası her zamankinin en az 2 katı oynadıysa çıkar.',
       'Tür seç: o türün bütün örnekleri tek tabloda, sonrasında 1 gün, 1 hafta ve 1 ay; şans olasılığıyla.',
     ],
     target: () => $('sayfa-olaylar'),

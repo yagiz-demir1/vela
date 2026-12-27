@@ -68,8 +68,8 @@ def register_world_event_routes(app: FastAPI, *, read_daily: Callable[[str], pd.
 
     @app.get("/api/world-events/details/effects")
     def detailed_event_effects(before: date | None = None) -> dict:
-        symbols = dict.fromkeys(symbol for record in detailed_events() for symbol in record.get("markets", []))
-        closes, missing = read_closes(before, [*symbols, event_effect.OLD_OIL])
+        used = [symbol for record in detailed_events() for symbol in record.get("markets", [])]
+        closes, missing = read_closes(before, list(dict.fromkeys([*used, event_effect.OLD_OIL])))
         return {"effects": event_effect.effects(detailed_events(), closes), "missing": missing}
 
     @app.get("/api/world-events/types/{kind}")

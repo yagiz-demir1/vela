@@ -1685,7 +1685,7 @@ button.takvim-satir[aria-expanded="true"] { background: var(--kontrol); }
 #olaylar-konular button[aria-pressed="true"] { color: var(--parlak); background: var(--kontrol-ust); }
 #olaylar-konular :is(select, input) { height: 36px; padding: 0 14px; border: 0; border-radius: 99px; color: var(--yazi); background: var(--panel); font: inherit; font-size: 14px; }
 #olaylar-ara { width: 180px; margin-left: auto; }
-#olaylar-cetvel.sik .olaylar-satir { grid-template-columns: 12px 92px minmax(0, 1fr) 84px 190px; height: 36px; margin-top: -18px; }
+#olaylar-cetvel.sik .olaylar-satir { grid-template-columns: 12px 92px minmax(0, 1fr) 84px 230px; height: 36px; margin-top: -18px; }
 .sik .olaylar-baslik { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sik .olaylar-tepki { overflow: hidden; text-align: right; text-overflow: ellipsis; }
 .olaylar-satir.kucuk .olaylar-nokta { width: 7px; height: 7px; margin-left: 2.5px; border: 0; background: var(--soluk); }
@@ -1762,12 +1762,9 @@ button.takvim-satir[aria-expanded="true"] { background: var(--kontrol); }
   .olaylar-satir :is(.olaylar-tarih, .olaylar-tepki) { grid-row: 1; align-self: end; font-size: 13px; line-height: 18px; }
   .olaylar-satir .olaylar-baslik { grid-column: 2 / 4; grid-row: 2; align-self: start; font-size: 15px; }
   .olaylar-satir .olaylar-hap { display: none; }
-  #olaylar-cetvel.sik { --omurga: 56px; }
-  #olaylar-cetvel.sik .olaylar-satir { grid-template: "nokta tarih baslik" auto ". . tepki" auto / 12px 76px minmax(0, 1fr); align-content: center; column-gap: 8px; height: 45px; margin-top: -22.5px; }
-  .sik .olaylar-satir .olaylar-nokta { grid-area: nokta; }
-  .sik .olaylar-satir .olaylar-tarih { grid-area: tarih; align-self: center; }
-  .sik .olaylar-satir .olaylar-baslik { grid-area: baslik; align-self: center; }
-  .sik .olaylar-satir .olaylar-tepki { grid-area: tepki; text-align: left; }
+  #olaylar-cetvel.sik { --omurga: 52px; --olcek: 1.7; }
+  #olaylar-cetvel.sik .olaylar-satir { grid-template-columns: 12px minmax(0, 1fr) auto; height: 60px; margin-top: -30px; }
+  .sik .olaylar-satir .olaylar-baslik { line-height: 19px; white-space: normal; }
   .olaylar-konu { display: none; }
   #olaylar-ara { width: 140px; margin-left: 0; }
   .olaylar-iki { grid-template-columns: minmax(0, 1fr); }

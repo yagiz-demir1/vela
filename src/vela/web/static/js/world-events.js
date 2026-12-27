@@ -21,7 +21,7 @@ const DAY_MS = 86400000;
 
 const state = { records: [], effects: null, failed: false, missing: [], loading: false, kind: 'all', open: null, scroll: 0,
   loadedOn: '', types: [], type: null, tables: {}, market: null, typeScroll: 0, drawn: null,
-  details: { records: [], effects: null, failed: false, loading: false, topic: '', year: '', query: '' } };
+  details: { records: [], effects: null, failed: false, missing: [], loading: false, topic: '', year: '', query: '' } };
 
 export function filterRecords(records, kind) {
   return kind === 'all' ? records : records.filter((record) => record.kind === kind);
@@ -212,10 +212,11 @@ function drawRuler() {
 
 /** Kaydın piyasa satırı yokken yazılacak neden: yükleniyor, alınamadı ya da o tarihin fiyatı yok. */
 function whyEmpty(record) {
-  if (record.kind === 'detail') return state.details.failed ? 'Fiyatlar alınamadı' : state.details.effects ? 'Bu tarihin fiyatı yok' : 'Fiyatlar yükleniyor…';
+  const { effects, failed, missing } = record.kind === 'detail' ? state.details : state;
   // VIX tek başına satır açmaz: yalnız o eksikse neden o değildir.
-  if (state.failed || state.missing.some((symbol) => symbol !== '^VIX')) return 'Fiyatlar alınamadı';
-  return state.effects ? 'Bu tarihin fiyatı yok' : 'Fiyatlar yükleniyor…';
+  const lost = record.markets ? record.markets.some((symbol) => missing.includes(symbol)) : missing.some((symbol) => symbol !== '^VIX');
+  if (failed || lost) return 'Fiyatlar alınamadı';
+  return effects ? 'Bu tarihin fiyatı yok' : 'Fiyatlar yükleniyor…';
 }
 
 // --- Açılan olay --------------------------------------------------------------------------------------------------
@@ -630,7 +631,8 @@ function fillYears() {
 /** "Detaylı" ilk açıldığında listeyi, ardından kendi piyasalarının hareketini alır; fiyatlar gelene kadar liste okunur. */
 async function loadDetails() {
   const { details } = state;
-  if (details.loading || (details.effects && details.loadedOn === localToday())) return;
+  if (details.loading || (details.loadedOn === localToday() && !details.missing.length)) return;
+  const again = details.failed; // önceki deneme ekrana uyarı yazmıştı
   Object.assign(details, { loading: true, failed: false });
   try {
     if (!details.records.length) {
@@ -638,8 +640,9 @@ async function loadDetails() {
       fillYears();
       redraw();
     }
-    const { effects } = await fetchEventDetailEffects();
-    Object.assign(details, { effects, loadedOn: localToday() });
+    const { effects, missing } = await fetchEventDetailEffects();
+    Object.assign(details, { effects, missing, loadedOn: localToday() });
+    if (again) showStatus('');
   } catch (error) {
     details.failed = true;
     showStatus(details.records.length ? 'Piyasa fiyatları alınamadı.' : error.message, loadDetails);
