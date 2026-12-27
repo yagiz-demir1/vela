@@ -404,6 +404,19 @@ def test_changing_the_period_while_loading_asks_once(app):
     assert app.problems == []
 
 
+def test_another_company_never_shows_the_previous_ratios(app):
+    fake_history(app)
+    app.open("#THYAO.IS/finansallar")
+    wait_charts(app)
+    shown = figures(app)["F/K"]
+    no_history(app)  # yeni şirketin geçmişi yok
+    app.page.evaluate("location.hash = '#BIMAS.IS/finansallar'")
+    app.page.wait_for_function("() => document.getElementById('egilim-mesaj').innerText.startsWith('Bu şirket')")
+    assert figures(app)["F/K"] == "4,1" != shown
+    assert app.page.locator("#finansal-rakamlar .kucuk-gecmis svg").count() == 0
+    assert app.problems == []
+
+
 def test_ratio_history_error_does_not_hide_the_tables(app):
     no_history(app)
     app.open("#THYAO.IS/finansallar")
@@ -556,7 +569,7 @@ def test_peers_are_sorted_and_compared_in_dollars(app):
         response = route.fetch()
         data = response.json()
         for i, row in enumerate(data["rows"]):
-            row["stats"]["pe"], row["usd_market_cap"] = ratios[row["symbol"]], (i + 1) * 1e9
+            row["stats"]["pe"], row["usd_stats"] = ratios[row["symbol"]], {"market_cap": (i + 1) * 1e9, "revenue_growth": i / 10}
         route.fulfill(response=response, body=json.dumps(data))
     app.page.route(lambda url: "/api/financials/peers?" in url, answer)
     app.open("#THYAO.IS/finansallar")
@@ -568,6 +581,7 @@ def test_peers_are_sorted_and_compared_in_dollars(app):
         return app.page.locator("#karsilastirma-tablo tbody tr").evaluate_all("rows => rows.map(r => r.dataset.sembol)")
     assert order() == ["GRSEL.IS", "TAVHL.IS", "PGSUS.IS", "THYAO.IS", "ortanca"]
     assert app.page.locator("#karsilastirma-tablo tr[data-sembol='ortanca'] td").nth(1).inner_text() == "3 mr $"
+    assert app.page.locator("#karsilastirma-tablo tr[data-sembol='GRSEL.IS'] td").nth(7).inner_text() == "%30,0"  # dolar büyümesi
     app.page.click("#karsilastirma-tablo [data-sirala=pe]")
     assert order() == ["TAVHL.IS", "GRSEL.IS", "THYAO.IS", "PGSUS.IS", "ortanca"]
     app.page.click("#karsilastirma-tablo [data-sirala=pe]")

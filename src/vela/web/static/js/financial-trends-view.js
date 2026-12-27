@@ -31,7 +31,7 @@ const panelOf = (key) => PANELS.find((panel) => panel.key === key);
 
 /** Oranın son değeri, uzun dönem ortancası ve küçük çizgisi (üstteki rakam için); geçmiş gelmediyse null. */
 export function trendFigure(key) {
-  if (!view.history) return null;
+  if (!view.history || view.symbol !== state.symbol) return null; // önceki şirketin geçmişi
   const { dates, series } = view.history;
   const [from, to] = visibleRange(dates, view.range, view.zoom, panelOf(key));
   const stats = longTermStats(dates, series[key], series[key].at(-1));
@@ -138,6 +138,8 @@ function drawPanel(panel) {
   const { dates, series, points } = view.history;
   const [from, to] = visibleRange(dates, view.range, view.zoom, panel);
   const axis = dates.slice(from, to + 1);
+  // İlk bilanço, günlük oranların başladığı günden birkaç gün önce açıklanmıştır: eksen onu da kapsar.
+  if (!panel.single && from === 0 && points[0]?.day < axis[0]) axis.unshift(points[0].day);
   const shown = panel.single ? null : points.filter((point) => point.day >= axis[0] && point.day <= axis.at(-1));
   const days = shown ? shown.map((point) => point.day) : axis;
   const data = panel.series.map(([key]) => (shown ? shown.map((point) => pointValue(point, key, panel)) : series[key].slice(from, to + 1)));
@@ -246,6 +248,7 @@ export async function loadTrends() {
     return;
   }
   Object.assign(view, { symbol, day, loading: true, history: null, zoom: null });
+  changed();
   showMessage('Oran geçmişi yükleniyor… (ilk açılışta uzun sürebilir)');
   try {
     const history = await fetchFinancialHistory(symbol);

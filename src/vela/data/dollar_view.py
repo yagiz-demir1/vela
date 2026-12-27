@@ -10,6 +10,7 @@ kaç dolardı"dır.
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable
 from datetime import date, timedelta
 from typing import Any
@@ -21,6 +22,7 @@ from vela.data import chart_currency, fundamentals_pit, money_month, report_days
 from vela.data.fundamentals import DETAIL_ITEMS, GROWTH_KEYS, ITEMS, MONEY_KINDS, UNSCALED_CODES, _growth_series
 
 TARGET = "USD"
+REAL_DAYS = frozenset({"aciklama", "sec_basvuru"})  # açıklanma günü kaynaktan bilinen kayıtlar
 ReadFx = Callable[[str], pd.DataFrame]
 NOMINAL_TITLES = frozenset(item.title for item in DETAIL_ITEMS["i"] if item.keys[0] in UNSCALED_CODES)
 
@@ -31,6 +33,28 @@ def rates(currency: str | None, read_fx: ReadFx | None) -> pd.Series | None:
     if read_fx is None or not currency or currency == TARGET or currency not in chart_currency.FX_SYMBOLS:
         return None
     return chart_currency.daily_factor({"currency": currency}, TARGET, read_fx)
+
+
+def once(read_fx: ReadFx | None) -> ReadFx | None:
+    """Aynı istek içinde bir kuru bir kez okur; okunamadıysa onu da hatırlar (karşılaştırmada her şirkette yeniden
+    beklenmesin)."""
+    if read_fx is None:
+        return None
+    lock = threading.Lock()
+    known: dict[str, pd.DataFrame | Exception] = {}
+
+    def read(symbol: str) -> pd.DataFrame:
+        with lock:
+            if symbol not in known:
+                try:
+                    known[symbol] = read_fx(symbol)
+                except Exception as exc:
+                    known[symbol] = exc
+            found = known[symbol]
+        if isinstance(found, Exception):
+            raise found
+        return found
+    return read
 
 
 def rate_on(series: pd.Series, day: date) -> float | None:
@@ -50,7 +74,7 @@ def report_day(symbol: str, end: date, records: list[dict] | None = None, today:
         guess = fundamentals_pit.bist_available(end) - timedelta(days=1)
     else:
         found = [record for record in records or [] if record["end"][:7] == f"{end:%Y-%m}"]
-        real = [date.fromisoformat(record["available"]) for record in found if record.get("basis") == "aciklama"]
+        real = [date.fromisoformat(record["available"]) for record in found if record.get("basis") in REAL_DAYS]
         if real:
             return min(real) - timedelta(days=1), False
         guess = end + timedelta(days=fundamentals_pit.GUESS_DAYS["A" if end.month == 12 else "Q"])

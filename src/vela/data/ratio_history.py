@@ -45,19 +45,24 @@ def points(symbol: str, records: list[dict], first: date, last: date, usd: pd.Se
             part = flows.get(key)
             values[name] = part / revenue * 100 if part is not None and revenue and revenue > 0 else None
         if end == newest and out:
-            old = out[-1]["values"]
-            out[-1]["values"] = {name: value if old[name] is None else old[name] for name, value in values.items()}
+            point, guess = out[-1], "ebitda" in state["estimated"]
+            old = point["values"]
+            if old["favok_marj"] is None or (point["estimated"] and not guess):  # kesin değer tahminin yerine geçer
+                old["favok_marj"], point["estimated"] = values["favok_marj"], guess
+            point["values"] = {name: value if old[name] is None else old[name] for name, value in values.items()}
             continue
         newest = end
         when = date.fromisoformat(end)
         day, guessed = dollar_view.report_day(symbol, when, records, last)
         quarterly = any(r["end"] == end and r["kind"] == "Q" for r in records)
-        out.append({"day": day.isoformat(), "period": _format_col(pd.Timestamp(when), "quarterly" if quarterly else "annual"),
+        out.append({"known": known, "day": day.isoformat(), "period": _format_col(pd.Timestamp(when), "quarterly" if quarterly else "annual"),
                     "guessed": guessed, "estimated": "ebitda" in state["estimated"], "values": values,
                     "usd": None if usd is None else dollar_view.rate_on(usd, day)})
-    kept = [point for point in out if first.isoformat() <= point["day"] <= last.isoformat()
+    # Dizilerin ilk günü, o gün geçerli olan bilançonun açıklanmasından sonradır: o bilanço da noktadır.
+    start = max((point["known"] for point in out if point["known"] <= first.isoformat()), default="")
+    kept = [point for point in out if point["known"] >= start and point["day"] <= last.isoformat()
             and any(value is not None for value in point["values"].values())]
-    return [{**point, "values": {name: None if value is None else float(f"{value:.5g}")
+    return [{**{key: value for key, value in point.items() if key != "known"}, "values": {name: None if value is None else float(f"{value:.5g}")
                                  for name, value in point["values"].items()}} for point in kept]
 
 

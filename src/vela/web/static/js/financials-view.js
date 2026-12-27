@@ -109,7 +109,7 @@ function figure(name, key, value) {
   const trend = trendFigure(key);
   const spark = span('kucuk-gecmis');
   if (trend) spark.innerHTML = trend.spark;
-  button.append(span('etiket', name), element('strong', 'deger', formatRatio(trend ? trend.value : value, 'kat')),
+  button.append(span('etiket', name), element('strong', 'deger', formatRatio(trend?.value ?? value, 'kat')),
     element('small', '', trend?.median == null ? '' : `ortanca ${formatRatio(trend.median, 'kat')}`), spark);
   return button;
 }
@@ -386,6 +386,7 @@ async function readReportDays(data) {
   const fresh = await fetchFinancials(data.symbol, data.period, state.financialFull).catch(() => null);
   if (state.financialData !== data || !fresh?.usd || fresh.usd.days.join() === data.usd.days.join()) return;
   data.usd = fresh.usd;
+  data.usd.stats.dividend_yield ??= data.stats?.dividend_yield; // olaylardan yazılmış olabilir
   renderSummary();
   renderFinancialTable(data, true);
 }

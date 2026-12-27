@@ -45,7 +45,7 @@ test('değişim işaretiyle yazılır', () => {
 });
 
 test('benzerler: boş değer iki yönde de sonda; piyasa değeri dolar karşılığıyla sıralanır', () => {
-  const row = (symbol, pe, cap, usd) => ({ symbol, usd_market_cap: usd, stats: { pe, market_cap: cap } });
+  const row = (symbol, pe, cap, usd) => ({ symbol, usd_stats: { market_cap: usd }, stats: { pe, market_cap: cap } });
   const rows = [row('A', null, 100, 9), row('B', 3, 5000, 1), row('C', 8, 7, 7)];
   const order = (...args) => sortPeers(rows, ...args).map((item) => item.symbol).join('');
   assert.strictEqual(order('pe', true), 'CBA');

@@ -25,6 +25,15 @@ def with_dollars(data: dict, info: dict, read_fx, records: list[dict] | None) ->
 
 def register_company_routes(app: FastAPI, *, store_root, read_daily, financials_source=None, events_source=None,
                             pit_source=None, read_fx=None) -> None:
+    def report_records(data: dict, cache_dir) -> list[dict] | None:
+        """Açıklanma günlerinin okunduğu kayıtlar; BIST'te (KAP dosyası) ve tablosu dolar olanda gerekmez."""
+        if data["symbol"].upper().endswith(".IS") or data.get("currency") in (None, dollar_view.TARGET):
+            return None
+        try:
+            return fundamentals_pit.on_hand(data["symbol"], cache_dir=cache_dir, source=pit_source).get("records")
+        except Exception:  # açıklama günleri okunamadı: günler tahmini yazılır
+            return None
+
     @app.get("/api/financials")
     def financials(  # async değil: indirme sunucunun diğer isteklerini bekletmesin
         symbol: str = Query(...),
@@ -50,13 +59,7 @@ def register_company_routes(app: FastAPI, *, store_root, read_daily, financials_
                 full_history=tum,
                 read_fx=read_fx,
             )
-            records = None
-            if not symbol.upper().endswith(".IS") and data.get("currency") not in (None, dollar_view.TARGET):
-                try:
-                    records = fundamentals_pit.on_hand(symbol, cache_dir=cache_dir, source=pit_source).get("records")
-                except Exception:  # açıklama günleri okunamadı: günler tahmini yazılır
-                    records = None
-            return with_dollars(data, info, read_fx, records)
+            return with_dollars(data, info, read_fx, report_records(data, cache_dir))
         except Exception as exc:
             raise HTTPException(502, f"{symbol} için finansal tablolar alınamadı: {exc}") from exc
 
@@ -88,16 +91,18 @@ def register_company_routes(app: FastAPI, *, store_root, read_daily, financials_
             raise HTTPException(400, f"Geçersiz dönem: {period}. 'annual' veya 'quarterly' olmalıdır.")
         cache_dir = Path(store_root) / "finansallar" if store_root is not None else None
         extras = [item.strip().upper() for item in extra.split(",") if item.strip()]
+        fx = dollar_view.once(read_fx)
+
+        def in_dollars(data: dict) -> dict:
+            view = with_dollars(data, known_symbol(data["symbol"]), fx, report_records(data, cache_dir)).get("usd")
+            stats = (view or data).get("stats") or {}
+            shown = {key: stats.get(key) for key in ("market_cap", "revenue_growth")}
+            if view is None and data.get("currency") != dollar_view.TARGET:
+                shown["market_cap"] = None
+            return {"usd_stats": shown}
         try:
-            data = compare_financials(symbol, period=period, extra=extras, source=financials_source,
-                                      cache_dir=cache_dir, stale_ok=True, read_fx=read_fx)
-            for row in data.get("rows", []):
-                try:
-                    row["usd_market_cap"] = dollar_view.market_value(
-                        row["stats"].get("market_cap"), known_symbol(row["symbol"]).get("currency"), read_fx)
-                except ValueError:
-                    row["usd_market_cap"] = None
-            return data
+            return compare_financials(symbol, period=period, extra=extras, source=financials_source,
+                                      cache_dir=cache_dir, stale_ok=True, read_fx=fx, extend=in_dollars)
         except Exception as exc:
             raise HTTPException(502, f"{symbol} için finansal tablolar alınamadı: {exc}") from exc
 

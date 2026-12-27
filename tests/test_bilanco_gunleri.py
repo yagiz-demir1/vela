@@ -94,6 +94,8 @@ def test_report_day_prefers_the_real_day_and_marks_guesses():
     assert dollar_view.report_day("GARAN.IS", date(2025, 6, 30), None, date(2025, 8, 1)) == (date(2025, 8, 1), True)
     records = [{"end": "2025-09-30", "kind": "Q", "available": "2025-10-23", "basis": "aciklama"}]
     assert dollar_view.report_day("SAP.DE", date(2025, 9, 30), records, today) == (date(2025, 10, 22), False)
+    filed = [{**records[0], "basis": "sec_basvuru"}]  # SEC başvurusunun günü de bilinir
+    assert dollar_view.report_day("AAPL", date(2025, 9, 30), filed, today) == (date(2025, 10, 22), False)
     assert dollar_view.report_day("SAP.DE", date(2025, 6, 30), records, today) == (date(2025, 9, 28), True)
 
 
@@ -184,5 +186,44 @@ def test_endpoint_adds_the_dollar_view(tmp_path):
     assert len(body["usd"]["days"]) == len(body["columns"]) == len(body["ends"])
     assert body["usd"]["income"][0]["values"][-1] == pytest.approx(150 / 40)
     assert web.get("/api/financials/history", params={"symbol": "GARAN.IS"}).json()["points"][-1]["usd"] == pytest.approx(1 / 40)
-    rows = web.get("/api/financials/peers", params={"symbol": "GARAN.IS"}).json()["rows"]
-    assert all("usd_market_cap" in row for row in rows)
+    rows = web.get("/api/financials/peers", params={"symbol": "GARAN.IS", "period": "quarterly"}).json()["rows"]
+    assert rows[0]["usd_stats"] == {"market_cap": None, "revenue_growth": body["usd"]["stats"]["revenue_growth"]}
+
+
+def test_the_first_report_stays_and_an_exact_value_replaces_the_estimate(monkeypatch):
+    def record(end, available, **values):
+        return {"end": end, "kind": "A", "available": available, "basis": "aciklama", "values": values}
+    records = [record("2022-12-31", "2023-02-11", revenue=100.0), record("2023-12-31", "2024-02-10", revenue=200.0)]
+    states = iter([({"revenue": 100.0, "ebitda": 30.0}, {}), ({"revenue": 200.0, "ebitda": 40.0}, {"ebitda"}),
+                   ({"revenue": 200.0, "ebitda": 50.0}, {})])
+    monkeypatch.setattr(pit, "known_days", lambda _: ["2023-02-11", "2024-02-10", "2024-03-01"])
+    monkeypatch.setattr(pit, "state_at", lambda *_: dict(zip(("flows", "estimated"), next(states), strict=True)))
+    # Diziler ilk bilançonun ertesinde (11 Şubat cumartesi → pazartesi) başlar; bilanço 10 Şubat'ta açıklandı.
+    found = ratio_history.points("SAP.DE", records, date(2023, 2, 13), date(2024, 12, 31), None)
+    assert [point["day"] for point in found] == ["2023-02-10", "2024-02-09"]
+    assert found[1]["values"]["favok_marj"] == 25.0 and found[1]["estimated"] is False
+    assert "known" not in found[0]
+
+
+def test_a_rate_is_asked_once_per_request_even_when_it_fails():
+    asked = []
+
+    def broken(symbol):
+        asked.append(symbol)
+        raise ValueError("kur yok")
+    read = dollar_view.once(broken)
+    for _ in range(3):
+        with pytest.raises(ValueError):
+            read("USDTRY=X")
+    assert asked == ["USDTRY=X"]
+
+
+def test_records_without_period_ends_are_refreshed(tmp_path):
+    from vela.data import fundamentals
+    path = tmp_path / "kayit.json"
+    record = {"source": "Sahte", "growth": {}, "card_version": fundamentals.CARD_VERSION, "columns": ["2024"],
+              "detail": {}, "stats": {"market_cap": 1.0}}
+    path.write_text(json.dumps(record), encoding="utf-8")
+    assert fundamentals._cache_state(path, "SAP.DE", 7)[1] is False
+    path.write_text(json.dumps({**record, "ends": ["2024-03-31"]}), encoding="utf-8")
+    assert fundamentals._cache_state(path, "SAP.DE", 7)[1] is True

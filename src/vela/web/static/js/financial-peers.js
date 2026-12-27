@@ -23,15 +23,15 @@ const PEER_EXTRA_LIMIT = 5;
 const peers = { symbol: null, extras: [], loaded: false, data: null, sort: 'market_cap', descending: true };
 let peerSuggestions = null;
 
-/** Ekranda yazan değer ve para birimi: dolar seçiliyse piyasa değeri son kurla dolardır (G-1886). */
+/** Ekranda yazan değer ve para birimi: dolar seçiliyse piyasa değeri ve büyüme dolar tutarlarındandır (G-1886). */
 function shownStat(row, key) {
-  if (key !== 'market_cap' || !state.financialUsd || row.usd_market_cap == null) return [row.stats[key], row.currency];
-  return [row.usd_market_cap, 'USD'];
+  const dollars = state.financialUsd && row.usd_stats?.market_cap != null;
+  return dollars && key in row.usd_stats ? [row.usd_stats[key], 'USD'] : [row.stats[key], row.currency];
 }
 
 const formatStat = (value, kind, currency) => (kind === 'tutar' ? formatAmount(value, currency) : formatRatio(value, kind));
 /** Farklı paralardaki piyasa değerleri dolar karşılığıyla karşılaştırılır. */
-const comparable = (row, key) => (key === 'market_cap' ? row.usd_market_cap ?? row.stats[key] : row.stats[key]);
+const comparable = (row, key) => (key === 'market_cap' ? row.usd_stats?.market_cap ?? row.stats[key] : shownStat(row, key)[0]);
 
 /** Seçili başlığa göre sıra; değeri olmayan şirket hep sonda. */
 export function sortPeers(rows, key, descending) {
@@ -120,12 +120,11 @@ export function renderPeers() {
   if (others.length) {
     // Para birimleri karışıksa piyasa değerinin ortancası anlamsız: yazılmaz.
     const currencies = new Set(rows.map((row) => shownStat(row, 'market_cap')[1]));
-    const values = others.map((row) => shownStat(row, 'market_cap')[0]);
     const line = element('tr', 'ortanca');
     line.dataset.sembol = 'ortanca';
     line.append(element('td', '', 'Benzerlerin ortancası'), ...PEER_COLUMNS.map(([, key, kind]) => element('td', '',
-      key !== 'market_cap' ? formatStat(data.median?.[key], kind)
-        : currencies.size > 1 ? '–' : formatAmount(median(values), [...currencies][0]))));
+      key === 'market_cap' && currencies.size > 1 ? '–'
+        : formatStat(median(others.map((row) => shownStat(row, key)[0])), kind, [...currencies][0]))));
     tbody.append(line);
   }
   $('karsilastirma-tablo').replaceChildren(thead, tbody);
