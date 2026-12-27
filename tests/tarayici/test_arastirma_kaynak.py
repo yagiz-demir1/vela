@@ -96,11 +96,9 @@ def test_ai_request_is_shown_when_the_clipboard_is_closed(app):
     assert app.problems == []
 
 
-def test_ai_settings_and_notes_show_only_for_the_ai_source(app):
-    """G-903: yapay zekaya özel alan ve not öbür kaynaklarda görünmez; her kaynağın kendi kısa notu vardır."""
+def test_ai_settings_show_only_for_the_ai_source(app):
+    """G-903: yapay zekaya özel alan öbür kaynaklarda görünmez. G-1795: kaynak notları rehberde."""
     open_research(app)
-    notes = {"yapay": "isteği kopyala, bağlı yapay zeka programına yapıştır", "sablon": "Hazır strateji kalıplarının parametreleri denenir.",
-             "kendi": "Yazdığın tek strateji test edilir."}
     for source in ("sablon", "kendi", "yapay"):
         source_button(app, source).click()
         if source == "sablon":
@@ -109,9 +107,6 @@ def test_ai_settings_and_notes_show_only_for_the_ai_source(app):
         assert app.page.is_visible("#arastirma-ayarlar")
         assert app.page.is_visible("#arastirma-butce") == (source != "kendi"), source  # tek aday: sayı sorulmaz
         assert app.page.is_visible("#arastirma-maliyet"), source
-        note = app.page.inner_text("#arastirma-amac-notu")
-        assert notes[source] in note, note
-        assert ("yapay zeka" in note) == (source == "yapay"), note
         app.page.click("#arastirma-ayarlar-dugmesi")  # açık menü kaynak düğmelerini örter
     assert app.problems == []
 
@@ -144,8 +139,6 @@ def test_ready_example_fills_the_box_and_runs_intraday(app):
     assert box.locator("option").count() == 17
     box.select_option(label="Açılış boşluğu: dünden düşük açılırsa al, kapanışta sat")
     assert 'zaman="gun_ici"' in app.page.input_value("#arastirma-kodu") and box.input_value() == ""
-    app.page.click(".arastirma-zaman-notu summary")
-    assert "f.dun.close" in app.page.inner_text(".arastirma-zaman-notu")
     app.page.select_option("#arastirma-evren", "Emtia")
     app.page.click("#arastirma-baslat")
     app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
@@ -173,8 +166,6 @@ def test_layered_example_shows_the_layer_report_here_and_in_the_single_test(app,
     app.page.locator("#arastirma-kod-ornek").select_option(label="Korunma, vadeli: riskli dönemde yarısını kapat")
     code = app.page.input_value("#arastirma-kodu").replace('"trend": 200', '"trend": 20')
     app.page.fill("#arastirma-kodu", code)
-    app.page.click("#arastirma-katman-notu summary")
-    assert "teminat=10" in app.page.inner_text("#arastirma-katman-notu")
     app.page.select_option("#arastirma-evren", "Emtia")
     app.page.click("#arastirma-baslat")
     app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
