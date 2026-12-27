@@ -60,7 +60,7 @@ def test_a_missing_file_is_built_from_the_bulk_file_when_the_api_is_down(folder)
     by = run(folder, source(seen))
     assert by["CHF"]["status"] == "guncellendi"
     assert (folder / "CHF.csv").read_text(encoding="utf-8") == "date,annual_pct\n1999-01-04,1.00\n2026-12-15,0.25\n"
-    assert sum("stats.bis.org" in url for url in seen) == 1 and seen.count(rates_fetch.BULK_URL) == 1
+    assert sum("stats.bis.org" in url for url in seen) == 2 and seen.count(rates_fetch.BULK_URL) == 1
     assert by["NOK"]["status"] == "hata" and "boş" in by["NOK"]["message"]  # dosyada olmayan ülke yazılmaz
 
 
@@ -80,6 +80,31 @@ def test_either_source_is_enough_and_both_missing_is_an_error(folder):
     assert by["JPY"]["status"] == "ayni" and "kendi kaynağı okunamadı" in by["JPY"]["notes"][-1]
     by = run(folder, source(bulk=None, pages={}))
     assert by["JPY"]["status"] == "hata" and "toplu dosya" in by["JPY"]["message"]
+
+
+def test_dead_servers_are_not_asked_for_every_currency(folder):
+    seen = []
+    run(folder, source(seen, bulk=None))
+    assert sum("stats.bis.org" in url for url in seen) == 2 and seen.count(rates_fetch.BULK_URL) == 1
+
+
+def test_one_failed_area_does_not_turn_the_api_off(folder):
+    def fetch(url):
+        if url.startswith(rates_fetch.BIS_PREFIX) and "D.TR" not in url:
+            return "TIME_PERIOD,OBS_VALUE\n2026-12-15,2\n"
+        return source(bulk=None, pages={})(url)
+
+    by = run(folder, fetch)
+    assert by["TRY"]["status"] == "hata" and by["CHF"]["status"] == by["NZD"]["status"] == "guncellendi"
+
+
+def test_a_decision_only_bis_knows_is_not_lost(folder):
+    """TCMB sayfası eski kalmışsa BIS'teki yeni karar yazılır."""
+    late = BULK + bulk_row("TR: Türkiye", "2026-12-16", 36) + bulk_row("TR: Türkiye", "2026-12-17", 34.5)
+    page = "<tr><td>23.10.2026</td><td>-</td><td>36.00</td></tr>"
+    by = run(folder, source(bulk=late, pages=PAGES | {"tcmb_faiz": page}))
+    assert (folder / "TRY.csv").read_text(encoding="utf-8").endswith("2026-10-23,36.00\n2026-12-17,34.50\n")
+    assert "geride" in by["TRY"]["notes"][0]
 
 
 def test_a_missing_file_is_never_started_from_the_banks_short_history(tmp_path):

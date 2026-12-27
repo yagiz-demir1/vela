@@ -103,9 +103,10 @@ OWN_SOURCES = {
 
 def fetch_text(url: str) -> str:
     """Adresin metni (zip ise içindeki ilk dosyanınki); geçici hatada birkaç kez dener."""
+    if url in {calendar_fetch.URLS[event] for event, _ in OWN_SOURCES.values()}:
+        return calendar_fetch.fetch_text(url)  # banka sayfaları: takvimin başlıkları, bozuk harf okumayı durdurmaz
     if not url.endswith(".zip"):
-        # Banka sayfalarında tek bozuk harf okumayı durdurmasın; sayılar etkilenmez.
-        return download.fetch_text(url, HEADERS, errors="replace")
+        return download.fetch_text(url, HEADERS)
     with zipfile.ZipFile(io.BytesIO(download.fetch_bytes(url, HEADERS))) as archive:
         return archive.read(archive.namelist()[0]).decode("utf-8-sig")
 
@@ -123,26 +124,31 @@ def parse_bulk(text: str) -> pd.DataFrame:
 
 
 def with_bulk(fetch: Callable[[str], str]) -> Callable[[str], str]:
-    """`fetch`, BIS API'si okunamayınca toplu dosyaya geçen hâliyle. Cevap API'nin biçimindedir. API bir kez
-    okunamayınca o çalışmada yeniden denenmez (20 para, her biri üç deneme); dosya bir kez indirilir."""
-    failure: list[str] = []
+    """`fetch`, BIS API'si okunamayınca toplu dosyaya geçen hâliyle. Cevap API'nin biçimindedir. API üst üste
+    iki kez okunamayınca o çalışmada yeniden denenmez (20 para, her biri üç deneme); dosya da en çok bir kez istenir."""
+    failures: list[str] = []
     bulk: list[pd.DataFrame] = []
+    bulk_errors: list[Exception] = []
 
     def get(url: str) -> str:
         if not url.startswith(BIS_PREFIX):
             return fetch(url)
-        if not failure:
+        if len(failures) < 2:
             try:
-                return fetch(url)
+                text = fetch(url)
+                failures.clear()
+                return text
             except (OSError, HTTPException) as error:
-                failure.append(str(error))
+                failures.append(str(error))
         area, query = url[len(BIS_PREFIX):].split("?")
         start = query.split("startPeriod=")[1].split("&")[0]
-        try:
-            if not bulk:
+        if not bulk and not bulk_errors:
+            try:
                 bulk.append(parse_bulk(fetch(BULK_URL)))
-        except (OSError, HTTPException, ValueError, zipfile.BadZipFile) as error:
-            raise OSError(f"D.{area}: {failure[0]}; toplu dosya da okunamadı: {error}") from error
+            except (OSError, HTTPException, ValueError, zipfile.BadZipFile) as error:
+                bulk_errors.append(error)
+        if bulk_errors:
+            raise OSError(f"D.{area}: {failures[-1]}; toplu dosya da okunamadı: {bulk_errors[0]}") from bulk_errors[0]
         rows = bulk[0][(bulk[0]["area"] == area) & (bulk[0]["TIME_PERIOD"] >= start)]
         return rows[["TIME_PERIOD", "OBS_VALUE"]].to_csv(index=False)
 
@@ -151,7 +157,8 @@ def with_bulk(fetch: Callable[[str], str]) -> Callable[[str], str]:
 
 def newest_rates(currency: str, fetch: Callable[[str], str], start: str, today: date, notes: list[str]) -> pd.Series:
     """Dosyası olan paranın günlük faizi: BIS, üstüne bankanın kendi kaynağı (`OWN_SOURCES`). Banka okunamazsa BIS
-    yeter (uyarı yazılır), BIS okunamazsa banka yeter; ikisi de okunamazsa OSError."""
+    yeter (uyarı yazılır), BIS okunamazsa banka yeter; ikisi de okunamazsa OSError. BIS, bankanın son gününden sonra
+    başka bir karara geçmişse banka kaynağı geride kalmıştır: BIS'in kararı alınır, uyarı yazılır."""
     event, parse = OWN_SOURCES[currency]
     own = None
     try:
@@ -169,9 +176,16 @@ def newest_rates(currency: str, fetch: Callable[[str], str], start: str, today: 
         if own is None:
             raise OSError(f"{error}; bankanın kendi kaynağı da okunamadı: {failure}") from error
         notes.append(f"BIS okunamadı, bankanın kendi kaynağı kullanıldı: {error}")
+        if len(own) == 1:
+            notes.append("Banka yalnız son kararını veriyor: dosyanın son satırıyla arasında başka karar var mı bakılmalı.")
         daily = own
     if own is None:
         return daily
+    changes = daily[daily != daily.shift()].iloc[1:]
+    newer = changes[(changes.index > own.index[-1]) & (changes != own.iloc[-1])]
+    if len(newer):
+        notes.append(f"Bankanın kendi kaynağı geride: BIS'te {newer.index[0].date()} kararı {newer.iloc[0]:g}, BIS kullanıldı.")
+        return pd.concat([daily[daily.index < own.index[0]], own, daily[daily.index >= newer.index[0]]])
     now = pd.Series([own.iloc[-1]], index=[max(pd.Timestamp(today), own.index[-1])])  # son değer bugün de geçerli
     parts = pd.concat([daily[daily.index < own.index[0]], own, now])
     return parts[~parts.index.duplicated()]
