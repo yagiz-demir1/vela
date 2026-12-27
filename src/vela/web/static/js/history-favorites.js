@@ -28,14 +28,21 @@ export async function refreshLists() {
 
 /** `edit(listeler)` ekranda hemen görünür, dosyadaki son hâle uygulanıp saklanır: sayfadaki eski hâl saklansaydı arada
  * eklenenler silinirdi. */
+let unsaved = 0; // dosyadaki son hâl beklenirken henüz saklanmamış değişiklik
 async function store(edit) {
   lists = edit(lists);
+  unsaved += 1;
   changed();
   await refreshLists();
   lists = edit(lists);
   try { localStorage.setItem(KEY, JSON.stringify(lists)); } catch { /* saklama kapalı: listeler bu oturumda geçerli */ }
+  unsaved -= 1;
   changed();
 }
+// Sayfa o beklemede kapanırsa son tıklama kaybolmaz. `capture`: kalici.js'in gönderiminden önce çalışır.
+window.addEventListener('pagehide', () => {
+  if (unsaved) try { localStorage.setItem(KEY, JSON.stringify(lists)); } catch { /* saklama kapalı */ }
+}, { capture: true });
 
 /** Kullanıcının verdiği ad çevrilmez; hazır "Favoriler" çevrilir. */
 function nameSpan(list) {

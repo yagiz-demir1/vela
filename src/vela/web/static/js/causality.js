@@ -155,6 +155,7 @@ function drawChart() {
   const marks = state.answer.blocks.map((block) => ({ day: block.peak, move: block.move, title: titleOf(block, state.answer),
     group: groupOf(typeOf(block, state.answer)), shown: matches(block, state.type, state.answer), label: chartLabel(block, state.records) }));
   $('nedensel-log').hidden = !drawCausalityChart(svg, state.answer, marks);
+  if (svg.clientWidth) state.drawnWidth = svg.clientWidth;
 }
 
 function partsBox() {
@@ -427,5 +428,8 @@ export function setupCausalityPage() {
       showSimilar();
     }
   });
-  new ResizeObserver(() => { if (currentPage() === 'nedensellik') drawChart(); }).observe($('nedensel-icerik'));
+  new ResizeObserver(() => { // yalnız genişlik: geri dönünce noktalar basılırken yenilenmesin
+    const width = $('nedensel-grafik')?.clientWidth;
+    if (width && width !== state.drawnWidth && currentPage() === 'nedensellik') drawChart();
+  }).observe($('nedensel-icerik'));
 }

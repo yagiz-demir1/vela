@@ -102,6 +102,20 @@ def test_close_dots_open_the_one_that_is_clicked(app):
         app.page.click("#nedensel-geri")
 
 
+def test_going_back_does_not_replace_the_dots_under_the_mouse(app):
+    start(app)
+    settle = "() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 50))))"
+    app.page.evaluate(settle)
+    app.page.evaluate("() => { document.querySelector('.nedensel-nokta').kalan = true; }")
+    open_card(app, "2024-07-01")
+    app.page.evaluate(settle)
+    app.page.click("#nedensel-geri")
+    app.page.evaluate(settle)
+    assert app.page.evaluate("() => document.querySelector('.nedensel-nokta').kalan === true")
+    app.page.set_viewport_size({"width": 1000, "height": 800})  # genişlik değişince yine çizilir
+    app.page.wait_for_function("() => !document.querySelector('.nedensel-nokta').kalan")
+
+
 def test_filtered_dots_cannot_be_clicked(app):
     start(app)
     app.page.click('[data-tur="rate"]')

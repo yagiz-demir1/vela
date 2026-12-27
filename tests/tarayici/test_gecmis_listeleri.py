@@ -71,6 +71,18 @@ def test_header_sorts_every_row_and_returns_to_newest_first(history):
     assert app.problems == []
 
 
+def test_last_choice_survives_closing_the_page_at_once(history):
+    app = history
+    app.page.evaluate("""() => { const read = window.velaAyarlariTazele;
+        window.velaAyarlariTazele = async (keys) => { await new Promise((done) => setTimeout(done, 400)); return read(keys); }; }""")
+    star(app, "Tek test").click()
+    app.page.locator(f"{MENU} label", has_text="Favoriler").click()
+    app.page.reload()
+    app.open_workshop("gecmis")
+    app.page.click('#gecmis-listeleri button[data-liste=""]')
+    assert names(app) == ["Tek test"]
+
+
 def test_custom_lists_keep_chosen_records_after_reload(history):
     app = history
     app.page.check("#gecmis-zayiflar")
