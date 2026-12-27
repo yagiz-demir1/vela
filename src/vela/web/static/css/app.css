@@ -136,6 +136,21 @@ body {
 button { font: inherit; }
 /* G-1360: kendi stili olmayan düğme ve kutu da temayı kullanır (tarayıcının gri varsayılanı kalmaz). `:where` ağırlık
    eklemez: sınıfların kuralları bunu ezer. */
+/* Açılır listeler (G-1961, Yağız 27.12): sistemin düz listesi yerine uygulamanın menüsü. Desteklemeyen tarayıcıda kural
+   atlanır, eski liste açılır. Seçim, klavye ve "change" olayı <select>'in kendisinindir. */
+@supports (appearance: base-select) {
+  select:not([multiple], [size]), ::picker(select) { appearance: base-select; }
+  /* Uzun ad alt satıra inmez, okun altında kesilir; ok hep sağdadır (sayfaların kendi iç boşluğu oku örtmesin: !important). */
+  select:not([multiple], [size]) { display: inline-block; position: relative; align-content: center; padding-right: 24px !important; overflow: hidden; white-space: nowrap; cursor: pointer; }
+  select:not([multiple], [size])::picker-icon { content: "▾"; position: absolute; inset: 0 0 0 auto; display: grid; place-items: center; width: 22px; color: var(--soluk); background: inherit; font-size: 12px; }
+  ::picker(select) { max-height: min(340px, 60vh); margin: 6px 0; padding: 6px; overflow-y: auto; border: 0; border-radius: 12px; color: var(--yazi); background: var(--kontrol); box-shadow: var(--golge); scrollbar-width: thin; scrollbar-color: var(--kaydirma-ust) transparent; }
+  select:not([multiple], [size]) option { min-height: 34px; padding: 6px 12px; border-radius: 8px; color: var(--yazi); font-size: 14px; font-weight: 400; cursor: pointer; }
+  select:not([multiple], [size]) option:is(:hover, :focus-visible) { outline: 0; color: var(--parlak); background: var(--kenar); }
+  select:not([multiple], [size]) option:checked { color: var(--parlak); font-weight: 600; background: var(--kontrol-ust); }
+  select:not([multiple], [size]) option:disabled { color: var(--soluk); cursor: default; }
+  select:not([multiple], [size]) option::checkmark { display: none; }
+  select:not([multiple], [size]) optgroup { color: var(--soluk); font-size: 13px; }
+}
 :where(button, input:not([type="checkbox"], [type="radio"], [type="color"], [type="range"], [type="file"]), select, textarea) {
   color: var(--yazi); background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 6px;
 }
@@ -2126,7 +2141,7 @@ button.takvim-satir[aria-expanded="true"] { background: var(--kontrol); }
 .atolye-sayfasi .alan { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 34px; color: var(--soluk); }
 .atolye-sayfasi .alan small { font-size: 12px; }
 .atolye-sayfasi :is(.alan, .arastirma-ust) :is(.kucuk-kontrol, .dugme:not(.birincil)) { min-height: 32px; box-sizing: border-box; border-color: transparent; border-radius: 8px; font-size: 14px; }
-.atolye-sayfasi .alan select.kucuk-kontrol { max-width: 240px; background-color: transparent; color: var(--parlak); }
+.atolye-sayfasi .alan select.kucuk-kontrol { max-width: 240px; background-color: var(--zemin); color: var(--parlak); }
 .atolye-sayfasi .alan select.kucuk-kontrol:hover { background-color: var(--kontrol); }
 .atolye-sayfasi .alan .kucuk-kontrol.sayi { width: 62px; text-align: right; }
 .atolye-sayfasi .soru { flex: none; margin-left: 0; }
@@ -2243,7 +2258,7 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
 #portfoy-kollar { display: contents; }
 .portfoy-kol { flex: 0 1 336px; display: grid; grid-template-columns: 9px minmax(0, 1fr) auto auto; align-items: center; gap: 0 8px; padding: 6px 4px 6px 10px; border-radius: 8px; }
 .portfoy-kol:hover { background: var(--panel); }
-.portfoy-kol select.kucuk-kontrol { width: 100%; background-color: transparent; color: var(--parlak); }
+.portfoy-kol select.kucuk-kontrol { width: 100%; background-color: var(--zemin); color: var(--parlak); }
 .portfoy-kol .portfoy-strateji { grid-column: 2 / 4; }
 .portfoy-kol .portfoy-hedef { grid-column: 2; }
 .portfoy-kol select.portfoy-hedef { color: var(--ikincil); }
