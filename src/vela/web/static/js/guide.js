@@ -26,7 +26,7 @@ const STEPS = [
   {
     title: 'Veri: bir sembol seç',
     text: [
-      '1. Sağdaki listeden bir sembole bas ya da üstteki "Sembol ara" kutusuna adını yaz.',
+      '1. Listeden bir sembole bas ya da üstteki "Sembol ara" kutusuna adını yaz.',
       '2. Grafik açılır. Fiyatlar ilk seçimde indirilir ve bilgisayarına kaydedilir.',
       '3. Verileri sonra güncellemek için: Ayarlar → Veri.',
     ],

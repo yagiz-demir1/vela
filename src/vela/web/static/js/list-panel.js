@@ -6,6 +6,8 @@ import { formatPrice, priceDecimals, quoteChangeText, quoteChangeValue, tone } f
 import { state } from './state.js';
 import { sortableRows } from './sortable.js';
 import { setupRowMenu, closeRowMenu } from './list-menu.js';
+import { sparkline } from './market.js';
+import { isPano } from './pano.js';
 import { addTab, removeTab, setupListTabs, tabButtons } from './list-tabs.js';
 import { $, element, span, setStatus, confirmFirst } from './dom.js';
 
@@ -114,7 +116,7 @@ export function renderListChips() {
   add.type = 'button';
   add.id = 'yeni-liste';
   add.className = 'yeni-liste';
-  add.textContent = '+ Yeni liste';
+  add.textContent = isPano() ? '+' : '+ Yeni liste';
   add.title = 'Kendi izleme listeni oluştur';
   add.addEventListener('click', () => {
     $('yeni-liste-kutusu').hidden = false;
@@ -207,6 +209,7 @@ function symbolButton(item) {
   button.title = `${item.symbol} · ${item.name}`;
   button.setAttribute('aria-current', String(item.symbol === state.symbol));
   button.append(span('kod', displayCode(item.symbol)), span('ad', item.name), span('fiyat', ''), span('degisim', ''));
+  if (isPano()) button.append(span('ay-cizgisi', '')); // G-1971: bir aylık küçük çizgi
   button.addEventListener('click', () => selectSymbol(item.symbol));
   return button;
 }
@@ -234,6 +237,12 @@ async function addAbove(list, symbol, before) {
   const orders = { ...savedOrders(), [list.key]: order };
   try { localStorage.setItem(ORDER_KEY, JSON.stringify(orders)); } catch { /* sıra saklanamaz: sembol sona eklenir */ }
   await storeUserList(list.name, { ekle: [symbol] });
+}
+
+/** Yerleşim değişti (G-1970): liste düğmeleri ve satırlar yeni görünümle çizilir. */
+export function redrawList() {
+  renderListChips();
+  renderSymbolList();
 }
 
 export function renderSymbolList() {
@@ -312,6 +321,7 @@ function fillQuotes() {
     price.title = quote.date ? `Son kapanış: ${quote.date}` : '';
     change.textContent = quoteChangeText(quote.close, quote.change, assetClass);
     change.className = `degisim ${tone(quote.change)}`.trim();
+    if (quote.spark) li.querySelector('.ay-cizgisi')?.replaceChildren(sparkline(quote.spark, 78));
   }
   if (columnSort) arrangeRows(); // fiyatlar parça parça gelir
   showPriceNote();
@@ -348,14 +358,16 @@ async function loadQuotes(symbols, retry = true) {
   shownSymbols = symbols;
   const now = Date.now();
   const missing = symbols.filter((symbol) => !asking.has(symbol)
-    && (!quotes.has(symbol) || now - quotes.get(symbol).at > QUOTE_TTL_MS));
+    && (!quotes.has(symbol) || now - quotes.get(symbol).at > QUOTE_TTL_MS
+      || (isPano() && quotes.get(symbol).quote.close !== null && !quotes.get(symbol).quote.spark)));
   for (let start = 0; start < missing.length; start += QUOTE_CHUNK) {
     if (run !== quoteRun) return;
     const chunk = missing.slice(start, start + QUOTE_CHUNK);
     for (const symbol of chunk) asking.add(symbol);
     let failed = false;
+    const lines = isPano();
     try {
-      const rows = await fetchQuotes(chunk);
+      const rows = await fetchQuotes(chunk, lines);
       for (const quote of rows) quotes.set(quote.symbol, { quote, at: Date.now() });
     } catch (error) {
       failed = true;
@@ -365,6 +377,7 @@ async function loadQuotes(symbols, retry = true) {
     }
     for (const symbol of chunk) asking.delete(symbol);
     fillQuotes(); // önceki çizimin sorduğu parça da gelince ekrandaki satırlar dolar
+    if (isPano() && !lines) { loadQuotes(shownSymbols, retry); return; } // beklerken Pano'ya geçildi: çizgiler de sorulur
     // Yeni çizim bu parçayı "soruluyor" diye atlamıştı: cevap gelmediyse ekrandaki liste için bir kez daha sorulur.
     if (failed && retry && run !== quoteRun) { loadQuotes(shownSymbols, false); return; }
   }

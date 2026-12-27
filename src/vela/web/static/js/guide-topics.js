@@ -26,7 +26,7 @@ export const TOPICS = [
     title: 'Grafik ve izleme listeleri',
     covers: [],
     text: [
-      'Sağdaki listede bir sembole basınca günlük mum grafiği açılır; "Sembol ara" ile listede olmayanı bulursun.',
+      'Listede bir sembole basınca günlük mum grafiği açılır; "Sembol ara" ile listede olmayanı bulursun.',
       '"Sembol ara"ya basınca semboller bölümlere ayrılmış açılır: hisse, endeks, emtia, döviz, faiz, kripto, fon. Yazınca hepsinde arar; oklarla seç, Enter ile aç.',
       'Kendi listeni kurabilir, "+ Grafikteki sembol" ile ekleyebilir, satırları sürükleyerek sıralayabilirsin.',
       'Nasıl çalışır: fiyatlar ilk seçimde indirilir, bilgisayarda saklanır ve gecikmelidir (gün sonu).',
@@ -38,7 +38,7 @@ export const TOPICS = [
     title: 'Çizim araçları',
     covers: [],
     text: [
-      'Soldaki çubuk: çizgiler, Fibonacci, hacim profili, ölçüm, dikdörtgen ve metin.',
+      'Grafiğin yanındaki çubuk: çizgiler, Fibonacci, hacim profili, ölçüm, dikdörtgen ve metin.',
       'Bir araç seç, grafikte noktalara tıkla. Çizime tıklayınca renk, kalınlık ve silme seçenekleri çıkar.',
       'Mıknatıs noktayı mum fiyatına yapıştırır; kilit ve gizle bütün çizimleri etkiler. Çizimler sembole göre saklanır.',
     ],
@@ -661,9 +661,10 @@ export const TOPICS = [
   {
     group: 'Ayarlar',
     title: 'Ayarlar: görünüm ve açılış',
-    covers: ['pencere:ayarlar-penceresi', 'ayar:tema', 'ayar:dil', 'ayar:saat', 'ayar:acilis'],
+    covers: ['pencere:ayarlar-penceresi', 'ayar:tema', 'ayar:yerlesim', 'ayar:dil', 'ayar:saat', 'ayar:acilis'],
     text: [
-      'Sağ üstteki dişli → Arayüz: tema, çizgi rengi, saat ve açılış ekranı. Dil ayrı bölümdür (Dil / Language).',
+      'Sağ üstteki dişli → Arayüz: tema, çizgi rengi, ana ekran yerleşimi, saat ve açılış ekranı. Dil ayrı bölümdür (Dil / Language).',
+      'Ana ekran → Pano: üstte yedi piyasa, solda bir aylık çizgilerle liste, grafiğin üstünde büyük fiyat. Klasik varsayılan ekrandır.',
       'Açılış ekranı: son kaldığın yer ya da seçtiğin sabit ekran.',
     ],
     target: () => $('ayarlar'),
