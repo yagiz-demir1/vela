@@ -1,4 +1,4 @@
-# G-1944 · Etkiler: borsa ve sektörden sonra kalan günlerde şirketin kendisi
+# G-1944, G-1945 · Etkiler: borsa ve sektörden sonra kalan günlerde şirketin kendisi; Nedensellik iki sekme
 
 - **Ne vardı, ne eksikti:** Etkiler'in şirket katmanında yalnız haber paketinin şirket konuları vardı. Bilanço günleri ve resmî
   bildirimler (KAP, SEC) yalnız "Sert hareketler" bloklarının kaynağıydı. Artık ikisi de şirket olayıdır (`causal.company_events`).
@@ -22,3 +22,8 @@
 - Şirketin basın haberleriyle birlikte oran: haber paketi toplanınca ölçülecek.
 - Şirkete özel sayılan günlerin BIST'te %20'sinde, ABD'de %41'inde aynı sektörden en az iki şirket de aynı yöne sert oynamış:
   sektör sepeti bu günlerde kaba kalıyor (ör. çip şirketleri, büyük bankalar).
+
+## G-1945: Nedensellik'te yalnız iki sekme
+Kullanıcı kararı (27.12.2026): yalnız "Etkiler" ve "Ne kadarı fiyatlandı" kalsın. Sert hareketler, Soru sor, Sebepler birlikte ve Zincir
+silinmedi: `index.html`deki sekme düğmeleri `hidden`. Testleri çalışmaya devam eder (`open_hidden`). Geri açmak için `hidden` kaldırılır
+ve rehberin silinen satırları bu değişiklikten geri alınır. "MCP ile incele" düğmesi kaldı.

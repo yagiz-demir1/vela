@@ -2,7 +2,7 @@
 
 import pytest
 from test_dil import TURKISH_LETTERS, open_in
-from test_nedensellik_ekrani import LEFTOVER, answer, choose, serve, texts
+from test_nedensellik_ekrani import LEFTOVER, answer, choose, open_hidden, serve, texts
 from test_tema_uyumu import set_theme, unreadable
 
 CARDS = "#nedensel-olaylar .nedensel-blok"
@@ -50,6 +50,14 @@ def test_page_opens_with_only_a_search_box(app):
     app.page.wait_for_selector("#nedensel-haber-grafik canvas")
     assert asked == ["MSFT"] and app.page.is_hidden("#nedensel-kapi") and app.page.inner_text("#nedensel-yeni") == "Microsoft"
     assert app.problems == []
+
+
+def test_only_two_sections_are_on_the_screen(screen):
+    tabs = "#nedensel-sekmeler button:visible"
+    assert screen.page.locator(tabs).all_text_contents() == ["Etkiler", "Ne kadarı fiyatlandı"]
+    screen.page.click("#nedensel-sekmeler >> text=Ne kadarı fiyatlandı")
+    assert screen.page.is_visible("#nedensel-fiyat") and screen.page.is_hidden("#nedensel-haber")
+    assert screen.page.is_visible("#nedensel-mcp")
 
 
 def test_search_again_can_be_left_without_choosing(screen):
@@ -165,7 +173,7 @@ def test_closed_news_pack_is_said_and_moves_still_open(app):
     app.open("#AAPL/1d")
     choose(app)
     app.page.wait_for_selector("#nedensel-olaylar >> text=Haber paketi şu an alınamadı")
-    app.page.click('[data-bolum="nedensel-sert"]')
+    open_hidden(app, "nedensel-sert")
     app.page.wait_for_selector("#nedensel-grafik path", state="attached")
     assert "alınamadı" not in app.page.inner_text("#nedensel-kaynak")  # paket blokların kaynağı değil
 
@@ -177,7 +185,7 @@ def test_period_is_kept_when_the_stock_was_chosen_in_another_section(app):
     shown = "() => document.querySelector('#nedensel-donem span')?.textContent"
     app.page.wait_for_function(f"document.querySelectorAll('{CARDS}').length === 2")
     expected = app.page.evaluate(shown)
-    app.page.click('[data-bolum="nedensel-sert"]')
+    open_hidden(app, "nedensel-sert")
     app.page.fill("#nedensel-ara", "Microsoft")
     app.page.press("#nedensel-ara", "Enter")
     app.page.wait_for_function("() => document.getElementById('nedensel-yeni').textContent === 'Microsoft'")

@@ -5,7 +5,7 @@ from urllib.parse import unquote
 import pytest
 from test_arastirma import link_ai
 from test_dil import TURKISH_LETTERS, open_in
-from test_nedensellik_ekrani import LEFTOVER, answer, choose, texts
+from test_nedensellik_ekrani import LEFTOVER, answer, choose, open_hidden, texts
 from test_nedensellik_mcp import BUTTON, copied
 from test_tema_uyumu import set_theme, unreadable
 
@@ -139,11 +139,11 @@ def test_stock_and_sector_are_shared_with_the_blocks(app):
     app.page.wait_for_selector(".nedensel-veriler")
     assert app.asked[-1] == ("MSFT", "linked", False) and sentence(app) == "Microsoft neye bağlı?"
     assert ("MSFT", "", False) not in app.asked  # bloklar ancak Etkiler açılınca istenir
-    app.page.click('[data-bolum="nedensel-sert"]')
+    open_hidden(app, "nedensel-sert")
     app.page.wait_for_selector("#nedensel-grafik path", state="attached")
     assert app.asked[-1] == ("MSFT", "", False) and app.page.input_value("#nedensel-ara") == "Microsoft"
     app.page.click('[data-bolum="nedensel-fiyat"]')
-    app.page.click('[data-bolum="nedensel-sert"]')
+    open_hidden(app, "nedensel-sert")
     assert app.asked[-1] == ("MSFT", "", False) and len(app.asked) == 5
 
 

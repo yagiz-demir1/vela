@@ -4,7 +4,7 @@ import pytest
 from test_arastirma import link_ai
 from test_dil import TURKISH_LETTERS, open_in
 from test_nedensellik_blok import FILE, open_card, serve_similar, SIMILAR
-from test_nedensellik_ekrani import CARDS, LEFTOVER, answer, serve, show, texts
+from test_nedensellik_ekrani import CARDS, LEFTOVER, answer, open_hidden, serve, show, texts
 from test_nedensellik_soru import serve_questions
 from test_tema_uyumu import set_theme, unreadable
 
@@ -70,7 +70,7 @@ def test_request_on_the_effects_asks_for_the_events_not_a_hidden_block(app):
 def test_request_of_a_question_is_the_question_on_the_screen(app):
     start(app)
     serve_questions(app)
-    app.page.click('[data-bolum="nedensel-soru"]')
+    open_hidden(app, "nedensel-soru")
     app.page.click(BUTTON)
     text = copied(app)
     assert "ABD 10 yıllık faizi bir haftada belirgin artınca, Hisse, borsadan farkı aynı hafta ne yaptı?\nHisse: Apple (AAPL)\n" in text
@@ -79,11 +79,11 @@ def test_request_of_a_question_is_the_question_on_the_screen(app):
     text = copied(app)
     assert "ABD 10 yıllık faizi bir haftada belirgin artınca, ABD emlak, borsadan farkı aynı hafta ne yaptı?" in text and "AAPL" not in text
     assert "measure_cause" in text and "bekleniyor" not in app.page.inner_text(PANEL)
-    app.page.click('[data-bolum="nedensel-birlikte"]')
+    open_hidden(app, "nedensel-birlikte")
     assert app.page.is_hidden(PANEL)  # bölüm değişince eski soru kalmaz
     app.page.click(BUTTON)
     assert "ABD emlak hisseleri neyle oynuyor?" in (text := copied(app)) and "S&P 500" in text and "Bakır" not in text
-    app.page.click('[data-bolum="nedensel-zincir"]')
+    open_hidden(app, "nedensel-zincir")
     app.page.click(BUTTON)
     assert " → " in copied(app)
 
@@ -140,7 +140,7 @@ def test_note_of_another_block_does_not_move_the_open_one(app):
 def test_changed_question_does_not_keep_the_old_request(app):
     start(app)
     serve_questions(app)
-    app.page.click('[data-bolum="nedensel-soru"]')
+    open_hidden(app, "nedensel-soru")
     app.page.click(BUTTON)
     app.page.wait_for_selector(f"{PANEL} button.birincil")
     app.page.select_option('[data-parca="cause"]', "oil")

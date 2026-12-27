@@ -64,10 +64,16 @@ def choose(app, symbol="AAPL"):
         app.page.press("#nedensel-sembol-ara", "Enter")
 
 
+def open_hidden(app, section):
+    """Sekmesi ekranda gizli bölümü açar (G-1945): kodu duruyor, geri açılınca çalışmalı."""
+    app.page.eval_on_selector(f'[data-bolum="{section}"]', "button => { button.hidden = false; }")
+    app.page.click(f'[data-bolum="{section}"]')
+
+
 def show(app):
     """Sert hareketler bölümü."""
     choose(app)
-    app.page.click('[data-bolum="nedensel-sert"]')
+    open_hidden(app, "nedensel-sert")
     app.page.wait_for_selector("#nedensel-grafik path", state="attached")
 
 
@@ -209,7 +215,7 @@ def test_late_answer_of_the_previous_stock_is_dropped(app):
     app.page.route("**/api/causality/MSFT", lambda route: route.fulfill(json=answer(move=77.0)))
     app.open("#AAPL/1d")
     choose(app)
-    app.page.click('[data-bolum="nedensel-sert"]')
+    open_hidden(app, "nedensel-sert")
     app.page.wait_for_selector("#nedensel-icerik .nedensel-golgeler")
     app.page.fill("#nedensel-ara", "MSFT")
     app.page.press("#nedensel-ara", "Enter")

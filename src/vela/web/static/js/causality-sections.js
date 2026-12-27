@@ -1,4 +1,5 @@
-// Nedensellik'in bölümleri (G-1616): Etkiler, Soru sor. Her bölüm kaldığı yerde durur.
+// Nedensellik'in bölümleri (G-1616): Etkiler ve "Ne kadarı fiyatlandı". Her bölüm kaldığı yerde durur. Sert hareketler, Soru sor, Sebepler
+// birlikte ve Zincir çalışır ama düğmeleri index.html'de gizlidir (G-1945).
 
 import { $ } from './dom.js';
 
