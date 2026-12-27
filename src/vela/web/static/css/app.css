@@ -1582,6 +1582,7 @@ ul.aciklama li { margin-bottom: 3px; }
 #olaylar-suzgec { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
 #olaylar-suzgec button { min-height: 40px; padding: 8px 16px; border-radius: 99px; color: var(--ikincil); font-size: 14px; font-weight: 600; }
 #olaylar-suzgec button[aria-pressed="true"] { color: var(--vurgu-yazi); background: var(--vurgu); }
+#olaylar-turu { min-height: 40px; padding: 8px 14px; border: 0; border-radius: 99px; color: var(--ikincil); background: var(--panel); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 #olaylar-sayi { margin-left: 6px; }
 
 #olaylar-liste { transition: opacity 0.22s; }
@@ -1633,6 +1634,22 @@ ul.aciklama li { margin-bottom: 3px; }
 .olaylar-piyasa svg { display: block; width: 100%; height: 190px; }
 .olaylar-piyasa svg text { font-size: 13px; }
 .olaylar-piyasa svg path { fill: none; stroke: var(--parlak); stroke-width: 2; }
+/* Tür tablosu (G-1608): üstte özet satırları, altında o türün bütün örnekleri */
+#olaylar-tur-icerik .olaylar-metin { margin: 14px 0 20px; }
+.olaylar-piyasalar { display: flex; flex-wrap: wrap; gap: 6px; }
+#olaylar .olaylar-piyasalar button { min-height: 40px; padding: 8px 16px; border-radius: 99px; color: var(--ikincil); font-size: 14px; font-weight: 600; }
+#olaylar .olaylar-piyasalar button[aria-pressed="true"] { color: var(--vurgu-yazi); background: var(--vurgu); }
+.olaylar-tur-tablosu { table-layout: fixed; }
+.olaylar-tur-tablosu th:not(:first-child) { width: 104px; }
+.olaylar-tur-tablosu .olaylar-ozet td { padding: 5px 0; border-top: 0; color: var(--parlak); font-size: 17px; font-weight: 600; }
+.olaylar-tur-tablosu .olaylar-ozet td:first-child { color: var(--ikincil); font-size: 15px; font-weight: 400; }
+.olaylar-tur-tablosu .olaylar-ozet:last-child td { padding-bottom: 16px; }
+.olaylar-ozet .olaylar-soluk { font-weight: 400; }
+.olaylar-ornek td { vertical-align: top; }
+#olaylar .olaylar-ornek button { color: var(--parlak); font-weight: 600; line-height: 1.3; }
+#olaylar .olaylar-ornek button:hover { text-decoration: underline; }
+.olaylar-ornek small { margin: 2px 0 0; font-size: 13px; }
+.olaylar-ornek .sayilmaz { opacity: 0.6; }
 .olaylar-eksen { fill: var(--soluk); }
 .olaylar-sifir { stroke: var(--kenar); }
 .olaylar-an { stroke: var(--suren); stroke-dasharray: 3 4; }
@@ -1657,6 +1674,11 @@ ul.aciklama li { margin-bottom: 3px; }
   .olaylar-satir .olaylar-hap { display: none; }
   .olaylar-iki { grid-template-columns: minmax(0, 1fr); }
   .olaylar-metin { font-size: 17px; }
+  .olaylar-tur-tablosu { font-size: 14px; }
+  .olaylar-tur-tablosu th:not(:first-child) { width: 63px; }
+  .olaylar-tur-tablosu .olaylar-ozet td { font-size: 14px; }
+  .olaylar-ozet .olaylar-soluk { font-size: 12px; }
+  .olaylar-tur-tablosu td:first-child { padding-right: 6px; hyphens: auto; overflow-wrap: anywhere; }
 }
 .veri-tablosu tr.bugun-satiri td { background: rgba(41, 98, 255, 0.12); font-weight: 600; }
 

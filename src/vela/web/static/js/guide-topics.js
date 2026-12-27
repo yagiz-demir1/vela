@@ -322,6 +322,7 @@ export const TOPICS = [
     text: [
       '2000 yılından bugüne dünya olayları ve büyük ülke seçimleri; en yenisi üstte, solda tarih cetveli.',
       'Başlığa bas: ne oldu, ne kadar sürdü, sonrasında piyasalar ne yaptı. Sayılar nedeni kanıtlamaz.',
+      'Tür seç: o türün bütün örnekleri tek tabloda, sonrasında 1 gün, 1 hafta ve 1 ay; şans olasılığıyla.',
     ],
     target: () => $('sayfa-olaylar'),
     page: 'olaylar',
