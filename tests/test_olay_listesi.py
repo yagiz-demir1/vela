@@ -15,7 +15,7 @@ from pathlib import Path
 LIST = Path(__file__).resolve().parents[1] / "src" / "vela" / "web" / "static" / "olaylar.json"
 LANGUAGES = {"tr", "en", "de"}
 STATUSES = {"ended", "ongoing", "lasting"}
-FIELDS = {"id", "kind", "country", "date", "known", "start", "end", "days", "status", "title", "text", "until", "sources"}
+FIELDS = {"id", "kind", "type", "country", "date", "known", "start", "end", "days", "status", "title", "text", "until", "sources"}
 
 # Kaynakta gün sayısı ya da başı ve sonu açıkça yazan olaylar: (olay günü, süre gün). Süre iki uç gün dahil sayılır.
 FROM_SOURCE = {
