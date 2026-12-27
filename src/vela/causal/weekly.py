@@ -65,7 +65,7 @@ def _closes(close: pd.Series) -> pd.Series:
     return clean.resample("W-FRI").last().ffill(limit=1)
 
 
-def _change(close: pd.Series, unit: str = "%") -> pd.Series:
+def change(close: pd.Series, unit: str = "%") -> pd.Series:
     weekly = _closes(close)
     return weekly.diff() * 100 if unit == "bp" else weekly.pct_change(fill_method=None) * 100
 
@@ -82,12 +82,12 @@ def _one(name: str, closes: Mapping[str, pd.Series], rates: pd.Series | None) ->
     if name == "tcmb":
         return policy_rate(rates)
     if name == "credit":
-        return _change(closes["HYG"]) + CREDIT_DURATION * _change(closes["^FVX"], "bp") / 100
+        return change(closes["HYG"]) + CREDIT_DURATION * change(closes["^FVX"], "bp") / 100
     if series.basket:
-        members = pd.DataFrame({symbol: _change(closes[symbol]) for symbol in series.symbols if symbol in closes})
+        members = pd.DataFrame({symbol: change(closes[symbol]) for symbol in series.symbols if symbol in closes})
         found = members.mean(axis=1).where(members.notna().sum(axis=1) >= series.basket)
     else:
-        found = _change(closes[series.symbols[0]], series.unit)
+        found = change(closes[series.symbols[0]], series.unit)
     return found - _one(series.against, closes, rates) if series.against else found
 
 

@@ -345,6 +345,7 @@ export const fetchCausality = (symbol, sector) => getJson(`/api/causality/${enco
 export const fetchSimilarDays = (symbol, { day, sector, peers }) => getJson(
   `/api/causality/${encodeURIComponent(symbol)}/similar?day=${day}${sector ? '&sector=true' : ''}${peers ? '&peers=true' : ''}`); // benzer geçmiş günler
 export const fetchBlockNotes = (symbol, sector) => getJson(`/api/causality/${encodeURIComponent(symbol)}/notes${sector ? '?sector=true' : ''}`); // G-1618
+export const fetchLinkedData = ({ symbol, sector }) => getJson(`/api/causality/${encodeURIComponent(symbol)}/linked${sector ? '?sector=true' : ''}`); // Ne kadarı fiyatlandı (G-1619)
 export const askQuestion = (question) => getJson(`/api/questions/ask?${new URLSearchParams(question)}`); // Nedensellik → Soru sor (G-1616)
 export const explainTogether = ({ target, causes, period }) => getJson(
   `/api/questions/together?${new URLSearchParams([['target', target], ['period', period], ...causes.map((cause) => ['cause', cause])])}`); // G-1617

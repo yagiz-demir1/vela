@@ -4,6 +4,8 @@
   `causal.block_sources`). `sources_missing`: o an okunamayan kaynaklar; `prices_missing`: fiyatı alınamayan benzer şirketler.
   Nedenlerden birinin ya da hissenin kendi fiyatı yoksa 502, hissenin geçmişi kısaysa 422.
 - `GET /api/causality/{symbol}/notes?sector=`: bağlı yapay zekânın bloklara yazdığı notlar (`ui.block_notes`); ilk yolun cevabında da vardır.
+- `GET /api/causality/{symbol}/linked?sector=`: bağlı olduğu veriler ve ne kadarının yansıdığı (`causal.linked`, G-1619); hatalar ilk yoldaki gibi.
+  Fiyatı alınamayan veri `prices_missing`dedir.
 - `GET /api/causality/{symbol}/similar?day=&sector=&peers=`: o güne benzeyen geçmiş günler (`causal.similar_days`); yalnız ayrılmış dönemden önce.
 
 Bloklar ayrılmış dönemin fiyatını da okur: ekran geçmişi açıklar, kural sınamaz (karar 26.12.2026). Yapay zekâ
@@ -20,8 +22,8 @@ from typing import Any, Callable
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 
-from vela.causal import block_sources, five_years, influence, similar_days
-from vela.data import calendar, company_filings, event_effect, news, pack_sync, rates
+from vela.causal import block_sources, five_years, influence, linked, similar_days, weekly
+from vela.data import calendar, company_filings, daily_series, event_effect, news, pack_sync, rates
 from vela.data.corporate_actions import get_corporate_actions
 from vela.data.symbols import get_symbol
 from vela.ui import block_notes
@@ -53,25 +55,36 @@ def register_causality_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                               store_root: Path | str | None = None, prefetch: Callable[[list[str]], None] = lambda symbols: None) -> None:
     cache_dir = Path(store_root) / "olaylar" if store_root is not None else None
 
-    def read_closes(symbol: str, sector: bool, peers: bool = False) -> tuple[dict[str, pd.Series], list[str]]:
+    def group_of(symbol: str, sector: bool) -> influence.Peers | None:
         try:
-            symbols = influence.symbols_needed(symbol)
+            group = influence.peers(symbol)
         except ValueError as error:
             raise HTTPException(404, "Yalnız listedeki hisseler ölçülür.") from error
-        group, closes, missing, now = influence.peers(symbol), {}, [], _now()
         if sector and group is None:
             raise HTTPException(422, "Sektörü ölçülemiyor: yeterli benzer şirket yok.")
-        others = {influence.country(name) for name in group.members} - {influence.country(symbol)} if peers and group else ()
-        abroad = [name for home in others for name in (influence.MARKET[home], influence.CURRENCY[home])]  # ortak sepetteki öbür ülke
-        prefetch([*symbols, *abroad])
-        for name in [*symbols, *abroad]:
+        return group
+
+    def read(symbols: list[str]) -> tuple[dict[str, pd.Series], list[str]]:
+        """Kapanışlar ve alınamayanlar: alınamayan benzer şirket ötekileri düşürmez, ekran eksik olduğunu yazar."""
+        closes, missing, now = {}, [], _now()
+        prefetch(symbols)
+        for name in symbols:
             try:
                 closes[name] = event_effect.finished(read_daily(name)["close"].dropna(), name, now)
-            except Exception:  # alınamayan benzer şirket ötekileri düşürmesin; ekran eksik olduğunu yazar
+            except Exception:
                 missing.append(name)
-        needed = [name for name in missing if name == symbol or not (name in abroad or (group and name in group.members))]
+        return closes, missing
+
+    def refuse(needed: list[str]) -> None:
         if needed:
             raise HTTPException(502, f"Fiyatı alınamadı: {', '.join(needed)}")
+
+    def read_closes(symbol: str, sector: bool, peers: bool = False) -> tuple[dict[str, pd.Series], list[str]]:
+        group = group_of(symbol, sector)
+        others = {influence.country(name) for name in group.members} - {influence.country(symbol)} if peers and group else ()
+        abroad = [name for home in others for name in (influence.MARKET[home], influence.CURRENCY[home])]  # ortak sepetteki öbür ülke
+        closes, missing = read([*influence.symbols_needed(symbol), *abroad])
+        refuse([name for name in missing if name == symbol or not (name in abroad or (group and name in group.members))])
         return closes, missing
 
     def sources(symbol: str, home: str, days: pd.DatetimeIndex, blocks: list[dict], sector: bool) -> tuple[list[dict], list[str]]:
@@ -108,6 +121,20 @@ def register_causality_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
     @app.get("/api/causality/{symbol}/notes")
     def causality_notes(symbol: str, sector: bool = False) -> list[dict]:
         return block_notes.notes(symbol, sector=sector)
+
+    @app.get("/api/causality/{symbol}/linked")
+    def causality_linked(symbol: str, sector: bool = False) -> dict:
+        group, home = group_of(symbol, sector), influence.country(symbol)
+        series = linked.symbols_of(home)
+        closes, missing = read(list(dict.fromkeys((symbol, *series, *(group.members if group else ())))))
+        refuse([name for name in missing if name in (symbol, influence.MARKET[home])])
+        policy = rates.load_history("TRY") if home == "tr" else None
+        last = weekly.last_week([symbol, *(name for name in series if name in closes)], _now())
+        try:
+            found = linked.answer(symbol, closes, {name: daily_series.load(name) for name in linked.yields_of(home)}, policy, last, sector=sector)
+        except five_years.TooShort as error:
+            raise HTTPException(422, "Geçmişi 2 yıldan kısa, ölçülemez.") from error
+        return {**found, "name": get_symbol(symbol)["name"], "prices_missing": missing}
 
     @app.get("/api/causality/{symbol}/similar")
     def causality_similar(symbol: str, day: date, sector: bool = False, peers: bool = False) -> dict:
