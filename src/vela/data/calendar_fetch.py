@@ -804,12 +804,16 @@ def collect(fetch: Callable[[str], str], today: str, log: Callable[[str], None] 
 
     def tr_cpi() -> list[dict]:
         found: set[tuple[str, str, str]] = set()
-        for year in range(int(HISTORY_START[:4]), int(today[:4]) + 2):
+        this_year = int(today[:4])
+        # Önce bu yıl: site kapalıysa hemen bırakılır, her yıl için ayrı ayrı dakikalarca beklenmez.
+        for year in (this_year, this_year + 1, *range(int(HISTORY_START[:4]), this_year)):
             try:
                 found.update(parse_tuik_calendar(fetch(URLS["tuik_takvim"].format(year=year))))
             except (OSError, ValueError) as exc:
-                if year == int(today[:4]):
+                if year == this_year:
                     raise
+                if year > this_year:
+                    incomplete.add("tr_tufe")
                 log(f"uyarı tr_tufe: {year} takvimi okunamadı ({exc})")
         if not found:
             raise ValueError("TÜİK takviminde TÜFE bülteni bulunamadı.")

@@ -202,3 +202,15 @@ def test_update_is_red_when_a_decision_stays_empty(tmp_path):
     fetch = december_fetch(missing={"boe_faiz.csv"})
     assert cf.update(str(path), fetch=fetch, today=TODAY, log=logs.append) == 1
     assert "eksik boe_faiz: 2026-12-17 açıklamasının değeri hâlâ boş" in logs
+
+
+def test_unreachable_tuik_site_is_tried_once_not_for_every_year():
+    asked, fetch = [], december_fetch()
+
+    def blocked(url):
+        if "tuik.gov.tr" in url:
+            asked.append(url)
+            raise OSError("zaman aşımı")
+        return fetch(url)
+    _, refreshed = cf.collect(blocked, TODAY, log=lambda _: None)
+    assert "tr_tufe" not in refreshed and len(asked) == 1  # eski satırlar kalır, iş kırmızı olur
