@@ -187,6 +187,9 @@ export const TOPICS = [
     text: [
       'Üstte ana göstergeler ve günün en çok artan ve düşenleri; altta endeks, döviz, emtia, tahvil ve faiz sekmeleri.',
       'Son günlük kapanışa göre, gecikmeli. Satıra basınca grafiği açılır.',
+      'Dövizde bir para seç: yalnız o paranın geçtiği pariteler kalır.',
+      'Emtia fiyatları en yakın vadeli sözleşmenindir; adında "spot" yazan petrol peşin fiyattır.',
+      'Spot petrol, ABD 2 yıllık ve Euro bölgesi faizleri resmî kaynaktan birkaç gün geç gelir; satırda tarihi yazar, grafiği yoktur.',
     ],
     target: () => $('sayfa-piyasa'),
     page: 'piyasa',
