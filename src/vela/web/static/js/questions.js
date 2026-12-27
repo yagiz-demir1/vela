@@ -73,7 +73,8 @@ function cards(answer, ahead) {
   const box = element('div', 'nedensel-sayilar nedensel-altili');
   box.append(stat('Ortanca', amount(target, median), null, tone(median)), stat('Ortalama', amount(target, mean), null, tone(mean)),
     stat('Orta %50', range(low, high), `Örneklerin ortadaki yarısı bu aralıkta. Orta %80: ${range(wideLow, wideHigh)}`),
-    stat('En kötü … en iyi', range(worst, best), STOCK.has(target) && 'Hissenin %60’tan sert oynadığı haftalar sayılmaz: çoğu fiyat verisinin hatasıdır.'), stat(ahead === '4' ? 'Olağan 4 hafta' : 'Olağan hafta', amount(target, usual)),
+    stat('En kötü … en iyi', range(worst, best), STOCK.has(target) && 'Hissenin %60’tan sert oynadığı haftalar sayılmaz: çoğu fiyat verisinin hatasıdır.'),
+    stat(ahead === '4' ? 'Olağan 4 hafta' : 'Olağan hafta', amount(target, usual)),
     stat('Şans eseri olma', chance < 0.001 ? `< ${percent(0.001)}` : percent(chance),
       'Aynı haftalar takvimde kaydırılınca bu kadar uzak bir ortalamanın çıkma sıklığı.'));
   return box;
