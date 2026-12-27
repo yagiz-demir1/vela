@@ -28,7 +28,7 @@ import { setupIndicatorPanel, renderIndicatorLegend, updateIndicators, clearIndi
 import { setupFinancialControls } from './financials-view.js';
 import { loadSymbolTab, showSymbolTabs } from './symbol-tabs.js';
 import { setupIndexPage } from './index-page.js';
-import { setupListPanel, followSymbol, reloadUserLists, renderSymbolList } from './list-panel.js';
+import { setupListPanel, followSymbol, redrawList, reloadUserLists, renderSymbolList } from './list-panel.js';
 import { setupStrategyPanel, loadSaved as loadSavedStrategies } from './strategy.js';
 import { loadSavedList, loadTrackings } from './research-saved.js';
 import { setupDrawings } from './drawings.js';
@@ -36,6 +36,7 @@ import { startAccountSync } from './account.js';
 import { setupChartMaximize } from './chart-maximize.js';
 import { setupPanelHeight } from './panel-height.js';
 import { setupPanelCollapse } from './panel-collapse.js';
+import { setupPano, showPanoSymbol } from './pano.js';
 import { setupEvents } from './events.js';
 import { setupResearchPage } from './research.js';
 import { setupScannerPage } from './scanner.js';
@@ -67,6 +68,11 @@ import { locale } from './i18n.js';
 const VISIBLE_BARS = 200;
 // G-340: Grafik ayarları (para birimi, grafik türü, renkler); panel kurulunca onun güncel hâli okunur.
 let chartSettings = readChartSettings();
+
+// G-1961: açık bir açılır listede Esc yalnız o listeyi kapatır; tuş çevresindeki menüye gitmez (odak seçenektedir).
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && event.target.closest?.('select:open')) event.stopImmediatePropagation();
+}, true);
 
 // --- Grafik -----------------------------------------------------------------
 
@@ -161,6 +167,7 @@ function renderLegend(bar) {
   const box = $('mum-bilgisi');
   if (!box) return;
   box.replaceChildren();
+  box.toggleAttribute('data-son', bar === state.bars.at(-1)); // Pano'da değişim yalnız başka bir mumda yazar
   const info = state.bySymbol.get(state.symbol);
   const timeframe = timeframeByCode(state.timeframe);
   // G-340: başka para biriminde gösteriliyorsa başlıkta yazar (ör. "· USD").
@@ -237,6 +244,7 @@ async function loadChart() {
   followChartSymbol(); // G-1194: açık alarm formu yeni sembole geçer
   setLoading();
   renderLegend(undefined);
+  showPanoSymbol([]);
   try {
     const data = await fetchCandles(state.symbol, state.timeframe, state.currency);
     if (request !== state.request) return;
@@ -262,6 +270,7 @@ async function loadChart() {
     }
     setStatus(count ? '' : 'Bu sembol için veri yok.');
     renderLegend(state.bars.at(-1));
+    showPanoSymbol(state.bars);
     await updateIndicators();
   } catch (error) {
     if (request !== state.request) return;
@@ -424,13 +433,15 @@ async function start() {
   setupChartMaximize(); // G-640: grafiği büyüt
   setupPanelHeight(); // G-896
   setupPanelCollapse(); // G-1670
+  const openChart = (symbol) => { // sembolün grafiği açılır, sekme Finansallar ya da Bileşenler olsa da
+    state.tab = 'grafik';
+    selectSymbol(symbol);
+  };
+  setupPano({ onOpenSymbol: openChart, redrawList }); // G-1970: ikinci ana ekran yerleşimi
   chartSettings = setupChartSettings({ onChange: onChartSettings }).get(); // G-340: Grafik ayarları paneli
   setupTabs();
   setupFinancialControls();
-  setupIndexPage({ onOpenSymbol: (symbol) => { // G-1620: bileşene basınca grafiği açılır
-    state.tab = 'grafik';
-    selectSymbol(symbol);
-  } });
+  setupIndexPage({ onOpenSymbol: openChart }); // G-1620: bileşene basınca grafiği açılır
   setupStrategyPanel({ getSymbol: () => state.symbol, onOpenSymbol: selectSymbol }); // G-108: toplu test satırı grafiği açar
   setupResearchPage();
   setupScannerPage({ onOpenSymbol: selectSymbol });

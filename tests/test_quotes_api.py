@@ -93,3 +93,13 @@ def test_failed_row_names_the_symbol_once_and_gives_the_reason(client):
 def test_same_cause_gives_the_same_reason_for_every_symbol(detail):
     reasons = {common_reason(symbol, detail.format(symbol)) for symbol in ("AAPL", "MSFT")}
     assert len(reasons) == 1 and "AAPL" not in reasons.pop()
+
+
+def test_month_line_is_sent_only_when_asked(client):
+    """G-1971: Pano'daki küçük çizgiler; son 22 kapanış, eskiden yeniye."""
+    plain = client.get("/api/quotes", params={"symbols": "GARAN.IS"}).json()[0]
+    assert "spark" not in plain
+    rows = client.get("/api/quotes", params={"symbols": "GARAN.IS,AKBNK.IS", "spark": "1"}).json()
+    assert rows[0]["spark"] == pytest.approx(source("GARAN.IS", None, None)["close"].tail(22).tolist())
+    assert rows[0]["spark"][-1] == rows[0]["close"] == plain["close"]
+    assert rows[1]["close"] is None and "spark" not in rows[1]

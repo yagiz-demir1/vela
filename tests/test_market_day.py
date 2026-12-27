@@ -1,0 +1,90 @@
+"""G-1935: borsayı ve sektörü o gün sarsan olay (`vela.causal.market_day`)."""
+
+from vela.causal import market_day
+from vela.data.gdelt_titles import Headline
+
+QUIET = ["Borsa güne yatay başladı", "Borsa günün ilk yarısında yatay seyretti", "Borsa günü yatay tamamladı", "Borsada takas tarihi"]
+LIFE = ["Zorbank için plaj konseri", "Köprü trafiği arttı", "Kedi ağaçta kaldı"]
+
+
+def day(*parts, language="tr"):
+    """`parts`: (başlık, kaç sitede, özet)."""
+    out = []
+    for number, (title, sites, *summary) in enumerate(parts):
+        out += [Headline("2026-05-21T09:00", language, f"s{number}-{i}.test", title, f"https://s{number}-{i}.test/x", *summary) for i in range(sites)]
+    return market_day.count(out), out
+
+
+def quiet(times=10):
+    return [day(*((title, 4) for title in QUIET), *((title, 6) for title in LIFE))[0] for _ in range(times)]
+
+
+def test_story_that_burst_in_the_general_press_is_the_event():
+    counts, rows = day(("Borsa güne sert düşüşle başladı", 6, "Borsa zorblax kararının ardından sert düştü."), ("Borsa günü ekside tamamladı", 3),
+                       ("Zorblax kararı çıktı", 30), ("Zorblax kararına tepki", 8), ("Kedi ağaçta kaldı", 6))
+    [story] = market_day.stories("TR", counts, quiet(), rows)
+    assert story["title"] == "Zorblax kararı çıktı"
+    assert (story["named"], story["of"], story["sites"]) == (6, 9, 38)
+    assert story["url"].startswith("https://s2-") and story["time"] == "2026-05-21T09:00"
+
+
+def test_market_words_are_not_an_event():
+    counts, rows = day(("Borsa güne sert düşüşle başladı", 20), ("Borsada devre kesici devreye girdi", 20), ("Kedi ağaçta kaldı", 6))
+    assert market_day.stories("TR", counts, quiet(), rows) == []
+
+
+def test_story_of_every_day_is_not_an_event():
+    before = [day(("Borsa güne yatay başladı", 6, "Borsa zorblax beklentisiyle yatay."), ("Zorblax görüşmesi sürüyor", 30))[0] for _ in range(10)]
+    counts, rows = day(("Borsa güne yatay başladı", 6, "Borsa zorblax beklentisiyle yatay."), ("Zorblax görüşmesi sürüyor", 32))
+    assert market_day.stories("TR", counts, before, rows) == []
+
+
+def test_big_news_that_the_market_press_does_not_name_is_left_out():
+    counts, rows = day(("Borsa güne yatay başladı", 6), ("Zorblax konseri iptal", 60))
+    assert market_day.stories("TR", counts, quiet(), rows) == []
+
+
+def test_sector_event_is_read_the_same_way():
+    before = [day(("Airline stocks edge higher", 4), ("Cats on a tree", 10), language="en")[0] for _ in range(10)]
+    counts, rows = day(("Airline stocks drop after Zorblax airport closure", 7), ("Zorblax airport closed after fire", 40), language="en")
+    [story] = market_day.stories("Havayolu", counts, before, rows)
+    assert story["title"] == "Zorblax airport closed after fire"
+
+
+def test_same_word_in_another_story_is_not_the_event():
+    before = [day(("Steel stocks edge higher", 4), ("Cats on a tree", 10), language="en")[0] for _ in range(10)]
+    counts, rows = day(("Steel stocks climb as European commission plans import quotas", 7), ("Senator quits trade commission", 90),
+                       ("European commission drafts steel import quotas", 12), language="en")
+    [story] = market_day.stories("Demir çelik", counts, before, rows)
+    assert story["title"] == "European commission drafts steel import quotas"
+
+
+def test_second_word_must_be_news_too():
+    """"Bağlı" ile "sistem" borsa haberinde devre kesiciyi, basında telefonu anlatır; "sistem" her günkü sözdür."""
+    before = [day(*((title, 4) for title in QUIET), ("Okulda yeni sistem", 30))[0] for _ in range(10)]
+    counts, rows = day(("Borsada zorbağlı sistem devreye girdi", 8), ("Telefona zorbağlı sistem geliyor", 30))
+    assert market_day.stories("TR", counts, before, rows) == []
+
+
+def test_sector_leaves_out_the_event_of_the_whole_market():
+    before = [day(("Chip stocks edge higher", 4), ("Wall Street edges higher", 4), ("Cats on a tree", 10), language="en")[0] for _ in range(10)]
+    counts, rows = day(("Chip stocks drop after zorblax ruling", 7), ("Wall Street drops after zorblax ruling", 9), ("Zorblax ruling shocks the world", 40), language="en")
+    assert market_day.stories("Yarı iletken", counts, before, rows)
+    found = market_day.all_stories(counts, before, rows)
+    assert list(found) == ["US"]
+
+
+def test_few_of_many_sector_articles_are_not_the_sector_event():
+    before = [day(("Chip stocks edge higher", 4), ("Cats on a tree", 10), language="en")[0] for _ in range(10)]
+    counts, rows = day(("Chip stocks drop after zorblax ruling", 4), ("Chip stocks edge higher", 30), ("Zorblax ruling shocks the world", 40), language="en")
+    assert market_day.stories("Yarı iletken", counts, before, rows) == []
+
+
+def test_counts_can_be_saved():
+    counts, _ = day(("Borsa güne sert düşüşle başladı", 6), ("Zorblax kararı çıktı", 30))
+    assert market_day.Counts.from_json(counts.to_json()) == counts
+
+
+def test_one_event_is_written_once():
+    counts, rows = day(("Borsa zorblax mahkemesi kırpılı gümrüğü iptal edince düştü", 9), ("Zorblax mahkemesi kırpılı gümrüğü iptal etti", 40))
+    assert [story["title"] for story in market_day.stories("TR", counts, quiet(), rows)] == ["Zorblax mahkemesi kırpılı gümrüğü iptal etti"]

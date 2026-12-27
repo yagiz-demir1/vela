@@ -7,7 +7,7 @@
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/css/app.css">
 <script src="/static/js/kalici.js"></script>
-<script>/* 10.12: tema ilk çizimden önce (js/theme.js ile aynı anahtar) */ try { const t = localStorage.getItem('vela.tema'); document.documentElement.dataset.tema = ['acik', 'gece', 'grafit', 'kahve', 'krem', 'buz'].includes(t) ? t : (t === 'sistem' && matchMedia('(prefers-color-scheme: light)').matches ? 'acik' : 'koyu'); } catch { document.documentElement.dataset.tema = 'koyu'; } try { document.documentElement.dataset.cizgi = localStorage.getItem('vela.cizgiRengi') || 'beyaz'; } catch { /* beyaz */ }</script>
+<script>/* 10.12: tema ilk çizimden önce (js/theme.js ile aynı anahtar) */ try { const t = localStorage.getItem('vela.tema'); document.documentElement.dataset.tema = ['acik', 'gece', 'grafit', 'kahve', 'krem', 'buz'].includes(t) ? t : (t === 'sistem' && matchMedia('(prefers-color-scheme: light)').matches ? 'acik' : 'koyu'); } catch { document.documentElement.dataset.tema = 'koyu'; } try { document.documentElement.dataset.cizgi = localStorage.getItem('vela.cizgiRengi') || 'beyaz'; } catch { /* beyaz */ } try { /* G-1970: js/pano.js ile aynı anahtar */ document.documentElement.dataset.yerlesim = localStorage.getItem('vela.yerlesim') === 'pano' ? 'pano' : 'klasik'; } catch { document.documentElement.dataset.yerlesim = 'klasik'; }</script>
 <script>/* G-160/G-450: çeviri dili (English, Deutsch) seçiliyse sayfa çevrilene kadar gizli (js/i18n.js gösterir); 'en' = DEFAULT_LANGUAGE */ try { if ((localStorage.getItem('vela.dil') || 'en') !== 'tr') { document.documentElement.style.visibility = 'hidden'; setTimeout(() => { document.documentElement.style.visibility = ''; }, 6000); } } catch {}</script>
 <script type="module" src="/static/js/app.js"></script>
 </head>
@@ -75,6 +75,9 @@
   <button type="button" id="sayfa-basliklar" class="dugme" aria-pressed="false" title="Resmî kurum duyuruları ve şirket bildirimleri (KAP, SEC, NSM): başlık, kaynak ve zaman">Başlıklar</button>
   <button type="button" id="sayfa-haber-arsivi" class="dugme" aria-pressed="false" title="Sınıflanmış haber başlıklarının arşivi: en yeni üstte, olay türü ve bölgesiyle">Haber arşivi</button>
 </nav>
+
+<!-- G-1972: yalnız "Pano" yerleşiminde görünür (js/pano.js doldurur). -->
+<div id="piyasa-seridi" role="group" aria-label="Piyasalar" hidden></div>
 
 <div class="govde">
   <nav id="cizim-araclari" class="araclar" aria-label="Çizim araçları">
@@ -157,6 +160,7 @@
   </nav>
 
   <main class="orta">
+    <div id="grafik-ust" hidden><div id="sembol-ozeti" role="status"></div></div>
     <section class="grafik-alani" aria-label="Grafik">
       <div class="mum-bilgisi-konteyner">
         <div id="mum-bilgisi" class="mum-bilgisi"></div>
@@ -1063,10 +1067,15 @@
       <div id="olaylar-liste">
         <div id="olaylar-suzgec" role="group" aria-label="Olay türü">
           <button type="button" data-tur="all" aria-pressed="true">Tümü</button>
+          <button type="button" data-tur="detail" aria-pressed="false">Detaylı</button>
           <button type="button" data-tur="event" aria-pressed="false">Dünya olayları</button>
           <button type="button" data-tur="election" aria-pressed="false">Seçimler</button>
           <select id="olaylar-turu" aria-label="Olay türü seç"></select>
           <span id="olaylar-sayi" class="olaylar-soluk"></span>
+        </div>
+        <div id="olaylar-konular" role="group" aria-label="Konu" hidden>
+          <select id="olaylar-yil-sec" aria-label="Yıl"></select>
+          <input type="search" id="olaylar-ara" aria-label="Olay ara" placeholder="Olay ara" autocomplete="off" spellcheck="false" maxlength="60">
         </div>
         <div id="olaylar-cetvel"></div>
       </div>
@@ -1298,6 +1307,16 @@
         </label>
         <label class="ayar-satiri genis">Çizgi rengi
           <select id="ayarlar-cizgi-rengi"></select>
+        </label>
+      </section>
+      <!-- G-1970: ana ekranın yerleşimi (pano.js). -->
+      <section class="ayar-icerik" data-bolum="yerlesim" data-grup="arayuz" hidden>
+        <h4 class="ayar-alt-baslik">Ana ekran</h4>
+        <label class="ayar-satiri genis">Yerleşim
+          <select id="ayarlar-yerlesim">
+            <option value="klasik">Klasik</option>
+            <option value="pano">Pano</option>
+          </select>
         </label>
       </section>
       <section class="ayar-icerik" data-bolum="dil" data-grup="dil" hidden>

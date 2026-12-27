@@ -2,31 +2,53 @@
 // başlık büyüyerek üste çıkar; altında açıklama, süre ve olaydan sonraki piyasa hareketi açılır.
 // Liste `static/olaylar.json`dan, piyasa hareketi `/api/world-events/effects`ten gelir. Sayılar olaydan SONRAKİ
 // değişimdir, neden söylemez: ekranda "etkiledi" ya da "neden oldu" yazılmaz.
+// "Detaylı" (G-1960) küçük ama önemli olayları da aynı cetvelde gösterir: `static/olaylar-detay.json`, ilk basışta okunur.
 // Listeden tür seçilince aynı yerde o türün tablosu açılır (`event-types.js`); tablodan açılan olay tabloya döner.
 
-import { fetchWorldEvents, fetchWorldEventEffects, fetchWorldEventType } from './api.js';
+import { fetchEventDetails, fetchEventDetailEffects, fetchWorldEvents, fetchWorldEventEffects, fetchWorldEventType } from './api.js';
 import { $, element, span, svgNode, tipMark } from './dom.js';
-import { change, jumpButton, marketName, ownText } from './event-parts.js';
+import { change, changeText, jumpButton, marketName, ownText } from './event-parts.js';
 import { requestButton } from './event-request.js';
 import { typeTable } from './event-types.js';
-import { isoDay, percent } from './format.js';
+import { isoDay } from './format.js';
 import { languageChoice, locale, t } from './i18n.js';
 import { bindPageButton, currentPage, showPage } from './pages.js';
+import { fold } from './select-search.js';
 import { calm, EASE, fontSize, placeOver } from './title-motion.js';
 
 const YEAR_WATCHED = 250; // sunucunun izlediği en uzun süre (`event_effect.MEMORY`), işlem günü
 const DAY_MS = 86400000;
 
-const state = { records: [], effects: null, failed: false, missing: [], loading: false, kind: 'all', open: null, scroll: 0,
-  loadedOn: '', types: [], type: null, tables: {}, market: null, typeScroll: 0, drawn: null };
+const state = { records: [], effects: null, failed: false, missing: [], warning: '', loading: false, kind: 'all', open: null, scroll: 0,
+  loadedOn: '', types: [], type: null, tables: {}, market: null, typeScroll: 0, drawn: null,
+  details: { records: [], effects: null, failed: false, missing: [], warning: '', loading: false, topic: '', year: '', query: '' } };
 
 export function filterRecords(records, kind) {
   return kind === 'all' ? records : records.filter((record) => record.kind === kind);
 }
 
-/** Aynı gün başlayan öbür olaylar: piyasa sayıları ikisinde de aynıdır, ayırt edilemez. */
-export function sameStart(record, records) {
-  return records.filter((other) => other !== record && other.date === record.date);
+/** "Detaylı" listesinin konuları. Büyük olaylar öbür süzgeçlerdeki kayıtlardır; konuları yazılmaz, satırları kalındır. */
+const TOPICS = { big: 'Büyük olay', market: 'Piyasa', company: 'Şirket', politics: 'Siyaset', conflict: 'Çatışma', disaster: 'Afet', headline: 'Gündem' };
+
+/** Büyük olaylar ve ayrıntılı liste tek sırada, en yenisi üstte; konu, yıl ve aranan sözcüklerle süzülür. */
+export function detailRows(records, details, { topic, year, query }, language) {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  return [...records, ...details]
+    .filter((record) => (!topic || (record.topic ?? 'big') === topic) && record.date.startsWith(year))
+    .filter((record) => {
+      const text = fold(`${record.title[language]} ${record.text[language]}`);
+      return words.every((word) => text.includes(word));
+    })
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+}
+
+/** Sayıları ayırt edilemeyen öbür olaylar: aynı gün başlayan büyük olaylar; ayrıntılı listede aynı piyasası aynı
+ *  kapanıştan ölçülenler. `rowsOf`: kaydın piyasa satırları. */
+export function sameStart(record, records, rowsOf = () => []) {
+  const mine = rowsOf(record);
+  const shared = (other) => rowsOf(other).some((row) => mine.some(({ symbol, base }) => symbol === row.symbol && base === row.base));
+  return records.filter((other) => other !== record
+    && (record.kind !== 'detail' && other.kind !== 'detail' ? other.date === record.date : shared(other)));
 }
 
 // --- Süreler ------------------------------------------------------------------------------------------------------
@@ -89,6 +111,7 @@ export function effectLength(market) {
 
 const TOP = 30;
 const GAP = { min: 56, max: 130, perMonth: 4 };
+const DENSE = { min: 36, max: 60, perMonth: 4 };
 
 /** Tarihin ay olarak yeri: "2026-01-16" → 24312,48. Tam sayı o ayın ilk günüdür. */
 function monthOf(day) {
@@ -97,10 +120,10 @@ function monthOf(day) {
 }
 
 /** Satırların yüksekliği (piksel): aralık geçen zamanla büyür, ama satırlar binmez ve uzun boşluk sayfayı uzatmaz. */
-export function rulerPositions(records) {
+export function rulerPositions(records, gap = GAP) {
   let y = TOP;
   return records.map((record, i) => {
-    if (i) y += Math.min(GAP.max, Math.max(GAP.min, (monthOf(records[i - 1].date) - monthOf(record.date)) * GAP.perMonth));
+    if (i) y += Math.min(gap.max, Math.max(gap.min, (monthOf(records[i - 1].date) - monthOf(record.date)) * gap.perMonth));
     return y;
   });
 }
@@ -121,21 +144,25 @@ export function rulerTicks(records, positions) {
   return ticks;
 }
 
+const visible = () => (state.kind === 'detail' ? detailRows(state.records, state.details.records, state.details, languageChoice())
+  : filterRecords(state.records, state.kind));
+
 /** Açık olayın komşuları: tablodan açıldıysa kendi türünün olayları, listeden açıldıysa süzgeçte görünenler. */
-const siblings = (record) => (state.type ? state.records.filter(({ type }) => type === record.type) : filterRecords(state.records, state.kind));
-const marketsOf = (record) => state.effects?.[record.id] ?? [];
+const siblings = (record) => (state.type ? state.records.filter(({ type }) => type === record.type) : visible());
+const effectsOf = (record) => (record.kind === 'detail' ? state.details : state).effects;
+const marketsOf = (record) => effectsOf(record)?.[record.id] ?? [];
 
 function reaction(record) {
   const cell = span('olaylar-tepki');
   const [first] = marketsOf(record);
-  if (first?.unusual) cell.append(span('', marketName(first.symbol)), ' ', change(first.d5));
+  if (first?.unusual) cell.append(span('', marketName(first.symbol)), ' ', change(first.d5, first.points));
   return cell;
 }
 
 const isOngoing = (record) => record.kind === 'event' && record.status === 'ongoing';
 
 function rowButton(record, y) {
-  const row = element('button', 'olaylar-satir');
+  const row = element('button', record.kind === 'detail' ? 'olaylar-satir kucuk' : 'olaylar-satir');
   row.type = 'button';
   row.dataset.kayit = record.id;
   row.style.setProperty('--y', `${y}px`);
@@ -143,34 +170,57 @@ function rowButton(record, y) {
   const name = span('olaylar-baslik');
   name.append(ownText('span', 'olaylar-ad', record.title[languageChoice()]));
   if (isOngoing(record)) name.append(span('olaylar-hap', 'Sürüyor'));
-  row.append(span(`olaylar-nokta ${kind}`.trim()), ownText('span', 'olaylar-tarih', isoDay(record.date)), name, reaction(record));
+  row.append(span(`olaylar-nokta ${kind}`.trim()), ownText('span', 'olaylar-tarih', isoDay(record.date)), name);
+  if (state.kind === 'detail') row.append(span('olaylar-konu', record.kind === 'election' ? 'Seçim' : record.topic ? TOPICS[record.topic] : ''));
+  row.append(reaction(record));
   return row;
 }
 
+function placed(node, y) {
+  node.style.setProperty('--y', `${y}px`);
+  return node;
+}
+
+function yearMarks(records, positions) {
+  return rulerTicks(records, positions).flatMap(({ y, year, quarter }) => {
+    const tick = placed(element('i', `olaylar-cizgi ${year ? 'yilbasi' : quarter ? 'ceyrek' : ''}`.trim()), y);
+    return year ? [tick, placed(ownText('span', 'olaylar-yil', String(year)), y)] : [tick];
+  });
+}
+
+/** Sık listede her ayın ilk satırının yanına ayın adı, yılın ilk satırının yanına yıl yazılır. */
+function monthMarks(records, positions) {
+  const monthName = new Intl.DateTimeFormat(locale(), { month: 'short', timeZone: 'UTC' });
+  return records.flatMap(({ date }, i) => {
+    const before = records[i - 1]?.date ?? '';
+    if (before.slice(0, 7) === date.slice(0, 7)) return [];
+    const newYear = before.slice(0, 4) !== date.slice(0, 4);
+    const text = newYear ? date.slice(0, 4) : monthName.format(new Date(date));
+    return [placed(element('i', `olaylar-cizgi ${newYear ? 'yilbasi' : 'ceyrek'}`), positions[i]),
+      placed(ownText('span', newYear ? 'olaylar-yil' : 'olaylar-ay', text), positions[i])];
+  });
+}
+
 function drawRuler() {
-  const records = filterRecords(state.records, state.kind);
-  const positions = rulerPositions(records);
-  const nodes = [];
-  for (const { y, year, quarter } of rulerTicks(records, positions)) {
-    const tick = element('i', `olaylar-cizgi ${year ? 'yilbasi' : quarter ? 'ceyrek' : ''}`.trim());
-    tick.style.setProperty('--y', `${y}px`);
-    nodes.push(tick);
-    if (!year) continue;
-    const label = ownText('span', 'olaylar-yil', String(year));
-    label.style.setProperty('--y', `${y}px`);
-    nodes.push(label);
-  }
+  const dense = state.kind === 'detail';
+  const records = visible();
+  const positions = rulerPositions(records, dense ? DENSE : GAP);
+  const marks = (dense ? monthMarks : yearMarks)(records, positions);
   const ruler = $('olaylar-cetvel');
-  ruler.replaceChildren(...nodes, ...records.map((record, i) => rowButton(record, positions[i])));
+  ruler.classList.toggle('sik', dense);
+  ruler.replaceChildren(...marks, ...records.map((record, i) => rowButton(record, positions[i])));
+  if (!records.length && (!dense || state.details.records.length)) ruler.append(element('p', 'olaylar-soluk olaylar-bos', 'Bu seçimde olay yok.'));
   ruler.style.setProperty('--y', `${(positions.at(-1) ?? 0) + TOP + 10}px`);
   $('olaylar-sayi').textContent = `${records.length} kayıt`;
 }
 
 /** Kaydın piyasa satırı yokken yazılacak neden: yükleniyor, alınamadı ya da o tarihin fiyatı yok. */
-function whyEmpty() {
+function whyEmpty(record) {
+  const { effects, failed, missing } = record.kind === 'detail' ? state.details : state;
   // VIX tek başına satır açmaz: yalnız o eksikse neden o değildir.
-  if (state.failed || state.missing.some((symbol) => symbol !== '^VIX')) return 'Fiyatlar alınamadı';
-  return state.effects ? 'Bu tarihin fiyatı yok' : 'Fiyatlar yükleniyor…';
+  const lost = record.markets ? record.markets.some((symbol) => missing.includes(symbol)) : missing.some((symbol) => symbol !== '^VIX');
+  if (failed || lost) return 'Fiyatlar alınamadı';
+  return effects ? 'Bu tarihin fiyatı yok' : 'Fiyatlar yükleniyor…';
 }
 
 // --- Açılan olay --------------------------------------------------------------------------------------------------
@@ -198,7 +248,7 @@ function marketTable(markets) {
     if (market.symbol === '^VIX') name.append(tipMark('S&P 500 için beklenen dalgalanma. Yükselmesi piyasanın tedirgin olduğunu gösterir.'));
     row.append(name, ...[market.d1, market.d5, market.d20].map((value) => {
       const cell = element('td');
-      cell.append(change(value));
+      cell.append(change(value, market.points));
       return cell;
     }));
     return row;
@@ -212,7 +262,7 @@ function marketTable(markets) {
 const CHART = { height: 190, left: 50, right: 6, top: 14, bottom: 30 };
 
 /** Seçilen piyasanın çizgisi: olaydan 20 işlem günü önce, 60 gün sonra; sıfır = olay öncesi kapanış. */
-function drawChart(svg, { path, path_at: eventAt }) {
+function drawChart(svg, { path, path_at: eventAt, points }) {
   const width = svg.clientWidth;
   if (!width) return;
   const [low, high] = [Math.min(0, ...path), Math.max(0, ...path)];
@@ -225,7 +275,7 @@ function drawChart(svg, { path, path_at: eventAt }) {
   };
   const levels = [0, ...[high, low].filter((value) => Math.abs(y(value) - y(0)) > 16)];
   const nodes = levels.map((value) => {
-    const node = label(percent(value, true), [0, y(value) + 4], 'start', 'olaylar-eksen');
+    const node = label(changeText(value, points), [0, y(value) + 4], 'start', 'olaylar-eksen');
     node.setAttribute('translate', 'no');
     return node;
   });
@@ -252,7 +302,7 @@ function marketCard(record) {
   card.append(heading);
   const markets = marketsOf(record);
   if (!markets.length) {
-    card.append(element('p', 'olaylar-soluk', whyEmpty()));
+    card.append(element('p', 'olaylar-soluk', whyEmpty(record)));
     return card;
   }
   const columns = element('div', 'olaylar-iki');
@@ -261,7 +311,7 @@ function marketCard(record) {
   chart.append(element('div', 'olaylar-soluk'), svgNode('svg', { role: 'img' }));
   columns.append(chart);
   card.append(columns);
-  const twins = sameStart(record, state.records);
+  const twins = sameStart(record, state.kind === 'detail' ? [...state.records, ...state.details.records] : state.records, marketsOf);
   if (twins.length) {
     const line = element('p', 'olaylar-aynigun olaylar-soluk');
     line.append(span('', 'Aynı gün başladı, sayılar ayrılamaz:'));
@@ -292,7 +342,7 @@ function localToday() {
 function lengthCards(record) {
   const cards = element('div', 'olaylar-iki');
   const [first] = marketsOf(record);
-  const effect = first ? effectLength(first) : { text: state.effects ? 'Ölçülemedi' : '–', detail: whyEmpty() };
+  const effect = first ? effectLength(first) : { text: state.effects ? 'Ölçülemedi' : '–', detail: whyEmpty(record) };
   cards.append(
     box(record.kind === 'election' ? 'Yönetim ne kadar sürdü?' : 'Olay ne kadar sürdü?', eventLength(record, localToday())),
     box('Piyasa etkisi ne kadar sürdü?', effect,
@@ -304,7 +354,9 @@ function lengthCards(record) {
 /** Süre ve piyasa kutuları; fiyat sonradan gelince yalnız bunlar yenilenir (başlık, odak ve animasyon yerinde kalır). */
 function fillCards(record) {
   const focused = document.activeElement?.dataset.cizgi;
-  $('olaylar-kutular').replaceChildren(lengthCards(record), marketCard(record));
+  // Küçük olayın süresi yazılmaz; piyasa kutusu yalnız kendi piyasası olan olayda çıkar.
+  const cards = record.kind !== 'detail' ? [lengthCards(record), marketCard(record)] : record.markets ? [marketCard(record)] : [];
+  $('olaylar-kutular').replaceChildren(...cards);
   drawOpenChart();
   if (focused) $('olaylar-kutular').querySelector(`[data-cizgi="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
 }
@@ -322,6 +374,7 @@ function fillRecord(record) {
   const marks = element('div', 'olaylar-alt');
   marks.append(ownText('span', '', isoDay(record.date)));
   if (record.kind === 'election') marks.append(span('olaylar-hap secim', 'Seçim ve yönetim'));
+  if (record.topic) marks.append(span('olaylar-soluk', TOPICS[record.topic]));
   if (isOngoing(record)) marks.append(span('olaylar-hap', 'Sürüyor'));
   const list = siblings(record);
   const at = list.indexOf(record);
@@ -510,15 +563,21 @@ function closeRecord() {
 
 // --- Veri ---------------------------------------------------------------------------------------------------------
 
-function showStatus(text, retry) {
+const NAMED = 6; // uyarıda adı yazılan en çok piyasa; kalanı sayıyla
+const missingText = (symbols) => (symbols.length ? `Fiyatı alınamayan piyasalar: ${symbols.slice(0, NAMED).map(marketName).join(', ')}${
+  symbols.length > NAMED ? ` +${symbols.length - NAMED}` : ''}` : '');
+
+/** Uyarı satırı: ana listenin, "Detaylı" açıkken onun da uyarısı. "Yeniden dene" yalnız eksik kalanı ister. */
+function showWarnings() {
+  const parts = [[state, load], ...(state.kind === 'detail' ? [[state.details, loadDetails]] : [])].filter(([part]) => part.warning);
   const line = $('olaylar-durum');
-  line.replaceChildren(...(text ? [span('', text)] : []));
-  line.dataset.durum = text ? 'uyari' : 'bos';
-  line.hidden = !text;
-  if (!retry) return;
+  line.replaceChildren(...[...new Set(parts.map(([{ warning }]) => warning))].map((text) => span('', text)));
+  line.dataset.durum = parts.length ? 'uyari' : 'bos';
+  line.hidden = !parts.length;
+  if (!parts.length) return;
   const button = element('button', 'dugme', 'Yeniden dene');
   button.type = 'button';
-  button.addEventListener('click', load);
+  button.addEventListener('click', () => parts.forEach(([, retry]) => retry()));
   line.append(button);
 }
 
@@ -534,13 +593,14 @@ async function loadList() {
   const { records, types } = await fetchWorldEvents();
   Object.assign(state, { records, types });
   fillTypeChoice();
+  if (state.details.records.length) fillYears(); // ayrıntılı liste önce geldiyse eski yıllar eksiktir
 }
 
 async function load() {
   if (state.loading) return;
   state.loading = true;
-  state.failed = false;
-  showStatus('');
+  Object.assign(state, { failed: false, warning: '' });
+  showWarnings();
   try {
     await loadList();
     redraw();
@@ -551,23 +611,67 @@ async function load() {
       for (const answer of Object.values(state.tables)) answer.old = true;
       if (state.type && !state.open) loadType(state.type);
     }
-    if (missing.length) showStatus(`Fiyatı alınamayan piyasalar: ${missing.map(marketName).join(', ')}`, true);
+    state.warning = missingText(missing);
   } catch (error) {
     state.failed = true;
-    showStatus(state.records.length ? 'Piyasa fiyatları alınamadı.' : error.message, true);
+    state.warning = state.records.length ? 'Piyasa fiyatları alınamadı.' : error.message;
   } finally {
     state.loading = false;
   }
+  showWarnings();
   if (state.records.length) redraw();
+}
+
+function fillTopics() {
+  const buttons = Object.entries({ '': 'Hepsi', ...TOPICS }).map(([topic, name]) => {
+    const button = element('button', '', name);
+    button.type = 'button';
+    button.dataset.konu = topic;
+    button.setAttribute('aria-pressed', String(topic === state.details.topic));
+    return button;
+  });
+  $('olaylar-konular').prepend(...buttons);
+}
+
+function fillYears() {
+  const years = [...new Set(detailRows(state.records, state.details.records, { topic: '', year: '', query: '' }, languageChoice())
+    .map(({ date }) => date.slice(0, 4)))];
+  $('olaylar-yil-sec').replaceChildren(new Option('Bütün yıllar', ''), ...years.map((year) => new Option(year, year)));
+  $('olaylar-yil-sec').value = state.details.year;
+}
+
+/** "Detaylı" ilk açıldığında listeyi, ardından kendi piyasalarının hareketini alır; fiyatlar gelene kadar liste okunur. */
+async function loadDetails() {
+  const { details } = state;
+  if (details.loading || (details.loadedOn === localToday() && !details.missing.length)) return;
+  Object.assign(details, { loading: true, failed: false, warning: '' });
+  showWarnings();
+  try {
+    if (!details.records.length) {
+      details.records = (await fetchEventDetails()).records;
+      fillYears();
+      redraw();
+    }
+    const { effects, missing } = await fetchEventDetailEffects();
+    Object.assign(details, { effects, missing, warning: missingText(missing), loadedOn: localToday() });
+  } catch (error) {
+    details.failed = true;
+    details.warning = details.records.length ? 'Piyasa fiyatları alınamadı.' : error.message;
+  } finally {
+    details.loading = false;
+  }
+  showWarnings();
+  redraw();
 }
 
 /** Sayfa açılınca: süreler bugüne göre yazıldığı için ekran yeniden çizilir; fiyat günde bir, eksikse her açılışta alınır. */
 function openPage() {
   if (state.loadedOn === localToday() && !state.missing.length) redraw();
   else load();
+  if (state.kind === 'detail') loadDetails();
 }
 
-const byId = (id) => state.records.find((record) => record.id === id);
+const byId = (id) => [...state.records, ...state.details.records].find((record) => record.id === id);
 
 /** Kaydı Olaylar ekranında açar (grafikteki işaretten). Liste okunamazsa ekran nedenini kendisi yazar. */
 export async function openWorldEvent(id) {
@@ -621,6 +725,25 @@ export function setupWorldEventsPage() {
     if (!chosen) return;
     state.kind = chosen.dataset.tur;
     for (const button of $('olaylar-suzgec').querySelectorAll('[data-tur]')) button.setAttribute('aria-pressed', String(button === chosen));
+    $('olaylar-konular').hidden = state.kind !== 'detail';
+    drawRuler();
+    showWarnings();
+    if (state.kind === 'detail') loadDetails();
+  });
+  fillTopics();
+  $('olaylar-konular').addEventListener('click', (event) => {
+    const chosen = event.target.closest('[data-konu]');
+    if (!chosen) return;
+    state.details.topic = chosen.dataset.konu;
+    for (const button of $('olaylar-konular').querySelectorAll('[data-konu]')) button.setAttribute('aria-pressed', String(button === chosen));
+    drawRuler();
+  });
+  $('olaylar-yil-sec').addEventListener('change', ({ target }) => {
+    state.details.year = target.value;
+    drawRuler();
+  });
+  $('olaylar-ara').addEventListener('input', ({ target }) => {
+    state.details.query = target.value;
     drawRuler();
   });
   document.addEventListener('keydown', (event) => {

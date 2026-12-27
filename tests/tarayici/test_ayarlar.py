@@ -55,7 +55,7 @@ def test_settings_open_as_full_page_with_icon_menu_beside_content(app):
         "#ayarlar-liste .ayar-oge:not([hidden]):not(.cikis)", "es => es.filter(e => !e.querySelector('svg.ayar-ikon')).length")
     assert missing == 0
     shown = app.page.eval_on_selector_all(".ayar-icerik:not([hidden])", "es => es.map(e => e.dataset.bolum)")
-    assert shown == ["tema", "acilis", "saat"]
+    assert shown == ["tema", "yerlesim", "acilis", "saat"]
     assert "Language" in app.page.inner_text("#ayarlar-liste [data-bolum='dil']")  # dili bilmeyen de bulur
     open_section(app, "dil")
     assert app.page.is_visible("#ayarlar-liste") and app.page.is_hidden(".ayar-icerik[data-bolum='tema']")

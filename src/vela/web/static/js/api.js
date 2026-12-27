@@ -246,7 +246,8 @@ export const deleteHistoryItem = (id) => sendJson('DELETE', `/api/history/${id}`
 export const compareHistory = (ids) => sendJson('POST', '/api/history/compare', { ids });
 
 // G-114: izleme listesi için son kapanış ve günlük değişim (gecikmeli günlük veri).
-export const fetchQuotes = (symbols) => getJson(`/api/quotes?symbols=${encodeURIComponent(symbols.join(','))}`);
+/** Son fiyatlar; `spark`: satırlarda bir aylık kapanışlar da gelsin (Pano, G-1971). */
+export const fetchQuotes = (symbols, spark = false) => getJson(`/api/quotes?symbols=${encodeURIComponent(symbols.join(','))}${spark ? '&spark=1' : ''}`);
 
 
 export function fetchVersion() {
@@ -341,6 +342,8 @@ export const fetchDataHealth = (universe, refresh = false) =>
 export const fetchCalendar = (refresh = false) => getJson(`/api/calendar?refresh=${refresh}`); // 07.12
 export const fetchWorldEvents = () => getJson('/static/olaylar.json'); // Haberler → Olaylar: elle yazılan liste (G-1599)
 export const fetchWorldEventEffects = () => getJson('/api/world-events/effects'); // olaylardan sonraki piyasa hareketi (G-1600)
+export const fetchEventDetails = () => getJson('/static/olaylar-detay.json'); // Olaylar → Detaylı: küçük ama önemli olaylar (G-1960)
+export const fetchEventDetailEffects = () => getJson('/api/world-events/details/effects');
 export const fetchCausality = (symbol, sector) => getJson(`/api/causality/${encodeURIComponent(symbol)}${sector ? '?sector=true' : ''}`); // Nedensellik (G-1615)
 export const fetchSimilarDays = (symbol, { day, sector, peers }) => getJson(
   `/api/causality/${encodeURIComponent(symbol)}/similar?day=${day}${sector ? '&sector=true' : ''}${peers ? '&peers=true' : ''}`); // benzer geçmiş günler

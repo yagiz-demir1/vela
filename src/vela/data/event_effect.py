@@ -35,6 +35,7 @@ SYMBOLS = tuple(dict.fromkeys((*WORLD, FEAR, OLD_OIL, *OWN_INDEX.values())))
 # Yahoo'nun günlük vadeli kapanışı oturum sonu (17.00) değil uzlaşma fiyatıdır. Ölçüm 26.12.2026, 19–21 gün, o saatteki
 # fiyattan ortanca fark: altın 13.30'da 0,8 bp (17.00'de 34), WTI 14.30'da 3,9 bp (21). Brent de en çok 14.30'a uyuyor.
 SETTLEMENT = {"GC=F": "13:30", "BZ=F": "14:30", "CL=F": "14:30"}
+YIELDS = {"^TNX"}
 NEW_YORK = ZoneInfo("America/New_York")
 
 
@@ -96,30 +97,44 @@ def path(close: pd.Series, base: int) -> dict:
 
 def effects(records: list[dict], closes: dict[str, pd.Series]) -> dict[str, list[dict]]:
     """Kayıt → ölçülebilen piyasalar. Seçimde önce ülkenin kendi endeksi; kalanı en güçlü hareketten başlar, VIX en
-    sondadır. Her satırda küçük grafiği de (`path`) vardır. `closes`: sembol → pozitif, tarih sıralı günlük kapanış."""
+    sondadır. Ayrıntılı listenin kaydında (`kind` "detail") yalnız kendi piyasaları (`markets`) ölçülür: küçük olayda beş
+    dünya piyasasından biri şansla da çok oynar. Her satırda küçük grafiği de (`path`) vardır. `closes`: sembol →
+    pozitif, tarih sıralı günlük kapanış."""
     result = {}
     for record in records:
-        own = OWN_INDEX.get(record.get("country", ""))
+        detail = record["kind"] == "detail"
+        index = OWN_INDEX.get(record.get("country", ""))
+        own = record.get("markets", []) if detail else [index] if index else []
         rows = []
-        for symbol in dict.fromkeys(([own] if own else []) + list(WORLD)):
+        for symbol in dict.fromkeys([*own, *(() if detail else WORLD)]):
             row = measured(symbol, record, closes)
-            if row:
-                rows.append({**row, "own": symbol == own})
+            if row and all(row["symbol"] != other["symbol"] for other in rows):  # Brent yerine WTI ölçüldüyse WTI ikinci kez yazılmaz
+                rows.append({**row, "own": symbol in own})
         rows.sort(key=lambda row: (not row["own"], -(row["strength"] or 0)))
-        if rows and (fear := measured(FEAR, record, closes)):
+        if rows and not detail and (fear := measured(FEAR, record, closes)):
             rows.append({**fear, "own": False})
         for row in rows:
             row |= path(closes[row["symbol"]], row["base"])
+            if row["symbol"] in YIELDS:
+                in_points(row, float(closes[row["symbol"]].iloc[row["base"]]))
             row["base"] = closes[row["symbol"]].index[row["base"]].strftime("%Y-%m-%d")
         result[record["id"]] = rows
     return result
 
 
+def in_points(row: dict, base: float) -> None:
+    """Tahvil getirisinin değişimi yüzde değil puandır: %4,00 → %4,20 = +0,20. `strength` değişmez."""
+    def points(value: float | None) -> float | None:
+        return None if value is None else round(value * base, 4)
+
+    row |= {key: points(row[key]) for key in ("d1", "d5", "d20")} | {"path": [points(value) for value in row["path"]], "points": True}
+
+
 def measured(symbol: str, record: dict, closes: dict[str, pd.Series]) -> dict | None:
-    """Kaydın bir piyasadaki hareketi; `symbol` ölçülen sembol, `base` taban satırıdır. Brent'in yetmediği yerde WTI."""
+    """Kaydın bir piyasadaki hareketi (`trade_day`: tepkinin ilk işlem günü olay gününden ayrıysa); `symbol` ölçülen sembol, `base` taban satırıdır. Brent'in yetmediği yerde WTI."""
     close = closes.get(symbol)
     if close is not None:
-        base = base_row(close.index, symbol, record["date"], record.get("known"))
+        base = base_row(close.index, symbol, record.get("trade_day", record["date"]), record.get("known"))
         effect = market_effect(close, base)
         if effect:
             return {"symbol": symbol, "base": base, **effect}
