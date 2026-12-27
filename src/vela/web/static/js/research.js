@@ -223,10 +223,6 @@ function setupSource() {
     }
     // G-903: kendi kodunda tek aday vardır, sayısı sorulmaz.
     $('arastirma-butce').closest('label').hidden = single;
-    for (const note of document.querySelectorAll('#arastirma-amac-notu [data-kaynak-notu]')) {
-      note.hidden = note.dataset.kaynakNotu !== currentSource;
-    }
-    $('arastirma-amac-notu').hidden = ownRules(); // form kendini anlatır
     // Ekranda bir hata mesajı varsa üstüne yazılmaz.
     const shown = $('arastirma-durum').dataset.durum;
     if (page.data ? shown === page.data.session.status : shown === 'bos') renderStatus(page.data);

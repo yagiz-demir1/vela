@@ -85,3 +85,52 @@ def test_no_text_from_scripts_or_server_is_longer_than_the_limit():
     texts = _script_and_server_texts()
     assert len(texts) > 100_000  # denetim gerçekten kaynak okuyor
     assert [key for key in exact if len(key) > LIMIT and key in texts] == []
+
+
+# G-1795 (Yağız 27.12): sayfalarda açıklama notu yok; anlatım rehberde.
+MOVED_TO_GUIDE = (
+    "Her test ve atölye denemesi kendiliğinden burada görünür.",
+    "Atölyeden yalnız umut veren denemeler listelenir; kayıtlar silinmez.",
+    "Umut veren: Sharpe'ı al-tut'tan yüksek, en az 3 işlemli, geleceğe bakmayan.",
+    "Kesikli çizgi: ortanca (en çok son 10 yıl).",
+    "Testler bir bilançoyu ancak açıklandığı günden sonra kullanır.",
+    "Sadece geliştirme dönemi; her sembol bir deneme sayılır.",
+    "Sık al-sat pahalıdır: her gün işlem yılda yaklaşık 250 alım ve 250 satım demektir.",
+    "Fiyat stopun ötesinde açılırsa açılıştan çıkılır.",
+    "Teminat her kapanışta denetlenir; yetmezse pozisyon küçülür.",
+    "Kendi göstergelerin (★) hep testin mumuyla hesaplanır.",
+    "Bütün kombinasyonlar yalnız geliştirme döneminde test edilir ve iyiden kötüye sıralanır.",
+    "Tek sembolde iyi görünen strateji oraya şansla uymuş olabilir.",
+    "Finansal oranlar açıklandığı günden sonra kullanılır.",
+    "Kutu boyu: piyasa değeri. Renk: seçilen dönemdeki değişim.",
+    "Temel 46 puan: ucuzluk 23 (F/K, PD/DD, FD/FAVÖK).",
+    "Kaynaklar: Fed, ECB, BoE, BoJ, TCMB, BLS, Eurostat, ONS.",
+    "Yalnız başlık, kaynak ve zaman saklanır; arşiv bu bilgisayardadır.",
+    "Her başlık bir kez sınıflanır: olay türü, bölge, önem.",
+    "Stratejiler, göstergeler, kağıt işlemler, alarmlar, çizimler ve listeler.",
+    "Örnek: risk %1, zarar kes %4 → pozisyon %25.",
+    "Kayma, 60 günlük oynaklık ve dolar hacminden tahmin edilir.",
+    "Örnek: haftalık kapanış > haftalık 10'luk ortalama = trend yukarı.",
+)
+
+
+def test_pages_have_no_explanation_notes():
+    html = _html()
+    for mark in ("aciklama-ayrinti", "arastirma-zaman-notu", "arastirma-amac-notu", "formul-yardimi",
+                 'id="toplu-aciklama"', 'id="saglik-not"', "kod-ipucu", "hesap-bilgi"):
+        assert mark not in html, mark
+
+
+def test_removed_notes_are_told_in_the_guide():
+    html = _html()
+    guide = (STATIC_DIR / "js" / "guide-topics.js").read_text(encoding="utf-8").replace("\\'", "'")
+    for text in MOVED_TO_GUIDE:
+        assert text not in html, text
+        assert text in guide, text
+
+
+def test_data_sources_of_the_financials_are_in_about_not_beside_the_statements():
+    html = _html()
+    assert 'aria-label="Finansallar hakkında"' not in html
+    about = html.split('data-bolum="hakkinda"')[1].split("</section>")[0]
+    assert all(name in about for name in ("İş Yatırım", "SEC", "Yahoo Finance"))

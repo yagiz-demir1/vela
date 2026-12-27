@@ -10,7 +10,6 @@ def run_compare(app):
     app.reveal("#strateji-karsilastir")
     app.page.click("#strateji-karsilastir")
     app.page.wait_for_selector("#karsilastir-secenekleri input:checked")
-    assert "grafikteki sembolde" in app.page.inner_text("#karsilastir-not")
     app.page.click("#karsilastir-tamam")
     app._wait("() => document.getElementById('strateji-karsilastir').disabled === false"
               " && document.getElementById('strateji-durum').dataset.durum !== 'calisiyor'",

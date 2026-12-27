@@ -383,13 +383,13 @@ def test_long_history_table_scrolls_and_opens_at_the_newest_period(app):
     assert app.problems == []
 
 
-def test_info_boxes_are_shown_and_charts_hidden_without_statements(app):
+def test_no_side_boxes_and_charts_hidden_without_statements(app):
     app.open("#GC%3DF/finansallar")
     app.page.wait_for_function("() => { const t = document.getElementById('finansal-mesaj').innerText;"
                                " return t && !t.startsWith('Yükleniyor'); }")  # bekleme metni uzun da olabilir
     assert not app.page.is_visible("#finansal-egilim")
-    info = app.page.inner_text(".finansal-bilgi")
-    assert "Varlık türüne göre" not in info and "Yahoo Finance" in info  # G-1665: tür kutusu kaldırıldı
+    page = app.page.inner_text("body")
+    assert "Varlık türüne göre" not in page and "Veri kaynağı" not in page  # G-1665, G-1795: yan kutular kaldırıldı
     assert app.problems == []
 
 
