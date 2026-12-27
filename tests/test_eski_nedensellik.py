@@ -24,7 +24,8 @@ def test_the_old_page_and_its_routes_are_gone(tmp_path):
 def test_no_screen_text_points_to_the_old_page():
     files = [STATIC / "index.html", STATIC / "css" / "app.css", *sorted((STATIC / "js").glob("*.js")),
              *sorted((STATIC / "i18n").glob("*.json"))]
-    words = ("İlişki istatistiği", "Haber araması", "api/causal", 'data-sayfa="nedensellik"', "#nd-", '"nd-', ".nd-", "sayfa-nedensellik")
+    # G-1791: yeni Nedensellik ekranı eski sayfanın adını ve düğme kimliğini kullanır; eski sayfanın kendi parçaları yine aranır
+    words = ("İlişki istatistiği", "Haber araması", "api/causal/", "#nd-", '"nd-', ".nd-")
     left = {f"{path.name}: {word}" for path in files for word in words if word in path.read_text(encoding="utf-8")}
     assert left == set()
 
