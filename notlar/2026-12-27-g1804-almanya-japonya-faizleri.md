@@ -7,3 +7,7 @@ seriler gösterge ve formül olarak da kullanılır (`getiri_de_10()`, `getiri_j
 - Almanya 1997'den (30 yıl 2000'den), Japonya 1974'ten (10 yıl 1986'dan, 30 yıl 1999'dan) başlar.
 - Japonya'nın biten ayları ve bu ayı ayrı dosyalardadır; ikisi birlikte okunur.
 - Güncelleme öteki günlük serilerle aynı haftalık makro önerisindedir.
+
+## Test sunucusunun portu
+Öneride tarayıcı testlerinin bir parçası düştü ("address already in use"): sahte sunucu boş portu sorup bırakıyor, uygulama
+kurulurken başka test süreci alıyordu. `tests/tarayici/sunucu.py` artık portu baştan tutar ve açık soketi sunucuya verir.

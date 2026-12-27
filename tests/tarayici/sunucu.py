@@ -272,7 +272,11 @@ class RunningServer:
 
     def __init__(self, store_root, port: int | None = None):
         self.store_root = Path(store_root)
-        self.port = port or free_port()
+        # Port hemen tutulur ve sunucuya açık soket verilir (G-1804): önce boş port sorulup uygulama kurulurken port
+        # bırakılınca aynı anda çalışan başka bir test süreci onu alabiliyordu ("address already in use").
+        self.socket = socket.socket()
+        self.socket.bind(("127.0.0.1", port or 0))
+        self.port = self.socket.getsockname()[1]
         # Ekrandan yapılan strateji testleri geçici veritabanına yazılır (G-095), depodaki results/ dosyasına değil.
         app = create_app(source=fake_source, store_root=store_root, hourly_source=fake_hourly_source,
                          financials_source=fake_financials_source, results_db=Path(store_root) / "sonuclar.sqlite",
@@ -285,7 +289,7 @@ class RunningServer:
         self.requests = RequestCounter(app)
         self.server = uvicorn.Server(uvicorn.Config(self.requests, host="127.0.0.1", port=self.port,
                                                     log_level="warning"))
-        self.thread = threading.Thread(target=self.server.run, daemon=True)
+        self.thread = threading.Thread(target=self.server.run, args=([self.socket],), daemon=True)
 
     @property
     def url(self) -> str:
