@@ -390,7 +390,7 @@ def test_question_leads_to_the_settings_without_a_link(app):
     choose(app, "war")
     app.page.click(ASK)
     app.page.locator(NOTE).get_by_role("button", name="Yapay zekânı bağla").click()
-    app.page.wait_for_selector("#ayarlar-baglanti-ac", state="visible")
+    app.page.wait_for_selector("#ayarlar-baglanti-programlar .yz-satir", state="visible")
     assert app.problems == []
 
 

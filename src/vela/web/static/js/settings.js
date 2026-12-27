@@ -109,12 +109,19 @@ function showDataAccess(info) {
 }
 
 // G-1550, G-1780: yapay zeka bağlantısı. Site kipinde yolu yoktur; alanı da gizlidir.
-const aiLink = { picking: false, link: { acik: false, kurulum: [], son: null }, programs: [], byHand: false };
+const aiLink = { link: { acik: false, kurulum: [], son: null }, programs: [], byHand: false };
 const PROGRAM_TEXT = { bagli: 'Bağlı', eski: 'Adres değişti; yeniden bağla.', var: 'Bu bilgisayarda bulundu', yok: 'Bu bilgisayarda yok' };
+const DOWNLOAD_PAGES = {
+  'Claude Code': 'https://code.claude.com/docs/en/setup',
+  Codex: 'https://developers.openai.com/codex/cli',
+  'Gemini CLI': 'https://geminicli.com/docs/get-started/installation/',
+  Cursor: 'https://cursor.com/download',
+};
 
-function aiRow(name, note, actions, { on = false, translate = false } = {}) {
+/** `actions`: [yazı, işlev ya da açılacak adres] */
+function aiRow(name, note, actions, { on = false, big = false, translate = false } = {}) {
   const row = document.createElement('div');
-  row.className = 'yz-satir';
+  row.className = big ? 'yz-satir buyuk' : 'yz-satir';
   const label = document.createElement('div');
   const title = document.createElement('div');
   title.className = on ? 'yz-ad acik' : 'yz-ad';
@@ -125,43 +132,41 @@ function aiRow(name, note, actions, { on = false, translate = false } = {}) {
   detail.textContent = note;
   label.append(title, detail);
   row.append(label, ...actions.map(([text, run]) => {
-    const button = document.createElement('button');
-    button.type = 'button';
+    const isLink = typeof run === 'string';
+    const button = document.createElement(isLink ? 'a' : 'button');
     button.className = 'dugme';
     button.textContent = text;
-    button.addEventListener('click', run);
+    if (isLink) Object.assign(button, { href: run, target: '_blank', rel: 'noopener' });
+    else {
+      button.type = 'button';
+      button.addEventListener('click', run);
+    }
     return button;
   }));
   return row;
 }
 
+// G-1783: bağlı olanlar büyük ve üstte; hiçbiri bağlı değilse hepsi aynı büyüklükte.
 function drawAiLink() {
-  const { picking, link, programs, byHand } = aiLink;
+  const { link, programs, byHand } = aiLink;
   const linked = link.acik ? programs.filter((item) => ['bagli', 'eski'].includes(item.durum)) : [];
-  const list = picking ? programs : linked;
-  const rows = list.length + (byHand ? 1 : 0);
+  const rest = programs.filter((item) => !linked.includes(item));
   const lastUse = link.son ? `Son kullanım: ${moment(link.son.an)} (${link.son.arac})` : '';
   // Bağlantı hangi programın kullandığını bilmez: tek kayıt varsa son kullanım onundur.
-  const linkedNote = (state) => (state === 'bagli' && lastUse && linked.length + (byHand ? 1 : 0) === 1 ? lastUse : PROGRAM_TEXT[state]);
-  const drawn = list.map(({ ad, durum }) => {
-    const connected = linked.some((item) => item.ad === ad);
-    const actions = [];
-    if (durum === 'var' || durum === 'eski') actions.push([durum === 'eski' ? 'Yeniden bağla' : 'Bağla', () => connectProgram(ad)]);
-    if (connected) actions.push(['Bağlantıyı kes', () => disconnectProgram(ad)]);
-    return aiRow(ad, linkedNote(durum), actions, { on: durum === 'bagli' });
-  });
-  if (byHand) {
-    const note = lastUse && !linked.length ? lastUse : 'Metni kopyalayıp kendin eklersin';
-    drawn.push(aiRow('Başka bir program', note, [
-      ['Metni göster', showSetupText],
-      [linked.length ? 'Tüm bağlantıları kes' : 'Bağlantıyı kes', closeAiLink],
-    ], { translate: true }));
-  } else if (picking) {
-    drawn.push(aiRow('Başka bir program', 'Metni kopyalayıp kendin eklersin', [['Metni göster', showSetupText]], { translate: true }));
-  }
-  $('ayarlar-baglanti-programlar').replaceChildren(...drawn);
-  $('ayarlar-baglanti-ac').hidden = picking || rows > 0;
-  $('ayarlar-baglanti-ekle').hidden = picking || rows === 0;
+  const onlyByHand = byHand && !linked.length && lastUse !== '';
+  const linkedNote = (state) => (state === 'bagli' && lastUse && linked.length === 1 && !byHand ? lastUse : PROGRAM_TEXT[state]);
+  const connected = linked.map(({ ad, durum }) => aiRow(ad, linkedNote(durum), [
+    ...(durum === 'eski' ? [['Yeniden bağla', () => connectProgram(ad)]] : []),
+    ['Bağlantıyı kes', () => disconnectProgram(ad)],
+  ], { on: durum === 'bagli', big: true }));
+  const others = rest.map(({ ad, durum }) => (durum === 'yok'
+    ? aiRow(ad, PROGRAM_TEXT.yok, [['İndir', DOWNLOAD_PAGES[ad]]])
+    : aiRow(ad, PROGRAM_TEXT.var, [['Bağla', () => connectProgram(ad)]])));
+  const another = aiRow('Başka bir program', onlyByHand ? lastUse : 'Metni kopyalayıp kendin eklersin', [
+    ['Metni göster', showSetupText],
+    ...(byHand ? [[linked.length ? 'Tüm bağlantıları kes' : 'Bağlantıyı kes', closeAiLink]] : []),
+  ], { on: onlyByHand, big: onlyByHand, translate: true });
+  $('ayarlar-baglanti-programlar').replaceChildren(...connected, ...(onlyByHand ? [another, ...others] : [...others, another]));
   if (!link.acik) hideSetupText();
 }
 
@@ -179,6 +184,7 @@ function openSetupText(name) {
   choice.value = name;
   show();
   $('ayarlar-baglanti-kurulum').hidden = false;
+  $('ayarlar-baglanti-kurulum').scrollIntoView({ block: 'nearest' });
 }
 
 function showAiSetup(item) {
@@ -202,7 +208,6 @@ const aiStatus = (text) => { $('ayarlar-baglanti-durum').textContent = text; };
 
 function refreshAiLink() {
   if (onSite()) return;
-  aiLink.picking = false;
   aiStatus('');
   hideSetupText();
   readAiLink().catch((error) => aiStatus(error.message));
@@ -225,10 +230,7 @@ async function changeAiLink(request, done = '') {
 }
 
 async function connectProgram(name) {
-  const done = await changeAiLink(async () => {
-    await switchAiProgram(name, true);
-    aiLink.picking = false;
-  }, `${name} bağlandı. Orada yeni bir oturum aç; Velmast açıkken çalışır.`);
+  const done = await changeAiLink(() => switchAiProgram(name, true), `${name} bağlandı. Orada yeni bir oturum aç; Velmast açıkken çalışır.`);
   if (done || !aiLink.programs.some((item) => item.ad === name && item.durum !== 'yok')) return;
   const reason = $('ayarlar-baglanti-durum').textContent; // dosyaya yazılamadı: metin elle eklenir
   if (await changeAiLink(() => switchAiLink(true, false), reason)) openSetupText(name);
@@ -242,9 +244,6 @@ async function showSetupText() {
 }
 
 function setupAiLink() {
-  for (const id of ['ayarlar-baglanti-ac', 'ayarlar-baglanti-ekle']) {
-    $(id).addEventListener('click', () => { aiLink.picking = true; aiStatus(''); drawAiLink(); });
-  }
   $('ayarlar-baglanti-kopyala').addEventListener('click', () => copyText('ayarlar-baglanti-metin', 'ayarlar-baglanti-durum', 'Metin panoya kopyalandı.'));
 }
 

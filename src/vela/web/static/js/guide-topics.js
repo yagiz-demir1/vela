@@ -699,7 +699,7 @@ export const TOPICS = [
     title: 'Ayarlar: entegrasyon ve detaylar',
     covers: ['ayar:yapay', 'ayar:hatalar', 'ayar:hakkinda'],
     text: [
-      'Entegrasyon: "Yapay zekânı bağla" Claude Code, Codex, Cursor ya da Gemini CLI\'yi Velmast\'a bağlar (MCP).',
+      'Entegrasyon: "Bağla" Claude Code, Codex, Cursor ya da Gemini CLI\'yi Velmast\'a bağlar (MCP).',
       'Velmast yapay zekaya anahtar istemez; işi bağladığın program kendi hesabınla yapar.',
       'Detaylar: rehber, hata kaydı (bilgisayarda kalır), sürüm ve güncelleme.',
       'Kayıt yalnız bu bilgisayarda; hiçbir yere gönderilmez.',

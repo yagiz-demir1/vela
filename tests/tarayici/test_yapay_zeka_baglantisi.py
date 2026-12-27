@@ -28,6 +28,11 @@ def program(app, name):
     return app.page.locator(ROWS).filter(has=app.page.locator(".yz-ad", has_text=re.compile(f"^{name}$")))
 
 
+def big(app):
+    """Büyük gösterilen satırların adları, sırayla."""
+    return app.page.locator(f"{ROWS}.buyuk .yz-ad").all_inner_texts()
+
+
 def open_ai(app):
     app.open()
     app.page.click("#ayarlar")
@@ -37,7 +42,7 @@ def open_ai(app):
 def test_user_copies_the_text_for_another_program_and_turns_the_link_off(app):
     app.page.context.grant_permissions(["clipboard-read", "clipboard-write"])
     open_ai(app)
-    app.page.click("#ayarlar-baglanti-ac")
+    program(app, "Başka bir program").wait_for()
     assert app.page.is_hidden("#ayarlar-baglanti-kurulum")
     program(app, "Başka bir program").get_by_text("Metni göster").click()
     app.page.wait_for_selector("#ayarlar-baglanti-kurulum", state="visible")
@@ -55,10 +60,11 @@ def test_user_copies_the_text_for_another_program_and_turns_the_link_off(app):
     assert used.json()["result"]["isError"] is False
     open_section(app, "yapay")
     app.page.wait_for_function(f"() => /Son kullanım: .*\\d.* \\(scan_presets\\)/.test(document.querySelector('{ROWS}')?.textContent)")
+    assert big(app) == ["Başka bir program"]  # elle eklenen program bağlantıyı kullandı: o da bağlı sayılır
     program(app, "Başka bir program").get_by_text("Bağlantıyı kes").click()
-    app.page.wait_for_selector("#ayarlar-baglanti-ac", state="visible")
+    app.page.wait_for_function("() => document.getElementById('ayarlar-baglanti-durum').textContent === 'Bağlantı kapalı.'")
     assert app.page.is_hidden("#ayarlar-baglanti-kurulum") and app.page.text_content("#ayarlar-baglanti-metin") == ""
-    assert app.page.locator(ROWS).count() == 0
+    assert app.page.locator(ROWS).count() == 5 and big(app) == []
     assert app.problems == []
 
 
@@ -66,21 +72,52 @@ def test_user_connects_and_disconnects_a_program_with_one_button(app, ai_home):
     """G-1780: metin kopyalanmaz; kaydı Velmast yazar."""
     (ai_home / ".cursor").mkdir(parents=True)
     open_ai(app)
-    app.page.click("#ayarlar-baglanti-ac")
     program(app, "Cursor").wait_for()
     assert "Bu bilgisayarda bulundu" in program(app, "Cursor").inner_text()
-    assert "Bu bilgisayarda yok" in program(app, "Codex").inner_text() and program(app, "Codex").locator("button").count() == 0
+    assert "Bu bilgisayarda yok" in program(app, "Codex").inner_text()
     program(app, "Cursor").get_by_role("button", name="Bağla", exact=True).click()
     app.page.wait_for_selector(".yz-ad.acik")
-    assert app.page.locator(ROWS).count() == 1 and app.page.is_visible("#ayarlar-baglanti-ekle")
+    assert app.page.locator(ROWS).count() == 5 and big(app) == ["Cursor"]
     assert "yeni bir oturum aç" in app.page.text_content("#ayarlar-baglanti-durum")
     entry = json.loads((ai_home / ".cursor" / "mcp.json").read_text(encoding="utf-8"))["mcpServers"]["velmast"]
     assert entry["url"] == f"http://127.0.0.1:{app.page.evaluate('() => location.port')}/mcp"
-    app.page.click("#ayarlar-baglanti-ekle")
-    assert app.page.locator(ROWS).count() == 5
     program(app, "Cursor").get_by_text("Bağlantıyı kes").click()
     app.page.wait_for_function("() => document.getElementById('ayarlar-baglanti-durum').textContent === 'Cursor bağlantısı kesildi.'")
     assert "velmast" not in (ai_home / ".cursor" / "mcp.json").read_text(encoding="utf-8")
+    assert app.problems == []
+
+
+def test_connected_programs_are_big_and_on_top_and_the_rest_stay_equal(app, ai_home):
+    """G-1783 (Yağız 27.12): bağlı olan büyük; hiçbiri bağlı değilse hepsi aynı büyüklükte."""
+    (ai_home / ".cursor").mkdir(parents=True)
+    (ai_home / ".codex").mkdir()
+    heights = f"() => [...document.querySelectorAll('{ROWS}')].map((row) => Math.round(row.getBoundingClientRect().height))"
+    open_ai(app)
+    program(app, "Cursor").wait_for()
+    assert app.page.locator(ROWS).count() == 5 and big(app) == [] and len(set(app.page.evaluate(heights))) == 1
+    for name, expected in (("Cursor", ["Cursor"]), ("Codex", ["Codex", "Cursor"])):
+        program(app, name).get_by_role("button", name="Bağla", exact=True).click()
+        app.page.wait_for_function(f"() => document.getElementById('ayarlar-baglanti-durum').textContent.startsWith('{name} bağlandı')")
+        assert big(app) == expected
+        assert app.page.locator(f"{ROWS} .yz-ad").all_inner_texts()[:len(expected)] == expected
+    sizes = app.page.evaluate(heights)
+    assert len(sizes) == 5 and min(sizes[:2]) > max(sizes[2:]) and len(set(sizes[2:])) == 1
+    for name in ("Cursor", "Codex"):
+        program(app, name).get_by_text("Bağlantıyı kes").click()
+        app.page.wait_for_function(f"() => document.getElementById('ayarlar-baglanti-durum').textContent === '{name} bağlantısı kesildi.'")
+    assert big(app) == [] and len(set(app.page.evaluate(heights))) == 1
+    assert app.problems == []
+
+
+def test_missing_program_offers_its_official_download_page(app, ai_home):
+    open_ai(app)
+    program(app, "Claude Code").wait_for()
+    hosts = {"Claude Code": "code.claude.com", "Codex": "developers.openai.com", "Gemini CLI": "geminicli.com", "Cursor": "cursor.com"}
+    for name, host in hosts.items():
+        link = program(app, name).get_by_role("link", name="İndir", exact=True)
+        assert link.get_attribute("href").startswith(f"https://{host}/")
+        assert link.get_attribute("target") == "_blank" and "noopener" in link.get_attribute("rel")
+        assert program(app, name).locator("button").count() == 0
     assert app.problems == []
 
 
@@ -89,7 +126,6 @@ def test_unwritable_program_file_offers_its_text_instead(app, ai_home):
     path.parent.mkdir(parents=True)
     path.write_text("{ // yorum\n}", encoding="utf-8")
     open_ai(app)
-    app.page.click("#ayarlar-baglanti-ac")
     program(app, "Cursor").get_by_role("button", name="Bağla", exact=True).click()
     app.page.wait_for_selector("#ayarlar-baglanti-kurulum", state="visible")
     assert "elle ekle" in app.page.text_content("#ayarlar-baglanti-durum")

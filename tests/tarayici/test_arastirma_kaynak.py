@@ -48,7 +48,7 @@ def test_ai_needs_the_link_and_leads_to_the_connect_button(app):
     app.page.fill("#arastirma-istegi", "Trend takip eden stratejiler bul")
     app.page.click("#arastirma-baslat")
     app.page.locator("#arastirma-yz-not").get_by_role("button", name="Yapay zekânı bağla").click()
-    app.page.wait_for_selector("#ayarlar-baglanti-ac", state="visible")
+    app.page.wait_for_selector("#ayarlar-baglanti-programlar .yz-satir", state="visible")
     assert app.problems == []
 
 
