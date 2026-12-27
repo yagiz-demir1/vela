@@ -96,17 +96,21 @@ def path(close: pd.Series, base: int) -> dict:
 
 def effects(records: list[dict], closes: dict[str, pd.Series]) -> dict[str, list[dict]]:
     """Kayıt → ölçülebilen piyasalar. Seçimde önce ülkenin kendi endeksi; kalanı en güçlü hareketten başlar, VIX en
-    sondadır. Her satırda küçük grafiği de (`path`) vardır. `closes`: sembol → pozitif, tarih sıralı günlük kapanış."""
+    sondadır. Ayrıntılı listenin kaydında (`kind` "detail") yalnız kendi piyasaları (`markets`) ölçülür: küçük olayda beş
+    dünya piyasasından biri şansla da çok oynar. Her satırda küçük grafiği de (`path`) vardır. `closes`: sembol →
+    pozitif, tarih sıralı günlük kapanış."""
     result = {}
     for record in records:
-        own = OWN_INDEX.get(record.get("country", ""))
+        detail = record["kind"] == "detail"
+        index = OWN_INDEX.get(record.get("country", ""))
+        own = record.get("markets", []) if detail else [index] if index else []
         rows = []
-        for symbol in dict.fromkeys(([own] if own else []) + list(WORLD)):
+        for symbol in dict.fromkeys([*own, *(() if detail else WORLD)]):
             row = measured(symbol, record, closes)
             if row:
-                rows.append({**row, "own": symbol == own})
+                rows.append({**row, "own": symbol in own})
         rows.sort(key=lambda row: (not row["own"], -(row["strength"] or 0)))
-        if rows and (fear := measured(FEAR, record, closes)):
+        if rows and not detail and (fear := measured(FEAR, record, closes)):
             rows.append({**fear, "own": False})
         for row in rows:
             row |= path(closes[row["symbol"]], row["base"])
@@ -116,10 +120,10 @@ def effects(records: list[dict], closes: dict[str, pd.Series]) -> dict[str, list
 
 
 def measured(symbol: str, record: dict, closes: dict[str, pd.Series]) -> dict | None:
-    """Kaydın bir piyasadaki hareketi; `symbol` ölçülen sembol, `base` taban satırıdır. Brent'in yetmediği yerde WTI."""
+    """Kaydın bir piyasadaki hareketi (`trade_day`: tepkinin ilk işlem günü olay gününden ayrıysa); `symbol` ölçülen sembol, `base` taban satırıdır. Brent'in yetmediği yerde WTI."""
     close = closes.get(symbol)
     if close is not None:
-        base = base_row(close.index, symbol, record["date"], record.get("known"))
+        base = base_row(close.index, symbol, record.get("trade_day", record["date"]), record.get("known"))
         effect = market_effect(close, base)
         if effect:
             return {"symbol": symbol, "base": base, **effect}
