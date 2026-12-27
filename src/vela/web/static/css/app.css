@@ -851,7 +851,6 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .aciklama-ogesi { display: inline-flex; align-items: center; gap: 7px; }
 .aciklama-ogesi b { color: var(--parlak); font-weight: 500; font-variant-numeric: tabular-nums; }
 .nokta { width: 9px; height: 9px; border-radius: 50%; background: var(--soluk); }
-.nokta.strateji { background: var(--parlak); }
 .egri-gunu { margin-left: auto; }
 .egri-kutusu .aday-grafigi { height: 190px; }
 
@@ -1180,21 +1179,6 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 #strateji-metrikler tr.sonuc-hata td:nth-child(2) { color: var(--asagi); }
 #strateji-metrikler tr.karsilastirma-altut td { font-weight: 600; border-top: 1px dashed var(--kenar-koyu); border-bottom: 1px dashed var(--kenar-koyu); }
 
-/* Portföy testi (07.12): birden çok strateji aynı hesapta; yerleşim toplu testle ortak (.toplu) */
-.portfoy-kollar { display: flex; flex-direction: column; gap: 4px; }
-.portfoy-kol { display: flex; gap: 4px; align-items: center; }
-.portfoy-kol .portfoy-strateji { flex: 1 1 45%; min-width: 0; }
-.portfoy-kol .portfoy-hedef { flex: 1 1 40%; min-width: 0; }
-.portfoy-kol .portfoy-pay { flex: 0 0 52px; width: 52px; }
-.portfoy-kol .portfoy-sil { flex: none; padding: 2px 8px; }
-.portfoy-sag { display: flex; flex-direction: column; gap: 8px; }
-.portfoy-alt-baslik { margin: 4px 0 0; font-size: 12px; font-weight: 600; color: var(--ikincil); }
-.portfoy-alt-baslik[hidden] { display: none; }
-#portfoy-tablosu td.sol, #portfoy-korelasyon td.sol, #portfoy-tablosu th:nth-child(-n+2) { text-align: left; }
-#portfoy-tablosu th, #portfoy-tablosu td, #portfoy-korelasyon th, #portfoy-korelasyon td { padding: 5px 8px; }
-#portfoy-tablosu tr.portfoy-toplam td { font-weight: 600; border-top: 1px solid var(--kenar); }
-.portfoy-renk { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; }
-#portfoy-korelasyon { width: auto; align-self: flex-start; }
 .faktor-formu { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; } /* G-390 */
 .faktor-bolum { display: flex; flex-direction: column; gap: 6px; } /* G-930 */
 /* G-931: teknik temel puanlama */
@@ -1210,9 +1194,6 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 #faktor-guncel-tablosu td.faktor-girdiler { font-size: 12px; white-space: normal; } /* G-871 */
 #faktor-guncel-tablosu .girdi { white-space: nowrap; }
 #faktor-guncel { margin-bottom: 12px; }
-#portfoy-korelasyon td.portfoy-korelasyon-hucre { text-align: center; min-width: 48px; }
-.portfoy-grafigi { flex: 0 0 220px; min-height: 220px; border: 1px solid var(--kenar); }
-.portfoy-grafigi[hidden] { display: none; }
 
 /* İzleme listesi (08.12): sütunlar arasında çizgi; üstteki endeks seçimi ile "+ Liste" düğmesi ayrı görünür */
 .liste-secimi { gap: 4px 3px; padding: 8px 10px; border-bottom: 1px solid var(--izgara); }
@@ -1420,7 +1401,6 @@ html[lang="en"] .ayar-ek { display: none; }
 #islem-tablosu :is(th, td) { padding: 5px 4px; }
 
 /* Not listesi (G-171 karnesinden; G-540 çapraz test kullanır) */
-.karne-notlar { margin: 2px 0 0; padding-left: 18px; }
 /* G-201: ilk açılış rehberi */
 .rehber { position: fixed; top: 96px; left: 50%; transform: translateX(-50%); z-index: 300; width: min(480px, 92vw);
   padding: 14px 16px; color: var(--yazi); background: var(--panel); border: 1px solid var(--kenar-koyu); border-radius: 8px;
@@ -1494,7 +1474,6 @@ html[lang="en"] .ayar-ek { display: none; }
 .uzun-is { margin-left: 14px; color: var(--vurgu); font-variant-numeric: tabular-nums; } /* G-1345 */
 #parametre-araliklar .deger-sayisi.asim { color: var(--uyari-yazi); } /* G-904 */
 #arama-onayi-metni { margin: 0 0 10px; }
-.secim-kutusu { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; cursor: pointer; white-space: nowrap; }
 
 /* G-640: grafiği büyüt: sadece araç çubuğu ve grafik kalır */
 body.grafik-buyuk :is(.ust, .alt-baslik, #alt-panel, .izleme) { display: none !important; }
@@ -2262,3 +2241,27 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
 #capraz-semboller td:nth-child(3) { width: 40%; }
 .atolye-notlari { display: grid; gap: 8px; max-width: 900px; margin: 14px 0 0; padding: 0 12px; list-style: none; color: var(--ikincil); }
 .atolye-notlari[hidden] { display: none; }
+/* G-1854: Strateji karması. Her strateji iki satır: adı; altında nerede çalıştığı ve payı. */
+.karma-kollari { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
+#portfoy-kollar { display: contents; }
+.portfoy-kol { flex: 0 1 336px; display: grid; grid-template-columns: 9px minmax(0, 1fr) auto auto; align-items: center; gap: 0 8px; padding: 6px 4px 6px 10px; border-radius: 8px; }
+.portfoy-kol:hover { background: var(--panel); }
+.portfoy-kol select.kucuk-kontrol { width: 100%; background-color: transparent; color: var(--parlak); }
+.portfoy-kol .portfoy-strateji { grid-column: 2 / 4; }
+.portfoy-kol .portfoy-hedef { grid-column: 2; }
+.portfoy-kol select.portfoy-hedef { color: var(--ikincil); }
+.portfoy-kol .portfoy-pay { width: 64px; padding-inline: 8px; text-align: right; }
+.portfoy-kol .portfoy-yuzde { color: var(--soluk); text-align: center; }
+.portfoy-kol .portfoy-sil { min-height: 28px; justify-content: center; }
+#portfoy-durum:is(:empty, [data-durum="tamam"]) { display: none; } /* biten test altta zaten görünür */
+#portfoy-ozet .emir-satiri { grid-column: 1 / -1; }
+#portfoy-grafigi { padding-bottom: 20px; border-bottom: 1px solid var(--kenar-koyu); margin-bottom: 20px; }
+#portfoy-grafigi .aday-grafigi { height: 270px; border: 0; }
+#portfoy-tablosu { width: 100%; }
+#portfoy-tablosu :is(th, td):nth-child(-n+2) { text-align: left; }
+#portfoy-tablosu td .tur-noktasi, #portfoy-korelasyon th.sol .tur-noktasi { margin-right: 9px; }
+#portfoy-tablosu td:first-child { color: var(--parlak); }
+#portfoy-tablosu tr.portfoy-toplam td { border-top: 1px solid var(--kenar-koyu); border-radius: 0; }
+#portfoy-korelasyon { width: auto; margin-top: 10px; }
+#portfoy-korelasyon th.sol { padding-right: 20px; color: var(--parlak); text-align: left; }
+#portfoy-korelasyon td { width: 100px; }

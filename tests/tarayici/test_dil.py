@@ -170,8 +170,10 @@ def test_english_sweep_and_mix_show_no_turkish_text(app):
     open_in(app, "en")
     app.open_workshop("karma")
     app.page.click("#portfoy-test-et")
-    app.page.wait_for_selector("#portfoy-ozet .kart", timeout=90_000)
-    assert turkish_leftovers(app) == []
+    app.page.wait_for_selector("#portfoy-ozet .buyuk-rakam", timeout=90_000)
+    for name in ("tablo", "benzerlik", "notlar"):
+        app.page.click(f"#portfoy-sekmeleri [data-bolum={name}]")
+        assert turkish_leftovers(app) == [], name
     app.page.click("#sayfa-anasayfa")
     for name in ("kayitli", "alarm", "toplu"):
         app.strategy_tab(name)

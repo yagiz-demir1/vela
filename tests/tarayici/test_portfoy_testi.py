@@ -34,12 +34,13 @@ def test_two_strategies_are_tested_together_with_correlation(app):
     assert table.count() == 3  # iki strateji ve portföy satırı
     assert "Hepsi birlikte" in table.nth(2).inner_text()
     assert "%50" in table.nth(0).inner_text()  # pay boşsa eşit
+    app.page.click("#portfoy-sekmeleri [data-bolum=benzerlik]")  # G-1854: üç sekme
     assert app.page.is_visible("#portfoy-korelasyon") and app.page.locator("#portfoy-korelasyon tbody tr").count() == 2
     assert app.page.is_visible("#portfoy-grafigi")
     summary = app.page.inner_text("#portfoy-ozet")
-    assert "Karma getirisi" in summary and "Karma Sharpe" in summary
-    assert "Geliştirme dönemi" in app.page.inner_text("#portfoy-baslik")
-    assert "Korelasyon nedensellik değildir" in app.page.inner_text("#portfoy-notlar")
+    assert "Karma getirisi" in summary and "Sharpe" in summary
+    assert "Geliştirme dönemi" in app.page.text_content("#portfoy-ozet")  # "?" açıklamasında
+    assert "Korelasyon nedensellik değildir" in app.page.text_content("#portfoy-notlar")
     assert app.problems == []
 
 
@@ -88,7 +89,7 @@ def test_cost_and_risk_rules_are_set_on_the_page(app):
     app.page.click("#karma [data-risk-ac]")
     app.page.fill("#risk-oynaklik", "15")
     app.page.click("#risk-formu button[type=submit]")
-    assert "15" in app.page.inner_text("#karma [data-risk-ozeti]")
+    assert "15" in app.page.text_content("#karma [data-risk-ozeti]")
     assert app.page.is_disabled("#karma-maliyet")  # maliyet piyasaya göre (varsayılan)
     app.page.click("#karma [data-varsayim-ac]")
     app.page.select_option("#varsayim-maliyet", "fixed")

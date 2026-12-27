@@ -78,7 +78,7 @@ def test_mix_shows_the_measures(app):
     cells = named_cells(app, "#portfoy-tablosu", "#portfoy-tablosu tbody tr")
     total = named_cells(app, "#portfoy-tablosu", "#portfoy-tablosu tr.portfoy-toplam")
     assert "–" not in [part[label] for part in (cells, total) for label in LABELS[:2]]
-    assert "Karma Sortino" in app.page.inner_text("#portfoy-ozet")
+    assert "Sortino" in app.page.inner_text("#portfoy-ozet")
     app.page.set_viewport_size(NARROW)
     check_scrolling(app, "#portfoy-tablosu")
     assert app.problems == []

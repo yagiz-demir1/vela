@@ -671,39 +671,41 @@
   </div>
 </section>
 
-<section id="karma" class="arastirma" aria-label="Strateji karması" hidden>
+<section id="karma" class="arastirma atolye-sayfasi" aria-label="Strateji karması" hidden>
   <div class="arastirma-ust">
-    <div class="arastirma-baslik-satiri">
-      <span class="kucuk-baslik">Strateji karması</span>
+    <div class="karma-kollari">
+      <div id="portfoy-kollar"></div>
+      <button type="button" id="portfoy-ekle" class="secenek">+ Strateji</button>
     </div>
+    <div class="ayar-baslat">
+      <div class="test-ayarlari">
+        <label class="alan">Maliyet <small>bps</small> <input id="karma-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"></label>
+        <span class="alan">Varsayımlar <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip" data-varsayim-ozeti></span></span> <button type="button" class="secenek" data-varsayim-ac title="Strateji panelindeki test varsayımlarıyla aynı seçim">Değiştir</button></span>
+        <span class="alan">Risk <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip" data-risk-ozeti></span></span> <button type="button" class="secenek" data-risk-ac title="Strateji panelindeki risk kurallarıyla aynı seçim">Değiştir</button></span>
+      </div>
+      <button type="button" id="portfoy-test-et" class="dugme birincil">Karmayı test et</button>
+    </div>
+    <div id="portfoy-durum" class="strateji-durum" role="status" data-durum="bos"></div>
   </div>
-  <div class="alt-icerik toplu">
-    <div class="toplu-sol">
-      <div class="faktor-formu">
-        <label class="alan-etiketi">Maliyet <input id="karma-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"> bps</label>
-        <span class="alan-etiketi"><button type="button" class="dugme" data-varsayim-ac title="Strateji panelindeki test varsayımlarıyla aynı seçim">⚙ Varsayımlar</button> <span data-varsayim-ozeti></span></span>
-        <span class="alan-etiketi"><button type="button" class="dugme" data-risk-ac title="Strateji panelindeki risk kurallarıyla aynı seçim">🛡 Risk</button> <span data-risk-ozeti></span></span>
-      </div>
-      <div id="portfoy-kollar" class="portfoy-kollar"></div>
-      <div class="toplu-kontroller">
-        <button type="button" id="portfoy-ekle" class="dugme kucuk-dugme">+ Strateji</button>
-        <span class="bosluk"></span>
-        <button type="button" id="portfoy-test-et" class="dugme birincil">▶ Karmayı test et</button>
-      </div>
-      <div id="portfoy-durum" class="strateji-durum" role="status" data-durum="bos"></div>
-      <div id="portfoy-baslik" class="toplu-baslik"></div>
-      <div id="portfoy-ozet" class="kartlar"></div>
-      <div id="portfoy-notlar" class="strateji-notlar"></div>
+  <div class="aday-kolonu" id="portfoy-sonuclar" hidden>
+    <div id="portfoy-uyari"></div>
+    <div id="portfoy-ozet" class="buyuk-rakamlar"></div>
+    <div id="portfoy-grafigi" aria-label="Karma sermaye eğrileri"></div>
+    <div id="portfoy-sekmeleri" class="sekme-satiri" role="group" aria-label="Sonuçlar">
+      <span>
+        <button type="button" class="secenek" data-bolum="tablo" aria-pressed="true">Stratejiler <span class="sayi"></span></button>
+        <button type="button" class="secenek" data-bolum="benzerlik" aria-pressed="false" title="Günlük getiri korelasyonu">Benzerlik</button>
+        <button type="button" class="secenek" data-bolum="notlar" aria-pressed="false">Notlar <span class="sayi"></span></button>
+      </span>
     </div>
-    <div class="tablo-kaydirma portfoy-sag">
+    <div class="tablo-cercevesi" data-icerik="tablo">
       <table id="portfoy-tablosu" class="veri-tablosu">
         <thead><tr><th>Strateji</th><th>Nerede</th><th>Pay</th><th>Getiri</th><th>Al-tut</th><th>Sharpe</th><th data-olcu="sortino">Sortino</th><th data-olcu="kar-faktoru">Kâr faktörü</th><th title="En büyük düşüş">Düşüş</th><th>İşlem</th></tr></thead>
-        <tbody><tr><td class="soluk-not" colspan="10">Henüz karma testi yapılmadı.</td></tr></tbody>
+        <tbody></tbody>
       </table>
-      <h3 class="portfoy-alt-baslik" id="portfoy-korelasyon-baslik" hidden>Benzerlik (günlük getiri korelasyonu)</h3>
-      <table id="portfoy-korelasyon" class="veri-tablosu" hidden></table>
-      <div id="portfoy-grafigi" class="sermaye-grafigi portfoy-grafigi" aria-label="Karma sermaye eğrileri" hidden></div>
     </div>
+    <div class="tablo-cercevesi" data-icerik="benzerlik" hidden><table id="portfoy-korelasyon" class="harita-tablosu"></table></div>
+    <div id="portfoy-notlar" class="atolye-notlari" data-icerik="notlar" hidden></div>
   </div>
 </section>
 

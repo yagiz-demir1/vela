@@ -257,3 +257,61 @@ def test_cross_test_notes_have_their_own_tab(cross_test):
 def test_cross_test_page_never_scrolls_sideways(cross_test, width):
     cross_test.page.set_viewport_size({"width": width, "height": 900})
     assert cross_test.page.eval_on_selector("#capraz", "node => node.scrollWidth - node.clientWidth") <= 0
+
+
+# --- G-1854: Strateji karması -------------------------------------------------------------------------------------
+
+@pytest.fixture
+def mix(app):
+    app.open()
+    app.open_workshop("karma")
+    for index in range(2):
+        app.page.locator("#portfoy-kollar .portfoy-hedef").nth(index).select_option("Emtia")
+    app.page.click("#portfoy-test-et")
+    app._wait("() => document.getElementById('portfoy-durum').dataset.durum === 'tamam'", None, 90_000, "Karma testi bitmedi")
+    return app
+
+
+def test_mix_strategy_keeps_its_colour_everywhere(mix):
+    page = mix.page
+    color = "nodes => nodes.map(n => getComputedStyle(n).backgroundColor)"
+    top = page.eval_on_selector_all("#portfoy-kollar .tur-noktasi", color)
+    assert len(set(top)) == 2
+    assert page.eval_on_selector_all("#portfoy-tablosu tbody .tur-noktasi", color) == top
+    assert page.eval_on_selector_all("#portfoy-korelasyon tbody .tur-noktasi", color) == top
+    legend = page.eval_on_selector_all("#portfoy-grafigi .nokta", color)
+    assert legend[1:3] == top and len(legend) == 4  # al-tut, iki strateji, karma
+    page.click("#portfoy-kollar .portfoy-sil >> nth=0")
+    assert page.eval_on_selector_all("#portfoy-kollar .tur-noktasi", color) == top[:1]  # kalan strateji ilk renge geçer
+    assert mix.problems == []
+
+
+def test_mix_curve_names_show_the_final_returns(mix):
+    names = mix.page.eval_on_selector_all("#portfoy-grafigi .aciklama-ogesi", "nodes => nodes.map(n => n.textContent)")
+    assert names[0].startswith("Al-tut") and names[-1].startswith("Karma") and all("%" in name for name in names)
+    total = mix.page.inner_text("#portfoy-ozet .buyuk-rakam >> nth=0")
+    assert "Karma getirisi" in total and "al-tut" in total
+
+
+def test_mix_result_has_five_figures_and_three_tabs(mix):
+    page = mix.page
+    assert page.locator("#portfoy-ozet .buyuk-rakam").count() == 5
+    areas = {"tablo": "#portfoy-tablosu", "benzerlik": "#portfoy-korelasyon", "notlar": "#portfoy-notlar"}
+    for name, shown in areas.items():
+        page.click(f"#portfoy-sekmeleri [data-bolum={name}]")
+        assert [area for area in areas.values() if page.is_visible(area)] == [shown]
+    assert page.inner_text("#portfoy-sekmeleri [data-bolum=tablo] .sayi") == "2"
+    assert page.locator("#portfoy-notlar > *").count() == int(page.inner_text("#portfoy-sekmeleri [data-bolum=notlar] .sayi"))
+    assert mix.problems == []
+
+
+def test_mix_results_stay_hidden_until_the_first_test(app):
+    app.open()
+    app.open_workshop("karma")
+    assert app.page.is_hidden("#portfoy-sonuclar") and app.page.is_visible("#portfoy-test-et")
+
+
+@pytest.mark.parametrize("width", [390, 1000, 1440])
+def test_mix_page_never_scrolls_sideways(mix, width):
+    mix.page.set_viewport_size({"width": width, "height": 900})
+    assert mix.page.eval_on_selector("#karma", "node => node.scrollWidth - node.clientWidth") <= 0
