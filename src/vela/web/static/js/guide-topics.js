@@ -575,7 +575,7 @@ export const TOPICS = [
   {
     group: 'Strateji atölyesi',
     title: 'Nedensellik',
-    covers: ['sayfa:nedensellik'],
+    covers: ['sayfa:nedensellik', 'pencere:nedensel-olay'],
     text: [
       'Sembol arayıp seç. "Etkiler" haberden başlar: önce bütün borsayı, sonra sektörü, en son yalnız şirketi ilgilendiren olaylar.',
       'Olayı o gün onu yazan site sayısı seçer, fiyat değil; hareketsiz geçen haber de görünür. Kutudaki barlar o günün hareketini üçe böler.',
