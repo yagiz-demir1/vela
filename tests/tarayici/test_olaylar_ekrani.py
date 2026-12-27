@@ -22,9 +22,7 @@ def market(symbol, d5, *, unusual=True, back=None, watched=250, own=False, path=
     row = {"symbol": symbol, "base": "2008-09-12", "d1": d5 / 2, "d5": d5, "d20": None, "strength": 3.0 if unusual else 0.4,
            "unusual": unusual, "back": back, "watched": watched, "own": own}
     if path:
-        days = [f"2008-{8 + i // 28:02d}-{i % 28 + 1:02d}" for i in range(20)] + ["2008-09-12"] + \
-               [f"2008-{10 + i // 28:02d}-{i % 28 + 1:02d}" for i in range(60)]
-        row["path"] = [[day, round((i - 20) * d5 / 60, 4)] for i, day in enumerate(days)]
+        row |= {"path": [round((i - 20) * d5 / 60, 4) for i in range(81)], "path_at": 20}
     return row
 
 
@@ -270,6 +268,37 @@ def test_chart_labels_do_not_overlap_for_a_recent_event(app, language):
         assert gap == 0, days
 
 
+def test_clicked_market_shows_its_own_chart(app):
+    fake_prices(app, EFFECTS | {"financial-crisis-2008": [market("GC=F", 0.132, path=True), market("^GSPC", -0.1, path=True),
+                                                          market("^VIX", 1.404, path=True)]})
+    app.open()
+    open_events(app)
+    open_record(app, "financial-crisis-2008")
+    settle(app)
+    line = "#olaylar-dosya svg path"
+    first = app.page.get_attribute(line, "d")
+    assert app.page.get_attribute("#olaylar-dosya svg", "aria-label").startswith("Altın")
+    row = app.page.locator("#olaylar-dosya tbody tr", has_text="VIX")
+    row.locator("td").last.click()  # satırın her yeri tıklanır
+    assert app.page.get_attribute("#olaylar-dosya svg", "aria-label").startswith("VIX")
+    assert app.page.get_attribute(line, "d") != first
+    cut = app.page.evaluate("""() => {
+      const chart = document.querySelector('#olaylar-dosya svg');
+      return [...chart.querySelectorAll('text')].filter((e) => e.getBoundingClientRect().left < chart.getBoundingClientRect().left).length; }""")
+    assert cut == 0  # "+%140,4" sığar
+    pressed = app.page.locator('#olaylar-dosya tbody button[aria-pressed="true"]')
+    assert pressed.count() == 1 and pressed.inner_text() == "VIX"
+    assert app.page.evaluate("() => document.activeElement.dataset.cizgi") == "^VIX"
+    assert "Altın eski seviyesine dönmedi" in app.page.inner_text("#olaylar-dosya")  # süre kutusu ilk piyasayı anlatır
+
+    app.page.set_viewport_size({"width": 900, "height": 800})  # en değişince seçilen piyasa kalır
+    assert app.page.get_attribute("#olaylar-dosya svg", "aria-label").startswith("VIX")
+    app.page.keyboard.press("Escape")
+    open_record(app, "us-tariffs-2025")
+    assert app.page.get_attribute("#olaylar-dosya svg", "aria-label").startswith("DAX")
+    assert app.problems == []
+
+
 def test_no_movement_when_the_system_asks_for_less(browser, server):
     from sayfa import GUIDE_SEEN_SCRIPT, AppPage
     context = browser.new_context(viewport={"width": 1280, "height": 800}, locale="tr-TR", reduced_motion="reduce")
@@ -344,6 +373,7 @@ def test_real_server_answer_fills_the_page(app):
     open_events(app)
     open_record(app, "us-tariffs-2025")
     app.page.wait_for_selector("#olaylar-dosya tbody tr", timeout=60_000)
-    assert app.page.locator("#olaylar-dosya tbody tr").count() == 5
+    assert app.page.locator("#olaylar-dosya tbody tr").count() == 6
+    assert "VIX" in app.page.locator("#olaylar-dosya tbody tr").last.inner_text()
     assert app.page.locator("#olaylar-dosya svg path").count() == 1
     assert app.problems == []

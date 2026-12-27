@@ -65,5 +65,5 @@ def register_world_event_routes(app: FastAPI, *, read_daily: Callable[[str], pd.
         closes, missing = read_closes(before)
         until = holdout_start()
         tables = {row["id"]: event_type_table.tables(row["id"], world_events(), closes, until) for row in event_types()}
-        return {"type": kind, "until": until, "markets": tables[kind], "missing": missing,
+        return {"type": kind, "until": until, "markets": tables[kind], "missing": [symbol for symbol in missing if symbol != event_effect.FEAR],
                 "luck": event_type_table.luck([market for markets in tables.values() for market in markets])}

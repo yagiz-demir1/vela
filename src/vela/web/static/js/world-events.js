@@ -18,7 +18,7 @@ const DAY_MS = 86400000;
 const EASE = 'cubic-bezier(.22,.8,.2,1)';
 
 const state = { records: [], effects: null, failed: false, missing: [], loading: false, kind: 'all', open: null, scroll: 0,
-  loadedOn: '', types: [], type: null, tables: {}, market: null, typeScroll: 0 };
+  loadedOn: '', types: [], type: null, tables: {}, market: null, typeScroll: 0, drawn: null };
 
 export function filterRecords(records, kind) {
   return kind === 'all' ? records : records.filter((record) => record.kind === kind);
@@ -189,7 +189,13 @@ function marketTable(markets) {
   const body = element('tbody');
   body.append(...markets.map((market) => {
     const row = element('tr');
-    row.append(element('td', '', marketName(market.symbol)), ...[market.d1, market.d5, market.d20].map((value) => {
+    const name = element('td');
+    const button = element('button', '', marketName(market.symbol));
+    button.type = 'button';
+    button.dataset.cizgi = market.symbol;
+    name.append(button);
+    if (market.symbol === '^VIX') name.append(tipMark('S&P 500 için beklenen dalgalanma. Yükselmesi piyasanın tedirgin olduğunu gösterir.'));
+    row.append(name, ...[market.d1, market.d5, market.d20].map((value) => {
       const cell = element('td');
       cell.append(change(value));
       return cell;
@@ -202,15 +208,13 @@ function marketTable(markets) {
   return table;
 }
 
-const CHART = { height: 190, left: 58, right: 6, top: 14, bottom: 30 };
+const CHART = { height: 190, left: 66, right: 6, top: 14, bottom: 30 };
 
-/** İlk piyasanın çizgisi: olaydan 20 işlem günü önce, 60 gün sonra; sıfır = olay öncesi kapanış. */
-function drawChart(svg, { base, path }) {
+/** Seçilen piyasanın çizgisi: olaydan 20 işlem günü önce, 60 gün sonra; sıfır = olay öncesi kapanış. */
+function drawChart(svg, { path, path_at: eventAt }) {
   const width = svg.clientWidth;
   if (!width) return;
-  const values = path.map(([, value]) => value);
-  const [low, high] = [Math.min(0, ...values), Math.max(0, ...values)];
-  const eventAt = path.findIndex(([day]) => day === base);
+  const [low, high] = [Math.min(0, ...path), Math.max(0, ...path)];
   const after = path.length - 1 - eventAt;
   const x = (i) => CHART.left + (i / (eventAt + 60)) * (width - CHART.left - CHART.right);
   const y = (value) => CHART.top + ((high - value) / (high - low || 1)) * (CHART.height - CHART.top - CHART.bottom);
@@ -229,7 +233,7 @@ function drawChart(svg, { base, path }) {
   nodes.push(
     svgNode('line', { x1: CHART.left, x2: width - CHART.right, y1: y(0), y2: y(0), class: 'olaylar-sifir' }),
     svgNode('line', { x1: x(eventAt), x2: x(eventAt), y1: 6, y2: CHART.height - 24, class: 'olaylar-an' }),
-    svgNode('path', { d: `M${values.map((value, i) => `${x(i).toFixed(1)} ${y(value).toFixed(1)}`).join('L')}`, pathLength: 1 }),
+    svgNode('path', { d: `M${path.map((value, i) => `${x(i).toFixed(1)} ${y(value).toFixed(1)}`).join('L')}`, pathLength: 1 }),
   );
   const event = label('Olay', [x(eventAt), bottom], 'middle', 'olaylar-an-adi');
   const last = label(`${after} işlem günü sonra`, [x(path.length - 1), bottom], 'end', 'olaylar-eksen');
@@ -250,14 +254,9 @@ function marketCard(record) {
   }
   const columns = element('div', 'olaylar-iki');
   columns.append(marketTable(markets));
-  const [first] = markets;
-  if (first.path?.length) {
-    const name = marketName(first.symbol);
-    const chart = element('div');
-    const svg = svgNode('svg', { role: 'img', 'aria-label': `${name}, olay öncesine göre` });
-    chart.append(element('div', 'olaylar-soluk', `${name}, olay öncesine göre`), svg);
-    columns.append(chart);
-  }
+  const chart = element('div');
+  chart.append(element('div', 'olaylar-soluk'), svgNode('svg', { role: 'img' }));
+  columns.append(chart);
   card.append(columns);
   const twins = sameStart(record, state.records);
   if (twins.length) {
@@ -332,9 +331,26 @@ function fillRecord(record) {
   fillCards(record);
 }
 
+/** Tabloda seçilen piyasanın grafiği; seçim yoksa ilk satırın. */
 function drawOpenChart() {
   const svg = $('olaylar-dosya').querySelector('svg');
-  if (svg) drawChart(svg, marketsOf(state.open)[0]);
+  if (!svg) return;
+  const markets = marketsOf(state.open);
+  const market = markets.find(({ symbol }) => symbol === state.drawn) ?? markets[0];
+  const title = `${marketName(market.symbol)}, olay öncesine göre`;
+  svg.setAttribute('aria-label', title);
+  svg.previousElementSibling.textContent = title;
+  for (const button of $('olaylar-dosya').querySelectorAll('[data-cizgi]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.cizgi === market.symbol));
+  }
+  drawChart(svg, market);
+}
+
+function drawLine(delay = 0) {
+  $('olaylar-dosya').querySelector('svg path')?.animate(
+    [{ strokeDasharray: '1 1', strokeDashoffset: 1 }, { strokeDasharray: '1 1', strokeDashoffset: 0 }],
+    { duration: 900, delay, easing: 'ease-out', fill: 'backwards' },
+  );
 }
 
 // --- Tür tablosu --------------------------------------------------------------------------------------------------
@@ -434,10 +450,7 @@ function appear() {
     [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }],
     { duration: 380, delay: 120 + i * 60, easing: EASE, fill: 'backwards' },
   ));
-  $('olaylar-dosya').querySelector('svg path')?.animate(
-    [{ strokeDasharray: '1 1', strokeDashoffset: 1 }, { strokeDasharray: '1 1', strokeDashoffset: 0 }],
-    { duration: 900, delay: 520, easing: 'ease-out', fill: 'backwards' },
-  );
+  drawLine(520);
 }
 
 /** Listenin yerine dosya bölümü gelir; liste sönerken yerinden oynamaz, dönünce aynı yerde açılır. */
@@ -463,7 +476,7 @@ function openRecord(record, fromRow) {
   const small = title ? fontSize(title) : 0;
   if (!state.open && state.type) state.typeScroll = scroller.scrollTop;
   else if (!state.open) hideList();
-  state.open = record;
+  Object.assign(state, { open: record, drawn: null });
   fillRecord(record);
   scroller.scrollTop = 0;
   if (!calm()) {
@@ -583,7 +596,14 @@ export function setupWorldEventsPage() {
   $('olaylar-dosya').addEventListener('click', (event) => {
     const jump = event.target.closest('[data-git]');
     const market = event.target.closest('[data-piyasa]');
+    const line = event.target.closest('.soru') ? null : event.target.closest('tr')?.querySelector('[data-cizgi]');
     if (jump) openRecord(byId(jump.dataset.git), false);
+    else if (line) {
+      state.drawn = line.dataset.cizgi;
+      drawOpenChart();
+      line.focus({ preventScroll: true });
+      if (!calm()) drawLine();
+    }
     else if (market) {
       state.market = market.dataset.piyasa;
       fillType(`[data-piyasa="${CSS.escape(state.market)}"]`);
