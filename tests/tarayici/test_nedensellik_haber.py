@@ -138,6 +138,16 @@ def test_written_reason_is_shown_in_the_language_of_the_page_not_as_a_quote(app,
     assert title in app.page.locator(".nedensel-ust-cizim text").all_text_contents()
 
 
+def test_reason_written_by_the_ai_is_called_a_comment(app):
+    serve(app, answer(events=[WRITTEN | {"title": "Real headline", "sites": 120, "read": True}]))
+    app.open("#AAPL/1d")
+    choose(app)
+    app.page.click(f"{CARDS} >> text=Real headline")
+    app.page.wait_for_selector(WINDOW)
+    shown = app.page.inner_text(WINDOW)
+    assert "Yapay zekâ yorumu" in shown and "Yatırımcılar sattı." in shown and "Haberlere göre" not in shown
+
+
 def test_written_market_events_come_before_the_most_read_ones(app):
     many = [event("market", f"2024-0{month}-{day}", f"News {month} {day}", 900, 1.0, (0.2, 0.3, 0.5)) for month in (5, 6, 7, 8) for day in (13, 14, 15, 16)]
     serve(app, answer(events=[*many, WRITTEN]))

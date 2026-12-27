@@ -579,6 +579,7 @@ export const TOPICS = [
     text: [
       'Sembol arayıp seç. "Etkiler" haberden başlar: önce bütün borsayı, sonra sektörü, en son yalnız şirketi ilgilendiren olaylar.',
       'Adayları o gün en çok sitenin yazdığı haberler verir; borsa, sektör ya da şirket payı belirgin oynamadıysa haber gösterilmez.',
+      'Son 5 yılın borsa ve sektör haberlerini bir yapay zekâ okudu: hareketi açıklamayan haber çıkarıldı, sebep kısa bir yorum olarak yazıldı.',
       'Şirkette bilanço, resmî bildirim ve haberlere bakılır; şirkete özel payı büyük olan önce gelir. Kutudaki barlar o günün hareketini üçe böler.',
       'Grafiği tekerlekle yakınlaştır, sürükle ya da süre seç; kutular görünen döneme göre değişir. Kutuya basınca haberin yazdığı sebep açılır.',
       'Haber başlıkları The GDELT Project’ten gelir (gdeltproject.org).',

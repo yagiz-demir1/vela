@@ -40,14 +40,14 @@ function links(event) {
   return row;
 }
 
-/** Basının cümlesi tırnak içindedir; elle yazılan sebep alıntı değildir, "Haberlere göre" diye verilir. Bilançoda kâr ve beklenti yazar. */
+/** Basının cümlesi tırnak içindedir; elle yazılan sebep alıntı değildir, "Haberlere göre", yapay zekânın okuyup yazdığı "Yapay zekâ yorumu" diye verilir. Bilançoda kâr ve beklenti yazar. */
 function reason(event, answer) {
-  const { kind, why } = event;
+  const { kind, why, read } = event;
   if (kind === 'earnings') return [element('p', 'nedensel-gerekce', sourceText(event, answer).text)];
   if (kind) return [element('p', 'nedensel-soluk', 'Resmî bildirim')];
   if (!why) return [element('p', 'nedensel-soluk', 'Haberlerde sebep yazmıyor')];
   if (typeof why === 'string') return [ownText('blockquote', '', why)];
-  return [element('small', 'nedensel-soluk', 'Haberlere göre'), ownText('p', 'nedensel-gerekce', why[languageChoice()])];
+  return [element('small', 'nedensel-soluk', read ? 'Yapay zekâ yorumu' : 'Haberlere göre'), ownText('p', 'nedensel-gerekce', why[languageChoice()])];
 }
 
 /** Kutunun yerinden pencerenin yerine kırpma: içerik ezilmeden büyür. */
