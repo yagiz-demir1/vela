@@ -1,5 +1,11 @@
 {
   "exact": {
+    "Almanya 2 yıllık tahvil getirisi": "Germany 2-year bond yield",
+    "Almanya 10 yıllık tahvil getirisi": "Germany 10-year bond yield",
+    "Almanya 30 yıllık tahvil getirisi": "Germany 30-year bond yield",
+    "Japonya 2 yıllık tahvil getirisi": "Japan 2-year bond yield",
+    "Japonya 10 yıllık tahvil getirisi": "Japan 10-year bond yield",
+    "Japonya 30 yıllık tahvil getirisi": "Japan 30-year bond yield",
     "Dolar": "Dollar",
     "Euro": "Euro",
     "Sterlin": "Pound",
@@ -20,7 +26,7 @@
     "Vadeli sözleşme fiyatı": "Futures contract price",
     "Dövizde bir para seç: yalnız o paranın geçtiği pariteler kalır.": "Under currencies, pick one: only pairs containing it remain.",
     "Emtia fiyatları en yakın vadeli sözleşmenindir; adında \"spot\" yazan petrol peşin fiyattır.": "Commodity prices are those of the nearest futures contract; oil marked \"spot\" is the cash price.",
-    "Spot petrol, ABD 2 yıllık ve Euro bölgesi faizleri resmî kaynaktan birkaç gün geç gelir; satırda tarihi yazar, grafiği yoktur.": "Spot oil, the US 2-year and the euro area yields come from official sources a few days late; the row shows the date and has no chart.",
+    "Spot petrol, ABD 2 yıllık, Almanya, Euro bölgesi ve Japonya faizleri resmî kaynaktan birkaç gün geç gelir; satırda tarihi yazar, grafiği yoktur.": "Spot oil, the US 2-year, German, euro area and Japanese yields come from official sources a few days late; the row shows the date and has no chart.",
     "Gerçek emir gönderilmez.": "No real orders are sent.",
     "Hesabın onay bekliyor. Onay için bu kodu programı sana veren kişiye gönder:": "Your account is waiting for approval. Send this code to the person who gave you the program:",
     "Ayarların ve listelerin şimdiden eşitlenir; veri paketi ve haber arşivi onaydan sonra iner.": "Your settings and lists already sync; the data pack and news archive download after approval.",

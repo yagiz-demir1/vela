@@ -27,6 +27,14 @@ EIA = ("<table><tr> <td class='B6'>&nbsp;&nbsp;1985 Dec-30 to Jan- 3</td> <td cl
        "<td class='B3'>1,015.99</td> </tr></table>")
 
 
+# Gerçek biçimler (27.12.2026): Bundesbank'ta açıklama satırları ve ".", Japonya'da iki dosya, "-" ve dipnot.
+BUNDESBANK = ('"",BBSIS.D.I.ZAR.ZI.EUR.S1311.B.A604.R10XX.R.A.A._Z._Z.A,X_FLAGS\n"","Yields, daily data",\nDecimals,2,\n'
+              'last update,2026-12-23 12:19:59,\n1997-08-01,.,No value available\n1997-08-07,5.76,\n2020-03-09,-0.85,\n')
+MOF = ("Interest Rate,,,(Unit : %)\nDate,2Y,10Y,30Y\n1974/9/24,9.362,-,-\n2026/11/30,1.804,2.71,3.944\n\n"
+       "Interest Rate (December 2026),,,(Unit : %)\nDate,2Y,10Y,30Y\n2026/11/30,1.804,2.72,3.944\n2026/12/1,1.81,2.724,3.937\n"
+       ',,,\n"  If you cannot download the latest csv data",,,\n')
+
+
 def series(rows):
     return pd.Series([v for _, v in rows], index=pd.DatetimeIndex([d for d, _ in rows]), dtype=float)
 
@@ -43,7 +51,24 @@ def test_parsers_read_the_real_formats():
                              pd.Timestamp("2020-04-24"): 1015.99}
 
 
+def test_german_and_japanese_parsers_read_the_real_formats():
+    german = daily_series.parse_bundesbank(BUNDESBANK, daily_series.BUNDESBANK_KEY.format(years=10))
+    assert german.to_dict() == {pd.Timestamp("1997-08-07"): 5.76, pd.Timestamp("2020-03-09"): -0.85}
+    japanese = daily_series.parse_mof(MOF, "10Y")  # iki dosyada da olan günde bu ayın dosyası geçerli
+    assert japanese.to_dict() == {pd.Timestamp("2026-11-30"): 2.72, pd.Timestamp("2026-12-01"): 2.724}
+    assert daily_series.parse_mof(MOF, "2Y").index[0] == pd.Timestamp("1974-09-24")
+
+
+def test_series_in_two_files_is_downloaded_in_order(monkeypatch):
+    monkeypatch.setattr(daily_series.download, "fetch_text", lambda url, headers, **kwargs: url.rsplit("/", 1)[1])
+    assert daily_series._fetch(daily_series.MOF_URL).split() == ["jgbcme_all.csv", "jgbcme.csv"]
+
+
 @pytest.mark.parametrize("parse, text, key", [
+    (daily_series.parse_bundesbank, BUNDESBANK, daily_series.BUNDESBANK_KEY.format(years=2)),  # başka vade
+    (daily_series.parse_bundesbank, "<html>hata</html>", daily_series.BUNDESBANK_KEY.format(years=10)),
+    (daily_series.parse_mof, MOF, "40Y"),
+    (daily_series.parse_mof, "<html>", "10Y"),
     (daily_series.parse_ecb, "<html>hata</html>", "SR_10Y"),
     (daily_series.parse_ecb, ECB, "SR_2Y"),              # başka vadenin verisi
     (daily_series.parse_fed, FED, "RIFLGFCY30_N.B"),     # sütun yok
@@ -118,6 +143,7 @@ def test_nightly_table_keeps_its_columns():
 
 def test_repository_files_are_plausible():
     known = {"getiri_eur_10": ("2020-03-09", -0.8, 0.1), "getiri_usd_10": ("1981-09-30", 15.84, 0.01),
+             "getiri_de_10": ("2020-03-09", -0.8, 0.1), "getiri_jp_10": ("2026-11-30", 2.71, 0.001),
              "petrol_wti": ("2020-04-20", -36.98, 0.001)}
     for name, item in daily_series.SERIES.items():
         values = daily_series.load(name, ROOT / "veri" / "makro")
