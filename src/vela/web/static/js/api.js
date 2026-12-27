@@ -246,7 +246,8 @@ export const deleteHistoryItem = (id) => sendJson('DELETE', `/api/history/${id}`
 export const compareHistory = (ids) => sendJson('POST', '/api/history/compare', { ids });
 
 // G-114: izleme listesi için son kapanış ve günlük değişim (gecikmeli günlük veri).
-export const fetchQuotes = (symbols) => getJson(`/api/quotes?symbols=${encodeURIComponent(symbols.join(','))}`);
+/** Son fiyatlar; `spark`: satırlarda bir aylık kapanışlar da gelsin (Pano, G-1971). */
+export const fetchQuotes = (symbols, spark = false) => getJson(`/api/quotes?symbols=${encodeURIComponent(symbols.join(','))}${spark ? '&spark=1' : ''}`);
 
 
 export function fetchVersion() {

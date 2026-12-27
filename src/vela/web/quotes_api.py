@@ -2,7 +2,7 @@
 
 `GET /api/quotes?symbols=A,B,C`: her sembolün son günlük kapanışı ve bir önceki kapanışa göre değişimi.
 Veri grafiğin kullandığı depodan okunur (gerekirse indirilir ya da yenilenir); gecikmeli günlük veridir, canlı
-fiyat değildir. Bir sembolün verisi alınamazsa o satır `close: null` ve `error` ile döner; diğerleri etkilenmez.
+fiyat değildir. `spark=1` satıra son bir ayın kapanışlarını ekler (G-1971: küçük çizgi). Bir sembolün verisi alınamazsa o satır `close: null` ve `error` ile döner; diğerleri etkilenmez.
 Ağ ya da kaynak hatasında `reason` sembolsüz nedendir (G-910).
 """
 
@@ -17,6 +17,7 @@ from vela.data.symbols import get_symbol
 from vela.metrics import finite_or_none
 
 MAX_SYMBOLS = 60
+SPARK_DAYS = 22  # bir ay: işlem günü
 CACHE_SECONDS = 300  # günlük veri: aynı sembol 5 dakika içinde yeniden okunmaz (her sayfa açılışında 30 okuma olmasın)
 
 
@@ -32,6 +33,11 @@ def quote(symbol: str, prices: pd.DataFrame) -> dict:
             "date": close.index[-1].date().isoformat() if len(close) else None}
 
 
+def month_line(prices: pd.DataFrame) -> list[float]:
+    """Son bir ayın kapanışları, eskiden yeniye."""
+    return [float(value) for value in prices["close"].dropna().tail(SPARK_DAYS)]
+
+
 def common_reason(symbol: str, detail: str) -> str:
     """Hata cümlesinin sembolsüz hâli: aynı nedenle gelmeyen semboller listede tek not olur (G-910)."""
     for start, instead in ((f"{symbol} için veri alınamadı: ", ""), (f"{symbol} için veri ", "Veri "), (f"{symbol} verisi ", "Veri ")):
@@ -43,11 +49,12 @@ def common_reason(symbol: str, detail: str) -> str:
 def register_quote_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame],
                           prefetch: Callable[[list[str]], None] = lambda symbols: None) -> None:
     """read_daily(sembol): grafiğin gördüğü günlük mumlar (gerekirse yenilenir)."""
-    cache: dict[str, tuple[float, dict]] = {}  # sembol → (okunduğu an, satır); sadece başarılı satırlar
+    cache: dict[str, tuple[float, dict, list[float]]] = {}  # sembol → (okunduğu an, satır, ay çizgisi); sadece başarılılar
     guard = threading.Lock()
 
     @app.get("/api/quotes")
-    def quotes(symbols: str = Query(..., min_length=1, max_length=2000)) -> list[dict]:  # async değil: indirme bekletmesin
+    def quotes(symbols: str = Query(..., min_length=1, max_length=2000), spark: bool = False) -> list[dict]:
+        # async değil: indirme bekletmesin
         wanted = list(dict.fromkeys(part.strip() for part in symbols.split(",") if part.strip()))
         if not wanted:
             raise HTTPException(422, "En az bir sembol gerekli.")
@@ -67,10 +74,11 @@ def register_quote_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             with guard:
                 cached = cache.get(symbol)
             if cached and time.monotonic() - cached[0] < CACHE_SECONDS:
-                rows.append(cached[1])
+                rows.append({**cached[1], "spark": cached[2]} if spark else cached[1])
                 continue
             try:
-                row = quote(symbol, read_daily(symbol))
+                prices = read_daily(symbol)
+                row = quote(symbol, prices)
             except Exception as exc:  # indirilemeyen sembol listeyi bozmasın
                 detail = getattr(exc, "detail", None) or str(exc)
                 # G-910: `error` satırın ipucu (sembolü bir kez yazar), `reason` listenin altındaki ortak neden.
@@ -78,7 +86,10 @@ def register_quote_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                              "reason": common_reason(symbol, detail)})
                 continue
             if row["close"] is not None:
+                line = month_line(prices)
                 with guard:
-                    cache[symbol] = (time.monotonic(), row)
+                    cache[symbol] = (time.monotonic(), row, line)
+                if spark:
+                    row = {**row, "spark": line}
             rows.append(row)
         return rows

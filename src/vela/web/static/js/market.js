@@ -44,12 +44,12 @@ export function sparkPoints(values, width = 110, height = 26, pad = 2) {
   }).join(' ');
 }
 
-function sparkline(values) {
+export function sparkline(values, width = 110, height = 26) {
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('class', 'kivilcim');
-  svg.setAttribute('viewBox', '0 0 110 26');
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
   svg.setAttribute('aria-hidden', 'true');
-  const points = sparkPoints(values);
+  const points = sparkPoints(values, width, height);
   if (points) {
     const line = document.createElementNS(SVG, 'polyline');
     line.setAttribute('points', points);
