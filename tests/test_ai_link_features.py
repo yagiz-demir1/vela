@@ -1,14 +1,17 @@
 """G-1760…G-1764: yapay zekâ bağlantısında yeni özellikler: mum boyu, açık pozisyon, Olaylar, endeks sayfası, kendi koşulları.
 Ayrılmış dönem (2022-01-01'den sonrası) hiçbirinde görünmez; yalnız "bugün pozisyonda mı" sorusu son güne bakar."""
 
+import asyncio
 import json
 import re
+from types import SimpleNamespace
 
 import pytest
 
 from test_ai_link import Assistant, assistant, client, finished, history, rows_of  # noqa: F401 (fikstürler)
 from test_layers_api import HEDGED, OWN, PLAIN
-from vela.ai_link import guide, shape
+from vela.ai_link import guide, pages, shape
+from vela.ai_link.calls import ToolError
 from vela.data import index_weights
 from vela.ui import saved_indicators, watchlists
 
@@ -212,6 +215,24 @@ def test_event_type_never_shows_the_reserved_period(assistant):
     answer = assistant.use("world_events", type="war")
     shown = {row["id"]: row for row in rows_of(answer["examples"])}
     assert late and all(shown[key].get("after_1_day") is None for key in late) and answer["prices_until"] == CUTOFF
+
+
+def test_examples_name_the_market_they_were_measured_on(assistant):
+    """Yabancı seçim kendi ülkesinin endeksiyle ölçülür: hangisi olduğu yazmazsa program tahmin eder."""
+    answer = assistant.use("world_events", type="other_election", symbol="own")
+    page = assistant.client.get("/api/world-events/types/other_election", params={"before": CUTOFF}).json()["markets"][0]["rows"]
+    assert [row["symbol"] for row in rows_of(answer["examples"])] == [row["symbol"] for row in page]
+    assert "symbol" not in assistant.use("world_events", type="war", symbol="GC=F")["examples"]["columns"]  # hepsi aynıysa yinelenmez
+
+
+@pytest.mark.parametrize(("markets", "missing", "symbol"), [([{"symbol": "^GSPC"}], ["GC=F"], "GC=F"), ([], ["^GSPC", "GC=F"], "")])
+def test_failed_price_download_is_not_called_an_unknown_symbol(markets, missing, symbol):
+    async def get(path, **params):
+        return {"type": "war", "markets": markets, "missing": missing}
+
+    context = SimpleNamespace(api=SimpleNamespace(get=get))
+    with pytest.raises(ToolError, match="could not be loaded"):
+        asyncio.run(pages.show_events(context, pages.EventArgs(type="war", symbol=symbol)))
 
 
 def test_guide_says_after_and_asks_for_sources(assistant):

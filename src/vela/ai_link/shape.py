@@ -309,8 +309,9 @@ def event_type(answer: dict, symbol: str, before: str) -> dict:
                for market in answer["markets"]]
     shown = next((market for market in answer["markets"] if symbol in ("", market["symbol"])), None)
     rows = [{**row, **{new: row[old] for old, new in spans.items()}} for row in shown["rows"]] if shown else []
+    own = ("symbol",) if any(row["symbol"] not in (None, shown["symbol"]) for row in rows) else ()  # ülke endeksi ya da eski petrol serisi
     return _filled({"type": answer["type"], "markets": table(markets, ("symbol", "n", "median", "rose", "chance")),
-                    "examples_symbol": shown and shown["symbol"], "examples": table(rows, ("id", "date", *spans.values())),
+                    "examples_symbol": shown and shown["symbol"], "examples": table(rows, ("id", "date", *own, *spans.values())),
                     "luck": answer["luck"], "missing_prices": answer["missing"], "prices_until": before,
                     "note": "Lists: 1, 5, 20 trading days. What happened after the events, not what they caused. chance null: too few examples (under 5)."})
 

@@ -373,8 +373,9 @@ async function loadType(type) {
   if (mine !== typeRequests[type.id]) return;
   state.tables[type.id] = answer;
   if (state.type !== type || state.open) return;
-  const { git, piyasa } = document.activeElement?.dataset ?? {};
-  fillType(git ? `[data-git="${git}"]` : piyasa && `[data-piyasa="${piyasa}"]`);
+  const held = document.activeElement;
+  const { git, piyasa } = held?.dataset ?? {};
+  fillType(git ? `[data-git="${git}"]` : piyasa ? `[data-piyasa="${piyasa}"]` : held?.id && `#${held.id}`);
 }
 
 /** Eldeki tablo yeniden istenmeli mi: hiç yok, alınamadı, bir piyasası eksik ya da fiyatlar o günden sonra yenilendi. */

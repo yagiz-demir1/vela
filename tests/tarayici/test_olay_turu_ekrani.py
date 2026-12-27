@@ -415,3 +415,30 @@ def test_site_has_no_question_button(app):
     assert app.page.locator(ASK).is_visible()
     app.page.evaluate("() => { document.documentElement.dataset.kip = 'web'; }")
     assert not app.page.locator(ASK).is_visible()
+
+
+@pytest.mark.parametrize("linked", [True, False])
+def test_renewed_table_keeps_the_answer_to_the_question(app, linked):
+    """Eksik piyasa arkada yeniden istenir; o sırada basılan düğmenin sonucu ve odağı silinmez."""
+    link_ai(app, on=linked)
+    fake_prices(app)
+    app.page.route(API, lambda route: route.fulfill(json=answer("war") | {"missing": ["^GDAXI"]}))
+    app.open()
+    open_events(app)
+    choose(app, "war")
+    app.page.click("#olaylar-geri")
+    waiting = []
+    app.page.route(API, lambda route: waiting.append(route))
+    choose(app, "war")
+    wait_for(app, lambda: waiting)
+    app.page.click(ASK)
+    app.page.wait_for_selector(NOTE, state="visible")
+    said = app.page.inner_text(NOTE)
+    with app.page.expect_response(API):
+        waiting[0].fulfill(json=answer("war"))
+    settle(app)
+    assert app.page.locator(NOTE).count() == 1 and app.page.inner_text(NOTE) == said
+    assert app.page.evaluate("() => '#' + document.activeElement.id") == ASK
+    app.page.evaluate(f"() => document.querySelector('{NOTE}').replaceChildren()")
+    app.page.click(ASK)  # yeni düğme de aynı yazıya bağlı
+    app.page.wait_for_function(f"() => document.querySelector('{NOTE}').textContent")

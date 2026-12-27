@@ -135,6 +135,8 @@ async def _event_type(context: Context, key: str, symbol: str) -> dict:
     before = _before()
     answer = await context.api.get(f"/api/world-events/types/{key}", before=before)
     symbols = [market["symbol"] for market in answer["markets"]]
+    if not symbols or symbol in answer["missing"]:
+        raise ToolError(f"Prices could not be loaded: {', '.join(answer['missing'])}. This is temporary; try again.")
     if symbol and symbol not in symbols:
         raise ToolError(f"No table for this symbol. Use one of: {', '.join(symbols)}.")
     return shape.event_type(answer, symbol, before)
