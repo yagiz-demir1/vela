@@ -196,9 +196,7 @@ def test_main_writes_run_summary_with_health(tmp_path, monkeypatch):
     çalışma da iz bırakır (arşivde yeni satır olmasa bile)."""
     import json
 
-    iea = '<a href="/news/oil"><h5>Oil</h5><div>7 December 2026</div></a>'  # akış değil sayfa (G-1923)
-    pages = {news.SOURCES["fed"].url: RSS2, news.SOURCES["iea"].url: iea}
-    monkeypatch.setattr(news, "default_fetch", lambda url: pages.get(url, RDF))
+    monkeypatch.setattr(news, "default_fetch", lambda url: RSS2 if url == news.SOURCES["fed"].url else RDF)
     archive, summary_file = tmp_path / "haberler.csv", tmp_path / "haber-ozet.json"
     assert news.main(["--dosya", str(archive), "--ozet", str(summary_file)]) == 0
     summary = json.loads(summary_file.read_text(encoding="utf-8"))

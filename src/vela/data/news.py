@@ -45,7 +45,7 @@ COLUMNS = ("id", "source", "title", "url", "published_utc", "first_seen_utc")
 MAX_TITLE = 300
 MAX_BYTES = 5_000_000
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; vela/1.0; +https://github.com/yagiz-demir1/vela)",
-           "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, text/html;q=0.5"}
+           "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml"}
 
 Fetch = Callable[[str], bytes | str]
 
@@ -116,7 +116,7 @@ def company_of(code: str, title: str) -> str:
     return f"{first}.IS" if code == "kap" and first else first
 
 
-DAY_ONLY = frozenset({"ecb", "iea"})  # G-1386: ECB'nin bazı, IEA'nın bütün satırlarında saat yok, sadece gün var (gece yarısı yazılır)
+DAY_ONLY = frozenset({"ecb"})  # G-1386: bazı satırlarında saat yok, sadece gün var (gece yarısı yazılır)
 
 
 def published(row: dict) -> str:
@@ -152,12 +152,6 @@ def _nsm_reader(fetch: Fetch) -> list[dict]:
     return nsm.read()
 
 
-def _iea_reader(fetch: Fetch) -> list[dict]:
-    from vela.data import iea
-
-    return iea.read(fetch)
-
-
 SOURCES: dict[str, Source] = {}
 for _source in (
     # PPK yılda ~8 karar: 60 gün; günlük yayın yapan EIA: 10 gün.
@@ -174,7 +168,6 @@ for _source in (
     # G-1920: sektör ve emtia için belirleyici kurumlar. Kullanım koşulları okundu (iş notu): ABD kurumları kamu malı, AB
     # Komisyonu CC BY 4.0, EMA ve FAO kaynak gösterilerek, BIS ticari olmayan kullanımda serbest.
     Source("bis", "BIS ve Basel Komitesi duyuruları", "CH", max_quiet_days=45, url="https://www.bis.org/doclist/all_pressrels.rss"),
-    Source("usda", "ABD Tarım Bakanlığı (USDA)", "US", url="https://www.usda.gov/rss/latest-releases.xml"),
     Source("fao", "FAO (BM Gıda ve Tarım Örgütü)", "IT", max_quiet_days=30, url="https://www.fao.org/feeds/fao-newsroom-rss"),
     Source("ab_komisyon", "Avrupa Komisyonu duyuruları", "EA",  # `pagesize` yoksa akış son 10 duyuruyu verir: yoğun günde yetmez
            url="https://ec.europa.eu/commission/presscorner/api/rss?language=en&pagesize=50"),
@@ -183,8 +176,6 @@ for _source in (
     Source("ema", "Avrupa İlaç Ajansı (EMA)", "EA", max_quiet_days=30, url="https://www.ema.europa.eu/en/news.xml"),
     Source("ustr", "ABD Ticaret Temsilciliği (USTR)", "US", url="https://ustr.gov/rss.xml"),
     Source("beyaz_saray", "Beyaz Saray başkanlık kararları", "US", url="https://www.whitehouse.gov/presidential-actions/feed/"),
-    Source("ftc", "ABD rekabet kurumu (FTC)", "US", url="https://www.ftc.gov/feeds/press-release.xml"),
-    Source("iea", "Uluslararası Enerji Ajansı (IEA)", "FR", url="https://www.iea.org/news", reader=_iea_reader),  # G-1923: akış değil sayfa
 ):
     register(_source)
 # ABD şirket bildirimleri (KAP'ın ABD karşılığı): ~170 şirket = ~170 istek; ayrı ve seyrek çalışır (`--kaynak sec_edgar`).
