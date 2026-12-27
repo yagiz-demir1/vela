@@ -188,3 +188,57 @@ def test_api_measures_every_record_and_names_the_missing_market(client):
     suez = answer["effects"]["suez-2021"]
     assert {r["symbol"] for r in suez} == {"^GSPC", "^GDAXI", "^N225", "BZ=F", "^VIX"}
     assert answer["effects"]["russia-2000"] == []  # öncesinde bir yıllık fiyat yok
+
+
+# --- Ayrıntılı liste (G-1960) ---------------------------------------------------------------------------------------
+
+DETAIL = {"id": "kucuk", "kind": "detail", "date": DAYS[BASE + 1].date().isoformat(), "markets": ["XU100.IS", "GC=F"]}
+
+
+def test_detailed_event_is_measured_only_on_its_own_markets():
+    closes = {symbol: prices([101], fill=101) for symbol in ("XU100.IS", "GC=F", "^GSPC", "^VIX")}
+    rows = event_effect.effects([DETAIL], closes)["kucuk"]
+    assert {r["symbol"] for r in rows} == {"XU100.IS", "GC=F"} and all(r["own"] for r in rows)
+
+
+def test_detailed_event_without_a_market_has_no_rows():
+    record = {key: value for key, value in DETAIL.items() if key != "markets"}
+    assert event_effect.effects([record], {"^GSPC": prices([101], fill=101)}) == {"kucuk": []}
+
+
+def test_later_first_trading_day_moves_the_base():
+    closes = {"XU100.IS": prices([101, 102, 110], fill=110)}
+    [same] = event_effect.effects([DETAIL], closes)["kucuk"]
+    [later] = event_effect.effects([DETAIL | {"trade_day": DAYS[BASE + 3].date().isoformat()}], closes)["kucuk"]
+    assert later["base"] > same["base"]
+    assert later["d1"] == pytest.approx(110 / 102 - 1, abs=1e-4)
+
+
+def test_api_measures_the_detailed_list_on_its_own_markets(client):
+    answer = client.get("/api/world-events/details/effects").json()
+    records = {r["id"]: r for r in world_events_api.detailed_events()}
+    assert set(answer["effects"]) == set(records) and answer["missing"] == ["GC=F"]
+    for name, rows in answer["effects"].items():
+        assert {r["symbol"] for r in rows} <= set(records[name].get("markets", [])) | {"CL=F"}, name
+    early = client.get("/api/world-events/details/effects", params={"before": "2020-01-01"}).json()["effects"]
+    assert not any(early[name] for name, r in records.items() if r["date"] >= "2020-01-02")
+
+
+def test_wti_standing_in_for_brent_is_not_listed_twice():
+    long, short = prices([101], fill=101), prices([105], fill=105).iloc[100:]
+    rows = event_effect.effects([DETAIL | {"markets": ["BZ=F", "CL=F"]}], {"BZ=F": short, "CL=F": long})["kucuk"]
+    assert [r["symbol"] for r in rows] == ["CL=F"]
+
+
+def test_bond_yield_changes_are_points_not_percent():
+    close = prices([105], fill=110) / 25  # olaydan önce %4,00
+    [row] = event_effect.effects([DETAIL | {"markets": ["^TNX"]}], {"^TNX": close})["kucuk"]
+    assert row["points"] and (row["d1"], row["d5"]) == pytest.approx((0.20, 0.40))
+    assert row["path"][row["path_at"] + 1] == pytest.approx(0.20)
+    [other] = event_effect.effects([DETAIL | {"markets": ["XU100.IS"]}], {"XU100.IS": close})["kucuk"]
+    assert "points" not in other
+
+
+def test_martial_law_declared_after_the_close_is_measured_from_that_close(client):
+    rows = client.get("/api/world-events/details/effects").json()["effects"]["martial-law-declared-in-south-korea-2024"]
+    assert {r["symbol"]: r["base"] for r in rows}["^KS11"] == "2024-12-03"  # 22.28 Seul: borsa 15.30'da kapanmıştı
