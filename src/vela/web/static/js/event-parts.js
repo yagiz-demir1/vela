@@ -1,7 +1,7 @@
 // Olaylar sayfasının iki ekranının (olay ve tür tablosu) ortak parçaları.
 
 import { element, span } from './dom.js';
-import { percent, tone } from './format.js';
+import { decimal, percent, tone } from './format.js';
 
 const MARKETS = {
   '^GSPC': 'S&P 500', '^GDAXI': 'DAX', '^N225': 'Nikkei 225', 'BZ=F': 'Brent petrol', 'CL=F': 'WTI petrol', 'GC=F': 'Altın',
@@ -33,8 +33,11 @@ export function ownText(tag, className, text) {
   return node;
 }
 
-export function change(value) {
-  const node = span(`olaylar-oran ${tone(value)}`.trim(), percent(value, true));
+/** Değişimin yazısı: oran yüzde, tahvil getirisi (`points`) puan. */
+export const changeText = (value, points) => (points ? decimal(value, true) : percent(value, true));
+
+export function change(value, points = false) {
+  const node = span(`olaylar-oran ${tone(value)}`.trim(), changeText(value, points));
   node.translate = false;
   return node;
 }

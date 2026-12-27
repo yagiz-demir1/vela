@@ -154,3 +154,64 @@ def test_readable_in_both_themes(app, theme):
     app.page.select_option("#olaylar-yil-sec", "2013")
     settle(app)
     assert unreadable(app, "#olaylar") == []
+
+
+def test_both_lists_keep_their_own_warning(app):
+    main = "**/api/world-events/effects"
+    app.page.route(API, lambda route: route.fulfill(status=503, json={"detail": "kapalı"}))
+    app.page.route(main, lambda route: route.fulfill(status=503, json={"detail": "kapalı"}))
+    app.open()
+    open_events(app)
+    app.page.click("#olaylar-suzgec [data-tur='detail']")
+    app.page.wait_for_selector(f"{ROWS}.kucuk")
+    app.page.unroute(API)
+    fake_detail_prices(app)
+    app.page.click("#olaylar-durum button")  # ayrıntılı liste düzelir, ana liste hâlâ alınamıyor
+    app.page.wait_for_function(f"() => document.querySelector('[data-kayit=\"{RAID}\"]').textContent.includes('BIST 100')")
+    app.page.wait_for_selector("#olaylar-durum button")
+    app.page.unroute(main)
+    fake_prices(app)
+    app.page.click("#olaylar-durum button")
+    app.page.wait_for_selector("#olaylar-durum", state="hidden")
+
+
+def test_missing_markets_are_named_and_a_long_list_is_shortened(app):
+    fake_detail_prices(app, EFFECTS, ["XU100.IS", "USDTRY=X", "^HSI", "^KS11", "NVDA", "TSLA", "AAPL", "META"])
+    open_details(app)
+    app.page.wait_for_selector("#olaylar-durum button")
+    line = app.page.inner_text("#olaylar-durum")
+    assert "BIST 100, USD/TRY" in line and "Tesla +2" in line and "Apple" not in line
+    app.page.click("#olaylar-suzgec [data-tur='all']")  # ana listenin eksiği yok
+    assert not app.page.locator("#olaylar-durum").is_visible()
+
+
+def test_missing_prices_are_asked_again_on_the_next_visit(app):
+    fake_detail_prices(app, {row["id"]: [] for row in DETAILS}, ["XU100.IS"])
+    open_details(app)
+    app.page.wait_for_selector("#olaylar-durum button")
+    app.page.unroute(API)
+    fake_detail_prices(app)
+    app.page.click("#sayfa-takvim")
+    app.page.click("#sayfa-olaylar")
+    app.page.wait_for_function(f"() => document.querySelector('[data-kayit=\"{RAID}\"]').textContent.includes('BIST 100')")
+
+
+def test_events_measured_from_the_same_close_on_the_same_market_name_each_other(app):
+    tariffs, package = "us-tariffs-on-canada-and-mexico-begin-2025", "germany-plans-huge-defence-and-debt-package-2025"
+    other = "pkk-declares-a-ceasefire-with-turkey-2025"
+    fake_detail_prices(app, EFFECTS | {tariffs: [market("RHM.DE", 0.05, own=True, path=True)], package: [market("RHM.DE", 0.05, own=True, path=True)],
+                                       other: [market("XU100.IS", 0.05, own=True, path=True)]})
+    open_details(app)
+    app.page.select_option("#olaylar-yil-sec", "2025")
+    row(app, tariffs).click()
+    settle(app)
+    twins = app.page.locator("#olaylar-dosya .olaylar-aynigun button")
+    assert twins.evaluate_all("nodes => nodes.map((n) => n.dataset.git)") == [package]
+
+
+def test_bond_yield_is_written_in_points(app):
+    record = next(r for r in DETAILS if "^TNX" in r.get("markets", []))
+    yields = market("^TNX", 0.2, own=True, path=True) | {"points": True}
+    fake_detail_prices(app, EFFECTS | {record["id"]: [yields]})
+    open_details(app)
+    app.page.wait_for_function(f"() => document.querySelector('[data-kayit=\"{record['id']}\"]').textContent.includes('+0,20')")

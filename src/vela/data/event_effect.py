@@ -35,6 +35,7 @@ SYMBOLS = tuple(dict.fromkeys((*WORLD, FEAR, OLD_OIL, *OWN_INDEX.values())))
 # Yahoo'nun günlük vadeli kapanışı oturum sonu (17.00) değil uzlaşma fiyatıdır. Ölçüm 26.12.2026, 19–21 gün, o saatteki
 # fiyattan ortanca fark: altın 13.30'da 0,8 bp (17.00'de 34), WTI 14.30'da 3,9 bp (21). Brent de en çok 14.30'a uyuyor.
 SETTLEMENT = {"GC=F": "13:30", "BZ=F": "14:30", "CL=F": "14:30"}
+YIELDS = {"^TNX"}
 NEW_YORK = ZoneInfo("America/New_York")
 
 
@@ -107,16 +108,26 @@ def effects(records: list[dict], closes: dict[str, pd.Series]) -> dict[str, list
         rows = []
         for symbol in dict.fromkeys([*own, *(() if detail else WORLD)]):
             row = measured(symbol, record, closes)
-            if row:
+            if row and all(row["symbol"] != other["symbol"] for other in rows):  # Brent yerine WTI ölçüldüyse WTI ikinci kez yazılmaz
                 rows.append({**row, "own": symbol in own})
         rows.sort(key=lambda row: (not row["own"], -(row["strength"] or 0)))
         if rows and not detail and (fear := measured(FEAR, record, closes)):
             rows.append({**fear, "own": False})
         for row in rows:
             row |= path(closes[row["symbol"]], row["base"])
+            if row["symbol"] in YIELDS:
+                in_points(row, float(closes[row["symbol"]].iloc[row["base"]]))
             row["base"] = closes[row["symbol"]].index[row["base"]].strftime("%Y-%m-%d")
         result[record["id"]] = rows
     return result
+
+
+def in_points(row: dict, base: float) -> None:
+    """Tahvil getirisinin değişimi yüzde değil puandır: %4,00 → %4,20 = +0,20. `strength` değişmez."""
+    def points(value: float | None) -> float | None:
+        return None if value is None else round(value * base, 4)
+
+    row |= {key: points(row[key]) for key in ("d1", "d5", "d20")} | {"path": [points(value) for value in row["path"]], "points": True}
 
 
 def measured(symbol: str, record: dict, closes: dict[str, pd.Series]) -> dict | None:

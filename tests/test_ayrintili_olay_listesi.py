@@ -18,7 +18,7 @@ STATIC = ROOT / "src" / "vela" / "web" / "static"
 RECORDS = json.loads((STATIC / "olaylar-detay.json").read_text(encoding="utf-8"))["records"]
 MAJOR = json.loads((STATIC / "olaylar.json").read_text(encoding="utf-8"))["records"]
 REQUIRED = {"id", "kind", "topic", "date", "title", "text", "sources"}
-OPTIONAL = {"markets", "trade_day", "sectors"}
+OPTIONAL = {"markets", "trade_day", "known", "sectors"}
 TOPICS = {"market", "company", "politics", "conflict", "disaster", "headline"}
 
 
@@ -53,6 +53,13 @@ def test_first_trading_day_is_a_weekday_shortly_after_the_event():
         if "trade_day" in r:
             day = date.fromisoformat(r["trade_day"])
             assert 0 < (day - date.fromisoformat(r["date"])).days <= 11 and day.weekday() < 5, r["id"]
+
+
+def test_time_of_the_news_is_on_the_same_day():
+    known = [r for r in RECORDS if "known" in r]
+    assert len(known) > 100
+    for r in known:
+        assert re.fullmatch(rf"{r['date']}T([01]\d|2[0-3]):[0-5]\dZ", r["known"]) and "trade_day" not in r, r["id"]
 
 
 def test_titles_and_sentences_are_short_and_in_three_languages():
