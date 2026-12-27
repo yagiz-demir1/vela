@@ -14,7 +14,7 @@ Rules that keep results honest:
 1. Every test counts as a trial and makes the luck test stricter, for the user too. Write the idea and its reason first, then
    test it. Do not fish through many small variations.
 2. Data from {cutoff} onwards (the "final period") is reserved. No tool runs a test on it or shows test results from it. Only the
-   user can open it, in the app. `scan` shows today's market, which lies inside it: never use a scan to find or judge a rule. Do not try to work around this, and do not choose strategies by what you remember of that period.
+   user can open it, in the app. `scan` and `position_today` look at today, which lies inside it: never use them to find or judge a rule. Do not try to work around this, and do not choose strategies by what you remember of that period.
 3. A higher return alone proves nothing. Compare with buy and hold (`benchmark`): Sharpe, drawdown, `without_best`, costs.
 4. Before you call a strategy good, run it with start_search (mode "own") and read `luck_p`: the probability that the best of
    all trials so far would look this good by luck alone. Above 0.05 is not proven. Then try it on other symbols (run_list_test).
@@ -49,8 +49,11 @@ With "gun_ici" and "acilis" the code may use only f.open of today; everything el
 g.dun.sma(20). Open prices are unusable for many years on some markets (old BIST data, FTSE 100); such days are skipped and a note
 says so.
 
-Hourly tests: run_test with timeframe "1h", crypto pairs only (for example BTCUSDT). Decision at the close of the hour, trade at the
-next open. No orders, layers or risk rules there. For short-term ideas on other markets use the timings above or intraday orders."""
+Candle size (`timeframe` in run_test and start_search; run_list_test: "1d" or "1w"): f and g then hold these candles, so g.sma(20) is
+20 weeks or 20 hours. No zaman=, orders or layers there. Omitted: the candle named in the code's first comment line, "# Mum: 1w", otherwise daily. Write that line when you
+save a strategy that is not daily; compare_strategies and run_mix read it too (daily and weekly only).
+- "1w": decided at the close of the week's last trading day.
+- "1h", "2h", "4h": crypto pairs only (for example BTCUSDT). Decided at the close of the candle, traded at the next open. No risk rules. For short-term ideas on other markets use the timings above or intraday orders."""
 
 _ORDERS = """Orders filled during the day (stop, take profit, trailing stop, limit entry).
 
@@ -98,6 +101,31 @@ risk (all optional): stop_pct or stop_atr with stop_fill "close" or "intraday", 
 tax: tax_pct, exempt_pct, fund_cost_pct (yearly).
 start and end: dates YYYY-MM-DD; an end inside the reserved period is moved in front of it."""
 
+_CONDITIONS = """Conditions without writing code: the app's rule builder. conditions_to_code returns strategy code; test it with run_test or
+start_search. Its numbers become parameters, so ranges in mode "grid" can vary them.
+
+{"name": "Dip in an uptrend", "entry": [
+  {"left": {"name": "rsi", "params": {"window": 14}}, "op": "<", "right": 30},
+  {"left": {"name": "close"}, "op": ">", "right": {"name": "sma", "params": {"window": 200}}}],
+ "exit": [{"left": {"name": "rsi", "params": {"window": 14}}, "op": "crosses_above", "right": 60}]}
+
+- op: ">", "<", "crosses_above", "crosses_below". right: a number or another indicator. name: "close" or a name from topic "indicators".
+- column: which output of an indicator with several. timeframe: "1w" or "1mo" for its weekly or monthly value. lag: value N candles ago.
+- entry_join and exit_join: "ve" (and) or "veya" (or). Default: entry "ve", exit "veya". direction: "uzun" (long) or "kisa" (short).
+- No exit: the position ends when the entry condition is no longer true.
+For anything more (arithmetic, stops, futures) write the code yourself."""
+
+_CONTEXT = """Background tools. They test nothing and count no trial.
+
+- position_today: takes the id of a saved daily or weekly test on one symbol and says whether it would hold a position on the last day with prices.
+  It gives no return and no price. Use it when the user asks what a strategy is doing now, never to choose between strategies.
+- world_events: major events and elections since 2000. after_1_day, after_5_days, after_20_days: change since the last close before
+  the news. times_normal: the 5-day move as a multiple of this market's usual one; from 2 on it is `unusual`, but on about every fifth
+  random day one of five markets reaches that too. days_until_back: trading days until the price was back.
+  The list was made afterwards: a rule built on these dates knows the future. Use it to explain a drawdown, not to trade.
+- index_info: members and weights are today's. Picking today's largest members for a test is hindsight; give start_search the
+  `universe` instead, which also uses former members. statistics cover the 5 years before the reserved period."""
+
 _RESULTS = """Reading results.
 
 - Answers are short: rows come as `columns` and `rows`, empty fields are left out, long notes keep their first sentence (…). get_result with detail=true gives
@@ -125,7 +153,7 @@ INDICATOR_HEAD = ("Indicators are called on g, e.g. g.rsi(14). seri = one Series
                   "valuation ratios known on that day, e.g. g.fk() (P/E), g.pddd() (P/B), g.roe().\n")
 
 
-TOPICS = ("code", "timing", "orders", "futures_options", "settings", "results", "indicators", "examples")
+TOPICS = ("code", "timing", "orders", "futures_options", "settings", "results", "indicators", "examples", "conditions", "context")
 
 
 def _found(parts: list[str], find: str, names: list[str], what: str) -> str:
@@ -149,5 +177,5 @@ def topic_text(topic: str, defaults: dict, find: str = "") -> str:
         return _found([f"# {name}\n{code}" for name, code in examples], find, [name for name, _ in examples], "Examples")
     texts = {"code": _CODE.replace("IMPORTS", ", ".join(ALLOWED_IMPORTS)), "timing": _TIMING, "orders": _ORDERS, "futures_options": _LAYERS,
              "settings": _SETTINGS.replace("DEFAULTS", ", ".join(f"{key}={value}" for key, value in defaults.items())),
-             "results": _RESULTS}
+             "results": _RESULTS, "conditions": _CONDITIONS, "context": _CONTEXT}
     return texts[topic]

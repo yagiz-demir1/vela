@@ -161,7 +161,7 @@ def layered_trades(account: Account, run: LayerRun) -> pd.DataFrame:
     rows = []
     for (at, start, end), gain, (worst, best) in zip(run.trades, trade_gains(run), trade_extremes(run)):
         leg = account.legs[at]
-        open_ = end == last
+        open_ = end == last and (at, start) in run.stats["open"]  # son gün kapanan işlem açık değildir (G-1765)
         rows.append({"giris_tarihi": close.index[start], "giris_fiyati": float(close.iloc[start]),
                      "cikis_tarihi": pd.NaT if open_ else close.index[end], "cikis_fiyati": np.nan if open_ else float(close.iloc[end]),
                      "yon": "uzun" if leg.target.iloc[start] > 0 else "kisa", "getiri": float(gain), "gun": end - start,
