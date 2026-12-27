@@ -34,6 +34,10 @@ IZINLI = {
     # G-817: tür doğruluğu ölçümü; elle başlatılan iş akışı gizli vela-veri deposunda (python -m vela.causal.accuracy).
     "vela.causal.accuracy": "tür doğruluğu ölçümü (iş akışı vela-veri'de)",
     # G-1612, G-1613: Nedensellik ekranının hesabı; ekran (G-1615) bağlanınca bu satırlar kalkar.
+    "vela.causal.blocks": "Nedensellik ekranı bağlanana kadar (G-1615)",
+    "vela.causal.blocks:find": "Nedensellik ekranı bağlanana kadar (G-1615)",
+    "vela.causal.similar_days": "Nedensellik ekranı bağlanana kadar (G-1615)",
+    "vela.causal.similar_days:similar": "Nedensellik ekranı bağlanana kadar (G-1615)",
     "vela.causal.influence": "Nedensellik ekranı bağlanana kadar (G-1615)",
     "vela.causal.influence:measure_sector": "Nedensellik ekranı bağlanana kadar (G-1615)",
     # Komut satırı aracı: README ve testler belgeliyor (python -m vela.experiments.run).
