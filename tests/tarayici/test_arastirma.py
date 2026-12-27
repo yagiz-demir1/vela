@@ -43,14 +43,12 @@ def run_as_ai(app, count):
     assert settings.pop("mode") == "ideas"
     body = {**settings, "request": settings.pop("note"), "source": "yapay", "codes": RESEARCH_CODES[:count]}
     body.pop("note", None)
-    with app.page.expect_response(lambda r: r.url.endswith("/api/research/sessions")):
-        pass  # başlangıç numarası okundu; yeni arama bundan sonra başlar
     started = app.page.evaluate("""async (body) => { const r = await fetch('/api/research/start', {method: 'POST',
         headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}); return [r.status, await r.text()]; }""", body)
     assert started[0] == 200, started
     app.page.wait_for_selector("#arastirma-yz-not", state="hidden", timeout=15_000)
-    app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
-              None, RESEARCH_TIMEOUT, "Araştırma bitmedi")
+    app._wait("""() => { const box = document.getElementById('arastirma-durum'); return !box.textContent.includes('Önceki test')
+        && ['bitti', 'hata', 'durduruldu'].includes(box.dataset.durum); }""", None, RESEARCH_TIMEOUT, "Araştırma bitmedi")
     return text
 
 

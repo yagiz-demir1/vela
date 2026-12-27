@@ -35,6 +35,7 @@ async function giveRequest() {
     setBoxStatus('tarama-durum', 'Önce taramayı yazıyla tarif et (ör. hacmi artan, RSI 30 altı bankalar).', 'hata');
     return;
   }
+  if ($('tarama-durum').dataset.durum === 'hata') setBoxStatus('tarama-durum', '');
   await giveAiRequest($('tarama-yz-not'), requestText(wish),
     'İstek kopyalandı. Yapay zeka programına yapıştır; verdiği formülü yukarıdaki kutuya koyup "Tara"ya bas.');
 }

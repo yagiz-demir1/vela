@@ -51,9 +51,33 @@ def test_ai_request_carries_the_wish_and_the_page_settings(app):
     ask_ai(app, "Düşüşte nakde geçen fikirler")
     app.page.select_option("#arastirma-evren", "Emtia")
     assert app.page.inner_text("#arastirma-baslat") == "İsteği kopyala"
+    app.page.fill("#arastirma-istegi", "")
+    app.page.click("#arastirma-baslat")
+    assert "Önce isteğini yaz" in app.page.inner_text("#arastirma-durum")
+    app.page.fill("#arastirma-istegi", "Düşüşte nakde geçen fikirler")
+    app.page.route("**/api/research/sessions", lambda route: route.abort(), times=1)
+    app.page.click("#arastirma-baslat")  # sunucu cevap vermedi: eski arama yeni sanılmasın, istek verilmez
+    app.page.wait_for_function("() => !document.getElementById('arastirma-durum').textContent.includes('Önce isteğini yaz')")
+    assert app.page.is_hidden("#arastirma-yz-not")
+    app.problems.clear()  # kesilen istek
     text = run_as_ai(app, 2)
+    assert app.page.get_attribute("#arastirma-durum", "data-durum") == "bitti"
     assert "İstek: Düşüşte nakde geçen fikirler" in text and "start_search" in text and '"universe":"Emtia"' in text
     assert app.page.locator("#aday-tablosu tbody tr[data-aday]").count() == 2  # yapay zekânın araması kendiliğinden açıldı
+    assert app.problems == []
+
+
+def test_waiting_for_the_ai_stops_when_the_user_moves_on(app):
+    open_research(app)
+    run_research(app, budget=1)
+    shown = app.page.inner_text("#aday-tablosu")
+    app.page.click("#arastirma-baslat")
+    app.page.wait_for_selector("#arastirma-yz-not", state="visible")
+    source_button(app, "kendi").click()
+    polls = []
+    app.page.on("request", lambda r: polls.append(r.url) if r.url.endswith("/api/research/sessions") else None)
+    app.page.wait_for_timeout(3_500)
+    assert polls == [] and app.page.inner_text("#aday-tablosu") == shown
     assert app.problems == []
 
 
@@ -70,7 +94,7 @@ def test_ai_request_is_shown_when_the_clipboard_is_closed(app):
 def test_ai_settings_and_notes_show_only_for_the_ai_source(app):
     """G-903: yapay zekaya özel alan ve not öbür kaynaklarda görünmez; her kaynağın kendi kısa notu vardır."""
     open_research(app)
-    notes = {"yapay": "İsteği kopyala, bağlı yapay zeka programına yapıştır", "sablon": "Hazır strateji kalıplarının parametreleri denenir.",
+    notes = {"yapay": "isteği kopyala, bağlı yapay zeka programına yapıştır", "sablon": "Hazır strateji kalıplarının parametreleri denenir.",
              "kendi": "Yazdığın tek strateji test edilir."}
     for source in ("sablon", "kendi", "yapay"):
         source_button(app, source).click()

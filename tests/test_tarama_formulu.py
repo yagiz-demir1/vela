@@ -19,7 +19,8 @@ def test_valid_formulas_pass(formula):
 
 @pytest.mark.parametrize("formula, error", [
     ("", "boş"), ("close + 1", "mantıksal"), ("fk() + 1", "mantıksal"), ("olmayan(close, 3) > 1", "Bilinmeyen fonksiyon"),
-    ("shift(close, -1) > close", ""), ("close > ", ""), ("close > 1 or " * 500 + "close > 1", "uzun")])
+    ("shift(close, -1) > close", ""), ("close > ", ""), ("close > 1 or " * 500 + "close > 1", "uzun"),
+    ("close > 9**9**9", "hesaplanamadı")])
 def test_invalid_formulas_are_refused(formula, error):
     with pytest.raises(ValueError, match=error):
         check_formula(formula)

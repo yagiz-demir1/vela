@@ -216,7 +216,10 @@ function setupSource() {
     $('kosul-kip').hidden = currentSource !== 'sablon';
     $('arastirma-istegi').hidden = currentSource !== 'yapay'; // istek yalnız yapay zekaya yazılır
     $('arastirma-baslat').textContent = single ? 'Test et' : currentSource === 'sablon' ? 'Kalıpları test et' : 'İsteği kopyala';
-    if (currentSource !== 'yapay') $('arastirma-yz-not').hidden = true;
+    if (currentSource !== 'yapay') {
+      $('arastirma-yz-not').hidden = true;
+      page.ideasAfter = null; // başka işe geçildi: gelen arama okunan sonucun yerini almasın
+    }
     // G-903: kendi kodunda tek aday vardır, sayısı sorulmaz.
     $('arastirma-butce').closest('label').hidden = single;
     for (const note of document.querySelectorAll('#arastirma-amac-notu [data-kaynak-notu]')) {
@@ -701,7 +704,7 @@ function ideasRequest(wish) {
   const settings = { mode: 'ideas', note: wish.slice(0, 500), ...testSettings() };
   const count = Math.min(MAX_IDEAS, Math.max(1, Number.parseInt($('arastirma-butce').value, 10) || MAX_IDEAS));
   return [
-    t("Velmast'ın MCP araçlarıyla strateji fikirleri üret ve test et."),
+    t("Velmast'ın MCP araçlarıyla farklı stratejiler yaz ve test et."),
     `${t('İstek')}: ${wish}`,
     t('1. Rehberin "code" ve "results" konularını oku.'),
     t(`2. En çok ${count} farklı strateji yaz; her birinin bir gerekçesi olsun.`),
@@ -734,10 +737,17 @@ async function requestIdeas() {
     renderInputError('Önce test edilecek en az bir hisse ekle.');
     return;
   }
+  renderStatus(page.data); // önceki uyarı kalmasın
+  let sessions;
+  try {
+    sessions = await fetchResearchSessions(); // istekten sonra başlayan arama bundan yenidir
+  } catch (error) {
+    renderInputError(error.message);
+    return;
+  }
   const given = await giveAiRequest($('arastirma-yz-not'), ideasRequest(wish),
     'İstek kopyalandı. Yapay zeka programına yapıştır; sonuçlar hazır olunca burada açılır.');
-  if (!given) return;
-  const sessions = await fetchResearchSessions().catch(() => []);
+  if (!given || currentSource !== 'yapay') return;
   page.ideasAfter = sessions[0]?.id ?? 0;
   waitForIdeas();
 }
@@ -747,6 +757,7 @@ function waitForIdeas() {
   clearTimeout(page.ideasTimer);
   if (page.ideasAfter === null || document.body.dataset.sayfa !== 'arastirma') return;
   page.ideasTimer = setTimeout(async () => {
+    if (page.ideasAfter === null) return;
     const sessions = await fetchResearchSessions().catch(() => []);
     const found = page.ideasAfter === null ? null : sessions.find((item) => item.source === 'yapay' && item.id > page.ideasAfter);
     if (!found) {
@@ -845,6 +856,8 @@ function openInWorkshop(code) {
 export function openResearchCandidate(sessionId, candidateId) {
   stopPolling();
   ++page.refreshToken;
+  page.ideasAfter = null;
+  $('arastirma-yz-not').hidden = true;
   page.sessionId = sessionId;
   page.selected = candidateId;
   page.data = null;

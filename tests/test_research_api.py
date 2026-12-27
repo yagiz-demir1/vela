@@ -615,6 +615,7 @@ def test_one_broken_idea_does_not_stop_the_others(tmp_path):
     data = wait_done(client, start(client, codes=[crash, ALWAYS]).json()["session_id"])
     assert data["session"]["status"] == "bitti"
     assert [bool(row["error"]) for row in data["candidates"]] == [True, False]
+    assert data["session"]["message"].startswith("Bazı fikirler çalışmadı")
 
 
 def test_the_program_has_no_key_and_no_model_of_its_own(tmp_path):

@@ -4300,7 +4300,6 @@
     "Bu program tanınmıyor.": "This program is not known.",
     "Bu program bu bilgisayarda bulunamadı.": "This program was not found on this computer.",
     "Bağladığın yapay zeka programı isteğine göre strateji yazar ve Velmast'ta test eder.": "The AI program you connected writes strategies from your request and tests them in Velmast.",
-    "İsteği kopyala, bağlı yapay zeka programına yapıştır; sonuçlar burada açılır.": "Copy the request and paste it into your connected AI program; the results open here.",
     "Hazır strateji kalıplarının parametreleri denenir.": "The parameters of ready-made strategy patterns are tried.",
     "Yazdığın tek strateji test edilir.": "The single strategy you wrote is tested.",
     "Python kodunu sen yazarsın ya da kayıtlı stratejini yüklersin; aynı ölçümle bir kez test edilir.": "You write the Python code or load a saved strategy; it is tested once with the same measurement.",
@@ -4316,7 +4315,6 @@
     "Velmast'ın MCP araçlarıyla isteğimi Tarayıcı formülüne çevir.": "Use Velmast's MCP tools to turn my request into a Screener formula.",
     "1. Rehberin \"scan\" konusunu oku.": "1. Read the guide topic \"scan\".",
     "3. Formülü kod bloğunda ver; sektör ya da başka bir liste gerekiyorsa adını yaz. Seçtiğin eşikleri kısaca söyle.": "3. Give the formula in a code block; name the sector or another list if one is needed. Briefly say which thresholds you chose.",
-    "Velmast'ın MCP araçlarıyla strateji fikirleri üret ve test et.": "Use Velmast's MCP tools to come up with strategy ideas and test them.",
     "1. Rehberin \"code\" ve \"results\" konularını oku.": "1. Read the guide topics \"code\" and \"results\".",
     "3. Hepsini tek bir start_search ile test et; kodları \"codes\" alanına, şu ayarlarla:": "3. Test them all in one start_search; put the codes into \"codes\", with these settings:",
     "4. Sonucu kısaca anlat: hangisi şans testini geçti, hangisi geçmedi.": "4. Summarize the result briefly: which passed the luck test, which did not.",
@@ -4331,7 +4329,10 @@
     "Fikirler farklı mumlarla yazılmış: hepsini aynı mumla yaz ya da mum boyunu ayrıca seç.": "The ideas are written for different candle sizes: write them all for one candle size or choose the candle size separately.",
     "Test edilecek strateji yok: en az bir strateji kodu gönder.": "No strategy to test: send at least one strategy code.",
     "yapay zekân": "your AI",
-    "2. Formülü yaz ve scan aracıyla denetle (check_only: true).": "2. Write the formula and check it with the scan tool (check_only: true)."
+    "2. Formülü yaz ve scan aracıyla denetle (check_only: true).": "2. Write the formula and check it with the scan tool (check_only: true).",
+    "Bazı fikirler çalışmadı: hatalar aday satırlarında.": "Some ideas did not run: see the errors in the candidate rows.",
+    "İsteğine göre al-sat stratejisi yazdır: isteği kopyala, bağlı yapay zeka programına yapıştır; sonuçlar burada açılır.": "Get trading strategies written to your request: copy the request and paste it into your connected AI program; the results open here.",
+    "Velmast'ın MCP araçlarıyla farklı stratejiler yaz ve test et.": "Use Velmast's MCP tools to come up with strategy ideas and test them."
   },
   "scoped": {
     "#ayarlar-tema": {

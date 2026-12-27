@@ -60,3 +60,4 @@ class AiIdeasProposer(OwnCodeProposer):
 
     source = "arastirma"
     model = "yapay zekân"
+    empty_message = "Bazı fikirler çalışmadı: hatalar aday satırlarında."

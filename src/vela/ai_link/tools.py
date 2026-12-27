@@ -555,7 +555,7 @@ def _is_preset(tree: ast.AST) -> bool:
 async def _scan(context: Context, args: ScanArgs) -> dict:
     if args.check_only:  # G-1781: kullanıcı formülü Tarayıcı'da kendisi çalıştırır; orada geriye bakış sınırı yoktur
         try:
-            check_formula(args.condition)
+            await asyncio.to_thread(check_formula, args.condition)
         except ValueError as error:
             raise ToolError(str(error)) from None
         return {"ok": True, "next": "Give the user the formula to paste into the Screener's formula box."}
