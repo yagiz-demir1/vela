@@ -16,6 +16,11 @@ SPLIT = "2018-01-01"
 MEASURED = 20  # bundan az haftası olan dönem yazılmaz
 
 
+def period_numbers(index: pd.DatetimeIndex, until: str) -> np.ndarray:
+    """Her haftanın dönemi: 0 = 2018'den önce, 1 = ayrılmış döneme kadar, 2 = sonrası."""
+    return np.searchsorted([pd.Timestamp(SPLIT), pd.Timestamp(until)], index.to_numpy(), side="right")
+
+
 def later(changes: pd.Series, weeks: int, unit: str) -> pd.Series:
     """O haftadan sonraki `weeks` haftanın toplam değişimi; eksik hafta varsa boş."""
     ahead = [changes.shift(-i) for i in range(1, weeks + 1)]
@@ -59,7 +64,7 @@ def ask(weeks: pd.DataFrame, cause: str, target: str, *, size: str, up: bool, ah
     answer = {"n": int(events.sum()), "threshold": limit * sign, "cause": cause, "target": target}
     if answer["n"] < FEW:
         return answer | {"few": True, "weeks": _weeks(known[events])}
-    period = np.searchsorted([pd.Timestamp(SPLIT), pd.Timestamp(until)], known.index.to_numpy(), side="right")
+    period = period_numbers(known.index, until)
     periods, signs = [], []
     for place in range(3):
         inside = known[period == place]

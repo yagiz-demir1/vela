@@ -576,6 +576,8 @@ export const TOPICS = [
       '"Soru sor" geçmişin bütün haftalarını sayar: biri şu kadar oynayınca öteki ne yaptı. "Belirgin" olağan haftanın 1 katı, "sert" 2 katıdır.',
       '"Tutarlı": şans sınırını geçti, her dönemde aynı yönde. "Döneme göre değişiyor": yönü dönmüş. "Etki görünmüyor": şanstan ayırt edilemiyor.',
       'Her yeni soru şans sınırını sıkılaştırır, çünkü çok sorulunca biri şans eseri tutar.',
+      '"Sebepler birlikte", bir varlığın haftalık oynamasını en çok 4 sebebe böler. Birbirine bağlı sebepler ortak payı bölüşür; kalan kısım "Açıklanamayan"dır.',
+      '"Zincir" bir etkiyi adım adım ölçer: ilk halka oynayınca sonraki ne kadar oynuyor. "Kopuk": bağ şanstan ayırt edilemiyor. Geleceği söylemez.',
       'Nasıl çalışır: hissenin önceki 250 günde sektörüyle, sektörün nedenlerle ne kadar birlikte oynadığı ölçülür.',
       'Almanya ve İngiltere’de benzer şirket azsa iki ülke birlikte sayılır.',
       'Kaynak, aynı günlerde açıklanan haber ya da karardır; tarihin tutması nedeni kanıtlamaz. Geçmişi açıklar, al-sat işareti değildir.',

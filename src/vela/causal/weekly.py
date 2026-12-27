@@ -42,6 +42,9 @@ SERIES = {
 }
 
 
+OVERLAP = {"us5y", "credit"}  # tahvil serisi bu faizin değişimiyle hesaplanır: biri ötekini açıklıyor görünürdü
+
+
 def symbols_of(names: list[str]) -> list[str]:
     """Bu seriler için okunacak semboller."""
     found = [symbol for name in names for symbol in SERIES[name].symbols]

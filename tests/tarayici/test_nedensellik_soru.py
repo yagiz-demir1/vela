@@ -13,7 +13,7 @@ from vela.causal import weekly
 
 CARD = "#nedensel-cevap"
 BADGE = f"{CARD} .nedensel-az .nedensel-rozet"
-QUESTIONS_JS = Path(weekly.__file__).parents[1] / "web" / "static" / "js" / "questions.js"
+SERIES_JS = Path(weekly.__file__).parents[1] / "web" / "static" / "js" / "series.js"
 
 
 def found(**changes):
@@ -164,9 +164,9 @@ def test_answer_shape_matches_the_server():
 
 
 def test_names_match_the_server():
-    names = QUESTIONS_JS.read_text(encoding="utf-8").split("const NAMES")[1].split("};")[0]
+    names = SERIES_JS.read_text(encoding="utf-8").split("const NAMES")[1].split("};")[0]
     assert set(re.findall(r"(\w+): '", names)) == set(weekly.SERIES)
-    rates = QUESTIONS_JS.read_text(encoding="utf-8").split("new Set([")[1].split("]")[0]
+    rates = SERIES_JS.read_text(encoding="utf-8").split("new Set([")[1].split("]")[0]
     assert set(re.findall(r"'(\w+)'", rates)) == {name for name, one in weekly.SERIES.items() if one.unit == "bp"}
 
 
