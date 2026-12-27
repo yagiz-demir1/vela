@@ -1,11 +1,10 @@
-// Sermaye eğrisi grafiği: strateji (temanın en belirgin rengi) ve al-tut (gri). Atölye raporu ve Sonuç geçmişinin
-// satır ayrıntısı (G-1262) aynısını çizer.
+// Sermaye eğrisi grafiği: rapor, satır özeti (G-1262) ve Strateji karması (G-1854) aynısını çizer.
 import { createChart, LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
 import { decimal } from './format.js';
 import { locale } from './i18n.js';
 import { chartTheme, cssVar, fitCurve, themedChart } from './theme.js';
 
-/** Strateji karması ve faktör testinin boş eğri grafiği (G-1533): sayılar öteki eğrilerdeki gibi seçili dilde. */
+/** Faktör testinin boş eğri grafiği (G-1533): sayılar öteki eğrilerdeki gibi seçili dilde. */
 export function panelCurveChart(container) {
   const theme = () => {
     const base = chartTheme({ background: '--panel' });
@@ -18,12 +17,13 @@ export function panelCurveChart(container) {
   }), theme);
 }
 
-/** `curves`: `{equity, benchmark_equity}`. Dönen grafik kaldırılırken `remove()` çağrılır. */
-export function equityChart(container, curves) {
-  let strategy = null;
-  const theme = () => { // 10.12: renkler temadan; tema değişince strateji çizgisi de yeniden boyanır (12.12)
+/** Sermaye eğrileri: `lines` = [{points, color: tema değişkeni, width}]; sonuncusu en üstte. Dönen grafik kaldırılırken
+ * `remove()` çağrılır. */
+export function linesChart(container, lines) {
+  const drawn = [];
+  const theme = () => { // 10.12: renkler temadan; tema değişince çizgiler de yeniden boyanır (12.12)
     const base = chartTheme();
-    strategy?.applyOptions({ color: cssVar('--parlak') });
+    drawn.forEach((series, i) => series.applyOptions({ color: cssVar(lines[i].color) }));
     return { layout: { ...base.layout, textColor: cssVar('--soluk') }, grid: { horzLines: base.grid.horzLines } };
   };
   const chart = themedChart(createChart(container, {
@@ -36,10 +36,11 @@ export function equityChart(container, curves) {
     handleScroll: false,
     handleScale: false,
   }), theme);
-  const line = { priceLineVisible: false, lastValueVisible: false };
-  chart.addSeries(LineSeries, { ...line, color: '#8f8f8f', lineWidth: 1 }).setData(curves.benchmark_equity);
-  strategy = chart.addSeries(LineSeries, { ...line, color: cssVar('--parlak'), lineWidth: 2 });
-  strategy.setData(curves.equity);
+  for (const { points, color, width = 1 } of lines) {
+    const series = chart.addSeries(LineSeries, { priceLineVisible: false, lastValueVisible: false, color: cssVar(color), lineWidth: width });
+    series.setData(points);
+    drawn.push(series);
+  }
   fitCurve(chart);
   return chart;
 }

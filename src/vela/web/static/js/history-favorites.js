@@ -45,7 +45,7 @@ function nameSpan(list) {
 }
 
 function chip(list, count) {
-  const button = element('button', 'dugme');
+  const button = element('button', 'secenek');
   button.type = 'button';
   button.dataset.liste = list ? list.name : 'hepsi';
   button.setAttribute('aria-pressed', String((list ? list.name : null) === active));

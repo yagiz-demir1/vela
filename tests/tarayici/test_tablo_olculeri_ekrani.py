@@ -78,7 +78,7 @@ def test_mix_shows_the_measures(app):
     cells = named_cells(app, "#portfoy-tablosu", "#portfoy-tablosu tbody tr")
     total = named_cells(app, "#portfoy-tablosu", "#portfoy-tablosu tr.portfoy-toplam")
     assert "–" not in [part[label] for part in (cells, total) for label in LABELS[:2]]
-    assert "Karma Sortino" in app.page.inner_text("#portfoy-ozet")
+    assert "Sortino" in app.page.inner_text("#portfoy-ozet")
     app.page.set_viewport_size(NARROW)
     check_scrolling(app, "#portfoy-tablosu")
     assert app.problems == []
@@ -116,8 +116,9 @@ def test_history_comparison_shows_the_measures_and_leaves_old_records_empty(app,
     boxes.nth(1).check()
     app.page.click("#gecmis-karsilastir")
     app.page.wait_for_selector("#karsilastirma-tablosu")
-    cells = named_cells(app, "#karsilastirma-tablosu", "#karsilastirma-tablosu tbody tr")
+    cells = dict(app.page.eval_on_selector_all("#karsilastirma-tablosu tbody tr",  # G-1850: ölçüler satır, kayıtlar sütun
+                                               "rows => rows.map(r => [r.cells[0].textContent, r.cells[1].textContent])"))
     assert all((cells[label] == "–") is not measured for label in LABELS)
     app.page.set_viewport_size(NARROW)
-    assert check_scrolling(app, "#karsilastirma-tablosu") > 0
+    check_scrolling(app, "#karsilastirma-tablosu")
     assert app.problems == []

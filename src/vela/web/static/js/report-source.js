@@ -1,6 +1,7 @@
 // Rapor penceresinin ve satır özetinin okuduğu kayıt (G-1262, G-1821): atölye denemesi oturumundan, öteki testler
 // Sonuç geçmişinden okunur; sınavların girdisi (`examView`) burada kurulur. DOM yok.
 import { fetchHistoryItem, fetchResearch, fetchResearchCandidate } from './api.js';
+import { withBar } from './bar-line.js';
 import { candidateLabel } from './cross-test.js';
 import { isoDay } from './format.js';
 import { originOf, originRow, recordKey } from './history-lists.js';
@@ -17,7 +18,8 @@ async function workshopSource(item) {
   const candidate = { ...found, result: full.result };
   const { session } = data;
   return {
-    candidate, data, code: candidate.code, label: candidateLabel(candidate),
+    candidate, data, code: session.timeframe ? withBar(candidate.code, session.timeframe) : candidate.code,
+    label: candidateLabel(candidate),
     assumptions: session.assumptions, cost: session.cost_bps, start: session.start_date ?? '',
     symbols: session.universe, universe: session.universe_name, seen: [...session.universe, ...(session.former ?? [])],
   };

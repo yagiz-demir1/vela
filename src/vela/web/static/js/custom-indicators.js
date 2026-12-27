@@ -131,7 +131,7 @@ export async function refreshEditor(files) {
   }
 }
 
-/** Editörü açar: gösterge menüsünden ve "Kalıplarla backtest"teki "Yeni gösterge yaz"dan (G-1641). */
+/** Editörü açar: gösterge menüsünden ve koşul formundaki "Yeni gösterge yaz"dan (G-1641). */
 export async function openIndicatorEditor() {
   await fillSaved(editor.file ?? '');
   if (!$('gosterge-kodu').value) $('gosterge-kodu').value = localCode(TEMPLATE);

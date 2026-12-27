@@ -1,11 +1,11 @@
-"""G-1640 … G-1642: "Kalıplarla backtest"te kendi koşullarını kurma.
+"""G-1640 … G-1642: Geriye dönük testte kendi koşullarını kurma.
 
 Kullanıcı hazır ya da kendi yazdığı göstergelerden giriş ve çıkış koşulu kurar, sayıları değiştirir, test eder ve
 kalıbını saklar. Test "kendi" kaynağıyla çalışır: deneme sayılır, son dönem kilitli kalır.
 G-1643 … G-1646: basit hâl (tek koşul listesi), gelişmiş hâl ve sayfanın yeni düzeni.
 """
 
-from test_arastirma import RESEARCH_TIMEOUT, open_research
+from test_arastirma import REPORT, RESEARCH_TIMEOUT, SUMMARY, candidate_report, close_report, open_research, select_row
 
 ENTRY = "#kosul-giris-satirlari .kural-satiri"
 EXIT = "#kosul-cikis-satirlari .kural-satiri"
@@ -18,7 +18,6 @@ def kanal(f, g, p):
 
 def open_rules(app, mode="gelismis"):
     open_research(app)
-    app.page.click('#arastirma-kaynak [data-kaynak="sablon"]')
     app.page.click(f'#kosul-kip [data-kip="{mode}"]')
     app.page.wait_for_selector(ENTRY)
 
@@ -70,7 +69,7 @@ def test_pattern_fills_the_conditions_and_changed_numbers_are_tested(app):
     assert "(c1 | c2)" in sent["code"]
     row = app.page.locator("#aday-tablosu tbody tr[data-aday]")
     assert row.count() == 1 and "RSI dönüşü" in row.inner_text()
-    assert "final, kilitli" in app.page.inner_text("#arastirma-durum")
+    assert "final, kilitli" in app.page.text_content("#arastirma-durum")
     assert app.page.evaluate("() => fetch('/api/research/sessions').then((r) => r.json()).then((s) => s[0].source)") == "kendi"
     assert app.problems == []
 
@@ -279,10 +278,7 @@ def test_ranges_need_a_symbol(app):
 def test_simple_conditions_hold_the_position_until_one_breaks(app):
     """G-1643, G-1644: varsayılan hâl basittir; ve/veya, ayrı çıkış, keser ve kaç mum önce sorulmaz."""
     open_research(app)
-    app.page.click('#arastirma-kaynak [data-kaynak="sablon"]')
     app.page.wait_for_selector(ENTRY)
-    names = app.page.locator("#kosul-kip button").all_inner_texts()
-    assert names == ["Kendi koşulların", "Kendi koşulların (gelişmiş)", "Bütün kalıplar"]
     assert app.page.get_attribute('[data-kip="kosul"]', "aria-pressed") == "true"
     for hidden in ("#kosul-giris-bag", "#kosul-cikis-bag", "#kosul-cikis-ekle", "#kosul-gosterge", "#kosul-aralik"):
         assert app.page.is_hidden(hidden), hidden
@@ -419,23 +415,19 @@ def test_unfinished_row_blocks_the_switch_and_says_why(app):
     assert app.problems == []
 
 
-def test_settings_top_right_and_test_bottom_right_stay_in_a_small_window(app):
-    """G-1645: üç kaynakta da "Ayarlar" sağ üstte, "Test et" formun sağ altında; küçük pencerede ikisi de görünür."""
+def test_settings_and_test_button_stay_above_the_form(app):
+    """G-1645, G-1851: "Test et" ayarların yanında, formun üstündedir; form uzasa da ilk ekranda görünür."""
     open_rules(app)
     app.page.set_viewport_size({"width": 1100, "height": 560})
-    for source in ("sablon", "kendi", "yapay"):
-        app.page.click(f'#arastirma-kaynak [data-kaynak="{source}"]')
-        for top in (0,) if source == "yapay" else (0, 150):  # yapay zekanın formu kısadır, kaymadan sığar
-            app.page.evaluate("(top) => { document.getElementById('arastirma').scrollTop = top; }", top)
-            page = app.page.locator("#arastirma").bounding_box()
-            settings, test = (app.page.locator(s).bounding_box() for s in ("#arastirma-ayarlar-dugmesi", "#arastirma-baslat"))
-            for box in (settings, test):
-                assert page["y"] <= box["y"] and box["y"] + box["height"] <= 560, (source, top, box)
-                assert page["x"] + page["width"] - box["x"] - box["width"] < 40, (source, top, box)
-            assert settings["y"] - page["y"] < 40 and test["y"] > settings["y"] + settings["height"]
-            on_top = """(id) => { const b = document.getElementById(id).getBoundingClientRect();
-                return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2).closest('button')?.id === id; }"""
-            assert app.page.evaluate(on_top, "arastirma-ayarlar-dugmesi") and app.page.evaluate(on_top, "arastirma-baslat")
+    for button, form in (('[data-kip="gelismis"]', "#kosul-formu"), ('[data-kaynak="kendi"]', "#arastirma-kod-satiri"),
+                         ('[data-kaynak="yapay"]', "#arastirma-istegi")):
+        app.page.click(f"#arastirma-kaynak {button}")
+        app.page.evaluate("() => { document.getElementById('arastirma').scrollTop = 0; }")
+        test, below = (app.page.locator(s).bounding_box() for s in ("#arastirma-baslat", form))
+        assert test["y"] + test["height"] <= min(560, below["y"]), (button, test, below)
+        assert 1100 - test["x"] - test["width"] < 40, (button, test)
+        assert app.page.evaluate("""() => { const b = document.getElementById('arastirma-baslat').getBoundingClientRect();
+            return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.id === 'arastirma-baslat'; }""")
     assert app.problems == []
 
 
@@ -445,13 +437,13 @@ def test_long_notes_are_behind_the_sign_and_the_header(app):
     open_rules(app, "kosul")
     run(app)
     status = app.page.locator("#arastirma-durum")
-    assert "nearest contracts" not in status.inner_text() and "Commodities ⚠" in status.inner_text()
-    assert "Futures series: CL=F" in status.locator(".uyari-isareti").get_attribute("title")
+    assert "nearest contracts" not in status.inner_text() and "Commodities" in status.inner_text()
+    assert "Futures series: CL=F" in status.text_content()
     assert "Every trial counts" not in app.page.inner_text("#arastirma")
     assert "Every trial counts" in app.page.get_attribute("#aday-tablosu th:nth-child(5)", "title")
     app.page.select_option("#arastirma-evren", "__tur__:endeksler")
     run(app, "__tur__:endeksler")
-    assert status.locator(".uyari-isareti").count() == 0  # vadeli yoksa işaret de yok
+    assert "Futures series" not in status.text_content()  # vadeli yoksa notu da yok
     assert app.problems == []
 
 
@@ -462,7 +454,7 @@ def test_old_result_is_marked_until_the_form_is_tested(app):
     status = app.page.locator("#arastirma-durum")
     assert "Önceki test" not in status.inner_text()
     app.page.select_option("#arastirma-evren", "BIST30")
-    assert status.inner_text().startswith("Önceki test") and "Evren: Emtia" in status.inner_text()
+    assert status.inner_text().startswith("Önceki test") and "Evren: Emtia" in status.text_content()
     app.page.select_option("#arastirma-evren", "Emtia")
     assert "Önceki test" not in status.inner_text()
     app.open()
@@ -503,13 +495,14 @@ def choose_crypto(app):
     app.page.click("#arastirma-sembol-ekle")
 
 
-def test_symbols_and_candles_are_below_the_conditions_under_one_line(app):
-    """G-1712: çizgi koşulların üstünden başlar; altında koşullar, sonra semboller ve yanında mum seçimi."""
+def test_settings_come_first_and_the_conditions_follow(app):
+    """G-1851 (Yağız 27.12, onaylı taslak): yöntem, çizgi, ayarlar ve "Test et", çizgi, koşullar; en altta sonuç."""
     open_rules(app, "kosul")
     top = {name: app.page.locator(name).bounding_box()["y"] for name in
-           ("#kosul-kip", ".test-girdileri", "#kosul-formu", "#arastirma-evren-satiri", "#arastirma-baslat")}
+           ("#arastirma-kaynak", "#arastirma-ayarlar", "#kosul-formu", "#arastirma-sekmeleri")}
     assert sorted(top, key=top.get) == list(top)
-    assert app.page.evaluate("() => getComputedStyle(document.querySelector('.test-girdileri')).borderTopWidth") == "1px"
+    for line, side in (("#arastirma-kaynak", "Bottom"), ("#arastirma-kalip-satiri", "Top"), ("#arastirma > .arastirma-ust", "Bottom")):
+        assert app.page.evaluate("([s, side]) => getComputedStyle(document.querySelector(s))[`border${side}Width`]", [line, side]) == "1px", line
     bars, symbols = (app.page.locator(name).bounding_box() for name in ("#arastirma-mum", "#arastirma-evren"))
     assert bars["x"] > symbols["x"] and abs(bars["y"] - symbols["y"]) < 20
     app.page.hover("#arastirma-mum .soru")
@@ -518,9 +511,9 @@ def test_symbols_and_candles_are_below_the_conditions_under_one_line(app):
     box = tip.bounding_box()
     size = app.page.viewport_size
     assert box["y"] >= 0 and box["x"] >= 0 and box["x"] + box["width"] <= size["width"]
-    for source, area in (("kendi", "#arastirma-kod-satiri"), ("yapay", "#arastirma-evren-satiri")):
+    for source, area in (("kendi", "#arastirma-kod-satiri"), ("yapay", "#arastirma-istegi")):
         app.page.click(f'#arastirma-kaynak [data-kaynak="{source}"]')
-        assert app.page.is_hidden("#kosul-kip") and app.page.is_visible(area) and app.page.is_visible("#arastirma-mum")
+        assert app.page.is_hidden("#kosul-formu") and app.page.is_visible(area) and app.page.is_visible("#arastirma-mum")
     assert app.problems == []
 
 
@@ -531,11 +524,12 @@ def test_weekly_candles_are_tested_and_remembered(app):
     sent = run(app)
     assert sent["timeframe"] == "1w"
     status = app.page.locator("#arastirma-durum")
-    assert "Haftalık" in status.inner_text() and "Önceki test" not in status.inner_text()
-    app.page.click("#aday-tablosu tbody tr[data-aday]")
-    assert "haftanın son işlem gününün kapanışında" in app.page.inner_text("#aday-detay")
-    assert app.page.inner_text("#aday-kodu").startswith("# Mum: 1w")
-    assert app.page.locator("#aday-detay button", has_text="Başka sembollerde test et").is_enabled()
+    assert "Haftalık" in status.text_content() and "Önceki test" not in status.inner_text()
+    select_row(app)
+    assert app.page.locator(f"{SUMMARY} [data-islem=capraz]").is_enabled()
+    assert "haftanın son işlem gününün kapanışında" in candidate_report(app)
+    assert app.page.inner_text(f"{REPORT} .aday-kodu").startswith("# Mum: 1w")
+    close_report(app)
     set_bar(app, "1d")
     assert status.inner_text().startswith("Önceki test")  # mum değişince sonuç eski sayılır
     set_bar(app, "1w")
@@ -551,12 +545,12 @@ def test_weekly_candidate_stays_weekly_in_the_cross_test_and_the_saved_list(app)
     open_rules(app, "kosul")
     set_bar(app, "1w")
     run(app)
-    app.page.click("#aday-tablosu tbody tr[data-aday]")
-    app.page.fill("#aday-kayit-adi", "Haftalık aday")
-    app.page.click("#aday-kaydet")
+    select_row(app)
+    app.page.fill(f"{SUMMARY} .aday-kayit-adi", "Haftalık aday")
+    app.page.click(f"{SUMMARY} [data-islem=kaydet]")
     app._wait("() => document.querySelector('#kayitli-fikirler tbody').textContent.includes('haftalık')", None, 10_000,
               "Kayıtlı stratejide mum yazmıyor")
-    app.page.click("#aday-detay button:has-text('Başka sembollerde test et')")
+    app.page.click(f"{SUMMARY} [data-islem=capraz]")
     app.page.wait_for_selector("#capraz-listeler input")
     for box in app.page.locator("#capraz-listeler input").all():
         box.set_checked(box.get_attribute("value") == "Emtia")
@@ -566,7 +560,8 @@ def test_weekly_candidate_stays_weekly_in_the_cross_test_and_the_saved_list(app)
     app._wait("() => document.getElementById('capraz-notlar').textContent.includes('Haftalık mum')", None, 60_000,
               "Çapraz test haftalık çalışmadı")
     app.open_workshop("arastirma")
-    app.page.click("#aday-detay button:has-text('Atölyede aç')")
+    select_row(app)
+    app.page.click(f"{SUMMARY} [data-islem=editorde-ac]")
     assert app.page.evaluate("() => document.getElementById('strateji-mum').value") == "1w"
     assert app.problems == []
 
@@ -580,7 +575,7 @@ def test_hourly_code_is_never_tested_on_daily_candles(app):
     app.page.fill("#arastirma-kodu", '# Mum: 4h\n@strateji(ad="Dört saat")\ndef k(f, g, p):\n    ust = f.close > g.sma(20)\n    return ust, ~ust\n')
     app.page.click("#arastirma-baslat")
     assert "saatlik mumla çalışıyor" in app.page.inner_text("#arastirma-durum")
-    app.page.click('#arastirma-kaynak [data-kaynak="sablon"]')
+    app.page.click('#kosul-kip [data-kip="kosul"]')
     set_bar(app, "1w")  # kalıpların mumu; öbür kaynakta duran koda dokunmaz
     app.page.click('#arastirma-kaynak [data-kaynak="kendi"]')
     assert app.page.input_value("#arastirma-kodu").startswith("# Mum: 4h\n")
@@ -608,10 +603,11 @@ def test_hourly_candles_open_only_for_crypto(app):
     assert pressed(app) == "4h"  # kripto yeniden seçilince seçim geri gelir
     sent = run(app, "__secim__")
     assert sent["timeframe"] == "4h" and sent["symbols"] == ["BTCUSDT"]
-    app.page.click("#aday-tablosu tbody tr[data-aday]")
-    assert "sonraki mumun açılışı" in app.page.inner_text("#arastirma-durum")
-    detail = app.page.locator("#aday-detay")
-    assert "4 saatlik mum" in detail.inner_text() and detail.locator("button", has_text="Final").count() == 0
+    select_row(app)
+    assert "sonraki mumun açılışı" in app.page.text_content("#arastirma-durum")
+    assert app.page.locator(f"{SUMMARY} [data-islem=final]").count() == 0
+    assert "4 saatlik mum" in candidate_report(app)
+    close_report(app)
     app.open_workshop("gecmis")
     app.page.locator("#gecmis-zayiflar").check()
     app._wait("() => document.getElementById('gecmis-tablosu').textContent.includes('4 saat')", None, 10_000,

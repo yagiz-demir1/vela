@@ -14,11 +14,12 @@ export function span(className, text) {
   return element('span', className, text);
 }
 
-/** Üzerine gelince açıklamayı gösteren "?" işareti. */
-export function tipMark(text) {
+/** Üzerine gelince açıklamayı gösteren "?" işareti; içi tek metin ya da alt alta satırlar (öğeler). */
+export function tipMark(...content) {
   const mark = span('soru', '?');
   mark.tabIndex = 0;
-  const tip = span('soru-metin', text);
+  const tip = span('soru-metin');
+  tip.append(...content);
   tip.setAttribute('role', 'tooltip');
   mark.append(tip);
   return mark;
@@ -110,6 +111,37 @@ export function setBoxStatus(id, text, kind = 'bos') {
 export function statBox(label, value, kind = '') {
   const box = element('span', `sayi-kutusu ${String(value) === '0' ? 'sifir' : kind}`.trim());
   box.append(element('small', '', label), element('b', '', String(value)));
+  return box;
+}
+
+/** "Durum: bitti" gibi bir satır; `translate` false: değer veridir (strateji ya da evren adı), çevrilmez. */
+export function statusItem(label, value, translate = true) {
+  const item = element('span', '', `${label}: `);
+  const strong = element('strong', '', value);
+  strong.translate = translate;
+  item.append(strong);
+  return item;
+}
+
+/** Metni üzerine gelince (ve klavyeyle odaklanınca okuyucuda) çıkan küçük uyarı işareti. */
+export function warningSign(text) {
+  const sign = element('span', 'uyari-isareti', '⚠');
+  sign.title = text;
+  sign.tabIndex = 0;
+  sign.setAttribute('role', 'img');
+  sign.setAttribute('aria-label', text);
+  return sign;
+}
+
+/** Büyük rakam (G-1852): adı, değeri, altında küçük satırlar (metin ya da öğe); `notes` varsa adın yanında "?".
+ * `tag` "button": basılınca süzen rakam. `warnings`: sonucu şişiren ya da eksik bırakan şeyler, adın yanında ⚠. */
+export function bigFigure(name, value, details, notes = [], tag = 'div', warnings = []) {
+  const box = element(tag, 'buyuk-rakam');
+  if (tag === 'button') box.type = 'button';
+  const label = element('span', 'rakam-adi', name);
+  if (notes.length) label.append(tipMark(...notes));
+  label.append(...warnings.map(warningSign));
+  box.append(label, element('strong', '', value), ...details.map((text) => (typeof text === 'string' ? element('small', '', text) : text)));
   return box;
 }
 

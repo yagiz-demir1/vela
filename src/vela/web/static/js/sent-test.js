@@ -1,9 +1,9 @@
 // G-1263: Sonuç geçmişinden başka test sayfasına gönderilen strateji. Sayfanın üstünde nereden geldiği görünür;
 // test, o sonucun kendi varsayımlarıyla yapılır (kullanıcının ⚙ seçimi değişmez) ve kaynağıyla birlikte kaydedilir.
-// "Kalıplarla backtest"te kurulan koşullar da böyle gönderilir (G-1642); onların kaynak kaydı (`origin`) yoktur.
+// Geriye dönük testte kurulan koşullar da böyle gönderilir (G-1642); onların kaynak kaydı (`origin`) yoktur.
 // Gönderilen: `{origin, label, code, assumptions, risk, cost, start, symbols, universe, discovery, discoveryName}`.
 import { assumptionsLabel } from './assumptions.js';
-import { $, element } from './dom.js';
+import { $, element, tipMark } from './dom.js';
 import { riskLabel } from './risk.js';
 
 // Sunucudaki `Assumptions` modelinin alanları; kayıttaki öteki alanlar (risk, vergi, karşılaştırma) istekte reddedilir.
@@ -28,7 +28,7 @@ function fillInput(id, value) {
   return () => { input.value = before; };
 }
 
-function banner(sent, notes, onCancel) {
+function banner(sent, notes, warnings, onCancel) {
   const title = element('div', 'gonderilen-baslik');
   const name = element('strong', '', sent.label);
   name.translate = false;
@@ -37,13 +37,15 @@ function banner(sent, notes, onCancel) {
   cancel.dataset.islem = 'vazgec';
   cancel.title = 'Gönderilen stratejiyi bırak, sayfanın önceki seçimine dön';
   cancel.addEventListener('click', onCancel);
-  title.append(element('span', '', sent.origin ? 'Sonuç geçmişinden:' : 'Kalıplarla backtestten:'), name, cancel);
-  const warnings = notes.map((text) => element('p', '', text));
-  if (!sent.origin) return [title, ...warnings]; // G-1642: varsayımlar zaten kullanıcının ⚙ seçimidir
-  const label = sent.assumptions ? assumptionsLabel({ ...carried(sent), execution_label: sent.assumptions.execution_label }) : 'eski hesap (kapanışta işlem, nakit faizsiz)';
-  const rules = element('p', '', 'Test o sonucun varsayımlarıyla yapılır; ⚙ seçimin değişmez: ');
-  rules.append(element('span', '', label));
-  return [title, rules, ...warnings];
+  const about = notes.map((text) => element('span', '', text));
+  if (sent.origin) { // G-1642: kurulan koşullarda varsayımlar zaten kullanıcının seçimidir
+    const rules = element('span', '', 'Test o sonucun varsayımlarıyla yapılır; kendi seçimin değişmez: ');
+    rules.append(element('span', '', sent.assumptions ? assumptionsLabel({ ...carried(sent), execution_label: sent.assumptions.execution_label })
+      : 'eski hesap (kapanışta işlem, nakit faizsiz)'));
+    about.unshift(rules);
+  }
+  title.append(element('span', '', sent.origin ? 'Sonuç geçmişinden:' : 'Kendi koşullarından:'), name, ...(about.length ? [tipMark(...about)] : []), cancel);
+  return [title, ...warnings.map((text) => element('p', '', text))];
 }
 
 /** Sayfanın gönderilen stratejisini gösterir (`null`: bırakır, kutular eski haline döner). Aynı strateji yeniden
@@ -60,12 +62,13 @@ export function showSent(prefix, sent, { onCancel, fill = () => () => {}, riskSu
   const inputs = [fillInput(`${prefix}-maliyet`, sent.cost), fillInput(`${prefix}-baslangic`, sent.start)];
   const filled = fill(sent);
   const notes = [];
+  const warnings = []; // kullanıcının yapması gereken: yazı olarak durur, ötekiler "?"te
   const left = Object.keys(LEFT_OUT).filter((key) => sent.assumptions?.[key]).map((key) => LEFT_OUT[key]);
   if (left.length) notes.push(`Taşınmayan ayarlar: ${left.join(' · ')}`);
   if (sent.period) notes.push(sent.period);
-  if (filled === false) notes.push('O sonucun sembolleri burada seçilemedi: test edilecek sembolleri kendin seç.');
+  if (filled === false) warnings.push('O sonucun sembolleri burada seçilemedi: test edilecek sembolleri kendin seç.');
   if (sent.risk && !riskSupported) notes.push(`Risk kuralları bu sayfada uygulanmaz: ${riskLabel(sent.risk)}`);
   if (sent.start && !$(`${prefix}-baslangic`)) notes.push('Seçilen başlangıç günü çapraz testte uygulanmaz.');
-  box.replaceChildren(...banner(sent, notes, onCancel));
+  box.replaceChildren(...banner(sent, notes, warnings, onCancel));
   shown.set(prefix, { sent, restore: () => { for (const undo of [...inputs, filled || (() => {})]) undo(); } });
 }

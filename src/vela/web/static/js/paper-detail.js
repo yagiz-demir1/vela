@@ -1,60 +1,24 @@
 // G-1150 (23.12): açık takibin ayrıntısı. Kayıt anındaki sinyallerin sonucu, aynı kodun bugünkü veriyle aynı
 // günlerdeki geçmiş testiyle yan yana gelir (`GET /api/paper/{id}`); uyuşmayan günler ve sanal işlemler altındadır.
-// İstek fiyat okur ve stratejiyi çalıştırır: sadece "Ayrıntı"ya basınca gider.
+// İstek fiyat okur ve stratejiyi çalıştırır: sadece satıra basılınca gider. Satırın altında açılır (row-summary.js).
 
 import { fetchPaperDetail } from './api.js';
-import { $, card, element, messageRow } from './dom.js';
+import { card, element, messageRow } from './dom.js';
 import { formatPrice, isMissing, isoDay, percent, tone } from './format.js';
 
 const MAX_ROWS = 50; // tablo başına satır; fazlası sayıyla söylenir
 
-let openId = null; // ayrıntısı açık takip
-let request = 0; // geç gelen eski cevap yeni seçimin üstüne yazmasın
-
-const box = () => $('takip-ayrinti');
-
-/** Tablodaki "Ayrıntı" düğmeleri hangi takibin açık olduğunu gösterir. */
-function markOpenDetail() {
-  for (const button of document.querySelectorAll('#acik-takipler [data-ayrinti]')) {
-    const open = button.dataset.ayrinti === String(openId);
-    button.setAttribute('aria-expanded', String(open));
-    button.textContent = open ? 'Gizle' : 'Ayrıntı';
-  }
-}
-
-function closePaperDetail() {
-  openId = null;
-  request += 1;
-  box().replaceChildren();
-  markOpenDetail();
-}
-
-/** Tablo yenilenince: takip artık açık değilse ayrıntısı da kapanır. */
-export function keepPaperDetail(ids) {
-  if (openId !== null && !ids.includes(openId)) closePaperDetail();
-  else markOpenDetail();
-}
-
-/** Döner: ayrıntıdaki kayıtlı gün sayısı (kapatıldıysa, hata varsa ya da eski cevapsa null). */
-export async function togglePaperDetail(id) {
-  if (openId === id) {
-    closePaperDetail();
-    return null;
-  }
-  openId = id;
-  request += 1;
-  const mine = request;
-  markOpenDetail();
-  box().replaceChildren(element('p', 'soluk-not', 'Geçmiş testle karşılaştırılıyor…'));
-  try {
-    const detail = await fetchPaperDetail(id);
-    if (mine !== request) return null;
-    renderDetail(detail);
-    return detail.days;
-  } catch (error) {
-    if (mine === request) box().replaceChildren(element('p', 'uyari-kutusu', error.message));
-    return null;
-  }
+/** Satırın altında açılan kutu; `onDays(gün sayısı)`: kayıt okununca (arka planda yeni gün yazılmış olabilir). */
+export function paperDetail(id, onDays) {
+  const node = element('div', 'takip-ayrinti');
+  node.setAttribute('aria-live', 'polite');
+  node.append(element('p', 'soluk-not', 'Geçmiş testle karşılaştırılıyor…'));
+  fetchPaperDetail(id).then((detail) => {
+    if (!node.isConnected) return; // bu arada kapandı
+    node.replaceChildren(...detailParts(detail));
+    onDays(detail.days);
+  }).catch((error) => node.replaceChildren(element('p', 'uyari-kutusu', error.message)));
+  return { node };
 }
 
 function untranslated(className, text) {
@@ -137,15 +101,9 @@ function tradeRow(item) {
     ...(item.withReason ? [element('td', '', FILL_NAMES[item.reason] ?? 'Kapanışta')] : []));
 }
 
-function renderDetail(detail) {
-  const title = element('span', 'kucuk-baslik', detail.name);
-  title.translate = false;
-  const parts = [title];
-  if (!detail.days) {
-    parts.push(element('p', 'soluk-not', 'Henüz kayıt yok: ilk gün, piyasa takipten sonra kapanınca yazılır.'));
-    box().replaceChildren(...parts);
-    return;
-  }
+function detailParts(detail) {
+  if (!detail.days) return [element('p', 'soluk-not', 'Henüz kayıt yok: ilk gün, piyasa takipten sonra kapanınca yazılır.')];
+  const parts = [];
   const cards = element('div', 'kartlar');
   cards.append(
     returnCard('Canlı kayıt', detail.paper_return_compared ?? detail.paper_return),
@@ -194,5 +152,5 @@ function renderDetail(detail) {
   if (Math.max(detail.trades.length, detail.mismatch_days, detail.symbols_detail.length) > MAX_ROWS) {
     parts.push(element('p', 'soluk-not', `Tabloların her birinde ilk ${MAX_ROWS} satır gösterilir.`));
   }
-  box().replaceChildren(...parts);
+  return parts;
 }

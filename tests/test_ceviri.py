@@ -379,3 +379,11 @@ def test_notes_and_errors_of_intraday_orders_are_fully_translated():  # G-1412
              error(lambda: emir(takip=200)), error(lambda: emir(limit="x")), error(lambda: emir(limit=1, limit_gun=0)),
              error(lambda: emir(stop=pd.Series([5.0])))]
     assert _untranslated(texts) == []
+
+
+@pytest.mark.parametrize("label", ["sağlam", "orta", "kırılgan"])
+def test_neighbour_exam_texts_are_translated(label):
+    """G-1852: metin parçalardan kurulur; kaynak taraması eksik kalanı bulamaz (`history-exams.js` neighbourExam)."""
+    for dictionary in (load_dictionary(), load_german()):
+        assert f"Sağlamlık {{}}/100 ({label}): 70 ve üstü sağlam, 40 altı kırılgan" in dictionary["patterns"]
+        assert "Sağlamlık ölçülemedi: en iyinin komşusu yok (bir parametreye en az 2 değer ver)." in dictionary["exact"]

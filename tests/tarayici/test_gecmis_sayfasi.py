@@ -49,8 +49,9 @@ def test_tests_are_recorded_and_can_be_compared(app):
     run_test(app)
     run_test(app, SECOND)
     open_history(app, 2)
-    first = app.page.locator(ROWS).nth(0).inner_text()
-    assert "Dip alımı" in first and "Tek sembol" in first and "Geliştirme" in first  # en yeni üstte
+    first = app.page.locator(ROWS).nth(0)
+    assert "Dip alımı" in first.inner_text()  # en yeni üstte
+    assert first.locator(".tur-noktasi").get_attribute("title") == "Tek sembol"  # G-1850: tür adın önündeki nokta
     assert "Ortalama kesişimi" in app.page.locator(ROWS).nth(1).inner_text()
 
     app.page.locator(f"{ROWS} input[type=checkbox]").nth(0).check()  # G-1262: satır ayrıntıyı açar, kutu seçer
@@ -59,14 +60,16 @@ def test_tests_are_recorded_and_can_be_compared(app):
     assert app.page.inner_text("#gecmis-karsilastir") == "Karşılaştır (2)"
     app.page.click("#gecmis-karsilastir")
     app.page.wait_for_selector("#karsilastirma-tablosu")
-    headers = app.page.locator("#karsilastirma-tablosu thead th").all_text_contents()
-    assert "Deflated Sharpe" in headers and "Fark" in headers and "Varsayımlar" in headers
+    headers = app.page.locator("#karsilastirma-tablosu tbody th").all_text_contents()  # G-1850: ölçüler solda, kayıtlar yan yana
+    assert any(name.startswith("Deflated Sharpe") for name in headers) and "Fark" in headers and "Varsayımlar" in headers
     assert "Reel" in headers and "Al-tut reel" in headers
-    rows = app.page.locator("#karsilastirma-tablosu tbody tr")
-    assert rows.count() == 2 and "Dip alımı" in rows.nth(0).inner_text() and "n=14" in rows.nth(0).inner_text()
-    assert "aynı gün kapanışı" in rows.nth(1).inner_text()  # ekranın varsayılanı (06.12)
+    names = app.page.locator("#karsilastirma-tablosu thead th[data-id]")
+    params = app.page.locator('#karsilastirma-tablosu tr:has(th:text-is("Parametreler")) td')
+    assert names.count() == 2 and "Dip alımı" in names.nth(0).inner_text() and "n=14" in params.nth(0).inner_text()
+    assumptions = app.page.locator('#karsilastirma-tablosu tr:has(th:text-is("Varsayımlar")) td')
+    assert "aynı gün kapanışı" in assumptions.nth(1).inner_text()  # ekranın varsayılanı (06.12)
     # Deneme sayısı sunucudaki bütün denemeleri sayar (tarayıcı testleri aynı sunucuyu paylaşır): en az bu ikisi.
-    count = re.search(r"deneme sayısı \((\d+)\)", app.page.inner_text("#gecmis-karsilastirma"))
+    count = re.search(r"deneme sayısı \((\d+)\)", app.page.text_content("#gecmis-karsilastirma"))  # "?" ipucunda
     assert count and int(count.group(1)) >= 2
     app.page.click("#karsilastirma-kapat")
     assert app.page.is_hidden("#gecmis-karsilastirma")
@@ -116,20 +119,20 @@ def test_workshop_trial_is_listed_and_opens_its_report(app):
     app.open_workshop("gecmis")
     row = f"#gecmis-tablosu tbody tr[data-aday='{made['candidate_id']}']"
     app.page.wait_for_function("() => !document.getElementById('gecmis-tablosu').innerText.includes('Yükleniyor')")
-    weak = app.page.locator("#gecmis-tablosu tbody tr[data-aday]", has_text="Zayıf").count()
+    weak = app.page.locator("#gecmis-tablosu tbody tr[data-aday]", has_text="zayıf").count()
     assert weak == 0 and not app.page.is_checked("#gecmis-zayiflar")  # G-1200: zayıflar varsayılan olarak gizli
     if not made["promising"]:
         assert app.page.locator(row).count() == 0
     app.page.check("#gecmis-zayiflar")
     app.page.wait_for_selector(row)
-    assert ("Umut veren" if made["promising"] else "Zayıf") in app.page.inner_text(row)
+    assert ("umut veren" if made["promising"] else "zayıf") in app.page.inner_text(row)
     assert app.page.is_hidden("#gecmis-yer")  # kayıt dosyası 500 MB'ın altında: uyarı yok
-    assert "Atölye" in app.page.inner_text(row) and app.page.locator(f"{row} input[type=checkbox]").count() == 0
+    assert app.page.get_attribute(f"{row} .tur-noktasi", "title") == "Atölye" and app.page.locator(f"{row} input[type=checkbox]").count() == 0
     app.page.click(f"{row} .satir-adi")
     app.page.click(f"{SUMMARY} button[data-islem=rapor]")
     app.page.click(".rapor-penceresi button[data-islem=atolyede-ac]")
     app.page.wait_for_selector("#arastirma", state="visible")
-    app._wait("(id) => document.querySelector(`#aday-tablosu tr[data-aday='${id}']`)?.classList.contains('secili')",
+    app._wait("(id) => document.querySelector(`#aday-tablosu tr[data-aday='${id}']`)?.classList.contains('acik')",
               made["candidate_id"], 15_000, "Adayın raporu açılmadı")
 
 

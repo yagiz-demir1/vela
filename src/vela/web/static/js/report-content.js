@@ -2,11 +2,11 @@
 // Sekme yok. Kayıtta bulunmayan bölüm hiç yazılmaz (eski kayıtlarda aylar, beş düşüş ve işlem listesi saklanmamıştır).
 import { localCode } from './code-notes.js';
 import { element, tipMark } from './dom.js';
-import { beats, decimal, isoDay, percent, tone } from './format.js';
+import { beats, decimal, isMissing, isoDay, percent, tone } from './format.js';
 import { examSummary, exams } from './history-exams.js';
 import { originRow, recordKey } from './history-lists.js';
 import { layerReport } from './layer-report.js';
-import { paramsText, renderAverage, renderParamMap } from './param-map.js';
+import { paramsText, renderParamMap, renderSearchFigures } from './param-map.js';
 import { curveBox, monthTable, pairBars } from './report-charts.js';
 import { childrenOf, isWorkshop } from './report-source.js';
 import { drawdownSection, foldedTable, ideaSection, measureColumns, moreSymbols, section, symbolsSection, table } from './research-report.js';
@@ -151,9 +151,9 @@ function workshopSymbols(result) {
 
 /** Aramanın öteki ayarları: ortalama, sağlamlık haritası ve bütün denemeler; hücreye ya da "Raporu aç"a basınca rapor o ayara geçer. */
 function searchSections({ data }, switchTo) {
-  const average = element('div', 'param-harita');
+  const figures = wide(element('div', 'buyuk-rakamlar'));
   const map = element('div', 'param-harita');
-  renderAverage(average, data.param_average);
+  renderSearchFigures(figures, data.param_average, data.param_map);
   renderParamMap(map, data.param_map);
   const names = changingParams(data.candidates); // hücrede yalnız aramanın değiştirdiği sayılar yazar
   const byParams = new Map(data.candidates.map((run) => [paramsText(Object.fromEntries(names.map((name) => [name, run.code_params?.[name]]))), run.id]));
@@ -161,7 +161,7 @@ function searchSections({ data }, switchTo) {
     const id = byParams.get(target.closest('td[data-params]')?.dataset.params);
     if (id !== undefined) switchTo(id);
   });
-  return [...[average, map].filter((box) => !box.hidden),
+  return [...[figures, map].filter((box) => !box.hidden),
     wide(runsSection(data.candidates, { makeTable: table, makeSection: section, open: switchTo }))]; // G-1595
 }
 
@@ -169,6 +169,23 @@ function noteSection(notes) {
   const list = element('ul', 'rapor-notlari');
   list.append(...notes.map((text) => element('li', '', text)));
   return section('Notlar', list);
+}
+
+/** Ölçü tablosuna sığmayanlar: riske göre fark, enflasyon ve öteki nakit hesabı (G-123). */
+function measureRemarks({ result, edge }) {
+  const { alt, real } = result;
+  const lines = [];
+  if (!isMissing(edge)) lines.push(`Aynı piyasa riskindeki al-tut'a göre yılda ${percent(edge, true)}`);
+  if (real) {
+    lines.push(`Reel getiri ${percent(result.metrics.real_total_return, true)} `
+      + `(al-tut ${percent(result.benchmark.real_total_return, true)}; dönem enflasyonu ${percent(real.inflation, true)}, ${real.title})`);
+  }
+  if (alt) {
+    lines.push(`${alt.cash === 'rate' ? 'Faizli' : 'Faizsiz'} hesapla: getiri ${percent(alt.metrics.total_return, true)} `
+      + `(asıl hesapta ${percent(result.metrics.total_return, true)}), Sharpe ${decimal(alt.metrics.sharpe)} `
+      + `(asıl ${decimal(result.metrics.sharpe)}); karar asıl hesapla verilir`);
+  }
+  return lines;
 }
 
 function childSection(children, { describe, open }) {
@@ -221,7 +238,7 @@ export function reportBody(item, source, view, rows, { describe, open, switchTo 
   if (candidate && item.kind === 'parametre') parts.push(...searchSections(source, switchTo));
   if (candidate) parts.push(wide(ideaSection(candidate)));
   if (source.code) parts.push(wide(codeSection(source.code)));
-  const notes = (result ? [...(result.missing ?? []), ...(result.notes ?? [])] : saved.notes) ?? [];
+  const notes = (result ? [...(result.missing ?? []), ...measureRemarks(candidate), ...(result.notes ?? [])] : saved.notes) ?? [];
   if (notes.length) parts.push(wide(noteSection(notes)));
   const children = childrenOf(item, rows);
   if (children.length) parts.push(wide(childSection(children, { describe, open })));

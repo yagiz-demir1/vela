@@ -10,10 +10,8 @@ export const FAVORITES = 'Favoriler';
 /** Sütun → sıralama değeri. Başlıktaki `data-sirala` bu adlardan biridir. */
 const VALUES = {
   tarih: (item) => Date.parse(item.created_at),
-  tur: (item) => item.kind,
   strateji: (item) => item.strategy,
   hedef: (item) => item.target,
-  donem: (item) => item.period,
   getiri: (item) => item.metrics.total_return,
   reel: (item) => item.metrics.real_total_return,
   altut: (item) => item.benchmark.total_return,
@@ -21,7 +19,7 @@ const VALUES = {
   'altut-sharpe': (item) => item.benchmark.sharpe,
   islem: (item) => item.metrics.trades,
 };
-const TEXT_COLUMNS = ['tur', 'strateji', 'hedef', 'donem'];
+const TEXT_COLUMNS = ['strateji', 'hedef'];
 
 /** Aynı başlığa basınca: ilk yön, ters yön, özgün sıra (null). Yazı A→Z, sayı ve tarih büyükten başlar. */
 export function nextSort(sort, key) {

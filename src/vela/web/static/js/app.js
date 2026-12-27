@@ -40,7 +40,6 @@ import { setupEvents } from './events.js';
 import { setupResearchPage } from './research.js';
 import { setupScannerPage } from './scanner.js';
 import { setupHistoryPage } from './history.js';
-import { openRunReport } from './history-detail.js';
 import { setupReportWindow } from './report-window.js';
 import { setupAlarmsPage, reloadAlarms, followChartSymbol } from './alarms.js';
 import { setupMarketPage } from './market.js';
@@ -129,7 +128,7 @@ function showArrived(items) {
   }
   if (items.some(([kind]) => kind === 'strateji')) {
     loadSavedStrategies();
-    if ($('kayitli-fikirler').offsetParent) { // kapalı sayfa açılırken kendisi okur
+    if ($('arastirma').offsetParent) { // kapalı sayfa açılırken kendisi okur
       loadSavedList();
       loadTrackings(); // G-1150: değişen ya da silinen stratejinin takibinde uyarı görünsün
     }
@@ -447,7 +446,7 @@ async function start() {
   setupHeatmapPage({ onOpenSymbol: selectSymbol }); // G-1110: ısı haritası
   startPaperRecording(); // G-540: ileri test sekmesi kalktı; açık kağıt işlem takipleri arka planda kaydedilmeye devam eder
   setupCrossTestPage({ getEditorCode: editorCode, onOpenSymbol: selectSymbol }); // G-540
-  setupParamSearchPage({ getEditorCode: editorCode, openReport: openRunReport }); // G-830
+  setupParamSearchPage({ getEditorCode: editorCode }); // G-830
   setupReportWindow(); // G-1821: sayfa değişince açık rapor kapanır
   setupParamProgress(); // G-906: süren arama başka sayfalarda da görünür
   setupCausalityPage(); // G-1791: Strateji atölyesi → Nedensellik
