@@ -1,4 +1,4 @@
-"""Yapay zekâ bağlantısının kapısı (G-1550): `/mcp` ve Ayarlar → Yapay zeka'daki açma/kapama.
+"""Yapay zekâ bağlantısının kapısı (G-1550): `/mcp` ve Ayarlar → Entegrasyon'un yolları.
 
 `POST /mcp`: Model Context Protocol, "Streamable HTTP" taşıması, oturumsuz; her istek tek JSON cevap alır (akış yok).
 Kütüphanesiz yazıldı: kullanılan kısım beş yöntem; resmi paket programı ve açılışını büyütürdü.
@@ -14,16 +14,17 @@ sistemindedir; programın öteki yolları da ona zaten açıktır.
 
 from __future__ import annotations
 
+import contextlib
 import json
 from datetime import UTC, datetime
 from typing import Callable
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ValidationError
 
 from vela import site_mode
-from vela.ai_link import access, guide, tools
+from vela.ai_link import access, guide, programs, tools
 from vela.ai_link.calls import Api, Jobs, ToolError, record_crash
 from vela.ai_link.shape import compact
 from vela.validation.holdout import holdout_start
@@ -36,6 +37,12 @@ INVALID, UNKNOWN_METHOD, BAD_PARAMS = -32600, -32601, -32602
 
 class LinkSwitch(BaseModel):
     acik: bool
+    elle: bool = True  # kullanıcı metni tanınmayan bir programa mı ekleyecek; tanınan programın kaydı zaten dosyasında görülür
+
+
+class ProgramSwitch(BaseModel):
+    ad: str
+    bagla: bool
 
 
 def _error(status: int, code: int, message: str, message_id=None) -> JSONResponse:
@@ -47,19 +54,23 @@ def _refusal(request: Request, own_hosts: tuple[str, ...]) -> JSONResponse | Non
     if request.url.hostname not in own_hosts or request.headers.get("origin") is not None:
         return _error(403, INVALID, "Only programs on this computer may connect, not web pages.")
     if access.link_key() is None:
-        return _error(403, INVALID, "The AI connection is switched off. Turn it on in Velmast: Settings > AI.")
+        return _error(403, INVALID, "The AI connection is switched off. Turn it on in Velmast: Settings > Integrations.")
     if not access.accepts(request.headers.get("authorization")):
-        return _error(401, INVALID, "Wrong or missing key. Copy the command again from Velmast: Settings > AI.")
+        return _error(401, INVALID, "Wrong or missing key. Copy the command again from Velmast: Settings > Integrations.")
     version = request.headers.get("mcp-protocol-version")
     if version is not None and version not in VERSIONS:
         return _error(400, INVALID, f"Unsupported protocol version; supported: {', '.join(VERSIONS)}")
     return None
 
 
+def _url(port: int | None) -> str:
+    return f"http://127.0.0.1:{port}{PATH}"
+
+
 def setups(port: int | None, key: str) -> list[dict]:
     """Ayarlar'da gösterilen kurulum metinleri: `dosya` yoksa terminal komutu, varsa o dosyaya eklenecek metin. Bağlantı açık
     standarttır (MCP); listede olmayan yardımcı son satırdaki adres ve başlıkla bağlanır."""
-    url, header = f"http://127.0.0.1:{port}{PATH}", f"Bearer {key}"
+    url, header = _url(port), f"Bearer {key}"
     cursor = json.dumps({"mcpServers": {"velmast": {"url": url, "headers": {"Authorization": header}}}}, indent=2)
     return [
         {"ad": "Claude Code", "metin": f'claude mcp add --scope user --transport http velmast {url} --header "Authorization: {header}"',
@@ -149,15 +160,58 @@ def install(app: FastAPI, *, check_own_page: Callable[[Request], None], own_host
         check_own_page(request)  # cevapta anahtar var: başka addan (DNS yeniden bağlama) okunamasın
         return state(request)
 
+    async def close() -> None:
+        """Sıradaki testler de düşer, bağlantının süren araması durur; başlamış test biter."""
+        access.turn_off()
+        context.jobs.cancel_waiting()
+        active = await context.api.get("/api/research/active")
+        if active and active["session_id"] in context.searches:
+            await context.api.post(f"/api/research/{active['session_id']}/stop", {})
+
     @app.post("/api/yapay-zeka-baglantisi")
     async def link_switch(request: Request, body: LinkSwitch) -> dict:
+        """Açmak kurulum metnini gösterir (elle ekleme); kapatmak programlara yazılan kayıtları da siler."""
         check_own_page(request)
         if body.acik:
-            access.turn_on()
-        else:  # sıradaki testler de düşer, bağlantının süren araması durur; başlamış test biter
-            access.turn_off()
-            context.jobs.cancel_waiting()
-            active = await context.api.get("/api/research/active")
-            if active and active["session_id"] in context.searches:
-                await context.api.post(f"/api/research/{active['session_id']}/stop", {})
+            access.turn_on(by_hand=body.elle or None)
+        else:
+            await close()
+            for name in programs.PROGRAMS:
+                with contextlib.suppress(programs.FileProblem):  # anahtar silindi: kalan kayıt zaten geçmez
+                    programs.disconnect(name)
         return state(request)
+
+    def program_state(request: Request) -> dict:
+        key = access.link_key()
+        found = programs.states(_url(request.url.port), key)
+        # Bağlantı açık ama tanınan program yok: kullanıcı metni başka yere eklemiştir ya da kaydı kendisi silmiştir.
+        by_hand = access.added_by_hand() or not any(item["durum"] in ("bagli", "eski") for item in found)
+        return {"programlar": found, "elle": key is not None and by_hand}
+
+    @app.get("/api/yapay-zeka-baglantisi/programlar")
+    def link_programs(request: Request) -> dict:
+        check_own_page(request)
+        return program_state(request)
+
+    @app.post("/api/yapay-zeka-baglantisi/programlar")
+    async def change_program(request: Request, body: ProgramSwitch) -> dict:
+        """G-1780: kaydı programın kendi ayar dosyasına yazar ya da siler; son program çıkınca bağlantı kapanır."""
+        check_own_page(request)
+        if body.ad not in programs.PROGRAMS:
+            raise HTTPException(404, "Bu program tanınmıyor.")
+        was_open = access.link_key() is not None
+        try:
+            if body.bagla:
+                programs.connect(body.ad, _url(request.url.port), access.turn_on())
+            else:
+                programs.disconnect(body.ad)
+        except programs.FileProblem as error:
+            if not was_open:
+                access.turn_off()
+            raise HTTPException(409, str(error)) from error
+        answer = program_state(request)
+        # Yalnız `elle` açıkça "hayır"sa: eski sürümün anahtarını (None) tanımadığımız bir program da kullanıyor olabilir.
+        if not body.bagla and access.added_by_hand() is False and all(item["durum"] in ("var", "yok") for item in answer["programlar"]):
+            await close()
+            answer = program_state(request)
+        return answer

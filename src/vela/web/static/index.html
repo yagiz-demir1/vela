@@ -1676,69 +1676,35 @@
       <!-- G-185 (11.12): beklenmeyen hatalar bu bilgisayarda kaydedilir; dışarı gönderilmez. -->
       <!-- G-920: Gemini anahtarı buradan girilir; nasıl alınacağı adım adım yazar. -->
       <section class="ayar-icerik" data-bolum="yapay" data-grup="entegrasyon" hidden>
-        <h4 class="ayar-alt-baslik">Yapay zeka</h4>
-        <div class="soluk-not">
-          <ul class="aciklama">
-            <li>Yapay zeka özellikleri Gemini kullanır; kendi anahtarını girmen gerekir.</li>
-            <li>Anahtarsız çalışır: grafik, tarayıcı, "Kendi stratejini yaz", "Kalıplarla backtest".</li>
-          </ul>
-          <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
-            <ul class="aciklama">
-              <li>Anahtar ister: yapay zekayla strateji üretmek.</li>
-            </ul>
-          </details>
-        </div>
-        <p class="soluk-not"><span>1. Google AI Studio'yu aç ve Google hesabınla gir:</span> <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" translate="no">aistudio.google.com/apikey</a></p>
-        <p class="soluk-not">2. "Create API key" düğmesiyle anahtar oluştur (ücretsiz kota yeter) ve kopyala.</p>
-        <p class="soluk-not yalniz-masaustu">3. Aşağıya yapıştır ve "Kaydet"e bas. Anahtar Google'a sorularak denetlenir ve sadece bu bilgisayarda kalır.</p>
-        <p class="soluk-not yalniz-site">3. Aşağıya yapıştır ve "Kaydet"e bas. Anahtar Google'a sorularak denetlenir ve bu sitede sana ayrılan alanda saklanır.</p>
-        <div class="ayar-guncelleme ayar-anahtar">
-          <input id="ayarlar-gemini-anahtari" type="password" autocomplete="off" spellcheck="false" class="anahtar-kutusu" aria-label="Gemini anahtarı" title="Google AI Studio'dan aldığın Gemini anahtarı. Kaydedince denetlenir ve bu bilgisayarın anahtarlar.env dosyasına yazılır.">
-          <button type="button" id="ayarlar-gemini-kaydet" class="dugme">Kaydet</button>
-          <button type="button" id="ayarlar-gemini-sil" class="dugme" hidden>Anahtarı sil</button>
-          <span id="ayarlar-gemini-durum" class="soluk-not" role="status"></span>
-        </div>
-        <!-- G-1550: kullanıcının kendi yapay zeka yardımcısının bağlandığı kapı (MCP); varsayılan kapalı, sitede yok. -->
+        <h4 class="ayar-alt-baslik">Yapay zeka <span class="soru yalniz-masaustu" tabindex="0">?<span class="soru-metin" role="tooltip"><span>Yapay zeka programın Velmast'ı kullanır (MCP): test, tarama, favoriler.</span> <span>Testleri Sonuç geçmişi'nde görünür ve deneme sayılır.</span> <span>Silemez ve final dönemini açamaz. Sağlayıcısı sonuçları görür.</span></span></span></h4>
+        <!-- G-1550, G-1780: kullanıcının kendi yapay zeka programının bağlandığı kapı (MCP); varsayılan kapalı, sitede yok. -->
         <div class="yalniz-masaustu">
-          <h3 class="kucuk-baslik">Yapay zeka bağlantısı</h3>
-          <div class="soluk-not">
-            <ul class="aciklama">
-              <li>Yapay zeka programın Velmast'ı kullanabilir: test, tarama, favoriler.</li>
-              <li>Silemez ve final dönemini açamaz. Sağlayıcısı sonuçları görür.</li>
-            </ul>
-            <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
-              <ul class="aciklama">
-                <li>Claude Code, Gemini CLI, Codex, Cursor ya da MCP destekleyen başka biri.</li>
-                <li>Strateji testi, arama ve tarama yapar; geçmişi okur, favorilere ekler.</li>
-                <li>Testleri Sonuç geçmişi'nde görünür ve deneme sayılır; üstüne yazamaz.</li>
-              </ul>
-            </details>
-          </div>
-          <div class="ayar-dugmeler">
-            <button type="button" id="ayarlar-baglanti-ac" class="dugme" hidden>Bağlantıyı aç</button>
-            <button type="button" id="ayarlar-baglanti-kapat" class="dugme" hidden>Bağlantıyı kapat</button>
-            <span id="ayarlar-baglanti-durum" class="soluk-not" role="status"></span>
-          </div>
+          <button type="button" id="ayarlar-baglanti-ac" class="dugme birincil" hidden>Yapay zekânı bağla</button>
+          <div id="ayarlar-baglanti-programlar"></div>
+          <button type="button" id="ayarlar-baglanti-ekle" class="dugme" hidden>Başka yapay zeka ekle</button>
+          <p id="ayarlar-baglanti-durum" class="soluk-not" role="status"></p>
           <div id="ayarlar-baglanti-kurulum" hidden>
             <div class="ayar-dugmeler"><select id="ayarlar-baglanti-program" aria-label="Yapay zeka programın" translate="no"></select></div>
             <p id="ayarlar-baglanti-adim" class="soluk-not"></p>
             <pre id="ayarlar-baglanti-metin" class="hata-kaydi" tabindex="0" translate="no"></pre>
             <div class="ayar-dugmeler"><button type="button" id="ayarlar-baglanti-kopyala" class="dugme">Kopyala</button></div>
-            <div class="soluk-not">
-              <ul class="aciklama">
-                <li>Bu metinde özel anahtarın var; kimseyle paylaşma.</li>
-              </ul>
-              <details class="aciklama-ayrinti"><summary>Daha fazla</summary>
-                <ul class="aciklama">
-                  <li>Bağlantıyı kapatınca anahtar silinir.</li>
-                  <li>Yeniden açarsan programdaki eski kaydı silip yenisini ekle.</li>
-                </ul>
-              </details>
-            </div>
-            <pre id="ayarlar-baglanti-kaldir" class="hata-kaydi" translate="no" hidden></pre>
-            <p id="ayarlar-baglanti-son" class="soluk-not"></p>
+            <p class="soluk-not">Bu metinde özel anahtarın var; kimseyle paylaşma.</p>
           </div>
         </div>
+        <details id="ayarlar-gemini-bolum" class="ayar-gemini">
+          <summary>Gemini anahtarı kullan</summary>
+          <p class="soluk-not">Yalnız "Yapay zekayla" strateji üretme ve Tarayıcı'daki "Formüle çevir" için gerekir. "Kendi stratejini yaz" ve "Kalıplarla backtest" anahtarsız çalışır.</p>
+          <p class="soluk-not"><span>1. Google AI Studio'yu aç ve Google hesabınla gir:</span> <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" translate="no">aistudio.google.com/apikey</a></p>
+          <p class="soluk-not">2. "Create API key" düğmesiyle anahtar oluştur (ücretsiz kota yeter) ve kopyala.</p>
+          <p class="soluk-not yalniz-masaustu">3. Aşağıya yapıştır ve "Kaydet"e bas. Anahtar Google'a sorularak denetlenir ve sadece bu bilgisayarda kalır.</p>
+          <p class="soluk-not yalniz-site">3. Aşağıya yapıştır ve "Kaydet"e bas. Anahtar Google'a sorularak denetlenir ve bu sitede sana ayrılan alanda saklanır.</p>
+          <div class="ayar-guncelleme ayar-anahtar">
+            <input id="ayarlar-gemini-anahtari" type="password" autocomplete="off" spellcheck="false" class="anahtar-kutusu" aria-label="Gemini anahtarı" title="Google AI Studio'dan aldığın Gemini anahtarı. Kaydedince denetlenir ve bu bilgisayarın anahtarlar.env dosyasına yazılır.">
+            <button type="button" id="ayarlar-gemini-kaydet" class="dugme">Kaydet</button>
+            <button type="button" id="ayarlar-gemini-sil" class="dugme" hidden>Anahtarı sil</button>
+            <span id="ayarlar-gemini-durum" class="soluk-not" role="status"></span>
+          </div>
+        </details>
       </section>
       <section class="ayar-icerik" data-bolum="hakkinda" data-grup="detay" hidden>
         <h4 class="ayar-alt-baslik">Hakkında</h4>

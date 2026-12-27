@@ -69,6 +69,7 @@ def test_full_page_settings_scroll_down_in_a_small_window(app):
     app.open()
     app.page.click("#ayarlar")
     open_section(app, "yapay")
+    app.page.click("#ayarlar-gemini-bolum summary")
     sizes = app.page.eval_on_selector("#ayarlar-penceresi", "d => [d.scrollWidth, d.clientWidth, d.scrollHeight, d.clientHeight]")
     assert sizes[0] <= sizes[1] and sizes[2] > sizes[3]
     app.page.locator("#ayarlar-gemini-kaydet").scroll_into_view_if_needed()
@@ -383,6 +384,7 @@ def test_enter_in_a_settings_field_saves_instead_of_closing(app):
         route.fulfill(json={"var": bool(saved), "yer": "dosya" if saved else ""})
 
     app.page.route("**/api/gemini-anahtari", answer)
+    app.page.click("#ayarlar-gemini-bolum summary")
     app.page.fill("#ayarlar-gemini-anahtari", "AIza" + "x1Y2" * 9)
     app.page.press("#ayarlar-gemini-anahtari", "Enter")
     app.page.wait_for_function("() => document.getElementById('ayarlar-gemini-durum').textContent.includes('kaydedildi')")
