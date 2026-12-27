@@ -123,9 +123,9 @@ def terms(text: str, own: Collection[str] = ()) -> list[str]:
 
 
 def _single(word: str) -> str:
-    if len(word) < 4 or not word.endswith("s") or word.endswith(("ss", "us", "is")):
+    if len(word) < 4 or not word.endswith("s") or word.endswith(("ss", "us", "is")) or word in ("series", "species"):
         return word
-    return f"{word[:-3]}y" if len(word) > 5 and word.endswith("ies") and word not in ("series", "movies", "species") else word[:-1]
+    return f"{word[:-3]}y" if len(word) > 5 and word.endswith("ies") and word != "movies" else word[:-1]
 
 
 def _stems(rows: Iterable[Row]) -> dict[str, str]:
