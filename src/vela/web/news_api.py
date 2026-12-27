@@ -128,11 +128,23 @@ def _shown_days(frame: pd.DataFrame, zone: str) -> pd.Series:
     return local.dt.strftime("%Y-%m-%d").fillna("")
 
 
+def _gap_days(folder: Path, zone: str, first: str) -> pd.DatetimeIndex:
+    """Kaydın eksik olduğu dönemlerin günleri (G-802), arşivin ilk gününden sonrası; süren boşluk bugüne kadardır."""
+    found = pd.DatetimeIndex([])
+    for gap in scan_status(folder)["gaps"]:
+        ends = pd.DataFrame({"time": [gap.get("start_utc") or "", gap.get("end_utc") or pd.Timestamp.now("UTC").isoformat()]})
+        start, end = _shown_days(ends.assign(date=ends["time"].str[:10]), zone)
+        start, end = pd.to_datetime([max(start, first) if start else "", end], errors="coerce")
+        if pd.notna(start) and pd.notna(end):
+            found = found.union(pd.date_range(start, end))
+    return found
+
+
 def archive_summary(folder: Path, period: str = "day", *, kind: str = "", region: str = "", source: str = "",
                     important: bool = True, wide: bool = False, q: str = "", zone: str = "") -> dict:
     """Dönem × olay türü sayıları. Ayrı renkli türler süzgeçten bağımsız sabittir (arşivin en çok görülen önemli türleri);
     `colored` onların sayısı. `kind` onların dışındaysa kendi serisi olur, satır elemez (sayfa seçili türü kendi çizer). Dönemler de öteki
-    süzgeçlerle azalmaz: çizimin ekseni yerinde kalır."""
+    süzgeçlerle azalmaz: çizimin ekseni yerinde kalır; kaydın eksik olduğu günler başlıksız da olsa eksendedir."""
     frame = archive_table(folder)
     empty = {"periods": [], "series": [], "totals": [], "colored": 0, "period": period}
     if frame is None:
@@ -144,9 +156,14 @@ def archive_summary(folder: Path, period: str = "day", *, kind: str = "", region
     if days.empty:
         return {**empty, "missing": None}
     part = frame.loc[days.index]
-    keys = (days - pd.to_timedelta(days.dt.weekday, unit="D")) if period == "week" else days
-    keys = keys.dt.strftime("%Y-%m-%d")
-    periods = sorted(keys.unique())
+
+    def period_of(moments: pd.Series) -> pd.Series:
+        starts = (moments - pd.to_timedelta(moments.dt.weekday, unit="D")) if period == "week" else moments
+        return starts.dt.strftime("%Y-%m-%d")
+
+    keys = period_of(days)
+    missed = _gap_days(folder, zone, days.min().strftime("%Y-%m-%d"))
+    periods = sorted({*keys, *(period_of(missed.to_series()) if len(missed) else [])})
     seen = frame["type"][marked & (frame["date"] != "")].value_counts()
     top = sorted(seen.index, key=lambda code: (-seen[code], code))[:SUMMARY_TYPES]
     named = top + ([kind] if kind and kind not in top else [])

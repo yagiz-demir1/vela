@@ -367,3 +367,17 @@ def test_list_carries_the_whole_count_of_each_day_and_the_archive_time(client):
     data = client.get("/api/news/archive", params={"limit": 2}).json()
     assert data["days"] == {"2026-12-17": 1, "2026-12-16": 2}  # sayfada ikincinin yalnız biri var
     assert data["updated"].startswith("20")
+
+
+def test_summary_axis_keeps_days_without_records(client):
+    """Tarama bütün gün durduysa o gün eksende sıfırla durur; yoksa komşu günler yan yana görünür."""
+    status = {"feeds": [], "gaps": [{"start_utc": "2026-12-15T20:00:00Z", "end_utc": "2026-12-17T21:30:00Z",
+                                     "kind": "eksik", "note": ""}]}
+    rows = [archive_row(f"2026-12-{day}T10:00:00Z", f"2026-12-{day}T10:00:00Z", "siyaset:secim", "tr", f"Vote {day}", important="1")
+            for day in (15, 19)]
+    headline_archive.add(pack_sync.default_dir(), pd.DataFrame(rows), status=status)
+    periods, counts = _summary(client)
+    assert periods == ["2026-12-15", "2026-12-16", "2026-12-17", "2026-12-19"]
+    assert counts["siyaset:secim"] == [1, 0, 0, 1]
+    assert _summary(client, zone="Asia/Tokyo")[0] == [f"2026-12-{day}" for day in (15, 16, 17, 18, 19)]
+    assert _summary(client, period="week")[0] == ["2026-12-14"]

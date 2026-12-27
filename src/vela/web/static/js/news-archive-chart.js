@@ -80,17 +80,19 @@ export function drawArchiveChart({ periods, series, gaps, inRange, dayText, numb
 export function bindArchiveChart({ onHover, onPick }) {
   const svg = $('haber-arsivi-grafik');
   let start = null;
+  const inPlot = (event) => event.clientX - svg.getBoundingClientRect().left >= LEFT; // soldaki sayılar gün değildir
   const at = (event) => Math.max(0, Math.min(view.periods.length - 1,
     Math.floor((event.clientX - svg.getBoundingClientRect().left - LEFT) / view.slot)));
   const mark = (first, last) => svg.querySelectorAll('.arsiv-gun').forEach((node, i) => node.classList.toggle('secili', i >= first && i <= last));
   const leave = () => { start = null; mark(-1, -1); onHover(null, null); };
   svg.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0 || !view.periods.length) return;
+    if (event.button !== 0 || !view.periods.length || !inPlot(event)) return;
     start = at(event);
     if (event.pointerType === 'mouse') svg.setPointerCapture(event.pointerId);
   });
   svg.addEventListener('pointermove', (event) => {
     if (!view.periods.length) return;
+    if (start === null && !inPlot(event)) { leave(); return; }
     const [first, last] = spanOf(start ?? at(event), at(event));
     mark(first, last);
     onHover(first, last);

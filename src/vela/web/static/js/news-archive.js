@@ -23,7 +23,7 @@ const WIDE_KEY = 'vela.haberArsiviGenis';
 const EMPTY = { type: '', region: '', source: '', since: '', until: '', q: '' };
 const page = {
   filters: { ...EMPTY, important: true, wide: false }, period: 'day', request: 0, summaryRequest: 0, shown: 0, lastDay: '',
-  list: null, summary: null, hover: null, panel: '', titles: {}, failed: false,
+  list: null, summary: null, hover: null, panel: '', titles: { type: {}, region: {}, source: {} }, failed: false,
 };
 
 function storedWide() {
@@ -41,8 +41,8 @@ const longDay = (day) => dayText(day, { day: 'numeric', month: 'long', weekday: 
 const rangeText = (first, last) => (first === last ? longDay(first) : `${shortDay(first)} – ${shortDay(last)}`);
 const addDays = (day, count) => new Date(Date.parse(`${day}T12:00:00Z`) + count * 86400000).toISOString().slice(0, 10);
 
-/** Dönemin son günü: haftada pazar. */
-const periodEnd = (day) => (page.period === 'week' ? addDays(day, 6) : day);
+/** Dönemin son günü: haftada pazar. Çizimdeki özetin dönemidir; düğmeye basılınca yenisi gelene kadar eskisi durur. */
+const periodEnd = (day) => (page.summary.period === 'week' ? addDays(day, 6) : day);
 
 // --- Türler: en çok görülen altısı renkli (sırası süzgeçle değişmez), kalanı gri --------------------------------------
 
@@ -76,11 +76,20 @@ function drawTypes() {
   if (focused) $('haber-arsivi-turler').querySelector(`[data-kod="${CSS.escape(focused)}"]`)?.focus();
 }
 
+/** Seçili tarihler, boş uç arşivin ucuyla; arşivde günü olmayan aralıkta (ör. bugün başlık yoksa) yalnız seçilen uç. */
+function chosenDays() {
+  const { filters: { since, until }, list } = page;
+  const first = since || list?.first || until;
+  const last = until || list?.last || since;
+  if (first <= last) return [first, last];
+  return since ? [since, since] : [until, until];
+}
+
 function drawTotal() {
-  const { summary, list, hover, filters } = page;
+  const { summary, list, hover } = page;
   if (!list || list.missing) return;
   let total = list.total;
-  let days = [filters.since || list.first, filters.until || list.last];
+  let days = chosenDays();
   if (hover && summary) {
     total = chartSeries().reduce((sum, item) => sum + item.counts.slice(hover[0], hover[1] + 1).reduce((a, n) => a + n, 0), 0);
     days = [summary.periods[hover[0]], periodEnd(summary.periods[hover[1]])];
@@ -94,9 +103,10 @@ const chartSeries = () => page.summary.series.filter((item) => !page.filters.typ
 
 function drawChart() {
   const { summary, filters, list } = page;
-  $('haber-arsivi-ozet').hidden = !summary?.periods.length;
+  $('haber-arsivi-ozet').hidden = !list || Boolean(list.missing);
+  $('haber-arsivi-ozet').classList.toggle('cizimsiz', !summary?.periods.length); // sayı çizim olmadan da okunur
   if (!summary?.periods.length || !$('haber-arsivi-grafik').clientWidth) return; // gizli sayfada eni yok
-  const gaps = page.period === 'day' ? list?.status?.gaps ?? [] : [];
+  const gaps = summary.period === 'day' ? list?.status?.gaps ?? [] : [];
   drawArchiveChart({
     periods: summary.periods, series: chartSeries(), dayText: shortDay, numberText,
     gaps: gaps.filter((gap) => gap.start_utc).map((gap) => [dayKey(new Date(gap.start_utc)), dayKey(gap.end_utc ? new Date(gap.end_utc) : new Date())]),
@@ -129,14 +139,12 @@ async function loadSummary() {
 // --- Süzgeç satırları ---------------------------------------------------------------------------------------------------
 
 function chosenText(kind) {
-  const { filters, list } = page;
+  const { filters } = page;
   if (kind === 'tarih') {
-    const { since, until } = filters;
-    if (!since && !until) return '';
-    return since && !until && since > (list?.last ?? '') ? longDay(since) : rangeText(since || list?.first || until, until || list?.last || since);
+    return filters.since || filters.until ? rangeText(...chosenDays()) : '';
   }
-  const code = filters[kind === 'tur' ? 'type' : 'source'];
-  return code && (page.titles[code] ?? code);
+  if (kind === 'tur') return filters.type && (page.titles.type[filters.type] ?? filters.type);
+  return filters.source && t(page.titles.source[filters.source] ?? filters.source);
 }
 
 function drawFilters() {
@@ -159,7 +167,7 @@ function drawFilters() {
   const box = $('haber-arsivi-bolge');
   const focused = document.activeElement?.closest('#haber-arsivi-bolge [data-kod]')?.dataset.kod;
   box.hidden = Boolean(list.missing);
-  box.replaceChildren(...[{ code: '', title: 'Bütün bölgeler' }, ...withChosen(list.regions, filters.region)].map((item) => {
+  box.replaceChildren(...[{ code: '', title: 'Bütün bölgeler' }, ...withChosen(list.regions, 'region')].map((item) => {
     const button = pressButton(filters.region === item.code, () => change({ region: item.code }), element('span', '', item.title),
       ...(item.code ? [ownText('small', '', numberText(item.n))] : []));
     button.dataset.kod = item.code;
@@ -169,8 +177,8 @@ function drawFilters() {
 }
 
 /** Seçili seçenek öteki süzgeçlerle sıfıra inse de listede kalır. */
-const withChosen = (items, code) => (!code || items.some((item) => item.code === code) ? items
-  : [...items, { code, title: page.titles[code] ?? code, n: 0 }]);
+const withChosen = (items, key, code = page.filters[key]) => (!code || items.some((item) => item.code === code) ? items
+  : [...items, { code, title: page.titles[key][code] ?? code, n: 0 }]);
 
 function drawPanel() {
   const { panel, filters, list } = page;
@@ -178,8 +186,8 @@ function drawPanel() {
   const pick = (key, id) => (code) => { page.panel = ''; change({ [key]: code }); $(id).focus(); };
   const today = dayKey(new Date());
   const content = {
-    tur: () => optionList(withChosen(list.types, filters.type), { chosen: filters.type, onPick: pick('type', 'haber-arsivi-tur'), numberText, color: colorOf }),
-    kaynak: () => optionList(withChosen(list.sources, filters.source).map((item) => ({ ...item, title: t(item.title) })),
+    tur: () => optionList(withChosen(list.types, 'type'), { chosen: filters.type, onPick: pick('type', 'haber-arsivi-tur'), numberText, color: colorOf }),
+    kaynak: () => optionList(withChosen(list.sources, 'source').map((item) => ({ ...item, title: t(item.title) })),
       { chosen: filters.source, onPick: pick('source', 'haber-arsivi-kaynak'), numberText, translate: false }),
     tarih: () => datePanel({
       since: filters.since, until: filters.until,
@@ -292,7 +300,9 @@ async function load({ more = false, keep = false } = {}) {
     });
     if (mine !== page.request) return;
     page.list = data;
-    for (const item of [...data.types, ...data.regions, ...data.sources]) page.titles[item.code] = item.title;
+    for (const [key, items] of [['type', data.types], ['region', data.regions], ['source', data.sources]]) { // "diger" hem tür hem bölgedir
+      for (const item of items) page.titles[key][item.code] = item.title;
+    }
     if (page.failed) setBoxStatus('haber-arsivi-durum', '');
     page.failed = false;
     if (!more) page.lastDay = '';
@@ -319,6 +329,7 @@ async function refresh() {
   button.disabled = true;
   button.dataset.durum = 'calisiyor';
   setBoxStatus('haber-arsivi-durum', '');
+  page.failed = false; // sonraki okuma eşitleme cevabını silmesin
   setUpdated('Güncelleniyor…');
   try {
     const result = await refreshNewsArchive();

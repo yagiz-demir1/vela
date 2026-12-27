@@ -510,3 +510,42 @@ def test_archive_region_and_source_buttons_filter_and_a_reversed_date_range_is_r
     app.page.keyboard.press("Escape")
     app.page.wait_for_function("() => !document.getElementById('haber-arsivi-panel').classList.contains('acik')")
     assert app.problems == []
+
+
+def test_archive_keeps_the_typed_dates_and_names_the_chosen_type(app):
+    """Tarih elle yazılırken geçici ters aralık öteki ucu bozmaz; "diger" türü bölgenin adını almaz; çizimin sol
+    kenarındaki sayılar gün seçmez; bugün başlık yoksa aralık ters yazılmaz."""
+    write_news_archive([archive_item("2026-12-10", "diger", "diger", "Other news"),
+                        archive_item("2026-12-15", "siyaset:secim", "tr", "TR vote")])
+    app.open("#THYAO.IS")
+    open_news_archive(app, everything=False)
+    wait_for_total(app, 2)
+    app.page.click("#haber-arsivi-tarih")
+    app.page.fill("#haber-arsivi-baslangic", "2026-12-10")
+    app.page.fill("#haber-arsivi-bitis", "2026-12-01")  # "15" yazılırken önce "1"
+    assert app.page.input_value("#haber-arsivi-baslangic") == "2026-12-01"
+    app.page.fill("#haber-arsivi-bitis", "2026-12-15")
+    assert app.page.input_value("#haber-arsivi-baslangic") == "2026-12-10"
+    app.page.fill("#haber-arsivi-bitis", "")
+    app.page.fill("#haber-arsivi-baslangic", "2026-12-20")
+    wait_for_total(app, 0)
+    assert "–" not in app.page.inner_text("#haber-arsivi-donem")
+    app.page.click("#haber-arsivi-temizle")
+    wait_for_total(app, 2)
+    box = app.page.locator("#haber-arsivi-grafik").bounding_box()
+    app.page.mouse.click(box["x"] + 10, box["y"] + 40)
+    assert not app.page.is_visible("#haber-arsivi-temizle")
+    pick_type(app, "diger")
+    wait_for_total(app, 1)
+    assert app.page.inner_text("#haber-arsivi-tur") == "Diğer (listede yok)"
+    assert app.problems == []
+
+
+def test_archive_total_stays_when_the_chart_cannot_be_read(app):
+    write_news_archive([archive_item("2026-12-15", "siyaset:secim", "tr", "TR vote")])
+    app.page.route("**/api/news/archive/summary*", lambda route: route.fulfill(status=200, json={"periods": [], "series": [], "totals": [], "colored": 0, "period": "day", "missing": None}))
+    app.open("#THYAO.IS")
+    open_news_archive(app, everything=False)
+    wait_for_total(app, 1)
+    assert app.page.is_visible("#haber-arsivi-sayilar") and not app.page.is_visible("#haber-arsivi-grafik")
+    assert app.problems == []

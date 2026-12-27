@@ -51,10 +51,13 @@ export function datePanel({ since, until, presets, onPick }) {
   const group = element('div', 'arsiv-haplar');
   const from = dateInput('haber-arsivi-baslangic', 'Başlangıç tarihi', since);
   const to = dateInput('haber-arsivi-bitis', 'Bitiş tarihi', until);
+  const own = new Map([[from, since], [to, until]]); // elle yazılan uçlar: yazılırken geçici ters aralık öteki ucu bozmasın
   group.append(...presets.map(([name, start]) => pressButton(since === start && !until, () => onPick(start, '', true), name)));
   for (const [input, other] of [[from, to], [to, from]]) {
     input.addEventListener('change', () => {
       if (input.value && input.value < TYPING) return;
+      own.set(input, input.value);
+      other.value = own.get(other);
       if (from.value && to.value && from.value > to.value) other.value = input.value; // ters aralık: öteki uç buna uyar
       group.querySelectorAll('button').forEach((button, i) => button.setAttribute('aria-pressed', String(!to.value && from.value === presets[i][1])));
       onPick(from.value, to.value, false);

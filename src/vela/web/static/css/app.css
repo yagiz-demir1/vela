@@ -2424,7 +2424,8 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
 #haber-arsivi-tablosu thead th.kurulus { overflow: visible; }
 #haber-arsivi-tablosu :is(td, th).kurulus { width: 74px; padding-right: 12px; color: var(--ikincil); text-align: right; }
 #haber-arsivi-tablosu thead th.kurulus { color: var(--soluk); vertical-align: top; transform: translateY(33px); }
-#haber-arsivi-tablosu th:first-child { width: 70px; }
+#haber-arsivi-tablosu th:first-child { width: 84px; } /* "11:30 PM" sığar */
+#haber-arsivi-ozet.cizimsiz :is(#haber-arsivi-turler, .arsiv-haplar, #haber-arsivi-grafik) { display: none; }
 #haber-arsivi-tablosu th:nth-child(2) { width: 22px; }
 #haber-arsivi-tablosu th.tur { width: 214px; }
 #haber-arsivi-tablosu th.bolge { width: 116px; }
