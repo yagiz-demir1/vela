@@ -1598,6 +1598,8 @@ ul.aciklama li { margin-bottom: 3px; }
 .piyasa-tablosu { width: 100%; }
 .piyasa-tablosu td.ad { text-align: left; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .piyasa-tablosu td.ad small { margin-left: 6px; color: var(--soluk); }
+.bayrak { width: 18px; height: 12px; margin-right: 7px; border-radius: 2px; vertical-align: -1px; box-shadow: 0 0 0 1px var(--kenar); }
+.piyasa-para { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
 @media (max-width: 1100px) {
   .piyasa-karti { padding: 6px 8px; }
   .piyasa-karti svg.kivilcim { width: 70px; }
@@ -1677,6 +1679,10 @@ ul.aciklama li { margin-bottom: 3px; }
 .olaylar-piyasa td { padding: 8px 0; border-top: 1px solid var(--izgara); text-align: right; }
 .olaylar-piyasa :is(th, td):first-child { color: var(--parlak); text-align: left; }
 .olaylar-piyasa th:first-child { color: var(--soluk); }
+/* Açılan olayda satıra basınca o piyasanın grafiği çizilir */
+.olaylar-piyasa tr:has([data-cizgi]) { cursor: pointer; }
+.olaylar-piyasa tr:has([data-cizgi]):hover, .olaylar-piyasa tr:has([data-cizgi][aria-pressed="true"]) { background: linear-gradient(90deg, var(--kontrol), transparent); }
+[data-cizgi][aria-pressed="true"] { font-weight: 700; }
 .olaylar-piyasa svg { display: block; width: 100%; height: 190px; }
 .olaylar-piyasa svg text { font-size: 13px; }
 .olaylar-piyasa svg path { fill: none; stroke: var(--parlak); stroke-width: 2; }
