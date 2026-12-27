@@ -24,6 +24,7 @@ import pandas as pd
 from vela.data import market_close
 
 WEEK, MONTH, MEMORY = 5, 20, 250
+FIRST_ROW = MEMORY + WEEK  # taban satırından önce bir yıllık haftalık değişim ister
 UNUSUAL = 2.0
 PATH_BEFORE, PATH_AFTER = 20, 60  # küçük grafik: olaydan önce ve sonra kaç işlem günü
 WORLD = ("^GSPC", "^GDAXI", "^N225", "BZ=F", "GC=F")
@@ -67,7 +68,7 @@ def base_row(index: pd.DatetimeIndex, symbol: str, day: str, known: str | None =
 
 def market_effect(close: pd.Series, base: int) -> dict | None:
     """Bir piyasanın `base` satırından sonraki hareketi. Öncesinde bir yıl ya da sonrasında bir gün fiyat yoksa None."""
-    if base < MEMORY + WEEK or base + 1 >= len(close):
+    if base < FIRST_ROW or base + 1 >= len(close):
         return None
     logs = np.log(close.to_numpy(dtype=float)[base - MEMORY - WEEK + 1: base + MEMORY + 1])
     here = MEMORY + WEEK - 1
@@ -101,9 +102,9 @@ def effects(records: list[dict], closes: dict[str, pd.Series]) -> dict[str, list
         own = OWN_INDEX.get(record.get("country", ""))
         rows = []
         for symbol in dict.fromkeys(([own] if own else []) + list(WORLD)):
-            measured = _measured(symbol, record, closes) or (_measured(OLD_OIL, record, closes) if symbol == OIL else None)
-            if measured:
-                rows.append({**measured, "own": symbol == own})
+            row = measured(symbol, record, closes)
+            if row:
+                rows.append({**row, "own": symbol == own})
         rows.sort(key=lambda row: (not row["own"], -(row["strength"] or 0)))
         for row in rows[:1]:
             row["path"] = path(closes[row["symbol"]], row["base"])
@@ -113,10 +114,12 @@ def effects(records: list[dict], closes: dict[str, pd.Series]) -> dict[str, list
     return result
 
 
-def _measured(symbol: str, record: dict, closes: dict[str, pd.Series]) -> dict | None:
+def measured(symbol: str, record: dict, closes: dict[str, pd.Series]) -> dict | None:
+    """Kaydın bir piyasadaki hareketi; `symbol` ölçülen sembol, `base` taban satırıdır. Brent'in yetmediği yerde WTI."""
     close = closes.get(symbol)
-    if close is None:
-        return None
-    base = base_row(close.index, symbol, record["date"], record.get("known"))
-    measured = market_effect(close, base)
-    return measured and {"symbol": symbol, "base": base, **measured}
+    if close is not None:
+        base = base_row(close.index, symbol, record["date"], record.get("known"))
+        effect = market_effect(close, base)
+        if effect:
+            return {"symbol": symbol, "base": base, **effect}
+    return measured(OLD_OIL, record, closes) if symbol == OIL else None
