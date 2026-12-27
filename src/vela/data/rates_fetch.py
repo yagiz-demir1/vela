@@ -48,6 +48,7 @@ ECB_URL = ("https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LE
            "&startPeriod={start}")
 FIRST_DAYS = {"EUR": "1999-01-01", "USD": "2008-12-16"}  # dosya hiç yokken istenen ilk gün (G-991)
 STALE_DAYS = 45  # kaynağın son günü bundan eskiyse seri güncel değil sayılır (yazılmaz)
+SLOW_DAYS = {"INR": 120}  # G-1877: BIS Hindistan'ı aylar geriden yayımlar
 LOW, HIGH = -2.0, 150.0  # akıl kontrolü: politika faizi (yüzde) bu aralıkta olmalı
 SOURCES = {  # para birimi → kaynak açıklaması (özette ve README'de)
     "EUR": "ECB FM DFR",
@@ -233,7 +234,7 @@ def format_rate(value: float) -> str:
     return text
 
 
-def check_daily(series: pd.Series, today: date) -> None:
+def check_daily(series: pd.Series, today: date, stale_days: int = STALE_DAYS) -> None:
     """Akıl kontrolü; geçmezse ValueError (dosya yazılmaz)."""
     if series.empty:
         raise ValueError("kaynak boş veri döndürdü")
@@ -241,7 +242,7 @@ def check_daily(series: pd.Series, today: date) -> None:
         bad = series[(series < LOW) | (series > HIGH)]
         raise ValueError(f"akla yatkın olmayan değer: {bad.index[0].date()} → {bad.iloc[0]:g}")
     last = series.index.max().date()
-    if (today - last).days > STALE_DAYS:
+    if (today - last).days > stale_days:
         raise ValueError(f"kaynak güncel değil: son gün {last}")
 
 
@@ -257,12 +258,15 @@ def update_currency(currency: str, folder: Path, fetch: Callable[[str], str], to
         else:
             start = FIRST_DAYS.get(currency) or BIS_AREAS[currency][1]
         warnings: list[str] = []
+        limit = SLOW_DAYS.get(currency, STALE_DAYS)
         if currency in OWN_SOURCES and not existing.empty:
             daily = newest_rates(currency, fetch, start, today, warnings)
         else:
-            daily = daily_rates(currency, fetch, start, lambda series: check_daily(series, today), today)
-        check_daily(daily, today)
+            daily = daily_rates(currency, fetch, start, lambda series: check_daily(series, today, limit), today)
+        check_daily(daily, today, limit)
         merged, notes = merge_rates(existing, change_points(daily))
+        if not existing.empty and daily.index.max() < pd.Timestamp(existing["date"].iloc[-1]):
+            notes = []  # kaynak dosyanın son kararına henüz gelmedi: farklı değer uyuşmazlık değil (G-1877)
         notes += warnings
         added = merged.iloc[len(existing):]
         entry.update(notes=notes, added=len(added), last_date=daily.index.max().date().isoformat())

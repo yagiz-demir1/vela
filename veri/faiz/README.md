@@ -9,7 +9,7 @@ EUR → ECB (`FM` `D.U2.EUR.4F.KR.DFR.LEV`); USD → New York Fed (efektif fon f
 (TCMB politika faizi); GBP ve JPY → BIS `WS_CBPOL` `D.GB`, `D.JP` (G-426). BIS'in veri API'si okunamazsa toplu dosyası
 (`data.bis.org`, `WS_CBPOL_csv_flat.zip`) kullanılır (G-1875). TRY, GBP ve JPY'nin yeni kararları ayrıca bankanın kendi
 kaynağından okunur: TCMB "1 Hafta Repo" tablosu, BoE `IUDBEDR`, BoJ ana sayfası (G-1876). Var olan satırlar değişmez; sadece son tarihten sonraki kararlar eklenir ve öneri olarak
-gelir. Kaynak dosyanın son gününde başka bir değer veriyorsa uyarı yazılır. Kaynak boş, eski (45 günden fazla)
+gelir. Kaynak dosyanın son gününde başka bir değer veriyorsa uyarı yazılır. Kaynak boş, eski (45 günden fazla; INR'de 120, BIS Hindistan'ı geç yayımlar)
 ya da akla yatkın olmayan değer verirse o dosya yazılmaz.
 
 USD için: Content from the New York Fed subject to the Terms of Use at newyorkfed.org (orta nokta burada hesaplanır).

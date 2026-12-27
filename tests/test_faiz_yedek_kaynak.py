@@ -39,6 +39,10 @@ def source(seen=None, bulk=BULK, pages=PAGES):
     return fetch
 
 
+def bulk_row(area, day, value):
+    return f'dataflow,D: Daily,{area},"368: Per cent, per year",{day},{value}\n'
+
+
 @pytest.fixture
 def folder(tmp_path):
     for currency, row in {"JPY": "2026-09-24,1.25", "GBP": "2026-11-05,4.00", "TRY": "2026-10-23,36.00"}.items():
@@ -80,6 +84,19 @@ def test_either_source_is_enough_and_both_missing_is_an_error(folder):
 def test_a_missing_file_is_never_started_from_the_banks_short_history(tmp_path):
     by = run(tmp_path, source(bulk=None))
     assert by["JPY"]["status"] == "hata" and not (tmp_path / "JPY.csv").exists()
+
+
+def test_india_may_lag_but_only_so_far(folder):
+    """BIS Hindistan'ı aylar geriden yayımlar: dosya yine kurulur, elle girilen yeni karar korunur; öteki paralar 45 gün."""
+    late = BULK + bulk_row("IN: India", "2026-10-07", 5.5) + bulk_row("SE: Sweden", "2026-10-07", 1.75)
+    by = run(folder, source(bulk=late))
+    assert by["INR"]["status"] == "guncellendi" and by["SEK"]["status"] == "hata"
+    with (folder / "INR.csv").open("a", encoding="utf-8") as file:
+        file.write("2026-12-04,6.00\n")
+    again = run(folder, source(bulk=late))["INR"]
+    assert again["status"] == "ayni" and again["notes"] == []
+    old = BULK + bulk_row("IN: India", "2026-08-07", 5.25)
+    assert "güncel değil" in run(folder, source(bulk=old))["INR"]["message"]
 
 
 def test_the_api_is_preferred_while_it_works(folder):
