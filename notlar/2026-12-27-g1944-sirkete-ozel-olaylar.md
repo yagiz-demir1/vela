@@ -27,3 +27,12 @@
 Kullanıcı kararı (27.12.2026): yalnız "Etkiler" ve "Ne kadarı fiyatlandı" kalsın. Sert hareketler, Soru sor, Sebepler birlikte ve Zincir
 silinmedi: `index.html`deki sekme düğmeleri `hidden`. Testleri çalışmaya devam eder (`open_hidden`). Geri açmak için `hidden` kaldırılır
 ve rehberin silinen satırları bu değişiklikten geri alınır. "MCP ile incele" düğmesi kaldı.
+
+## İncelemeden sonra düzeltilenler
+- Ölçülmeyen eski bilanço sonraki bilançonun rakamı olabiliyordu; artık baştan atılır.
+- Takvim ile bildirim 2–5 gün ayrıysa tek bilanço: ABD'de takvimin günü (8-K dört iş günü sonra verilebilir), KAP'ta bildirimin günü.
+- Bilançodan sonraki 15 işlem gününde gelen yeni "Finansal Rapor" düzeltmedir, yalnız şirket gününde bildirim olarak görünür.
+- Bildirimin bütün maddelerine bakılır: 5.02 ile gelen 7.01 de olaydır (ölçüm de böyleydi).
+- Saati bilinmeyen bilanço, o gün ile ertesi günden şirket payı büyük olana yazılır.
+- Bilanço ya da bildirim okunamadıysa Etkiler adını yazar.
+- `save_block_note` artık "ekranda görünüyor" demez: blokların sekmesi gizli.

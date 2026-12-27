@@ -168,6 +168,14 @@ def test_closed_news_pack_is_said_even_when_written_events_are_shown(app):
     assert app.page.is_visible("#nedensel-olaylar >> text=Haber paketi şu an alınamadı")
 
 
+def test_closed_company_sources_are_named(app):
+    serve(app, answer(sources_missing=["earnings", "filings", "world"]))
+    app.open("#AAPL/1d")
+    choose(app)
+    app.page.wait_for_selector("#nedensel-olaylar >> text=Şu an alınamadı: bilanço tarihleri, şirket bildirimleri")
+    assert app.page.locator("#nedensel-olaylar >> text=Bu dönemde büyük olay yok").count() == 1
+
+
 def test_closed_news_pack_is_said_and_moves_still_open(app):
     serve(app, answer(sources_missing=["pack"]))
     app.open("#AAPL/1d")

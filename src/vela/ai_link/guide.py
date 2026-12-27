@@ -142,6 +142,7 @@ _CAUSES = """Causality screen: what moved a stock (or its sector) in the last 5 
   the move up to build or choose a trading rule.
 - To explain a block: search the news of those days, read the pages, then save_block_note with their links. Without a page you read, there is
   no note: tell the user the reason was not found. One note per block; a new one replaces it.
+  No visible screen shows the notes now: always give the user your findings and links in your answer too.
   Write what the source says and name it; never say that something caused the move when the source does not, and take no price numbers from memory.
 - measure_cause: when `cause` moved this much in a week, what did `target` do in the same week or after it? Use it for a cause the user missed.
   size: "clear" = a usual week, "hard" = about twice that. Each question you try is one more chance of a lucky result; say how many you tried.

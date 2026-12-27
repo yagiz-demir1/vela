@@ -6,10 +6,12 @@ import { eventTitle } from './causality-blocks.js';
 import { $, element, span } from './dom.js';
 import { ownText } from './event-parts.js';
 import { percent } from './format.js';
+import { t } from './i18n.js';
 import { newsChart, sign } from './news-chart.js';
 import { openNewsEvent } from './news-event-window.js';
 
 const LAYERS = { company: 'Şirket', sector: 'Sektör', market: 'Borsa' };
+const FILED_BY = { earnings: 'bilanço tarihleri', filings: 'şirket bildirimleri' };
 const EACH = { company: 8, sector: 8, market: 12 }; // görünen dönemde en çok olay
 const SPANS = [['3 ay', 63], ['6 ay', 126], ['1 yıl', 252], ['5 yıl', undefined]]; // işlem günü
 const FIRST = 2;
@@ -117,9 +119,12 @@ function fillRange() {
   fillLayers();
   const events = shown().sort((a, b) => (a.day < b.day ? 1 : -1));
   const years = [...new Set(events.map(({ day }) => day.slice(0, 4)))];
-  const closed = state.answer.sources_missing.includes('pack');
+  const missing = state.answer.sources_missing;
+  const closed = missing.includes('pack');
+  const unread = Object.keys(FILED_BY).filter((name) => missing.includes(name)).map((name) => t(FILED_BY[name]));
   $('nedensel-olaylar').replaceChildren(
     ...(closed || !years.length ? [element('p', 'nedensel-soluk', closed ? 'Haber paketi şu an alınamadı' : 'Bu dönemde büyük olay yok')] : []),
+    ...(unread.length ? [ownText('p', 'nedensel-soluk', `${t('Şu an alınamadı:')} ${unread.join(', ')}`)] : []),
     ...years.map((year) => yearRow(year, events.filter(({ day }) => day.startsWith(year)))));
 }
 

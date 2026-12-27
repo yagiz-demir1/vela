@@ -21,6 +21,8 @@ KAP = (REPORT, "Haber ve Söylentilere İlişkin Açıklama", "Geri Alınan Payl
 ITEMS = ("2.02", "2.05", "2.06", "7.01")
 ASKED = "Olağan Dışı Fiyat ve Miktar Hareketleri"  # hareketin sebebi değil sonucu: borsa şirkete sorar
 NEAR = 1  # işlem günü: bilanço takviminin günü ile bildirimin günü bu kadar ayrılabilir
+LATE = 5  # yakında eşi çıkmayan bilançonun bildirimi bu kadar uzakta aranır
+AGAIN = 15  # bilançodan sonra bu kadar gün içindeki yeni "Finansal Rapor" düzeltmedir; 2024 yazında iki dönemin raporu 20 gün arayla da geldi
 
 
 def alone(measured: pd.DataFrame) -> pd.Series:
@@ -29,22 +31,31 @@ def alone(measured: pd.DataFrame) -> pd.Series:
     return (times_usual(own).abs() > SHARP_OWN) & (own * move > 0) & (own.abs() >= move.abs() / 2)
 
 
+def _codes(row: dict) -> list[str]:
+    return row.get("codes") or []
+
+
 def _weight(row: dict) -> int | None:
     """Küçük olan önemli; None: tek başına olay değil."""
     if row["kind"] == "earnings":
         return 0
+    if row.get("again"):
+        return None
     if row["code"]:
-        return ITEMS.index(row["code"]) if row["code"] in ITEMS else None
+        return min((ITEMS.index(code) for code in _codes(row) if code in ITEMS), default=None)
     return next((place for place, name in enumerate(KAP) if row["title"].startswith(name)), None)
 
 
 def choose(rows: Iterable[dict], measured: pd.DataFrame) -> list[dict]:
     """`rows`: `block_sources.earnings` ve `filings` satırları; `measured`: `influence.Influence.days`. Günde bir olay, eskiden yeniye."""
-    days, sharp = measured.index, alone(measured)
+    days, sharp, own = measured.index, alone(measured), measured["own"].abs()
     best: dict[pd.Timestamp, tuple] = {}
     for row in _joined(rows, days):
         day, weight = row["session"], _weight(row)
-        if day not in days or row.get("title", "").startswith(ASKED) or (weight is None and not sharp[day]):
+        if row["kind"] == "earnings" and row["late"]:  # saati bilinmiyor: kapanıştan sonraysa hareket ertesi gündedir
+            day = max(days[days.get_loc(day):][:2], key=own.get)
+            row = {**row, "session": day}
+        if row.get("title", "").startswith(ASKED) or (weight is None and not sharp[day]):
             continue
         place = (len(KAP) if weight is None else weight, row["rank"])
         if day not in best or place < best[day][0]:
@@ -53,22 +64,31 @@ def choose(rows: Iterable[dict], measured: pd.DataFrame) -> list[dict]:
 
 
 def _joined(rows: Iterable[dict], days: pd.DatetimeIndex) -> list[dict]:
-    """Bilanço ile onun bildirimi tek olaydır: gün ve bağlantı bildirimden (saati bellidir), rakam takvimden."""
+    """Bilanço ile onun bildirimi tek olaydır: bağlantı bildirimden, rakam takvimden. Fiyatın ölçülmediği günler atılır.
+
+    Gün bildirimindir (saati bellidir); SEC bildirimi `NEAR`den geç geldiyse takvimin günü kalır, çünkü 8-K dört iş günü sonra da verilebilir."""
     rows = list(rows)
-    filed = [row for row in rows if row["kind"] == "filing" and (row["code"] == ITEMS[0] or row["title"].startswith(REPORT))]
-    dated = [row for row in rows if row["kind"] == "earnings"]
-    others = [row for row in rows if row["kind"] == "filing" and row not in filed]
+    first = min((row["session"] for row in rows if row["kind"] == "earnings"), default=None)
     place = {day: i for i, day in enumerate(days)}
-    joined = []
-    for report in dated:
-        near = [row for row in filed if abs(place.get(row["session"], -9) - place.get(report["session"], 99)) <= NEAR]
-        joined.append({**report, "session": near[0]["session"], "url": near[0]["url"]} if near else report)
-        filed = [row for row in filed if row not in near]
-    first = min((row["session"] for row in dated), default=None)
+    rows = [row for row in rows if row["session"] in place]
+    filed = [row for row in rows if row["kind"] == "filing" and (ITEMS[0] in _codes(row) or row["title"].startswith(REPORT))]
+    others = [row for row in rows if row["kind"] == "filing" and row not in filed]
+    reports = [dict(row) for row in rows if row["kind"] == "earnings"]
+    for reach in (NEAR, LATE):  # önce bütün yakınlar eşleşir: geç bildirim başka bilançonunkini almasın
+        for report in reports:
+            near = [row for row in filed if abs(place[row["session"]] - place[report["session"]]) <= reach]
+            if report.get("filed") or not near:
+                continue
+            report |= {"url": near[0]["url"], "late": False, "filed": True}
+            if reach == NEAR or not near[0]["code"]:
+                report["session"] = near[0]["session"]
+            filed = [row for row in filed if row not in near]
     facts = dict.fromkeys(("eps_estimate", "eps_actual", "surprise_pct"))
-    for row in filed:
+    for row in sorted(filed, key=lambda row: row["session"]):
         if row["code"] and first is not None and row["session"] > first:  # takvimde yok: ara rakam (ör. teslimat adedi)
             others.append(row)
+        elif not row["code"] and any(0 <= place[row["session"]] - place[report["session"]] <= AGAIN for report in reports):
+            others.append({**row, "again": True})
         else:
-            joined.append({**facts, "kind": "earnings", "rank": row["rank"], "url": row["url"], "session": row["session"]})
-    return joined + others
+            reports.append({**facts, "kind": "earnings", "rank": row["rank"], "url": row["url"], "session": row["session"], "late": False})
+    return reports + others

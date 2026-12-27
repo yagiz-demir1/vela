@@ -17,13 +17,13 @@ def measured() -> pd.DataFrame:
     return table
 
 
-def filing(day, *, code=None, title="", at=1.0) -> dict:
-    return {"kind": "filing", "rank": at, "date": str(day.date()), "code": code, "title": title, "url": f"https://example.com/{title or code}",
+def filing(day, *, code=None, title="", at=1.0, codes=None) -> dict:
+    return {"kind": "filing", "rank": at, "date": str(day.date()), "code": code, "codes": codes or [code] * bool(code), "title": title, "url": f"https://example.com/{title or code}",
             "session": day, "late": False}
 
 
 def report(day, **facts) -> dict:
-    return {"kind": "earnings", "rank": 0, "date": str(day.date()), "url": "", "session": day, "late": True, "eps_estimate": None,
+    return {"kind": "earnings", "rank": 0, "date": str(day.date()), "url": "", "session": day, "late": False, "eps_estimate": None,
             "eps_actual": None, "surprise_pct": None} | facts
 
 
@@ -53,16 +53,49 @@ def test_hareketi_soran_bildirim_sebep_sayilmaz():
 
 def test_bilanco_ile_bildirimi_tek_olaydir():
     rows = [report(PLAIN, eps_estimate=1.0, eps_actual=1.2), filing(PLAIN + pd.offsets.BDay(1), code="2.02"),
-            filing(SHARP, title="Finansal Rapor"), filing(SHARP, title="Finansal Rapor")]
-    first, second = company_events.choose(rows, measured())
+            filing(DAYS[200], title="Finansal Rapor"), filing(DAYS[200], title="Finansal Rapor")]
+    second, first = company_events.choose(rows, measured())
     assert (first["kind"], first["session"], first["eps_actual"], first["url"]) == ("earnings", PLAIN + pd.offsets.BDay(1), 1.2, "https://example.com/2.02")
-    assert (second["kind"], second["session"], second["eps_actual"]) == ("earnings", SHARP, None)
+    assert (second["kind"], second["session"], second["eps_actual"]) == ("earnings", DAYS[200], None)
 
 
 def test_bilanco_takviminde_olmayan_sonuc_bildirimi_ara_rakamdir():
     """Tesla teslimat adedini de 2.02 maddesiyle bildirir; takvim o dönemi kapsamıyorsa bildirim bilançodur."""
     rows = [filing(DAYS[250], code="2.02"), report(PLAIN, eps_estimate=1.0, eps_actual=1.2), filing(SHARP, code="2.02")]
     assert names(rows) == [(DAYS[250], "earnings", None, None), (PLAIN, "earnings", None, None), (SHARP, "filing", "2.02", "")]
+
+
+def test_olculmeyen_eski_bilanco_sonraki_bilancoyla_karismaz():
+    """Yeni halka açılan şirket: ilk bilançonun günü ölçülmüyor (`days` dışında), sonraki ölçülen 100. güne denk geliyor."""
+    rows = [report(DAYS[50], eps_actual=0.1), report(DAYS[199], eps_actual=2.0), filing(DAYS[199], code="2.02")]
+    found = company_events.choose(rows, measured().iloc[100:])
+    assert [(row["session"], row["eps_actual"]) for row in found] == [(DAYS[199], 2.0)]
+
+
+def test_takvimden_uc_gun_sonraki_bildirim_ayni_bilancodur():
+    """SEC'e dört iş günü içinde bildirilir: hareket takvimin gününde. KAP ise ilk duyurudur: gün bildirimin."""
+    late = PLAIN + pd.offsets.BDay(3)
+    us, = company_events.choose([report(PLAIN, eps_actual=1.2), filing(late, code="2.02")], measured())
+    tr, = company_events.choose([report(PLAIN, eps_actual=1.2), filing(late, title="Finansal Rapor")], measured())
+    assert (us["session"], us["eps_actual"], us["url"]) == (PLAIN, 1.2, "https://example.com/2.02")
+    assert (tr["session"], tr["eps_actual"], tr["url"]) == (late, 1.2, "https://example.com/Finansal Rapor")
+
+
+def test_duzeltilen_finansal_rapor_ikinci_bilanco_degildir():
+    again = [filing(DAYS[i], title="Finansal Rapor") for i in (200, 206, 262)]
+    assert names(again) == [(DAYS[200], "earnings", None, None), (DAYS[262], "earnings", None, None)]
+    assert names([again[0], filing(DAYS[284], title="Finansal Rapor"), filing(SHARP, title="Finansal Rapor")])[-1][:2] == (SHARP, "filing")
+
+
+def test_onemli_madde_baska_maddeyle_gelince_de_olaydir():
+    assert names([filing(PLAIN, code="5.02", codes=["5.02", "7.01", "9.01"])]) == [(PLAIN, "filing", "5.02", "")]
+
+
+def test_saati_bilinmeyen_bilanco_iki_gunden_sirketin_oynadigina_yazilir():
+    before = SHARP - pd.offsets.BDay(1)
+    assert [day for day, *_ in names([report(before, late=True)])] == [SHARP]
+    assert [day for day, *_ in names([report(before)])] == [before]
+    assert [day for day, *_ in names([report(DAYS[-1], late=True)])] == [DAYS[-1]]
 
 
 def test_gunde_tek_sirket_kaydi_kalir_onemli_olan():

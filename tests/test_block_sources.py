@@ -118,7 +118,7 @@ def test_turkish_and_british_announcements_come_from_the_archive_without_routine
     rows = company_filings.read("SHEL.L", archive, folder=tmp_path)
     assert [row["title"] for row in rows] == ["Trading Statement"]
     (source,) = attached(block_sources.filings(DAYS, "SHEL.L", rows), "2026-12-15")
-    assert source["kind"] == "filing" and source["title"] == "Trading Statement" and source["code"] is None
+    assert source["kind"] == "filing" and source["title"] == "Trading Statement" and source["code"] is None and "codes" not in source
 
 
 def test_missing_list_of_us_filings_is_an_error_not_silence(tmp_path):
