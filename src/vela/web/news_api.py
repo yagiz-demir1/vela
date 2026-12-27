@@ -162,15 +162,10 @@ def _counts(column: pd.Series, titles: dict[str, str]) -> list[dict]:
     return [{"code": code, "title": titles.get(code, code), "n": int(n)} for code, n in counts.items()]
 
 
-def safe_url(url: str) -> str:
-    """Sadece http(s) bağlantısı geçer: akıştan gelen `javascript:` gibi adres sayfada çalışmasın."""
-    return url if str(url).lower().startswith(("http://", "https://")) else ""
-
-
 def _archive_row(raw, types: dict[str, str]) -> dict:
     return {"time": raw.time, "date": raw.date, "type": raw.type, "type_title": types.get(raw.type, raw.type),
             "region": raw.region, "region_title": headline_log.REGIONS.get(raw.region, raw.region),
-            "source": raw.source, "title": raw.title, "url": safe_url(raw.url), "important": raw.important == "1",
+            "source": raw.source, "title": raw.title, "url": news.safe_url(raw.url), "important": raw.important == "1",
             "orgs": int(raw.orgs_n)}
 
 

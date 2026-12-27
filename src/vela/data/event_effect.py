@@ -15,7 +15,7 @@ Bu ekran açıklama içindir ve 29.11.2024 sonrası fiyatı da okur; strateji te
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -36,14 +36,12 @@ SYMBOLS = tuple(dict.fromkeys((*WORLD, FEAR, OLD_OIL, *OWN_INDEX.values())))
 # fiyattan ortanca fark: altın 13.30'da 0,8 bp (17.00'de 34), WTI 14.30'da 3,9 bp (21). Brent de en çok 14.30'a uyuyor.
 SETTLEMENT = {"GC=F": "13:30", "BZ=F": "14:30", "CL=F": "14:30"}
 NEW_YORK = ZoneInfo("America/New_York")
-TOKYO, TOKYO_LONGER = "^N225", pd.Timestamp("2024-11-05")  # Tokyo bu günden beri 15.30'da, öncesinde 15.00'te kapanır
 
 
 def _close_time(symbol: str, day: pd.Timestamp) -> datetime:
     clock = SETTLEMENT.get(symbol)
     if clock is None:
-        close = market_close.close_time(symbol, day)
-        return close - timedelta(minutes=30) if symbol == TOKYO and day < TOKYO_LONGER else close
+        return market_close.close_time(symbol, day)
     hour, minute = map(int, clock.split(":"))
     return datetime(day.year, day.month, day.day, hour, minute, tzinfo=NEW_YORK).astimezone(UTC)
 
