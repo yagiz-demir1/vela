@@ -125,17 +125,12 @@ def _most_written(rows: list[dict]) -> list[dict]:
 
 def read(folder: str | Path, symbol: str) -> list[dict]:
     """Hissenin ya da emtianın haberleri, eskiden yeniye."""
-    return _timed(_load(Path(folder) / name(symbol)))
+    return _load(Path(folder) / name(symbol))
 
 
 def read_area(folder: str | Path, area: str) -> list[dict]:
     """Borsanın ya da sektörün (`market_names`) olayları, eskiden yeniye."""
-    return _timed(_load(Path(folder) / area_name(area)))
-
-
-def _timed(rows: list[dict]) -> list[dict]:
-    """Site eski sayfasının başlığını değiştirince kaynak sayfanın ilk saatini verir (G-1948): haber, görüldüğü günden önceye yazılmaz."""
-    return [row | {"time": max(row["time"], f"{row['day']}T00:00")} for row in rows]
+    return _load(Path(folder) / area_name(area))
 
 
 def last_day(folder: str | Path) -> str | None:

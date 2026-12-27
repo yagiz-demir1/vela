@@ -25,7 +25,8 @@ from vela.causal.influence import WINDOW
 LAYERS = ("market", "sector", "company")
 FILED = ("kind", "code", "title", "url", "eps_estimate", "eps_actual", "surprise_pct")
 A_DAY = 2  # katman başına günde en çok
-MIN_DAYS = 60  # olağan aralık için
+MIN_DAYS = 60  # ekranda yazan olağan aralık için
+FEWEST = 20  # payın oynayıp oynamadığına bakmak için: yeni hissenin ilk aylarında da olay görünsün
 BY_SECTOR = ["rate", "oil", "gold", "currency", "rest"]
 KEPT = ("time", "title", "url", "sites", "named", "of", "said", "why", "why_url", "up", "down")
 
@@ -59,21 +60,23 @@ def events(days: pd.DatetimeIndex, symbol: str, measured: pd.DataFrame, layers: 
             day = session(days, symbol, f"{row['time']}+00:00")
             if day not in measured.index or (row["title"], day) in seen:
                 continue
+            if not moved[layer][day]:
+                continue  # `seen`e girmez: borsa sakin, şirket oynadıysa aynı haber şirket olayıdır
             seen.add((row["title"], day))  # günü dolu katmana sığmayan haber de: dar katmanda şirketin haberi gibi görünmesin
-            if not moved[layer][day] or taken[layer, day] == A_DAY:
+            if taken[layer, day] == A_DAY:
                 continue
             taken[layer, day] += 1
             add(layer, day, {name: row[name] for name in KEPT if name in row})
     return sorted(found, key=lambda event: (event["day"], LAYERS.index(event["layer"]), -event.get("sites", 10**6)))
 
 
-def _usual(moves: pd.Series) -> tuple[pd.Series, pd.Series]:
-    ranges = moves.rolling(WINDOW, min_periods=MIN_DAYS).quantile
+def _usual(moves: pd.Series, least: int = MIN_DAYS) -> tuple[pd.Series, pd.Series]:
+    ranges = moves.rolling(WINDOW, min_periods=least).quantile
     return ranges(0.05).shift(1), ranges(0.95).shift(1)
 
 
 def _outside(moves: pd.Series) -> pd.Series:
-    low, high = _usual(moves)
+    low, high = _usual(moves, FEWEST)
     return (moves < low) | (moves > high)
 
 

@@ -94,3 +94,17 @@ def test_dolu_gunde_borsaya_yazilmayan_haber_sirkete_yazilmaz():
     reasons = {str(DAYS[290].date()): {"title": {"tr": "Olay"}, "why": {"tr": "Sebep"}, "sources": ["https://example.com/a"]}}
     found = news_effects.events(DAYS, SYMBOL, measured(), {"market": [same], "company": [same]}, reasons=reasons)
     assert [event["title"] for event in found] == [{"tr": "Olay"}]
+
+
+def test_borsa_sakinken_oynayan_sirketin_haberi_sirkete_yazilir():
+    table = measured()
+    table.loc[DAYS[290], ["market", "own"]] = [-0.5, -5.0]
+    both = [row(DAYS[290], "Borsada şirket haberi", 90)]
+    assert [event["layer"] for event in news_effects.events(DAYS, SYMBOL, table, {"market": both, "company": both})] == ["company"]
+
+
+def test_yeni_hissenin_ilk_aylarinda_da_olay_gorunur():
+    table = measured()
+    table.loc[DAYS[30], "own"] = -9.0
+    [event] = news_effects.events(DAYS, SYMBOL, table, {"company": [row(DAYS[30], "Sert düşüş", 30)]})
+    assert event["usual"] is None

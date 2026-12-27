@@ -58,7 +58,7 @@ def _layers(symbol: str, sector: bool) -> dict[str, list[dict]]:
     names = {"market": market_names.market(row["exchange"]), "sector": market_names.sector(symbol, row["exchange"], row["sector"])}
     found = {layer: news_files.read(news_pack.area_name(area)) for layer, area in names.items() if area}
     if "sector" in found:
-        found["sector"] = [news for news in found["sector"] if market_names.names_shares(names["sector"], news["title"])]
+        found["sector"] = [news for news in found["sector"] if market_names.tells_move(names["sector"], news["title"])]
     return found if sector else found | {"company": news_files.read(news_pack.name(symbol))}
 
 
