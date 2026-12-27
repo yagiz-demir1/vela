@@ -90,7 +90,7 @@ def _make(name: str, series: str):
 
 
 def _levels(name: str) -> tuple:
-    if name.startswith(("reel", "buyume", "getiri_eur")):  # euro getirileri 2014–2022 arasında eksiye indi
+    if name.startswith(("reel", "buyume", "getiri_eur", "getiri_de", "getiri_jp")):  # 2014–2022 arasında eksiye indiler
         return (0,)
     if "guveni" in name:
         return (100,)  # OECD güven endeksi: 100 = uzun dönem ortalaması

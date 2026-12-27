@@ -70,4 +70,6 @@ G-352 (11.12.2026) makro seriler, hepsi OECD; ülke kodu TUR / USA / DEU / GBR (
 |---|---|---|
 | `getiri_usd_2/10/30` | ABD sabit vadeli Hazine getirisi, % | Federal Reserve Board, H.15 |
 | `getiri_eur_2/10/30` | Euro bölgesi AAA devlet tahvili, sıfır kuponlu, sürekli bileşik, % | European Central Bank |
+| `getiri_de_2/10/30` | Almanya federal tahvili, yıllık kuponlu, % | Deutsche Bundesbank |
+| `getiri_jp_2/10/30` | Japonya devlet tahvili, sabit vadeli, altı aylık bileşik, % | Ministry of Finance Japan |
 | `petrol_wti`, `petrol_brent` | Spot fiyat, varil başına USD (alınıp satılamaz) | U.S. Energy Information Administration |

@@ -1,5 +1,11 @@
 {
   "exact": {
+    "Almanya 2 yıllık tahvil getirisi": "Rendite 2-jähriger deutscher Staatsanleihen",
+    "Almanya 10 yıllık tahvil getirisi": "Rendite 10-jähriger deutscher Staatsanleihen",
+    "Almanya 30 yıllık tahvil getirisi": "Rendite 30-jähriger deutscher Staatsanleihen",
+    "Japonya 2 yıllık tahvil getirisi": "Rendite 2-jähriger japanischer Staatsanleihen",
+    "Japonya 10 yıllık tahvil getirisi": "Rendite 10-jähriger japanischer Staatsanleihen",
+    "Japonya 30 yıllık tahvil getirisi": "Rendite 30-jähriger japanischer Staatsanleihen",
     "Dolar": "Dollar",
     "Euro": "Euro",
     "Sterlin": "Pfund",
@@ -20,7 +26,7 @@
     "Vadeli sözleşme fiyatı": "Preis des Terminkontrakts",
     "Dövizde bir para seç: yalnız o paranın geçtiği pariteler kalır.": "Bei Währungen eine auswählen: nur Paare mit dieser Währung bleiben.",
     "Emtia fiyatları en yakın vadeli sözleşmenindir; adında \"spot\" yazan petrol peşin fiyattır.": "Rohstoffpreise stammen vom nächsten Terminkontrakt; Öl mit \"Spot\" im Namen ist der Kassapreis.",
-    "Spot petrol, ABD 2 yıllık ve Euro bölgesi faizleri resmî kaynaktan birkaç gün geç gelir; satırda tarihi yazar, grafiği yoktur.": "Spot-Öl, die 2-jährige US-Rendite und die Renditen im Euroraum kommen einige Tage später aus amtlichen Quellen; die Zeile zeigt das Datum und hat keinen Chart.",
+    "Spot petrol, ABD 2 yıllık, Almanya, Euro bölgesi ve Japonya faizleri resmî kaynaktan birkaç gün geç gelir; satırda tarihi yazar, grafiği yoktur.": "Spot-Öl, die 2-jährige US-Rendite sowie die Renditen Deutschlands, des Euroraums und Japans kommen einige Tage später aus amtlichen Quellen; die Zeile zeigt das Datum und hat keinen Chart.",
     "Gerçek emir gönderilmez.": "Es werden keine echten Orders gesendet.",
     "Hesabın onay bekliyor. Onay için bu kodu programı sana veren kişiye gönder:": "Dein Konto wartet auf Freigabe. Schicke diesen Code an die Person, von der du das Programm hast:",
     "Ayarların ve listelerin şimdiden eşitlenir; veri paketi ve haber arşivi onaydan sonra iner.": "Einstellungen und Listen werden schon synchronisiert; Datenpaket und Nachrichtenarchiv folgen nach Freigabe.",
