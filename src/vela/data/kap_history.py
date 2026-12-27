@@ -24,7 +24,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from vela.data import kap
+from vela.data import kap, report_days
 from vela.data.atomic import atomic_write_text, atomic_write_with
 
 FILE = "kap-bildirimler.csv.gz"
@@ -32,7 +32,7 @@ MANIFEST = "kap-icerik.json"
 COLUMNS = ("symbol", "at", "index", "subject", "summary")
 FIRST_DAY = "2021-10-01"
 CLASSES = {"ODA": 10, "FR": 30}  # özel durum açıklaması, finansal rapor → bir istekte kaç gün
-ROW_LIMIT = 2000  # KAP bir cevapta en çok bu kadar satır verir
+ROW_LIMIT = report_days.ROW_LIMIT
 PAUSE = 6.0
 
 Row = tuple[str, str, int, str, str]
@@ -94,13 +94,6 @@ def read(folder: str | Path) -> dict[str, list[dict]]:
     return found
 
 
-def bist_stocks() -> set[str]:
-    from vela.data.symbols import load_symbols
-
-    table = load_symbols()
-    return set(table[(table["exchange"] == "BIST") & (table["asset_class"] == "hisse")]["symbol"])
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="BIST şirketlerinin KAP bildirim geçmişini hazırlar")
     parser.add_argument("--out", required=True, type=Path)
@@ -112,7 +105,7 @@ def main(argv: list[str] | None = None) -> int:
             last = min(first + pd.Timedelta(days=step - 1), today)
             found += collect(first, last, kind, kap.default_post)
             print(f"{kind} {first:%Y-%m-%d} – {last:%Y-%m-%d}: {len(found)}", flush=True)
-    table = rows(found, bist_stocks())
+    table = rows(found, report_days.bist_stocks())
     write(folder, table, f"{today:%Y-%m-%d}")
     print(f"{len(table)} bildirim, {len({row[0] for row in table})} şirket")
     return 0
