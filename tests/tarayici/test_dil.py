@@ -130,7 +130,7 @@ def test_theme_light_is_translated_by_context(app):
     app.page.click("#ayarlar")
     app.page.click("#ayarlar-liste .ayar-oge[data-bolum='arayuz']")
     options = app.page.eval_on_selector_all("#ayarlar-tema option", "os => os.map(o => o.text)")
-    assert options == ["Dark", "Light", "Same as system"]
+    assert options == ["Dark", "Light", "Midnight blue", "Graphite", "Coffee", "Cream", "Ice blue", "Same as system"]
     assert app.problems == []
 
 
