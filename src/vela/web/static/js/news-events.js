@@ -15,6 +15,12 @@ const FIRST = 2;
 
 const state = { answer: null, chart: null, range: [0, 0], hidden: new Set(), wait: 0 };
 
+/** Önceki kapanıştan `to` gününün kapanışına, yüzde (`change` ilk günün hareketini de içerir). */
+function moveOf(from, to) {
+  const { change } = state.answer;
+  return ((1 + change[to] / 100) / (1 + (from ? change[from - 1] : 0) / 100) - 1) * 100;
+}
+
 const layerName = (layer) => span('', LAYERS[layer]);
 const written = ({ title }) => typeof title === 'object'; // borsayı sarsan gün: önce o, hisseye borsadan gelen paya göre
 const byWeight = (a, b) => written(b) - written(a) || (written(a) ? Math.abs(b.shares.market) - Math.abs(a.shares.market) : b.sites - a.sites)
@@ -65,12 +71,10 @@ function eventBox(event) {
 }
 
 function yearRow(year, events) {
-  const { days, close } = state.answer;
-  const [first, last] = [days.findIndex((day) => day.startsWith(year)), days.findLastIndex((day) => day.startsWith(year))];
   const row = element('section', 'nedensel-yil');
   const label = element('div', 'nedensel-yil-basi');
   const inner = element('div');
-  inner.append(ownText('h2', '', year), numberText('span', (close[last] / close[Math.max(0, first - 1)] - 1) * 100));
+  inner.append(ownText('h2', '', year), numberText('span', state.answer.years.find((row) => String(row.year) === year).move));
   label.append(inner);
   const list = element('div', 'nedensel-bloklar');
   list.append(...events.map(eventBox));
@@ -100,9 +104,9 @@ function fillLayers() {
 }
 
 function fillRange() {
-  const { days, close } = state.answer;
+  const { days } = state.answer;
   const [from, to] = state.range;
-  $('nedensel-donem').replaceChildren(numberText('b', (close[to] / close[from] - 1) * 100), ownText('span', '', rangeText('full', days[from], days[to])));
+  $('nedensel-donem').replaceChildren(numberText('b', moveOf(from, to)), ownText('span', '', rangeText('full', days[from], days[to])));
   fillLayers();
   const events = shown().sort((a, b) => (a.day < b.day ? 1 : -1));
   const years = [...new Set(events.map(({ day }) => day.slice(0, 4)))];

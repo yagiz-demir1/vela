@@ -63,3 +63,15 @@ def test_sektoru_olculmeyen_gunde_sektor_payi_yoktur():
     table = measured().assign(by_sector=False)
     [event] = news_effects.events(DAYS, SYMBOL, table, {"market": [row(DAYS[290], "Büyük olay", 90)]})
     assert set(event["shares"]) == {"company", "market"}
+
+
+def test_ayni_baslik_baska_gunde_ayri_olaydir():
+    rows = [row(DAYS[200], "Stock market today", 9), row(DAYS[290], "Stock market today", 8)]
+    assert len(news_effects.events(DAYS, SYMBOL, measured(), {"market": rows})) == 2
+
+
+def test_dolu_gunde_borsaya_yazilmayan_haber_sirkete_yazilmaz():
+    same = row(DAYS[290], "Borsa düştü", 40)
+    reasons = {str(DAYS[290].date()): {"title": {"tr": "Olay"}, "why": {"tr": "Sebep"}, "sources": ["https://example.com/a"]}}
+    found = news_effects.events(DAYS, SYMBOL, measured(), {"market": [same], "company": [same]}, reasons=reasons)
+    assert [event["title"] for event in found] == [{"tr": "Olay"}]

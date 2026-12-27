@@ -48,6 +48,7 @@ export function newsChart(box, { days, close }, { events, onRange, onHover, onPi
     ...theme(), autoSize: true,
     rightPriceScale: { borderVisible: false, mode: PriceScaleMode.Logarithmic, scaleMargins: { top: 0.16, bottom: 0.16 } },
     timeScale: { borderVisible: false, rightOffset: 2, minBarSpacing: 0.2 },
+    handleScale: { axisPressedMouseMove: { time: true, price: false } }, // fiyat ekseni kayarsa olaylar çizginin dışında kalır
     localization: { locale: locale(), priceFormatter: (value) => decimal(value) },
   }), theme);
   series = chart.addSeries(LineSeries, { color: cssVar('--ikincil'), lineWidth: 2, priceLineVisible: false, lastValueVisible: false });
@@ -133,14 +134,22 @@ export function newsChart(box, { days, close }, { events, onRange, onHover, onPi
     onHover(event);
   });
   chart.subscribeClick(({ point }) => { const event = point && at(point); if (event) onPick(event); });
-  const observer = new ResizeObserver(redraw);
+  let waiting = 0; // gizli bölümde (genişlik 0) istenen dönem, grafik görününce uygulanır
+  /** Son `count` günü gösterir; verilmezse hepsini. */
+  function show(count = days.length) {
+    waiting = box.clientWidth ? 0 : count;
+    if (!waiting) chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, days.length - count), to: days.length + 1 });
+  }
+  const observer = new ResizeObserver(() => {
+    if (waiting) show(waiting);
+    redraw();
+  });
   observer.observe(box);
 
   return {
     draw,
     light,
-    /** Son `count` günü gösterir; verilmezse hepsini. */
-    show(count = days.length) { chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, days.length - count), to: days.length + 1 }); },
+    show,
     remove() { cancelAnimationFrame(frame); observer.disconnect(); chart.remove(); },
   };
 }

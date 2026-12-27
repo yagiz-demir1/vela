@@ -58,6 +58,15 @@ def test_request_of_an_open_block_names_its_days_but_not_its_move(app):
     assert "5,0" not in text and "%" not in text  # ayrılmış dönemin sayıları yapay zekâya gitmez
 
 
+def test_request_on_the_effects_asks_for_the_events_not_a_hidden_block(app):
+    start(app)
+    open_card(app, "2024-11-05")
+    app.page.click('[data-bolum="nedensel-haber"]')
+    app.page.click(BUTTON)
+    text = copied(app)
+    assert "Apple (AAPL)" in text and "borsayı" in text and "2024-11-05" not in text and "save_block_note" not in text
+
+
 def test_request_of_a_question_is_the_question_on_the_screen(app):
     start(app)
     serve_questions(app)

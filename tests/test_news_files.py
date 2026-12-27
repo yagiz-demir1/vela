@@ -1,6 +1,7 @@
 """G-1939: hazır haber paketinin dosyalarını indirme."""
 
 import gzip
+import http.client
 import json
 import os
 import urllib.error
@@ -65,4 +66,27 @@ def test_bozuk_dosya_eldekinin_yerine_gecmez(tmp_path, remote):
     news_files.read("sembol/THYAO.IS.json.gz", folder=tmp_path, fetch=remote)
     os.utime(tmp_path / "sembol" / "THYAO.IS.json.gz", (0, 0))
     remote.files["sembol/THYAO.IS.json.gz"] = b"<html>"
+    assert news_files.read("sembol/THYAO.IS.json.gz", folder=tmp_path, fetch=remote) == ROWS
+
+
+def test_yarida_kesilen_indirme_eldekini_verir(tmp_path, remote):
+    news_files.read("sembol/THYAO.IS.json.gz", folder=tmp_path, fetch=remote)
+    os.utime(tmp_path / "sembol" / "THYAO.IS.json.gz", (0, 0))
+
+    def cut(url):
+        raise http.client.IncompleteRead(b"yar")
+
+    assert news_files.read("sembol/THYAO.IS.json.gz", folder=tmp_path, fetch=cut) == ROWS
+    with pytest.raises(OSError):
+        news_files.read("sembol/THYAO.IS.json.gz", folder=tmp_path / "bos", fetch=cut)
+
+
+def test_kapali_kaynak_bir_sure_yeniden_beklenmez(tmp_path, remote, monkeypatch):
+    remote.down = True
+    for name in ("sembol/THYAO.IS.json.gz", "sembol/AAPL.json.gz"):
+        with pytest.raises(OSError):
+            news_files.read(name, folder=tmp_path, fetch=remote)
+    assert len(remote.asked) == 1
+    remote.down = False
+    monkeypatch.setattr(news_files, "PAUSE", 0)
     assert news_files.read("sembol/THYAO.IS.json.gz", folder=tmp_path, fetch=remote) == ROWS

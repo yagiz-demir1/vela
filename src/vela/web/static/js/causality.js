@@ -71,7 +71,8 @@ function fillFilters() {
 }
 
 function fillSources() {
-  const { blocks, sources_missing: closed, prices_missing: unpriced } = state.answer;
+  const { blocks, sources_missing: missing, prices_missing: unpriced } = state.answer;
+  const closed = missing.filter((name) => name in SOURCES); // haber paketi blokların kaynağı değil; Etkiler kendisi söyler
   const known = blocks.filter((block) => block.sources.length).length;
   const line = element('p');
   line.append(element('b', '', `${blocks.length} blokun ${known} tanesinde kaynak var`), tipMark('Bakılanlar: bilanço tarihleri, resmî bildirimler '

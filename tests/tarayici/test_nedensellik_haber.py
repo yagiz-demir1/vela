@@ -144,6 +144,53 @@ def test_closed_news_pack_is_said_and_moves_still_open(app):
     app.page.wait_for_selector("#nedensel-olaylar >> text=Haber paketi şu an alınamadı")
     app.page.click('[data-bolum="nedensel-sert"]')
     app.page.wait_for_selector("#nedensel-grafik path", state="attached")
+    assert "alınamadı" not in app.page.inner_text("#nedensel-kaynak")  # paket blokların kaynağı değil
+
+
+def test_period_is_kept_when_the_stock_was_chosen_in_another_section(app):
+    serve(app, answer(events=EVENTS))
+    app.open("#AAPL/1d")
+    choose(app)
+    shown = "() => document.querySelector('#nedensel-donem span')?.textContent"
+    app.page.wait_for_function(f"document.querySelectorAll('{CARDS}').length === 2")
+    expected = app.page.evaluate(shown)
+    app.page.click('[data-bolum="nedensel-sert"]')
+    app.page.fill("#nedensel-ara", "Microsoft")
+    app.page.press("#nedensel-ara", "Enter")
+    app.page.wait_for_function("() => document.getElementById('nedensel-yeni').textContent === 'Microsoft'")
+    app.page.click('[data-bolum="nedensel-haber"]')
+    app.page.wait_for_function(f"document.querySelectorAll('{CARDS}').length === 2")
+    assert app.page.evaluate(shown) == expected
+
+
+def test_moves_include_the_first_day_and_agree_with_the_hard_moves(screen):
+    assert texts(screen, "#nedensel-olaylar .nedensel-yil-basi span") == ["+%13,2", "+%10,0"]
+
+
+def test_period_move_starts_from_the_close_before_it(app):
+    days = answer()["days"]
+    serve(app, answer(events=EVENTS, change=[5.0] * len(days), close=[105.0] * len(days)))  # yalnız ilk gün oynamış
+    app.open("#AAPL/1d")
+    choose(app)
+    app.page.wait_for_selector("#nedensel-donem b")
+    assert app.page.inner_text("#nedensel-donem b") == "%0,0"
+    app.page.click("#nedensel-sure >> text=5 yıl")
+    app.page.wait_for_function("() => document.querySelector('#nedensel-donem b').textContent === '+%5,0'")
+
+
+def test_marks_stay_on_the_line_when_the_price_axis_is_dragged(screen):
+    chart = screen.page.locator("#nedensel-haber-grafik")
+    room = chart.bounding_box()
+    x, y = room["x"] + room["width"] - 15, room["y"] + 60
+    screen.page.mouse.move(x, y)
+    screen.page.wait_for_timeout(200)
+    before = chart.screenshot()
+    screen.page.mouse.down()
+    screen.page.mouse.move(x, y + 90, steps=5)
+    screen.page.mouse.up()
+    screen.page.mouse.move(x, y)
+    screen.page.wait_for_timeout(200)
+    assert chart.screenshot() == before
 
 
 @pytest.mark.parametrize("language", ["en", "de"])

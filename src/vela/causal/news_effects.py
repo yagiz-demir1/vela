@@ -48,9 +48,11 @@ def events(days: pd.DatetimeIndex, symbol: str, measured: pd.DataFrame, layers: 
     for layer in LAYERS:
         for row in sorted(layers.get(layer, ()), key=lambda row: -row["sites"]):
             day = session(days, symbol, f"{row['time']}+00:00")
-            if day not in measured.index or row["title"] in seen or taken[layer, day] == A_DAY:
+            if day not in measured.index or (row["title"], day) in seen:
                 continue
-            seen.add(row["title"])
+            seen.add((row["title"], day))  # günü dolu katmana sığmayan haber de: dar katmanda şirketin haberi gibi görünmesin
+            if taken[layer, day] == A_DAY:
+                continue
             taken[layer, day] += 1
             add(layer, day, {name: row[name] for name in KEPT if name in row})
     return sorted(found, key=lambda event: (event["day"], LAYERS.index(event["layer"]), -event.get("sites", 0)))
