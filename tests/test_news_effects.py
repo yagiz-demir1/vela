@@ -36,9 +36,26 @@ def test_kapanistan_sonraki_haber_ertesi_islem_gunune_yazilir():
     assert event["day"] == str(DAYS[290].date())
 
 
-def test_tepkisiz_haber_de_listededir():
-    [event] = news_effects.events(DAYS, SYMBOL, measured(), {"sector": [row(DAYS[200], "Sektör haberi", 30)]})
-    assert event["beyond"] is False
+@pytest.mark.parametrize("layer", ["market", "sector", "company"])
+def test_katmaninin_oynamadigi_gunun_haberi_listede_yoktur(layer):
+    """G-1947: haberin katmanı (borsa, sektör ya da şirket payı) olağan aralığındaysa olay değildir; başka katmanın oynaması yetmez."""
+    share = {"market": "market", "sector": "rest", "company": "own"}
+    table = measured()
+    table.iloc[290, :8] = [-1.0, -0.5, 0.0, -0.1, 0.0, 0.0, -0.1, -0.3]
+    news = {layer: [row(DAYS[200], "Sakin gün", 90), row(DAYS[290], "Oynayan gün", 30)]}
+    assert news_effects.events(DAYS, SYMBOL, table, news) == []
+    for name in {"market", "rest", "own"} - {share[layer]}:
+        table.loc[DAYS[290], name] = -4.0
+    assert news_effects.events(DAYS, SYMBOL, table, news) == []
+    table.loc[DAYS[290], share[layer]] = -4.0
+    assert [event["title"] for event in news_effects.events(DAYS, SYMBOL, table, news)] == ["Oynayan gün"]
+
+
+def test_elle_yazilan_sebep_ve_sirket_bildirimi_sakin_gunde_de_vardir():
+    day = DAYS[200]
+    reasons = {str(day.date()): {"title": {"tr": "Olay"}, "why": {"tr": "Sebep"}, "sources": ["https://example.com/a"]}}
+    own = [{"kind": "filing", "code": "7.01", "title": "", "url": "", "session": day}]
+    assert [event["layer"] for event in news_effects.events(DAYS, SYMBOL, measured(), {}, reasons=reasons, own=own)] == ["market", "company"]
 
 
 def test_ayni_gun_katman_basina_en_cok_yazilan_iki_olay_kalir():
@@ -61,13 +78,15 @@ def test_olculmeyen_gun_ve_son_gunden_sonrasi_atlanir():
 
 def test_sektoru_olculmeyen_gunde_sektor_payi_yoktur():
     table = measured().assign(by_sector=False)
-    [event] = news_effects.events(DAYS, SYMBOL, table, {"market": [row(DAYS[290], "Büyük olay", 90)]})
+    [event] = news_effects.events(DAYS, SYMBOL, table, {"market": [row(DAYS[290], "Büyük olay", 90)], "sector": [row(DAYS[290], "Sektör", 90)]})
     assert set(event["shares"]) == {"company", "market"}
 
 
 def test_ayni_baslik_baska_gunde_ayri_olaydir():
+    table = measured()
+    table.loc[DAYS[200], "market"] = 5.0
     rows = [row(DAYS[200], "Stock market today", 9), row(DAYS[290], "Stock market today", 8)]
-    assert len(news_effects.events(DAYS, SYMBOL, measured(), {"market": rows})) == 2
+    assert len(news_effects.events(DAYS, SYMBOL, table, {"market": rows})) == 2
 
 
 def test_dolu_gunde_borsaya_yazilmayan_haber_sirkete_yazilmaz():

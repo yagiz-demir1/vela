@@ -81,6 +81,14 @@ def find(language: str, title: str) -> list[str]:
     return found + [area for area, names in _SECTOR.get(language, {}).items() if names.search(title)]
 
 
+_SHARES = re.compile(r"\b(?:stocks?|shares?|equit(?:y|ies)|etfs?|rally|hisse\w*|endeks\w*)\b", re.I)
+
+
+def names_shares(area: str, title: str) -> bool:
+    """Başlık sektörün kendisini değil hisselerini anlatıyor mu. "Emlak vergisi" ya da "bir çip şirketi ofis açtı" sektör olayı değildir."""
+    return bool(_SHARES.search(title)) and area in find(language(area), title)
+
+
 def language(area: str) -> str:
     return MARKETS[area][0] if area in MARKETS else "tr" if area.startswith("TR/") else "en"
 

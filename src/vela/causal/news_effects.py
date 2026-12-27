@@ -1,6 +1,7 @@
 """Haber olayının o günkü hareketi (G-1938): önce borsayı, sonra sektörü, en son şirketi ilgilendiren olaylar.
 
-Olayı haber seçer (`news_pack`), fiyat yalnız ölçülür: tepkisiz haber de listededir. Bir haber en geniş katmanında bir kez yazılır.
+Adayı haber seçer (`news_pack`); yalnız katmanının payı o gün olağan aralığından çıktıysa olaydır (G-1947): en çok yazılan haberlerin çoğu bayram,
+spor ve tanıtımdır. Elle yazılan sebep ve şirketin bildirimi bu elemeye girmez. Bir haber en geniş katmanında bir kez yazılır.
 
 - Borsayı sarsan günün sebebi elle yazılmışsa (`market_reasons`) o gün borsa katmanında yalnız o durur; adı ve sebebi dile göre sözlüktür.
 - Şirketin bilançosu ve resmî bildirimi (`company_events`) şirket katmanındadır: `kind` "earnings" ya da "filing"; adını ekran yazar.
@@ -25,6 +26,7 @@ LAYERS = ("market", "sector", "company")
 FILED = ("kind", "code", "title", "url", "eps_estimate", "eps_actual", "surprise_pct")
 A_DAY = 2  # katman başına günde en çok
 MIN_DAYS = 60  # olağan aralık için
+BY_SECTOR = ["rate", "oil", "gold", "currency", "rest"]
 KEPT = ("time", "title", "url", "sites", "named", "of", "said", "why", "why_url", "up", "down")
 
 
@@ -33,8 +35,9 @@ def events(days: pd.DatetimeIndex, symbol: str, measured: pd.DataFrame, layers: 
     """`days`: işlem günleri; `measured`: `influence.Influence.days`; `layers`: katman → `news_pack` satırları; `company=False`: sektörün
     kendisi ölçülüyor, şirket payı yok; `reasons`: `market_reasons.of`; `own`: `company_events.choose`. Eskiden yeniye."""
     seen, taken, found = set(), defaultdict(int), []
-    ranges = measured["move"].rolling(WINDOW, min_periods=MIN_DAYS).quantile
-    low, high = ranges(0.05).shift(1), ranges(0.95).shift(1)
+    low, high = _usual(measured["move"])
+    parts = {"market": measured["market"], "sector": measured[BY_SECTOR].sum(axis=1).where(measured["by_sector"]), "company": measured["own"]}
+    moved = {layer: _outside(part) for layer, part in parts.items()}
 
     def add(layer: str, day: pd.Timestamp, row: dict) -> None:
         move = float(measured.at[day, "move"])
@@ -57,15 +60,25 @@ def events(days: pd.DatetimeIndex, symbol: str, measured: pd.DataFrame, layers: 
             if day not in measured.index or (row["title"], day) in seen:
                 continue
             seen.add((row["title"], day))  # günü dolu katmana sığmayan haber de: dar katmanda şirketin haberi gibi görünmesin
-            if taken[layer, day] == A_DAY:
+            if not moved[layer][day] or taken[layer, day] == A_DAY:
                 continue
             taken[layer, day] += 1
             add(layer, day, {name: row[name] for name in KEPT if name in row})
     return sorted(found, key=lambda event: (event["day"], LAYERS.index(event["layer"]), -event.get("sites", 10**6)))
 
 
+def _usual(moves: pd.Series) -> tuple[pd.Series, pd.Series]:
+    ranges = moves.rolling(WINDOW, min_periods=MIN_DAYS).quantile
+    return ranges(0.05).shift(1), ranges(0.95).shift(1)
+
+
+def _outside(moves: pd.Series) -> pd.Series:
+    low, high = _usual(moves)
+    return (moves < low) | (moves > high)
+
+
 def _shares(day: pd.Series, company: bool) -> dict[str, float]:
     shares = {"company": float(day["own"])} if company else {}
     if day["by_sector"]:
-        shares["sector"] = float(day[["rate", "oil", "gold", "currency", "rest"]].sum())
+        shares["sector"] = float(day[BY_SECTOR].sum())
     return shares | {"market": float(day["market"])}

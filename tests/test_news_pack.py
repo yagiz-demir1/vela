@@ -138,3 +138,11 @@ def test_every_symbol_and_area_has_its_own_file_name():
     names = [*(news_pack.name(symbol).lower() for symbol in symbols.load_symbols()["symbol"]), *map(news_pack.area_name, areas)]  # Windows büyük küçük harf ayırmaz
     assert len(set(names)) == len(names)
     assert all(name.isascii() for name in names)
+
+
+def test_headline_is_never_dated_before_the_day_it_was_first_seen(tmp_path):
+    """G-1948: site eski sayfasının başlığını değiştirince kaynak sayfanın ilk saatini verir; seçimin sonucu seçimden önceki güne düşerdi."""
+    late = topic("Trump wins") | {"time": "2026-05-17T03:28"}
+    news_pack.write(tmp_path, [record("2026-05-18", {"BA": [late]}, {"US": [late, topic("Same day")]})])
+    assert news_pack.read(tmp_path, "BA")[0]["time"] == "2026-05-18T00:00"
+    assert {row["title"]: row["time"] for row in news_pack.read_area(tmp_path, "US")} == {"Trump wins": "2026-05-18T00:00", "Same day": "2026-05-18T09:00"}
