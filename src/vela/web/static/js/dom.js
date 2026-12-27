@@ -114,6 +114,34 @@ export function statBox(label, value, kind = '') {
   return box;
 }
 
+/** "Durum: bitti" gibi bir satır; `translate` false: değer veridir (strateji ya da evren adı), çevrilmez. */
+export function statusItem(label, value, translate = true) {
+  const item = element('span', '', `${label}: `);
+  const strong = element('strong', '', value);
+  strong.translate = translate;
+  item.append(strong);
+  return item;
+}
+
+/** Metni üzerine gelince (ve klavyeyle odaklanınca okuyucuda) çıkan küçük uyarı işareti. */
+export function warningSign(text) {
+  const sign = element('span', 'uyari-isareti', '⚠');
+  sign.title = text;
+  sign.tabIndex = 0;
+  sign.setAttribute('role', 'img');
+  sign.setAttribute('aria-label', text);
+  return sign;
+}
+
+/** Büyük rakam (G-1852): adı, değeri, altında küçük satırlar (metin ya da öğe); `notes` varsa adın yanında "?". */
+export function bigFigure(name, value, details, notes = []) {
+  const box = element('div', 'buyuk-rakam');
+  const label = element('span', 'rakam-adi', name);
+  if (notes.length) label.append(tipMark(...notes));
+  box.append(label, element('strong', '', value), ...details.map((text) => (typeof text === 'string' ? element('small', '', text) : text)));
+  return box;
+}
+
 /** Sonuç satırı: düz yazı parçaları ve sayı kutuları yan yana; boş parçalar atlanır. */
 export function setBoxStats(id, parts, kind = 'bos') {
   const box = $(id);

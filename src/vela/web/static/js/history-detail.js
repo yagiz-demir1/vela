@@ -146,12 +146,3 @@ export async function showReport(item, tools) {
     },
   });
 }
-
-/** Parametre arama tablosunun satırından: o ayarın raporu, satırdan büyüyerek (G-1823). */
-export function openRunReport(session, candidate, fail) {
-  const row = (id) => document.querySelector(`#parametre-sonuclar tr[data-aday="${id}"]`); // arama sürerken tablo yeniden çizilir
-  return showReport(runItem(session, candidate), {
-    fail,
-    source: (item) => [row(item.candidate_id) ?? row(candidate.id)].filter(Boolean),
-  }).catch(fail);
-}

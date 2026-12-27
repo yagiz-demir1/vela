@@ -586,47 +586,46 @@
   </div>
 </section>
 
-<section id="parametre" class="arastirma" aria-label="Parametre arama" hidden>
+<section id="parametre" class="arastirma atolye-sayfasi" aria-label="Parametre arama" hidden>
   <div class="arastirma-ust">
-    <div class="arastirma-baslik-satiri">
-      <span class="kucuk-baslik">Parametre arama: stratejinin sayılarını aralıklarla dene</span>
-    </div>
-    <div class="ayar-satiri parametre-ayarlar">
-      <label class="alan-etiketi">Strateji <select id="parametre-strateji" class="kucuk-kontrol" aria-label="Parametreleri aranacak strateji"></select></label>
-      <label class="alan-etiketi" title="Bu sembollerde test edilir: bir varlık türü, bir listenin hisseleri, listenin endeksinin kendisi ya da kendi seçtiğin semboller (birden çoksa eşit ağırlıklı)">Test edilecek semboller <select id="parametre-evren" class="kucuk-kontrol" aria-label="Varlık evreni"></select></label>
-      <span id="parametre-secim" class="alan-etiketi sembol-secimi" hidden>
-        <select id="parametre-sembol" class="kucuk-kontrol" aria-label="Eklenecek sembol"></select>
-        <button type="button" id="parametre-sembol-ekle" class="dugme">Ekle</button>
-        <span id="parametre-secilenler" class="secilen-semboller" aria-label="Seçilen semboller"></span>
-      </span>
-      <label class="alan-etiketi">Maliyet <input id="parametre-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"> bps</label>
-      <label class="alan-etiketi" title="Al-tut, şans testi, kayan pencere ve maliyet bu günden ölçülür; önceki veri sadece göstergeleri ısıtır. Boşsa test 01.01.1995'te başlar; veri daha geç başlıyorsa verinin ilk gününde.">Başlangıç günü <input id="parametre-baslangic" class="kucuk-kontrol" type="date" aria-label="Testin başlangıç günü"></label>
-      <span class="alan-etiketi"><button type="button" id="parametre-varsayimlar" class="dugme" data-varsayim-ac title="Strateji panelindeki test varsayımlarıyla aynı seçim">⚙ Varsayımlar</button> <span data-varsayim-ozeti></span></span>
-    </div>
-    <span id="parametre-endeks-notu" class="soluk-not" hidden></span>
     <div id="parametre-gonderilen" class="gonderilen-test" role="note" hidden></div>
-    <div class="tablo-cercevesi parametre-aralik-cercevesi">
-      <table id="parametre-araliklar" class="veri-tablosu">
-        <thead><tr><th title="İşaretli parametreler aralıkta denenir; işaretsizler koddaki değerinde kalır">Dene</th><th>Parametre</th><th>Koddaki değer</th><th>Başlangıç</th><th>Bitiş</th><th>Adım</th><th>Değer sayısı</th></tr></thead>
-        <tbody><tr><td class="soluk-not" colspan="7">Bir strateji seç: sayı parametreleri burada listelenir.</td></tr></tbody>
-      </table>
+    <div class="ayar-baslat">
+      <div class="test-ayarlari">
+        <label class="alan">Strateji <select id="parametre-strateji" class="kucuk-kontrol" aria-label="Parametreleri aranacak strateji"></select></label>
+        <span class="alan">
+          <label class="alan" title="Bu sembollerde test edilir: bir varlık türü, bir listenin hisseleri, listenin endeksinin kendisi ya da kendi seçtiğin semboller (birden çoksa eşit ağırlıklı)">Semboller <select id="parametre-evren" class="kucuk-kontrol" aria-label="Varlık evreni"></select></label>
+          <span id="parametre-endeks-notu" hidden></span>
+          <span id="parametre-secim" class="sembol-secimi" hidden>
+            <select id="parametre-sembol" class="kucuk-kontrol" aria-label="Eklenecek sembol"></select>
+            <button type="button" id="parametre-sembol-ekle" class="dugme">Ekle</button>
+            <span id="parametre-secilenler" class="secilen-semboller" aria-label="Seçilen semboller"></span>
+          </span>
+        </span>
+        <label class="alan">Maliyet <small>bps</small> <input id="parametre-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"></label>
+        <label class="alan" title="Al-tut, şans testi, kayan pencere ve maliyet bu günden ölçülür; önceki veri sadece göstergeleri ısıtır. Boşsa test 01.01.1995'te başlar; veri daha geç başlıyorsa verinin ilk gününde.">Başlangıç <input id="parametre-baslangic" class="kucuk-kontrol" type="date" aria-label="Testin başlangıç günü"></label>
+        <span class="alan">Varsayımlar <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip" data-varsayim-ozeti></span></span> <button type="button" id="parametre-varsayimlar" class="secenek" data-varsayim-ac title="Strateji panelindeki test varsayımlarıyla aynı seçim">Değiştir</button></span>
+      </div>
+      <button type="button" id="parametre-baslat" class="dugme birincil" disabled>Aramayı başlat</button>
+      <button type="button" id="parametre-durdur" class="dugme birincil" hidden>Durdur</button>
+      <span class="alan arama-suresi"><span id="parametre-sure"></span><span id="parametre-cok" class="soru" tabindex="0" hidden>?<span class="soru-metin" role="tooltip">Çok kombinasyon, en iyisinin şansla iyi çıkma ihtimalini artırır; şans testi bunu hesaba katar.</span></span></span>
     </div>
-    <div class="ayar-satiri parametre-ayarlar">
-      <span id="parametre-sayi" class="alan-etiketi" role="status"></span>
-      <button type="button" id="parametre-adim-oner" class="dugme" title="Sınırlara sığan en küçük adımları yazar" hidden>Adımı öner</button>
-      <span id="parametre-sure" class="alan-etiketi"></span>
-      <button type="button" id="parametre-baslat" class="dugme birincil" disabled>▶ Aramayı başlat</button>
-      <button type="button" id="parametre-durdur" class="dugme" hidden>Durdur</button>
-    </div>
-    <p id="parametre-cok" class="uyari-kutusu" hidden>Çok kombinasyon, en iyisinin şansla iyi çıkma ihtimalini artırır; şans testi bunu hesaba katar.</p>
-    <div id="parametre-durum" class="durum-satiri" role="status" data-durum="bos"></div>
   </div>
   <div class="aday-kolonu">
-    <div id="parametre-ortalama" class="param-harita" hidden></div>
+    <div id="parametre-durum" class="durum-satiri" role="status" data-durum="bos"></div>
+    <div id="parametre-ortalama" class="buyuk-rakamlar" hidden></div>
+    <div class="tablo-cercevesi parametre-aralik-cercevesi">
+      <table id="parametre-araliklar" class="veri-tablosu">
+        <thead><tr><th title="İşaretli parametreler aralıkta denenir; işaretsizler koddaki değerinde kalır"></th><th>Parametre</th><th>Kodda</th><th>Başlangıç</th><th>Bitiş</th><th>Adım</th><th>Değer sayısı</th><th></th></tr></thead>
+        <tbody><tr><td class="soluk-not" colspan="8">Bir strateji seç: sayı parametreleri burada listelenir.</td></tr></tbody>
+      </table>
+    </div>
+    <div class="parametre-uyarisi">
+      <span id="parametre-sayi" role="status"></span>
+      <button type="button" id="parametre-adim-oner" class="dugme" title="Sınırlara sığan en küçük adımları yazar" hidden>Adımı öner</button>
+    </div>
     <div id="parametre-harita" class="param-harita" hidden></div>
-    <span class="kucuk-baslik">Sonuçlar (en iyi Sharpe üstte; 3'ten az işlemli kombinasyonlar en iyi sayılmaz)</span>
     <div class="tablo-cercevesi">
-      <table id="parametre-sonuclar" class="veri-tablosu aday-tablosu piyasa-tablosu">
+      <table id="parametre-sonuclar" class="veri-tablosu aday-tablosu ozetli-tablo">
         <thead><tr><th>Sharpe</th><th>Al-tut'a fark</th><th>Kayan pencere</th><th>Şans olasılığı</th><th>İşlem</th><th>Karar</th><th></th></tr></thead>
         <tbody><tr><td class="soluk-not" colspan="7">Henüz parametre araması yapılmadı.</td></tr></tbody>
       </table>

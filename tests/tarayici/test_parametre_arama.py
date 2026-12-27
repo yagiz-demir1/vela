@@ -49,7 +49,7 @@ def test_param_search_fills_ranges_runs_and_opens_the_report(app):
         app.page.fill(f'tr[data-param="{name}"] input[data-alan="start"]', start)
         app.page.fill(f'tr[data-param="{name}"] input[data-alan="stop"]', stop)
         app.page.fill(f'tr[data-param="{name}"] input[data-alan="step"]', step)
-    assert "Kombinasyon: 4" in app.page.inner_text("#parametre-sayi") and app.page.is_enabled("#parametre-baslat")
+    assert app.page.inner_text("#parametre-baslat") == "4 ayarı dene" and app.page.is_enabled("#parametre-baslat")
     app.page.select_option("#parametre-evren", "Emtia")
     app.page.click("#parametre-baslat")
     app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('parametre-durum').dataset.durum)",
@@ -151,12 +151,13 @@ def test_two_param_search_shows_heatmap_with_best_and_robust_middle(app):
     assert app.page.locator("#parametre-harita td[data-en-iyi]").count() == 1
     assert app.page.locator("#parametre-harita td[data-saglam]").count() <= 1
     text = app.page.inner_text("#parametre-harita")
-    assert "Sağlamlık haritası (Sharpe)" in text and "Çerçeve: en iyi" in text and "Sağlamlık" in text
-    # G-1011: en iyi ayar, bütün ayarların ortalaması ve al-tut yan yana
-    rows = app.page.locator("#parametre-ortalama tbody tr")
-    assert [rows.nth(i).locator("td").first.inner_text() for i in range(3)] == ["En iyi ayar", "Bütün ayarların ortalaması", "Al-tut"]
+    assert "Sharpe haritası" in text and "çerçeve: en iyi" in text
+    # G-1011, G-1852: en iyi ayar, bütün ayarların ortalaması, al-tut, sağlamlık ve sağlam bölge yan yana
+    figures = app.page.locator("#parametre-ortalama .buyuk-rakam")
+    names = [figures.nth(i).locator(".rakam-adi").evaluate("node => node.firstChild.textContent") for i in range(5)]
+    assert figures.count() == 5 and names == ["En iyi ayar", "Bütün ayarların ortalaması", "Al-tut", "Sağlamlık", "Sağlam bölgenin ortası"]
     first_sharpe = app.page.locator("#parametre-sonuclar tbody tr[data-aday]").nth(0).locator("td").nth(2).inner_text()
-    assert rows.nth(0).locator("td").nth(1).inner_text() == first_sharpe
+    assert figures.nth(0).locator("strong").inner_text() == first_sharpe
     assert " / 9" in app.page.inner_text("#parametre-ortalama")
     # En iyi hücre tablonun en üstündeki kombinasyon
     best = app.page.locator("#parametre-harita td[data-en-iyi]")
@@ -181,7 +182,7 @@ def test_no_trade_combos_are_marked_and_never_ranked_best(app):
     assert app.page.locator("#parametre-sonuclar tbody tr[data-islem-yok]").count() == 3
     assert app.page.locator('#parametre-harita td.islem-yok').count() == 3
     assert "işlem yok" in app.page.inner_text("#parametre-harita")
-    assert "Ortalamaya girmeyen ayar: 3" in app.page.inner_text("#parametre-ortalama")
+    assert "Ortalamaya girmeyen ayar: 3" in app.page.text_content("#parametre-ortalama")
     assert app.problems == []
 
 
@@ -209,9 +210,10 @@ def test_status_of_an_earlier_search_is_labelled_until_a_new_one_starts(app):
     app.open_workshop("parametre")
     app.page.wait_for_selector(label)
     status = app.page.inner_text("#parametre-durum")
-    assert status.startswith("Önceki arama") and "bitti" in status and "Emtia" in status
+    assert status.startswith("Önceki arama") and "Emtia" in status
+    assert "Durum: bitti" in app.page.text_content("#parametre-durum")
     color = "(s) => getComputedStyle(document.querySelector(s)).color"
-    assert app.page.evaluate(color, "#parametre-durum strong") == app.page.evaluate(color, label)  # hepsi soluk
+    assert app.page.evaluate(color, f"{label} + span") == app.page.evaluate(color, label)  # hepsi soluk
     app.page.select_option("#parametre-evren", index=0)  # form değişir, sonuç hâlâ önceki aramanın
     assert app.page.input_value("#parametre-evren") != "Emtia"
     assert app.page.locator(label).count() == 1
@@ -289,22 +291,22 @@ def test_estimate_follows_the_ranges_and_symbols_and_big_search_warns(app):
     save_strategy(app, MAP_CODE)
     fill_ranges(app, "Harita kesişimi", {"hizli": ("1", "50", "1"), "yavas": ("51", "60", "1")})  # 500
     pick_symbol(app)
-    assert app.page.inner_text("#parametre-sure") == "Tahmini süre: yaklaşık 5 dk"  # 500 × (0,6 + 0,004) sn
+    assert app.page.inner_text("#parametre-sure") == "yaklaşık 5 dk"  # 500 × (0,6 + 0,004) sn
     assert app.page.is_hidden("#parametre-cok")
     app.page.fill('tr[data-param="hizli"] input[data-alan="stop"]', "51")  # 510
-    assert app.page.inner_text("#parametre-cok") == LONG_WARNING
+    assert app.page.is_visible("#parametre-cok") and app.page.text_content("#parametre-cok .soru-metin") == LONG_WARNING
     app.page.fill('tr[data-param="hizli"] input[data-alan="stop"]', "200")
-    assert app.page.inner_text("#parametre-sure") == "Tahmini süre: yaklaşık 20 dk"  # 2.000 kombinasyon
+    assert app.page.inner_text("#parametre-sure") == "yaklaşık 20 dk"  # 2.000 kombinasyon
     app.page.select_option("#parametre-evren", "Emtia")
     count = int(app.page.get_attribute('#parametre-evren option[value="Emtia"]', "data-sayi"))
     assert count > 1
-    assert app.page.inner_text("#parametre-sure") == f"Tahmini süre: yaklaşık {round(2000 * (0.6 + count * 0.004) / 60)} dk"
+    assert app.page.inner_text("#parametre-sure") == f"yaklaşık {round(2000 * (0.6 + count * 0.004) / 60)} dk"
     app.page.fill('tr[data-param="yavas"] input[data-alan="stop"]', "76")  # 200 × 26 = 5.200
     assert "en çok 5.000" in app.page.inner_text("#parametre-sayi") and app.page.is_disabled("#parametre-baslat")
     assert app.page.inner_text("#parametre-sure") == ""
     app.page.fill('tr[data-param="yavas"] input[data-alan="stop"]', "51")
     app.page.fill('tr[data-param="hizli"] input[data-alan="stop"]', "10")
-    assert app.page.inner_text("#parametre-sure") == "Tahmini süre: 1 dakikadan az"
+    assert app.page.inner_text("#parametre-sure") == "1 dakikadan az"
     assert app.problems == []
 
 
@@ -429,7 +431,7 @@ def test_exceeded_limits_say_why_and_one_click_suggests_the_steps(app):
     total = 1
     for text in cells.all_inner_texts():
         total *= int(text)  # sınır içinde sadece sayı yazar, mesaj yok
-    assert 1 < total <= MAX_COMBOS and f"Kombinasyon: {total} " in app.page.inner_text("#parametre-sayi")
+    assert 1 < total <= MAX_COMBOS and app.page.inner_text("#parametre-baslat") == f"{tr(total)} ayarı dene"
     # Toplam sığsa da tek parametre sınırı aşabilir.
     for name in ("yavas", "esik"):
         app.page.uncheck(f'tr[data-param="{name}"] input[data-alan="dene"]')

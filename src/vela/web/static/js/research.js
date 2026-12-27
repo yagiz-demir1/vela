@@ -9,7 +9,7 @@ import {
 } from './api.js';
 import { bindPageButton, onPageChange, showPage } from './pages.js';
 import { beats, percent, decimal, isoDay, tone } from './format.js';
-import { $, element, messageRow, splitDataWarning, tipMark } from './dom.js';
+import { $, element, messageRow, splitDataWarning, statusItem, tipMark, warningSign } from './dom.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { EXAMPLE_GROUPS, OWN_CODE_EXAMPLES } from './own-code-examples.js';
 import { historySummary, showReport } from './history-detail.js';
@@ -306,22 +306,6 @@ function renderError(message) {
 function renderInputError(message) {
   page.inputError = message;
   renderError(message);
-}
-
-function statusItem(label, value) {
-  const item = element('span', '', `${label}: `);
-  item.append(element('strong', '', value));
-  return item;
-}
-
-/** Metni üzerine gelince (ve klavyeyle odaklanınca okuyucuda) çıkan küçük uyarı işareti. */
-function warningSign(text) {
-  const sign = element('span', 'uyari-isareti', '⚠');
-  sign.title = text;
-  sign.tabIndex = 0;
-  sign.setAttribute('role', 'img');
-  sign.setAttribute('aria-label', text);
-  return sign;
 }
 
 /** Formdaki kaynak, semboller ve mum: ekrandaki sonuç bunlarla mı çıktı? */

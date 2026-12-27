@@ -92,7 +92,7 @@ const STEPS = [
     title: 'Strateji atölyesi: parametre arama',
     text: [
       '1. Atölyede Parametre arama (rehber şimdi açtı). Kayıtlı stratejini seç; koddaki sayılar tabloya dolar.',
-      '2. Her sayı için başlangıç, bitiş ve adım yaz, test edilecek sembolleri seç, "▶ Aramayı başlat"a bas.',
+      '2. Her sayı için başlangıç, bitiş ve adım yaz, test edilecek sembolleri seç, sağdaki düğmeye bas; üstünde kaç ayar deneneceği yazar.',
       '3. Sonuçlar en iyi Sharpe üstte sıralanır. 3\'ten az işlemli kombinasyonlar "İşlem yok" yazar, en iyi sayılmaz.',
       '4. İki parametrede sağlamlık haritası çıkar: komşular da iyiyse kural sağlamdır; ◆ sağlam bölgenin ortası. '
         + 'Her deneme sayılır.',

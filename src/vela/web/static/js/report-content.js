@@ -6,7 +6,7 @@ import { beats, decimal, isMissing, isoDay, percent, tone } from './format.js';
 import { examSummary, exams } from './history-exams.js';
 import { originRow, recordKey } from './history-lists.js';
 import { layerReport } from './layer-report.js';
-import { paramsText, renderAverage, renderParamMap } from './param-map.js';
+import { paramsText, renderParamMap, renderSearchFigures } from './param-map.js';
 import { curveBox, monthTable, pairBars } from './report-charts.js';
 import { childrenOf, isWorkshop } from './report-source.js';
 import { drawdownSection, foldedTable, ideaSection, measureColumns, moreSymbols, section, symbolsSection, table } from './research-report.js';
@@ -151,9 +151,9 @@ function workshopSymbols(result) {
 
 /** Aramanın öteki ayarları: ortalama, sağlamlık haritası ve bütün denemeler; hücreye ya da "Raporu aç"a basınca rapor o ayara geçer. */
 function searchSections({ data }, switchTo) {
-  const average = element('div', 'param-harita');
+  const figures = wide(element('div', 'buyuk-rakamlar'));
   const map = element('div', 'param-harita');
-  renderAverage(average, data.param_average);
+  renderSearchFigures(figures, data.param_average, data.param_map);
   renderParamMap(map, data.param_map);
   const names = changingParams(data.candidates); // hücrede yalnız aramanın değiştirdiği sayılar yazar
   const byParams = new Map(data.candidates.map((run) => [paramsText(Object.fromEntries(names.map((name) => [name, run.code_params?.[name]]))), run.id]));
@@ -161,7 +161,7 @@ function searchSections({ data }, switchTo) {
     const id = byParams.get(target.closest('td[data-params]')?.dataset.params);
     if (id !== undefined) switchTo(id);
   });
-  return [...[average, map].filter((box) => !box.hidden),
+  return [...[figures, map].filter((box) => !box.hidden),
     wide(runsSection(data.candidates, { makeTable: table, makeSection: section, open: switchTo }))]; // G-1595
 }
 

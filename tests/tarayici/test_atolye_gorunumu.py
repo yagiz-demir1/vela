@@ -3,6 +3,7 @@
 import pytest
 from test_arastirma import RESEARCH_TIMEOUT, SUMMARY, open_research, select_row
 from test_gecmis_listeleri import BODY, record
+from test_parametre_arama import MAP_CODE, run_search, save_strategy
 
 ROW = f"{BODY} tr[data-kayit]"
 KINDS = "#gecmis-turleri button"
@@ -149,3 +150,54 @@ def test_backtest_page_never_scrolls_sideways(backtest, width):
     page.set_viewport_size({"width": width, "height": 900})
     select_row(backtest)
     assert page.eval_on_selector("#arastirma", "node => node.scrollWidth - node.clientWidth") <= 0
+
+
+# --- G-1852: Parametre arama --------------------------------------------------------------------------------------
+
+RUNS = "#parametre-sonuclar"
+
+
+@pytest.fixture
+def param_search(app):
+    app.open()
+    save_strategy(app, MAP_CODE)
+    run_search(app, "Harita kesişimi", {"hizli": ("5", "10", "5"), "yavas": ("40", "60", "10")})
+    return app
+
+
+def test_parameter_search_puts_settings_first_then_figures_ranges_map_and_runs(param_search):
+    page = param_search.page
+    parts = [".test-ayarlari", "#parametre-ortalama", "#parametre-araliklar", "#parametre-harita", RUNS]
+    tops = [page.locator(f"#parametre {part}" if part.startswith(".") else part).bounding_box()["y"] for part in parts]
+    assert tops == sorted(tops)
+    start, settings = (page.locator(name).bounding_box() for name in ("#parametre-baslat", "#parametre .test-ayarlari"))
+    assert start["x"] >= settings["x"] + settings["width"]
+    assert page.locator("#parametre-araliklar tr[data-param=yavas] .deger-noktalari i").count() == 3
+    assert param_search.problems == []
+
+
+def test_parameter_row_opens_its_summary_and_the_report_button_does_not(param_search):
+    page = param_search.page
+    page.locator(f"{RUNS} tr[data-aday] .satir-adi").nth(1).click()
+    page.wait_for_selector(f"{RUNS} .gecmis-ozeti [data-islem=atolyede-ac]")
+    assert page.locator(f"{RUNS} tr[data-aday]").nth(1).get_attribute("class").split() == ["tiklanir", "acik"]
+    page.locator(f"{RUNS} tr[data-aday] [data-islem=rapor]").first.click()
+    page.wait_for_selector(".rapor-penceresi .rapor-govdesi")
+    page.keyboard.press("Escape")
+    page.wait_for_selector(".rapor-penceresi", state="hidden")
+    assert page.locator(f"{RUNS} tr[data-aday]").nth(1).locator(".satir-adi").get_attribute("aria-expanded") == "true"
+    assert param_search.problems == []
+
+
+def test_map_cell_opens_the_summary_of_that_setting(param_search):
+    page = param_search.page
+    page.click('#parametre-harita td[data-params="hizli=10, yavas=60"]')
+    page.wait_for_selector(f"{RUNS} .gecmis-ozeti")
+    assert page.locator(f"{RUNS} tr.acik .parametre-degeri").all_inner_texts() == ["10", "60"]
+    assert param_search.problems == []
+
+
+@pytest.mark.parametrize("width", [390, 1000, 1440])
+def test_parameter_page_never_scrolls_sideways(param_search, width):
+    param_search.page.set_viewport_size({"width": width, "height": 900})
+    assert param_search.page.eval_on_selector("#parametre", "node => node.scrollWidth - node.clientWidth") <= 0
