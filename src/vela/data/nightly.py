@@ -42,7 +42,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from vela.data import market_close, old_prices, pack, parquet_file
+from vela.data import fx_close, market_close, old_prices, pack, parquet_file
 from vela.data.loader import own_days
 from vela.data.atomic import atomic_write_text, atomic_write_with
 from vela.data.history import DEFAULT_START as START, history_start, lacks_early_years
@@ -152,6 +152,10 @@ def update_symbol(symbol: str, old: pd.DataFrame, fetch: Fetch, today: pd.Timest
         longer, status, note = full("yeniden", "2000 öncesi yıllar eksikti; baştan yeniden indirildi")
         if status != "hata" and not lacks_early_years(symbol, longer.index.min()):
             return longer, status, note  # olmadıysa bu gece son günler eklenir, eski yıllar yarın yeniden denenir
+    if fx_close.clipped(symbol, old):  # G-1750; olmadıysa bu gece son günler eklenir, geçmiş yarın yeniden denenir
+        whole, status, note = full("yeniden", "kurun hafta sonu öncesi kapanışları eski düzeltmeyleydi; baştan yeniden indirildi")
+        if status != "hata":
+            return whole, status, note
     since = (old.index.max() - pd.Timedelta(days=OVERLAP_DAYS)).strftime("%Y-%m-%d")
     try:
         fresh = own_days(symbol, _normalize(fetch(symbol, since, end)))

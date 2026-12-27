@@ -65,6 +65,7 @@ import pandas as pd
 from vela.data import parquet_file
 from vela.data import symbols as catalog
 from vela.data.atomic import atomic_write_with
+from vela.data.fx_close import RULE, is_rate
 
 HISTORY_FILE = "eski-fiyat.parquet"
 URL = "https://www.isyatirim.com.tr/_layouts/15/Isyatirim.Website/Common/Data.aspx/HisseTekil"
@@ -332,7 +333,9 @@ def _version(before: pd.DataFrame, after: pd.DataFrame, rate: bool = False) -> s
             steps = level[level != level.shift()]
             if len(steps) > 1:
                 digest.update(pd.util.hash_pandas_object(steps).to_numpy().tobytes())
-    if rate:  # sadece en yüksek/en düşüğü düzelen gün ham kapanıştan görülmez
+    if rate:
+        digest.update(RULE.encode())  # G-1750: kapanış kuralı değişince eski günü olmayan kur da yenilenir
+        # sadece en yüksek/en düşüğü düzelen gün ham kapanıştan görülmez
         prices = ["high", "low", "close"]
         now = after[prices].reindex(before.index)
         changed = now[(now != before[prices]).any(axis=1) & now["close"].notna()]
@@ -356,6 +359,9 @@ def apply(prices: dict[str, pd.DataFrame], history: dict[str, pd.DataFrame]) -> 
             if joined is not prices[symbol] or (symbol in RATES and RATES[symbol][2] == START):
                 result[symbol] = joined
                 done[symbol] = _version(prices[symbol], joined, symbol in RATES)
+    for symbol, df in prices.items():  # G-1750: ECB serisi olmayan kurun da (TWD) sürümü yazılır
+        if is_rate(symbol) and symbol not in RATES:
+            done[symbol] = _version(df, df, rate=True)
     return result, done
 
 

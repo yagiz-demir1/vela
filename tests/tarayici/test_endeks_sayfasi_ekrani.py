@@ -9,10 +9,11 @@ LINES = "#endeks-grafikler svg .cizgi"
 
 
 def open_index(app, symbol):
+    """Süre geniş: ^N225 225 hisseyi ilk kez hesaplar; boş makinede 13 sn, dört tarayıcılı GitHub makinesinde 60 sn'yi aşabiliyor."""
     app.open(f"#{symbol}/finansallar")
     app.page.wait_for_selector("#endeks-sayfasi", state="visible")
     app.page.wait_for_function("() => !['calisiyor'].includes(document.getElementById('endeks-durum').dataset.durum)"
-                               " && !document.getElementById('endeks-kaynak').innerText.includes('yükleniyor')", timeout=60_000)
+                               " && !document.getElementById('endeks-kaynak').innerText.includes('yükleniyor')", timeout=180_000)
 
 
 def cell(app, symbol, column):
