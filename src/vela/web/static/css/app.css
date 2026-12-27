@@ -1671,7 +1671,7 @@ button.takvim-satir[aria-expanded="true"] { background: var(--kontrol); }
 #olaylar-kaydirma.acik .olaylar-ic { overflow: hidden; }
 #olaylar-kaydirma.acik #olaylar-liste { position: absolute; left: 16px; right: 16px; margin-top: 18px; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.22s, visibility 0s 0.22s; }
 #olaylar-cetvel { --omurga: 92px; --olcek: 1; position: relative; height: calc(var(--y) * var(--olcek)); }
-:is(.olaylar-cizgi, .olaylar-yil, .olaylar-satir) { position: absolute; top: calc(var(--y) * var(--olcek)); } /* --y: world-events.js */
+:is(.olaylar-cizgi, .olaylar-yil, .olaylar-ay, .olaylar-satir) { position: absolute; top: calc(var(--y) * var(--olcek)); } /* --y: world-events.js */
 #olaylar-cetvel::before { content: ""; position: absolute; top: 8px; bottom: 18px; left: calc(var(--omurga) - 1px); width: 2px; background: var(--kaydirma); }
 .olaylar-cizgi { right: calc(100% - var(--omurga)); width: 8px; height: 1px; background: var(--kaydirma); }
 .olaylar-cizgi.ceyrek { width: 14px; }
@@ -1692,6 +1692,23 @@ button.takvim-satir[aria-expanded="true"] { background: var(--kontrol); }
 .olaylar-hap { display: inline-block; padding: 2px 10px; border-radius: 99px; color: var(--suren-yazi); background: var(--suren-zemin); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .olaylar-baslik .olaylar-hap { margin-left: 8px; }
 .olaylar-hap.secim { color: var(--secim-yazi); background: var(--secim-zemin); }
+
+/* Detaylı (G-1960): aynı cetvelde sık satırlar; küçük olay ince, büyük olay kalın yazılır. */
+#olaylar-konular { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 4px; margin-bottom: 16px; }
+#olaylar-konular[hidden] { display: none; }
+#olaylar-konular button { min-height: 36px; padding: 6px 12px; border-radius: 99px; color: var(--ikincil); font-size: 14px; }
+#olaylar-konular button:hover { color: var(--parlak); }
+#olaylar-konular button[aria-pressed="true"] { color: var(--parlak); background: var(--kontrol-ust); }
+#olaylar-konular :is(select, input) { height: 36px; padding: 0 14px; border: 0; border-radius: 99px; color: var(--yazi); background: var(--panel); font: inherit; font-size: 14px; }
+#olaylar-ara { width: 180px; margin-left: auto; }
+#olaylar-cetvel.sik .olaylar-satir { grid-template-columns: 12px 92px minmax(0, 1fr) 84px 250px; height: 36px; margin-top: -18px; }
+.sik .olaylar-baslik { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sik .olaylar-tepki { overflow: hidden; text-align: right; text-overflow: ellipsis; }
+.olaylar-satir.kucuk .olaylar-nokta { width: 7px; height: 7px; margin-left: 2.5px; border: 0; background: var(--soluk); }
+.olaylar-satir.kucuk .olaylar-baslik { color: var(--yazi); font-weight: 400; }
+.olaylar-konu { color: var(--soluk); font-size: 13px; }
+.olaylar-ay { left: 0; transform: translateY(-50%); color: var(--soluk); font-size: 13px; }
+.olaylar-bos { padding-top: 20px; }
 
 #olaylar-dosya[hidden] { display: none; }
 .olaylar-geri { min-height: 44px; padding-right: 12px; color: var(--soluk); }
@@ -1761,6 +1778,11 @@ button.takvim-satir[aria-expanded="true"] { background: var(--kontrol); }
   .olaylar-satir :is(.olaylar-tarih, .olaylar-tepki) { grid-row: 1; align-self: end; font-size: 13px; line-height: 18px; }
   .olaylar-satir .olaylar-baslik { grid-column: 2 / 4; grid-row: 2; align-self: start; font-size: 15px; }
   .olaylar-satir .olaylar-hap { display: none; }
+  #olaylar-cetvel.sik { --omurga: 52px; --olcek: 1.7; }
+  #olaylar-cetvel.sik .olaylar-satir { grid-template-columns: 12px minmax(0, 1fr) auto; height: 60px; margin-top: -30px; }
+  .sik .olaylar-satir .olaylar-baslik { line-height: 19px; white-space: normal; }
+  .olaylar-konu { display: none; }
+  #olaylar-ara { width: 140px; margin-left: 0; }
   .olaylar-iki { grid-template-columns: minmax(0, 1fr); }
   .olaylar-metin { font-size: 17px; }
   .olaylar-tur-tablosu { font-size: 14px; }

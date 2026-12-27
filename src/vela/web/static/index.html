@@ -1067,10 +1067,15 @@
       <div id="olaylar-liste">
         <div id="olaylar-suzgec" role="group" aria-label="Olay türü">
           <button type="button" data-tur="all" aria-pressed="true">Tümü</button>
+          <button type="button" data-tur="detail" aria-pressed="false">Detaylı</button>
           <button type="button" data-tur="event" aria-pressed="false">Dünya olayları</button>
           <button type="button" data-tur="election" aria-pressed="false">Seçimler</button>
           <select id="olaylar-turu" aria-label="Olay türü seç"></select>
           <span id="olaylar-sayi" class="olaylar-soluk"></span>
+        </div>
+        <div id="olaylar-konular" role="group" aria-label="Konu" hidden>
+          <select id="olaylar-yil-sec" aria-label="Yıl"></select>
+          <input type="search" id="olaylar-ara" aria-label="Olay ara" placeholder="Olay ara" autocomplete="off" spellcheck="false" maxlength="60">
         </div>
         <div id="olaylar-cetvel"></div>
       </div>
