@@ -26,7 +26,7 @@ def test_builtin_sources_are_official_rss_sources():
     for code in news.default_sources():
         source = news.SOURCES[code]
         assert source.code == code and source.kind == "resmi" and source.url.startswith("https://")
-        assert source.reader is None or code == "iea"  # RSS/Atom: adres yeter; IEA akış yayımlamıyor (G-1923)
+        assert source.reader is None  # RSS/Atom: adres yeter
 
 
 def test_register_validates_the_source():

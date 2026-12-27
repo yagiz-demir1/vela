@@ -159,7 +159,7 @@ def test_feeds_of_one_organisation_count_as_one_report():
 
 def test_important_official_announcement_does_not_need_three_organisations():
     """G-1922: kurumun kendi duyurusu haberin kaynağıdır; gazetelerin yazması beklenmez. Öteki iki koşul aynen aranır."""
-    official = news.SOURCES["usda"].title
+    official = news.SOURCES["fao"].title
     moved = {"^GSPC": prices(0.05)}
     rows = [headline("20261215-a", orgs="1", source=official)]
     assert ids(listed(rows, moved)) == ["20261215-a"]
@@ -169,7 +169,7 @@ def test_important_official_announcement_does_not_need_three_organisations():
 
 def test_unimportant_official_row_does_not_carry_a_single_newspaper():
     """Resmî satır önemsizse olay, tek gazetenin önemli başlığı yüzünden geçmez."""
-    rows = [headline("20261215-a", orgs="2", source=news.SOURCES["usda"].title, important="0"), headline("20261215-a", orgs="2")]
+    rows = [headline("20261215-a", orgs="2", source=news.SOURCES["fao"].title, important="0"), headline("20261215-a", orgs="2")]
     assert ids(listed(rows, {"^GSPC": prices(0.05)})) == []
 
 
