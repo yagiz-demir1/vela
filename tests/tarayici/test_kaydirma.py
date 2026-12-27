@@ -45,6 +45,9 @@ def test_every_full_page_table_scrolls_to_its_last_row(browser, server):
         if app.page.get_attribute(f"#sayfa-{name}", "aria-pressed") != "true":
             app.page.click(f"#sayfa-{name}")
         app.page.wait_for_selector(f"#{name}", state="visible")
+        if name == "piyasa":  # G-1880: boş depoda yüze yakın sembol üretilir; yavaş makinede 10 saniyeyi aşar
+            app.page.wait_for_function("() => document.getElementById('piyasa-durum').dataset.durum === 'tamam'",
+                                       timeout=60_000)
         app.page.wait_for_load_state("networkidle")
         if name == "gezgin":
             app.page.wait_for_selector("#gezgin-tablosu tbody tr[data-sembol]")
