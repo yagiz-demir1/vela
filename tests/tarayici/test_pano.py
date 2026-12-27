@@ -285,7 +285,7 @@ def test_strip_opens_the_chart_from_the_financials_tab(pano):
 def test_maximized_chart_still_shows_the_last_change(pano):
     pano.wait_for_legend("THYAO.IS")
     pano.page.click("#grafik-buyut")
-    pano.page.mouse.move(5, 5)
+    pano.page.hover("#cizim-gizle")  # imleç grafiğin dışında
     pano.page.wait_for_selector("#mum-bilgisi[data-son]")
     assert pano.page.is_visible("#mum-bilgisi .degisim")
 
