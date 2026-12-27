@@ -590,7 +590,7 @@ export function setupWorldEventsPage() {
     } else if (event.target.closest('#olaylar-geri')) goBack();
   });
   $('olaylar-turu').addEventListener('keydown', (event) => { // kapalı listede ok tuşu Windows'ta hemen ilk türü seçerdi
-    if (!['ArrowDown', 'ArrowUp'].includes(event.key) || event.altKey || !event.target.showPicker) return;
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End', 'PageUp', 'PageDown'].includes(event.key) || event.altKey || !event.target.showPicker) return;
     event.preventDefault();
     event.target.showPicker();
   });
