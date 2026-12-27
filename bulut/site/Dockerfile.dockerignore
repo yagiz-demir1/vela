@@ -4,6 +4,7 @@
 !src/vela/**
 !veri/semboller.csv
 !veri/endeks_degisiklikleri.csv
+!veri/bilanco_gunleri.csv
 !veri/faiz/**
 !veri/makro/**
 !veri/jeopolitik/**

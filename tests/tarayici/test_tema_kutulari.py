@@ -11,7 +11,6 @@ NATIVE = """() => [...document.querySelectorAll('button, input, select, textarea
   return ['inset', 'outset'].includes(s.borderTopStyle) && parseFloat(s.borderTopWidth) > 0;
 }).map((e) => e.id || e.outerHTML.slice(0, 80))"""
 
-COMPARE = ["#karsilastir", "#karsilastirma-ekle", "#karsilastirma-ekle-dugme"]
 # Öğenin zemini, temanın verilen değişkeniyle aynı mı?
 USES = """([selector, name]) => {
   const probe = document.body.appendChild(document.createElement('div'));
@@ -31,9 +30,12 @@ def test_no_control_keeps_the_browser_default_look(app, theme):
 
 @pytest.mark.parametrize("theme", ["koyu", "acik"])
 def test_comparison_controls_use_theme_colours(app, theme):
-    set_theme(app, theme)
-    for selector in COMPARE:
-        assert app.page.evaluate(USES, [selector, "--kontrol"]), selector
+    set_theme(app, theme, "#THYAO.IS/finansallar")
+    app.page.wait_for_selector("#finansal-tablo tbody tr")
+    app.page.click("#karsilastir")
+    assert app.page.evaluate(USES, ["#karsilastirma-ekle", "--kontrol"])
+    assert app.page.evaluate(USES, ["#karsilastir", "--kontrol-ust"])  # açık
+    assert app.page.evaluate(NATIVE) == []
     assert app.problems == []
 
 

@@ -511,10 +511,8 @@
     "6 ay": "6 months",
     "Tümü": "All",
     "PEG (F/K ÷ kâr büyümesi)": "PEG (P/E ÷ earnings growth)",
-    "Hasılat, net kâr, serbest nakit": "Revenue, net income, free cash flow",
     "Serbest nakit": "Free cash flow",
     "Marjlar": "Margins",
-    "son 12 ay, hasılatın yüzdesi": "last 12 months, percent of revenue",
     "son 12 ay toplamı": "last 12 months total",
     "Brüt": "Gross",
     "Net": "Net",
@@ -4780,7 +4778,32 @@
     "Birlikte belirgin bir kazanç yok.": "No clear gain from combining them.",
     "Günlük getiri korelasyonu": "Daily return correlation",
     "Risk": "Risk",
-    "Sağlamlık ölçülemedi: en iyinin komşusu yok (bir parametreye en az 2 değer ver).": "Robustness could not be measured: the best has no neighbours (give a parameter at least 2 values)."
+    "Sağlamlık ölçülemedi: en iyinin komşusu yok (bir parametreye en az 2 değer ver).": "Robustness could not be measured: the best has no neighbours (give a parameter at least 2 values).",
+    "Brüt marj": "Gross margin",
+    "Faaliyet marjı": "Operating margin",
+    "Özsermaye": "ROE",
+    "Tutarlar bilançonun KAP'ta açıklandığı günün dolar kuruyla çevrilir; büyüme dolar tutarlarından, piyasa değeri son kurla hesaplanır.": "Amounts are converted at the dollar rate of the day the report was published on KAP; growth is computed from the dollar amounts, market cap at the latest rate.",
+    "Tutarlar bilançonun açıklandığı günün dolar kuruyla çevrilir; büyüme dolar tutarlarından, piyasa değeri son kurla hesaplanır.": "Amounts are converted at the dollar rate of the day the report was published; growth is computed from the dollar amounts, market cap at the latest rate.",
+    "Büyük rakamlar grafikteki son değerdir: bugünkü piyasa değeri ve son 4 çeyrek.": "The large figures are the last value in the chart: today's market cap and the last 4 quarters.",
+    "Küçük yüzde: geçen yılın aynı çeyreğine göre değişim.": "Small percentage: change from the same quarter last year.",
+    "Küçük yüzde: bir önceki yıla göre değişim.": "Small percentage: change from the previous year.",
+    "Başlığın altındaki gün: bilançonun açıklandığı ve dolar kurunun alındığı gün.": "Day under the heading: when the report was published and the dollar rate was taken.",
+    "≈ işaretli gün tahmindir: gerçek açıklanma günü bilinmiyor.": "Days marked ≈ are estimates: the actual publication day is unknown.",
+    "Dolar kuru okunamadı: tutarlar şirketin kendi parasıyla": "Dollar rate could not be read: amounts are in the company's own currency",
+    "Tutarlar o günün dolar kuruyla çevrilir.": "Amounts are converted at that day's dollar rate.",
+    "PEG = F/K ÷ kâr büyümesi.": "PEG = P/E ÷ earnings growth.",
+    "Finansal tablo": "Financial statement",
+    "Kaynakta dolu olan bütün kalemleri de göster": "Also show every item the source has",
+    "Benzer şirketler": "Similar companies",
+    "daha düşük olduğu günler:": "days when lower:",
+    "Her nokta bir bilanço: açıklandığı gün, son 12 ayın toplamıyla.": "Each dot is one report: on its publication day, with the total of the last 12 months.",
+    "İçi boş nokta tahmin: amortisman yalnız yıllık raporda var, arada son yıllık değer eklenir.": "Hollow dot: estimate. Depreciation is only in the annual report; in between the last annual value is added.",
+    "Aynı pazar ve sektördeki hisseler. Başlığa basınca o orana göre sıralanır; alttaki çizgi değerin büyüklüğüdür.": "Stocks in the same market and sector. Click a heading to sort by that ratio; the bar below shows the size of the value.",
+    "Üstteki rakama basınca geçmişi açılır; bir daha basınca kapanır. Şirket adının yanından USD ya da kendi parası seçilir.": "Click a figure at the top to open its history; click again to close it. Next to the company name choose USD or its own currency.",
+    "Dolar karşılığı, bilançonun açıklandığı günün kuruyladır. Lira hızla değer kaybederken bu, yılın ortalama kuruna göre daha düşük bir tutar verir.": "The dollar amount uses the rate of the day the report was published. When the lira falls fast, this gives a lower amount than the year's average rate.",
+    "Büyüme ve kârlılık yalnız yeni bilanço açıklanınca değişir: grafikte her nokta bir bilançodur, içi boş nokta tahmindir.": "Growth and margins change only when a new report is published: each dot in the chart is one report, a hollow dot is an estimate.",
+    "≈ işaretli açıklanma günü tahmindir (BIST'te yasal son gün). Gerçek günler KAP'tan alınır.": "A publication day marked ≈ is an estimate (on BIST the legal deadline). Actual days come from KAP.",
+    "Bir kaleme basınca bütün dönemleri çubuk grafikle açılır.": "Click an item to open a bar chart of all its periods."
   },
   "scoped": {
     "#nedensellik": {
@@ -5785,6 +5808,10 @@
     "stratejilerin ortalaması {}": "average of the strategies {1}",
     "Sağlamlık {}/100 (sağlam): 70 ve üstü sağlam, 40 altı kırılgan": "Robustness {1}/100 (robust): 70 and above is robust, below 40 fragile",
     "Sağlamlık {}/100 (orta): 70 ve üstü sağlam, 40 altı kırılgan": "Robustness {1}/100 (medium): 70 and above is robust, below 40 fragile",
-    "Sağlamlık {}/100 (kırılgan): 70 ve üstü sağlam, 40 altı kırılgan": "Robustness {1}/100 (fragile): 70 and above is robust, below 40 fragile"
+    "Sağlamlık {}/100 (kırılgan): 70 ve üstü sağlam, 40 altı kırılgan": "Robustness {1}/100 (fragile): 70 and above is robust, below 40 fragile",
+    "ortanca {n}": "median {1}",
+    "{n} yılın ortancası": "{1}-year median",
+    "açıklandı {}": "published {1}",
+    "{} geçmişi": "{1} history"
   }
 }

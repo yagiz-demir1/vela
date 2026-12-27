@@ -636,6 +636,8 @@ def _cache_state(path: Path, symbol: str, max_age_days: float) -> tuple[dict | N
         return None, False
     if cached.get("card_version") != CARD_VERSION:
         return cached, False  # G-1242: oranlar karışık para birimiyle hesaplanmış olabilir
+    if cached.get("columns") and "ends" not in cached:
+        return cached, False  # G-1886: dönem sonu günleri yok; aralıkta bitmeyen mali yıl yanlış günün kuruyla çevrilirdi
     if symbol.upper().endswith(".IS") and cached.get("source") == "Yahoo":
         max_age_days = min(max_age_days, 1)
     if cached.get("source") == "İş Yatırım" and cached.get("isyatirim_version") != ISYATIRIM_VERSION:
@@ -832,6 +834,7 @@ def _drop_empty_periods(result: dict[str, Any]) -> None:
     for row in tables:
         row["values"] = [row["values"][i] for i in kept]
     result["columns"] = [result["columns"][i] for i in kept]
+    result["ends"] = [result["ends"][i] for i in kept]
     result["growth"] = {key: [values[i] for i in kept] if values else values for key, values in result["growth"].items()}
 
 
@@ -918,6 +921,7 @@ def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_
         "card_version": CARD_VERSION,
         "period": period,
         "columns": columns,
+        "ends": ends,
         "income": [],
         "balance": [],
         "cashflow": [],
@@ -1039,11 +1043,13 @@ def compare_financials(
     symbols_path: str | Path | None = None,
     stale_ok: bool = False,
     read_fx: Callable[[str], pd.DataFrame] | None = None,
+    extend: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Şirketi aynı pazar ve sektördeki hisselerle (ve elle eklenenlerle) aynı oranlarda karşılaştırır.
 
     Satırlar: önce şirketin kendisi, sonra sektör benzerleri, sonra eklenenler. Okunamayan şirketler `failed`'da;
     ortanca şirketin kendisi hariç benzerlerden. Oranlar `get_financials`'ınkiyle aynı (aynı önbellek).
+    `extend`: şirketin tablolarından satıra eklenecek alanlar (ör. dolar karşılığı).
     """
     info = get_symbol(symbol, symbols_path)
     if info["asset_class"] != "hisse":
@@ -1067,7 +1073,7 @@ def compare_financials(
             return {"symbol": item, "error": str(exc) or type(exc).__name__}
         return {"symbol": item, "name": row["name"], "currency": data.get("currency"), "selected": item == symbol,
                 "stats": {key: data["stats"].get(key) for key in COMPARE_KEYS},
-                "stats_basis": data.get("stats_basis"), "stale": bool(data.get("stale"))}
+                "stats_basis": data.get("stats_basis"), "stale": bool(data.get("stale")), **(extend(data) if extend else {})}
 
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(max_workers=COMPARE_WORKERS) as pool:

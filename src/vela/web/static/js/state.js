@@ -18,6 +18,7 @@ export const state = {
   financialPeriod: 'annual', // 'annual' ya da 'quarterly' (G-091)
   financialFull: false, // G-287: "Tüm geçmiş" (varsayılan son 5 yıl / 8 çeyrek)
   financialTable: 'gelir', // 'gelir', 'bilanco' ya da 'nakit' (G-092)
+  financialUsd: true, // G-1886: tutarlar dolarla (açıklandığı günün kuru) ya da şirketin kendi parasıyla
   financialData: null, // son gelen finansal veri: tablo değişince yeniden istenmez (G-092)
   bars: [],
   indexByTime: new Map(),
