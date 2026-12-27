@@ -2,6 +2,8 @@
 
 import pytest
 
+from test_arastirma import open_research
+from test_arastirma_kaynak import without_key
 from vela.research import keys
 
 
@@ -19,6 +21,7 @@ def test_key_is_entered_from_settings_and_steps_are_shown(app, no_key):
     app.open("#AAPL/1d")
     app.page.click("#ayarlar")
     app.page.click("#ayarlar-liste .ayar-oge[data-bolum='entegrasyon']")
+    app.page.eval_on_selector("#ayarlar-gemini-bolum", "d => { d.open = true; }")  # G-1780: küçük satırda kapalı durur
     section = app.page.locator(".ayar-icerik[data-bolum='yapay']")
     text = section.inner_text()
     assert "Google AI Studio" in text and "ücretsiz" in text and "Kendi stratejini yaz" in text
@@ -31,6 +34,13 @@ def test_key_is_entered_from_settings_and_steps_are_shown(app, no_key):
     app.page.wait_for_function("() => document.getElementById('ayarlar-gemini-durum').innerText.includes('silindi')")
     assert app.page.is_hidden("#ayarlar-gemini-sil")
     assert app.problems == []
+
+
+def test_workshop_button_opens_the_key_field(app):
+    without_key(app)
+    open_research(app)
+    app.page.click("#anahtar-uyarisi button")
+    app.page.wait_for_selector("#ayarlar-gemini-anahtari", state="visible")
 
 
 def test_guide_tells_where_the_key_goes(fresh_app, no_key):
@@ -50,6 +60,7 @@ BUTTON = "#arastirma-kaynak button[data-kaynak=gemini]"
 def open_ai_section(app):
     app.page.click("#ayarlar")
     app.page.click("#ayarlar-liste .ayar-oge[data-bolum='entegrasyon']")
+    app.page.eval_on_selector("#ayarlar-gemini-bolum", "d => { d.open = true; }")  # G-1780: küçük satırda kapalı durur
 
 
 def test_key_from_environment_cannot_be_replaced_here(app, no_key, monkeypatch):

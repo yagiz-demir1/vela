@@ -388,7 +388,8 @@ export const TOPICS = [
     title: 'Ayarlar: entegrasyon ve detaylar',
     covers: ['ayar:yapay', 'ayar:hatalar', 'ayar:hakkinda'],
     text: [
-      'Entegrasyon: Gemini anahtarını buraya girersin; sadece bu bilgisayarda kalır.',
+      'Entegrasyon: "Yapay zekânı bağla" Claude Code, Codex, Cursor ya da Gemini CLI\'yi Velmast\'a bağlar (MCP).',
+      'Gemini anahtarı da orada; sadece bu bilgisayarda kalır.',
       'Detaylar: rehber, hata kaydı (bilgisayarda kalır), sürüm ve güncelleme.',
     ],
     siteText: [

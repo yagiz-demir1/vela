@@ -263,6 +263,8 @@ export const saveGeminiKey = (anahtar) => sendJson('POST', '/api/gemini-anahtari
 export const deleteGeminiKey = () => sendJson('DELETE', '/api/gemini-anahtari');
 // G-1550: yapay zeka bağlantısı (MCP)
 export const fetchAiLink = () => getJson('/api/yapay-zeka-baglantisi');
+export const fetchAiPrograms = () => getJson('/api/yapay-zeka-baglantisi/programlar');
+export const switchAiProgram = (ad, bagla) => sendJson('POST', '/api/yapay-zeka-baglantisi/programlar', { ad, bagla });
 export const switchAiLink = (acik) => sendJson('POST', '/api/yapay-zeka-baglantisi', { acik });
 // G-942: Ayarlar → Hesap
 export const fetchAccount = () => getJson('/api/hesap');

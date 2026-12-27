@@ -3,8 +3,8 @@
 import { $ } from './dom.js';
 import { isoDay } from './format.js';
 import {
-  checkForUpdate, clearErrorLog, createBackup, deleteGeminiKey, fetchBackups, fetchAiLink, fetchDataRefresh, fetchErrorLog, fetchErrorText, fetchGeminiKey, fetchVersion,
-  openBackupFolder, openErrorFolder, restoreBackup, saveGeminiKey, saveProblemReport, startDataRefresh, switchAiLink, uploadBackup,
+  checkForUpdate, clearErrorLog, createBackup, deleteGeminiKey, fetchBackups, fetchAiLink, fetchAiPrograms, fetchDataRefresh, fetchErrorLog, fetchErrorText, fetchGeminiKey, fetchVersion,
+  openBackupFolder, openErrorFolder, restoreBackup, saveGeminiKey, saveProblemReport, startDataRefresh, switchAiLink, switchAiProgram, uploadBackup,
 } from './api.js';
 import { ZONES, clockSettings, formatMoment, setClockSettings } from './clock.js';
 import { THEMES, setTheme, themeChoice, LINE_COLORS, lineColorChoice, setLineColor } from './theme.js';
@@ -149,42 +149,145 @@ function setupGeminiKey() {
   $('ayarlar-gemini-sil').addEventListener('click', () => change(deleteGeminiKey(), 'Anahtar silindi.', 'Silinemedi'));
 }
 
-// G-1550: yapay zeka bağlantısı. Site kipinde yolu yoktur; bölümü de gizlidir.
-function showAiLink(state) {
-  $('ayarlar-baglanti-ac').hidden = state.acik;
-  $('ayarlar-baglanti-kapat').hidden = !state.acik;
-  $('ayarlar-baglanti-kurulum').hidden = !state.acik;
-  $('ayarlar-baglanti-durum').textContent = state.acik ? 'Bağlantı açık.' : 'Bağlantı kapalı.';
-  $('ayarlar-baglanti-son').textContent = state.son ? `Son kullanım: ${moment(state.son.an)} (${state.son.arac})` : '';
+// G-1550, G-1780: yapay zeka bağlantısı. Site kipinde yolu yoktur; alanı da gizlidir.
+const aiLink = { picking: false, link: { acik: false, kurulum: [], son: null }, programs: [], byHand: false };
+const PROGRAM_TEXT = { bagli: 'Bağlı', eski: 'Adres değişti; yeniden bağla.', var: 'Bu bilgisayarda bulundu', yok: 'Bu bilgisayarda yok' };
+
+function aiRow(name, note, actions, { on = false, translate = false } = {}) {
+  const row = document.createElement('div');
+  row.className = 'yz-satir';
+  const label = document.createElement('div');
+  const title = document.createElement('div');
+  title.className = on ? 'yz-ad acik' : 'yz-ad';
+  title.textContent = name;
+  title.translate = translate;
+  const detail = document.createElement('div');
+  detail.className = 'soluk-not';
+  detail.textContent = note;
+  label.append(title, detail);
+  row.append(label, ...actions.map(([text, run]) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'dugme';
+    button.textContent = text;
+    button.addEventListener('click', run);
+    return button;
+  }));
+  return row;
+}
+
+function drawAiLink() {
+  const { picking, link, programs, byHand } = aiLink;
+  const linked = link.acik ? programs.filter((item) => ['bagli', 'eski'].includes(item.durum)) : [];
+  const list = picking ? programs : linked;
+  const rows = list.length + (byHand ? 1 : 0);
+  const lastUse = link.son ? `Son kullanım: ${moment(link.son.an)} (${link.son.arac})` : '';
+  // Bağlantı hangi programın kullandığını bilmez: tek kayıt varsa son kullanım onundur.
+  const linkedNote = (state) => (state === 'bagli' && lastUse && linked.length + (byHand ? 1 : 0) === 1 ? lastUse : PROGRAM_TEXT[state]);
+  const drawn = list.map(({ ad, durum }) => {
+    const connected = linked.some((item) => item.ad === ad);
+    const actions = [];
+    if (durum === 'var' || durum === 'eski') actions.push([durum === 'eski' ? 'Yeniden bağla' : 'Bağla', () => connectProgram(ad)]);
+    if (connected) actions.push(['Bağlantıyı kes', () => disconnectProgram(ad)]);
+    return aiRow(ad, linkedNote(durum), actions, { on: durum === 'bagli' });
+  });
+  if (byHand) {
+    const note = lastUse && !linked.length ? lastUse : 'Metni kopyalayıp kendin eklersin';
+    drawn.push(aiRow('Başka bir program', note, [
+      ['Metni göster', showSetupText],
+      [linked.length ? 'Tüm bağlantıları kes' : 'Bağlantıyı kes', closeAiLink],
+    ], { translate: true }));
+  } else if (picking) {
+    drawn.push(aiRow('Başka bir program', 'Metni kopyalayıp kendin eklersin', [['Metni göster', showSetupText]], { translate: true }));
+  }
+  $('ayarlar-baglanti-programlar').replaceChildren(...drawn);
+  $('ayarlar-baglanti-ac').hidden = picking || rows > 0;
+  $('ayarlar-baglanti-ekle').hidden = picking || rows === 0;
+  if (!link.acik) hideSetupText();
+}
+
+function hideSetupText() {
+  $('ayarlar-baglanti-kurulum').hidden = true;
+  $('ayarlar-baglanti-metin').textContent = '';
+}
+
+function openSetupText(name) {
+  const { kurulum } = aiLink.link;
   const choice = $('ayarlar-baglanti-program');
-  const before = choice.value;
-  choice.replaceChildren(...state.kurulum.map((item) => new Option(item.ad)));
-  if (state.kurulum.some((item) => item.ad === before)) choice.value = before;
-  const show = () => showAiSetup(state.kurulum.find((item) => item.ad === choice.value) ?? { metin: '' });
+  choice.replaceChildren(...kurulum.map((item) => new Option(item.ad)));
+  const show = () => showAiSetup(kurulum.find((item) => item.ad === choice.value) ?? { metin: '' });
   choice.onchange = show;
+  choice.value = name;
   show();
+  $('ayarlar-baglanti-kurulum').hidden = false;
 }
 
 function showAiSetup(item) {
   $('ayarlar-baglanti-metin').textContent = item.metin;
-  $('ayarlar-baglanti-kaldir').textContent = item.kaldir ?? '';
-  $('ayarlar-baglanti-kaldir').hidden = !item.kaldir;
   let step = "1. Metni kopyala. 2. Bir terminale (PowerShell) yapıştır ve Enter'a bas. 3. Yapay zeka programında yeni bir oturum aç. Velmast açıkken çalışır.";
   if (item.dosya) step = `1. Metni kopyala. 2. ${item.dosya} dosyasına ekle (dosya yoksa oluştur). 3. Programı yeniden başlat. Velmast açıkken çalışır.`;
   else if (!item.kaldir) step = '1. Metni kopyala. 2. Aşağıdaki adresi yapay zeka programının MCP ayarlarına ekle. 3. Programı yeniden başlat. Velmast açıkken çalışır.';
   $('ayarlar-baglanti-adim').textContent = step;
 }
 
+let aiRequest = 0; // değişiklik başlayınca önceki okumanın cevabı atılır
+async function readAiLink() {
+  const mine = ++aiRequest;
+  const [link, state] = await Promise.all([fetchAiLink(), fetchAiPrograms()]);
+  if (mine !== aiRequest) return;
+  Object.assign(aiLink, { link, programs: state.programlar, byHand: state.elle });
+  drawAiLink();
+}
+
+const aiStatus = (text) => { $('ayarlar-baglanti-durum').textContent = text; };
+
 function refreshAiLink() {
-  if (document.documentElement.dataset.kip === 'web') return;
-  fetchAiLink().then(showAiLink).catch((error) => { $('ayarlar-baglanti-durum').textContent = error.message; });
+  if (onSite()) return;
+  aiLink.picking = false;
+  aiStatus('');
+  hideSetupText();
+  readAiLink().catch((error) => aiStatus(error.message));
+}
+
+/** `request` bitince alan yeniden okunur; o sırada düğmeler basılmaz. Döner: başarılı mı. */
+async function changeAiLink(request, done = '') {
+  for (const button of $('ayarlar-baglanti-programlar').querySelectorAll('button')) button.disabled = true;
+  aiStatus('');
+  let failure = '';
+  try {
+    await request();
+    hideSetupText();
+  } catch (error) {
+    failure = error.message;
+  }
+  await readAiLink().catch((error) => { failure ||= error.message; drawAiLink(); });
+  aiStatus(failure || done);
+  return !failure;
+}
+
+async function connectProgram(name) {
+  const done = await changeAiLink(async () => {
+    await switchAiProgram(name, true);
+    aiLink.picking = false;
+  }, `${name} bağlandı. Orada yeni bir oturum aç; Velmast açıkken çalışır.`);
+  if (done || !aiLink.programs.some((item) => item.ad === name && item.durum !== 'yok')) return;
+  const reason = $('ayarlar-baglanti-durum').textContent; // dosyaya yazılamadı: metin elle eklenir
+  if (await changeAiLink(() => switchAiLink(true), reason)) openSetupText(name);
+}
+
+const disconnectProgram = (name) => changeAiLink(() => switchAiProgram(name, false), `${name} bağlantısı kesildi.`);
+const closeAiLink = () => changeAiLink(() => switchAiLink(false), 'Bağlantı kapalı.');
+
+async function showSetupText() {
+  if (await changeAiLink(() => switchAiLink(true))) openSetupText('MCP');
 }
 
 function setupAiLink() {
-  const change = (on) => switchAiLink(on).then(showAiLink).catch((error) => { $('ayarlar-baglanti-durum').textContent = error.message; });
-  $('ayarlar-baglanti-ac').addEventListener('click', () => change(true));
-  $('ayarlar-baglanti-kapat').addEventListener('click', () => change(false));
+  for (const id of ['ayarlar-baglanti-ac', 'ayarlar-baglanti-ekle']) {
+    $(id).addEventListener('click', () => { aiLink.picking = true; aiStatus(''); drawAiLink(); });
+  }
   $('ayarlar-baglanti-kopyala').addEventListener('click', () => copyText('ayarlar-baglanti-metin', 'ayarlar-baglanti-durum', 'Metin panoya kopyalandı.'));
+  if (onSite()) $('ayarlar-gemini-bolum').open = true; // sitede tek yol anahtar
 }
 
 function refreshDataState() {
@@ -425,6 +528,7 @@ export function openSettings(section = 'arayuz') {
   showExit();
   if (section !== 'hesap') refreshAccount(); // menüdeki Hesap satırı görünsün
   showSection(section);
+  if (section === 'yapay') $('ayarlar-gemini-bolum').open = true; // atölyedeki "Gemini anahtarını gir"
   $('ayarlar-penceresi').showModal();
   document.querySelector('#ayarlar-liste [aria-current]').focus();
 }
