@@ -28,6 +28,7 @@
   --golge-dugme: 0 3px 10px rgba(0, 0, 0, 0.45);
   --golge-buyuk: 0 12px 40px rgba(0, 0, 0, 0.62);
   --cizgi: var(--parlak); /* G-1180: menü çizgisi, satır şeridi, yüklenme simgesi; Ayarlar → Tema → Çizgi rengi */
+  --enflasyon: #e9a13b; /* Ekonomik takvim (G-1833): faiz --suren, istihdam --secim */
   --suren: #4ea1ff; --suren-yazi: #9cc8ff; --suren-zemin: #14283d; --secim: #c79bff; --secim-yazi: #d3b5ff; --secim-zemin: #2a1f3b; /* Olaylar (G-1601) */
   --ozet-1: #338ced; --ozet-2: #e76624; --ozet-3: #00a888; --ozet-4: #d28e05; --ozet-5: #e24d8b; --ozet-6: #0aac23; --ozet-diger: #6b6b6b; /* haber arşivi özet grafiği (18.12) */
 }
@@ -61,6 +62,7 @@
   --golge-dugme: 0 3px 10px rgba(15, 23, 42, 0.14);
   --golge-buyuk: 0 12px 36px rgba(15, 23, 42, 0.18);
   --cizgi: var(--parlak);
+  --enflasyon: #b26a00;
   --suren: #1f6fd0; --suren-yazi: #1b5aa8; --suren-zemin: #e3eefc; --secim: #8250c8; --secim-yazi: #6a3ab2; --secim-zemin: #efe6fb;
   --ozet-1: #257de0; --ozet-2: #f47230; --ozet-3: #00b894; --ozet-4: #f2a600; --ozet-5: #ee7fac; --ozet-6: #008a17; --ozet-diger: #a8a8a8;
 }
@@ -553,7 +555,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .durum-satiri.onceki .sayi-kutusu { background: var(--kontrol); }
 .durum-satiri.onceki .sayi-kutusu small, .durum-satiri.onceki .sayi-kutusu b { color: inherit; }
 .durum-satiri[data-durum]:has(> .sayi-kutusu)::before { margin-right: 0; }
-#takvim-sayilar, #basliklar-sayilar, #haber-arsivi-sayilar { display: inline-flex; align-items: center; gap: 8px; }
+#basliklar-sayilar, #haber-arsivi-sayilar { display: inline-flex; align-items: center; gap: 8px; }
 .uyari-isareti { color: var(--uyari-yazi); cursor: help; }
 .onceki-arama { padding: 0 6px; border: 1px solid var(--kenar); border-radius: 4px; }
 .arastirma-govde { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 420px; }
@@ -1119,7 +1121,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .olay-satir span:last-child { color: var(--yazi); font-weight: 500; }
 .olay-satir span.yukari { color: var(--yukari); }
 .olay-satir span.asagi { color: var(--asagi); }
-/* Ekonomik takvim (07.12): sıradaki olay vurgulanır; açıklanan değer önceki değere göre renklenir. */
+/* Haberler sayfalarının ortak süzgeci ve tablosu (07.12). */
 .takvim-suzgec { display: flex; align-items: center; gap: 4px; color: var(--soluk); font-size: 12px; }
 .takvim-suzgec select { background: var(--kontrol); color: var(--yazi); border: 1px solid var(--kenar); border-radius: 4px; padding: 3px 6px; font: inherit; }
 .takvim-tablosu td.gun, .takvim-tablosu td.saat { white-space: nowrap; color: var(--ikincil); }
@@ -1129,9 +1131,6 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .takvim-tablosu td.deger { white-space: nowrap; }
 .takvim-tablosu td.deger.yukari { color: var(--yukari); }
 .takvim-tablosu td.deger.asagi { color: var(--asagi); }
-.takvim-tablosu tr.siradaki td { background: var(--secili-satir); }
-.takvim-tablosu tr.siradaki td.gun::after { content: " · " attr(data-etiket); color: var(--vurgu); font-size: 11px; }
-#takvim-daha { align-self: flex-start; }
 .takvim-tablosu th, .takvim-tablosu td { text-align: left; }
 .takvim-tablosu th:nth-child(n+6), .takvim-tablosu td.deger { text-align: right; }
 #haber-arsivi-tablosu th { text-align: left; } /* 6. sütun sayı değil başlık (G-1387) */
@@ -1641,6 +1640,113 @@ ul.aciklama li { margin-bottom: 3px; }
 .piyasa-hareket:has(#piyasa-artan) > span::before { content: "▲ " / ""; }
 .piyasa-hareket:has(#piyasa-dusen) > span::before { content: "▼ " / ""; }
 #piyasa-yenile::before { content: "⟳ " / ""; }
+
+/* G-1833: Haberler → Ekonomik takvim. Üstte faizler, solda ay görünümü, sağda liste. Tür rengi --renk ile iner. */
+#takvim-kaydirma { flex: 1; min-height: 0; overflow: hidden auto; font-size: 14px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.takvim-ic { max-width: 1320px; margin: 0 auto; padding: 24px 20px 60px; }
+:where(#takvim button:not(.dugme)) { padding: 0; border: 0; color: inherit; background: none; font: inherit; text-align: left; cursor: pointer; }
+#takvim button:focus-visible, #takvim a:focus-visible { outline: 2px solid var(--suren); outline-offset: 2px; border-radius: 6px; }
+#takvim .bayrak { flex: none; margin: 0; }
+#takvim-durum:empty { display: none; }
+#takvim-durum { margin-bottom: 14px; font-size: 13px; }
+#takvim [data-tur="faiz"] { --renk: var(--suren); }
+#takvim [data-tur="enflasyon"] { --renk: var(--enflasyon); }
+#takvim [data-tur="istihdam"] { --renk: var(--secim); }
+
+#takvim-faizler { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding-bottom: 22px; border-bottom: 1px solid var(--kenar); }
+#takvim-faizler button { padding: 10px 12px; border-radius: 10px; }
+#takvim-faizler button:hover { background: var(--kontrol); }
+.takvim-banka { display: flex; align-items: center; gap: 8px; color: var(--ikincil); }
+#takvim-faizler strong { display: block; margin-top: 4px; color: var(--parlak); font-size: 27px; font-weight: 600; line-height: 1.25; white-space: nowrap; }
+#takvim-faizler small { display: block; color: var(--soluk); font-size: 13px; }
+
+.takvim-govde { display: grid; grid-template-columns: 268px minmax(0, 1fr); }
+.takvim-yan { position: sticky; top: 0; align-self: start; padding-top: 24px; }
+.takvim-liste-kolonu { min-width: 0; margin-left: 26px; padding: 24px 0 0 26px; border-left: 1px solid var(--kenar); }
+.takvim-ay { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.takvim-ay strong { color: var(--parlak); font-size: 15px; font-weight: 600; }
+#takvim .takvim-ay button { width: 32px; height: 32px; border-radius: 8px; color: var(--ikincil); font-size: 18px; line-height: 1; text-align: center; }
+.takvim-ay button:hover:not(:disabled) { background: var(--kontrol); }
+.takvim-ay button:disabled { opacity: 0.3; cursor: default; }
+#takvim-izgara { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
+#takvim-izgara i { padding: 4px 0; color: var(--soluk); font-size: 12px; font-style: normal; }
+#takvim-izgara > :is(button, span) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 37px; border-radius: 8px; color: var(--soluk); line-height: 1; }
+#takvim-izgara > button { color: var(--parlak); }
+#takvim-izgara > button:hover { background: var(--kontrol); }
+#takvim-izgara > .bugun { box-shadow: inset 0 0 0 1px var(--soluk); }
+#takvim-izgara > .secili { background: var(--kontrol-ust); }
+.takvim-noktalar { display: flex; gap: 3px; height: 5px; }
+.takvim-noktalar u { width: 5px; height: 5px; border-radius: 50%; background: var(--renk); }
+#takvim-turler { display: grid; gap: 2px; margin-top: 22px; }
+#takvim-turler button { display: flex; align-items: center; gap: 14px; padding: 7px 14px; border-radius: 8px; color: var(--ikincil); }
+#takvim-turler button::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--renk); }
+#takvim-turler button:hover { background: var(--kontrol); }
+#takvim-turler button[aria-pressed="true"] { color: var(--parlak); background: var(--kontrol-ust); }
+
+.takvim-bas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.takvim-bas button[aria-pressed] { padding: 7px 14px; border-radius: 8px; color: var(--soluk); }
+.takvim-bas button[aria-pressed]:hover { color: var(--parlak); }
+.takvim-bas button[aria-pressed="true"] { color: var(--parlak); background: var(--kontrol-ust); }
+#takvim-yenile { margin-left: auto; color: var(--soluk); font-size: 13px; }
+#takvim-yenile:hover { color: var(--parlak); }
+.takvim-satir { display: grid; grid-template-columns: 96px 80px 178px minmax(0, 1fr) 80px 116px 88px; gap: 0 12px; align-items: center; width: 100%; padding: 9px 12px; border-radius: 8px; }
+button.takvim-satir:hover { background: var(--panel); }
+button.takvim-satir[aria-expanded="true"] { background: var(--kontrol); }
+.takvim-satir > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.takvim-ay-basligi { margin-top: 10px; padding-block: 6px 2px; color: var(--soluk); }
+.takvim-ay-basligi h2 { grid-column: 1 / 6; margin: 0; font-size: 13px; font-weight: 500; }
+.takvim-satir.takvim-ay-basligi > span { color: var(--soluk); font-size: 12px; font-weight: 400; }
+.takvim-gun { color: var(--parlak); font-weight: 500; }
+.takvim-saat, .takvim-donem { color: var(--soluk); }
+.takvim-ulke { display: flex; align-items: center; gap: 8px; color: var(--ikincil); }
+.takvim-ulke > span { overflow: hidden; text-overflow: ellipsis; }
+.takvim-olay { color: var(--parlak); }
+.takvim-deger, .takvim-onceki { text-align: right; }
+.takvim-deger { color: var(--parlak); font-weight: 600; }
+.takvim-deger.soluk-not { font-weight: 400; }
+.takvim-deger em { margin-right: 5px; color: var(--soluk); font-size: 12px; font-style: normal; font-weight: 400; }
+.takvim-deger.takvim-kalan { color: var(--suren-yazi); font-weight: 400; }
+.takvim-onceki { color: var(--soluk); }
+.takvim-ayrinti { padding: 12px 12px 22px; }
+.takvim-ayrinti-ust { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; margin-bottom: 6px; color: var(--soluk); }
+.takvim-ayrinti-ust b { color: var(--parlak); font-size: 18px; font-weight: 600; }
+.takvim-ayrinti-ust a { margin-left: auto; color: var(--ikincil); }
+.takvim-cizim { display: block; width: 100%; height: 170px; touch-action: pan-y; }
+.takvim-cizim text { fill: var(--soluk); font-size: 12px; }
+.takvim-cizim path { fill: none; stroke: var(--renk); stroke-width: 2; }
+.takvim-cizim :is(rect, circle) { fill: var(--renk); }
+.takvim-taban { stroke: var(--izgara); }
+.takvim-imlec { stroke: var(--soluk); stroke-dasharray: 3 3; }
+#takvim-liste > p { margin: 0; padding: 30px 12px; }
+#takvim-daha { margin: 14px 0 0 12px; }
+#takvim-daha[hidden] { display: none; }
+@media (max-width: 1000px) {
+  .takvim-govde { grid-template-columns: minmax(0, 1fr); }
+  .takvim-yan { position: static; display: grid; grid-template-columns: 268px minmax(0, 1fr); gap: 30px; }
+  #takvim-turler { margin: 0; align-content: start; }
+  .takvim-liste-kolonu { margin: 20px 0 0; padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--kenar); }
+  #takvim-faizler { display: flex; overflow-x: auto; }
+  #takvim-faizler button { flex: 0 0 172px; }
+  .takvim-satir { grid-template-columns: 98px 74px 134px minmax(0, 1fr) 112px 74px; }
+  .takvim-ay-basligi h2 { grid-column: 1 / 5; }
+  .takvim-donem { display: none; }
+}
+@media (max-width: 640px) {
+  .takvim-ic { padding: 16px 10px 40px; }
+  .takvim-yan { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  #takvim-turler { display: flex; overflow-x: auto; }
+  #takvim-turler button { flex: none; }
+  .takvim-satir { grid-template-columns: 86px minmax(0, 1fr) auto; gap: 2px 10px; }
+  .takvim-ay-basligi h2 { grid-column: 1 / -1; }
+  .takvim-ay-basligi > span { display: none; }
+  button.takvim-satir { min-height: 52px; }
+  .takvim-gun { grid-area: 1 / 1; }
+  .takvim-saat { grid-area: 2 / 1; }
+  .takvim-olay { grid-area: 1 / 2; }
+  .takvim-ulke { grid-area: 2 / 2; }
+  .takvim-deger { grid-area: 1 / 3; }
+  .takvim-onceki { grid-area: 2 / 3; }
+}
 
 /* G-1601: Haberler → Olaylar. Solda tarih cetveli; başlığa basınca başlık büyüyerek üste çıkar. */
 #olaylar-kaydirma { flex: 1; min-height: 0; overflow: hidden auto; font-size: 16px; line-height: 1.5; }

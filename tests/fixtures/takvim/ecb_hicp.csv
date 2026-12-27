@@ -23,3 +23,14 @@ ICP.M.U2.N.000000.4.ANR,M,U2,N,000000,4,ANR,2025-09,2.2,A,F,,,P1M,,A,,,,ICPT.M.V
 ICP.M.U2.N.000000.4.ANR,M,U2,N,000000,4,ANR,2025-10,2.1,E,F,,,P1M,,A,,,,ICPT.M.VAL.HICP.RCH_A.EA.00.M,,,,,,,1,,HICP - Overall index,"Euro area (changing composition) - HICP - Overall index, Annual rate of change, Eurostat, Neither seasonally nor working day adjusted",PCCH,0
 ICP.M.U2.N.000000.4.ANR,M,U2,N,000000,4,ANR,2025-11,2.1,A,F,,"As of 4 February 2026 onwards, the euro area HICP inflation will undergo major methodological changes, according to the announcement by Eurostat. On the same day, the ECB will also discontinue the current Indices of Consumer Prices - ICP dataset  and replace it with a new HICP dataset that will accurately reflect the methodological changes by Eurostat.",P1M,,A,,,,ICPT.M.VAL.HICP.RCH_A.EA.00.M,,,,,,,1,,HICP - Overall index,"Euro area (changing composition) - HICP - Overall index, Annual rate of change, Eurostat, Neither seasonally nor working day adjusted",PCCH,0
 ICP.M.U2.N.000000.4.ANR,M,U2,N,000000,4,ANR,2025-12,1.9,A,F,,,P1M,,A,,,,ICPT.M.VAL.HICP.RCH_A.EA.00.M,,,,,,,1,,HICP - Overall index,"Euro area (changing composition) - HICP - Overall index, Annual rate of change, Eurostat, Neither seasonally nor working day adjusted",PCCH,0
+HICP.M.U2.N.000000.4D0.ANR,,,,,,,2026-01,1.7,,,,,,,,,,,,,,,,,,,,,,,
+HICP.M.U2.N.000000.4D0.ANR,,,,,,,2026-02,1.9,,,,,,,,,,,,,,,,,,,,,,,
+HICP.M.U2.N.000000.4D0.ANR,,,,,,,2026-03,2.6,,,,,,,,,,,,,,,,,,,,,,,
+HICP.M.U2.N.000000.4D0.ANR,,,,,,,2026-04,3,,,,,,,,,,,,,,,,,,,,,,,
+HICP.M.U2.N.000000.4D0.ANR,,,,,,,2026-05,3.2,,,,,,,,,,,,,,,,,,,,,,,
+HICP.M.U2.N.000000.4D0.ANR,,,,,,,2026-06,2.8,,,,,,,,,,,,,,,,,,,,,,,
+HICP.M.U2.N.000000.4D0.ANR,,,,,,,2026-07,2.9,,,,,,,,,,,,,,,,,,,,,,,
+HICP.M.U2.N.000000.4D0.ANR,,,,,,,2026-08,3.2,,,,,,,,,,,,,,,,,,,,,,,
+HICP.M.U2.N.000000.4D0.ANR,,,,,,,2026-09,3.8,,,,,,,,,,,,,,,,,,,,,,,
+HICP.M.U2.N.000000.4D0.ANR,,,,,,,2026-10,4,,,,,,,,,,,,,,,,,,,,,,,
+HICP.M.U2.N.000000.4D0.ANR,,,,,,,2026-11,3.7,,,,,,,,,,,,,,,,,,,,,,,

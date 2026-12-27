@@ -68,6 +68,19 @@ EVENTS = {event.code: event for event in (
 )}
 
 
+# G-1832: dönemi yanlış yazılmış eski satırlar; birleştirmede atılır (doğrusu: `us_istihdam:2025-09`).
+WRONG_IDS = frozenset({"us_istihdam:2025-10", "us_issizlik:2025-10"})
+# G-1830: BIS serisi 18.09.2024'e kadar ana refinansman faizini taşıyordu; satırın adı mevduat faizi. Eski dosyadaki
+# değerler birleştirmede mevduat faiziyle değiştirilir (açıklanan, önceki): iki faiz karışınca "sabit" karar indirim görünürdü.
+CORRECTIONS = {
+    "ecb_faiz:2024-01-25": ("4", "4"), "ecb_faiz:2024-03-07": ("4", "4"), "ecb_faiz:2024-04-11": ("4", "4"),
+    "ecb_faiz:2024-06-06": ("3.75", "4"), "ecb_faiz:2024-07-18": ("3.75", "3.75"),
+    "ecb_faiz:2024-09-12": ("3.5", "3.75"),
+}
+# Kurumun yıllık değişim açıklamadığı dönemler: BLS Ekim 2025 endeksini toplamadığı için Ekim 2026'nın yıllığı yok.
+NOT_PUBLISHED = frozenset({"us_tufe:2026-10"})
+
+
 def row_id(event: str, date: str, period: str = "") -> str:
     """Veri açıklamaları dönemle (tarih değişse de aynı satır), faiz kararları tarihle tanınır."""
     return f"{event}:{period or date}"
@@ -125,10 +138,12 @@ def merge(old: list[dict], new: list[dict], *, refreshed: set[str], today: str) 
       yoksa silinir: resmi takvimden çıkan ya da tarihi değişen toplantı. Geçmiş satırlar hiç silinmez.
     - Kaynağı okunamayan olayların satırları olduğu gibi kalır.
     """
+    old = [{**row, **dict(zip(("actual", "previous"), CORRECTIONS[row["id"]]))} if row["id"] in CORRECTIONS else row
+           for row in old]
     fresh = {row["id"]: row for row in new}
     merged: dict[str, dict] = {}
     for row in old:
-        if row["id"] in fresh:
+        if row["id"] in fresh or row["id"] in WRONG_IDS:
             continue
         if row["event"] in refreshed and row["date"] >= today:
             continue
