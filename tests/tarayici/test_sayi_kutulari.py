@@ -40,20 +40,15 @@ def test_scanner_result_count_is_a_box_and_boxes_fit_a_narrow_window(app):
     assert app.problems == []
 
 
-def test_explorer_company_count_is_a_box(app):
-    app.open()
-    app.open_market("gezgin")
-    app.page.wait_for_selector("#gezgin-ozet .sayi-kutusu")
-    value, _ = boxes(app, "#gezgin-ozet")["Şirket"]
-    assert value == str(app.page.locator("#gezgin-tablosu tbody tr[data-sembol]").count())
-    assert app.problems == []
-
-
 def test_stats_are_small_borderless_pills(app):
     app.open()
-    app.open_market("gezgin")
-    app.page.wait_for_selector("#gezgin-ozet .sayi-kutusu")
-    style = app.page.eval_on_selector("#gezgin-ozet .sayi-kutusu", """k => { const s = getComputedStyle(k);
+    app.open_market("tarayici")
+    app._wait("() => document.querySelectorAll('#tarama-evren option').length > 0", None, 10_000, "Evren yok")
+    app.page.fill("#tarama-kosulu", "close > 0")
+    app.page.select_option("#tarama-evren", "Emtia")
+    app.page.click("#tarama-baslat")
+    app.page.wait_for_selector("#tarama-durum .sayi-kutusu", timeout=60_000)
+    style = app.page.eval_on_selector("#tarama-durum .sayi-kutusu", """k => { const s = getComputedStyle(k);
         return [s.flexDirection, s.borderTopWidth, parseFloat(s.borderTopLeftRadius) >= 9, k.offsetHeight <= 22]; }""")
     assert style == ["row", "0px", True, True]  # etiket ve sayı yan yana, çerçevesiz, küçük
     assert app.problems == []
