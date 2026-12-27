@@ -50,7 +50,7 @@ def test_every_full_page_table_scrolls_to_its_last_row(browser, server):
                                        timeout=60_000)
         app.page.wait_for_load_state("networkidle")
         if name == "gezgin":
-            app.page.wait_for_selector("#gezgin-tablosu tbody tr[data-sembol]")
+            app.page.wait_for_selector("#gezgin-sektorler [data-sektor]")  # tablosu yok; kayması test_sektor_gezgini.py'de
         if found := app.page.evaluate(LAST_ROWS_REACHABLE):
             problems[name] = found
     context.close()

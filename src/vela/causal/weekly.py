@@ -6,7 +6,7 @@ bölerdi. Faizler baz puan, ötekiler yüzdedir. Bitmemiş hafta yazılmaz.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Mapping
 
@@ -21,6 +21,7 @@ GYO = tuple(f"{code}.IS" for code in ("EKGYO", "SNGYO", "TRGYO", "AKSGY", "ALGYO
 # Karar olmayan basamaklar (yürürlük günü): 2010'da gecelik borçlanmadan haftalık repoya geçildi (veri/faiz/README.md), 2018'de haftalık
 # repo zaten uygulanan fonlama faizine eşitlendi.
 TECHNICAL_STEPS = pd.to_datetime(["2010-05-20", "2018-06-01"])
+WILD = 60.0  # yüzde: hissede bundan sert hafta çoğunlukla veri hatasıdır (BIST hisselerinin üçte birinde var)
 CREDIT_DURATION = 3.5  # yıl: HYG'nin faizden gelen payı çıkarılır, geriye riskin fiyatı kalır
 
 
@@ -30,6 +31,7 @@ class Series:
     unit: str = "%"
     basket: int = 0  # sepette o hafta en az bu kadar şirket
     against: str | None = None  # bu serinin farkı
+    calm: bool = False  # `WILD`den sert hafta sayılmaz
 
 
 SERIES = {
@@ -45,17 +47,33 @@ SERIES = {
 OVERLAP = {"us5y", "credit"}  # tahvil serisi bu faizin değişimiyle hesaplanır: biri ötekini açıklıyor görünürdü
 
 
-def symbols_of(names: list[str]) -> list[str]:
+def with_stock(symbol: str, market: str) -> dict[str, Series]:
+    """`SERIES` ve seçilen hisse: `stock`, `stock_rel` (kendi borsasından farkı). Hisse, karşılaştırıldığı sepetten çıkar."""
+    others = {name: replace(one, symbols=tuple(member for member in one.symbols if member != symbol)) if one.basket else one for name, one in SERIES.items()}
+    return others | {"stock_market": Series((market,)), "stock": Series((symbol,), calm=True),
+                     "stock_rel": Series((symbol,), against="stock_market", calm=True)}
+
+
+def next_day(close: pd.Series) -> pd.Series:
+    """New York ve Avrupa kapanışı, Tokyo'nun ertesi gününe (`influence.causes` gibi)."""
+    return close.set_axis(close.index + pd.Timedelta(days=1))
+
+
+def unit_of(name: str) -> str:
+    return SERIES[name].unit if name in SERIES else "%"  # hisse
+
+
+def symbols_of(names: list[str], among: Mapping[str, Series] = SERIES) -> list[str]:
     """Bu seriler için okunacak semboller."""
-    found = [symbol for name in names for symbol in SERIES[name].symbols]
-    return list(dict.fromkeys(found + symbols_of([SERIES[name].against for name in names if SERIES[name].against]))) if found else found
+    found = [symbol for name in names for symbol in among[name].symbols]
+    return list(dict.fromkeys(found + symbols_of([among[name].against for name in names if among[name].against], among))) if found else found
 
 
-def enough(names: list[str], closes: Mapping[str, pd.Series]) -> bool:
+def enough(names: list[str], closes: Mapping[str, pd.Series], among: Mapping[str, Series] = SERIES) -> bool:
     """Bu seriler ölçülebilir mi: tek semboller tam, sepetlerde yeterince şirket var."""
-    for series in (SERIES[name] for name in names):
+    for series in (among[name] for name in names):
         found = sum(symbol in closes for symbol in series.symbols)
-        if found < (series.basket or len(series.symbols)) or (series.against and not enough([series.against], closes)):
+        if found < (series.basket or len(series.symbols)) or (series.against and not enough([series.against], closes, among)):
             return False
     return True
 
@@ -66,8 +84,9 @@ def _closes(close: pd.Series) -> pd.Series:
 
 
 def change(close: pd.Series, unit: str = "%") -> pd.Series:
-    weekly = _closes(close)
-    return weekly.diff() * 100 if unit == "bp" else weekly.pct_change(fill_method=None) * 100
+    if unit == "bp":
+        return _closes(close).diff() * 100
+    return _closes(close[close > 0]).pct_change(fill_method=None) * 100
 
 
 def policy_rate(rates: pd.Series) -> pd.Series:
@@ -77,8 +96,8 @@ def policy_rate(rates: pd.Series) -> pd.Series:
     return pd.Series(steps.to_numpy(), steps.index - pd.offsets.BDay(1)).resample("W-FRI").sum() * 100
 
 
-def _one(name: str, closes: Mapping[str, pd.Series], rates: pd.Series | None) -> pd.Series:
-    series = SERIES[name]
+def _one(name: str, closes: Mapping[str, pd.Series], rates: pd.Series | None, among: Mapping[str, Series]) -> pd.Series:
+    series = among[name]
     if name == "tcmb":
         return policy_rate(rates)
     if name == "credit":
@@ -88,7 +107,9 @@ def _one(name: str, closes: Mapping[str, pd.Series], rates: pd.Series | None) ->
         found = members.mean(axis=1).where(members.notna().sum(axis=1) >= series.basket)
     else:
         found = change(closes[series.symbols[0]], series.unit)
-    return found - _one(series.against, closes, rates) if series.against else found
+    if series.calm:
+        found = found.where(found.abs() < WILD)
+    return found - _one(series.against, closes, rates, among) if series.against else found
 
 
 def last_week(symbols: list[str], now: datetime) -> pd.Timestamp:
@@ -99,9 +120,10 @@ def last_week(symbols: list[str], now: datetime) -> pd.Timestamp:
     return week
 
 
-def table(names: list[str], closes: Mapping[str, pd.Series], rates: pd.Series | None, last: pd.Timestamp) -> pd.DataFrame:
+def table(names: list[str], closes: Mapping[str, pd.Series], rates: pd.Series | None, last: pd.Timestamp,
+          among: Mapping[str, Series] = SERIES) -> pd.DataFrame:
     """Hafta × seri; `last`tan sonraki hafta yoktur. TCMB'nin son kararından sonraki haftalar 0'dır (değişiklik yok)."""
-    found = pd.DataFrame({name: _one(name, closes, rates) for name in names})
+    found = pd.DataFrame({name: _one(name, closes, rates, among) for name in names})
     found = found.loc[BEGIN:]
     found = found[found.index <= last]
     if "tcmb" in found and (known := found["tcmb"].first_valid_index()) is not None:

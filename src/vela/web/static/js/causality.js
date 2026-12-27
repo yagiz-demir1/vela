@@ -350,9 +350,9 @@ async function load() {
   state.year = null;
 }
 
-const showing = { 'nedensel-etkiler': openEffects, 'nedensel-fiyat': openPriced };
+const showing = { 'nedensel-etkiler': openEffects, 'nedensel-soru': openQuestions, 'nedensel-fiyat': openPriced };
 
-/** Hisse Etkiler ile "Ne kadarı fiyatlandı"da ortaktır. `year`: yüklenince o yılın bloklarına gidilir (açık bloktan sektöre geçiş). */
+/** Hisse; Etkiler, Soru sor ve "Ne kadarı fiyatlandı"da ortaktır. `year`: yüklenince o yılın bloklarına gidilir (açık bloktan sektöre geçiş). */
 function choose(symbol, sector = false, year = null) {
   Object.assign(state, { symbol, sector, year });
   try { localStorage.setItem(KEPT, symbol); } catch { /* saklama kapalı */ }
@@ -391,13 +391,14 @@ function setupSearch(box, list) {
 export function setupCausalityPage() {
   bindPageButton('nedensellik', onOpen);
   setupSearch($('nedensel-ara'), $('nedensel-oneriler'));
-  setupQuestions();
   setupTogether();
   setupChain();
   look = setupLook(subject, showNotes);
-  setupPriced({ current: () => ({ symbol: state.symbol, name: nameOf(state.symbol), sector: state.sector }), search: setupSearch, choose,
+  const current = () => ({ symbol: state.symbol, name: nameOf(state.symbol), sector: state.sector });
+  setupQuestions({ current, search: setupSearch });
+  setupPriced({ current, search: setupSearch, choose,
     openEffects: () => openSection('nedensel-etkiler') });
-  setupSections({ ...showing, 'nedensel-soru': openQuestions, 'nedensel-birlikte': openTogether, 'nedensel-zincir': openChain }, look.close);
+  setupSections({ ...showing, 'nedensel-birlikte': openTogether, 'nedensel-zincir': openChain }, look.close);
   $('nedensel-suzgec').addEventListener('click', (event) => {
     const type = event.target.closest('[data-tur]')?.dataset.tur;
     if (!type) return;

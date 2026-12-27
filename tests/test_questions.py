@@ -63,6 +63,36 @@ def test_relative_series_is_the_difference_from_its_market():
     assert set(weekly.symbols_of(["reit_rel", "credit"])) == {"VNQ", "SPY", "HYG", "^FVX"}
 
 
+def test_chosen_stock_is_a_series_of_its_own_and_against_its_market():
+    series = weekly.with_stock("DHI", "^GSPC")
+    assert weekly.symbols_of(["stock_rel"], series) == ["DHI", "^GSPC"]
+    closes = {"DHI": daily([100] * 5 + [110] * 5), "^GSPC": daily([100] * 5 + [104] * 5)}
+    found = weekly.table(["stock", "stock_rel"], closes, None, pd.Timestamp("2024-02-01"), series)
+    assert found.dropna().iloc[0].tolist() == pytest.approx([10, 6])
+
+
+def test_impossible_week_of_a_stock_is_not_counted():
+    closes = {"DHI": daily([1] * 5 + [900] * 5 + [990] * 5), "SPY": daily([1] * 5 + [900] * 5 + [990] * 5)}
+    found = weekly.table(["stock", "spx"], closes, None, pd.Timestamp("2024-02-01"), weekly.with_stock("DHI", "^GSPC"))
+    assert found["stock"].dropna().tolist() == pytest.approx([10]) and len(found["spx"].dropna()) == 2
+
+
+def test_stock_is_not_in_the_basket_it_is_compared_with():
+    assert weekly.with_stock("DHI", "^GSPC")["builders"].symbols == weekly.BUILDERS[1:]
+    assert weekly.with_stock("AAPL", "^GSPC")["builders"].symbols == weekly.BUILDERS
+
+
+def test_new_york_friday_belongs_to_the_next_week_in_tokyo():
+    close = daily([100] * 9 + [110] * 6)  # ikinci cumada sıçrar
+    found = weekly.table(["spx"], {"SPY": weekly.next_day(close)}, None, pd.Timestamp("2024-02-01"))["spx"]
+    assert found[found.abs() > 1].index.tolist() == [pd.Timestamp("2024-01-19")]
+
+
+def test_days_without_a_price_are_not_a_move():
+    found = weekly.table(["spx"], {"SPY": daily([100] * 9 + [0] + [100] * 5)}, None, pd.Timestamp("2024-02-01"))
+    assert found["spx"].dropna().tolist() == pytest.approx([0, 0])
+
+
 def test_policy_decision_is_in_the_week_it_was_announced():
     rates = pd.Series([50.0, 47.5], pd.to_datetime(["2024-12-02", "2024-12-30"]))  # pazartesi yürürlükte, cuma açıklandı
     found = weekly.table(["tcmb", "spx"], {"SPY": daily([100] * 40, "2024-11-25")}, rates, pd.Timestamp("2025-01-17"))["tcmb"]
@@ -195,3 +225,29 @@ def test_api_says_what_is_wrong(tmp_path, monkeypatch):
     assert client.get("/api/questions/ask?cause=us10y&target=spx&ahead=3").status_code == 422
     failed = client.get("/api/questions/ask?cause=us10y&target=reit")
     assert failed.status_code == 502 and "VNQ" in failed.json()["detail"]
+
+
+def test_api_answers_for_the_chosen_stock(tmp_path, monkeypatch):
+    client = make_client(tmp_path, monkeypatch)
+    ask_stock = "/api/questions/ask?cause=us10y&symbol=AAPL&target="
+    alone = client.get(ask_stock + "stock").json()
+    assert alone["target"] == "stock" and alone["mean"] < 0 and alone["chance"] < 0.01 and alone["weeks"][0]["date"] > UNTIL
+    assert abs(client.get(ask_stock + "stock_rel").json()["mean"]) < abs(alone["mean"]) / 2  # ortak hareket borsayla birlikte çıkar
+    assert client.get(ask_stock + "stock&ahead=1").json()["weeks"][0]["date"] < UNTIL
+
+
+def test_tokyo_stock_meets_new_york_a_day_later(tmp_path, monkeypatch):
+    client = make_client(tmp_path, monkeypatch)
+    late = []
+    monkeypatch.setattr(weekly, "next_day", lambda close: late.append(close.name) or close)
+    assert client.get("/api/questions/ask?cause=us10y&target=stock_rel&symbol=7203.T").status_code == 200
+    assert len(late) == 1  # faiz; hisse ve Nikkei kendi gününde
+    client.get("/api/questions/ask?cause=us10y&target=stock_rel&symbol=THYAO.IS")
+    assert len(late) == 1
+
+
+def test_api_says_what_is_wrong_with_the_stock(tmp_path, monkeypatch):
+    client = make_client(tmp_path, monkeypatch, broken=["AAPL"])
+    assert client.get("/api/questions/ask?cause=us10y&target=stock").status_code == 422
+    assert client.get("/api/questions/ask?cause=us10y&target=stock&symbol=GC=F").json() == {"detail": "Yalnız listedeki hisseler ölçülür."}
+    assert client.get("/api/questions/ask?cause=us10y&target=stock&symbol=AAPL").json() == {"detail": "Fiyatı alınamadı: AAPL"}
