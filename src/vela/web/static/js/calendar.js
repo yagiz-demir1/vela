@@ -274,8 +274,14 @@ function renderList(rows) {
   more.textContent = state.past ? 'Daha eski' : 'Daha ileri';
 }
 
+/** Satırların ekrandaki günü; sayfa açıkken saat dilimi ayarı değişebilir, her çizimde yenilenir. */
+function stampDays() {
+  for (const row of state.data.rows) row.day = dayKey(eventMoment(row));
+}
+
 function render() {
   if (!state.data?.rows.length) return;
+  stampDays();
   const rows = filterRows(state.data.rows, state.category);
   const everything = splitEvents(state.data.rows);
   $('takvim-faizler').replaceChildren(...BANKS.map((bank) => bankCard(bank, everything)).filter(Boolean));
@@ -313,11 +319,11 @@ async function load(refresh = false) {
   if (refresh || !state.data) setBoxStatus('takvim-durum', refresh ? 'GitHub\'dan yenileniyor…' : 'Yükleniyor…', 'calisiyor');
   try {
     const data = await fetchCalendar(refresh);
-    // Ekrandaki gün bir kez hesaplanır (saat dilimi ayarı değişince sayfa açılışında yenilenir).
-    state.data = { ...data, rows: data.rows.map((row) => ({ ...row, day: dayKey(eventMoment(row)) })) };
+    state.data = data;
+    stampDays();
     if (state.month) render(); else showTab(false);
     const updated = data.updated ? formatMoment(new Date(data.updated), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
-    $('takvim-yenile').replaceChildren(...(updated ? [element('span', '', 'Son güncelleme'), ' ', ownText('span', '', updated)] : ['Yenile']));
+    if (updated) $('takvim-yenile').replaceChildren(element('span', '', 'Son güncelleme'), ' ', ownText('span', '', updated));
     if (!data.rows.length) {
       setBoxStatus('takvim-durum', data.warning ?? 'Takvim henüz oluşturulmadı.', data.warning ? 'hata' : 'bos');
     } else if (data.warning) {
@@ -339,6 +345,7 @@ export function setupCalendarPage() {
   for (const [id, step] of [['takvim-onceki-ay', -1], ['takvim-sonraki-ay', 1]]) {
     $(id).addEventListener('click', () => {
       if (!state.data?.rows.length) return;
+      stampDays();
       state.month = shiftMonth(state.month, step);
       renderMonth(filterRows(state.data.rows, state.category));
     });

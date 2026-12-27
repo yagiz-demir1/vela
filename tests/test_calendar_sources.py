@@ -17,7 +17,6 @@ OWN = {
     cf.URLS["boe_faiz"]: "boe_faiz.csv", cf.URLS["ecb_faiz"]: "ecb_dfr.csv",
     cf.URLS["ecb_karar"].format(path=ECB_LINK): "ecb_karar_2026-12-17.html",
     cf.URLS["tcmb_faiz"]: "tcmb_repo.html", cf.URLS["boj_faiz"]: "boj_ana.html",
-    cf.URLS["ons_yaklasan"].format(offset=0): "ons_yaklasan.json",
 }
 DECEMBER_LINK = (f'<dt isoDate="2026-12-17"><div class="date">17 December 2026</div></dt><dd><div class="title">'
                  f'<a href="{ECB_LINK}"  >Monetary policy decisions</a></div></dd>')
@@ -130,6 +129,38 @@ def test_uk_dates_beyond_the_next_release():
     rows = collected(december_fetch())
     assert rows["uk_tufe:2026-12"]["date"] == "2027-01-20" and rows["uk_tufe:2027-01"]["date"] == "2027-02-17"
     assert "uk_tufe:2027-02" not in rows  # iptal edilmiş
+
+
+def test_uk_future_rows_stay_when_the_release_search_fails(tmp_path):
+    path = tmp_path / "takvim.csv"
+    calendar.save([calendar.make_row("uk_tufe", "2027-02-17", period="2027-01")], path)
+    fetch = december_fetch()
+
+    def broken(url):
+        if "api.beta.ons" in url:
+            raise OSError("503")
+        return fetch(url)
+    assert cf.update(str(path), fetch=broken, today=TODAY, log=lambda _: None) == 1  # sessiz kalmaz
+    assert "uk_tufe:2027-01" in {row["id"] for row in calendar.load(path)}
+
+
+def test_partly_published_year_keeps_the_other_hand_kept_dates():
+    html = ('<tbody><tr><td><span>Wednesday January 13, 2027</span></td></tr><tr><td>7:30 am</td></tr></tbody>')
+    fetch, url = december_fetch(), cf.URLS["fred_takvim"].format(rid=10, year=2027)
+    rows = collected(lambda u: html if u == url else fetch(u))
+    assert rows["us_tufe:2026-12"]["date"] == "2027-01-13" and rows["us_tufe:2027-01"]["date"] == "2027-02-11"
+
+
+def test_old_ecb_rows_carry_the_deposit_rate():
+    """BIS 2024'te ana refinansman faizini veriyordu: 4,5 → yeni seride 4 olunca sabit kararlar indirim görünürdü."""
+    old = [calendar.make_row("ecb_faiz", "2024-03-07", actual="4.5", previous="4.5"),
+           calendar.make_row("ecb_faiz", "2024-07-18", actual="4.25", previous="4.25"),
+           calendar.make_row("ecb_faiz", "2024-10-17", actual="3.25", previous="3.5")]
+    series = {"2024-01-01": 4.0, "2024-06-12": 3.75, "2024-09-18": 3.5, "2024-10-23": 3.25, "2024-12-01": 3.25}
+    new = cf.meeting_rows("ecb_faiz", ["2024-03-07", "2024-07-18", "2024-10-17"], series, TODAY)
+    for fresh in (new, []):  # kaynak okunamasa da eski satır düzelir
+        merged = calendar.merge(old, fresh, refreshed=set(), today=TODAY)
+        assert [(row["actual"], row["previous"]) for row in merged] == [("4", "4"), ("3.75", "3.75"), ("3.25", "3.5")]
 
 
 def test_september_2025_jobs_report_has_its_own_month():

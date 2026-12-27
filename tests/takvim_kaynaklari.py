@@ -15,6 +15,7 @@ def fixture_map() -> dict[str, str]:
         cf.URLS["boj"]: "boj_mpm.html", cf.URLS["tcmb"]: "tcmb_takvim.html",
         cf.URLS["eurostat_takvim"]: "eurostat_takvim.ics", cf.URLS["ecb_hicp"]: "ecb_hicp.csv",
         cf.URLS["ons_seri"]: "ons_d7g7.json", cf.URLS["ons_son"]: "ons_son.html", cf.URLS["ons_onceki"]: "ons_onceki.html",
+        cf.URLS["ons_yaklasan"].format(offset=0): "ons_yaklasan.json", cf.URLS["ons_yaklasan"].format(offset=50): "ons_bos.json",
     }
     for year in ("2025", "2026"):
         urls[cf.URLS["ecb_kararlar"].format(year=year)] = f"ecb_kararlar_{year}.html"

@@ -114,6 +114,36 @@ def test_month_grid_moves_and_jumps_to_a_day(app):
     assert app.problems == []
 
 
+def test_failed_load_leaves_a_visible_retry(app):
+    app.page.route("**/api/calendar*", lambda route: route.fulfill(status=500, json={"detail": "bozuk"}))
+    app.open()
+    app.page.click("#sayfa-haberler")
+    if app.page.get_attribute("#sayfa-takvim", "aria-pressed") != "true":
+        app.page.click("#sayfa-takvim")
+    app.page.wait_for_selector("#takvim-durum[data-durum=hata]")
+    assert app.page.inner_text("#takvim-yenile") == "Yenile"
+    app.page.unroute("**/api/calendar*")
+    app.page.click("#takvim-yenile")
+    app.page.wait_for_selector(ROW)
+    assert app.page.inner_text("#takvim-yenile").startswith("Son güncelleme")
+
+
+def test_day_follows_a_clock_change_while_the_page_is_open(app):
+    row = {"id": "jp_tufe:2026-11", "event": "jp_tufe", "country": "JP", "category": "enflasyon", "title": "Japonya",
+           "date": "2099-12-17", "time_utc": "23:30", "period": "2099-11", "actual": "", "forecast": "", "previous": "2",
+           "unit": "%", "source": "x", "url": "https://example.com"}
+    app.page.route("**/api/calendar*", lambda route: route.fulfill(json={
+        "rows": [row], "countries": {"JP": "Japonya"}, "categories": {}, "events": [], "updated": None, "warning": None}))
+    open_calendar(app)
+    app.page.evaluate("import('/static/js/clock.js').then(m => m.setClockSettings({zone: 'Asia/Tokyo'}))")
+    app.page.click("#takvim-turler [data-tur=enflasyon]")
+    assert app.page.get_attribute(ROW, "data-gun") == "2099-12-18"
+    app.page.evaluate("import('/static/js/clock.js').then(m => m.setClockSettings({zone: 'America/New_York'}))")
+    app.page.click("#takvim-turler [data-tur=enflasyon]")
+    assert app.page.get_attribute(ROW, "data-gun") == "2099-12-17"
+    app.page.evaluate("import('/static/js/clock.js').then(m => m.setClockSettings({zone: ''}))")
+
+
 @pytest.mark.parametrize("width", [1440, 900, 390])
 def test_no_sideways_scroll_and_thin_lines(browser, server, width):
     context = browser.new_context(viewport={"width": width, "height": 844}, locale="tr-TR")

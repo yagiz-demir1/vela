@@ -694,6 +694,7 @@ def collect(fetch: Callable[[str], str], today: str, log: Callable[[str], None] 
     rows: list[dict] = []
     refreshed: set[str] = set()
     errors: list[str] = []
+    incomplete: set[str] = set()  # satırları geldi ama ileri tarihleri eksik: eski gelecek satırları silinmesin
 
     def attempt(label: str, job: Callable[[], list[dict]], events: tuple[str, ...]) -> None:
         try:
@@ -703,7 +704,7 @@ def collect(fetch: Callable[[str], str], today: str, log: Callable[[str], None] 
             log(f"hata  {label}: {exc}")
             return
         rows.extend(found)
-        refreshed.update(events)
+        refreshed.update(set(events) - incomplete)
         log(f"tamam {label}: {len(found)} olay")
 
     def ecb_dates(page: str) -> list[str]:
@@ -748,9 +749,9 @@ def collect(fetch: Callable[[str], str], today: str, log: Callable[[str], None] 
                      to_utc(day, clock, "America/Chicago") if clock else "") for day, clock in found]
         if not out:
             raise ValueError("FRED takviminde açıklama bulunamadı.")
-        covered = {day[:4] for _, day, _ in out}  # FRED'in takvimi olan yılda elle tutulan tarihler kullanılmaz
+        listed = {period for period, _, _ in out}  # FRED'in verdiği dönemde elle tutulan tarih kullanılmaz
         out += [(period, day, to_utc(day, *calendar_dates.US_TIME)) for period, day in extra.items()
-                if day[:4] not in covered]
+                if period not in listed]
         return out
 
     def us_cpi() -> list[dict]:
@@ -792,7 +793,8 @@ def collect(fetch: Callable[[str], str], today: str, log: Callable[[str], None] 
                 for later, day in parse_ons_upcoming(fetch(URLS["ons_yaklasan"].format(offset=offset))):
                     found.setdefault(later, day)
             except (OSError, ValueError, KeyError) as exc:
-                log(f"uyarı uk_tufe: ONS yayın takvimi okunamadı ({exc}); yalnız sonraki yayın günü yazılır")
+                log(f"uyarı uk_tufe: ONS yayın takvimi okunamadı ({exc}); ileri tarihlerin eski satırları kalır")
+                incomplete.add("uk_tufe")
                 break
         values = parse_ons_series(fetch(URLS["ons_seri"]))
         releases = sorted(((p, day, to_utc(day, *ONS_TIME)) for p, day in found.items()), key=lambda item: item[1])

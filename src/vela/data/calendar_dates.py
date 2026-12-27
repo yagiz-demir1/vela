@@ -1,7 +1,7 @@
 """Ekonomik takvimin elle tutulan küçük tabloları (G-1831, G-1832): kaynak sayfada henüz olmayan resmi tarihler ve
 dönemi "bir önceki ay" kuralına uymayan açıklamalar.
 
-Tarihler yalnızca kaynağın kendi takviminde o yıl hiç yoksa kullanılır; kaynak yayımlanınca onunki geçerlidir.
+Tarihler yalnızca kaynağın kendi takviminde o dönem yoksa kullanılır; kaynak yayımlayınca onunki geçerlidir.
 Yıl sonunda yenilenir: bir olayın ileri tarihi kalmazsa takvim iş akışı kırmızı olur (`calendar_fetch.problems`).
 """
 
