@@ -15,6 +15,7 @@ def fixture_map() -> dict[str, str]:
         cf.URLS["boj"]: "boj_mpm.html", cf.URLS["tcmb"]: "tcmb_takvim.html",
         cf.URLS["eurostat_takvim"]: "eurostat_takvim.ics", cf.URLS["ecb_hicp"]: "ecb_hicp.csv",
         cf.URLS["ons_seri"]: "ons_d7g7.json", cf.URLS["ons_son"]: "ons_son.html", cf.URLS["ons_onceki"]: "ons_onceki.html",
+        cf.URLS["ons_yaklasan"].format(offset=0): "ons_yaklasan.json", cf.URLS["ons_yaklasan"].format(offset=50): "ons_bos.json",
     }
     for year in ("2025", "2026"):
         urls[cf.URLS["ecb_kararlar"].format(year=year)] = f"ecb_kararlar_{year}.html"
@@ -25,7 +26,7 @@ def fixture_map() -> dict[str, str]:
     for code in ("CPIAUCNS", "PAYEMS", "UNRATE"):
         urls[cf.URLS["fred_seri"].format(code=code)] = f"fred_{code.lower()}.csv"
     # 08.12: Türkiye ve Japonya TÜFE (bilgisayardan indirildi; TÜİK listesi sadece TÜFE ve birkaç başka satıra indirildi)
-    for year in ("2024", "2025", "2026"):
+    for year in ("2024", "2025", "2026", "2027"):  # 2027: 27.12.2026'da boş listeydi
         urls[cf.URLS["tuik_takvim"].format(year=year)] = f"tuik_takvim_{year}.json"
     urls[cf.URLS["tcmb_tufe"]] = "tcmb_tufe.html"
     urls[cf.URLS["jp_takvim"]] = "jp_takvim.html"

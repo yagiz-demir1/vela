@@ -76,6 +76,7 @@ from vela.web.calendar_api import register_calendar_routes
 from vela.web.candles import (DAILY_TIMEFRAMES, HOURLY_TIMEFRAMES, VALID_TIMEFRAMES,  # noqa: F401
                               candles_to_json, check_timeframe, clean_candles, known_symbol, series_to_points,
                               unix_seconds)
+from vela.web.causality_api import register_causality_routes
 from vela.web.chart_data_api import register_chart_data_routes
 from vela.web.company_api import register_company_routes
 from vela.web.compare_api import register_compare_routes
@@ -555,6 +556,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_market_routes(app, read_daily=read_daily, prefetch=prefetch_daily)  # 06.12: piyasa özeti
     register_world_event_routes(app, read_daily=read_daily, prefetch=prefetch_daily)  # G-1600: olayların piyasa etkisi
     register_news_candidate_routes(app, read_daily=read_daily, prefetch=prefetch_daily)  # G-1611: günün kısa haber listesi
+    register_causality_routes(app, read_daily=read_daily, prefetch=prefetch_daily, events_source=events_source,  # G-1615: Nedensellik
+                              store_root=store_root)
     register_heatmap_routes(app, store_root=store_root, read_daily=read_daily, prefetch=prefetch_daily,  # G-1110: ısı haritası
                             refresh_daily=refresh_stored, read_record=lambda symbol: fundamentals_pit.on_hand(
                                 symbol, fundamentals_cache, fundamentals_pit_source))

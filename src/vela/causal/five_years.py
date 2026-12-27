@@ -1,0 +1,88 @@
+"""Nedensellik ekranının cevabı (G-1615): bir hissenin ya da sektörünün son beş yılı ve bloklar.
+
+- `parts`: beş yılın hareketi nereden geldi, yüzde puan; toplamı `move`dur. Bağı günlerin yarısından azında ölçülebilen nedenler
+  "other"da birleşir. Sektörü ölçülemeyen hissede yalnız "market" ve "own" vardır.
+- `blocks`: `vela.causal.blocks` satırları, ayrıca `moves` (nedenlerin blok boyunca kendi hareketi; faizde baz puan), `known` (bağı bloktan önce
+  ölçülebiliyor mu) ve `field` (sektörün kendi hareketi ve payları). Kaynakları `block_sources` ekler.
+- `days`, `change`: grafik; ilk günden önceki kapanışa göre yüzde.
+"""
+
+from __future__ import annotations
+
+import pandas as pd
+
+from vela.causal import blocks, influence
+from vela.causal.influence import CAUSES, Influence
+
+HISTORY = "2006-01-01"  # benzer günler buradan başlar; faiz, petrol ve altının fiyatı ondan önce eksik
+MEASURED = 20  # gün: bundan azı ölçülebilen hisse gösterilmez
+
+
+class TooShort(ValueError):
+    """Hissenin geçmişi ölçüm penceresinden kısa."""
+
+
+def begins(last: pd.Timestamp) -> str:
+    """Beş yıl, yıl başından: 27.12.2026'da ve 04.01.2027'de 2022, 2027 temmuzundan sonra 2023."""
+    return f"{(last - pd.DateOffset(months=54)).year}-01-01"
+
+
+def measure(symbol: str, closes: dict[str, pd.Series], *, sector: bool) -> tuple[Influence, pd.Series]:
+    """(paylar, kapanışlar); sektörün kapanışı günlük hareketlerinden kurulur."""
+    if not sector:
+        found = influence.measure(symbol, closes, HISTORY)
+        if len(found.days) < MEASURED:
+            raise TooShort(symbol)
+        return found, influence.real_closes(closes[symbol])
+    found = influence.measure_sector(symbol, closes, HISTORY)
+    if len(found.days) < MEASURED:
+        raise TooShort(symbol)
+    return found, (1 + found.days["move"] / 100).cumprod() * 100
+
+
+def _parts(days: pd.DataFrame, *, own: bool) -> tuple[float, list[dict]]:
+    move, points = blocks.together(days["move"].to_numpy(), days[list(blocks.PARTS)].to_numpy())
+    shares = dict(zip(blocks.PARTS, points.tolist(), strict=True))
+    if not days["by_sector"].any():
+        named, rest = ["market"], {}
+    else:
+        named = [name for name in CAUSES if name == "market" or days[f"{name}_known"].mean() >= 0.5]
+        others = [name for name in CAUSES if name not in named]
+        rest = {"other": sum(shares[name] for name in others)} if others else {}
+        rest["rest"] = shares["rest"]
+    kept = {name: shares[name] for name in named} | rest | ({"own": shares["own"]} if own else {})
+    return move, [{"name": name, "points": points} for name, points in kept.items()]
+
+
+def _field(rows: pd.DataFrame) -> dict | None:
+    """Sektörün kendi hareketi ve payları: hissenin payları, hissenin sektöre duyarlılığına bölünür."""
+    beta = rows["beta"]
+    if not rows["by_sector"].all() or (beta.abs() < 0.05).any():
+        return None
+    move, points = blocks.together((rows["sector"] / beta).to_numpy(), rows[[*CAUSES, "rest"]].div(beta, axis=0).to_numpy())
+    return {"move": move, "shares": dict(zip((*CAUSES, "rest"), points.tolist(), strict=True))}
+
+
+def _block(measured: Influence, block: dict) -> dict:
+    rows = measured.days.loc[block["start"]:block["end"]]
+    factors = measured.factors.loc[block["start"]:block["end"], list(CAUSES)]
+    moves = {name: float(factors[name].sum() if name == "rate" else ((1 + factors[name] / 100).prod() - 1) * 100) for name in CAUSES}
+    return {**block, "moves": moves, "known": {name: bool(rows[f"{name}_known"].iloc[0]) for name in CAUSES},
+            "beta": float(rows["beta"].iloc[0]), "field": _field(rows)}
+
+
+def answer(symbol: str, closes: dict[str, pd.Series], *, sector: bool = False) -> dict:
+    """`closes`: `influence.symbols_needed` serileri. Kısa geçmişte `TooShort`."""
+    measured, level = measure(symbol, closes, sector=sector)
+    days = measured.days
+    since = begins(days.index[-1])
+    recent = days.loc[since:]
+    move, parts = _parts(recent, own=not sector)
+    change = (((1 + recent["move"] / 100).cumprod() - 1) * 100).round(2)
+    yearly = ((1 + recent["move"] / 100).groupby(recent.index.year).prod() - 1) * 100
+    group = measured.peers
+    return {"symbol": symbol, "country": influence.country(symbol), "since": str(recent.index[0].date()), "until": str(recent.index[-1].date()),
+            "sector": {"name": group.name, "shared": group.shared, "count": len(group.members)} if group else None,
+            "move": move, "parts": parts, "years": [{"year": int(year), "move": float(value)} for year, value in yearly.items()],
+            "days": [str(day.date()) for day in recent.index], "change": change.tolist(),
+            "blocks": [_block(measured, block) for block in blocks.find(measured, level, since)]}

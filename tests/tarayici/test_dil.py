@@ -270,13 +270,18 @@ def test_english_data_health_page(app):
 def test_english_economic_calendar(app):
     open_in(app, "en")
     app.page.click("#sayfa-haberler")
-    app.page.wait_for_selector("#takvim-yaklasan tbody tr td.gun")
+    app.page.wait_for_selector("#takvim-liste .takvim-satir[data-olay]")
     assert turkish_leftovers(app) == []
-    days = app.page.eval_on_selector_all("#takvim-yaklasan td.gun, #takvim-gecmis td.gun", "es => es.map(e => e.innerText)")
+    days = app.page.eval_on_selector_all("#takvim-liste .takvim-gun", "es => es.map(e => e.innerText).filter(Boolean)")
     assert days and all(day[:3] in ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun") for day in days)
-    periods = app.page.eval_on_selector_all("#takvim-gecmis td.donem", "es => es.map(e => e.innerText)")
+    assert app.page.locator("#takvim .takvim-olay", has_text="Fed rate decision").count() >= 1
+    app.page.click("#takvim-gecmis")
+    periods = app.page.eval_on_selector_all("#takvim-liste .takvim-donem", "es => es.map(e => e.innerText)")
     assert any(period.startswith(("Oct ", "Nov ")) for period in periods)
-    assert app.page.locator("#takvim td.olay", has_text="Fed rate decision").count() >= 1
+    app.page.click("#takvim-liste [data-olay='us_tufe']")
+    assert app.page.inner_text(".takvim-ayrinti-ust a") == "Official page"
+    assert app.page.inner_text(".takvim-ayrinti-ust b") == "3.1%"
+    assert turkish_leftovers(app) == []
     assert app.problems == []
 
 

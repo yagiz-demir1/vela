@@ -174,7 +174,7 @@ def fake_events_source(ticker: str) -> dict:
 
 
 def fake_calendar() -> str:
-    """Ekonomik takvim (07.12): bugüne göre iki geçmiş, üç yaklaşan olay; internete çıkılmaz."""
+    """Ekonomik takvim (07.12): bugüne göre üç geçmiş, dört yaklaşan olay; internete çıkılmaz."""
     from datetime import date, timedelta
 
     from vela.data import calendar
@@ -183,11 +183,13 @@ def fake_calendar() -> str:
         return (date.today() + timedelta(days=offset)).isoformat()
 
     return calendar.to_csv([
+        calendar.make_row("fed_faiz", day(-45), time_utc="19:00", actual="3.875", previous="3.875"),
         calendar.make_row("tcmb_faiz", day(-40), time_utc="11:00", actual="36", previous="37"),
         calendar.make_row("us_tufe", day(-20), time_utc="13:30", period="2026-10", actual="3.1", previous="3"),
         calendar.make_row("fed_faiz", day(3), time_utc="19:00", previous="3.875"),
         calendar.make_row("tcmb_faiz", day(5), time_utc="11:00", previous="36"),
         calendar.make_row("uk_tufe", day(9), time_utc="07:00", period="2026-11", previous="3.6"),
+        calendar.make_row("fed_faiz", day(45), time_utc="19:00", previous="3.875"),
     ])
 
 
