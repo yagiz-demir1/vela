@@ -50,6 +50,7 @@ import { setupCrossTestPage } from './cross-test.js';
 import { setupParamSearchPage } from './param-search.js';
 import { setupParamProgress } from './param-progress.js';
 import { setupCalendarPage } from './calendar.js';
+import { setupCausalityPage } from './causality.js';
 import { openWorldEvent, setupWorldEventsPage } from './world-events.js';
 import { setupNewsPage } from './news.js';
 import { setupNewsArchivePage } from './news-archive.js';
@@ -446,6 +447,7 @@ async function start() {
   setupCrossTestPage({ getEditorCode: editorCode, onOpenSymbol: selectSymbol }); // G-540
   setupParamSearchPage({ getEditorCode: editorCode }); // G-830
   setupParamProgress(); // G-906: süren arama başka sayfalarda da görünür
+  setupCausalityPage(); // G-1791: Strateji atölyesi → Nedensellik
   setupWorldEventsPage(); // G-1601: Haberler → Olaylar
   setupCalendarPage(); // 07.12: ekonomik takvim
   setupNewsPage({ getSymbol: () => state.symbol }); // 11.12: Haberler → Başlıklar

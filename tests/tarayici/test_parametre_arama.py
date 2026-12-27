@@ -17,7 +17,7 @@ def test_tab_sits_between_ideas_and_cross_test(app):
     app.open()
     app.open_workshop("parametre")
     ids = app.page.eval_on_selector_all("#atolye-sekmeleri button", "bs => bs.map(b => b.id)")
-    assert ids == ["sayfa-gecmis", "sayfa-arastirma", "sayfa-parametre", "sayfa-capraz", "sayfa-karma"]
+    assert ids == ["sayfa-gecmis", "sayfa-arastirma", "sayfa-parametre", "sayfa-capraz", "sayfa-karma", "sayfa-nedensellik"]
     assert app.page.is_visible("#parametre") and not app.page.is_visible("#grafik")
     assert app.problems == []
 

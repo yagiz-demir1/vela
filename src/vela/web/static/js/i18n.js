@@ -161,7 +161,7 @@ function attributesSkipped(element) {
 }
 
 // Seçiciye bağlı çeviri varsa o, yoksa genel çeviri.
-function translateIn(element, text) {
+export function translateIn(element, text) {
   const maps = scoped.length ? scoped.filter(([selector]) => element.closest(selector)).map(([, entries]) => entries) : [];
   return t(text, 0, maps);
 }
