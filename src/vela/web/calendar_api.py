@@ -3,7 +3,8 @@
 GitHub her iş günü takvimi resmi kaynaklardan yeniler (`.github/workflows/ekonomik-takvim.yml`, `kayit/takvim`
 dalındaki `takvim.csv`). Program dosyayı oradan indirir; internet yoksa eldeki dosya gösterilir.
 
-- `GET /api/calendar?refresh=false`: bütün olaylar (eskiden yeniye), ülke ve tür adları, olay kataloğu.
+- `GET /api/calendar?refresh=false`: bütün olaylar (eskiden yeniye), ülke ve tür adları, olay kataloğu, yıllık değeri
+  hiç yayımlanmayan satırlar (`not_published`).
   Dosya bu bilgisayarda yoksa ya da `STALE_HOURS`'tan eskiyse (ya da `refresh` verilirse) önce GitHub'dan indirilir;
   indirilemezse eldeki dosya ve `warning` döner. Süzme ve "yaklaşan / geçmiş" ayrımı ekranda yapılır.
 Dosya: `veri/takvim/takvim.csv` (`VELA_TAKVIM_DOSYASI` ile değişir).
@@ -60,4 +61,4 @@ def register_calendar_routes(app: FastAPI, *, fetch: Callable[[], str] | None = 
                    "unit": event.unit, "source": event.source, "url": event.url, "revised": event.revised}
                   for event in calendar.EVENTS.values()]
         return {"rows": rows, "countries": calendar.COUNTRIES, "categories": calendar.CATEGORIES, "events": events,
-                "updated": updated, "warning": warning}
+                "not_published": sorted(calendar.NOT_PUBLISHED), "updated": updated, "warning": warning}

@@ -68,6 +68,12 @@ EVENTS = {event.code: event for event in (
 )}
 
 
+# G-1832: dönemi yanlış yazılmış eski satırlar; birleştirmede atılır (doğrusu: `us_istihdam:2025-09`).
+WRONG_IDS = frozenset({"us_istihdam:2025-10", "us_issizlik:2025-10"})
+# Kurumun yıllık değişim açıklamadığı dönemler: BLS Ekim 2025 endeksini toplamadığı için Ekim 2026'nın yıllığı yok.
+NOT_PUBLISHED = frozenset({"us_tufe:2026-10"})
+
+
 def row_id(event: str, date: str, period: str = "") -> str:
     """Veri açıklamaları dönemle (tarih değişse de aynı satır), faiz kararları tarihle tanınır."""
     return f"{event}:{period or date}"
@@ -128,7 +134,7 @@ def merge(old: list[dict], new: list[dict], *, refreshed: set[str], today: str) 
     fresh = {row["id"]: row for row in new}
     merged: dict[str, dict] = {}
     for row in old:
-        if row["id"] in fresh:
+        if row["id"] in fresh or row["id"] in WRONG_IDS:
             continue
         if row["event"] in refreshed and row["date"] >= today:
             continue
