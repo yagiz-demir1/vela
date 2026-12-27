@@ -33,6 +33,9 @@ IZINLI = {
     "vela.causal.event_suggestions": "yeni olay önerisi (iş akışı vela-veri'de)",
     # G-817: tür doğruluğu ölçümü; elle başlatılan iş akışı gizli vela-veri deposunda (python -m vela.causal.accuracy).
     "vela.causal.accuracy": "tür doğruluğu ölçümü (iş akışı vela-veri'de)",
+    # G-1612, G-1613: Nedensellik ekranının hesabı; ekran (G-1615) bağlanınca bu satırlar kalkar.
+    "vela.causal.influence": "Nedensellik ekranı bağlanana kadar (G-1615)",
+    "vela.causal.influence:measure_sector": "Nedensellik ekranı bağlanana kadar (G-1615)",
     # Komut satırı aracı: README ve testler belgeliyor (python -m vela.experiments.run).
     "vela.experiments.run": "deney komut satırı aracı",
     # Sabitler (G-242): testlerin sözleşme olarak okuduğu listeler.

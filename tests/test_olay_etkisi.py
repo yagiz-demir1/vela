@@ -81,9 +81,10 @@ def test_later_prices_do_not_change_earlier_numbers():
 
 
 def test_path_starts_twenty_days_before_and_is_zero_at_the_base():
-    path = event_effect.path(prices([110], fill=110), BASE)
-    assert len(path) == 20 + 1 + 60
-    assert path[20] == [DAYS[BASE].strftime("%Y-%m-%d"), 0.0] and path[21][1] == pytest.approx(0.1)
+    drawn = event_effect.path(prices([110], fill=110), BASE)
+    assert len(drawn["path"]) == 20 + 1 + 60 and drawn["path_at"] == 20
+    assert drawn["path"][20] == 0.0 and drawn["path"][21] == pytest.approx(0.1)
+    assert event_effect.path(prices([110], fill=110), 5)["path_at"] == 5  # fiyat olaydan 5 gün önce başlıyor
 
 
 def base_day(symbol: str, day: str, known: str | None = None) -> str:
@@ -133,7 +134,7 @@ def test_event_lists_the_strongest_market_first():
     closes = {"^GSPC": prices([101], fill=101), "GC=F": prices([90], fill=90), "^GDAXI": prices([103], fill=103)}
     rows = event_effect.effects([EVENT], closes)["olay"]
     assert [r["symbol"] for r in rows] == ["GC=F", "^GDAXI", "^GSPC"]
-    assert [("path" in r) for r in rows] == [True, False, False]  # tek grafik var: ilk piyasanın
+    assert all(len(r["path"]) == 81 and r["path_at"] == 20 for r in rows)  # tıklanan her piyasanın grafiği çizilir
     assert not any(r["own"] for r in rows)
 
 
@@ -141,6 +142,13 @@ def test_election_lists_its_own_index_first():
     closes = {"^GSPC": prices([90], fill=90), "^FTSE": prices([101], fill=101)}
     rows = event_effect.effects([ELECTION], closes)["secim"]
     assert [(r["symbol"], r["own"]) for r in rows] == [("^FTSE", True), ("^GSPC", False)]
+
+
+def test_vix_is_listed_last_however_much_it_moved():
+    """Ekranın öne çıkardığı piyasa ilk satırdır; VIX hep çok oynar, öne geçseydi her olayda o yazardı."""
+    closes = {"^GSPC": prices([101], fill=101), "^VIX": prices([180], fill=180)}
+    assert [r["symbol"] for r in event_effect.effects([EVENT], closes)["olay"]] == ["^GSPC", "^VIX"]
+    assert event_effect.effects([EVENT], {"^VIX": closes["^VIX"]}) == {"olay": []}
 
 
 def test_foreign_index_is_not_shown_for_a_world_event():
@@ -178,5 +186,5 @@ def test_api_measures_every_record_and_names_the_missing_market(client):
     assert set(answer["effects"]) == {r["id"] for r in world_events_api.world_events()}
     assert answer["missing"] == ["GC=F"]
     suez = answer["effects"]["suez-2021"]
-    assert {r["symbol"] for r in suez} == {"^GSPC", "^GDAXI", "^N225", "BZ=F"}
+    assert {r["symbol"] for r in suez} == {"^GSPC", "^GDAXI", "^N225", "BZ=F", "^VIX"}
     assert answer["effects"]["russia-2000"] == []  # öncesinde bir yıllık fiyat yok
