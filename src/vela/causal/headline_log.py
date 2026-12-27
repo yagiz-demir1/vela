@@ -972,8 +972,9 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
         hours = max(hours, (moment - since) / pd.Timedelta(hours=1) + READ_BACK_HOURS)
     hours = min(float(MAX_WINDOW_HOURS), max(hours, float(window or 0)))
     report: dict[str, dict] = {}
+    copies: dict[str, set[str]] = {}
     rows, failed = headlines.collect(fetch or news.default_fetch, moment, feeds, limit=COLLECT_LIMIT, per_feed=PER_FEED,
-                                     window_hours=hours, report=report)
+                                     window_hours=hours, report=report, copies=copies)
     files = _all_files(folder)
     # G-800: son iki ay yetmez; 28.11'de bekleyen başlık 02.01'de (35 gün sonra) üçüncü dosyadadır
     general = {path.name: load(path, ALL_COLUMNS) for path in files[-RECENT_FILES:]}
@@ -1012,9 +1013,10 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     elif discard:
         screened = []
     not_asked = 0
+    # bu taramada akışlarda duran ve son günlerde görülen (başlık, kaynak) çiftleri
+    pool = sorted({(key, source) for key, found in copies.items() for source in found} | set(zip(seen["key"], seen["source"], strict=True)))
     if prices is not None and asked:  # G-1980
-        pool = {(headlines._key(row["title"]), row["source"]) for row in rows} | set(zip(seen["key"], seen["source"], strict=True))
-        wanted = headline_rule.worth_asking(asked, sorted(pool))
+        wanted = headline_rule.worth_asking(asked, pool)
         if len(asked) >= FLOOD_MIN and sum(wanted) < headline_rule.ASK_FLOOR * len(asked):
             filter_error = "; ".join(filter(None, (filter_error, f"söz listesi {len(asked)} yeni başlığın yalnız {sum(wanted)} "
                                                    "tanesini seçti; bozulmuş olabilir, hepsi modele gönderildi")))
@@ -1055,14 +1057,14 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     added = stored[stored["important"] == "1"][list(COLUMNS)]
     backlog = _Backlog(folder, batch, used, unavailable) if batch is not None else None
     # G-1050: ertelenen yeni satırlar bu taramanın işine girsin diye eski satırlarla birlikte verilir
-    pool = {**general, NEW_ROWS: held} if deferred and len(held) else general
-    changed, touched, redone, answered = _reclassify(pool, ask, catalog, codes, moment, name, open_events,  # hata yükseltmez
+    old_rows = {**general, NEW_ROWS: held} if deferred and len(held) else general
+    changed, touched, redone, answered = _reclassify(old_rows, ask, catalog, codes, moment, name, open_events,  # hata yükseltmez
                                            whole=len(files) <= len(general), unavailable=unavailable,
                                            halted=bool(model_error), backlog=backlog, skip=skip,
                                            discard=discard)
     removed += answered
     changed.pop(NEW_ROWS, None)  # yeni satırlar aşağıda `held` ile eklenir
-    if pool is not general:
+    if old_rows is not general:
         redone["stale"] -= len(held)  # `stale`: önceden bekleyen ya da eski sürüm satır
     model_error = model_error or redone.pop("model_error", "")
     filtered += redone.pop("filtered", 0)
@@ -1073,6 +1075,7 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
         frame = pd.concat({**general, **changed}, names=["file", "row"])
         labels = []
         try:
+            _add_traces(folder, headline_rule.echoes(frame, pool, moment), moment)
             labels, rule, ruled = headline_rule.settle(frame, breadth(frame, _traces(folder)), rule, moment, prices)
         except Exception as error:  # noqa: BLE001 — karar sonraki taramaya kalır, bu taramanın başlıkları kaybolmaz; iş kırmızı biter
             ruled = {"error": f"{type(error).__name__}: {error}"[:300]}

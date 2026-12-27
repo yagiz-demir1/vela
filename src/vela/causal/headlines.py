@@ -109,14 +109,16 @@ def _key(title: str) -> str:
 def collect(fetch: news.Fetch, moment: pd.Timestamp,
             feeds: tuple[news.Source, ...] | None = None, limit: int = MAX_TITLES,
             per_feed: int = MAX_PER_FEED, *, window_hours: float = WINDOW_HOURS,
-            report: dict[str, dict] | None = None) -> tuple[list[dict], dict[str, str]]:
+            report: dict[str, dict] | None = None,
+            copies: dict[str, set[str]] | None = None) -> tuple[list[dict], dict[str, str]]:
     """Kaynakları okur → (başlıklar, okunamayan kaynaklar {ad: hata}). Başlıklar: son `window_hours` saat, aynı başlık
     bir kez (en yeni yayın), en yeni üstte (yayın zamanı olmayan sona; bugünün sayılır), en çok `limit` (`MAX_TITLES`);
     {"n", "title", "url", "source", "date", "published"}.
 
     `report` (G-802) verilirse kaynak kodu → okuma sonucu yazılır (`scan_health.step` için): okunamayan kaynakta
     {"error"}; okunanda {"items", "newest", "oldest" (akıştaki tarihli başlıkların en yenisi ve en eskisi, pencereden
-    bağımsız; tarihli başlık yoksa None), "mark" (başlık listesinin izi: liste değişmediyse aynı kalır)}."""
+    bağımsız; tarihli başlık yoksa None), "mark" (başlık listesinin izi: liste değişmediyse aynı kalır)}.
+    `copies` (G-1980) verilirse katlanmış başlık → onu yazan bütün kaynaklar: ajans haberi birçok sitede aynı başlıkla çıkar."""
     feeds = FEEDS if feeds is None else feeds
     moment = pd.Timestamp(moment)
     found: dict[str, dict] = {}
@@ -156,6 +158,8 @@ def collect(fetch: news.Fetch, moment: pd.Timestamp,
         recent.sort(key=lambda entry: (entry[0] is None, -(entry[0].value if entry[0] is not None else 0), entry[1]))
         for at, _, item in recent[:per_feed]:
             row = {"title": item["title"], "url": item["url"], "source": source.title, "topic": topic, "at": at}
+            if copies is not None:
+                copies.setdefault(_key(item["title"]), set()).add(source.title)
             old = found.get(_key(item["title"]))
             if old is None or (at is not None and (old["at"] is None or at > old["at"])):
                 found[_key(item["title"])] = row

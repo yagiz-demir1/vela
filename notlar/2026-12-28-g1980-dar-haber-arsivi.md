@@ -10,11 +10,13 @@ Arşive günde 300–400 başlık giriyordu; piyasayı gerçekten oynatan haber 
 3. **Eski satırlar (G-1982).** Aynı kural ilk taramada kayıtta duranlara da uygulanır. Çıkanlar kayıt dalının geçmişinde ve ayrı
    yedekte durur.
 
-## Ölçüm (gerçek kayıt, 11–23.12.2026)
-- 18.266 satırdan 102 olay kaldı: günde ortalama 8, en az 1, en çok 18. 24–27.12 iki kapanışı bekliyor.
-- Modele giden pay %50. En az 8 kuruluşun yazdığı 54 olayın 53'ü ön elemeyi geçti.
+## Ölçüm (gerçek kayıt, 11–27.12.2026)
+- Eski satırlar: 18.266 satırdan 15.541'i çıkıyor. 11–23.12'den 102 olay kalıyor (günde 1–18, ortalama 8); 2.600 kadar satır iki
+  kapanışı bekliyor (Noel tatili).
+- Modele giden pay yaklaşık %50. En az 8 kuruluşun yazdığı 54 olayın 53'ü ön elemeyi geçti.
 - Ön eleme, kuralın saklayacağı 93 olayın 7'sini kaybettirdi. Söz listesi aynı günlere bakılarak yazıldı: gerçek kayıp daha büyük
   olabilir. Bakılmamış iki günde (24–25.12) geniş yazılan 8 olayın 2'si kayboldu; sayı küçük.
+- Modele gitmeyen benzer başlıkların kaynağı da sayılıyor (`echoes`); aynı benzerlikteki çiftlerin %73'üne model de aynı olayı yazmıştı.
 - Hafta sakindi: borsanın sert oynadığı bir gün bu dönemde yok.
 
 ## Karar: endeksin oynaması tek başına yetmez
