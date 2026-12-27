@@ -68,7 +68,7 @@ RESULT_AREA = """(id) => {
 }"""
 
 
-def _workshop_areas(browser, server, size):
+def _workshop_areas(browser, server, size, mix_result=False):
     """Her atölye sayfasında (Geriye dönük testte her kaynakta) sonuç bölümünün ölçüleri."""
     context = browser.new_context(viewport=size, locale="tr-TR")
     context.add_init_script(GUIDE_SEEN_SCRIPT)
@@ -78,6 +78,8 @@ def _workshop_areas(browser, server, size):
     for name in WORKSHOP:
         app.open_workshop(name)
         app.page.wait_for_load_state("networkidle")
+        if name == "karma" and mix_result:  # G-1854: sonuç bölümü ilk testten sonra görünür
+            app.page.evaluate("() => { document.getElementById('portfoy-sonuclar').hidden = false; }")
         if name != "arastirma":
             areas[name] = app.page.evaluate(RESULT_AREA, name)
             continue
@@ -92,7 +94,7 @@ def _workshop_areas(browser, server, size):
 
 def test_workshop_pages_scroll_as_a_whole_in_a_small_window(browser, server):
     """26.12: küçük pencerede üst form sabit kalıp sonucu ince bir şeride sıkıştırmaz; sayfa sonuna kadar kayar."""
-    areas = _workshop_areas(browser, server, {"width": 1100, "height": 620})
+    areas = _workshop_areas(browser, server, {"width": 1100, "height": 620}, mix_result=True)
     for name, area in areas.items():
         assert area["height"] >= min(460, area["room"]) - 1, (name, area)
         assert area["below"] <= 1 and area["sideways"] <= 0, (name, area)

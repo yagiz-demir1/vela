@@ -155,13 +155,13 @@ def test_long_equity_curve_fits_from_first_to_last_day(app, width):
     app.open()
     shown = """() => { const r = window.egri.timeScale().getVisibleLogicalRange(); return [r.from, r.to]; }"""
     app.page.evaluate("""async (width) => {
-      const { equityChart } = await import('/static/js/equity-chart.js');
+      const { linesChart } = await import('/static/js/equity-chart.js');
       const box = document.createElement('div');
       box.id = 'egri-kutusu';
       box.style.cssText = `position:fixed;left:0;top:0;width:${width}px;height:200px`;
       document.body.append(box);
       const points = Array.from({ length: 6500 }, (_, i) => ({ time: 946684800 + i * 86400, value: 1 + i / 1000 }));
-      window.egri = equityChart(box, { equity: points, benchmark_equity: points });
+      window.egri = linesChart(box, [{ points, color: '--soluk' }, { points, color: '--parlak', width: 2 }]);
     }""", width)
     settle(app)
     first, last = app.page.evaluate(shown)
@@ -175,9 +175,12 @@ def test_long_equity_curve_fits_from_first_to_last_day(app, width):
 
 def test_every_equity_curve_uses_the_shared_fit():
     """Sermaye eğrisi çizen her sayfa ortak sığdırmayı kullanır; doğrudan `fitContent` yalnız fiyat grafiğinde kalır."""
-    for name in ("equity-chart", "strategy", "strategy-portfolio", "strategy-factor", "research"):
+    for name in ("equity-chart", "strategy", "strategy-factor"):
         text = (STATIC_DIR / "js" / f"{name}.js").read_text(encoding="utf-8")
         assert "fitCurve(" in text and "fitContent" not in text, name
+    for name, shared in (("strategy-portfolio", "linesBox("), ("research", "historySummary("), ("report-charts", "linesChart(")):
+        text = (STATIC_DIR / "js" / f"{name}.js").read_text(encoding="utf-8")  # G-1851, G-1854: eğriyi equity-chart'a çizdirir
+        assert shared in text and "createChart" not in text and "addSeries" not in text and "fitContent" not in text, name
 
 
 # ---------- Küçük bulgular (G-1495…G-1499) ----------
