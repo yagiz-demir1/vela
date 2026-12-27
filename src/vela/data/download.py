@@ -4,6 +4,7 @@ Faiz (`rates_fetch`), makro (`macro_update`) ve takvim (`calendar_fetch`) günce
 döngü üçünde de kopyaydı. Bu modüller GitHub iş akışlarında çalışır; program açıkken çağrılmaz.
 """
 
+import http.client
 import time
 import urllib.request
 
@@ -20,7 +21,7 @@ def fetch_bytes(url: str, headers: dict[str, str], label: str | None = None, dat
         try:
             with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310 (sabit https adresi)
                 return response.read()
-        except OSError as exc:
+        except (OSError, http.client.HTTPException) as exc:  # HTTPException: bağlantı içeriğin ortasında kesildi
             last_error = exc
             if attempt + 1 < ATTEMPTS:
                 time.sleep(5 * (attempt + 1))
