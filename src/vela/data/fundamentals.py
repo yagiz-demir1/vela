@@ -832,6 +832,7 @@ def _drop_empty_periods(result: dict[str, Any]) -> None:
     for row in tables:
         row["values"] = [row["values"][i] for i in kept]
     result["columns"] = [result["columns"][i] for i in kept]
+    result["ends"] = [result["ends"][i] for i in kept]
     result["growth"] = {key: [values[i] for i in kept] if values else values for key, values in result["growth"].items()}
 
 
@@ -918,6 +919,7 @@ def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_
         "card_version": CARD_VERSION,
         "period": period,
         "columns": columns,
+        "ends": ends,
         "income": [],
         "balance": [],
         "cashflow": [],

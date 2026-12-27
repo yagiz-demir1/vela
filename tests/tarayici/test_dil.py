@@ -290,10 +290,20 @@ def test_english_economic_calendar(app):
 def test_english_financials_tab(app):
     open_in(app, "en")
     app.page.goto(app.base_url + "#THYAO.IS/finansallar")
-    app.page.wait_for_selector("#finansal-ozet .kart")
-    assert turkish_leftovers(app) == []
-    assert app.page.locator("#finansal-ozet .kart", has_text="Market cap").count() == 1
+    app.page.wait_for_selector("#egilim-grafik svg")
+    assert app.page.locator("#finansal-ozet .rakam", has_text="Market cap").count() == 1
+    assert app.page.inner_text("#finansal-birim") == "million $"
+    app.page.click("#finansal-tablo .kalem-dugmesi")
+    app.page.click("#karsilastir")
+    app.page.wait_for_selector("#karsilastirma-tablo tbody tr")
+    for key in ("tutar", "marj", "fd_favok", "peg"):  # açık grafiğin yazıları ve "?" ipuçları (kapalıyken de)
+        app.page.click(f'#finansal-ozet [data-grafik="{key}"]')
+        assert turkish_leftovers(app) == []
+        tips = " ".join(app.page.locator("#finansallar .soru-metin").all_text_contents())
+        assert [c for c in tips if c in TURKISH_LETTERS] == [], tips
+    app.page.click('#finansal-para [data-para="kendi"]')
     assert app.page.inner_text("#finansal-birim") == "billion ₺"
+    assert turkish_leftovers(app) == []
     app.page.click('#finansal-kontroller button[data-donem="quarterly"]')
     app.page.wait_for_function("() => /\\d{4} Q[1-4]/.test(document.getElementById('finansal-tablo').innerText)")
     assert turkish_leftovers(app) == []

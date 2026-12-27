@@ -186,6 +186,9 @@ def prepare_environment(data: Path, bundle: Path | None, env: MutableMapping[str
         changes = env.get("VELA_UYELIK_DOSYASI")
         if not changes or not Path(changes).is_file():
             env["VELA_UYELIK_DOSYASI"] = str(bundle / "veri" / "endeks_degisiklikleri.csv")
+        report_days = env.get("VELA_BILANCO_GUNLERI")  # BIST bilançolarının KAP günleri (G-1885)
+        if not report_days or not Path(report_days).is_file():
+            env["VELA_BILANCO_GUNLERI"] = str(bundle / "veri" / "bilanco_gunleri.csv")
         # Politika faizleri ve enflasyon serileri de pakette (06.12): yoksa exe'de nakit faizi ve reel getiri
         # hesaplanamıyordu (depo kökü aranıyor, pakette yok).
         # Jeopolitik risk endeksi (G-427): hizalı tablo (vela.data.panel) kurulurken okunur.

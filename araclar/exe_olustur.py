@@ -55,6 +55,7 @@ def pyinstaller_args() -> list[str]:
         "--add-data", f"{ROOT / 'src' / 'vela' / 'web' / 'static'}{sep}vela/web/static",
         "--add-data", f"{ROOT / 'veri' / 'semboller.csv'}{sep}veri",
         "--add-data", f"{ROOT / 'veri' / 'endeks_degisiklikleri.csv'}{sep}veri",  # endeks üyelik geçmişi
+        "--add-data", f"{ROOT / 'veri' / 'bilanco_gunleri.csv'}{sep}veri",  # BIST bilançolarının KAP günleri (G-1885)
         "--add-data", f"{ROOT / 'veri' / 'faiz'}{sep}veri/faiz",  # politika faizleri (nakit faizi, piyasa özeti)
         "--add-data", f"{ROOT / 'veri' / 'makro'}{sep}veri/makro",  # enflasyon serileri (reel getiri)
         "--add-data", f"{ROOT / 'veri' / 'jeopolitik'}{sep}veri/jeopolitik",  # jeopolitik risk endeksi (G-427)

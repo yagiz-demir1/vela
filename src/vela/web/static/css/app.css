@@ -246,28 +246,12 @@ a:hover { color: var(--parlak); }
 .finansal-baslik { font-size: 20px; font-weight: 600; color: var(--parlak); margin-bottom: 24px; }
 .finansal-mesaj { padding: 40px; text-align: center; color: var(--soluk); border: 1px solid var(--kenar); border-radius: 12px; font-size: 14px; }
 .finansal-mesaj:empty { display: none; }
-.finansal-kontroller { display: flex; gap: 8px; margin-bottom: 16px; }
 .finansal-ozet { display: grid; gap: 14px; margin-bottom: 8px; }
-.finansal-ozet .oran-grubu h3 { margin: 0 0 6px; color: var(--soluk); font-size: 12px; font-weight: 600; }
 .finansal-ozet .kartlar { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
 .finansal-dayanak { margin: 0 0 4px; color: var(--soluk); font-size: 12px; }
-.finansal-dayanak span { display: block; }
-.finansal-tablo tr.degisim-satiri td { color: var(--soluk); font-size: 12px; }
-.finansal-tablo tr.degisim-satiri td:first-child { padding-left: 22px; }
-/* 08.12: tabloların kaynağı (BIST: İş Yatırım, diğerleri: Yahoo) */
-.finansal-kaynak { margin: 0 0 20px; color: var(--soluk); font-size: 12px; }
-.finansal-kaynak:empty { display: none; }
 .finansal-ozet .kart { padding: 12px 14px; border: 1px solid var(--kenar); border-radius: 8px; background: var(--kontrol); }
 .finansal-ozet .etiket { display: block; color: var(--soluk); font-size: 12px; margin-bottom: 6px; }
 .finansal-ozet .deger { display: block; color: var(--parlak); font-size: 18px; font-weight: 600; }
-.finansal-tablo-konteyner { margin-bottom: 40px; }
-/* G-204: benzer şirketlerle karşılaştırma */
-.finansal-karsilastirma { margin-bottom: 28px; padding: 14px 16px; border: 1px solid var(--kenar); border-radius: 8px; }
-.finansal-karsilastirma[hidden] { display: none; }
-.karsilastirma-kontroller input { padding: 5px 10px; font: inherit; }
-.finansal-karsilastirma header { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-.karsilastirma-kontroller { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
-.karsilastirma-kontroller input { width: 260px; max-width: 100%; }
 /* G-1635: sembol kutusunun altındaki seçenekler */
 .sembol-oneri-kutusu { position: relative; min-width: 0; }
 .sembol-onerileri { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; display: flex; flex-direction: column; width: 320px; max-width: 80vw; padding: 4px; background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / 35%); }
@@ -276,39 +260,8 @@ a:hover { color: var(--parlak); }
 .sembol-onerileri button:hover, .sembol-onerileri button[aria-selected="true"] { background: var(--kenar); }
 .sembol-onerileri .oneri-ad { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .sembol-onerileri .sembol { color: var(--soluk); }
-.karsilastirma-kaydirma { overflow-x: auto; margin-bottom: 8px; }
-.finansal-tablo.karsilastirma-tablo { table-layout: auto; width: max-content; min-width: 100%; }
-.finansal-tablo.karsilastirma-tablo th, .finansal-tablo.karsilastirma-tablo td { overflow: visible; text-overflow: clip; padding-left: 10px; }
-.finansal-tablo.karsilastirma-tablo th { white-space: normal; vertical-align: bottom; }
-.finansal-tablo.karsilastirma-tablo th:first-child, .finansal-tablo.karsilastirma-tablo td:first-child { width: auto; min-width: 210px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
-.karsilastirma-tablo tr.secili td { background: var(--kontrol); color: var(--parlak); font-weight: 600; }
-.karsilastirma-tablo tr.ortanca td { color: var(--soluk); border-top: 1px solid var(--kenar-koyu); }
-.karsilastirma-tablo a { color: inherit; text-decoration: none; }
-.karsilastirma-tablo a:hover { text-decoration: underline; }
-.karsilastirma-tablo .sembol { color: var(--soluk); margin-left: 6px; font-size: 11px; }
-#karsilastirma-mesaj .not + .not { margin-left: 6px; }
-.karsilastirma-tablo button.kaldir { padding: 0 6px; border: 0; background: none; color: var(--soluk); cursor: pointer; }
-.finansal-birim { margin-bottom: 4px; padding-right: 8px; color: var(--soluk); font-size: 11px; text-align: right; }
-.finansal-tablo { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; }
-/* G-923: çok dönemde tablo yana kayar; kalem adı solda, dönemler üstte sabit kalır (62 sütun ekrana sıkışıyordu). */
 .finansal-kaydirma { overflow: auto; max-height: 75vh; border: 1px solid var(--kenar); border-radius: 8px; }
 .finansal-kaydirma th { position: sticky; top: 0; z-index: 1; background: var(--panel); }
-.finansal-kaydirma .finansal-tablo :is(th, td):first-child { position: sticky; left: 0; z-index: 2; max-width: 340px; background: var(--panel); border-right: 1px solid var(--kenar); }
-.finansal-kaydirma .finansal-tablo th:first-child { z-index: 3; }
-.kalem-dugmesi { max-width: 100%; padding: 0; overflow: hidden; color: inherit; background: none; border: 0; font: inherit; text-align: left; text-overflow: ellipsis; cursor: pointer; }
-.kalem-dugmesi:hover { text-decoration: underline; }
-.kalem-dugmesi[aria-pressed="true"] { color: var(--parlak); font-weight: 600; }
-.grafik-karti.kalem-karti { margin-bottom: 16px; }
-.finansal-tablo th, .finansal-tablo td {
-  padding: 10px 8px; border-bottom: 1px solid var(--izgara); text-align: right;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.finansal-tablo th { color: var(--soluk); font-weight: 500; font-size: 11px; }
-.finansal-tablo th:first-child, .finansal-tablo td:first-child { min-width: 200px; color: var(--yazi); text-align: left; }
-.finansal-tablo.ayrinti-tablo th:first-child, .finansal-tablo.ayrinti-tablo td:first-child { min-width: 260px; }
-.finansal-tablo.ayrinti-tablo td { padding-top: 6px; padding-bottom: 6px; }
-.finansal-tablo tbody tr:hover { background: var(--kontrol); }
-.finansal-tablo td { font-variant-numeric: tabular-nums; font-size: 12px; }
 
 /* G-1620: endeksin bileşenleri (Finansallar'ın yerinde) */
 .endeks-tablosu th button { padding: 0; color: inherit; background: none; border: 0; font: inherit; cursor: pointer; }
@@ -677,29 +630,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .kosul-kutucugu .kutucuk-sil:hover { color: var(--parlak); }
 
 /* Finansallar grafikleri ve bilgi kutuları (G-102) */
-.finansal-grafikler { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-bottom: 6px; }
-/* Oran geçmişi (G-923) */
-.finansal-egilim { margin-bottom: 24px; }
-.egilim-ust { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
-.egilim-ozet { display: flex; align-items: baseline; align-content: flex-start; flex-wrap: wrap; gap: 0 12px; min-height: 46px; color: var(--ikincil); font-size: 12px; }
-.egilim-ozet .simdi { color: var(--parlak); font-size: 20px; font-weight: 600; }
-.egilim-ozet .anahtar { display: inline-flex; align-items: center; gap: 5px; }
-.egilim-ozet i { width: 12px; height: 3px; border-radius: 2px; }
-.egilim-ozet b { color: var(--parlak); }
-.egilim-grafik svg { cursor: crosshair; user-select: none; }
-.egilim-grafik .bant { fill: var(--ozet-1); opacity: 0.1; }
-.egilim-grafik .ortanca { stroke: var(--ikincil); stroke-width: 1.5; stroke-dasharray: 6 4; }
-.egilim-grafik .egilim { fill: none; stroke-width: 2; stroke-linejoin: round; }
-.egilim-grafik .son { stroke: var(--panel); stroke-width: 2; }
-.egilim-grafik .tahmini { stroke-width: 1.6; stroke-dasharray: 1 4; stroke-linecap: round; } /* G-1195: tahmini FAVÖK */
-.egilim-grafik .kesin { stroke: var(--panel); stroke-width: 1; }
-.egilim-neden { display: block; margin-top: 6px; font-size: 12px; }
-.egilim-grafik .secim { fill: var(--vurgu); opacity: 0.15; }
-.egilim-grafik .imlec { stroke: var(--soluk); }
 .egilim-ipucu { position: fixed; z-index: 50; display: flex; gap: 12px; padding: 6px 10px; border: 1px solid var(--kenar-koyu); border-radius: 6px; background: var(--kontrol); color: var(--yazi); font-size: 12px; white-space: nowrap; pointer-events: none; }
-.grafik-karti { margin: 0; padding: 12px 14px; border: 1px solid var(--kenar); border-radius: 8px; background: var(--panel); }
-.grafik-karti figcaption { display: flex; justify-content: space-between; color: var(--parlak); margin-bottom: 6px; }
-.grafik-karti .birim { color: var(--soluk); font-size: 12px; }
 .grafik-notu { margin: 6px 0 0; color: var(--soluk); font-size: 12px; }
 .grafik-notu:empty { display: none; }
 .finansal-bilgi { grid-column: 2; grid-row: 2 / span 6; display: flex; flex-direction: column; gap: 12px; }
@@ -2184,7 +2115,7 @@ button.takvim-satir[aria-expanded="true"] { background: var(--kontrol); }
 .secenek { display: inline-flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 10px; color: var(--ikincil); background: none; border: 0; border-radius: 8px; font: inherit; white-space: nowrap; cursor: pointer; }
 .secenek[hidden] { display: none; }
 .secenek:hover { background: var(--kontrol); }
-.secenek[aria-pressed="true"] { color: var(--parlak); background: var(--kontrol-ust); }
+.secenek:is([aria-pressed="true"], #karsilastir[aria-expanded="true"]) { color: var(--parlak); background: var(--kontrol-ust); }
 .secenek:focus-visible { outline: 2px solid var(--vurgu); outline-offset: 2px; }
 .secenek .sayi { color: var(--soluk); font-size: 13px; }
 .dikey-cizgi { flex: none; width: 1px; height: 20px; margin: 0 8px; background: var(--kenar); }
@@ -2370,3 +2301,151 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
 /* "Süre" ipucu kısa tabloda kesilmesin: geniş pencerede çerçeve kırpmaz, dar pencerede ipucu altta sabit durur. */
 @media (min-width: 901px) { #bolum-takip { overflow: visible; } }
 @media (max-width: 900px) { #acik-takipler .soru .soru-metin { position: fixed; inset: auto 12px 64px; z-index: 30; width: auto; max-width: none; } }
+
+/* G-1888: Finansallar (Ekonomik takvim ve Strateji atölyesi dili): sütun ve kutu yok, bölümler ince çizgiyle ayrılır, sayfa tek parça kayar. */
+#finansallar { display: block; padding: 0 20px 60px; font-size: 14px; line-height: 1.45; font-variant-numeric: tabular-nums; container-type: inline-size; }
+#finansallar[hidden] { display: none; }
+#finansallar > * { box-sizing: border-box; width: min(1440px, 100%); margin-inline: auto; }
+#finansallar .soluk { color: var(--soluk); }
+#finansallar .soluk-not:empty { display: none; }
+#finansallar .soluk-not { padding: 12px; }
+#finansallar .soru { flex: none; margin-left: 0; }
+#finansallar .soru-metin { font-size: 13px; font-weight: 400; white-space: normal; }
+#finansallar .soru-metin > span { display: block; }
+#finansallar .soru-metin > span + span { margin-top: 4px; }
+#finansallar .sagda > span .soru-metin { left: auto; right: -4px; }
+#finansallar :is(button, a):focus-visible { outline: 2px solid var(--vurgu); outline-offset: 2px; border-radius: 6px; }
+.finansal-satir { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 18px 0; }
+.finansal-satir h2 { margin: 0 4px 0 12px; color: var(--parlak); font-size: 16px; font-weight: 600; }
+.finansal-satir > .secenek-grubu { display: flex; flex-wrap: wrap; gap: 2px; }
+.finansal-ust { border-bottom: 1px solid var(--kenar-koyu); }
+.finansal-bolum { border-top: 1px solid var(--kenar-koyu); }
+.finansal-bolum > .finansal-satir { padding-bottom: 10px; }
+#finansallar .sagda { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-left: auto; }
+#finansallar [hidden] { display: none; }
+.finansal-adi { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-left: 12px; }
+.finansal-adi h1 { margin: 0; color: var(--parlak); font-size: 20px; font-weight: 600; line-height: 1.3; }
+.finansal-adi .sembol { color: var(--soluk); }
+.kucuk-secim { display: flex; flex-wrap: wrap; gap: 2px; }
+.kucuk-secim button { padding: 4px 8px; color: var(--soluk); background: none; border: 0; border-radius: 6px; font: inherit; font-size: 13px; cursor: pointer; }
+.kucuk-secim button:hover { color: var(--parlak); }
+.kucuk-secim button[aria-pressed="true"] { color: var(--parlak); background: var(--kontrol-ust); }
+/* Büyük rakamlar: geçmişi olan rakam aynı zamanda grafiğin düğmesidir. */
+.finansal-rakamlar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding: 18px 0; }
+.finansal-rakamlar .rakam { display: block; box-sizing: border-box; min-width: 0; padding: 10px 12px; color: inherit; background: none; border: 0; border-radius: 10px; font: inherit; text-align: left; }
+.finansal-rakamlar button.rakam { cursor: pointer; }
+.finansal-rakamlar button.rakam:is(:hover, [aria-pressed="true"]) { background: var(--kontrol); }
+.finansal-rakamlar .etiket { display: block; color: var(--ikincil); }
+.finansal-rakamlar strong { display: block; margin-top: 4px; color: var(--parlak); font-size: 27px; font-weight: 600; line-height: 1.25; white-space: nowrap; }
+.finansal-rakamlar small { display: block; min-height: 19px; color: var(--soluk); font-size: 13px; white-space: nowrap; }
+.kucuk-gecmis { display: block; height: 34px; margin-top: 8px; }
+.kucuk-gecmis svg { display: block; width: 100%; height: 34px; overflow: visible; }
+.kucuk-gecmis path { fill: none; stroke: var(--soluk); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+[aria-pressed="true"] > .kucuk-gecmis path { stroke: var(--suren); }
+/* Sığmayan grup alt satıra iner (Almancada adlar uzun); satır başındaki çizgi solda gizli kalır. */
+.finansal-serit { display: flex; flex-wrap: wrap; row-gap: 14px; overflow: hidden; padding: 14px 0; border-top: 1px solid var(--kenar-koyu); }
+.finansal-serit > div { flex: 1 0 auto; margin-left: -1px; padding: 0 12px; border-left: 1px solid var(--kenar); }
+.finansal-serit .bas { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 4px -10px; padding: 4px 10px; color: var(--ikincil); background: none; border: 0; border-radius: 7px; font: inherit; }
+.finansal-serit button.bas { cursor: pointer; }
+.finansal-serit button.bas:hover { background: var(--kontrol); }
+.finansal-serit button.bas[aria-pressed="true"] { color: var(--parlak); background: var(--kontrol-ust); }
+.finansal-serit .bas path { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.finansal-serit .oranlar { display: grid; grid-auto-flow: column; grid-auto-columns: auto; justify-content: start; gap: 4px 14px; }
+.finansal-serit .etiket { display: block; color: var(--soluk); font-size: 12px; white-space: nowrap; }
+.finansal-serit .deger { color: var(--parlak); font-size: 16px; font-weight: 500; white-space: nowrap; }
+#finansallar .yukari { color: var(--yukari); }
+#finansallar .asagi { color: var(--asagi); }
+/* Kayarak açılan bölüm: grafik, kalem grafiği, benzer şirketler. */
+.kayan { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 320ms cubic-bezier(0.3, 0.7, 0.2, 1); }
+.kayan > div { min-width: 0; min-height: 0; overflow: hidden; visibility: hidden; transition: visibility 320ms; }
+.kayan.acik { grid-template-rows: 1fr; }
+.kayan.acik > div { visibility: visible; }
+.kayan.acik:has(.soru:is(:hover, :focus)) > div { overflow: visible; } /* ipucu kesilmesin */
+.egilim-kutu { padding: 14px 12px 18px; border-top: 1px solid var(--kenar-koyu); }
+.egilim-ust { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 10px; }
+.egilim-ozet { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; min-height: 20px; color: var(--ikincil); }
+.egilim-ozet .anahtar { display: inline-flex; align-items: center; gap: 7px; }
+.egilim-ozet b { color: var(--parlak); font-weight: 600; }
+.kesik-ornek { width: 16px; border-top: 1.5px dashed var(--soluk); }
+.egilim-grafik { min-height: 40px; }
+.egilim-grafik svg { display: block; cursor: crosshair; user-select: none; touch-action: pan-y; }
+.egilim-grafik .bant { fill: var(--soluk); opacity: 0.13; }
+.egilim-grafik .ortanca { stroke: var(--soluk); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.egilim-grafik .egilim { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.egilim-grafik .tahmini { stroke-dasharray: 1.5 4; stroke-linecap: round; } /* G-1195: tahmini FAVÖK */
+.egilim-grafik .kesin { stroke: none; }
+.egilim-grafik .son { stroke: var(--zemin); stroke-width: 2; }
+.egilim-grafik .bag { fill: none; stroke-width: 1; opacity: 0.35; }
+.egilim-grafik .nokta { stroke: var(--zemin); stroke-width: 1.5; }
+.egilim-grafik .nokta.bos { fill: var(--zemin); }
+.egilim-grafik .secim { fill: var(--suren); opacity: 0.18; }
+.egilim-grafik .imlec { stroke: var(--soluk); stroke-dasharray: 3 3; }
+/* Tablolar: kalem adı solda sabit, dönemler yana kayar. */
+.finansal-kayan-tablo { overflow-x: auto; scrollbar-width: thin; }
+.finansal-kayan-tablo table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.finansal-kayan-tablo :is(th, td) { padding: 9px 12px; border-bottom: 1px solid var(--izgara); text-align: right; white-space: nowrap; }
+.finansal-kayan-tablo th { color: var(--soluk); font-size: 13px; font-weight: 400; vertical-align: bottom; }
+.finansal-kayan-tablo td { color: var(--parlak); }
+.finansal-kayan-tablo th small { display: block; font-size: 11px; line-height: 1.3; }
+.finansal-kayan-tablo td small { display: block; color: var(--soluk); font-size: 12px; line-height: 1.3; }
+.finansal-kayan-tablo :is(th, td):first-child { position: sticky; left: 0; z-index: 1; background: var(--zemin); text-align: left; }
+.gelir-tablosu :is(th, td):first-child { box-sizing: border-box; width: 330px; min-width: 330px; max-width: 330px; }
+.gelir-tablosu td:first-child { padding: 0; }
+.kalem-dugmesi { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; padding: 9px 12px; color: var(--yazi); background: none; border: 0; font: inherit; text-align: left; cursor: pointer; }
+.kalem-dugmesi span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.kalem-dugmesi svg { flex: none; }
+.kalem-dugmesi rect { fill: var(--soluk); }
+.kalem-dugmesi rect.son { fill: var(--suren); }
+.kalem-dugmesi rect.eksi { fill: var(--asagi); }
+.gelir-tablosu tr[data-kalem]:hover td { background: var(--panel); }
+.gelir-tablosu tr[data-kalem].acik td { background: var(--kontrol); }
+.gelir-tablosu tr.ince :is(td, .kalem-dugmesi) { color: var(--ikincil); }
+.gelir-tablosu tr.kalem-karti td { position: static; width: auto; max-width: none; padding: 0; border: 0; text-align: left; white-space: normal; box-shadow: none; }
+.kalem-karti .kayan { position: sticky; left: 0; width: var(--en); }
+.kalem-karti .kayan > div { box-sizing: border-box; padding-inline: 12px; }
+.kalem-karti .kayan.acik > div { padding-block: 12px 14px; border-bottom: 1px solid var(--kenar); }
+.kalem-karti svg { display: block; }
+.benzer-tablosu th { padding-block: 4px; }
+.benzer-tablosu th button { margin: 0 -8px; padding: 5px 8px; color: inherit; background: none; border: 0; border-radius: 6px; font: inherit; white-space: nowrap; cursor: pointer; }
+.benzer-tablosu th button:hover { color: var(--parlak); background: var(--kontrol); }
+.benzer-tablosu th[aria-sort] button { color: var(--parlak); background: var(--kontrol-ust); }
+.benzer-tablosu .ok { margin-left: 4px; }
+.benzer-tablosu .sirket { display: flex; align-items: center; gap: 10px; }
+.benzer-tablosu a { color: inherit; text-decoration: none; }
+.benzer-tablosu a:hover { text-decoration: underline; }
+.benzer-tablosu td > i { display: block; height: 3px; margin: 4px 0 0 auto; border-radius: 2px; background: var(--soluk); }
+.benzer-tablosu tr.secili td { background: var(--panel); font-weight: 600; }
+.benzer-tablosu tr.secili { --renk: var(--suren); }
+.benzer-tablosu tr.secili td > i { background: var(--suren); }
+.benzer-tablosu tr.ortanca td { color: var(--ikincil); border-top: 1px solid var(--kenar); border-bottom: 0; }
+.benzer-tablosu .kaldir { width: 22px; height: 22px; padding: 0; color: var(--soluk); background: none; border: 0; border-radius: 6px; cursor: pointer; }
+.benzer-tablosu .kaldir:hover { color: var(--parlak); background: var(--kontrol); }
+#karsilastirma-mesaj .not + .not { margin-left: 6px; }
+#karsilastirma-ekle { width: 210px; max-width: 100%; box-sizing: border-box; padding: 7px 11px; color: var(--parlak); background: var(--kontrol); border: 0; border-radius: 8px; font: inherit; }
+#finansallar .sembol-onerileri { left: auto; right: 0; }
+#finansallar .finansal-mesaj { margin-top: 30px; border: 0; }
+/* Sayfanın genişliği pencereden değil yandaki listeden de etkilenir: bölümün kendi genişliğine göre. */
+@container (max-width: 1000px) {
+  .finansal-rakamlar { display: flex; overflow-x: auto; }
+  .finansal-rakamlar .rakam { flex: 1 0 150px; }
+  .gelir-tablosu :is(th, td):first-child { width: 250px; min-width: 250px; max-width: 250px; }
+}
+@container (max-width: 600px) {
+  #finansallar :is(.finansal-satir, .egilim-ust) .sagda { margin-left: 0; }
+  .finansal-serit { row-gap: 0; }
+  .finansal-serit > div { flex-basis: 100%; box-sizing: border-box; padding: 10px 12px; }
+  .finansal-serit > div + div { border-top: 1px solid var(--kenar); }
+  .finansal-serit .oranlar { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #finansallar .secenek { min-height: 44px; }
+  /* Dar yerde ipucu satırın altına, bütün genişliğe açılır: kenardan taşmaz. */
+  #finansallar :is(.finansal-satir, .egilim-ust) { position: relative; }
+  #finansallar .soru { position: static; }
+  #finansallar :is(.finansal-satir, .egilim-ust) .soru-metin { right: 0; left: 0; width: auto; max-width: none; }
+  .kucuk-secim button { min-height: 40px; padding-inline: 10px; }
+  .gelir-tablosu :is(th, td):first-child { width: 158px; min-width: 158px; max-width: 158px; }
+  .kalem-dugmesi svg { display: none; }
+  .kalem-dugmesi span { white-space: normal; }
+  #karsilastirma-ekle { font-size: 16px; }
+  .benzer-tablosu td:first-child { max-width: 150px; white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) { .kayan, .kayan > div { transition: none; } }

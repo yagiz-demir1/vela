@@ -167,65 +167,68 @@
       <div id="durum" class="durum" role="status"></div>
     </section>
     <section id="finansallar" class="finansallar" aria-label="Finansal tablolar" hidden>
-      <header id="finansal-baslik" class="finansal-baslik"></header>
-      <div id="finansal-kontroller" class="finansal-kontroller" hidden>
-        <div class="dugme-grubu" role="group" aria-label="Finansal dönem">
-          <button type="button" class="dugme" data-donem="annual" aria-pressed="true">Yıllık</button>
-          <button type="button" class="dugme" data-donem="quarterly" aria-pressed="false">Çeyreklik</button>
-          <button type="button" class="dugme" id="finansal-tum" aria-pressed="false" title="Kaynaktaki bütün dönemler (ABD hisselerinde SEC ile 2009'dan beri)">Tüm geçmiş</button>
+      <div class="finansal-satir finansal-ust">
+        <header id="finansal-baslik" class="finansal-adi"></header>
+        <div id="finansal-para" class="kucuk-secim" role="group" aria-label="Para birimi" hidden></div>
+        <span id="finansal-durum" class="soluk" role="status"></span>
+        <div id="finansal-kontroller" class="sagda" hidden>
+          <button type="button" class="secenek" data-donem="annual" aria-pressed="true">Yıllık</button>
+          <button type="button" class="secenek" data-donem="quarterly" aria-pressed="false">Çeyreklik</button>
+          <i class="dikey-cizgi"></i>
+          <button type="button" class="secenek" id="finansal-tum" aria-pressed="false" title="Kaynaktaki bütün dönemler (ABD hisselerinde SEC ile 2009'dan beri)">Tüm geçmiş</button>
+          <span id="finansal-dayanak"></span>
         </div>
       </div>
-      <div id="finansal-ozet" class="finansal-ozet" hidden></div>
-      <p id="finansal-dayanak" class="finansal-dayanak"></p>
-      <p id="finansal-kaynak" class="finansal-kaynak"></p>
+      <div id="finansal-ozet" hidden>
+        <div id="finansal-rakamlar" class="finansal-rakamlar"></div>
+        <div id="finansal-serit" class="finansal-serit"></div>
+      </div>
       <section id="finansal-egilim" class="finansal-egilim" aria-label="Oranların geçmişi" hidden>
         <p id="egilim-mesaj" class="soluk-not" role="status"></p>
         <div id="egilim-icerik" hidden>
-          <div class="egilim-ust">
-            <div id="egilim-aralik" class="dugme-grubu" role="group" aria-label="Grafik süresi"></div>
-            <span id="egilim-yakin" class="soluk-not"></span>
-            <button type="button" id="egilim-sifirla" class="dugme" hidden>Yakınlaştırmayı kaldır</button>
+          <div id="egilim-kayan" class="kayan"><div><div class="egilim-kutu">
+            <div class="egilim-ust">
+              <div id="egilim-ozet" class="egilim-ozet"></div>
+              <div class="sagda">
+                <span id="egilim-yakin" class="soluk"></span>
+                <button type="button" id="egilim-sifirla" class="secenek" hidden>Yakınlaştırmayı kaldır</button>
+                <div id="egilim-aralik" class="kucuk-secim" role="group" aria-label="Grafik süresi"></div>
+                <span id="egilim-soru"></span>
+              </div>
+            </div>
+            <div id="egilim-grafik" class="cubuk-grafik egilim-grafik"></div>
+          </div></div></div>
+        </div>
+      </section>
+      <section id="finansal-tablo-bolumu" class="finansal-bolum" aria-label="Finansal tablo" hidden>
+        <div class="finansal-satir">
+          <div id="finansal-secimi" class="secenek-grubu" role="group" aria-label="Tablo seçimi">
+            <button type="button" class="secenek" data-tablo="gelir" aria-pressed="true">Gelir tablosu</button>
+            <button type="button" class="secenek" data-tablo="bilanco" aria-pressed="false">Bilanço</button>
+            <button type="button" class="secenek" data-tablo="nakit" aria-pressed="false">Nakit akışı</button>
           </div>
-          <div id="egilim-grafikler" class="finansal-grafikler"></div>
-          <p id="egilim-uyari" class="grafik-notu"></p>
+          <i class="dikey-cizgi"></i>
+          <button type="button" class="secenek" id="finansal-ayrintili" aria-pressed="false" title="Kaynakta dolu olan bütün kalemleri de göster">Ayrıntılı</button>
+          <div class="sagda soluk"><span id="finansal-birim"></span><span id="finansal-tablo-soru"></span></div>
         </div>
-        <div id="egilim-ipucu" class="egilim-ipucu" hidden></div>
-      </section>
-      <section id="finansal-karsilastirma" class="finansal-karsilastirma" aria-label="Benzer şirketlerle karşılaştırma" hidden>
-        <header><strong>Benzer şirketlerle karşılaştırma</strong><span id="karsilastirma-sektor" class="birim"></span></header>
-        <div class="karsilastirma-kontroller">
-          <button type="button" id="karsilastir" class="dugme">Karşılaştır</button>
-          <span class="sembol-oneri-kutusu">
-            <input id="karsilastirma-ekle" type="text" maxlength="40" role="combobox" aria-expanded="false" aria-controls="karsilastirma-oneriler" autocomplete="off" placeholder="Sembol ekle (ör. MSFT)" aria-label="Karşılaştırmaya sembol ekle">
-            <span id="karsilastirma-oneriler" class="sembol-onerileri" role="listbox" hidden></span>
-          </span>
-          <button type="button" id="karsilastirma-ekle-dugme" class="dugme">Ekle</button>
-        </div>
-        <p id="karsilastirma-mesaj" class="grafik-notu" role="status"></p>
-        <div class="karsilastirma-kaydirma"><table id="karsilastirma-tablo" class="finansal-tablo karsilastirma-tablo"></table></div>
-        <p class="soluk-not">Bilgi içindir, yatırım tavsiyesi değildir.</p>
-      </section>
-      <div id="finansal-tablo-secimi" class="finansal-kontroller" hidden>
-        <div id="finansal-secimi" class="dugme-grubu" role="group" aria-label="Tablo seçimi">
-          <button type="button" class="dugme" data-tablo="gelir" aria-pressed="true">Gelir tablosu</button>
-          <button type="button" class="dugme" data-tablo="bilanco" aria-pressed="false">Bilanço</button>
-          <button type="button" class="dugme" data-tablo="nakit" aria-pressed="false">Nakit akışı</button>
-        </div>
-        <button type="button" class="dugme" id="finansal-ayrintili" aria-pressed="false" aria-controls="finansal-ayrinti" title="Seçili tablonun kaynakta dolu olan bütün kalemlerini altta göster">Ayrıntılı</button>
-      </div>
-      <figure id="kalem-karti" class="grafik-karti kalem-karti" hidden>
-        <figcaption><strong id="kalem-adi"></strong><span><span id="kalem-birim" class="birim"></span> <button type="button" id="kalem-kapat" class="dugme" title="Kalem grafiğini kapat">×</button></span></figcaption>
-        <div id="kalem-grafigi" class="cubuk-grafik"></div>
-        <p id="kalem-notu" class="grafik-notu"></p>
-      </figure>
-      <div id="finansal-tablo-konteyner" class="finansal-tablo-konteyner" hidden>
-        <div id="finansal-birim" class="finansal-birim"></div>
-        <div class="finansal-kaydirma"><table id="finansal-tablo" class="finansal-tablo"></table></div>
-      </div>
-      <section id="finansal-ayrinti" class="finansal-tablo-konteyner" aria-label="Ayrıntılı finansal tablo" hidden>
-        <div class="finansal-birim"><strong>Bütün kalemler</strong> · <span id="ayrinti-birim"></span></div>
-        <div class="finansal-kaydirma"><table id="ayrinti-tablo" class="finansal-tablo ayrinti-tablo"></table></div>
+        <div class="finansal-kayan-tablo"><table id="finansal-tablo" class="gelir-tablosu"></table></div>
         <p id="ayrinti-mesaj" class="soluk-not" hidden>Kaynakta bu tablo için kalem yok.</p>
+      </section>
+      <section id="finansal-karsilastirma" class="finansal-bolum" aria-label="Benzer şirketlerle karşılaştırma" hidden>
+        <div class="finansal-satir">
+          <h2>Benzer şirketler</h2><span id="karsilastirma-sektor" class="soluk"></span><span id="karsilastirma-soru"></span>
+          <div class="sagda">
+            <span id="karsilastirma-ekleme" class="sembol-oneri-kutusu" hidden>
+              <input id="karsilastirma-ekle" type="text" maxlength="40" role="combobox" aria-expanded="false" aria-controls="karsilastirma-oneriler" autocomplete="off" placeholder="Sembol ekle (ör. MSFT)" aria-label="Karşılaştırmaya sembol ekle">
+              <span id="karsilastirma-oneriler" class="sembol-onerileri" role="listbox" hidden></span>
+            </span>
+            <button type="button" id="karsilastir" class="secenek" aria-expanded="false" aria-controls="karsilastirma-kayan">Karşılaştır</button>
+          </div>
+        </div>
+        <div id="karsilastirma-kayan" class="kayan"><div>
+          <p id="karsilastirma-mesaj" class="soluk-not" role="status"></p>
+          <div class="finansal-kayan-tablo"><table id="karsilastirma-tablo" class="benzer-tablosu"></table></div>
+        </div></div>
       </section>
       <div id="finansal-mesaj" class="finansal-mesaj" role="status"></div>
     </section>

@@ -59,14 +59,18 @@ def unreadable(app, scope):
     return app.page.evaluate(CONTRAST, [scope, 3.0])
 
 
-@pytest.mark.parametrize("theme", ["koyu", "acik"])
-def test_financial_bar_charts_are_readable_in_both_themes(app, theme):
+@pytest.mark.parametrize("theme", ["koyu", "acik", "gece", "grafit", "kahve", "krem", "buz"])
+def test_financials_are_readable_in_every_theme(app, theme):
     set_theme(app, theme, "#THYAO.IS/finansallar")
-    app.page.wait_for_selector("#egilim-grafikler svg text.kategori", state="attached")
+    app.page.wait_for_selector("#egilim-grafik svg text.kategori", state="attached")
     app.page.click("#finansal-tablo tr[data-kalem='revenue'] button")
     app.page.wait_for_selector("#kalem-grafigi svg text.deger", state="attached")
-    assert unreadable(app, "#egilim-grafikler") == []
-    assert unreadable(app, "#kalem-grafigi") == []
+    app.page.click("#karsilastir")
+    app.page.wait_for_selector("#karsilastirma-tablo tbody tr")
+    assert unreadable(app, "#finansallar") == []
+    app.page.click("#finansal-ozet [data-grafik=tutar]")
+    assert app.page.locator("#egilim-grafik circle.nokta").count() > 0
+    assert unreadable(app, "#finansallar") == []
 
 
 MAP_CODE = ('@strateji(ad="Tema haritası", parametreler={"hizli": 10, "yavas": 50})\n'
