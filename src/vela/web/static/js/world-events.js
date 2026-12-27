@@ -120,7 +120,8 @@ export function rulerTicks(records, positions) {
   return ticks;
 }
 
-const visible = () => (state.type ? state.records.filter((record) => record.type === state.type.id) : filterRecords(state.records, state.kind));
+/** Açık olayın komşuları: tablodan açıldıysa kendi türünün olayları, listeden açıldıysa süzgeçte görünenler. */
+const siblings = (record) => (state.type ? state.records.filter(({ type }) => type === record.type) : filterRecords(state.records, state.kind));
 const marketsOf = (record) => state.effects?.[record.id] ?? [];
 
 function reaction(record) {
@@ -317,7 +318,7 @@ function fillRecord(record) {
   marks.append(ownText('span', '', isoDay(record.date)));
   if (record.kind === 'election') marks.append(span('olaylar-hap secim', 'Seçim ve yönetim'));
   if (isOngoing(record)) marks.append(span('olaylar-hap', 'Sürüyor'));
-  const list = visible();
+  const list = siblings(record);
   const at = list.indexOf(record);
   const [newer, older] = [list[at - 1], at < 0 ? undefined : list[at + 1]];
   const neighbours = element('div', 'olaylar-komsu');
@@ -352,18 +353,28 @@ function fillType(focus) {
   if (focus) $('olaylar-tur-icerik').querySelector(focus)?.focus({ preventScroll: true });
 }
 
+const typeRequests = {}; // tür → son isteğin sırası; önceki isteklerin geç gelen cevabı atılır
+
+/** Tabloyu ister. Eldeki tablo cevap gelene kadar durur; yenisi alınamazsa da silinmez. */
 async function loadType(type) {
-  delete state.tables[type.id];
-  fillType();
+  const mine = typeRequests[type.id] = (typeRequests[type.id] ?? 0) + 1;
+  if (state.tables[type.id]?.error) delete state.tables[type.id];
+  if (!state.tables[type.id]) fillType();
   let answer;
   try {
     answer = await fetchWorldEventType(type.id);
   } catch (error) {
-    answer = { error: error.message };
+    answer = state.tables[type.id] ?? { error: error.message };
   }
+  if (mine !== typeRequests[type.id]) return;
   state.tables[type.id] = answer;
-  if (state.type === type && !state.open) fillType();
+  if (state.type !== type || state.open) return;
+  const { git, piyasa } = document.activeElement?.dataset ?? {};
+  fillType(git ? `[data-git="${git}"]` : piyasa && `[data-piyasa="${piyasa}"]`);
 }
+
+/** Eldeki tablo yeniden istenmeli mi: hiç yok, alınamadı, bir piyasası eksik ya da fiyatlar o günden sonra yenilendi. */
+const needsLoading = (answer) => !answer || answer.error || answer.missing.length || answer.old;
 
 /** Türün tablosu; `from`: açık olaydan dönülüyorsa o kayıt. */
 function showType(type, from) {
@@ -372,11 +383,10 @@ function showType(type, from) {
   const content = element('div');
   content.id = 'olaylar-tur-icerik';
   $('olaylar-dosya').replaceChildren(backButton(), ownText('h1', '', type.title[languageChoice()]), content);
-  const answer = state.tables[type.id];
-  if (answer && !answer.error && !answer.missing.length) fillType(from && `[data-git="${from.id}"]`);
-  else loadType(type);
+  fillType(from && `[data-git="${from.id}"]`);
   $('olaylar-kaydirma').scrollTop = from ? state.typeScroll : 0;
-  if (!from) $('olaylar-geri').focus({ preventScroll: true });
+  if (!content.contains(document.activeElement)) $('olaylar-geri').focus({ preventScroll: true });
+  if (needsLoading(state.tables[type.id])) loadType(type);
   if (!calm()) appear();
 }
 
@@ -523,7 +533,7 @@ async function load() {
     const renewed = Boolean(state.loadedOn);
     Object.assign(state, { effects, missing, loadedOn: localToday() });
     if (renewed) { // fiyatlar yenilendi: tür tabloları da yenilensin
-      state.tables = {};
+      for (const answer of Object.values(state.tables)) answer.old = true;
       if (state.type && !state.open) loadType(state.type);
     }
     if (missing.length) showStatus(`Fiyatı alınamayan piyasalar: ${missing.map(marketName).join(', ')}`, true);
@@ -573,6 +583,11 @@ export function setupWorldEventsPage() {
       state.market = market.dataset.piyasa;
       fillType(`[data-piyasa="${CSS.escape(state.market)}"]`);
     } else if (event.target.closest('#olaylar-geri')) goBack();
+  });
+  $('olaylar-turu').addEventListener('keydown', (event) => { // kapalı listede ok tuşu Windows'ta hemen ilk türü seçerdi
+    if (!['ArrowDown', 'ArrowUp'].includes(event.key) || event.altKey || !event.target.showPicker) return;
+    event.preventDefault();
+    event.target.showPicker();
   });
   $('olaylar-turu').addEventListener('change', ({ target }) => {
     const type = state.types.find((one) => one.id === target.value);

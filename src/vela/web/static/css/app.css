@@ -1682,6 +1682,7 @@ ul.aciklama li { margin-bottom: 3px; }
   .olaylar-tur-tablosu { font-size: 14px; }
   .olaylar-tur-tablosu th:not(:first-child) { width: 63px; }
   .olaylar-tur-tablosu .olaylar-ozet td { font-size: 14px; }
+  .olaylar-ozet .olaylar-soluk { font-size: 12px; }
   .olaylar-tur-tablosu td:first-child { padding-right: 6px; hyphens: auto; overflow-wrap: anywhere; }
 }
 .veri-tablosu tr.bugun-satiri td { background: rgba(41, 98, 255, 0.12); font-weight: 600; }

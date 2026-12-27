@@ -72,6 +72,15 @@ def choose(app, kind):
     app.page.wait_for_selector(f"{FILE} .olaylar-ornek", state="visible")
 
 
+def wait_for(app, ready):
+    """Tutulan isteğin yakalanmasını bekler: `expect_request` yakalayıcıdan önce döner."""
+    for _ in range(250):
+        if ready():
+            return
+        app.page.wait_for_timeout(20)
+    raise AssertionError("istek gelmedi")
+
+
 def cells(app, selector):
     return app.page.locator(f"{FILE} {selector} td").all_inner_texts()
 
@@ -199,6 +208,7 @@ def test_late_answer_does_not_replace_what_is_open(app):
     app.page.click("#olaylar-geri")
     with app.page.expect_request(API):
         app.page.select_option("#olaylar-turu", "deal")
+    wait_for(app, lambda: len(waiting) == 2)
     waiting["deal"].fulfill(json=answer("deal"))
     app.page.wait_for_selector(f"{FILE} .olaylar-ornek")
     with app.page.expect_response(API):
@@ -214,6 +224,8 @@ def test_table_fits_and_names_no_cause_in_every_language(app, language, width):
     app.page.set_viewport_size({"width": width, "height": 860})
     fake_tables(app)
     open_in(app, language)
+    if width == 400:  # Inter kurulu olmayan bilgisayarda yazı daha geniş çizilir
+        app.page.add_style_tag(content='body { font-family: "DejaVu Sans", Verdana, sans-serif; }')
     open_events(app)
     for kind in ("war", "us_election", "energy", "other_election"):
         choose(app, kind)
@@ -266,3 +278,81 @@ def test_renewed_prices_also_renew_the_table(app):
         app.page.click("#olaylar-durum button")
     app.page.wait_for_selector(f"{FILE} .olaylar-ornek")
     assert len(calls) == 2 and title(app) == "Savaş ve saldırı"
+
+
+def test_back_keeps_the_place_when_a_market_is_missing(app):
+    """Alınamayan piyasa varken tablo yeniden istenir, ama eldeki tablo yerinde kalır: sayfa başa dönmez, odak kaybolmaz."""
+    fake_prices(app)
+    waiting = []
+
+    app.page.route(API, lambda route: route.fulfill(json=answer("war") | {"missing": ["^GDAXI"]}))
+    app.open()
+    open_events(app)
+    choose(app, "war")
+    settle(app)
+    last = app.page.locator(f"{FILE} .olaylar-ornek button").last
+    last.scroll_into_view_if_needed()
+    key, place = last.get_attribute("data-git"), app.page.evaluate("() => document.getElementById('olaylar-kaydirma').scrollTop")
+    app.page.route(API, lambda route: waiting.append(route))
+    last.click()
+    with app.page.expect_request(API):
+        app.page.click("#olaylar-geri")
+    wait_for(app, lambda: waiting)
+    where = "() => [document.activeElement.dataset.git, document.getElementById('olaylar-kaydirma').scrollTop]"
+    assert place > 100 and app.page.evaluate(where) == [key, place]
+    with app.page.expect_response(API):
+        waiting[-1].fulfill(json=answer("war"))
+    settle(app)
+    assert app.page.evaluate(where) == [key, place]
+    assert app.problems == []
+
+
+def test_only_the_newest_answer_of_a_type_counts(app):
+    fake_prices(app)
+    waiting = []
+    app.page.route(API, lambda route: waiting.append(route))
+    app.open()
+    open_events(app)
+    for _ in range(2):
+        with app.page.expect_request(API):
+            app.page.select_option("#olaylar-turu", "war")
+        app.page.click("#olaylar-geri")
+    with app.page.expect_request(API):
+        app.page.select_option("#olaylar-turu", "war")
+    wait_for(app, lambda: len(waiting) == 3)
+    waiting[2].fulfill(json=answer("war"))
+    app.page.wait_for_selector(f"{FILE} .olaylar-ornek")
+    with app.page.expect_response(API):
+        waiting[0].fulfill(status=502, json={"detail": "kaynak yok"})
+    settle(app)
+    assert app.page.locator(f"{FILE} .olaylar-ornek").count() == 18
+    app.page.click("#olaylar-geri")
+    choose(app, "war")
+    assert len(waiting) == 3  # geç gelen hata, eldeki tabloyu da silmedi
+
+
+def test_same_day_event_of_another_type_keeps_its_neighbours(app):
+    fake_tables(app)
+    app.open()
+    open_events(app)
+    choose(app, "war")
+    app.page.click(f"{FILE} [data-git='iran-war-2026']")
+    app.page.click(f"{FILE} .olaylar-aynigun [data-git='hormuz-2026']")
+    energy = [row["id"] for row in RECORDS if row["type"] == "energy"]
+    older = app.page.get_attribute(f"{FILE} [data-yon='eski']", "data-git")
+    assert older == energy[energy.index("hormuz-2026") + 1]
+    app.page.click("#olaylar-geri")
+    assert title(app) == "Savaş ve saldırı"  # tabloya, geldiği yere döner
+    assert app.page.evaluate("() => document.activeElement.id") == "olaylar-geri"
+
+
+def test_arrow_keys_open_the_list_of_types_not_the_first_table(app):
+    """Kapalı listede ok tuşu Windows'ta hemen `change` verir; o zaman hep ilk türün tablosu açılırdı."""
+    fake_tables(app)
+    app.open()
+    open_events(app)
+    app.page.evaluate("""() => { const list = document.getElementById('olaylar-turu');
+      window.acildi = 0; list.showPicker = () => { window.acildi += 1; }; list.focus(); }""")
+    app.page.keyboard.press("ArrowDown")
+    assert app.page.evaluate("() => window.acildi") == 1
+    assert app.page.input_value("#olaylar-turu") == "" and not app.page.locator(FILE).is_visible()

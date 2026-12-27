@@ -11,3 +11,6 @@ açılır; "geri" ve Esc tabloya, oradan listeye döner; komşu olaylar aynı t�
 - Ekranda neden sözcüğü ("etkiledi", "neden oldu") yok; üç dilde testle denetlenir.
 - Tür süzgeç değil ekran açar: mevcut üç süzgeç ve cetvel değişmedi.
 - Ortak parçalar `event-parts.js`, tablo `event-types.js`.
+- Tablo yeniden istenirken eldeki tablo ekranda kalır; türün yalnız son isteğinin cevabı kullanılır.
+- Kapalı tür listesinde ok tuşu listeyi açar: Windows'ta aksi hâlde hep ilk türün tablosu açılırdı.
+- Telefon genişliği DejaVu Sans ile de denenir: Inter kurulu değilse yazı daha geniş çizilir.
