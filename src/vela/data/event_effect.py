@@ -101,9 +101,9 @@ def effects(records: list[dict], closes: dict[str, pd.Series]) -> dict[str, list
         own = OWN_INDEX.get(record.get("country", ""))
         rows = []
         for symbol in dict.fromkeys(([own] if own else []) + list(WORLD)):
-            measured = _measured(symbol, record, closes) or (_measured(OLD_OIL, record, closes) if symbol == OIL else None)
-            if measured:
-                rows.append({**measured, "own": symbol == own})
+            row = measured(symbol, record, closes)
+            if row:
+                rows.append({**row, "own": symbol == own})
         rows.sort(key=lambda row: (not row["own"], -(row["strength"] or 0)))
         for row in rows[:1]:
             row["path"] = path(closes[row["symbol"]], row["base"])
@@ -113,10 +113,12 @@ def effects(records: list[dict], closes: dict[str, pd.Series]) -> dict[str, list
     return result
 
 
-def _measured(symbol: str, record: dict, closes: dict[str, pd.Series]) -> dict | None:
+def measured(symbol: str, record: dict, closes: dict[str, pd.Series]) -> dict | None:
+    """Kaydın bir piyasadaki hareketi; `symbol` ölçülen sembol, `base` taban satırıdır. Brent'in yetmediği yerde WTI."""
     close = closes.get(symbol)
-    if close is None:
-        return None
-    base = base_row(close.index, symbol, record["date"], record.get("known"))
-    measured = market_effect(close, base)
-    return measured and {"symbol": symbol, "base": base, **measured}
+    if close is not None:
+        base = base_row(close.index, symbol, record["date"], record.get("known"))
+        effect = market_effect(close, base)
+        if effect:
+            return {"symbol": symbol, "base": base, **effect}
+    return measured(OLD_OIL, record, closes) if symbol == OIL else None
