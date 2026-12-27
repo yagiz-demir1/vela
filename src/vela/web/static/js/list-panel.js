@@ -365,8 +365,9 @@ async function loadQuotes(symbols, retry = true) {
     const chunk = missing.slice(start, start + QUOTE_CHUNK);
     for (const symbol of chunk) asking.add(symbol);
     let failed = false;
+    const lines = isPano();
     try {
-      const rows = await fetchQuotes(chunk, isPano());
+      const rows = await fetchQuotes(chunk, lines);
       for (const quote of rows) quotes.set(quote.symbol, { quote, at: Date.now() });
     } catch (error) {
       failed = true;
@@ -376,6 +377,7 @@ async function loadQuotes(symbols, retry = true) {
     }
     for (const symbol of chunk) asking.delete(symbol);
     fillQuotes(); // önceki çizimin sorduğu parça da gelince ekrandaki satırlar dolar
+    if (isPano() && !lines) { loadQuotes(shownSymbols, retry); return; } // beklerken Pano'ya geçildi: çizgiler de sorulur
     // Yeni çizim bu parçayı "soruluyor" diye atlamıştı: cevap gelmediyse ekrandaki liste için bir kez daha sorulur.
     if (failed && retry && run !== quoteRun) { loadQuotes(shownSymbols, false); return; }
   }

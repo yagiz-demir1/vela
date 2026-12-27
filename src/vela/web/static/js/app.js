@@ -428,14 +428,15 @@ async function start() {
   setupChartMaximize(); // G-640: grafiği büyüt
   setupPanelHeight(); // G-896
   setupPanelCollapse(); // G-1670
-  setupPano({ onOpenSymbol: selectSymbol, redrawList }); // G-1970: ikinci ana ekran yerleşimi
+  const openChart = (symbol) => { // sembolün grafiği açılır, sekme Finansallar ya da Bileşenler olsa da
+    state.tab = 'grafik';
+    selectSymbol(symbol);
+  };
+  setupPano({ onOpenSymbol: openChart, redrawList }); // G-1970: ikinci ana ekran yerleşimi
   chartSettings = setupChartSettings({ onChange: onChartSettings }).get(); // G-340: Grafik ayarları paneli
   setupTabs();
   setupFinancialControls();
-  setupIndexPage({ onOpenSymbol: (symbol) => { // G-1620: bileşene basınca grafiği açılır
-    state.tab = 'grafik';
-    selectSymbol(symbol);
-  } });
+  setupIndexPage({ onOpenSymbol: openChart }); // G-1620: bileşene basınca grafiği açılır
   setupStrategyPanel({ getSymbol: () => state.symbol, onOpenSymbol: selectSymbol }); // G-108: toplu test satırı grafiği açar
   setupResearchPage();
   setupScannerPage({ onOpenSymbol: selectSymbol });

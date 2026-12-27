@@ -13,8 +13,10 @@ const KEY = 'vela.yerlesim';
 const STRIP = [['XU100.IS', 'BIST 100'], ['^GSPC', 'S&P 500'], ['^NDX', 'NASDAQ 100'], ['^GDAXI', 'DAX'],
   ['USDTRY=X', 'USD/TRY'], ['GC=F', 'Altın'], ['BZ=F', 'Brent']];
 const REFRESH_MS = 5 * 60 * 1000; // gecikmeli günlük veri: listeyle aynı aralık
+const RETRY_MS = 15 * 1000; // istek bütünüyle düştüyse
 
 let openSymbol = () => {};
+let stripDue = 0; // şeridin yeniden sorulacağı an
 let homes = []; // [öğe, eski yerindeki işaret]: klasik ekrana dönünce aynı yere konur
 
 export const isPano = () => document.documentElement.dataset.yerlesim === 'pano';
@@ -85,8 +87,15 @@ function fillStrip(rows) {
 }
 
 async function loadStrip() {
-  if (!isPano() || document.hidden) return;
-  fillStrip(await fetchQuotes(STRIP.map(([symbol]) => symbol), true).catch(() => []));
+  if (!isPano() || document.hidden || Date.now() < stripDue) return;
+  stripDue = Date.now() + REFRESH_MS;
+  const symbols = STRIP.map(([symbol]) => symbol);
+  try {
+    fillStrip(await fetchQuotes(symbols, true));
+  } catch (error) {
+    stripDue = Date.now() + RETRY_MS;
+    fillStrip(symbols.map((symbol) => ({ symbol, close: null, error: error.message })));
+  }
 }
 
 // --- Kurulum ve seçim ------------------------------------------------------------------------------------------
@@ -106,7 +115,10 @@ export function setupPano({ onOpenSymbol, redrawList }) {
   $('piyasa-seridi').append(...STRIP.map(stripButton));
   // Bu ikisi Pano'da sekme satırındadır: başka sekmeden ya da küçük panelden basılınca önce kod sekmesi açılır.
   for (const id of ['hazir-stratejiler', 'kural-kurucu']) {
-    $(id).addEventListener('click', () => { if (isPano()) $('sekme-kod').click(); }, true);
+    $(id).addEventListener('click', () => {
+      const shown = $('sekme-kod').getAttribute('aria-selected') === 'true' && !document.body.classList.contains('panel-kucuk');
+      if (isPano() && !shown) $('sekme-kod').click(); // zaten açıkken basmak açık menüyü kapatıp yeniden açtırırdı
+    }, true);
   }
   const select = $('ayarlar-yerlesim');
   select.value = isPano() ? 'pano' : 'klasik';
@@ -117,5 +129,6 @@ export function setupPano({ onOpenSymbol, redrawList }) {
     redrawList();
   });
   apply();
-  setInterval(loadStrip, REFRESH_MS);
+  setInterval(loadStrip, RETRY_MS); // vakti gelmediyse sormaz
+  document.addEventListener('visibilitychange', loadStrip); // gizli pencerede sorulmaz
 }

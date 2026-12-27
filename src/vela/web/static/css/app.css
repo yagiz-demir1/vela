@@ -2638,7 +2638,7 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
   & #grafik-ust :is(.sekme.secili, #zaman-dilimleri button[aria-pressed="true"]) { color: var(--parlak); background: var(--kontrol-ust); }
   & #grafik-ust .sekme::after { display: none; }
   & :is(#finansal-baslik, #endeks-sayfasi .finansal-baslik) { display: none; } /* ad ve kod sembol satırında */
-  & body:not(.grafik-buyuk) #mum-bilgisi .baslik, & #mum-bilgisi[data-son] .degisim { display: none; }
+  & body:not(.grafik-buyuk) #mum-bilgisi .baslik, & body:not(.grafik-buyuk) #mum-bilgisi[data-son] .degisim { display: none; }
   & body:not(.grafik-buyuk) #mum-bilgisi { display: flex; flex-wrap: wrap; gap: 0 14px; }
   & body:not(.grafik-buyuk) #mum-bilgisi .baslik + .etiket { margin-left: 0; }
 
@@ -2708,10 +2708,11 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
     & #piyasa-seridi button { padding: 4px 8px; }
     & #piyasa-seridi strong { font-size: 18px; }
     & #piyasa-seridi .degisim { padding-bottom: 2px; font-size: 12px; }
-    & #grafik-ust { height: 52px; padding: 0 8px 0 12px; }
+    & #grafik-ust { flex-wrap: wrap; height: auto; min-height: 52px; padding: 0 8px 0 12px; } /* sığmayan düğmeler alt satıra */
     & #grafik-ust > * + *::before { margin: 0 8px; }
     & #grafik-ust :is(.sekme, .dugme-grubu button, #gostergeler) { padding-inline: 7px; }
-    & #sembol-ozeti { gap: 7px; }
+    & #sembol-ozeti { gap: 7px; max-width: 100%; }
+    & #sembol-ozeti .ad { max-width: 150px; }
     & #sembol-ozeti strong { margin-left: 2px; font-size: 26px; }
     & .izleme { flex-basis: 270px; min-width: 0; }
     & .sembol-listesi li > button:first-child { grid-template-columns: minmax(0, 1fr) 44px 68px; }
@@ -2722,6 +2723,7 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
     & #test-ayar-ozet { display: none; }
   }
   @media (max-width: 1200px) {
+    & #grafik-ust { padding-block: 6px; }
     & #piyasa-seridi { grid-template-columns: repeat(7, minmax(120px, 1fr)); overflow-x: auto; }
     & #sembol-ozeti .ad { display: none; }
     & .izleme { flex-basis: 230px; }

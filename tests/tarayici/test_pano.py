@@ -263,3 +263,73 @@ def test_nothing_is_cut_off_in_other_window_sizes(app, width, height):
         assert area["x"] >= 0 and area["x"] + area["width"] <= width and area["y"] + area["height"] <= height, selector
     assert box(app, "#grafik")["height"] > 100
     assert app.problems == []
+
+
+# --- Gözden geçirmede bulunanlar --------------------------------------------------------------------------------
+
+
+def test_ready_strategies_button_also_closes_its_menu(pano):
+    pano.page.click("#hazir-stratejiler")
+    pano.page.wait_for_selector("#hazir-menusu", state="visible")
+    pano.page.click("#hazir-stratejiler")
+    pano.page.wait_for_selector("#hazir-menusu", state="hidden")
+
+
+def test_strip_opens_the_chart_from_the_financials_tab(pano):
+    pano.page.click("#sekme-finansallar")
+    pano.page.click("#piyasa-seridi button >> nth=5")
+    pano.wait_for_legend("GC=F")
+    assert pano.page.is_visible("#grafik") and pano.page.is_hidden("#finansallar")
+
+
+def test_maximized_chart_still_shows_the_last_change(pano):
+    pano.wait_for_legend("THYAO.IS")
+    pano.page.click("#grafik-buyut")
+    pano.page.mouse.move(5, 5)
+    pano.page.wait_for_selector("#mum-bilgisi[data-son]")
+    assert pano.page.is_visible("#mum-bilgisi .degisim")
+
+
+@pytest.mark.parametrize("language", ["tr", "de"])
+@pytest.mark.parametrize("width", [1024, 1210, 1280, 1510])
+def test_symbol_row_never_runs_under_the_tabs(app, width, language):
+    start_with(app, size=(width, 800), address="#XU100.IS/1d", **{"vela.dil": language})
+    app._wait("() => document.querySelector('#sembol-ozeti strong')", None, 10_000, "Fiyat gelmedi")
+    last, tabs = box(app, "#sembol-ozeti > :last-child"), box(app, "#grafik-ust .sekmeler")
+    assert last["x"] + last["width"] <= tabs["x"] or last["y"] + last["height"] <= tabs["y"]
+
+
+def test_rows_asked_before_switching_get_their_lines(app):
+    """Fiyatlar yüklenirken Pano'ya geçilir: yolda olan (çizgisiz) istek dönünce çizgiler yine gelir."""
+    waiting = []
+    app.page.route("**/api/quotes*", lambda route: route.continue_() if "spark" in route.request.url else waiting.append(route))
+    app.open()
+    app.page.wait_for_timeout(300)
+    assert waiting
+    choose(app, "pano")
+    for route in list(waiting):
+        route.continue_()
+    app._wait("() => [...document.querySelectorAll('#sembol-listesi li')].slice(0, 9)"
+              ".every((li) => li.querySelector('svg polyline'))", None, 20_000, "İlk satırlarda çizgi yok")
+
+
+def test_strip_retries_soon_after_a_failed_request_and_says_why(app):
+    app.page.clock.install()
+    broken = {"on": True}
+    names = "%5EGSPC%2C%5ENDX"  # yalnız şeridin isteği
+    app.page.route("**/api/quotes*", lambda route: route.fulfill(status=503, json={"detail": "Sunucu meşgul."})
+                   if broken["on"] and names in route.request.url else route.continue_())
+    start_with(app)
+    app._wait("() => document.querySelector('#piyasa-seridi strong').textContent === '–'", None, 10_000, "Çizgi yok")
+    assert "Sunucu meşgul." in app.page.get_attribute("#piyasa-seridi button", "title")
+    broken["on"] = False
+    app.page.clock.run_for(20_000)
+    wait_strip(app)
+
+
+def test_strip_fills_when_a_hidden_window_is_shown(app):
+    app.page.add_init_script("window.gizli = true; Object.defineProperty(document, 'hidden', { get: () => window.gizli });")
+    start_with(app)
+    assert app.page.locator("#piyasa-seridi svg").count() == 0
+    app.page.evaluate("() => { window.gizli = false; document.dispatchEvent(new Event('visibilitychange')); }")
+    wait_strip(app)
