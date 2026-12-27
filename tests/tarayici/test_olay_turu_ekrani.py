@@ -347,14 +347,15 @@ def test_same_day_event_of_another_type_keeps_its_neighbours(app):
     assert app.page.evaluate("() => document.activeElement.id") == "olaylar-geri"
 
 
-def test_arrow_keys_open_the_list_of_types_not_the_first_table(app):
+@pytest.mark.parametrize("key", ["ArrowDown", "End"])
+def test_arrow_keys_open_the_list_of_types_not_the_first_table(app, key):
     """Kapalı listede ok tuşu Windows'ta hemen `change` verir; o zaman hep ilk türün tablosu açılırdı."""
     fake_tables(app)
     app.open()
     open_events(app)
     app.page.evaluate("""() => { const list = document.getElementById('olaylar-turu');
       window.acildi = 0; list.showPicker = () => { window.acildi += 1; }; list.focus(); }""")
-    app.page.keyboard.press("ArrowDown")
+    app.page.keyboard.press(key)
     assert app.page.evaluate("() => window.acildi") == 1
     assert app.page.input_value("#olaylar-turu") == "" and not app.page.locator(FILE).is_visible()
 
@@ -442,3 +443,21 @@ def test_renewed_table_keeps_the_answer_to_the_question(app, linked):
     app.page.evaluate(f"() => document.querySelector('{NOTE}').replaceChildren()")
     app.page.click(ASK)  # yeni düğme de aynı yazıya bağlı
     app.page.wait_for_function(f"() => document.querySelector('{NOTE}').textContent")
+
+
+def test_every_type_opens_with_every_market(app):
+    """G-1610: seçilebilen bütün tür ve piyasalar açılır; hiçbiri boş ya da hatalı yazı göstermez (sunucunun kendi cevabı)."""
+    app.open()
+    open_events(app)
+    for kind in (row["id"] for row in TYPES):
+        app.page.select_option("#olaylar-turu", kind)
+        app.page.wait_for_selector(f"{FILE} .olaylar-ornek", timeout=60_000)
+        markets = app.page.locator(f"{FILE} [data-piyasa]")
+        assert markets.count() >= 5, kind
+        for i in range(markets.count()):
+            markets.nth(i).click()
+            text = app.page.text_content(FILE)
+            assert markets.nth(i).get_attribute("aria-pressed") == "true" and not re.search(r"NaN|undefined|null|\[object", text), kind
+            assert app.page.locator(f"{FILE} .olaylar-ornek").count() == sum(row["type"] == kind for row in RECORDS)
+        app.page.click("#olaylar-geri")
+    assert app.problems == []
