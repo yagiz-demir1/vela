@@ -97,11 +97,14 @@ def test_commodity_names_drop_the_futures_suffix_but_keep_the_fact(client):
 def test_official_series_join_yields_and_commodities(client, tmp_path, monkeypatch):
     monkeypatch.setenv("VELA_MAKRO_DIR", str(tmp_path / "makro"))
     days = pd.DatetimeIndex(["2026-12-21", "2026-12-22"])
-    for name, values in (("getiri_eur_10", [3.10, 3.25]), ("getiri_usd_2", [4.80, 4.85]), ("petrol_brent", [100.0, 93.0])):
+    for name, values in (("getiri_eur_10", [3.10, 3.25]), ("getiri_usd_2", [4.80, 4.85]), ("getiri_jp_10", [2.7, 2.8]),
+                         ("getiri_de_10", [3.2, 3.3]), ("petrol_brent", [100.0, 93.0])):
         daily_series.save(name, pd.Series(values, index=days))
     yields = group_rows(client, "tahvil")
-    assert [row["symbol"] for row in yields] == ["^IRX", "seri:getiri_usd_2", "^FVX", "^TNX", "^TYX", "seri:getiri_eur_10"]
-    euro = yields[-1]
+    assert [row["symbol"] for row in yields] == ["^IRX", "seri:getiri_usd_2", "^FVX", "^TNX", "^TYX", "seri:getiri_de_10",
+                                                  "seri:getiri_eur_10", "seri:getiri_jp_10"]
+    assert [(row["country"], row["source"]) for row in yields[-3:]] == [("de", "Bundesbank"), ("eu", "ECB"), ("jp", "MOF")]
+    euro = yields[-2]
     assert euro["1g"] == pytest.approx(0.15) and euro["unit"] == "puan" and euro["last_date"] == "2026-12-22"
     assert (euro["country"], euro["source"]) == ("eu", "ECB")
     oil = next(row for row in group_rows(client, "emtia") if row["symbol"] == "seri:petrol_brent")

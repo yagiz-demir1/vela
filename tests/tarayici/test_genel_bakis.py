@@ -82,10 +82,11 @@ def test_narrow_window_scrolls_as_a_whole_and_keeps_all_columns(app):
 
 def test_indexes_carry_their_country_flag(app):
     open_overview(app)
-    images = app.page.eval_on_selector_all('#piyasa-gruplari table[data-grup="endeksler"] tbody tr',
-                                           "rows => rows.map(r => r.querySelector('td.ad img.bayrak'))"
-                                           ".map(i => i && i.complete && i.naturalWidth > 0)")
-    assert images and all(images)
+    # Her satırda bir bayrak var ve resmi gerçekten yüklenir (resimler tablodan sonra iner: beklenir).
+    app.page.wait_for_function("""() => {
+        const rows = [...document.querySelectorAll('#piyasa-gruplari table[data-grup="endeksler"] tbody tr')];
+        return rows.length > 0 && rows.every((r) => r.querySelector('td.ad img.bayrak')?.naturalWidth > 0);
+    }""")
     row = app.page.locator('tr[data-sembol="^N225"] img.bayrak')
     assert row.get_attribute("src").endswith("/jp.svg")
     assert app.page.locator('#piyasa-kartlar [data-sembol="^GDAXI"] img.bayrak').count() == 1

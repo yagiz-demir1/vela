@@ -22,11 +22,13 @@
 </div>
 <header class="ust">
   <strong class="marka"><img src="/static/logo.svg" width="22" height="22" alt="">Velmast</strong>
+  <div id="sembol-arama" class="arama-yeri">
   <label class="arama">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-    <input id="sembol-ara" list="sembol-secenekleri" placeholder="Sembol ara" autocomplete="off" spellcheck="false" aria-label="Sembol ara">
+    <input id="sembol-ara" placeholder="Sembol ara" autocomplete="off" spellcheck="false" aria-label="Sembol ara" role="combobox" aria-expanded="false" aria-controls="sembol-sonuclari">
   </label>
-  <datalist id="sembol-secenekleri"></datalist>
+  <div id="sembol-penceresi" class="menu"></div>
+  </div>
   <nav class="sekmeler" aria-label="Sembol sekmeleri">
     <a href="#" id="sekme-grafik" class="sekme secili" aria-current="page">Grafik</a>
     <a href="#" id="sekme-finansallar" class="sekme">Finansallar</a>

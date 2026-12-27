@@ -519,7 +519,7 @@ a:hover { color: var(--parlak); }
 
 /* Yapay zeka araştırması sayfası (G-099) */
 /* Araştırma ya da tarayıcı sayfası açıkken ana ekran ve grafik kontrolleri gizlenir (G-099, G-101). */
-body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"], [data-sayfa="gecmis"], [data-sayfa="piyasa"], [data-sayfa="capraz"], [data-sayfa="karma"], [data-sayfa="parametre"], [data-sayfa="olaylar"], [data-sayfa="takvim"], [data-sayfa="basliklar"], [data-sayfa="haber-arsivi"], [data-sayfa="veri-sagligi"], [data-sayfa="gezgin"], [data-sayfa="isi-haritasi"]) :is(.govde, .arama, .sekmeler, #zaman-dilimleri, .menulu-dugme) { display: none; }
+body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"], [data-sayfa="gecmis"], [data-sayfa="piyasa"], [data-sayfa="capraz"], [data-sayfa="karma"], [data-sayfa="parametre"], [data-sayfa="olaylar"], [data-sayfa="takvim"], [data-sayfa="basliklar"], [data-sayfa="haber-arsivi"], [data-sayfa="veri-sagligi"], [data-sayfa="gezgin"], [data-sayfa="isi-haritasi"]) :is(.govde, .arama-yeri, .sekmeler, #zaman-dilimleri, .menulu-dugme) { display: none; }
 .arastirma { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .arastirma[hidden] { display: none; }
 .arastirma-ust { padding: 12px 16px; border-bottom: 1px solid var(--kenar); display: flex; flex-direction: column; gap: 8px; }
@@ -1011,26 +1011,51 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .menu button.menu-ozel { color: var(--ikincil); }
 /* Gösterge menüsü (08.12): Kendin yap en üstte, arama, gruplar */
 /* G-1685…G-1688: büyük pencere; solda kategoriler, sağda liste */
-#gosterge-menusu { position: fixed; top: var(--gm-ust, 50px); left: max(8px, min(60px, calc(100vw - 1008px))); width: min(1000px, calc(100vw - 16px)); height: min(640px, calc(100vh - var(--gm-ust, 50px) - 8px)); max-height: none; overflow: hidden; }
+:is(#gosterge-menusu, #sembol-penceresi) { position: fixed; top: var(--gm-ust, 50px); left: max(8px, min(60px, calc(100vw - 1008px))); width: min(1000px, calc(100vw - 16px)); height: min(640px, calc(100vh - var(--gm-ust, 50px) - 8px)); max-height: none; overflow: hidden; }
 .gm-ust { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--kenar); }
 #gosterge-menusu .gm-ust #gosterge-ara { flex: 1; min-width: 0; width: auto; margin: 0; padding: 8px 12px; font-size: 14px; }
 #gosterge-menusu .gm-ust #gosterge-yaz { flex: none; width: auto; padding: 7px 12px; color: var(--parlak); font-weight: 500; border: 1px solid var(--kenar); border-radius: 4px; }
 .gm-alt { display: flex; height: calc(100% - 57px); }
 .gm-yan { flex: none; width: 240px; overflow-y: auto; padding: 8px; border-right: 1px solid var(--kenar); }
-#gosterge-menusu .gm-kategori { display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 5px; }
-#gosterge-menusu .gm-kategori.active { background: var(--kontrol); color: var(--parlak); box-shadow: inset 3px 0 0 var(--cizgi); }
+:is(#gosterge-menusu, #sembol-penceresi) .gm-kategori { display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 5px; }
+:is(#gosterge-menusu, #sembol-penceresi) .gm-kategori:is(.active, [aria-pressed="true"]) { background: var(--kontrol); color: var(--parlak); box-shadow: inset 3px 0 0 var(--cizgi); }
 #gosterge-menusu .gm-kategori[hidden] { display: none; }
 .gm-sayi { margin-left: auto; color: var(--soluk); font-size: 11px; }
-#gosterge-menusu svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+:is(#gosterge-menusu, #sembol-penceresi) svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .gm-liste { flex: 1; min-width: 0; overflow-y: auto; padding: 0 14px 14px; }
 .gm-liste .menu-grup { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); gap: 1px 8px; align-content: start; }
 .gm-liste .menu-grup[hidden] { display: none; }
 #gosterge-menusu .menu-grup button[data-gosterge] { padding: 6px 8px; border-radius: 4px; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #gosterge-menusu .menu-grup button[hidden] { display: none; }
 @media (max-width: 700px) { .gm-yan { width: 48px; padding: 6px; } .gm-ad, .gm-sayi { display: none; } }
+/* G-1840: sembol penceresi. Açıkken üst çubuktaki kutu pencerenin başına taşınır; yeri boş bir kutu olarak kalır. */
+.arama-yeri.acik { height: 29px; background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 6px; }
+.arama-yeri.acik .arama { position: fixed; z-index: 101; top: calc(var(--gm-ust, 50px) + 11px); left: calc(max(8px, min(60px, 100vw - 1008px)) + 15px); width: calc(min(1000px, 100vw - 16px) - 30px); height: 37px; padding: 0 12px; }
+.arama-yeri.acik .arama:focus-within { border-color: var(--vurgu); box-shadow: 0 0 0 1px var(--vurgu); }
+.arama-yeri.acik .arama input { flex: 1; width: auto; font-size: 14px; }
+.sp-ust { height: 57px; border-bottom: 1px solid var(--kenar); }
+#sembol-penceresi .gm-yan { width: 200px; }
+#sembol-penceresi .gm-kategori[aria-disabled="true"] { opacity: 0.4; cursor: default; }
+.sp-sag { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sp-sag .gm-liste { min-height: 0; }
+.sp-pazar { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 14px 0; }
+.sp-pazar[hidden] { display: none; }
+#sembol-penceresi .sp-pazar button { width: auto; padding: 5px 12px; color: var(--ikincil); border: 1px solid var(--kenar); border-radius: 99px; }
+#sembol-penceresi .sp-pazar button[aria-pressed="true"] { color: var(--vurgu-yazi); background: var(--vurgu); border-color: var(--vurgu); font-weight: 600; }
+.sp-izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(225px, 100%), 1fr)); gap: 1px 8px; }
+.sp-izgara:first-child { padding-top: 10px; }
+#sembol-penceresi .sp-satir { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px; font-size: 12.5px; border-radius: 4px; }
+#sembol-penceresi .sp-satir[aria-selected="true"] { color: var(--parlak); background: var(--kontrol-ust); box-shadow: inset 3px 0 0 var(--cizgi); }
+.sp-satir .bayrak { flex: none; margin: 0; }
+.sp-ad { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-kod, .sp-yer { flex: none; color: var(--soluk); font-size: 11px; }
+.sp-kod { margin-left: auto; }
+.sp-yer { width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.sp-ad + .sp-yer { margin-left: auto; }
+@media (max-width: 700px) { #sembol-penceresi .gm-yan { width: 48px; } .sp-yer { width: 80px; } }
 .menu .menu-arama { display: block; width: calc(100% - 16px); margin: 6px 8px; padding: 5px 8px; color: var(--yazi); background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 4px; font: inherit; font-size: 12px; }
 .menu .menu-grup-basligi { padding: 6px 14px 2px; color: var(--soluk); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; }
-#gosterge-menusu .menu-grup-basligi { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-bottom: 5px; padding: 16px 8px 7px; color: var(--parlak); font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0; border-bottom: 1px solid var(--kenar); }
+:is(#gosterge-menusu, #sembol-penceresi) .menu-grup-basligi { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-bottom: 5px; padding: 16px 8px 7px; color: var(--parlak); font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0; border-bottom: 1px solid var(--kenar); }
 .menu .menu-bos { padding: 8px 14px; color: var(--soluk); font-size: 12px; }
 
 /* Piyasa özeti sayfası (06.12) */
@@ -1048,7 +1073,8 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 /* Üst çubuk (06.12): yeni sayfa düğmeleriyle metinler iki satıra bölünmesin; dar pencerede düğmeler alt satıra geçer. */
 .ust { flex-wrap: wrap; row-gap: 6px; }
 .ust .dugme, .ust .kullanici, .ust .sekme { white-space: nowrap; }
-.ust .arama { min-width: 130px; flex: 0 1 200px; }
+.ust .arama-yeri { min-width: 130px; flex: 0 1 200px; }
+.ust .arama { min-width: 0; }
 @media (max-width: 1500px) { .ust .kullanici { display: none; } }
 /* Bir sayfada birden çok tablo (piyasa, çapraz test): tablolar sıkışmaz, sütun kayar.
    12.12: bütün tam sayfalara genellendi; Strateji fikirlerinde aday tablosu alttan kesiliyor, kolon kaymıyordu,
@@ -1232,7 +1258,8 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 @media (max-width: 1480px) { /* G-930: "Tarama sistemleri" eklenince dar pencerede ikinci satıra taşmasın */
   .ust { column-gap: 4px; }
   .ust .marka { margin-right: 0; }
-  .ust .arama { flex-basis: 126px; min-width: 126px; padding-inline: 8px; gap: 6px; }
+  .ust .arama-yeri { flex-basis: 126px; min-width: 126px; }
+  .ust .arama { padding-inline: 8px; gap: 6px; }
   .ust .arama input { min-width: 0; }
   .ust > .dugme[id^="sayfa-"], .ust .sekme { padding-inline: 5px; }
   .ust #zaman-dilimleri button { padding-inline: 7px; } /* G-1650: "Anasayfa" eklenince */

@@ -27,6 +27,7 @@ export const TOPICS = [
     covers: [],
     text: [
       'Sağdaki listede bir sembole basınca günlük mum grafiği açılır; "Sembol ara" ile listede olmayanı bulursun.',
+      '"Sembol ara"ya basınca semboller bölümlere ayrılmış açılır: hisse, endeks, emtia, döviz, faiz, kripto, fon. Yazınca hepsinde arar; oklarla seç, Enter ile aç.',
       'Kendi listeni kurabilir, "+ Grafikteki sembol" ile ekleyebilir, satırları sürükleyerek sıralayabilirsin.',
       'Nasıl çalışır: fiyatlar ilk seçimde indirilir, bilgisayarda saklanır ve gecikmelidir (gün sonu).',
     ],
@@ -338,7 +339,7 @@ export const TOPICS = [
       'Son günlük kapanışa göre, gecikmeli. Satıra basınca grafiği açılır.',
       'Dövizde bir para seç: yalnız o paranın geçtiği pariteler kalır.',
       'Emtia fiyatları en yakın vadeli sözleşmenindir; adında "spot" yazan petrol peşin fiyattır.',
-      'Spot petrol, ABD 2 yıllık ve Euro bölgesi faizleri resmî kaynaktan birkaç gün geç gelir; satırda tarihi yazar, grafiği yoktur.',
+      'Spot petrol, ABD 2 yıllık, Almanya, Euro bölgesi ve Japonya faizleri resmî kaynaktan birkaç gün geç gelir; satırda tarihi yazar, grafiği yoktur.',
     ],
     target: () => $('sayfa-piyasa'),
     page: 'piyasa',

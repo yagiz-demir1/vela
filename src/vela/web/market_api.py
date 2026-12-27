@@ -36,9 +36,10 @@ COUNTRY_BY_TIMEZONE = {
 FUTURES_SUFFIX = " (vadeli)"
 FUTURES_NOTE = "Vadeli sözleşme fiyatı"
 # G-1802, G-1803: resmî günlük seri hangi sembolün altına yazılır.
-SERIES_AFTER = {"^IRX": ("getiri_usd_2",), "^TYX": ("getiri_eur_2", "getiri_eur_10", "getiri_eur_30"),
+SERIES_AFTER = {"^IRX": ("getiri_usd_2",), "^TYX": tuple(f"getiri_{area}_{years}" for area in ("de", "eur", "jp") for years in (2, 10, 30)),
                 "CL=F": ("petrol_wti",), "BZ=F": ("petrol_brent",)}
-SERIES_SOURCES = {"getiri_usd": ("Fed", "us"), "getiri_eur": ("ECB", "eu"), "petrol": ("EIA", None)}
+SERIES_SOURCES = {"getiri_usd": ("Fed", "us"), "getiri_eur": ("ECB", "eu"), "petrol": ("EIA", None),
+                  "getiri_de": ("Bundesbank", "de"), "getiri_jp": ("MOF", "jp")}
 
 
 def country_of(info: dict) -> str | None:
