@@ -49,7 +49,9 @@ DAYS = pd.bdate_range("2024-01-01", periods=300)
 
 def measured() -> pd.DataFrame:
     columns = ("rate", "oil", "gold", "currency", "rest")
-    return pd.DataFrame({"move": -3.0, "market": -2.0, "own": -1.0, "by_sector": False} | dict.fromkeys(columns, 0.0), index=DAYS)
+    table = pd.DataFrame({"move": -0.3, "market": -0.2, "own": -0.1, "by_sector": False} | dict.fromkeys(columns, 0.0), index=DAYS)
+    table.loc[DAYS[290], ["move", "market", "own"]] = [-3.0, -2.0, -1.0]  # payı oynamayan günün basın haberi listede olmaz (G-1947)
+    return table
 
 
 def press(title: str) -> dict:

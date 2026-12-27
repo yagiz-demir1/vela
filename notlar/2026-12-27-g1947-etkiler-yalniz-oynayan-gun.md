@@ -9,7 +9,7 @@
   Elle yazılan borsa sebepleri ile şirketin bilanço ve bildirimleri bu elemeye girmez.
 - Borsa sakin, şirket oynadıysa aynı haber şirket katmanına yazılır. Payın oynayıp oynamadığı 20 ölçülü günden sonra bilinir.
 - Sektör başlığı sektörün fiyat hareketini anlatmalı (`market_names.tells_move`): 4.552 sektör satırından 182'si kalır. Türkçe sektör
-  başlıklarında neredeyse hiç kalmaz (Banka 96 satırdan 2'den az): basın hareketi değil şirketi yazıyor. Haberi okuyup karar vermek ayrı iş (G-1949).
+  başlıklarında neredeyse hiç kalmaz (TR/Banka: 96 satırdan en çok 2): basın hareketi değil şirketi yazıyor. Haberi okuyup karar vermek ayrı iş (G-1949).
 - Ölçü (beş yıl, bildirimler hariç): Apple 1.435 → 179 olay, THY 491 → 83, SAP 1.505 → 216.
 - **Karar:** G-1938'in "tepkisiz haber de listededir" kuralı bununla kalktı; nedeni yukarıdaki istek.
 
