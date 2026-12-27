@@ -8,3 +8,6 @@ Sayfa onaylanan taslağa göre Ekonomik takvimin ve Strateji atölyesinin diline
 - "Hepsi" satırları yok: seçili endekse ya da sektöre yeniden basmak süzgeci kaldırır.
 - Arama artık seçili sektörle değil, yalnız ülke ve endeksle sınırlıdır (düz listede sektör sütunu var).
 - Saklanan seçime (`vela.gezgin`) görünüm eklendi; eski kayıtlar açılmaya devam eder.
+
+Öneride düşen `test_waiting_for_the_ai_stops_when_the_user_moves_on` bu sayfayla ilgisizdi: tablonun yazısını, açık özetin ayrı
+istekle gelen düğmeleri yüklenmeden alıyordu. Cevap 1,5 saniye geciktirilince aynı hata çıktı; test artık özeti bekler.
