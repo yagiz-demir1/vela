@@ -51,11 +51,12 @@ def replace_patiently(temp: str | os.PathLike, path: str | os.PathLike) -> None:
                 time.sleep(wait)
 
 
-def atomic_write_text(path: str | os.PathLike, text: str, *, newline: str | None = None) -> None:
+def atomic_write_text(path: str | os.PathLike, text: str, *, newline: str | None = None, replace=replace_patiently) -> None:
     """`text`'i `path`'e UTF-8 olarak yazar; klasör yoksa oluşturur.
 
     Geçici dosya aynı klasörde açılır (ad değiştirme aynı diskte atomiktir). Hata olursa geçici dosya silinir ve
     eski dosya olduğu gibi kalır. newline: `open`'daki gibi (None: işletim sisteminin satır sonu; "": olduğu gibi).
+    replace: başka programın da yazdığı dosyada `os.replace` verilir; beklerken eskiyen metin yazılmaz, çağıran yeniden okur.
     """
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -63,7 +64,7 @@ def atomic_write_text(path: str | os.PathLike, text: str, *, newline: str | None
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline=newline) as handle:
             handle.write(text)
-        replace_patiently(temp, path)
+        replace(temp, path)
     except BaseException:
         Path(temp).unlink(missing_ok=True)
         raise

@@ -89,7 +89,7 @@ def test_codex_file_keeps_its_comments_and_order(client, home):
     path = put(home / ".codex" / "config.toml", text)
     assert change(client, "Codex").status_code == 200
     after = path.read_text(encoding="utf-8")
-    assert tomllib.loads(after)["mcp_servers"]["velmast"] == {"url": URL, "http_headers": header()}
+    assert tomllib.loads(after)["mcp_servers"]["velmast"] == {"url": URL, "http_headers": {"A": "b", **header()}}
     assert "# benim ayarım" in after and 'command = "y" # kalsın' in after and "http://eski" not in after
     change(client, "Codex", connect=False)
     left = path.read_text(encoding="utf-8")
@@ -140,13 +140,76 @@ def test_program_added_by_hand_keeps_the_link_open(client, home):
     assert access.link_key() == key
 
 
-def test_key_from_an_older_version_without_programs_counts_as_added_by_hand(client, home):
+def test_key_from_an_older_version_is_deleted_only_on_request(client, home):
+    """Eski sürüm metnin nereye eklendiğini yazmazdı: tanımadığımız program habersiz kopmasın."""
     (home / ".cursor").mkdir()
     Path(access._path()).write_text(json.dumps({"anahtar": "a" * 40}), encoding="utf-8")
     assert client.get(PROGRAMS).json()["elle"] is True
     change(client, "Cursor")
-    change(client, "Cursor", connect=False)
+    assert client.get(PROGRAMS).json()["elle"] is False  # bağlı program görünür, fazladan satır yok
+    assert change(client, "Cursor", connect=False).json()["elle"] is True  # bağlantı açık: kapatma düğmesi görünür
     assert access.link_key() == "a" * 40
+
+
+def test_open_link_without_any_entry_can_still_be_closed(client, home):
+    path = put(home / ".cursor" / "mcp.json", "{}")
+    change(client, "Cursor")
+    path.write_text("{}", encoding="utf-8")  # kullanıcı kaydı programdan kendisi sildi
+    assert client.get(PROGRAMS).json()["elle"] is True
+
+
+def test_program_whose_file_got_a_comment_stays_connected(client, home):
+    path = put(home / ".cursor" / "mcp.json", "{}")
+    (home / ".codex").mkdir()
+    change(client, "Cursor")
+    change(client, "Codex")
+    path.write_text("// yorum\n" + path.read_text(encoding="utf-8"), encoding="utf-8")
+    assert states(client)["Cursor"] == "bagli"
+    change(client, "Codex", connect=False)
+    assert access.link_key() is not None
+    answer = change(client, "Cursor", connect=False)
+    assert answer.status_code == 409 and "elle sil" in answer.json()["detail"]
+
+
+def test_half_an_emoji_in_the_file_does_not_stop_the_connection(client, home):
+    path = put(home / ".claude.json", '{"son": "\\ud83d"}')
+    assert change(client, "Claude Code").status_code == 200
+    assert json.loads(path.read_text(encoding="utf-8"))["son"] == "\ud83d"
+
+
+def test_comments_of_the_next_table_stay(client, home):
+    text = '[mcp_servers.velmast]\nurl = "http://eski"\n\n# notum\n# [mcp_servers.eski]\n[mcp_servers.b]\ncommand = "y"\n'
+    path = put(home / ".codex" / "config.toml", text)
+    change(client, "Codex", connect=False)
+    assert path.read_text(encoding="utf-8").strip() == '# notum\n# [mcp_servers.eski]\n[mcp_servers.b]\ncommand = "y"'
+
+
+def test_reconnecting_keeps_the_users_own_fields(client, home):
+    cursor = put(home / ".cursor" / "mcp.json", json.dumps({"mcpServers": {"velmast": {"url": "x", "disabled": False, "headers": {"X": "1"}}}}))
+    codex = put(home / ".codex" / "config.toml", '[mcp_servers.velmast]\nurl = "x"\nstartup_timeout_sec = 5\n\n[mcp_servers.velmast.http_headers]\n'
+                'Authorization = "eski"\n\n[mcp_servers.velmast.tools.a]\nenabled = false\n')
+    change(client, "Cursor")
+    change(client, "Codex")
+    assert json.loads(cursor.read_text(encoding="utf-8"))["mcpServers"]["velmast"] == {"disabled": False, "url": URL, "headers": {"X": "1", **header()}}
+    assert tomllib.loads(codex.read_text(encoding="utf-8"))["mcp_servers"]["velmast"] == {
+        "url": URL, "http_headers": header(), "startup_timeout_sec": 5, "tools": {"a": {"enabled": False}}}
+
+
+def test_setting_saved_while_the_file_was_held_is_not_lost(home, monkeypatch):
+    path = put(home / ".claude.json", '{"a": 1}')
+    replace = programs.os.replace
+    held = [True]
+
+    def busy(source, target):  # ilk denemede dosyayı program tutuyor ve o arada kendi ayarını kaydediyor
+        if held.pop() if held else False:
+            path.write_text('{"a": 2}', encoding="utf-8")
+            raise PermissionError(13, "tutuluyor")
+        replace(source, target)
+
+    monkeypatch.setattr(programs.os, "replace", busy)
+    programs.connect("Claude Code", URL, "k" * 40)
+    after = json.loads(path.read_text(encoding="utf-8"))
+    assert after["a"] == 2 and "velmast" in after["mcpServers"]
 
 
 def test_closing_the_link_removes_every_entry(client, home):

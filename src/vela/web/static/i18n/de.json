@@ -5298,6 +5298,7 @@
     "Bilinmeyen mum: {}; seçenekler: {}.": "Unbekannte Kerzengröße: {1}; Optionen: {2}.",
     "{} bağlandı. Orada yeni bir oturum aç; Velmast açıkken çalışır.": "{1} ist verbunden. Starte dort eine neue Sitzung; es funktioniert, solange Velmast läuft.",
     "{} bağlantısı kesildi.": "{1} ist getrennt.",
-    "{} dosyası değiştirilemedi. Aşağıdaki metni elle ekle.": "Die Datei {1} konnte nicht geändert werden. Füge den Text unten von Hand ein."
+    "{} dosyası değiştirilemedi. Aşağıdaki metni elle ekle.": "Die Datei {1} konnte nicht geändert werden. Füge den Text unten von Hand ein.",
+    "{} dosyası değiştirilemedi. İçindeki velmast kaydını elle sil.": "Die Datei {1} konnte nicht geändert werden. Lösche den Eintrag velmast darin von Hand."
   }
 }

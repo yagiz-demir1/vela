@@ -6,7 +6,8 @@ Cursor'u bulur; "Bağla" MCP kaydını programın kendi ayar dosyasına yazar, "
 
 ## Karar: kaydı Velmast yazar, yalnız kendi satırına dokunur
 Programların "mcp add" komutunu çalıştırmak yerine dosya yazılır: komut kurulu olmasa da (eklenti, masaüstü uygulaması) çalışır.
-Dosya okunamıyorsa, yorum içeriyorsa ya da sonuç `velmast` dışında farklı çıkıyorsa yazılmaz; metin elle eklenir.
+Dosya okunamıyorsa, yorum içeriyorsa ya da sonuç `velmast` dışında farklı çıkıyorsa yazılmaz; metin elle eklenir. Yeniden bağlarken kullanıcının kayda eklediği alanlar kalır.
+Eski sürümden kalan anahtar son programla birlikte silinmez: tanınmayan bir program da kullanıyor olabilir.
 Son program çıkınca anahtar silinir; metni elle ekleyen varsa (`elle`) bağlantı açık kalır.
 
 ## Karar: Gemini anahtarı küçük satırda kalır

@@ -37,6 +37,7 @@ INVALID, UNKNOWN_METHOD, BAD_PARAMS = -32600, -32601, -32602
 
 class LinkSwitch(BaseModel):
     acik: bool
+    elle: bool = True  # kullanıcı metni tanınmayan bir programa mı ekleyecek; tanınan programın kaydı zaten dosyasında görülür
 
 
 class ProgramSwitch(BaseModel):
@@ -172,7 +173,7 @@ def install(app: FastAPI, *, check_own_page: Callable[[Request], None], own_host
         """Açmak kurulum metnini gösterir (elle ekleme); kapatmak programlara yazılan kayıtları da siler."""
         check_own_page(request)
         if body.acik:
-            access.turn_on(by_hand=True)
+            access.turn_on(by_hand=body.elle or None)
         else:
             await close()
             for name in programs.PROGRAMS:
@@ -183,9 +184,8 @@ def install(app: FastAPI, *, check_own_page: Callable[[Request], None], own_host
     def program_state(request: Request) -> dict:
         key = access.link_key()
         found = programs.states(_url(request.url.port), key)
-        by_hand = access.added_by_hand()
-        if by_hand is None:  # eski sürümün anahtarı: tanınan program yoksa kullanıcı metni başka yere eklemiştir
-            by_hand = key is not None and not any(item["durum"] == "bagli" for item in found)
+        # Bağlantı açık ama tanınan program yok: kullanıcı metni başka yere eklemiştir ya da kaydı kendisi silmiştir.
+        by_hand = access.added_by_hand() or not any(item["durum"] in ("bagli", "eski") for item in found)
         return {"programlar": found, "elle": key is not None and by_hand}
 
     @app.get("/api/yapay-zeka-baglantisi/programlar")
@@ -199,10 +199,10 @@ def install(app: FastAPI, *, check_own_page: Callable[[Request], None], own_host
         check_own_page(request)
         if body.ad not in programs.PROGRAMS:
             raise HTTPException(404, "Bu program tanınmıyor.")
-        was_open, by_hand = access.link_key() is not None, program_state(request)["elle"]
+        was_open = access.link_key() is not None
         try:
             if body.bagla:
-                programs.connect(body.ad, _url(request.url.port), access.turn_on(by_hand=by_hand))
+                programs.connect(body.ad, _url(request.url.port), access.turn_on())
             else:
                 programs.disconnect(body.ad)
         except programs.FileProblem as error:
@@ -210,7 +210,8 @@ def install(app: FastAPI, *, check_own_page: Callable[[Request], None], own_host
                 access.turn_off()
             raise HTTPException(409, str(error)) from error
         answer = program_state(request)
-        if not body.bagla and not by_hand and all(item["durum"] in ("var", "yok") for item in answer["programlar"]):
+        # Yalnız `elle` açıkça "hayır"sa: eski sürümün anahtarını (None) tanımadığımız bir program da kullanıyor olabilir.
+        if not body.bagla and access.added_by_hand() is False and all(item["durum"] in ("var", "yok") for item in answer["programlar"]):
             await close()
             answer = program_state(request)
         return answer

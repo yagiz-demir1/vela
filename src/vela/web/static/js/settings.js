@@ -272,7 +272,7 @@ async function connectProgram(name) {
   }, `${name} bağlandı. Orada yeni bir oturum aç; Velmast açıkken çalışır.`);
   if (done || !aiLink.programs.some((item) => item.ad === name && item.durum !== 'yok')) return;
   const reason = $('ayarlar-baglanti-durum').textContent; // dosyaya yazılamadı: metin elle eklenir
-  if (await changeAiLink(() => switchAiLink(true), reason)) openSetupText(name);
+  if (await changeAiLink(() => switchAiLink(true, false), reason)) openSetupText(name);
 }
 
 const disconnectProgram = (name) => changeAiLink(() => switchAiProgram(name, false), `${name} bağlantısı kesildi.`);

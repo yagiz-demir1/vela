@@ -265,7 +265,7 @@ export const deleteGeminiKey = () => sendJson('DELETE', '/api/gemini-anahtari');
 export const fetchAiLink = () => getJson('/api/yapay-zeka-baglantisi');
 export const fetchAiPrograms = () => getJson('/api/yapay-zeka-baglantisi/programlar');
 export const switchAiProgram = (ad, bagla) => sendJson('POST', '/api/yapay-zeka-baglantisi/programlar', { ad, bagla });
-export const switchAiLink = (acik) => sendJson('POST', '/api/yapay-zeka-baglantisi', { acik });
+export const switchAiLink = (acik, elle = true) => sendJson('POST', '/api/yapay-zeka-baglantisi', { acik, elle });
 // G-942: Ayarlar → Hesap
 export const fetchAccount = () => getJson('/api/hesap');
 export const login = (eposta, sifre) => sendJson('POST', '/api/hesap/giris', { eposta, sifre });
