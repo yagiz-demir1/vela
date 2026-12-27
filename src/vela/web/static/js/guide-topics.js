@@ -579,7 +579,8 @@ export const TOPICS = [
     title: 'Ekonomik takvim',
     covers: ['sayfa:takvim'],
     text: [
-      'Faiz kararları, enflasyon ve istihdam: resmi tarihler ve açıklanan değerler; kaynak merkez bankaları ve istatistik kurumları.',
+      'Faiz kararları, enflasyon ve istihdam: resmi tarihler ve açıklanan değerler.',
+      'Kaynaklar: Fed, ECB, BoE, BoJ, TCMB, BLS, Eurostat, ONS.',
       'Üstte beş merkez bankasının bugünkü faizi ve son değişikliği; basınca sıradaki karar açılır. Fed faizi aralıktır.',
       'Soldaki ayda renkli nokta olay günüdür; güne bas, listede oraya git. Alttaki renkler türe göre süzer.',
       'Satıra bas: olayın geçmişi ve resmi sayfası. Enflasyon yıllık, tarım dışı istihdam aylık değişimdir.',
