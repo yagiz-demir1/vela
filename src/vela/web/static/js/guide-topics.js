@@ -157,7 +157,12 @@ export const TOPICS = [
     covers: ['sayfa:tarayici'],
     text: [
       'Bir koşul yazarsın (ör. rsi(close, 14) < 30); listedeki her sembolün son günlük mumunda denenir.',
-      '"Koşul ekle" hazır koşulları verir; "Formüle çevir" düz cümleyi formüle çevirir (Gemini anahtarı ister).',
+      '"Koşul ekle" hazır koşulları verir; "İsteği kopyala" düz cümleyi bağlı yapay zekana formüle çevirtir.',
+      'Ucuzluk analizi bulunanları kendi 10 yıllık geçmişi ve sektörüyle karşılaştırır.',
+    ],
+    siteText: [
+      'Bir koşul yazarsın (ör. rsi(close, 14) < 30); listedeki her sembolün son günlük mumunda denenir.',
+      '"Koşul ekle" hazır koşulları verir.',
       'Ucuzluk analizi bulunanları kendi 10 yıllık geçmişi ve sektörüyle karşılaştırır.',
     ],
     target: () => $('tarama-kosulu'),
@@ -238,7 +243,12 @@ export const TOPICS = [
     title: 'Geriye dönük test',
     covers: ['sayfa:arastirma'],
     text: [
-      'Aday üç yerden gelir: kendi kodun, 13 kalıbın parametre çeşitleri ya da yapay zekâ.',
+      'Aday üç yerden gelir: kendi kodun, 13 kalıbın parametre çeşitleri ya da bağladığın yapay zeka programı.',
+      'Her aday aynı ölçümle test edilir: al-tut\'a fark, kayan pencere ve şans olasılığı.',
+      'Sanal portföy: kaydedilen strateji gerçek para olmadan bugünden ileriye izlenir.',
+    ],
+    siteText: [
+      'Aday iki yerden gelir: kendi kodun ya da 13 kalıbın parametre çeşitleri.',
       'Her aday aynı ölçümle test edilir: al-tut\'a fark, kayan pencere ve şans olasılığı.',
       'Sanal portföy: kaydedilen strateji gerçek para olmadan bugünden ileriye izlenir.',
     ],
@@ -389,11 +399,10 @@ export const TOPICS = [
     covers: ['ayar:yapay', 'ayar:hatalar', 'ayar:hakkinda'],
     text: [
       'Entegrasyon: "Yapay zekânı bağla" Claude Code, Codex, Cursor ya da Gemini CLI\'yi Velmast\'a bağlar (MCP).',
-      'Gemini anahtarı da orada; sadece bu bilgisayarda kalır.',
+      'Velmast yapay zekaya anahtar istemez; işi bağladığın program kendi hesabınla yapar.',
       'Detaylar: rehber, hata kaydı (bilgisayarda kalır), sürüm ve güncelleme.',
     ],
     siteText: [
-      'Entegrasyon: Gemini anahtarını buraya girersin; bu sitede sana ayrılan alanda saklanır.',
       'Detaylar: rehber, hata kaydı (sitede sana ayrılan alanda) ve sürüm.',
     ],
     target: () => $('ayarlar'),

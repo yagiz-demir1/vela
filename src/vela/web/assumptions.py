@@ -55,54 +55,6 @@ class Measure(NamedTuple):
     notes: list[str]
 
 
-def describe_for_model(assumptions: Assumptions, cost_bps: float, bar: str = "gün") -> str:
-    """Araştırmada modele verilen istemde test koşulları (madde madde, Türkçe).
-
-    Model adayları bu koşullara göre tasarlasın: ör. faizli hesapta sürekli piyasada kalan strateji faizi kaçırır.
-    """
-    lines = []
-    if bar == "saat":  # G-1711: işlem zamanı seçimi saatlik mumda kullanılmaz
-        lines.append("- İşlem zamanı: sinyal mumun kapanışında hesaplanır, işlem sonraki mumun açılışında yapılır.")
-    elif bar == "hafta":
-        lines.append("- İşlem zamanı: sinyal haftanın son işlem gününün kapanışında hesaplanır, "
-                     + ("işlem sonraki işlem gününde yapılır." if assumptions.execution == "next_open" else "işlem o kapanışta yapılır."))
-    elif assumptions.execution == "next_open":
-        lines.append("- İşlem zamanı: sinyal günün kapanışıyla hesaplanır, pozisyon bir gün sonra değişir "
-                     "(aynı gün kapanışında işlem yapılamaz).")
-    else:
-        lines.append("- İşlem zamanı: sinyal günün kapanışında işlem yapılır.")
-    if assumptions.cash == "rate":
-        lines.append("- Boştaki para: politika faizini kazanır (TRY'de yüksek), Sharpe faizin üstüne göre ölçülür; "
-                     "hep piyasada kalan bu faizi kaçırır. Endeks ve "
-                     "emtiada açığa satış vadeliyle yapılmış sayılır: açıkken faizin iki katı kazanılır.")
-    else:
-        lines.append("- Boştaki para: getiri kazanmaz; Sharpe faiz düşülmeden ölçülür.")
-    if assumptions.currency != "local":
-        lines.append(f"- Para birimi: sonuçlar {assumptions.currency}'ye çevrilerek ölçülür (her gün o günün kuruyla); "
-                     "sinyaller yerel fiyattan hesaplanır.")
-    else:
-        lines.append("- Para birimi: sonuçlar her sembolün kendi para biriminde ölçülür.")
-    if assumptions.costs == "market":
-        lines.append("- İşlem maliyeti: sembolün piyasasına göre komisyon ve kayma (ör. BIST hissesi 20, ABD hissesi 5 "
-                     "baz puan) her alım ve satımda.")
-    elif assumptions.costs == "liquidity":
-        lines.append("- İşlem maliyeti: sembolün piyasasına göre komisyon ve kayma (ör. BIST hissesi 20, ABD hissesi 5 "
-                     "baz puan); az işlem gören hissede kayma hacme göre artar (ör. günde 1 milyon $ işlem gören "
-                     "hissede ~40, en çok 300 baz puan). Sık alım satım küçük hissede pahalıdır.")
-    else:
-        lines.append(f"- İşlem maliyeti: her alım ve satımda işlem tutarının {cost_bps:g} baz puanı.")
-    if assumptions.shorts == "market":
-        lines.append("- Açığa satış: BIST hisselerinde yapılamaz (kısa pozisyon nakitte bekler).")
-    if assumptions.limits == "market":
-        lines.append("- Tavan/taban: BIST hissesi günün sınırında (±%10; 2015-2020 arası ±%20) kilitliyse alım ya "
-                     "da satım ertesi güne kalır.")
-    if assumptions.borrow_bps:
-        lines.append("- Açığa satışın ödünç maliyeti portföy hesabına girmez.")
-    lines.append("- Sonuç ayrıca enflasyondan arındırılarak (reel getiri) raporlanır; karar şans testiyle, aynı "
-                 "piyasa riskindeki al-tut'a göre verilir.")
-    return "\n".join(lines)
-
-
 def liquidity_cost(symbol: str, prices: pd.DataFrame, currency: str,
                    read_daily: Callable[[str], pd.DataFrame] | None) -> "float | pd.Series":
     """Hacme göre maliyet (G-310): hissede ve fonda günlük seri (komisyon + hacme göre kayma [+ vergi]), diğerlerinde sabit.

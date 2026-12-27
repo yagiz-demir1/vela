@@ -199,7 +199,8 @@ def _eval_node(node: ast.AST, prices: pd.DataFrame) -> Any:
         if isinstance(node.op, ast.Div):
             return left / right
         if isinstance(node.op, ast.Pow):
-            return left**right
+            # tam sayılarla 9**9**9 dakikalarca hesaplanır ve programı dondurur; ondalık sayı hemen taşma hatası verir
+            return (float(left) if isinstance(left, int) else left) ** right
     if isinstance(node, ast.BoolOp):
         vals = [_eval_node(v, prices) for v in node.values]
         if isinstance(node.op, ast.And):

@@ -20,7 +20,7 @@ def windows() -> set[str]:
     found.add("sayfa:finansallar")  # sembol sekmesi, PAGES'te değil
     found |= {f"sekme:{name}" for name in re.findall(r'data-alt-sekme="([^"]+)"', HTML)}
     found |= {f"pencere:{name}" for name in re.findall(r'<dialog id="([^"]+)"', HTML)}
-    found |= {f"ayar:{name}" for name in re.findall(r'class="ayar-icerik" data-bolum="([^"]+)"', HTML)}
+    found |= {f"ayar:{name}" for name in re.findall(r'class="ayar-icerik(?: yalniz-masaustu)?" data-bolum="([^"]+)"', HTML)}
     found |= {f"faktor:{name}" for name in re.findall(r'data-faktor-sekme="([^"]+)"', HTML)}
     return found
 

@@ -61,8 +61,8 @@ def test_timeframe_replaces_and_tabs_push(app):
 
 def test_back_and_forward_open_and_close_pages(app):
     app.open()
-    key_requests = []
-    app.page.on("request", lambda request: key_requests.append(request.url) if "/api/research/keys" in request.url else None)
+    list_requests = []
+    app.page.on("request", lambda request: list_requests.append(request.url) if "/api/strategies" in request.url else None)
 
     app.open_market("piyasa")
     app.page.wait_for_selector("#piyasa", state="visible")
@@ -85,11 +85,11 @@ def test_back_and_forward_open_and_close_pages(app):
     app.page.wait_for_selector("#arastirma", state="visible")
     app.page.go_back()
     app.page.wait_for_selector("#arastirma", state="hidden")
-    opened = len(key_requests)
-    app.page.go_forward()  # geri/ileri ile açılınca da açılış işi çalışır (anahtarlar yeniden okunur)
+    opened = len(list_requests)
+    app.page.go_forward()  # geri/ileri ile açılınca da açılış işi çalışır (kayıtlı stratejiler yeniden okunur)
     app.page.wait_for_selector("#arastirma", state="visible")
     app.page.wait_for_function("(n) => performance.getEntriesByType('resource')"
-                               ".filter((e) => e.name.includes('/api/research/keys')).length > n", arg=opened)
+                               ".filter((e) => e.name.includes('/api/strategies')).length > n", arg=opened)
     # Atölye (06.12) önce son açılan alt sayfayla (ilk kez: sonuç geçmişi) açılır, sonra araştırmaya geçilir:
     # geri tuşu sırayla sonuç geçmişi, grafik, tarayıcı.
     app.page.go_back()

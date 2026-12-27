@@ -42,16 +42,25 @@ def test_site_hides_desktop_jobs_and_keeps_the_rest(site):
     site.open()
     site.page.wait_for_selector("html[data-kip='web']")
     rows = open_settings(site)
-    assert "yedek" not in rows and {"veri", "yapay", "hatalar", "hakkinda"} <= set(rows)
+    assert not {"yedek", "yapay"} & set(rows) and {"veri", "hatalar", "hakkinda"} <= set(rows)
     for section, selectors in DESKTOP_ONLY.items():
         open_section(site, section)
         for selector in selectors:
             assert site.page.is_hidden(selector), selector
-    open_section(site, "yapay")
-    text = site.page.inner_text(".ayar-icerik[data-bolum='yapay']")
-    assert "sana ayrılan alanda" in text and "bu bilgisayarda" not in text  # anahtar sunucuda durur
     assert site.page.is_hidden("#surum-bandi")
     assert site.problems == []  # kapalı adreslere istek gitmez
+
+
+def test_site_has_no_ai_choices(site):
+    """G-1781: sitede yapay zekâ bağlantısı yoktur; ona dayanan iki seçenek de görünmez, saklı seçim çalışan birine döner."""
+    site.page.add_init_script("localStorage.setItem('vela.arastirma.kaynak', 'yapay')")
+    site.open()
+    site.open_workshop("arastirma")
+    assert site.page.is_hidden("#arastirma-kaynak [data-kaynak='yapay']") and site.page.is_hidden("#arastirma-istegi")
+    assert site.page.get_attribute("#arastirma-kaynak [data-kaynak='sablon']", "aria-pressed") == "true"
+    site.open_market("tarayici")
+    assert site.page.is_visible("#tarama-kosulu") and site.page.is_hidden("#tarama-yazi") and site.page.is_hidden("#tarama-cevir")
+    assert site.problems == []
 
 
 def test_site_page_can_save(site):

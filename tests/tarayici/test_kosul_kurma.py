@@ -423,9 +423,9 @@ def test_settings_top_right_and_test_bottom_right_stay_in_a_small_window(app):
     """G-1645: üç kaynakta da "Ayarlar" sağ üstte, "Test et" formun sağ altında; küçük pencerede ikisi de görünür."""
     open_rules(app)
     app.page.set_viewport_size({"width": 1100, "height": 560})
-    for source in ("sablon", "kendi", "gemini"):
+    for source in ("sablon", "kendi", "yapay"):
         app.page.click(f'#arastirma-kaynak [data-kaynak="{source}"]')
-        for top in (0,) if source == "gemini" else (0, 150):  # yapay zekanın formu kısadır, kaymadan sığar
+        for top in (0,) if source == "yapay" else (0, 150):  # yapay zekanın formu kısadır, kaymadan sığar
             app.page.evaluate("(top) => { document.getElementById('arastirma').scrollTop = top; }", top)
             page = app.page.locator("#arastirma").bounding_box()
             settings, test = (app.page.locator(s).bounding_box() for s in ("#arastirma-ayarlar-dugmesi", "#arastirma-baslat"))
@@ -519,7 +519,7 @@ def test_symbols_and_candles_are_below_the_conditions_under_one_line(app):
     box = tip.bounding_box()
     size = app.page.viewport_size
     assert box["y"] >= 0 and box["x"] >= 0 and box["x"] + box["width"] <= size["width"]
-    for source, area in (("kendi", "#arastirma-kod-satiri"), ("gemini", "#arastirma-evren-satiri")):
+    for source, area in (("kendi", "#arastirma-kod-satiri"), ("yapay", "#arastirma-evren-satiri")):
         app.page.click(f'#arastirma-kaynak [data-kaynak="{source}"]')
         assert app.page.is_hidden("#kosul-kip") and app.page.is_visible(area) and app.page.is_visible("#arastirma-mum")
     assert app.problems == []

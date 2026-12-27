@@ -97,11 +97,11 @@ def test_unwritable_program_file_offers_its_text_instead(app, ai_home):
     assert path.read_text(encoding="utf-8") == "{ // yorum\n}"
 
 
-def test_gemini_key_stays_in_a_small_closed_line(app):
+def test_settings_have_no_api_key_field(app):
+    """G-1781 (Yağız 27.12): yapay zekâ yalnız MCP bağlantısıyla çalışır."""
     open_ai(app)
-    assert app.page.is_hidden("#ayarlar-gemini-anahtari")
-    app.page.click("#ayarlar-gemini-bolum summary")
-    assert app.page.is_visible("#ayarlar-gemini-anahtari")
+    section = app.page.locator(".ayar-icerik[data-bolum='yapay']")
+    assert "gemini anahtar" not in section.text_content().lower() and section.locator("input").count() == 0
     assert app.problems == []
 
 

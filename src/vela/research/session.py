@@ -21,7 +21,7 @@ from vela.validation.luck import ALPHA
 
 ATTEMPT_FACTOR = 2  # hatalı adaylar dahil deneme sınırı = bütçe × 2
 LIGHT_ABOVE = 200  # G-906: bundan çok adaylı oturumun özeti eğrisiz ve ayrıntısız döner (aday tek tek okunur)
-BATCH = 10  # istek başına aday (G-811: 5'ten 10'a; araştırma formunda 5–10)
+BATCH = 10  # kaynaktan bir seferde istenen aday (G-811)
 DECISIONS = ("hata", "geleceğe bakıyor", "final testine hazır", "zayıf", "ölçülüyor", "ölçülemedi")
 
 
@@ -99,7 +99,7 @@ def _record_usage(db_path: str, session_id: int, proposer) -> None:
 
 
 # Deneme kaydında kendi adıyla sayılan aday kaynakları (G-809 şablon, G-828 kendi kodu, G-829 parametre arama);
-# Gemini "arastirma" sayılır.
+# bağlı yapay zekânın fikirleri (G-1781) ve eski Gemini oturumları "arastirma" sayılır.
 OWN_TRIAL_SOURCES = ("sablon", "kendi", "parametre")
 
 
@@ -119,7 +119,7 @@ def run_session(db_path: str, session_id: int, proposer: Proposer, frames: dict[
     session = store.get_session(db_path, session_id)
     budget, cost_bps = session["budget"], session["cost_bps"]
     history = [candidate_brief(c) for c in store.list_candidates(db_path, session_id)]
-    # G-809: deneme kaydının kaynağı; şablon taraması "sablon", dil modeli "arastirma" (eski ad korunur)
+    # G-809: deneme kaydının kaynağı; şablon taraması "sablon", yapay zekâ "arastirma" (eski ad korunur)
     trial_source = getattr(proposer, "source", None) or "arastirma"
     evaluated = sum(1 for c in history if not c["error"])
     attempts = len(history)

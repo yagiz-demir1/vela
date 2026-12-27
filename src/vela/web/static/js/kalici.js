@@ -19,8 +19,6 @@
   try {
     const request = new XMLHttpRequest();
     request.open('GET', URL, false); // eşzamanlı: tema ve dil ilk çizimden önce okunur (bu bilgisayardaki sunucu)
-    const language = store.getItem('vela.dil'); // G-215: English seçiliyse her istek dili bildirir (i18n.js)
-    if (language && language !== 'tr') request.setRequestHeader('X-Vela-Dil', language);
     request.send();
     if (request.getResponseHeader('X-Site-Kapi') === 'giris') { location.replace('/kapi/giris'); return; }
     gate = request.getResponseHeader('X-Site-Kutu');

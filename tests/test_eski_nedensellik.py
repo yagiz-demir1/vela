@@ -37,13 +37,3 @@ def test_old_records_of_the_user_stay_in_the_backup(tmp_path, monkeypatch):
 def test_both_dictionaries_have_the_same_sections():
     english, german = (json.loads((STATIC / "i18n" / f"{code}.json").read_text(encoding="utf-8")) for code in ("en", "de"))
     assert english.keys() == german.keys()
-
-
-def test_gemini_key_errors_are_still_translated():
-    """Ön eki değişkenle kurulan mesaj (`${failed}: …`) sözlük temizliğinde gözden kaçar."""
-    source = (STATIC / "js" / "settings.js").read_text(encoding="utf-8")
-    prefixes = re.findall(r"change\(\w+GeminiKey\(.*'([^']+)'\)", source)
-    assert prefixes == ["Kaydedilemedi", "Silinemedi"]
-    for code in ("en", "de"):
-        patterns = json.loads((STATIC / "i18n" / f"{code}.json").read_text(encoding="utf-8"))["patterns"]
-        assert [prefix for prefix in prefixes if f"{prefix}: {{}}" not in patterns] == []

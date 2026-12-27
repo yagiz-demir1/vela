@@ -1,26 +1,18 @@
-"""G-860 (Yağız 19.12): Gemini anahtarı olmayan bilgisayarda Geriye dönük test sayfası kilitlenmez.
+"""G-860 (Yağız 19.12): Geriye dönük test sayfasının üç kaynağı görünür düğmedir: "Kendi stratejini yaz",
+"Kalıplarla backtest", "Yapay zekayla". "Yapay zekâsız" ifadesi sayfada geçmez.
 
-Üç kaynak görünür düğmedir: "Kendi stratejini yaz", "Kalıplarla backtest", "Yapay zekayla". Anahtar yoksa sadece
-"Yapay zekayla" kilitlidir; öbür ikisi seçilip çalıştırılabilir. "Yapay zekâsız" ifadesi sayfada geçmez.
+G-1781 (Yağız 27.12): "Yapay zekayla" program içinde model çağırmaz; bağlı programa yapıştırılacak isteği verir.
 """
 
-import json
 import os
 from pathlib import Path
 
 import pytest
 
-from test_arastirma import RESEARCH_TIMEOUT, open_research, run_research
+from test_arastirma import RESEARCH_TIMEOUT, ask_ai, link_ai, open_research, run_as_ai, run_research
 from test_strateji_paneli import run_test
 
-SOURCES = {"kendi": "Kendi stratejini yaz", "sablon": "Kalıplarla backtest", "gemini": "Yapay zekayla"}
-
-
-def without_key(app):
-    """Sahte sunucu anahtar istemez; gerçek uygulamadaki anahtarsız durumu taklit eder."""
-    body = json.dumps({"free": False, "paid": False, "required": True, "file": "C:/Velmast/anahtarlar.env"})
-    app.page.route("**/api/research/keys",
-                   lambda route: route.fulfill(status=200, content_type="application/json", body=body))
+SOURCES = {"kendi": "Kendi stratejini yaz", "sablon": "Kalıplarla backtest", "yapay": "Yapay zekayla"}
 
 
 def source_button(app, value):
@@ -35,71 +27,100 @@ def test_sources_are_buttons_with_new_names(app):
         assert button.inner_text().strip() == name
     text = app.page.inner_text("#arastirma").lower()
     assert "zekâsız" not in text and "zekasız" not in text
-    source_button(app, "gemini").click()
-    assert source_button(app, "gemini").get_attribute("aria-pressed") == "true"
+    source_button(app, "yapay").click()
+    assert source_button(app, "yapay").get_attribute("aria-pressed") == "true"
     assert app.page.is_visible("#arastirma-istegi")
 
 
-def test_without_key_only_ai_is_locked_and_templates_run(app):
-    without_key(app)
-    app.page.add_init_script("localStorage.setItem('vela.arastirma.kaynak', 'gemini')")
+def test_ai_needs_the_link_and_leads_to_the_connect_button(app):
+    link_ai(app, on=False)
+    app.page.add_init_script("localStorage.setItem('vela.arastirma.kaynak', 'gemini')")  # G-1781'den önce saklanan seçim
     open_research(app)
-    app._wait("() => document.querySelector('#arastirma-kaynak [data-kaynak=gemini]').disabled", None, 10_000,
-              "Yapay zekayla kilitlenmedi")
-    assert source_button(app, "kendi").is_enabled() and source_button(app, "sablon").is_enabled()
-    # Kayıtlı seçim Gemini olsa da anahtarsız açılışta çalışan bir seçenek seçili gelir.
-    assert source_button(app, "gemini").get_attribute("aria-pressed") == "false"
-    assert source_button(app, "sablon").get_attribute("aria-pressed") == "true"
-    note = app.page.inner_text("#anahtar-uyarisi")
-    assert app.page.is_visible("#anahtar-uyarisi") and "Yapay zekayla" in note and "anahtarlar.env" in note
-    assert app.page.is_enabled("#arastirma-baslat")
-
-    source_button(app, "kendi").click()
-    assert app.page.is_visible("#arastirma-kodu")
-    source_button(app, "sablon").click()
-    app.page.click('#kosul-kip [data-kip="tara"]')  # G-1642: varsayılan "Kendi koşulların"
-    app.page.click("#arastirma-ayarlar-dugmesi")
-    app.page.select_option("#arastirma-evren", "Emtia")
-    app.page.fill("#arastirma-butce", "2")
-    app.page.keyboard.press("Escape")  # açık menü düğmeyi örtebilir
+    assert source_button(app, "yapay").get_attribute("aria-pressed") == "true"
+    app.page.fill("#arastirma-istegi", "x")  # son aramanın isteği boş kutuya geç gelebilir; kullanıcı yazıp silince gelmez
+    app.page.fill("#arastirma-istegi", "")
     app.page.click("#arastirma-baslat")
-    app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
-              None, RESEARCH_TIMEOUT, "Kalıplarla backtest bitmedi")
-    assert app.page.get_attribute("#arastirma-durum", "data-durum") == "bitti", app.page.inner_text("#arastirma-durum")
+    assert "Önce isteğini yaz" in app.page.inner_text("#arastirma-durum")
+    app.page.fill("#arastirma-istegi", "Trend takip eden stratejiler bul")
+    app.page.click("#arastirma-baslat")
+    app.page.locator("#arastirma-yz-not").get_by_role("button", name="Yapay zekânı bağla").click()
+    app.page.wait_for_selector("#ayarlar-baglanti-ac", state="visible")
+    assert app.problems == []
+
+
+def test_ai_request_carries_the_wish_and_the_page_settings(app):
+    open_research(app)
+    ask_ai(app, "Düşüşte nakde geçen fikirler")
+    app.page.select_option("#arastirma-evren", "Emtia")
+    assert app.page.inner_text("#arastirma-baslat") == "İsteği kopyala"
+    app.page.fill("#arastirma-istegi", "")
+    app.page.click("#arastirma-baslat")
+    assert "Önce isteğini yaz" in app.page.inner_text("#arastirma-durum")
+    app.page.fill("#arastirma-istegi", "Düşüşte nakde geçen fikirler")
+    app.page.route("**/api/research/sessions", lambda route: route.abort(), times=1)
+    app.page.click("#arastirma-baslat")  # sunucu cevap vermedi: eski arama yeni sanılmasın, istek verilmez
+    app.page.wait_for_function("() => { const d = document.getElementById('arastirma-durum');"
+                               " return d.dataset.durum === 'hata' && !d.textContent.includes('Önce isteğini yaz'); }")
+    app.page.wait_for_timeout(200)  # konsol iletisi de gelsin
+    assert app.page.is_hidden("#arastirma-yz-not")
+    app.problems.clear()  # kesilen istek
+    text = run_as_ai(app, 2)
+    assert app.page.get_attribute("#arastirma-durum", "data-durum") == "bitti"
+    assert "İstek: Düşüşte nakde geçen fikirler" in text and "start_search" in text and '"universe":"Emtia"' in text
+    assert app.page.locator("#aday-tablosu tbody tr[data-aday]").count() == 2  # yapay zekânın araması kendiliğinden açıldı
+    assert app.problems == []
+
+
+def test_waiting_for_the_ai_stops_when_the_user_moves_on(app):
+    open_research(app)
+    run_research(app, budget=1)
+    shown = app.page.inner_text("#aday-tablosu")
+    app.page.click("#arastirma-baslat")
+    app.page.wait_for_selector("#arastirma-yz-not", state="visible")
+    source_button(app, "kendi").click()
+    polls = []
+    app.page.on("request", lambda r: polls.append(r.url) if r.url.endswith("/api/research/sessions") else None)
+    app.page.wait_for_timeout(3_500)
+    assert polls == [] and app.page.inner_text("#aday-tablosu") == shown
+    assert app.problems == []
+
+
+def test_ai_request_is_shown_when_the_clipboard_is_closed(app):
+    app.page.add_init_script("navigator.clipboard.writeText = () => Promise.reject(new Error('kapalı'))")
+    open_research(app)
+    ask_ai(app, "Trend takip eden stratejiler bul")
+    app.page.click("#arastirma-baslat")
+    app.page.wait_for_selector("#arastirma-yz-not pre")
+    assert "start_search" in app.page.inner_text("#arastirma-yz-not pre")
+    assert app.problems == []
 
 
 def test_ai_settings_and_notes_show_only_for_the_ai_source(app):
     """G-903: yapay zekaya özel alan ve not öbür kaynaklarda görünmez; her kaynağın kendi kısa notu vardır."""
     open_research(app)
-    notes = {"gemini": "Yapay zeka senin isteğine göre", "sablon": "Hazır strateji kalıplarının parametreleri denenir; model çağrılmaz.",
-             "kendi": "Yazdığın tek strateji test edilir; model çağrılmaz."}
-    for source in ("sablon", "kendi", "gemini"):
+    notes = {"yapay": "isteği kopyala, bağlı yapay zeka programına yapıştır", "sablon": "Hazır strateji kalıplarının parametreleri denenir.",
+             "kendi": "Yazdığın tek strateji test edilir."}
+    for source in ("sablon", "kendi", "yapay"):
         source_button(app, source).click()
         if source == "sablon":
             app.page.click('#kosul-kip [data-kip="tara"]')  # G-1642: varsayılan "Kendi koşulların"
         app.page.click("#arastirma-ayarlar-dugmesi")
         assert app.page.is_visible("#arastirma-ayarlar")
-        assert app.page.is_visible("#arastirma-istek-basina") == (source == "gemini"), source
         assert app.page.is_visible("#arastirma-butce") == (source != "kendi"), source  # tek aday: sayı sorulmaz
         assert app.page.is_visible("#arastirma-maliyet"), source
         note = app.page.inner_text("#arastirma-amac-notu")
         assert notes[source] in note, note
-        assert ("Yapay zeka" in note) == (source == "gemini"), note
+        assert ("yapay zeka" in note) == (source == "yapay"), note
         app.page.click("#arastirma-ayarlar-dugmesi")  # açık menü kaynak düğmelerini örter
     assert app.problems == []
 
 
-def test_model_lines_in_the_status_follow_the_source(app):
+def test_status_names_the_source_but_no_model_cost(app):
     open_research(app)
-    source_button(app, "gemini").click()
     run_research(app)
-    status = "#arastirma-durum"
-    assert "Model istekleri" in app.page.inner_text(status) and "Model: sahte model" in app.page.inner_text(status)
-    source_button(app, "sablon").click()
-    text = app.page.text_content(status)
-    assert "Model" not in text and "Kaynak: Yapay zekayla" in text and "Durumbitti" in text
-    source_button(app, "gemini").click()
-    assert "Model istekleri" in app.page.inner_text(status)
+    text = app.page.text_content("#arastirma-durum")
+    assert "Kaynak: Yapay zekayla" in text and "Durumbitti" in text and "Model" not in text
+    assert app.page.locator("#aday-tablosu .kaynak-etiketi").first.inner_text() == "Yapay zeka"
 
 
 def test_settings_menu_stays_inside_the_window(app):

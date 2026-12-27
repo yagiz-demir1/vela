@@ -102,8 +102,7 @@ def client(tmp_path, monkeypatch):
                 "lookahead": {s: lookahead_dates(strategy, frames[s]) for s in list(frames)[:1]}}
 
     app = create_app(source=lambda ticker, start, end: frame(ticker), store_root=tmp_path / "depo",
-                     results_db=tmp_path / "sonuc.sqlite", research_runner=runner,
-                     research_proposer=lambda keys: OneIdea())
+                     results_db=tmp_path / "sonuc.sqlite", research_runner=runner)
     return TestClient(app, base_url=BASE)
 
 
@@ -254,16 +253,9 @@ def test_stock_that_cannot_be_sold_on_the_exit_day_stays_until_it_is_sold():
     assert result["benchmark"]["total_return"] == pytest.approx(0.95 - 1)
 
 
-class OneIdea:
-    model, usage = "sahte", {}
-
-    def propose(self, request, history, count):
-        return [] if history else [ALWAYS]
-
-
 def research_on(client, name):
     import time
-    started = client.post("/api/research/start", json={"request": "x", "universe": name, "budget": 1, "cost_bps": 0},
+    started = client.post("/api/research/start", json={"request": "x", "universe": name, "source": "yapay", "codes": [ALWAYS], "cost_bps": 0},
                           headers=OWN)
     assert started.status_code == 200, started.text
     for _ in range(600):

@@ -12,7 +12,7 @@ from datetime import date
 import pytest
 
 from vela.research import cost
-from test_research_gemini import CODE_A, CODE_B, FakeHttp, FREE, PAID, http_error, quota
+from test_research_gemini import FakeHttp, FREE, PAID, http_error, quota
 from vela.research.gemini import GeminiProposer
 
 
@@ -38,10 +38,10 @@ def test_price_table_has_source_and_unknown_model_is_none():
 
 
 def test_tokens_are_summed_per_model_and_cost_uses_output_plus_thinking():
-    gemini, _ = paid_only([billed(f"```python\n{CODE_A}```", 10_000, 2_000, 1_000),
-                           billed(f"```python\n{CODE_B}```", 20_000, 1_000)])
-    gemini.propose("istek", [], 1)
-    gemini.propose("istek", [], 1)
+    gemini, _ = paid_only([billed("A", 10_000, 2_000, 1_000),
+                           billed("B", 20_000, 1_000)])
+    gemini.ask("istek")
+    gemini.ask("istek")
     summary = gemini.cost_summary(day=date(2026, 12, 18))
     row = summary["models"]["gemini-3.8-flash (ücretli)"]
     assert (row["requests"], row["input"], row["output"], row["thoughts"]) == (2, 30_000, 3_000, 1_000)
@@ -51,16 +51,16 @@ def test_tokens_are_summed_per_model_and_cost_uses_output_plus_thinking():
 
 
 def test_model_missing_from_the_table_makes_the_total_unknown_not_zero():
-    gemini, _ = paid_only([billed(f"```python\n{CODE_A}```", 10, 5)], model="gemini-9-gizli")
-    gemini.propose("istek", [], 1)
+    gemini, _ = paid_only([billed("A", 10, 5)], model="gemini-9-gizli")
+    gemini.ask("istek")
     summary = gemini.cost_summary()
     assert summary["usd"] is None and summary["unknown"] == ["gemini-9-gizli"]
     assert summary["models"]["gemini-9-gizli (ücretli)"]["usd"] is None
 
 
 def test_free_key_requests_cost_zero_but_tokens_are_kept():
-    http = FakeHttp([billed(f"```python\n{CODE_A}```", 10_000, 2_000)])
+    http = FakeHttp([billed("A", 10_000, 2_000)])
     gemini = GeminiProposer({"free": FREE, "paid": None}, models=["gemini-3.8-flash"], opener=http, sleep=lambda s: None)
-    gemini.propose("istek", [], 1)
+    gemini.ask("istek")
     summary = gemini.cost_summary()
     assert summary["usd"] == 0 and summary["models"]["gemini-3.8-flash"]["input"] == 10_000

@@ -108,7 +108,7 @@ def fake_financials_source(ticker: str) -> dict:
     }
 
 
-# Araştırma sayfası (G-099) için sahte model: her istekte aynı üç aday (biri geleceğe bakıyor).
+# Bağlı yapay zekânın yazdığı fikirlerin yerine (G-1781): üç aday, biri geleceğe bakıyor.
 RESEARCH_CODES = [
     '@strateji(ad="Ortalama üstü", parametreler={"n": 50})\ndef o(f, g, p):\n'
     '    ort = g.sma(p.n)\n    return f.close > ort, f.close < ort\n',
@@ -117,19 +117,6 @@ RESEARCH_CODES = [
     '@strateji(ad="Yarını bilen")\ndef y(f, g, p):\n'
     '    yarin = f.close.shift(-1)\n    return yarin > f.close, yarin < f.close\n',
 ]
-
-
-class FakeResearchProposer:
-    """Gemini'nin yerine: ağa çıkmaz, anahtar istemez."""
-
-    model = "sahte model"
-    usage = {}
-
-    def propose(self, request, history, count):
-        return RESEARCH_CODES[:count]
-
-    def cost_summary(self):  # G-808: durum satırındaki "Model istekleri N · tahmini ≈ X ¢"
-        return {"requests": 1, "usd": 0.0123, "unknown": [], "models": {}}
 
 
 def fake_index_weights(url: str) -> str:
@@ -280,20 +267,6 @@ def fake_news_fetch(url: str) -> str:
     return f'<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel><title>x</title>{items}</channel></rss>'
 
 
-SCAN_PROMPTS: list[str] = []  # G-650: sahte formül çevirmenine gelen istemler
-
-
-def fake_scan_ask(prompt: str, schema=None) -> str:
-    """Tarayıcı'nın sahte formül çevirmeni (G-650): "boş" geçerse geçersiz formül, yoksa RSI + banka sektörü."""
-    import json
-
-    SCAN_PROMPTS.append(prompt)
-    if "Kullanıcının isteği: boş" in prompt:
-        return json.dumps({"formula": "close + 1", "universe": "", "sector": "", "explanation": "", "unsupported": []})
-    return json.dumps({"formula": "rsi(close, 14) > 0 and volume > 0", "universe": "BIST30", "sector": "Banka",
-                       "explanation": "RSI sıfırın üstünde ve hacim var.", "unsupported": ["yabancı payı"]})
-
-
 class RunningServer:
     """Uygulamayı arka planda (ayrı iş parçacığında) boş bir portta çalıştırır."""
 
@@ -303,12 +276,12 @@ class RunningServer:
         # Ekrandan yapılan strateji testleri geçici veritabanına yazılır (G-095), depodaki results/ dosyasına değil.
         app = create_app(source=fake_source, store_root=store_root, hourly_source=fake_hourly_source,
                          financials_source=fake_financials_source, results_db=Path(store_root) / "sonuclar.sqlite",
-                         research_proposer=lambda keys: FakeResearchProposer(), forward_fetch=fake_journal,
+                         forward_fetch=fake_journal,
                          calendar_fetch=fake_calendar, events_source=fake_events_source,
                          paper_clock=lambda: PAPER_CLOCK["now"],
                          news_refresh=fake_news_refresh, fundamentals_pit_source=fake_pit_source,
                          news_fetch=fake_news_fetch,
-                         scan_ask=lambda: fake_scan_ask, index_weights_fetch=fake_index_weights)
+                         index_weights_fetch=fake_index_weights)
         self.requests = RequestCounter(app)
         self.server = uvicorn.Server(uvicorn.Config(self.requests, host="127.0.0.1", port=self.port,
                                                     log_level="warning"))

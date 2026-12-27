@@ -546,15 +546,14 @@
   <div class="arastirma-ust">
     <div class="kaynak-satiri">
       <span id="arastirma-kaynak" class="alan-etiketi kaynak-secimi" role="group" aria-label="Aday kaynağı">Aday kaynağı
-        <button type="button" class="dugme" data-kaynak="kendi" aria-pressed="false" title="Python kodunu sen yazarsın ya da kayıtlı stratejini yüklersin; aynı ölçümle bir kez test edilir. Anahtar istemez.">Kendi stratejini yaz</button>
-        <button type="button" class="dugme" data-kaynak="sablon" aria-pressed="false" title="Kod yazmadan: göstergelerden kendi koşullarını kur ya da 13 klasik stratejinin (kalıbın) sayılarını toplu dene. Anahtar istemez, ücretsizdir.">Kalıplarla backtest</button>
-        <button type="button" class="dugme" data-kaynak="gemini" aria-pressed="false" title="Yapay zekâ isteğine göre yeni strateji kodu yazar (Gemini anahtarı gerekir, ücretli olabilir).">Yapay zekayla</button>
+        <button type="button" class="dugme" data-kaynak="kendi" aria-pressed="false" title="Python kodunu sen yazarsın ya da kayıtlı stratejini yüklersin; aynı ölçümle bir kez test edilir.">Kendi stratejini yaz</button>
+        <button type="button" class="dugme" data-kaynak="sablon" aria-pressed="false" title="Kod yazmadan: göstergelerden kendi koşullarını kur ya da 13 klasik stratejinin (kalıbın) sayılarını toplu dene.">Kalıplarla backtest</button>
+        <button type="button" class="dugme yalniz-masaustu" data-kaynak="yapay" aria-pressed="false" title="Bağladığın yapay zeka programı isteğine göre strateji yazar ve Velmast'ta test eder.">Yapay zekayla</button>
       </span>
       <div class="arastirma-ayarlar-kapsayici">
         <button type="button" id="arastirma-ayarlar-dugmesi" class="dugme" aria-expanded="false" aria-controls="arastirma-ayarlar">Ayarlar</button>
         <div id="arastirma-ayarlar" class="arastirma-ayarlar-menusu" hidden>
           <label class="alan-etiketi">Deneme sayısı <input id="arastirma-butce" class="kucuk-kontrol sayi" type="number" min="1" max="100" step="1" value="40" aria-label="Deneme sayısı"></label>
-          <label class="alan-etiketi" title="Yapay zekadan tek seferde istenen aday sayısı (5–10). Büyük sayı daha az istek ve daha az maliyet demektir; ama hatalı aday oranı artabilir. Toplam deneme sayısı değişmez.">Aday / istek <input id="arastirma-istek-basina" class="kucuk-kontrol sayi" type="number" min="5" max="10" step="1" value="10" aria-label="Her model isteğinde kaç aday"></label>
           <label class="alan-etiketi">Maliyet <input id="arastirma-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"> bps</label>
           <label class="alan-etiketi" title="Al-tut, şans testi, kayan pencere ve maliyet bu günden ölçülür; önceki veri sadece göstergeleri ısıtır. Boşsa test 01.01.1995'te başlar; veri daha geç başlıyorsa verinin ilk gününde.">Başlangıç günü <input id="arastirma-baslangic" class="kucuk-kontrol" type="date" aria-label="Testin başlangıç günü"></label>
           <span class="alan-etiketi"><button type="button" id="arastirma-varsayimlar" class="dugme" data-varsayim-ac title="Strateji panelindeki test varsayımlarıyla aynı seçim">⚙ Varsayımlar</button> <span id="arastirma-varsayim-ozeti" data-varsayim-ozeti></span></span>
@@ -682,18 +681,18 @@
     </div>
     </div>
     <p id="arastirma-amac-notu" class="soluk-not">
-      <span data-kaynak-notu="gemini">Yapay zeka senin isteğine göre al-sat stratejisi yazar; Velmast al-tut'la kıyaslar.</span>
-      <span data-kaynak-notu="sablon" hidden>Hazır strateji kalıplarının parametreleri denenir; model çağrılmaz.</span>
-      <span data-kaynak-notu="kendi" hidden>Yazdığın tek strateji test edilir; model çağrılmaz.</span>
+      <span data-kaynak-notu="yapay">İsteğine göre al-sat stratejisi yazdır: isteği kopyala, bağlı yapay zeka programına yapıştır; sonuçlar burada açılır.</span>
+      <span data-kaynak-notu="sablon" hidden>Hazır strateji kalıplarının parametreleri denenir.</span>
+      <span data-kaynak-notu="kendi" hidden>Yazdığın tek strateji test edilir.</span>
     </p>
     <div class="istek-satiri test-satiri">
       <input id="arastirma-istegi" class="istek-alani" maxlength="2000" autocomplete="off" aria-label="Strateji fikri isteği"
              placeholder="ör. BIST30'da trendi takip eden, düşüşte nakde geçen stratejiler bul">
-      <button type="button" id="arastirma-baslat" class="dugme birincil">Fikir üret ve test et</button>
+      <button type="button" id="arastirma-baslat" class="dugme birincil">Kalıpları test et</button>
       <button type="button" id="arastirma-durdur" class="dugme" hidden>Durdur</button>
     </div>
     <div id="arastirma-durum" class="durum-satiri" role="status" data-durum="bos"></div>
-    <div id="anahtar-uyarisi" class="soluk-not" hidden></div>
+    <div id="arastirma-yz-not" class="soluk-not" role="status" hidden></div>
   </div>
   <div class="arastirma-govde">
     <div class="aday-kolonu">
@@ -905,10 +904,10 @@
       </select>
       <button type="button" id="tarama-baslat" class="dugme birincil">Tara</button>
     </div>
-    <div class="istek-satiri">
+    <div class="istek-satiri yalniz-masaustu">
       <input id="tarama-yazi" class="istek-alani" maxlength="1000" autocomplete="off"
              aria-label="Taramayı yazıyla tarif et" placeholder="Yazıyla tarif et: ör. hacmi artan, RSI 30 altı bankalar">
-      <button type="button" id="tarama-cevir" class="dugme" title="Yapay zeka (Gemini, Geriye dönük testle aynı anahtar) yazdığını tarama formülüne çevirir. Formül denetlenir; kontrol edip istersen değiştirebilirsin.">Formüle çevir</button>
+      <button type="button" id="tarama-cevir" class="dugme" title="Bağladığın yapay zeka programına yapıştıracağın isteği kopyalar; o program tarama formülünü yazar.">İsteği kopyala</button>
     </div>
     <p id="tarama-yz-not" class="soluk-not" role="status" hidden></p>
     <div class="kosul-satiri">
@@ -1477,7 +1476,7 @@
       <button type="button" class="ayar-oge" data-bolum="arayuz"><svg class="ayar-ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 9h18M9 9v11"/></svg><span class="ayar-ad" data-baslik="Arayüz">Arayüz</span></button>
       <button type="button" class="ayar-oge" data-bolum="dil"><svg class="ayar-ikon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="ayar-ad" data-baslik="Dil">Dil</span><span class="ayar-ek" translate="no">/ Language</span></button>
       <button type="button" class="ayar-oge" data-bolum="veri"><svg class="ayar-ikon" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span class="ayar-ad" data-baslik="Veri">Veri</span></button>
-      <button type="button" class="ayar-oge" data-bolum="entegrasyon"><svg class="ayar-ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3"/></svg><span class="ayar-ad" data-baslik="Entegrasyon">Entegrasyon</span></button>
+      <button type="button" class="ayar-oge yalniz-masaustu" data-bolum="entegrasyon"><svg class="ayar-ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3"/></svg><span class="ayar-ad" data-baslik="Entegrasyon">Entegrasyon</span></button>
       <button type="button" class="ayar-oge" data-bolum="detay"><svg class="ayar-ikon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.5"/></svg><span class="ayar-ad" data-baslik="Detaylar">Detaylar</span></button>
       <button type="button" id="ayarlar-cikis" class="ayar-oge cikis" hidden><svg class="ayar-ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H5v16h9M10 12h11M17 8l4 4-4 4"/></svg><span class="ayar-ad">Çıkış</span></button>
     </nav>
@@ -1674,8 +1673,7 @@
         <p id="ayarlar-yedek-uyari" class="soluk-not" hidden>Seçili yedekteki veri şimdikinin yerine geçer. Önce şimdiki durum kendiliğinden yedeklenir.</p>
       </section>
       <!-- G-185 (11.12): beklenmeyen hatalar bu bilgisayarda kaydedilir; dışarı gönderilmez. -->
-      <!-- G-920: Gemini anahtarı buradan girilir; nasıl alınacağı adım adım yazar. -->
-      <section class="ayar-icerik" data-bolum="yapay" data-grup="entegrasyon" hidden>
+      <section class="ayar-icerik yalniz-masaustu" data-bolum="yapay" data-grup="entegrasyon" hidden>
         <h4 class="ayar-alt-baslik">Yapay zeka <span class="soru yalniz-masaustu" tabindex="0">?<span class="soru-metin" role="tooltip"><span>Yapay zeka programın Velmast'ı kullanır (MCP): test, tarama, favoriler.</span> <span>Testleri Sonuç geçmişi'nde görünür ve deneme sayılır.</span> <span>Silemez ve final dönemini açamaz. Sağlayıcısı sonuçları görür.</span></span></span></h4>
         <!-- G-1550, G-1780: kullanıcının kendi yapay zeka programının bağlandığı kapı (MCP); varsayılan kapalı, sitede yok. -->
         <div class="yalniz-masaustu">
@@ -1691,20 +1689,6 @@
             <p class="soluk-not">Bu metinde özel anahtarın var; kimseyle paylaşma.</p>
           </div>
         </div>
-        <details id="ayarlar-gemini-bolum" class="ayar-gemini">
-          <summary>Gemini anahtarı kullan</summary>
-          <p class="soluk-not">Yalnız "Yapay zekayla" strateji üretme ve Tarayıcı'daki "Formüle çevir" için gerekir. "Kendi stratejini yaz" ve "Kalıplarla backtest" anahtarsız çalışır.</p>
-          <p class="soluk-not"><span>1. Google AI Studio'yu aç ve Google hesabınla gir:</span> <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" translate="no">aistudio.google.com/apikey</a></p>
-          <p class="soluk-not">2. "Create API key" düğmesiyle anahtar oluştur (ücretsiz kota yeter) ve kopyala.</p>
-          <p class="soluk-not yalniz-masaustu">3. Aşağıya yapıştır ve "Kaydet"e bas. Anahtar Google'a sorularak denetlenir ve sadece bu bilgisayarda kalır.</p>
-          <p class="soluk-not yalniz-site">3. Aşağıya yapıştır ve "Kaydet"e bas. Anahtar Google'a sorularak denetlenir ve bu sitede sana ayrılan alanda saklanır.</p>
-          <div class="ayar-guncelleme ayar-anahtar">
-            <input id="ayarlar-gemini-anahtari" type="password" autocomplete="off" spellcheck="false" class="anahtar-kutusu" aria-label="Gemini anahtarı" title="Google AI Studio'dan aldığın Gemini anahtarı. Kaydedince denetlenir ve bu bilgisayarın anahtarlar.env dosyasına yazılır.">
-            <button type="button" id="ayarlar-gemini-kaydet" class="dugme">Kaydet</button>
-            <button type="button" id="ayarlar-gemini-sil" class="dugme" hidden>Anahtarı sil</button>
-            <span id="ayarlar-gemini-durum" class="soluk-not" role="status"></span>
-          </div>
-        </details>
       </section>
       <section class="ayar-icerik" data-bolum="hakkinda" data-grup="detay" hidden>
         <h4 class="ayar-alt-baslik">Hakkında</h4>
