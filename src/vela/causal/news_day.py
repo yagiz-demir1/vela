@@ -1,10 +1,13 @@
 """Bir günün haberlerinden varlıkların ve şirketlerin konuları (G-1931).
 
 `gdelt_titles.day` ile okunan başlıklar tek geçişte tartılır:
+- Borsa ve sektör (`areas`): o gün borsa basınının andığı, genel basında da patlayan olay (`market_day`).
 - Emtia (`assets`): fiyat hareketini bir sebebe bağlayan başlıklar konulara ayrılır (`headline_topics.reasons`, `group`); konu başına
   "yükseldi" ve "düştü" diyen site sayısı, bir de fiyatın adını anmayan asıl haber (`news`).
 - Şirket (`companies`): adı geçen başlıklarda o gün birden çoğalan sözler. Şirketin her günkü sözleri `Usual` ile ayıklanır.
 - Genel sözler `rarity` tablosuyla ayıklanır (`veri/haber-konu/sozler.csv.gz`: 2025'ten rastgele 14 günün başlıklarında yüz binde 10 ve üstü).
+
+Her konunun yanında haberin kendi sebep cümlesi durur (`why`, `news_reason`); yoksa boştur.
 
 Fiyata hiç bakılmaz: önem, haberi yazan ayrı site sayısıdır. Fiyat sonradan, ekranda ölçülür.
 
@@ -20,12 +23,12 @@ import json
 import re
 import sys
 from collections import Counter, defaultdict, deque
-from collections.abc import Collection, Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
 from datetime import date
-from functools import lru_cache
+from functools import lru_cache, partial
 from pathlib import Path
 
-from vela.causal import headline_topics
+from vela.causal import headline_topics, market_day, news_reason
 from vela.causal.headline_topics import Rarity, Row, Topic
 from vela.data import company_names, gdelt_titles
 from vela.data.gdelt_titles import Headline
@@ -72,40 +75,76 @@ class Usual:
         return cls(days)
 
 
-def record(headlines: Collection[Headline], common: Rarity, usual: Usual) -> dict:
-    """Günün konuları: `{"assets": {sembol: [konu]}, "companies": {sembol: [konu]}}`. Gün sonunda `usual`e eklenir."""
+def record(headlines: Collection[Headline], common: Rarity, usual: Usual, before: Sequence[market_day.Counts] = (),
+           today: market_day.Counts | None = None) -> dict:
+    """Günün konuları: `{"areas": …, "assets": {sembol: [konu]}, "companies": {sembol: [konu]}}`. Gün sonunda `usual`e eklenir.
+    `before`: önceki günlerin sayımları, `today`: bugününki; `before` boşsa borsa olayı aranmaz (olağanı bilinmez)."""
     stated: dict[str, list[tuple[Row, int]]] = defaultdict(list)
-    about: dict[str, list[Row]] = defaultdict(list)
     silent: list[Row] = []  # fiyat hareketi anlatmayan başlıklar: asıl haber bunlardadır
     first: dict[str, Headline] = {}  # başlığı ilk yazan site
+    wrote: dict[str, list[Headline]] = defaultdict(list)
     for line in sorted(headlines):
         first.setdefault(line.title, line)
+        wrote[line.title].append(line)
     for line in headlines:
         found = headline_topics.reasons(line.title) if line.language == "en" and _ASSET.search(line.title) else []
         for symbol, direction, why in found:
             stated[symbol].append((Row(line.site, line.title, headline_topics.terms(why)), direction))
         if line.language == "en" and not found:
             silent.append(Row(line.site, line.title, []))
-        symbols = company_names.find(line.title)
-        for symbol in symbols if symbols and not _NOTICE.search(line.title) else ():
-            about[symbol].append(Row(line.site, line.title, headline_topics.terms(line.title, _own(symbol))))
-    assets = {symbol: _asset_topics(rows, common, silent, first) for symbol, rows in stated.items()}
-    companies = {symbol: [_plain(topic, first) for topic in headline_topics.group(rows, common, usual=usual.of(symbol))]
+    about = _about(headlines)
+    assets = {symbol: _asset_topics(symbol, rows, common, silent, first, wrote) for symbol, rows in stated.items()}
+    companies = {symbol: [{**_plain(topic, first), "why": _why(topic, wrote, partial(_names_company, symbol))}
+                          for topic in headline_topics.group(rows, common, usual=usual.of(symbol))]
                  for symbol, rows in about.items()}
-    usual.add({symbol: counts for symbol, rows in about.items() if (counts := _counts(rows))})
-    return {"assets": {symbol: topics for symbol, topics in sorted(assets.items()) if topics},
+    today = today or market_day.count(headlines) if before else None
+    areas = market_day.all_stories(today, before, headlines) if today else {}
+    usual.add(_all_counts(about))
+    return {"areas": areas,
+            "assets": {symbol: topics for symbol, topics in sorted(assets.items()) if topics},
             "companies": {symbol: topics for symbol, topics in sorted(companies.items()) if topics}}
 
 
-def _asset_topics(rows: list[tuple[Row, int]], common: Rarity, silent: list[Row], first: Mapping[str, Headline]) -> list[dict]:
+def _asset_topics(symbol: str, rows: list[tuple[Row, int]], common: Rarity, silent: list[Row], first: Mapping[str, Headline],
+                  wrote: Mapping[str, list[Headline]]) -> list[dict]:
+    named = re.compile(rf"\b(?:{headline_topics.ASSETS[symbol]})\b")
     side = {(row.site, row.title): direction for row, direction in rows}
     out = []
     for topic in headline_topics.group([row for row, _ in rows], common):
         sites = {want: {row.site for row in topic.rows if side[row.site, row.title] == want} for want in (1, -1)}
         found = headline_topics.behind(topic.terms, _with_any(silent, topic.terms), common)
         news = {"title": found[0], "sites": found[1], **_where(found[0], first)} if found else None
-        out.append({**_plain(topic, first), "up": len(sites[1]), "down": len(sites[-1]), "news": news})
+        out.append({**_plain(topic, first), "up": len(sites[1]), "down": len(sites[-1]), "news": news,
+                    "why": _why(topic, wrote, lambda text: bool(named.search(company_names.fold(text))))})
     return out
+
+
+def company_counts(headlines: Collection[Headline]) -> dict[str, dict[str, int]]:
+    """Şirketlerin o günkü sözleri; `Usual` önceki günlerden bunlarla kurulur."""
+    return _all_counts(_about(headlines))
+
+
+def _about(headlines: Collection[Headline]) -> dict[str, list[Row]]:
+    about: dict[str, list[Row]] = defaultdict(list)
+    for line in headlines:
+        symbols = company_names.find(line.title)
+        for symbol in symbols if symbols and not _NOTICE.search(line.title) else ():
+            about[symbol].append(Row(line.site, line.title, headline_topics.terms(line.title, _own(symbol))))
+    return about
+
+
+def _all_counts(about: Mapping[str, list[Row]]) -> dict[str, dict[str, int]]:
+    return {symbol: counts for symbol, rows in about.items() if (counts := _counts(rows))}
+
+
+def _names_company(symbol: str, text: str) -> bool:
+    return symbol in company_names.find(text)
+
+
+def _why(topic: Topic, wrote: Mapping[str, list[Headline]], about: Callable[[str], bool]) -> dict | None:
+    titles = list(dict.fromkeys((topic.title, *(row.title for row in topic.rows))))
+    found = news_reason.reason(titles, [line for title in titles for line in wrote[title]], about)
+    return found and found._asdict()
 
 
 def _with_any(rows: list[Row], terms: Collection[str]) -> list[Row]:

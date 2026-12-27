@@ -2,7 +2,7 @@
 
 Kaynak: The GDELT Project (https://www.gdeltproject.org). Her dakika için bir dosya olabilir (`GAL`); çoğu dakikanın dosyası yoktur, 404
 olağandır (günde ~180–330 dosya, ~136 MB). GDELT her türlü kullanıma, dağıtmaya ve yeniden yayımlamaya izin verir, kaynağın
-bağlantıyla yazılmasını ister (https://www.gdeltproject.org/about.html). Haber metni alınmaz: yalnız başlık, site, saat (UTC), bağlantı.
+bağlantıyla yazılmasını ister (https://www.gdeltproject.org/about.html). Haberin tamamı alınmaz: başlık, sitenin kısa özeti, site, saat (UTC), bağlantı.
 
 İnternete çıkar; veri hazırlığında çalışır, program açıkken çağrılmaz.
 """
@@ -10,6 +10,7 @@ bağlantıyla yazılmasını ister (https://www.gdeltproject.org/about.html). Ha
 from __future__ import annotations
 
 import gzip
+import html
 import http.client
 import json
 import urllib.error
@@ -26,6 +27,7 @@ GAL = "https://storage.googleapis.com/data.gdeltproject.org/gdeltv3/gal/{day:%Y%
 HEADERS = {"User-Agent": "vela/1.0"}
 LANGUAGES = frozenset(("en", "de", "tr"))
 MAX_TITLE = 260
+MAX_SUMMARY = 700
 WORKERS = 24
 _LATIN5 = str.maketrans("þýðÞÝÐ", "şığŞİĞ")  # yanlış kodlamayla yayımlanan Türkçe harfler
 
@@ -36,6 +38,7 @@ class Headline(NamedTuple):
     site: str
     title: str
     url: str
+    summary: str = ""  # sitenin haber için yazdığı kısa özet; sebep cümlesi buradan okunur
 
 
 def fetch(url: str) -> bytes | None:
@@ -75,8 +78,12 @@ def _read(body: bytes | None) -> list[Headline] | None:
             row = json.loads(line)
         except ValueError:
             continue
-        title = " ".join((row.get("title") or "").split())
+        title, summary = _text(row, "title"), _text(row, "desc")
         if title and row.get("lang") in LANGUAGES:
-            title = title.translate(_LATIN5) if row["lang"] == "tr" else title
-            out.append(Headline(row["date"][:16], row["lang"], row["domain"], title[:MAX_TITLE], row["url"]))
+            out.append(Headline(row["date"][:16], row["lang"], row["domain"], title[:MAX_TITLE], row["url"], summary[:MAX_SUMMARY]))
     return out
+
+
+def _text(row: dict, field: str) -> str:
+    text = " ".join(html.unescape(row.get(field) or "").split())
+    return text.translate(_LATIN5) if row.get("lang") == "tr" else text
