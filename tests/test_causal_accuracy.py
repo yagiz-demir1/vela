@@ -187,7 +187,9 @@ def test_main_exits_1_when_a_set_is_below_its_best_earlier_version_and_writes_re
     out = json.loads(capsys.readouterr().out)
     assert code == 1 and [item["set"] for item in out["sets"]] == ["haber", "wiki"]
     assert [item["ok"] for item in out["sets"]] == [False, True]  # başlıklarda 1 doğru (eski sürüm 2); Wikipedia tam
-    assert proposer.options["tier"] == "flex" and proposer.options["paid_fallback"] is False
+    # G-1658: Standart katman (Flex üç denemede ölçümü bitiremedi) ve tek model (başka modelin ölçümü karşılaştırılamaz)
+    assert proposer.options.get("tier") is None and proposer.options["paid_fallback"] is False
+    assert proposer.options["models"] == ["gemini-3.8-flash"]
     assert list(pd.read_csv(kayit / accuracy.RESULTS_FILE, dtype=str)["set"]) == ["haber", "wiki"]
     ledger = pd.read_csv(kayit / "haber-harcama.csv", dtype=str)
     assert list(ledger["job"]) == ["dogruluk"] and list(ledger["requests"]) == ["2"] and out["tokens"]["requests"] == 2

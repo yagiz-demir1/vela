@@ -20,11 +20,6 @@ spor,adres,voleybol
 spor,adres,boxing
 spor,adres,nba
 spor,adres,nfl
-magazin,adres,magazin
-magazin,adres,celebrity
-magazin,adres,celebrities
-magazin,adres,showbiz
-magazin,adres,entertainment
 yasam,adres,lifestyle
 yasam,adres,lifeandstyle
 yasam,adres,life-style
@@ -81,10 +76,6 @@ spor,baslik,teknik direktor*
 spor,baslik,milli takim*
 magazin,baslik,yayin akisi
 magazin,baslik,hangi diziler var
-magazin,baslik,unlu sarkici*
-magazin,baslik,unlu oyuncu*
-magazin,baslik,unlu sunucu*
-magazin,baslik,unlu manken*
 hava,baslik,hava durumu
 hava,baslik,hava nasil olacak
 hava,baslik,hava tahmin*
@@ -102,7 +93,6 @@ kultur,baslik,book fair
 kultur,baslik,kitap fuari*
 kultur,baslik,art exhibition*
 kultur,baslik,sergisi
-kultur,baslik,box office
 kultur,baslik,ballet
 spor,wiki,sports
 spor,wiki,sport
@@ -144,3 +134,19 @@ kultur,koru,hisse
 kultur,koru,hissesi
 kultur,koru,hisseleri
 kultur,koru,borsa*
+magazin,koru,ceo
+magazin,koru,chief executive
+magazin,koru,boycott*
+magazin,koru,boykot*
+magazin,koru,brand ambassador*
+magazin,koru,marka yuz*
+magazin,koru,reklam yuz*
+magazin,koru,sponsorship*
+magazin,koru,lawsuit*
+magazin,koru,sued
+magazin,koru,sues
+magazin,koru,dava acti
+magazin,koru,fraud
+magazin,koru,dolandirici*
+magazin,koru,sirket*
+magazin,koru,analyst*

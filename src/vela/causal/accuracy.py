@@ -42,7 +42,8 @@ RESULTS_FILE = "tur-dogrulugu.csv"  # kayıt klasöründe: her model ölçümü 
 RESULT_COLUMNS = ("time", "set", "prompt_version", "model", "rows", "exact", "accepted", "unlabelled", "labels")
 CONFUSED = 10  # özette gösterilen en çok karışan (beklenen, verilen) çifti
 JOB = "dogruluk"  # harcama defterindeki iş adı
-MODEL_MINUTES = 10  # Flex cevabı için ayrılan en çok süre (iki set = 5 istek)
+MODEL_MINUTES = 15  # model cevaplarına ayrılan en çok süre (işin sınırı 20 dakikadır)
+MODEL = "gemini-3.8-flash"  # taramanın modeli; yedeğe geçilmez, sürümler aynı modelle karşılaştırılır
 
 
 def load(path: str | os.PathLike) -> pd.DataFrame:
@@ -163,8 +164,9 @@ def measure(folder: str | os.PathLike, name: str, ask: Callable[..., str] | None
 
 def main(argv: list[str] | None = None) -> int:
     """GitHub Actions girişi. Çıkış kodu: 0 tamam, 1 bir set daha önce ölçülen en iyi sürümünden düşük ya da ölçülemedi
-    (model hatası, bozuk set), 2 anahtar yok (kayıtlı eski sürümler yine yazılır). İstekler taramadaki gibi Flex
-    katmanında gider; belirteçler `--kayit` klasöründeki harcama defterine (`spend.NEWS_FILE`) `JOB` adıyla yazılır."""
+    (model hatası, bozuk set), 2 anahtar yok (kayıtlı eski sürümler yine yazılır). İstekler Standart
+    katmanda gider (G-1658: Flex üç denemede ölçümü süresinde bitiremedi); belirteçler `--kayit` klasöründeki harcama
+    defterine (`spend.NEWS_FILE`) `JOB` adıyla yazılır."""
     parser = argparse.ArgumentParser(description="Sabit test setiyle haber ve Wikipedia istemlerinin tür doğruluğunu ölçer.")
     parser.add_argument("--set", dest="folder", required=True, help="test setinin klasörü (haber.csv, wiki.csv)")
     parser.add_argument("--tur", choices=tuple(SETS), action="append", help="ölçülecek set (verilmezse ikisi)")
@@ -178,7 +180,7 @@ def main(argv: list[str] | None = None) -> int:
     proposer, ask, code = None, None, 0
     if not args.eski:
         try:
-            proposer = gemini.GeminiProposer(load_keys(), paid_fallback=False, tier=gemini.FLEX,
+            proposer = gemini.GeminiProposer(load_keys(), models=[MODEL], paid_fallback=False,
                                              output_tokens=headline_log.OUTPUT_TOKENS, thinking=headline_log.THINKING,
                                              budget=MODEL_MINUTES * 60)
             ask = wiki_log._Asker(proposer)
