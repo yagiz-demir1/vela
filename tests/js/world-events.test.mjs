@@ -4,8 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  dayCount, lengthText, eventLength, effectLength, rulerPositions, rulerTicks, filterRecords, sameStart, marketName,
+  dayCount, lengthText, eventLength, effectLength, rulerPositions, rulerTicks, filterRecords, sameStart,
 } from '../../src/vela/web/static/js/world-events.js';
+import { marketName } from '../../src/vela/web/static/js/event-parts.js';
 
 const LIST = JSON.parse(readFileSync(new URL('../../src/vela/web/static/olaylar.json', import.meta.url), 'utf8')).records;
 const record = (id) => LIST.find((row) => row.id === id);
