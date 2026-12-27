@@ -101,3 +101,28 @@ def test_repo_rules_protect_market_news_and_still_filter_plain_sport_and_weather
                               ("Hava durumu: hissedilen sıcaklık düşüyor", "", "hava"),
                               ("Queen shares new family portrait", "https://x.example/lifestyle/1", "yasam")):
         assert prefilter.category(title, url) == topic, title
+
+
+# ---------- G-1657 (27.12.2026, Yağız: "şirketlerle ilgili olan magazin kısımlarını istiyoruz") ----------
+
+
+def test_magazine_section_goes_to_the_model_and_only_tv_listings_are_filtered():
+    """Şirket adını kural bilemez ("Nike'tan Durant kararı"): magazin bölümündeki başlığa model karar verir."""
+    for title, url in (("Nike'tan Kevin Durant kararı: 20 yıllık ortaklık sona erdi", "https://x.example/magazin/1"),
+                       ("Nvidia boss admits affairs", "https://x.example/celebrity/1"),
+                       ("Ünlü şarkıcı marka yüzü olduğu şirkete dava açtı", ""),
+                       ("'Dunesday' box office falls short of analysts' expectations", "https://x.example/film/1")):
+        assert prefilter.category(title, url) == "", title
+    assert prefilter.category("25 ARALIK YAYIN AKIŞI: Bu akşam hangi diziler var?", "https://x.example/aktuel/1") == "magazin"
+
+
+def test_company_news_in_lifestyle_and_culture_sections_is_protected():
+    for title, url in (("Luxury label's CEO resigns after party video", "https://x.example/fashion/1"),
+                       ("Ünlü kahve zincirine boykot çağrısı", "https://x.example/yasam/yemek/1"),
+                       ("Pop star sued by sneaker maker", "https://x.example/music/1"),
+                       ("Alleged fraud of the billion-dollar whiskey brand", "https://x.example/food/1")):
+        assert prefilter.category(title, url) == "", title
+    for title, url, topic in (("Our favourite books of the year", "https://x.example/books/1", "kultur"),
+                              ("Singer announces new album", "https://x.example/music/1", "kultur"),
+                              ("Where to shop for last-minute gifts", "https://x.example/lifestyle/1", "yasam")):
+        assert prefilter.category(title, url) == topic, title

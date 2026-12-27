@@ -20,6 +20,10 @@ Kurallar tek dosyadadır (`FILE`; sütunlar `konu,alan,kalip`):
   (`sports`, `arts and culture`; `heading`). Haber başlığına uygulanmaz. Başlığı olmayan eski Wikipedia maddesi
   `baslik` kalıplarıyla elenir (`causal.wiki_log`).
 
+Magazin (G-1657, Yağız 27.12: şirketle ilgili magazin kalsın): magazin bölümü elenmez, şirket ilgisine model karar
+verir (kural şirket adlarını bilemez); yalnız dizi ve yayın akışı listeleri elenir. Yaşam ve kültür bölümlerindeki
+şirket haberini `koru` kalıpları korur (`ceo`, `boykot*`, `sirket*`).
+
 Liste bilerek dardır: şirket, ülke ya da kişi adı tek başına kural olmaz ("Ferrari", "Arsenal", "Barcelona" haber de
 olur); emin olunmayan başlık modele gider. Ölçü (`measure`, `LIMIT`): filtre, modelin "önemli" dediği başlıkların en
 fazla %1'ini eleyebilir. Gerçek kayıtta ölçüm: `python -m vela.causal.headline_log --klasor <kayıt> --filtre-olc`

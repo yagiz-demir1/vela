@@ -1991,3 +1991,49 @@ def test_waiting_headline_whose_two_batch_answers_differ_is_kept_even_if_the_sec
     jobs.finish("batches/is-2", model=Model(plain="fed"))
     summary = headline_log.update(tmp_path, live, today=_later(12), batch=jobs, discard=True, **options)
     assert _all(tmp_path).set_index("title").loc[FED, "type"] == events.UNSURE and summary["unimportant"] == 0
+
+
+# ---------- G-1658 (27.12.2026): şirketle ilgili magazin önemlidir; bu istem değişikliği eski satırları yeniden sormaz ----------
+
+
+def test_prompt_calls_company_gossip_important_and_plain_gossip_not():
+    prompt = headline_log.build_prompt([{"n": 1, "date": "2026-12-27", "source": "x", "title": "y"}],
+                                       headline_log.events.news_catalog(), NOW)
+    rules = " ".join(prompt.split("Cevap biçimi")[0].split())
+    assert "ŞİRKETLE İLGİLİ MAGAZİN" in rules and "boykot" in rules and "marka yüzü" in rules
+    assert "Şirketle ilgisi olmayan magazin" in rules
+    assert headline_log.PROMPT_VERSION == "6" and headline_log.KEPT_VERSIONS == ("5",)
+
+
+def _versioned(folder, monkeypatch, version, action):
+    with monkeypatch.context() as patch:
+        patch.setattr(headline_log, "PROMPT_VERSION", version)
+        return action()
+
+
+def test_rows_of_a_kept_prompt_version_are_not_asked_again(tmp_path, monkeypatch):
+    run = lambda model, hours: headline_log.update(tmp_path, model, fetch=_fetch, today=_later(hours), feeds=FEEDS)  # noqa: E731
+    _versioned(tmp_path, monkeypatch, "5", lambda: run(Model(), 0))
+    before, model = _all(tmp_path), Model()
+    summary = run(model, 4)
+    assert model.prompts == [] and summary["stale"] == summary["reclassified"] == 0
+    pd.testing.assert_frame_equal(_all(tmp_path), before)  # etiket de sürüm de yerinde kalır
+
+
+def test_batch_job_sent_with_a_kept_version_is_collected_and_not_paid_twice(tmp_path, monkeypatch):
+    from test_causal_wiki_log import Jobs
+
+    options, jobs, live = _backlog(tmp_path), Jobs(), Model()
+    _versioned(tmp_path, monkeypatch, "5", lambda: headline_log.update(tmp_path, live, today=_later(4), batch=jobs, **options))
+    jobs.finish("batches/is-1")
+    summary = headline_log.update(tmp_path, live, today=_later(8), batch=jobs, **options)
+    assert summary["batch"]["dead"] == [] and summary["batch"]["collected"] == 4 and len(jobs.sent) == 1
+    assert set(_all(tmp_path)["prompt_version"]) == {"5"}  # cevap hangi istemle geldiyse o yazılır
+
+
+def test_rare_answer_kept_from_a_kept_version_still_counts_as_the_first_answer(tmp_path, monkeypatch):
+    options, jobs, live, _ = _versioned(tmp_path, monkeypatch, "5", lambda: _held(tmp_path))
+    assert _batch_file(tmp_path)["second"]
+    jobs.finish("batches/is-2", model=Model(plain="fed"))
+    summary = headline_log.update(tmp_path, live, today=_later(12), batch=jobs, **options)
+    assert summary["batch"]["dead"] == [] and _all(tmp_path).set_index("title").loc[FED, "type"] == events.UNSURE
