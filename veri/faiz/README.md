@@ -6,8 +6,10 @@ kullanılmayan kısmı (nakit) bu faizi kazanır (G-051, G-052). Geçmiş satır
 **Kendiliğinden güncelleme (G-128):** `python -m vela.data.rates_fetch` her pazartesi ve ayın 20'sinde
 `.github/workflows/makro-veri.yml` içinde çalışır. Kaynaklar (anahtar gerekmez; GitHub makinesinden denendi):
 EUR → ECB (`FM` `D.U2.EUR.4F.KR.DFR.LEV`); USD → New York Fed (efektif fon faizi tablosundaki hedef aralığı, orta nokta; okunamazsa BIS `D.US`); TRY → BIS `WS_CBPOL` `D.TR`
-(TCMB politika faizi); GBP ve JPY → BIS `WS_CBPOL` `D.GB`, `D.JP` (G-426). Var olan satırlar değişmez; sadece son tarihten sonraki kararlar eklenir ve öneri olarak
-gelir. Kaynak dosyanın son gününde başka bir değer veriyorsa uyarı yazılır. Kaynak boş, eski (45 günden fazla)
+(TCMB politika faizi); GBP ve JPY → BIS `WS_CBPOL` `D.GB`, `D.JP` (G-426). BIS'in veri API'si okunamazsa toplu dosyası
+(`data.bis.org`, `WS_CBPOL_csv_flat.zip`) kullanılır (G-1875). TRY, GBP ve JPY'nin yeni kararları ayrıca bankanın kendi
+kaynağından okunur: TCMB "1 Hafta Repo" tablosu, BoE `IUDBEDR`, BoJ ana sayfası (G-1876). Var olan satırlar değişmez; sadece son tarihten sonraki kararlar eklenir ve öneri olarak
+gelir. Kaynak dosyanın son gününde başka bir değer veriyorsa uyarı yazılır. Kaynak boş, eski (45 günden fazla; INR'de 120, BIS Hindistan'ı geç yayımlar)
 ya da akla yatkın olmayan değer verirse o dosya yazılmaz.
 
 USD için: Content from the New York Fed subject to the Terms of Use at newyorkfed.org (orta nokta burada hesaplanır).
@@ -45,6 +47,8 @@ dosyaları G-1161 ile eklendi (FTSE 100 ve Nikkei 225); ana dosyaları 1999'dan 
 - EUR 2014–2022 arasında negatif: nakit bu dönemde para kaybeder (para piyasası fonlarında da böyleydi).
 - Faiz değişikliğinden sonra yeni bir karar eklenmezse son değer geçerli kalır; dosyalar her faiz kararından sonra güncellenmeli.
 - **JPY:** BIS bazı BoJ kararlarını yürürlük gününe yazar (ör. 24 Ocak 2025 kararı dosyada 27 Ocak); 2001–2006 ve 2013–2016 arasındaki miktar hedefli dönemlerde politika faizi tek bir sayı değildi, BIS'in yazdığı değer kullanılır. 2000'den beri 14 değişiklik var: olay ölçümü için yetersiz.
+- **INR:** BIS Hindistan'ı aylar geriden yayımlar; 4 Aralık 2026 satırı (6,00) RBI kararından elle girildi (G-1877). BIS o güne gelince uyuşmazlık varsa uyarı yazar.
+- **MXN (2008 öncesi), ZAR ve NZD (1999), AUD (2008):** BIS bu dönemlerde hedefi değil günlük piyasa faizini yazar; satır sayısı bu yüzden çoktur, hepsi karar değildir.
 - **GBP:** 2000'den beri 29 artırım, 28 indirim (12.12.2026); olay ölçümü eşiğinin (30) hemen altında.
 - **TRY eski kararlar:** 20 Mayıs 2010'dan önce politika faizi gecelik borçlanma faiziydi; o gün bir hafta repoya geçiş seride bir artırım gibi görünür (gerçek bir sıkılaştırma değildi). Akla yatkın olmayan değerlerin (2001 krizi) olduğu günler ve öncesi alınmaz.
 - **EUR eski kararlar:** 8 Ekim 2008 indirimi ve 9 Ekim 2008 koridor daraltması (mevduat faizi 3,25 → 2,75 → 3,25) alınmadı; ikincisi artırım değildi. İndirim 12 Kasım 2008 satırıyla görünür.

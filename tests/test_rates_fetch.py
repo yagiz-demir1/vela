@@ -122,7 +122,7 @@ def test_boe_and_boj_rates_come_from_bis_with_history_before_2000(tmp_path):
     assert any("D.GB?" in url and "startPeriod=1999-01-01" in url for url in seen)
     assert any("D.JP?" in url and "startPeriod=1999-01-01" in url for url in seen)
     assert any("D.TR?" in url and "startPeriod=2010-05-20" in url for url in seen)  # TRY değişmedi
-    assert rates_fetch.SOURCES["GBP"] == "BIS WS_CBPOL D.GB" and rates_fetch.SOURCES["JPY"] == "BIS WS_CBPOL D.JP"
+    assert "D.GB" in rates_fetch.SOURCES["GBP"] and "D.JP" in rates_fetch.SOURCES["JPY"]
 
 
 def test_main_prints_a_line_per_currency_and_fails_on_errors(folder, monkeypatch, capsys):
@@ -139,7 +139,7 @@ def test_main_prints_a_line_per_currency_and_fails_on_errors(folder, monkeypatch
         "GB": bis([("1998-12-10", "6.25"), ("1999-01-07", "6")]), "JP": bis([("1998-12-31", "0.25")])}), folder))  # G-1033
     assert rates_fetch.main() == 1
     out = capsys.readouterr().out
-    assert "faiz EUR (ECB FM DFR): ayni" in out and "faiz TRY (BIS WS_CBPOL D.TR): hata" in out
+    assert "faiz EUR (ECB FM DFR): ayni" in out and "faiz TRY (BIS WS_CBPOL D.TR + TCMB): hata" in out
     assert "faiz geçmişi EUR (BIS WS_CBPOL D.DE): guncellendi (1 1999 öncesi karar, sonuncusu 1998-12-31)" in out
     # G-1161: GBP ve JPY'nin geçmiş dosyası yoktu; yalnız 1999 öncesi kararlarla açılır
     assert "faiz geçmişi GBP (BIS WS_CBPOL D.GB): guncellendi (1 1999 öncesi karar, sonuncusu 1998-12-10)" in out
