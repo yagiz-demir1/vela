@@ -118,6 +118,7 @@ export async function showReport(item, tools) {
   };
   await openReport({
     title: item.strategy,
+    key: item.id,
     source: () => tools.source(item),
     fill(report) {
       const head = element('header', 'rapor-ustu');

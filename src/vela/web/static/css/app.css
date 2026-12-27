@@ -2341,3 +2341,6 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
 #portfoy-korelasyon { width: auto; margin-top: 10px; }
 #portfoy-korelasyon th.sol { padding-right: 20px; color: var(--parlak); text-align: left; }
 #portfoy-korelasyon td { width: 100px; }
+/* "Süre" ipucu kısa tabloda kesilmesin: geniş pencerede çerçeve kırpmaz, dar pencerede ipucu altta sabit durur. */
+@media (min-width: 901px) { #bolum-takip { overflow: visible; } }
+@media (max-width: 900px) { #acik-takipler .soru .soru-metin { position: fixed; inset: auto 12px 64px; z-index: 30; width: auto; max-width: none; } }

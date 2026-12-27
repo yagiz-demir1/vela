@@ -1,7 +1,16 @@
 """G-1850…1854: Strateji atölyesi sayfalarının ortak görünümü: ayarlar üstte satır satır, ince çizgi, sonuç tam genişlikte."""
 
 import pytest
-from test_arastirma import RESEARCH_TIMEOUT, SUMMARY, open_research, select_row
+from test_arastirma import (
+    REPORT,
+    RESEARCH_TIMEOUT,
+    SUMMARY,
+    candidate_report,
+    close_report,
+    open_research,
+    run_research,
+    select_row,
+)
 from test_capraz_test import choose_lists
 from test_capraz_test import run as run_cross
 from test_gecmis_listeleri import BODY, record
@@ -50,6 +59,19 @@ def test_kind_filter_drops_the_selection_of_hidden_records(history):
     history.page.click(f"{KINDS}[data-tur=tek]")
     assert "(2)" not in history.page.inner_text("#gecmis-karsilastir")
     assert history.page.is_disabled("#gecmis-karsilastir")
+
+
+def test_kind_filter_lets_go_of_a_kind_without_records(history):
+    """Süzülen türün son kaydı silinince liste boş ve süzgeçsiz kalmaz."""
+    page = history.page
+    page.click(f"{KINDS}[data-tur=capraz]")
+    assert shown(history) == [22]
+    rest = [record(21, "Kırılım", 30.0, day=23, kind="tek"), record(23, "Yavaş çıkış", 84.6, day=22)]
+    page.route("**/api/history", lambda route: route.fulfill(json=rest))
+    page.click("#sayfa-anasayfa")
+    history.open_workshop("gecmis")
+    history._wait("() => document.querySelectorAll('#gecmis-turleri [data-tur=capraz]').length === 0", None, 5_000, "Tür kalkmadı")
+    assert shown(history) == [21, 23]
 
 
 def test_history_is_grouped_by_day_until_a_column_sorts_it(history):
@@ -152,6 +174,51 @@ def test_backtest_page_never_scrolls_sideways(backtest, width):
     page.set_viewport_size({"width": width, "height": 900})
     select_row(backtest)
     assert page.eval_on_selector("#arastirma", "node => node.scrollWidth - node.clientWidth") <= 0
+
+
+def test_overwrite_is_asked_on_the_button_that_does_it(backtest):
+    """Raporda verilen "üstüne yaz" onayı özetteki "Kaydet"i sessizce üstüne yazar hâle getirmez."""
+    page = backtest.page
+    select_row(backtest)
+    page.click(f"{SUMMARY} [data-islem=kaydet]")
+    page.wait_for_selector(f'{SUMMARY} [data-kayit-durumu]:has-text("Kaydedildi")')
+    candidate_report(backtest)
+    page.click(f"{REPORT} [data-islem=kaydet]")
+    page.wait_for_selector(f'{REPORT} [data-islem=kaydet]:text-is("Üstüne yaz?")')
+    close_report(backtest)
+    assert page.inner_text(f"{SUMMARY} [data-islem=kaydet]") == "Üstüne yaz?"
+    assert all("409" in problem for problem in backtest.problems), backtest.problems
+
+
+def test_finished_final_test_leaves_another_open_report_alone(app):
+    held = []
+    app.page.route("**/final", lambda route: held.append(route))
+    open_research(app)
+    run_research(app)
+    select_row(app, "RSI dönüşü")
+    app.page.click(f"{SUMMARY} [data-islem=final]")
+    app.page.click(f"{SUMMARY} [data-islem=final]")
+    select_row(app, "Ortalama üstü")
+    candidate_report(app)
+    with app.page.expect_response("**/final", timeout=60_000):
+        held[0].continue_()
+    app.page.wait_for_timeout(1_500)  # rapor değişseydi bu sürede değişirdi
+    assert app.page.inner_text(f"{REPORT} h2") == "Ortalama üstü"
+    assert app.problems == []
+
+
+def test_evidence_tip_is_not_cut_by_the_tracking_table(app):
+    app.open()
+    app.open_workshop("arastirma")
+    app.page.click("[data-bolum=takip]")
+    app.page.hover("#takip-kanit .soru")
+    seen = app.page.evaluate("""() => {
+        const tip = document.querySelector('#takip-kanit .soru-metin');
+        tip.append(...Array.from({length: 8}, () => Object.assign(document.createElement('span'), {textContent: 'uzun açıklama satırı'})));
+        const box = tip.getBoundingClientRect();
+        return document.elementFromPoint(box.left + 12, box.bottom - 10)?.closest('.soru-metin') === tip;
+    }""")
+    assert seen
 
 
 # --- G-1852: Parametre arama --------------------------------------------------------------------------------------
@@ -315,3 +382,38 @@ def test_mix_results_stay_hidden_until_the_first_test(app):
 def test_mix_page_never_scrolls_sideways(mix, width):
     mix.page.set_viewport_size({"width": width, "height": 900})
     assert mix.page.eval_on_selector("#karma", "node => node.scrollWidth - node.clientWidth") <= 0
+
+
+SURVIVORSHIP = "Hayatta kalma yanlılığı: bugünkü üyeler geçmişe uygulandı"
+
+
+def test_mix_warns_next_to_the_return_when_results_are_inflated(app):
+    def biased(route):
+        response = route.fetch()
+        route.fulfill(response=response, json=response.json() | {"survivorship": SURVIVORSHIP, "failed": {"XX": "yok"}})
+
+    app.page.route("**/api/strategy/portfolio", biased)
+    app.open()
+    app.open_workshop("karma")
+    app.page.click("#portfoy-test-et")
+    app._wait("() => document.getElementById('portfoy-durum').dataset.durum === 'tamam'", None, 90_000, "Karma testi bitmedi")
+    signs = app.page.locator("#portfoy-ozet .buyuk-rakam >> nth=0 >> .uyari-isareti")
+    assert signs.first.is_visible()
+    texts = " ".join(signs.evaluate_all("nodes => nodes.map(n => n.title)"))
+    assert SURVIVORSHIP in texts and "XX" in texts
+    assert app.problems == []
+
+
+def test_cross_test_warns_on_the_list_whose_results_are_inflated(app):
+    def biased(route):
+        response = route.fetch()
+        route.fulfill(response=response, json=response.json() | {"survivorship": SURVIVORSHIP})
+
+    app.page.route("**/api/strategy/batch", biased)
+    app.open()
+    app.open_workshop("capraz")
+    choose_lists(app, {"Emtia"})
+    run_cross(app)
+    titles = app.page.eval_on_selector_all("#capraz-rakamlar [data-liste=Emtia] .uyari-isareti", "nodes => nodes.map(n => n.title)")
+    assert SURVIVORSHIP in " ".join(titles)
+    assert app.problems == []

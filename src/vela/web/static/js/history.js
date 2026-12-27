@@ -285,6 +285,7 @@ async function load() {
 
 /** Liste, sıralama ya da kayıtlar değişince: görünmeyen satırın seçimi kalkar (gizli kayıt karşılaştırmaya girmesin). */
 function refresh() {
+  for (const kind of page.kinds) if (!page.rows.some((item) => item.kind === kind)) page.kinds.delete(kind); // düğmesi de kalktı
   const ids = new Set(visibleRows().map((item) => item.id));
   for (const id of [...page.selected]) if (!ids.has(id)) page.selected.delete(id);
   renderFavoriteBar(page.rows, page.rows.filter((item) => !hiddenWeak(item)).length);

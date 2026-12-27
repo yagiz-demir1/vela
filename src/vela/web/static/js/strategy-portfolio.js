@@ -8,7 +8,7 @@ import {
   fetchSavedStrategies, fetchSavedStrategy, fetchStrategyTemplates, fetchUniverses, postStrategyPortfolio,
 } from './api.js';
 import { decimal, isMissing, isoDay, percent, tone } from './format.js';
-import { $, bigFigure, element, statRow, setBoxStatus, resultNote } from './dom.js';
+import { $, bigFigure, element, isDataWarning, statRow, setBoxStatus, resultNote } from './dom.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { getRisk, riskLabel, ordersRow } from './risk.js';
 import { barsLabel } from './bar-line.js';
@@ -171,7 +171,7 @@ function renderSummary(result) {
   const real = isMissing(portfolio.real_total_return) ? []
     : [`reel ${percent(portfolio.real_total_return, true)}, al-tut ${percent(benchmark.real_total_return, true)}`];
   $('portfoy-ozet').replaceChildren(
-    bigFigure('Karma getirisi', percent(portfolio.total_return, true), [hold('total_return', true), ...real], [element('span', '', about)]),
+    bigFigure('Karma getirisi', percent(portfolio.total_return, true), [hold('total_return', true), ...real], [element('span', '', about)], 'div', resultWarnings(result)),
     bigFigure('Sharpe', decimal(portfolio.sharpe), [`stratejilerin ortalaması ${decimal(diversification.average_sharpe)}`], togetherNote(result)),
     bigFigure('En büyük düşüş', percent(portfolio.max_drawdown, true), [`en kötü strateji ${percent(diversification.worst_drawdown, true)}`]),
     bigFigure('Sortino', decimal(portfolio.sortino), [hold('sortino')]), // G-1460
@@ -192,15 +192,19 @@ function togetherNote({ portfolio, diversification }) {
     ? 'Birlikte daha iyi: farklı günlerde kazanıp kaybetmeleri riski dağıtıyor.' : 'Birlikte belirgin bir kazanç yok.')];
 }
 
-function renderNotes(result) {
-  const notes = [];
+/** Sonucu şişiren ya da eksik bırakan şeyler: getirinin yanında ⚠ olur, "Notlar"da kutuda yazar (hayatta kalma: G-360). */
+function resultWarnings(result) {
   const errors = Object.entries(result.errors ?? {});
-  if (errors.length) notes.push(element('p', 'uyari-kutusu', `Hata veren semboller: ${errors.map(([key, text]) => `${key} (${text})`).join('; ')}`));
-  const failed = Object.entries(result.failed ?? {});
-  if (failed.length) notes.push(element('p', 'not', `Verisi yüklenemeyen: ${failed.map(([symbol]) => symbol).join(', ')}`));
-  // G-360: hayatta kalma uyarısı (bugünkü üyeler geçmişe uygulandı) belirgin kutuda.
-  if (result.survivorship) notes.push(element('p', 'uyari-kutusu hayatta-kalma', result.survivorship));
-  for (const text of result.notes) if (text !== result.survivorship) notes.push(resultNote(text));
+  const failed = Object.keys(result.failed ?? {});
+  return [...(errors.length ? [`Hata veren semboller: ${errors.map(([key, text]) => `${key} (${text})`).join('; ')}`] : []),
+    ...(failed.length ? [`Verisi yüklenemeyen: ${failed.join(', ')}`] : []),
+    ...(result.survivorship ? [result.survivorship] : []), ...result.notes.filter((text) => isDataWarning(text) && text !== result.survivorship)];
+}
+
+function renderNotes(result) {
+  const warnings = resultWarnings(result);
+  const notes = warnings.map((text) => element('p', 'uyari-kutusu', text));
+  for (const text of result.notes) if (!warnings.includes(text)) notes.push(resultNote(text));
   notes.push(element('p', 'not', `Korelasyon nedensellik değildir. Final dönemi (${isoDay(result.cutoff)} ve sonrası) `
     + `kullanılmadı. Ekrandan yapılan geliştirme denemesi: ${result.trials ?? '?'}.`));
   $('portfoy-notlar').replaceChildren(...notes);

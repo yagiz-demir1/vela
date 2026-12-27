@@ -291,16 +291,24 @@ const DOTS = { hazir: 'var(--yukari)', ciddi: 'var(--asagi)' };
 const verdictOf = (cross) => VERDICTS[cross.verdict] ?? VERDICTS.karisik;
 
 /** Listenin rakamı: kaç sembolde al-tut'u yendi ve hükmü. Basınca yalnız o listenin sembolleri görünür. */
+/** Listenin sonucunu şişiren ya da eksik bırakan şeyler; rakamın yanında ⚠ olur, "Notlar"da da yazar. */
+function listWarnings(data) {
+  const failed = Object.entries(data.errors ?? {});
+  return [...(data.notes ?? []).filter(isDataWarning),
+    ...(failed.length ? [`${failed.length} sembol ölçülemedi (ör. ${failed[0][0]}: ${failed[0][1]})`] : []),
+    ...(data.survivorship ? [data.survivorship] : [])];
+}
+
 function listFigure({ list, data, error }) {
   const cross = data?.cross;
   const [verdict, kind] = cross ? verdictOf(cross) : [error, 'ciddi'];
   const box = bigFigure('', cross ? `${cross.beat} / ${cross.tested}` : '–',
-    [cross?.tested ? `sembolde al-tut'u yendi (${percent(cross.share)})` : 'sayılan sembol yok', element('small', 'karar', verdict)], [], 'button');
+    [cross?.tested ? `sembolde al-tut'u yendi (${percent(cross.share)})` : 'sayılan sembol yok', element('small', 'karar', verdict)], [], 'button', data ? listWarnings(data) : []);
   const dot = element('span', 'tur-noktasi');
   dot.style.setProperty('--renk', DOTS[kind] ?? 'var(--uyari-yazi)');
   const name = element('span', '', list);
   name.translate = false;
-  box.querySelector('.rakam-adi').append(dot, name);
+  box.querySelector('.rakam-adi').prepend(dot, name);
   box.dataset.liste = list;
   box.setAttribute('aria-pressed', String(page.tab === list));
   box.addEventListener('click', () => showTab(page.tab === list ? ALL : list));
@@ -366,10 +374,8 @@ function notes() {
       items.push(`${list}: sembollerin günlük farkları ortalama ${decimal(cross.correlation)} korelasyonlu; `
         + `${cross.tested} sembol yaklaşık ${decimal(cross.effective_n)} bağımsız deneme gibi sayıldı.`);
     }
-    for (const text of (data.notes ?? []).filter((note) => isDataWarning(note) || isDefaultStart(note))) items.push(`${list}: ${text}`);
-    const failed = Object.entries(data.errors ?? {});
-    if (failed.length) items.push(`${list}: ${failed.length} sembol ölçülemedi (ör. ${failed[0][0]}: ${failed[0][1]})`);
-    if (data.survivorship) items.push(`${list}: ${data.survivorship}`);
+    for (const text of (data.notes ?? []).filter(isDefaultStart)) items.push(`${list}: ${text}`);
+    for (const text of listWarnings(data)) items.push(`${list}: ${text}`);
   }
   if (page.results.some((result) => result.data?.timeframe === '1w')) {
     items.push('Haftalık mum: karar haftanın son işlem gününün kapanışında verilir; ölçüler günlük sermayeden.');

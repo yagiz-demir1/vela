@@ -34,7 +34,6 @@ const MAX_IDEAS = 40; // sunucudaki research_api.MAX_IDEAS
 const MAX_ROWS = 500; // G-906
 const COLUMNS = 7;
 const COMPARE_KEY = 'vela.arastirma.karsilastir'; // "0" ise faizli/faizsiz karşılaştırma satırları gizli
-const ROLL_NOTE = 'Vadeli seri: '; // sunucudaki coverage.ROLL_PREFIX
 const CASH_NAMES = { rate: 'faizli', none: 'faizsiz' };
 const STATUS_NAMES = { calisiyor: 'çalışıyor', bitti: 'bitti', durduruldu: 'durduruldu', hata: 'hata' };
 const DECISION_CLASSES = {
@@ -358,8 +357,8 @@ function renderStatus(data) {
       details.push(statusItem('Eksik veri', text));
     }
   }
-  for (const text of data.period?.missing ?? []) { // G-1161, G-1520; vadeli serisi (G-1647) sonucu bozmaz, yalnız bilgidir
-    if (!text.startsWith(ROLL_NOTE)) shown.push(warningSign(text));
+  for (const text of data.period?.missing ?? []) { // G-1161, G-1520
+    shown.push(warningSign(text));
     details.push(statusItem(...splitDataWarning(text)));
   }
   details.push(statusItem('Yöntem', 'Romano-Wolf şans testi, geleceğe bakma testi, kayan pencere 3/1 yıl'));
@@ -556,7 +555,8 @@ async function finalOpened(id) {
     summaries.close(false);
     summaries.show(String(id), { sliding: false, scroll: false });
   }
-  if (reportIsOpen()) await showReport(runItem(page.data.session, candidate), tools).catch(tools.fail);
+  const item = runItem(page.data.session, candidate);
+  if (reportIsOpen(item.id)) await showReport(item, tools).catch(tools.fail); // bu arada açılan başka rapor yerinde kalır
 }
 
 function render() {

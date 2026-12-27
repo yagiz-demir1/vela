@@ -243,6 +243,12 @@ export async function loadTrackings() {
   renderEvidence(items.length ? evidence : null);
 }
 
+/** Üstüne yazma onayı `name` için bekler (null: beklemez); özetteki ve rapordaki düğme aynı şeyi söyler. */
+function askOverwrite(name) {
+  draft.confirmFor = name;
+  for (const save of document.querySelectorAll('[data-islem="kaydet"]')) save.textContent = name === null ? 'Kaydet' : 'Üstüne yaz?';
+}
+
 /** Adayın ad kutusu, "Kaydet" düğmesi ve sonucu; aynı ad varsa ikinci basış üstüne yazar. */
 export function saveControls(candidate, session) {
   if (draft.id !== candidate.id) Object.assign(draft, { id: candidate.id, name: candidate.name ?? '', status: '', confirmFor: null });
@@ -262,8 +268,7 @@ export function saveControls(candidate, session) {
   const save = button(draft.confirmFor === null ? 'Kaydet' : 'Üstüne yaz?', 'kaydet', async () => {
     // Üstüne yazma onayı sadece verildiği ad için geçerli; ad değiştiyse yeniden sorulur.
     const overwrite = draft.confirmFor !== null && draft.confirmFor === input.value.trim();
-    draft.confirmFor = null;
-    save.textContent = 'Kaydet';
+    askOverwrite(null);
     try {
       const result = await saveStrategy(withDiscovery(candidate.code, session), overwrite, input.value);
       show(`Kaydedildi: ${result.name}`);
@@ -271,8 +276,7 @@ export function saveControls(candidate, session) {
       loadTrackings();
     } catch (error) {
       if (error.status === 409) {
-        draft.confirmFor = input.value.trim();
-        save.textContent = 'Üstüne yaz?';
+        askOverwrite(input.value.trim());
         show(`${error.message}. Üstüne yazmak için tekrar bas.`);
       } else {
         show(error.message);
@@ -282,10 +286,7 @@ export function saveControls(candidate, session) {
   save.disabled = !candidate.result;
   input.addEventListener('input', () => {
     draft.name = input.value;
-    if (draft.confirmFor !== null) {
-      draft.confirmFor = null;
-      save.textContent = 'Kaydet';
-    }
+    if (draft.confirmFor !== null) askOverwrite(null);
   });
   return { buttons: [input, save], status };
 }

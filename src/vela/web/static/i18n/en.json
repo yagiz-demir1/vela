@@ -4708,7 +4708,8 @@
     "Birlikte daha iyi: farklı günlerde kazanıp kaybetmeleri riski dağıtıyor.": "Better together: they win and lose on different days, which spreads the risk.",
     "Birlikte belirgin bir kazanç yok.": "No clear gain from combining them.",
     "Günlük getiri korelasyonu": "Daily return correlation",
-    "Risk": "Risk"
+    "Risk": "Risk",
+    "Sağlamlık ölçülemedi: en iyinin komşusu yok (bir parametreye en az 2 değer ver).": "Robustness could not be measured: the best has no neighbours (give a parameter at least 2 values)."
   },
   "scoped": {
     "#nedensellik": {
@@ -5705,6 +5706,9 @@
     "al-tut {}": "buy & hold {1}",
     "reel {}, al-tut {}": "real {1}, buy & hold {2}",
     "en kötü strateji {}": "worst strategy {1}",
-    "stratejilerin ortalaması {}": "average of the strategies {1}"
+    "stratejilerin ortalaması {}": "average of the strategies {1}",
+    "Sağlamlık {}/100 (sağlam): 70 ve üstü sağlam, 40 altı kırılgan": "Robustness {1}/100 (robust): 70 and above is robust, below 40 fragile",
+    "Sağlamlık {}/100 (orta): 70 ve üstü sağlam, 40 altı kırılgan": "Robustness {1}/100 (medium): 70 and above is robust, below 40 fragile",
+    "Sağlamlık {}/100 (kırılgan): 70 ve üstü sağlam, 40 altı kırılgan": "Robustness {1}/100 (fragile): 70 and above is robust, below 40 fragile"
   }
 }

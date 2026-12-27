@@ -9,10 +9,11 @@ import { onPageChange } from './pages.js';
 
 const OPENING = { duration: 560, easing: 'cubic-bezier(.22,.8,.2,1)' };
 const CLOSING = { duration: 440, easing: 'cubic-bezier(.75,0,.6,1)', direction: 'reverse' };
-const state = { layer: null, shown: null, closing: false, moves: [], closings: 0 }; // shown: { source, dispose }
+const state = { layer: null, shown: null, closing: false, moves: [], closings: 0 }; // shown: { key, source, dispose }
 
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-export const reportIsOpen = () => Boolean(state.shown);
+/** `key` verilirse: açık olan o raporsa. */
+export const reportIsOpen = (key = null) => Boolean(state.shown) && (key === null || state.shown.key === key);
 /** Kaç kez kapatma istendi: hazırlanan rapor, arada kapatıldıysa ya da sayfa değiştiyse açılmaz. */
 export const closeCount = () => state.closings;
 
@@ -108,10 +109,10 @@ function clear() {
   state.layer.querySelector('.rapor-penceresi').replaceChildren();
 }
 
-function fillWindow({ title, source, fill }) {
+function fillWindow({ title, key, source, fill }) {
   const report = state.layer.querySelector('.rapor-penceresi');
   state.shown?.dispose?.();
-  state.shown = { source, dispose: null };
+  state.shown = { key, source, dispose: null };
   report.replaceChildren();
   state.layer.setAttribute('aria-label', title);
   state.shown.dispose = fill(report);
@@ -120,7 +121,7 @@ function fillWindow({ title, source, fill }) {
 
 /** Pencereyi açar; zaten açıksa yalnız içeriğini değiştirir.
  *
- * `source()`: büyümenin başladığı öğeler ([satır] ya da [satır, özet kutusu]); kapanırken yeniden sorulur, satır yoksa null.
+ * `key`: gösterilen kayıt (`reportIsOpen`). `source()`: büyümenin başladığı öğeler ([satır] ya da [satır, özet kutusu]); kapanırken yeniden sorulur, satır yoksa null.
  * `fill(pencere)`: içeriği yazar, temizlik işlevini döndürür. */
 export async function openReport(options) {
   const already = Boolean(state.shown) && !state.closing;
