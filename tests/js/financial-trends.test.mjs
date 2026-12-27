@@ -1,8 +1,8 @@
 // G-923: oran geçmişi grafikleri (aralık, ortanca, eksen, SVG).
 import test from 'node:test';
 import assert from 'node:assert';
-import { PANELS, RANGES, WIDTH, formatDay, formatNumber, formatPanelValue, indexAt, linePath, longTermStats, monthsBefore,
-  panelSvg, timeLabels, visibleRange, wheelRange, xAt } from '../../src/vela/web/static/js/financial-trends.js';
+import { PANELS, RANGES, formatDay, formatNumber, formatPanelValue, linePath, longTermStats, monthsBefore, nearest,
+  panelSvg, positions, sparklineSvg, timeLabels, visibleRange, wheelRange } from '../../src/vela/web/static/js/financial-trends.js';
 
 const panel = (key) => PANELS.find((item) => item.key === key);
 function days(first, count) {
@@ -58,9 +58,9 @@ test('panelSvg: oranda ortanca ve bant, ölçek sıfıra inmez; tutarda sıfırd
   assert.ok(ratio.svg.includes('class="ortanca"') && ratio.svg.includes('class="bant"'));
   assert.ok(!ratio.svg.includes('>0</text>') && !ratio.svg.includes('NaN'));
   assert.strictEqual(ratio.clipped, null);
-  const total = panelSvg(panel('tutar'), dates, [values, values, values].map((v) => v.map((x) => x * 1e9)), null, 1e9);
+  const total = panelSvg(panel('tutar'), dates, [values, values, values].map((v) => v.map((x) => x * 1e9)), null, { divisor: 1e9 });
   assert.ok(total.svg.includes('>0</text>') && !total.svg.includes('class="ortanca"'));
-  assert.strictEqual((total.svg.match(/class="egilim"/g) || []).length, 3);
+  assert.strictEqual((total.svg.match(/class="bag"/g) || []).length, 3);
 });
 
 test('panelSvg: tek bir uç değer ölçeği bozmaz, gerçek tepe bildirilir; değer yoksa null', () => {
@@ -84,10 +84,12 @@ test('zaman yazıları seyrek ve aralığa göre yıl, ay ya da gün', () => {
   assert.match(timeLabels(days('2014-06-01', 4000))[0].text, /^\d{4}$/);
 });
 
-test('indexAt, xAt ile tersine döner ve kenarda kalır; değer biçimleri', () => {
-  for (const i of [0, 17, 99]) assert.strictEqual(indexAt(xAt(i, 100), 100), i);
-  assert.strictEqual(indexAt(-50, 100), 0);
-  assert.strictEqual(indexAt(WIDTH * 2, 100), 99);
+test('nearest, positions ile tersine döner ve kenarda kalır; değer biçimleri', () => {
+  const xs = positions(days('2026-01-01', 100));
+  for (const i of [0, 17, 99]) assert.strictEqual(nearest(xs[i], xs), i);
+  assert.strictEqual(nearest(-50, xs), 0);
+  assert.strictEqual(nearest(1e5, xs), 99);
+  assert.strictEqual(formatPanelValue(-9.61, panel('marj')), '-%9,6');
   assert.strictEqual(formatPanelValue(null, panel('fk')), '–');
   assert.strictEqual(formatPanelValue(0.954, panel('peg')), '0,95');
   assert.strictEqual(formatPanelValue(235e9, panel('tutar'), 1e9), '235');
@@ -123,8 +125,27 @@ test('G-1195: tahmini FAVÖK noktalı çizgi, yıllık kesin değer dolu nokta',
   assert.deepStrictEqual(dots, [1, 6]);
   assert.deepStrictEqual(splitEstimated(values, values.map(() => false)), { exact: values, guess: null, dots: [] });
   const dates = days('2026-01-01', values.length);
-  const drawn = panelSvg(panel('fd_favok'), dates, [values], null, 1, { fd_favok: flags }).svg;
+  const drawn = panelSvg(panel('fd_favok'), dates, [values], null, { estimated: { fd_favok: flags } }).svg;
   assert.strictEqual((drawn.match(/class="egilim tahmini"/g) ?? []).length, 1);
   assert.strictEqual((drawn.match(/class="kesin"/g) ?? []).length, 2);
   assert.ok(!panelSvg(panel('fd_favok'), dates, [values], null).svg.includes('tahmini')); // bayrak yoksa eskisi gibi
+});
+
+test('G-1887: büyüme ve kârlılık bilanço başına bir nokta; tahmini FAVÖK içi boş', () => {
+  const axis = days('2025-01-01', 400);
+  const reports = [axis[60], axis[150], axis[240]];
+  const { svg } = panelSvg(panel('marj'), reports, [[20, 21, 22], [10, null, 12], [5, -6, 7]], null,
+    { axis, estimated: { favok_marj: [false, false, true] } });
+  assert.strictEqual((svg.match(/<circle class="nokta/g) ?? []).length, 8); // eksik değer nokta olmaz
+  assert.strictEqual((svg.match(/class="nokta bos" data-seri="favok_marj"/g) ?? []).length, 1);
+  assert.ok(!svg.includes('class="egilim"') && svg.includes('-%'));
+  // Noktanın yeri bilançonun açıklandığı gündür: eksen bütün günleri kapsar.
+  const xs = positions(reports, 900, axis);
+  const all = positions(axis, 900);
+  assert.deepStrictEqual(xs, [all[60], all[150], all[240]]);
+});
+
+test('küçük geçmiş çizgisi: tek değerde çizilmez', () => {
+  assert.strictEqual(sparklineSvg(days('2026-01-01', 2), [null, 5]), '');
+  assert.ok(sparklineSvg(days('2026-01-01', 3), [4, 5, 6]).includes('<path'));
 });

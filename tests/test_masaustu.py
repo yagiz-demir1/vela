@@ -133,7 +133,8 @@ def test_build_script_bundles_page_files_and_symbols_and_leaves_out_streamlit():
     built = {"surum.json"}  # derleme sırasında yazılır (write_version)
     assert all(source.exists() for source in sources if source.name not in built), sources
     assert {source.name for source in sources} == {"static", "semboller.csv", "endeks_degisiklikleri.csv", "surum.json",
-                                                  "faiz", "makro", "jeopolitik", "bildirimler"}  # jeopolitik: G-427
+                                                  "faiz", "makro", "jeopolitik", "bildirimler",  # jeopolitik: G-427
+                                                  "bilanco_gunleri.csv"}
     assert (sources[0] / "index.html").exists() or (sources[1] / "index.html").exists()
     excluded = {args[i + 1] for i, a in enumerate(args) if a == "--exclude-module"}
     assert {"streamlit", "plotly", "duckdb"} <= excluded  # duckdb: G-181, kullanılmıyor (45 MB)

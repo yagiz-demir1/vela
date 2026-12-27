@@ -7,14 +7,33 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
 
-from vela.data import fundamentals_pit, ratio_history
+from vela.data import dollar_view, fundamentals_pit, ratio_history, report_days
 from vela.data.corporate_actions import get_corporate_actions
 from vela.data.fundamentals import compare_financials, get_financials
 from vela.web.candles import known_symbol
 
 
+def with_dollars(data: dict, info: dict, read_fx, records: list[dict] | None) -> dict:
+    """Cevaba dolar görünümünü ekler (G-1886). Kur okunamazsa tablolar kendi parasıyla kalır ve `usd_failed` yazılır."""
+    if data.get("available") is False:
+        return data
+    try:
+        return {**data, "usd": dollar_view.tables(data, info.get("currency"), read_fx, records)}
+    except ValueError:
+        return {**data, "usd": None, "usd_failed": True}
+
+
 def register_company_routes(app: FastAPI, *, store_root, read_daily, financials_source=None, events_source=None,
                             pit_source=None, read_fx=None) -> None:
+    def report_records(data: dict, cache_dir) -> list[dict] | None:
+        """Açıklanma günlerinin okunduğu kayıtlar; BIST'te (KAP dosyası) ve tablosu dolar olanda gerekmez."""
+        if data["symbol"].upper().endswith(".IS") or data.get("currency") in (None, dollar_view.TARGET):
+            return None
+        try:
+            return fundamentals_pit.on_hand(data["symbol"], cache_dir=cache_dir, source=pit_source).get("records")
+        except Exception:  # açıklama günleri okunamadı: günler tahmini yazılır
+            return None
+
     @app.get("/api/financials")
     def financials(  # async değil: indirme sunucunun diğer isteklerini bekletmesin
         symbol: str = Query(...),
@@ -22,14 +41,16 @@ def register_company_routes(app: FastAPI, *, store_root, read_daily, financials_
         tum: bool = Query(False),
     ) -> dict:
         """Şirketin finansal tablolarını ve özet oranlarını döndürür (G-087). `tum`: bütün dönemler (G-287)."""
-        known_symbol(symbol)
+        info = known_symbol(symbol)
 
         if period not in ("annual", "quarterly"):
             raise HTTPException(400, f"Geçersiz dönem: {period}. 'annual' veya 'quarterly' olmalıdır.")
 
         cache_dir = Path(store_root) / "finansallar" if store_root is not None else None
+        if financials_source is None and symbol.upper().endswith(".IS"):
+            report_days.refresh_later()
         try:
-            return get_financials(
+            data = get_financials(
                 symbol=symbol,
                 period=period,
                 source=financials_source,
@@ -38,6 +59,7 @@ def register_company_routes(app: FastAPI, *, store_root, read_daily, financials_
                 full_history=tum,
                 read_fx=read_fx,
             )
+            return with_dollars(data, info, read_fx, report_records(data, cache_dir))
         except Exception as exc:
             raise HTTPException(502, f"{symbol} için finansal tablolar alınamadı: {exc}") from exc
 
@@ -69,9 +91,18 @@ def register_company_routes(app: FastAPI, *, store_root, read_daily, financials_
             raise HTTPException(400, f"Geçersiz dönem: {period}. 'annual' veya 'quarterly' olmalıdır.")
         cache_dir = Path(store_root) / "finansallar" if store_root is not None else None
         extras = [item.strip().upper() for item in extra.split(",") if item.strip()]
+        fx = dollar_view.once(read_fx)
+
+        def in_dollars(data: dict) -> dict:
+            view = with_dollars(data, known_symbol(data["symbol"]), fx, report_records(data, cache_dir)).get("usd")
+            stats = (view or data).get("stats") or {}
+            shown = {key: stats.get(key) for key in ("market_cap", "revenue_growth")}
+            if view is None and data.get("currency") != dollar_view.TARGET:
+                shown["market_cap"] = None
+            return {"usd_stats": shown}
         try:
             return compare_financials(symbol, period=period, extra=extras, source=financials_source,
-                                      cache_dir=cache_dir, stale_ok=True, read_fx=read_fx)
+                                      cache_dir=cache_dir, stale_ok=True, read_fx=fx, extend=in_dollars)
         except Exception as exc:
             raise HTTPException(502, f"{symbol} için finansal tablolar alınamadı: {exc}") from exc
 

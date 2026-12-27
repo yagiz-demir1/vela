@@ -511,10 +511,8 @@
     "6 ay": "6 Monate",
     "Tümü": "Alle",
     "PEG (F/K ÷ kâr büyümesi)": "PEG (KGV ÷ Gewinnwachstum)",
-    "Hasılat, net kâr, serbest nakit": "Umsatz, Nettogewinn, freier Cashflow",
     "Serbest nakit": "Freier Cashflow",
     "Marjlar": "Margen",
-    "son 12 ay, hasılatın yüzdesi": "letzte 12 Monate, Prozent vom Umsatz",
     "son 12 ay toplamı": "Summe der letzten 12 Monate",
     "Brüt": "Brutto",
     "Net": "Netto",
@@ -4780,7 +4778,32 @@
     "Birlikte belirgin bir kazanç yok.": "Kein deutlicher Gewinn durch die Kombination.",
     "Günlük getiri korelasyonu": "Korrelation der Tagesrenditen",
     "Risk": "Risiko",
-    "Sağlamlık ölçülemedi: en iyinin komşusu yok (bir parametreye en az 2 değer ver).": "Robustheit nicht messbar: Die beste Einstellung hat keine Nachbarn (gib einem Parameter mindestens 2 Werte)."
+    "Sağlamlık ölçülemedi: en iyinin komşusu yok (bir parametreye en az 2 değer ver).": "Robustheit nicht messbar: Die beste Einstellung hat keine Nachbarn (gib einem Parameter mindestens 2 Werte).",
+    "Brüt marj": "Bruttomarge",
+    "Faaliyet marjı": "Operative Marge",
+    "Özsermaye": "ROE",
+    "Tutarlar bilançonun KAP'ta açıklandığı günün dolar kuruyla çevrilir; büyüme dolar tutarlarından, piyasa değeri son kurla hesaplanır.": "Beträge werden zum Dollarkurs des Tages umgerechnet, an dem der Bericht auf KAP erschien; das Wachstum wird aus den Dollarbeträgen berechnet, die Marktkapitalisierung zum letzten Kurs.",
+    "Tutarlar bilançonun açıklandığı günün dolar kuruyla çevrilir; büyüme dolar tutarlarından, piyasa değeri son kurla hesaplanır.": "Beträge werden zum Dollarkurs des Veröffentlichungstags umgerechnet; das Wachstum wird aus den Dollarbeträgen berechnet, die Marktkapitalisierung zum letzten Kurs.",
+    "Büyük rakamlar grafikteki son değerdir: bugünkü piyasa değeri ve son 4 çeyrek.": "Die großen Zahlen sind der letzte Wert im Diagramm: heutige Marktkapitalisierung und die letzten 4 Quartale.",
+    "Küçük yüzde: geçen yılın aynı çeyreğine göre değişim.": "Kleine Prozentzahl: Veränderung zum Vorjahresquartal.",
+    "Küçük yüzde: bir önceki yıla göre değişim.": "Kleine Prozentzahl: Veränderung zum Vorjahr.",
+    "Başlığın altındaki gün: bilançonun açıklandığı ve dolar kurunun alındığı gün.": "Tag unter der Überschrift: Veröffentlichung des Berichts und Stichtag des Dollarkurses.",
+    "≈ işaretli gün tahmindir: gerçek açıklanma günü bilinmiyor.": "Mit ≈ markierte Tage sind geschätzt: Der tatsächliche Veröffentlichungstag ist unbekannt.",
+    "Dolar kuru okunamadı: tutarlar şirketin kendi parasıyla": "Dollarkurs nicht lesbar: Beträge in der eigenen Währung des Unternehmens",
+    "Tutarlar o günün dolar kuruyla çevrilir.": "Beträge werden zum Dollarkurs dieses Tages umgerechnet.",
+    "PEG = F/K ÷ kâr büyümesi.": "PEG = KGV ÷ Gewinnwachstum.",
+    "Finansal tablo": "Finanzbericht",
+    "Kaynakta dolu olan bütün kalemleri de göster": "Auch alle übrigen Posten der Quelle zeigen",
+    "Benzer şirketler": "Ähnliche Unternehmen",
+    "daha düşük olduğu günler:": "Tage darunter:",
+    "Her nokta bir bilanço: açıklandığı gün, son 12 ayın toplamıyla.": "Jeder Punkt ist ein Bericht: am Veröffentlichungstag, mit der Summe der letzten 12 Monate.",
+    "İçi boş nokta tahmin: amortisman yalnız yıllık raporda var, arada son yıllık değer eklenir.": "Hohler Punkt: Schätzung. Abschreibungen stehen nur im Jahresbericht; dazwischen wird der letzte Jahreswert addiert.",
+    "Aynı pazar ve sektördeki hisseler. Başlığa basınca o orana göre sıralanır; alttaki çizgi değerin büyüklüğüdür.": "Aktien im selben Markt und Sektor. Klick auf eine Überschrift sortiert nach dieser Kennzahl; der Balken zeigt die Größe des Werts.",
+    "Üstteki rakama basınca geçmişi açılır; bir daha basınca kapanır. Şirket adının yanından USD ya da kendi parası seçilir.": "Klick auf eine Zahl oben öffnet ihren Verlauf, ein weiterer Klick schließt ihn. Neben dem Firmennamen USD oder die eigene Währung wählen.",
+    "Dolar karşılığı, bilançonun açıklandığı günün kuruyladır. Lira hızla değer kaybederken bu, yılın ortalama kuruna göre daha düşük bir tutar verir.": "Der Dollarbetrag nutzt den Kurs des Veröffentlichungstags. Bei schnell fallender Lira ergibt das weniger als der Jahresdurchschnittskurs.",
+    "Büyüme ve kârlılık yalnız yeni bilanço açıklanınca değişir: grafikte her nokta bir bilançodur, içi boş nokta tahmindir.": "Wachstum und Margen ändern sich nur mit einem neuen Bericht: Jeder Punkt im Diagramm ist ein Bericht, ein hohler Punkt eine Schätzung.",
+    "≈ işaretli açıklanma günü tahmindir (BIST'te yasal son gün). Gerçek günler KAP'tan alınır.": "Ein mit ≈ markierter Veröffentlichungstag ist geschätzt (an der BIST die gesetzliche Frist). Tatsächliche Tage stammen von KAP.",
+    "Bir kaleme basınca bütün dönemleri çubuk grafikle açılır.": "Klick auf einen Posten öffnet ein Balkendiagramm aller Perioden."
   },
   "scoped": {
     "#nedensellik": {
@@ -5785,6 +5808,10 @@
     "stratejilerin ortalaması {}": "Durchschnitt der Strategien {1}",
     "Sağlamlık {}/100 (sağlam): 70 ve üstü sağlam, 40 altı kırılgan": "Robustheit {1}/100 (robust): ab 70 robust, unter 40 fragil",
     "Sağlamlık {}/100 (orta): 70 ve üstü sağlam, 40 altı kırılgan": "Robustheit {1}/100 (mittel): ab 70 robust, unter 40 fragil",
-    "Sağlamlık {}/100 (kırılgan): 70 ve üstü sağlam, 40 altı kırılgan": "Robustheit {1}/100 (fragil): ab 70 robust, unter 40 fragil"
+    "Sağlamlık {}/100 (kırılgan): 70 ve üstü sağlam, 40 altı kırılgan": "Robustheit {1}/100 (fragil): ab 70 robust, unter 40 fragil",
+    "ortanca {n}": "Median {1}",
+    "{n} yılın ortancası": "{1}-Jahres-Median",
+    "açıklandı {}": "veröffentlicht {1}",
+    "{} geçmişi": "{1}: Verlauf"
   }
 }

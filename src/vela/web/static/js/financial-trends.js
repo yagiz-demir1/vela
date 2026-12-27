@@ -11,25 +11,27 @@ export const RANGES = [
   ['5y', '5 yıl', 60], ['10y', '10 yıl', 120], ['tum', 'Tümü', 0],
 ];
 export const DEFAULT_RANGE = '5y';
-// Seri: API alanı, ad, renk değişkeni. `single`: tek oran; ortanca ve bant çizilir.
+// Seri: API alanı, ad, renk değişkeni. `single`: tek oran, günlük çizgi; ortanca ve bant çizilir. Diğerleri yalnız yeni
+// bilanço açıklanınca değişir: her bilanço açıklandığı günde bir nokta (G-1887).
 export const PANELS = [
-  { key: 'fk', title: 'F/K', single: true, series: [['fk', 'F/K', 1]] },
-  { key: 'peg', title: 'PEG (F/K ÷ kâr büyümesi)', single: true, digits: 2, series: [['peg', 'PEG', 1]] },
-  { key: 'pddd', title: 'PD/DD', single: true, series: [['pddd', 'PD/DD', 1]] },
-  { key: 'fd_favok', title: 'FD/FAVÖK', single: true, series: [['fd_favok', 'FD/FAVÖK', 1]] },
-  { key: 'tutar', title: 'Hasılat, net kâr, serbest nakit', amount: true,
-    series: [['revenue', 'Hasılat', 1], ['net_income', 'Net kâr', 3], ['free_cash_flow', 'Serbest nakit', 2]] },
-  { key: 'marj', title: 'Marjlar', note: 'son 12 ay, hasılatın yüzdesi', percent: true,
-    series: [['brut_marj', 'Brüt', 1], ['favok_marj', 'FAVÖK', 2], ['net_marj', 'Net', 3]] },
+  { key: 'fk', title: 'F/K', single: true, digits: 2, series: [['fk', 'F/K', 'suren']] },
+  { key: 'peg', title: 'PEG', single: true, digits: 2, series: [['peg', 'PEG', 'suren']] },
+  { key: 'pddd', title: 'PD/DD', single: true, digits: 2, series: [['pddd', 'PD/DD', 'suren']] },
+  { key: 'fd_favok', title: 'FD/FAVÖK', single: true, digits: 2, series: [['fd_favok', 'FD/FAVÖK', 'suren']] },
+  { key: 'tutar', title: 'Büyüme', amount: true,
+    series: [['revenue', 'Hasılat', 'suren'], ['net_income', 'Net kâr', 'secim'], ['free_cash_flow', 'Serbest nakit', 'enflasyon']] },
+  { key: 'marj', title: 'Kârlılık', percent: true,
+    series: [['brut_marj', 'Brüt', 'suren'], ['favok_marj', 'FAVÖK', 'enflasyon'], ['net_marj', 'Net', 'secim']] },
 ];
 const QUARTERLY_MIN_MONTHS = 24; // üç ayda bir değişen veri: daha kısa aralıkta çizgi düz kalır
 const MEDIAN_MONTHS = 120; // ortanca seçilen süreye göre değişmez: hep son 10 yıl
 export const MIN_POINTS = 6; // bundan kısa aralığa yakınlaştırılmaz
+export const MIN_REPORTS = 3; // noktalı grafikte en az bu kadar bilanço kalır
 
-export const WIDTH = 480;
-const HEIGHT = 190;
-const MARGIN = { top: 12, right: 46, bottom: 22, left: 6 };
-const PLOT = WIDTH - MARGIN.left - MARGIN.right;
+export const HEIGHT = 290;
+const DEFAULT_WIDTH = 900;
+const MARGIN = { top: 8, right: 54, bottom: 26, left: 6 };
+const LABEL_GAP = 78; // iki tarih yazısı arasındaki en az boşluk
 
 const round = (value) => Math.round(value * 10) / 10;
 const quantile = (sorted, p) => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
@@ -83,43 +85,63 @@ export const formatNumber = (value, digits = 1) => value.toLocaleString(locale()
 /** Panelin birimindeki değer; yoksa "–". */
 export function formatPanelValue(value, panel, divisor = 1) {
   if (value === null || value === undefined) return '–';
-  if (panel.percent) return withPercent(formatNumber(value));
+  if (panel.percent) return signedPercent(formatNumber(value));
   return formatNumber(panel.amount ? value / divisor : value, panel.digits ?? 1);
 }
+
+/** Eksi yüzde: "-%9,6" (Türkçede işaret yüzde işaretinin önünde). */
+const signedPercent = (text) => (text.startsWith('-') ? `-${withPercent(text.slice(1))}` : withPercent(text));
 
 const formatDate = (day, options) => new Date(`${day}T00:00:00Z`).toLocaleDateString(locale(), { timeZone: 'UTC', ...options });
 export const formatDay = (day) => formatDate(day, { day: 'numeric', month: 'short', year: 'numeric' });
 
+const time = (day) => Date.parse(`${day}T00:00:00Z`);
+
+/** Günlerin yatay yeri. `axis`: eksendeki günler (noktalı grafikte bilançolar günlerin arasında seyrek durur). */
+export function positions(dates, width = DEFAULT_WIDTH, axis = dates) {
+  const start = time(axis[0]);
+  const length = time(axis.at(-1)) - start || 1;
+  const plot = width - MARGIN.left - MARGIN.right;
+  return dates.map((day) => MARGIN.left + ((time(day) - start) / length) * plot);
+}
+
+/** Yatay yere en yakın günün dizini. */
+export function nearest(x, xs) {
+  let low = 0;
+  let high = xs.length - 1;
+  while (high - low > 1) {
+    const middle = (low + high) >> 1;
+    if (xs[middle] < x) low = middle;
+    else high = middle;
+  }
+  return Math.abs(xs[low] - x) <= Math.abs(xs[high] - x) ? low : high;
+}
+
 /** Zaman ekseni yazıları: uzun aralıkta yıl, ortada ay, kısada gün; birbirine değmeyecek kadar seyrek. */
-export function timeLabels(dates) {
-  const days = (new Date(dates.at(-1)) - new Date(dates[0])) / 864e5;
+export function timeLabels(dates, width = DEFAULT_WIDTH) {
+  const days = (time(dates.at(-1)) - time(dates[0])) / 864e5;
   const [unit, options] = days > 1000 ? [4, { year: 'numeric' }]
     : days > 100 ? [7, { month: 'short', year: '2-digit' }] : [10, { day: 'numeric', month: 'short' }];
+  const xs = positions(dates, width);
   const labels = [];
   let last = -Infinity;
   dates.forEach((day, i) => {
-    const x = xAt(i, dates.length);
     if (i === 0 || day.slice(0, unit) === dates[i - 1].slice(0, unit)) return;
-    if (x - last < 62 || x < 20 || x > WIDTH - MARGIN.right - 16) return;
+    const x = xs[i];
+    if (x - last < LABEL_GAP || x < 26 || x > width - MARGIN.right - 24) return;
     last = x;
     labels.push({ x: round(x), text: formatDate(day, options) });
   });
   return labels;
 }
 
-const xAt = (index, count) => MARGIN.left + (index / Math.max(1, count - 1)) * PLOT;
-export { xAt };
-
-/** SVG'deki x (0–WIDTH) → en yakın gün dizini. */
-export const indexAt = (x, count) => Math.max(0, Math.min(count - 1, Math.round(((x - MARGIN.left) / PLOT) * (count - 1))));
-
 /** Çizgi yolu; eksik günde çizgi kopar. */
-export function linePath(values, y) {
+export function linePath(values, y, xs = values.map((_, i) => i)) {
   let path = '';
   let drawing = false;
   values.forEach((value, i) => {
     if (value === null) { drawing = false; return; }
-    path += `${drawing ? 'L' : 'M'}${round(xAt(i, values.length))},${round(y(value))}`;
+    path += `${drawing ? 'L' : 'M'}${round(xs[i])},${round(y(value))}`;
     drawing = true;
   });
   return path;
@@ -144,10 +166,11 @@ export function splitEstimated(values, flags) {
 }
 
 /**
- * Panelin SVG'si ve kesilen tepe değeri. `estimated`: seri anahtarı → gün gün tahmini mi (yoksa hepsi kesin). `data`: gösterilen aralıktaki diziler; `stats`: longTermStats (oranlarda).
+ * Panelin SVG'si ve kesilen tepe değeri. `data`: `dates` günlerindeki diziler; `stats`: longTermStats (oranlarda).
+ * `estimated`: seri anahtarı → gün gün tahmini mi (yoksa hepsi kesin). `axis`: eksendeki günler (yoksa `dates`).
  * PEG ve F/K kâr sıfıra yaklaşınca binlere çıkar: tepe %90'lık değerin 1,5 katında kesilir, `clipped` gerçek tepeyi verir.
  */
-export function panelSvg(panel, dates, data, stats, divisor = 1, estimated = {}) {
+export function panelSvg(panel, dates, data, stats, { divisor = 1, estimated = {}, width = DEFAULT_WIDTH, axis = dates } = {}) {
   const scaled = panel.amount ? data.map((values) => values.map((v) => (v === null ? null : v / divisor))) : data;
   const all = sortedValues(scaled.flat());
   if (!all.length) return null;
@@ -161,32 +184,68 @@ export function panelSvg(panel, dates, data, stats, divisor = 1, estimated = {})
   const high = ticks.at(-1);
   const plotHeight = HEIGHT - MARGIN.top - MARGIN.bottom;
   const y = (value) => MARGIN.top + ((high - Math.min(high, Math.max(low, value))) / (high - low || 1)) * plotHeight;
-  const right = WIDTH - MARGIN.right;
-  const parts = [`<svg viewBox="0 0 ${WIDTH} ${HEIGHT}" width="100%" role="img" xmlns="http://www.w3.org/2000/svg">`];
+  const right = width - MARGIN.right;
+  const xs = positions(dates, width, axis);
+  const parts = [`<svg viewBox="0 0 ${width} ${HEIGHT}" width="100%" role="img" xmlns="http://www.w3.org/2000/svg">`];
   for (const tick of ticks) {
-    const text = panel.percent ? withPercent(formatNumber(tick, 2)) : formatNumber(tick, 2);
+    const text = panel.percent ? signedPercent(formatNumber(tick, 2)) : formatNumber(tick, 2);
     parts.push(`<line class="izgara" x1="${MARGIN.left}" x2="${right}" y1="${round(y(tick))}" y2="${round(y(tick))}"/>`
-      + `<text class="olcek" x="${right + 6}" y="${round(y(tick) + 4)}" font-size="11">${text}</text>`);
+      + `<text class="olcek" x="${width}" y="${round(y(tick) + 4)}" text-anchor="end" font-size="12">${text}</text>`);
   }
-  for (const { x, text } of timeLabels(dates)) {
-    parts.push(`<text class="kategori" x="${x}" y="${HEIGHT - 5}" text-anchor="middle" font-size="11">${text}</text>`);
+  for (const { x, text } of timeLabels(axis, width)) {
+    parts.push(`<text class="kategori" x="${x}" y="${HEIGHT - 5}" text-anchor="middle" font-size="12">${text}</text>`);
   }
   if (panel.single && stats) {
-    parts.push(`<rect class="bant" x="${MARGIN.left}" width="${PLOT}" y="${round(y(stats.high))}" height="${round(y(stats.low) - y(stats.high))}"/>`
+    parts.push(`<rect class="bant" x="${MARGIN.left}" width="${right - MARGIN.left}" y="${round(y(stats.high))}" height="${round(y(stats.low) - y(stats.high))}"/>`
       + `<line class="ortanca" x1="${MARGIN.left}" x2="${right}" y1="${round(y(stats.median))}" y2="${round(y(stats.median))}"/>`);
   }
-  scaled.forEach((values, s) => {
-    const color = `var(--ozet-${panel.series[s][2]})`;
-    const { exact, guess, dots } = splitEstimated(values, estimated[panel.series[s][0]]);
-    parts.push(`<path class="egilim" data-seri="${panel.series[s][0]}" d="${linePath(exact, y)}" style="stroke:${color}"/>`);
-    if (guess) {
-      parts.push(`<path class="egilim tahmini" data-seri="${panel.series[s][0]}" d="${linePath(guess, y)}" style="stroke:${color}"/>`);
-      for (const i of dots) parts.push(`<circle class="kesin" cx="${round(xAt(i, values.length))}" cy="${round(y(values[i]))}" r="3" style="fill:${color}"/>`);
-    }
-    const end = values.at(-1);
-    if (end !== null) parts.push(`<circle class="son" cx="${round(xAt(values.length - 1, values.length))}" cy="${round(y(end))}" r="4" style="fill:${color}"/>`);
-  });
+  const draw = panel.single ? lineSeries : dotSeries;
+  parts.push(...draw(panel, scaled, y, xs, estimated));
   parts.push(`<rect class="secim" y="${MARGIN.top}" height="${plotHeight}" width="0"/>`
     + `<line class="imlec" y1="${MARGIN.top}" y2="${HEIGHT - MARGIN.bottom}" visibility="hidden"/></svg>`);
   return { svg: parts.join(''), clipped: high < peak ? peak : null };
+}
+
+const color = (series) => `var(--${series[2]})`;
+
+function lineSeries(panel, scaled, y, xs, estimated) {
+  const parts = [];
+  scaled.forEach((values, s) => {
+    const [key] = panel.series[s];
+    const { exact, guess, dots } = splitEstimated(values, estimated[key]);
+    const paint = color(panel.series[s]);
+    parts.push(`<path class="egilim" data-seri="${key}" d="${linePath(exact, y, xs)}" style="stroke:${paint}"/>`);
+    if (guess) {
+      parts.push(`<path class="egilim tahmini" data-seri="${key}" d="${linePath(guess, y, xs)}" style="stroke:${paint}"/>`);
+      for (const i of dots) parts.push(`<circle class="kesin" cx="${round(xs[i])}" cy="${round(y(values[i]))}" r="3" style="fill:${paint}"/>`);
+    }
+    const end = values.at(-1);
+    if (end !== null) parts.push(`<circle class="son" cx="${round(xs.at(-1))}" cy="${round(y(end))}" r="4.5" style="fill:${paint}"/>`);
+  });
+  return parts;
+}
+
+/** Her bilanço bir nokta; arada soluk ince çizgi. İçi boş nokta: tahmini FAVÖK. */
+function dotSeries(panel, scaled, y, xs, estimated) {
+  const radius = Math.max(3, Math.min(5, (xs.at(-1) - xs[0]) / xs.length / 3 || 5));
+  const lines = scaled.map((values, s) => `<path class="bag" d="${linePath(values, y, xs)}" style="stroke:${color(panel.series[s])}"/>`);
+  const dots = scaled.flatMap((values, s) => values.map((value, i) => {
+    if (value === null) return '';
+    const [key] = panel.series[s];
+    const hollow = Boolean(estimated[key]?.[i]);
+    return `<circle class="nokta${hollow ? ' bos' : ''}" data-seri="${key}" cx="${round(xs[i])}" cy="${round(y(value))}" `
+      + `r="${round(radius)}" style="${hollow ? 'stroke' : 'fill'}:${color(panel.series[s])}"/>`;
+  }));
+  return [...lines, ...dots];
+}
+
+/** Rakamın altındaki küçük geçmiş çizgisi; uç değerler büyük grafikteki gibi kesilir. */
+export function sparklineSvg(dates, values) {
+  const sorted = sortedValues(values);
+  if (sorted.length < 2) return '';
+  const low = sorted[0];
+  const high = Math.min(sorted.at(-1), quantile(sorted, 0.9) * 1.5 || sorted.at(-1));
+  const y = (value) => 32 - ((Math.min(value, high) - low) / (high - low || 1)) * 30;
+  const xs = positions(dates, 200 + MARGIN.left + MARGIN.right).map((x) => x - MARGIN.left);
+  return `<svg viewBox="0 0 200 34" preserveAspectRatio="none" aria-hidden="true"><path d="${linePath(values, y, xs)}"/></svg>`;
 }

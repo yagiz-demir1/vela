@@ -11,7 +11,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY src ./src
 # Tek tek: .dockerignore'u okumayan eski Docker kurucusu da geliştirenin kendi kayıtlarını kutuya koyamasın.
-COPY veri/semboller.csv veri/endeks_degisiklikleri.csv ./veri/
+COPY veri/semboller.csv veri/endeks_degisiklikleri.csv veri/bilanco_gunleri.csv ./veri/
 COPY veri/faiz ./veri/faiz
 COPY veri/makro ./veri/makro
 COPY veri/jeopolitik ./veri/jeopolitik

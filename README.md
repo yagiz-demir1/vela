@@ -95,7 +95,7 @@ Times are UTC (Berlin is +1 in winter, +2 in summer). None of them writes to the
 | Index lists | weekdays 05:17 | reads index members from their sources; opens a proposal if something changed (never merges by itself) |
 | Symbol check (real data) | daily 06:23; when the symbol list or the data layer changes | does every symbol open with real data; known problems are in `.github/kontrol/bilinen_sorunlar.csv` |
 | Macro data and interest rates | Mondays and the 20th of the month, 06:23 | inflation, macro series, policy rates, geopolitical risk; opens a proposal if something changed |
-| Economic calendar | weekdays 06:41 and 18:41 | writes rate decisions and data releases to the `kayit/takvim` branch |
+| Economic calendar | weekdays 06:41 and 18:41 | writes rate decisions, data releases and BIST report days (KAP) to the `kayit/takvim` branch |
 | GDELT event counts | Mondays 07:41 | daily political event counts; opens a proposal if something changed |
 | Forward daily | weekdays 22:17 | appends the day's signal of the fixed strategies to the `kayit/ileri` branch (virtual portfolio) |
 | Data trigger | every 10 minutes | starts the due data job in the private `vela-veri` repository |
