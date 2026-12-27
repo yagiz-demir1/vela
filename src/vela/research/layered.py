@@ -92,12 +92,13 @@ class LayeredBook:
 
     def trade_list(self) -> dict:
         """Rapordaki işlem listesi (G-1820, `report_parts.trade_rows` biçiminde); getiri maliyet ve büyüklük dahildir.
-        Son güne kadar süren işlem açık sayılır (çıkışı None)."""
+        Son gün hâlâ süren işlem açıktır (çıkışı None); son gün kapanan değildir (G-1765)."""
         rows = []
         for symbol, run in self.symbol_runs().items():
             days = run.returns.index
-            for (_, start, end), gain, (worst, _) in zip(run.trades, trade_gains(run), trade_extremes(run)):
-                rows.append([symbol, days[start].date().isoformat(), days[end].date().isoformat() if end < len(days) - 1 else None,
+            for (at, start, end), gain, (worst, _) in zip(run.trades, trade_gains(run), trade_extremes(run)):
+                open_ = end == len(days) - 1 and (at, start) in run.stats["open"]
+                rows.append([symbol, days[start].date().isoformat(), None if open_ else days[end].date().isoformat(),
                              int(end - start), finite_or_none(round(float(gain), 6)), finite_or_none(round(worst, 6))])
         newest = sorted(rows, key=lambda row: row[1], reverse=True)[:MAX_TRADES]
         return {"total": len(rows), "net": True, "rows": newest}

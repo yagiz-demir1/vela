@@ -5396,6 +5396,7 @@
     "Sharpe, al-tut {}": "Sharpe, buy & hold {1}",
     "Sharpe, karşılaştırma {}": "Sharpe, benchmark {1}",
     "Getiri işlem maliyeti dahildir. En yeni {} işlem saklanır.": "Returns include trading costs. The newest {1} trades are stored.",
-    "Getiri işlem maliyeti hariçtir. En yeni {} işlem saklanır.": "Returns exclude trading costs. The newest {1} trades are stored."
+    "Getiri işlem maliyeti hariçtir. En yeni {} işlem saklanır.": "Returns exclude trading costs. The newest {1} trades are stored.",
+    "Karşılaştırmadan iyi yıl: {} / {}": "Years better than the benchmark: {1} / {2}"
   }
 }

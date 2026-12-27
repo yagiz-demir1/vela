@@ -14,7 +14,7 @@ import {
 import { percent, decimal, isoDay } from './format.js';
 import { locale } from './i18n.js';
 import { $, element, messageRow, splitDataWarning, statBox } from './dom.js';
-import { bindPageButton, onPageChange, showPage } from './pages.js';
+import { bindPageButton, currentPage, onPageChange, showPage } from './pages.js';
 import { getAssumptions } from './assumptions.js';
 import { createSymbolPicker } from './research-symbols.js';
 import { renderAverage, renderParamMap } from './param-map.js';
@@ -252,7 +252,8 @@ function dropSent() {
 
 export function sendToParamSearch(sent) {
   Object.assign(page, { sent, takeSent: true });
-  showPage('parametre');
+  if (currentPage() === 'parametre') openPage(); // rapor bu sayfadan açılmıştı
+  else showPage('parametre');
 }
 
 // --- Çalıştırma ve sonuçlar --------------------------------------------------------------

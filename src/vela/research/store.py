@@ -235,7 +235,7 @@ def brief_candidates(db_path: str, session_id: int) -> list[dict]:
     with closing(_connect(db_path)) as conn:
         rows = conn.execute(f"SELECT id, session_id, created_at, name, code, error, final, final_at,"
                             f" result IS NOT NULL AS has_result, json_extract(result, '$.first_date') AS first_date,"
-                            f" json_extract(result, '$.warm_from') AS warm_from,"
+                            f" json_extract(result, '$.last_date') AS last_date, json_extract(result, '$.warm_from') AS warm_from,"
                             f" json_extract(result, '$.missing') AS missing, {columns}"
                             f" FROM research_candidates WHERE session_id = ? ORDER BY id", (session_id,)).fetchall()
 
@@ -251,7 +251,7 @@ def brief_candidates(db_path: str, session_id: int) -> list[dict]:
             result = only_beats({key: json.loads(row[key]) for key in keys if row[key] is not None})
             if result.get("alt"):
                 result["alt"] = only_beats(result["alt"])
-            result.update(partial=True, first_date=row["first_date"])  # G-1033: sayfadaki dönemin başı
+            result.update(partial=True, first_date=row["first_date"], last_date=row["last_date"])  # G-1033: sayfadaki dönemin başı
             if row["warm_from"]:  # G-1037: ısınma verisinin ilk günü ("Eksik veri" uyarısı)
                 result["warm_from"] = row["warm_from"]
             if row["missing"]:  # G-1161

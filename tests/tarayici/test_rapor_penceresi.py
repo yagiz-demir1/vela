@@ -204,3 +204,76 @@ def test_second_row_replaces_the_first_summary(app):
     app.page.wait_for_function("(s) => document.querySelectorAll(s).length === 1", arg=SUMMARY)
     assert app.page.locator(f"{ROW} .satir-adi").nth(1).get_attribute("aria-expanded") == "true"
     assert app.problems == []
+
+
+def test_strategy_sent_from_the_parameter_search_report_lands_on_the_same_page(app):
+    app.open()
+    run_search(app)
+    app.open_workshop("parametre")
+    app.page.locator("#parametre-sonuclar tr[data-aday] button[data-islem=rapor]").first.click()
+    app.page.wait_for_selector(f"{DETAIL} .rapor-govdesi")
+    settle(app)
+    app.page.click(f"{DETAIL} button[data-islem=gonder-parametre]")
+    closed(app)
+    app.page.wait_for_selector("#parametre-gonderilen", state="visible")
+    assert app.page.input_value("#parametre-strateji") == "__gonderilen__"
+    assert app.problems == []
+
+
+def test_late_report_does_not_open_over_another_page(history):
+    key = history.page.get_attribute(ROW, "data-id")
+    open_summary(history, ROW)
+    held = []
+    history.page.route(f"**/api/history/{key}", lambda route: held.append(route))
+    history.page.click(f"{SUMMARY} button[data-islem=rapor]")
+    history.page.wait_for_timeout(200)
+    history.page.click("#sayfa-anasayfa")
+    for route in held:
+        route.continue_()
+    history.page.wait_for_timeout(500)
+    assert held and history.page.locator(DETAIL).count() == 0
+
+
+def test_report_opened_while_the_last_one_shrinks_stays_open(history):
+    open_detail(history, ROW)
+    history.page.keyboard.press("Escape")
+    history.page.evaluate("(s) => document.querySelector(s).click()", f"{SUMMARY} button[data-islem=rapor]")  # küçülme sürerken
+    history.page.wait_for_timeout(1500)
+    assert history.page.locator(f"{DETAIL} .rapor-govdesi").count() == 1
+    assert history.problems == []
+
+
+def test_map_cells_work_when_the_search_kept_a_parameter_constant(app):
+    app.open()
+    session = run_search(app)
+
+    def with_constant(route):
+        data = route.fetch().json()
+        for run in data["candidates"]:
+            run["code_params"]["sabit"] = 14
+        route.fulfill(json=data)
+
+    app.page.route(f"**/api/research/{session}", with_constant)
+    app.open_workshop("parametre")
+    app.page.locator("#parametre-sonuclar tr[data-aday] button[data-islem=rapor]").first.click()
+    app.page.wait_for_selector(f"{DETAIL} .param-harita td[data-params]")
+    settle(app)
+    before = app.page.inner_text(".rapor-adi .soluk-not")
+    app.page.locator(f"{DETAIL} .param-harita td[data-params]").last.click()
+    app.page.wait_for_function("(old) => document.querySelector('.rapor-adi .soluk-not').textContent !== old", arg=before)
+
+
+def test_years_name_the_benchmark_they_were_measured_against(history):
+    def other_benchmark(route):
+        rows = route.fetch().json()
+        for row in rows:
+            row["assumptions"]["benchmark_label"] = "Mevduat"
+        route.fulfill(json=rows)
+
+    history.page.route("**/api/history", other_benchmark)
+    history.page.reload()
+    history.wait_until_ready()
+    open_history(history, weak=False)
+    open_detail(history, ROW)
+    text = history.page.inner_text(f"{DETAIL} .rapor-govdesi")
+    assert "Karşılaştırmadan iyi yıl" in text and "Al-tut'tan iyi yıl" not in text

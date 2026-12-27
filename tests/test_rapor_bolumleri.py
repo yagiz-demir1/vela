@@ -18,7 +18,7 @@ from tests.test_rapor_detay import frames  # noqa: F401
 from tests.test_research import ALWAYS, MA, NEVER, positions_of
 from vela.ai_link import shape
 from vela.research import store
-from vela.research.evaluate import evaluate_candidate
+from vela.research.evaluate import evaluate_candidate, symbol_breakdown
 from vela.research.report_parts import MAX_TRADES, Held, largest_drawdowns, monthly_returns, trade_rows
 
 
@@ -112,6 +112,36 @@ def test_layered_strategy_lists_its_layer_trades(layer_client):  # noqa: F811
     trades = result["details"]["trade_list"]
     assert trades["net"] and trades["total"] == result["metrics"]["trades"] and trades["rows"]
     assert result["details"]["monthly"] and result["details"]["drawdowns"]
+
+
+def test_trades_after_a_ruinous_short_show_their_own_return():
+    days = pd.bdate_range("2024-01-01", periods=7)
+    closes = pd.DataFrame({"AAA": [100.0, 250, 200, 100, 100, 150, 150]}, index=days)
+    positions = {"AAA": pd.Series([-1.0, 0, -1, 0, 1, 0, 0], index=days)}
+    held = []
+    (row,) = symbol_breakdown(closes, positions, held_out=held)
+    gains = [trade[4] for trade in trade_rows(held, days)["rows"]]
+    assert gains == [pytest.approx(0.5), pytest.approx(0.5), pytest.approx(-1.0)]
+    assert row["win_rate"] == pytest.approx(2 / 3) and row["strategy"] == pytest.approx(-1.0)
+
+
+def test_layer_trade_closed_on_the_last_day_is_not_open(frames):  # noqa: F811
+    one = {"AAA": frames["AAA"]}
+    code = ('@strateji(ad="Son gün çıkan")\ndef k(f, g, p):\n    acik = f.close > 0\n'
+            '    acik.iloc[-1] = {last}\n    return [spot(1.0 * acik)]\n')
+    last = one["AAA"].index[-1].date().isoformat()
+    for still_open, end in ((True, None), (False, last)):
+        rows = details_of(code.replace("{last}", str(still_open)), one)["details"]["trade_list"]["rows"]
+        assert [row[2] for row in rows] == [end]
+
+
+def test_brief_search_rows_know_the_last_day(tmp_path, frames):  # noqa: F811
+    db = str(tmp_path / "a.sqlite")
+    session = store.create_session(db, "istek", list(frames), "Deneme", 1, 10)
+    result = details_of(MA, frames)
+    store.add_candidate(db, session, "Ad", MA, result=result)
+    (brief,) = store.brief_candidates(db, session)
+    assert brief["result"]["last_date"] == result["last_date"]
 
 
 def test_trade_list_is_stored_packed_and_comes_back(tmp_path, frames):  # noqa: F811

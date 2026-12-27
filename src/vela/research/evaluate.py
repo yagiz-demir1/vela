@@ -191,7 +191,7 @@ def symbol_breakdown(closes: pd.DataFrame, positions: dict[str, pd.Series], memb
             growth = price_factors(carried[:-1], _daily_changes(prices))
             in_position = amounts != 0
         if held_out is not None:
-            held_out.append(Held(symbol, close.index, amounts, growth))
+            held_out.append(Held(symbol, close.index, amounts, _alone(close, amounts, growth)))
         inside = None if member is None else np.asarray(member(symbol, close.index), dtype=bool)
         if cash is not None:  # al-tut gibi sadece sembolün sayıldığı günlerde
             idle = 1.0 - (carried if symbol in short_interest else np.abs(amounts))
@@ -209,6 +209,15 @@ def symbol_breakdown(closes: pd.DataFrame, positions: dict[str, pd.Series], memb
                      "buy_hold": buy_hold_return(close, inside),
                      "exposure": float(days_held / open_days) if open_days else 0.0, "days_held": days_held})
     return rows
+
+
+def _alone(close: pd.Series, amounts: np.ndarray, growth: np.ndarray) -> np.ndarray:
+    """Günlük çarpanlar, her işlem tek başına ölçülerek (`hit_rate` gibi): sermayeyi bitiren açığa satıştan sonraki
+    işlemler de kendi getirisini gösterir."""
+    if (growth > 0).all():
+        return growth
+    carried = carried_weights(close.to_numpy(dtype=float), amounts, stop_at_zero=False)[1]
+    return price_factors(carried[:-1], close.pct_change().to_numpy()[1:])
 
 
 def _clean_positions(held: pd.Series, days: pd.Index) -> np.ndarray | None:

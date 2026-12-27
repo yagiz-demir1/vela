@@ -10,7 +10,7 @@ import { paramsText, renderAverage, renderParamMap } from './param-map.js';
 import { curveBox, monthTable, pairBars } from './report-charts.js';
 import { childrenOf, isWorkshop } from './report-source.js';
 import { drawdownSection, foldedTable, ideaSection, measureColumns, moreSymbols, section, symbolsSection, table } from './research-report.js';
-import { runsSection } from './search-runs.js';
+import { changingParams, runsSection } from './search-runs.js';
 import { WORST_BEST_LABEL, profitFactorText, worstBestText } from './trade-measures.js';
 
 const FIRST_SYMBOLS = 10;
@@ -40,7 +40,7 @@ export function figures(item) {
     ['sharpe', decimal(metrics.sharpe), `Sharpe, ${versus} ${decimal(benchmark.sharpe)}`],
     ['dusus', percent(metrics.max_drawdown, true), 'En büyük düşüş'],
     ['islem', String(metrics.trades ?? '–'), 'İşlem'],
-    ...(from ? [['donem', from === to ? from : `${from}–${to}`, item.period === 'final' ? 'Final dönemi' : 'Geliştirme dönemi']] : []),
+    ...(from && to ? [['donem', from === to ? from : `${from}–${to}`, item.period === 'final' ? 'Final dönemi' : 'Geliştirme dönemi']] : []),
   ];
   box.append(...list.map(([key, value, name, className = '']) => {
     const figure = element('div');
@@ -87,7 +87,8 @@ function barSection(title, rows, benchmarkName, summary, tip = '') {
 
 function yearSection(yearly, name) {
   const better = yearly.filter((row) => beats(row.strategy, row.benchmark)).length;
-  return barSection('Yıllar', yearly.map((row) => ({ ...row, name: String(row.year) })), name, `Al-tut'tan iyi yıl: ${better} / ${yearly.length}`);
+  return barSection('Yıllar', yearly.map((row) => ({ ...row, name: String(row.year) })), name,
+    name === 'Al-tut' ? `Al-tut'tan iyi yıl: ${better} / ${yearly.length}` : `Karşılaştırmadan iyi yıl: ${better} / ${yearly.length}`);
 }
 
 function windowSection(windows) {
@@ -154,7 +155,8 @@ function searchSections({ data }, switchTo) {
   const map = element('div', 'param-harita');
   renderAverage(average, data.param_average);
   renderParamMap(map, data.param_map);
-  const byParams = new Map(data.candidates.map((run) => [paramsText(run.code_params ?? {}), run.id]));
+  const names = changingParams(data.candidates); // hücrede yalnız aramanın değiştirdiği sayılar yazar
+  const byParams = new Map(data.candidates.map((run) => [paramsText(Object.fromEntries(names.map((name) => [name, run.code_params?.[name]]))), run.id]));
   map.addEventListener('click', ({ target }) => {
     const id = byParams.get(target.closest('td[data-params]')?.dataset.params);
     if (id !== undefined) switchTo(id);

@@ -9,10 +9,12 @@ import { onPageChange } from './pages.js';
 
 const OPENING = { duration: 560, easing: 'cubic-bezier(.22,.8,.2,1)' };
 const CLOSING = { duration: 440, easing: 'cubic-bezier(.75,0,.6,1)', direction: 'reverse' };
-const state = { layer: null, shown: null, closing: false, moves: [] }; // shown: { source, dispose }
+const state = { layer: null, shown: null, closing: false, moves: [], closings: 0 }; // shown: { source, dispose }
 
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const reportIsOpen = () => Boolean(state.shown);
+/** Kaç kez kapatma istendi: hazırlanan rapor, arada kapatıldıysa ya da sayfa değiştiyse açılmaz. */
+export const closeCount = () => state.closings;
 
 const fontSize = (node) => parseFloat(getComputedStyle(node).fontSize);
 const cut = (box, frame) => ({ left: Math.max(box.left, frame.left), top: Math.max(box.top, frame.top),
@@ -88,7 +90,9 @@ function buildLayer() {
     event.preventDefault();
     closeReport();
   });
-  layer.addEventListener('close', () => clear()); // tarayıcı yine de kapattıysa (art arda Esc)
+  layer.addEventListener('close', () => { // tarayıcı yine de kapattıysa (art arda Esc)
+    if (!layer.open) clear(); // olay geç gelir: bu arada yeni rapor açılmış olabilir
+  });
   document.body.append(layer);
   return layer;
 }
@@ -135,6 +139,7 @@ export async function openReport(options) {
 /** Pencereyi satırına küçülterek kapatır. `now`: hareketsiz (başka sayfaya geçerken). */
 export async function closeReport(now = false) {
   const { shown } = state;
+  state.closings += 1;
   if (!shown || (state.closing && !now)) return;
   state.closing = true;
   if (now) {

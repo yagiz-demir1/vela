@@ -11,7 +11,7 @@ import { sendToParamSearch } from './param-search.js';
 import { curveBox } from './report-charts.js';
 import { button, figures, originLine, reportBody, subtitle } from './report-content.js';
 import { examView, isWorkshop, readSource, runItem } from './report-source.js';
-import { closeReport, openReport } from './report-window.js';
+import { closeCount, closeReport, openReport } from './report-window.js';
 import { openResearchCandidate, sendToBacktest } from './research.js';
 
 export const KINDS = { tek: 'Tek sembol', toplu: 'Toplu test', tarama: 'Tarama (en iyi)', capraz: 'Çapraz test', atolye: 'Atölye', parametre: 'Parametre arama (en iyi)' };
@@ -38,7 +38,7 @@ function sendButtons(item, source, setNote) {
   }, 'Aynı strateji başka listelerin sembollerinde de çalışıyor mu?');
   const buttons = [
     button('Geriye dönük teste gönder', 'gonder-test', () => sendToBacktest(sent), 'Aynı kod, semboller ve varsayımlarla atölyede yeniden test et'),
-    button('Parametre aramaya gönder', 'gonder-parametre', () => sendToParamSearch(sent), 'Komşu ayarlar da çalışıyor mu?'),
+    button('Parametre aramaya gönder', 'gonder-parametre', () => { closeReport(true); sendToParamSearch(sent); }, 'Komşu ayarlar da çalışıyor mu?'),
     cross,
   ];
   for (const node of buttons) node.disabled = !source.code;
@@ -100,9 +100,10 @@ let asked = 0; // son istenen rapor: geç gelen eski cevap üstüne yazmasın
 /** Raporu pencerede açar; pencere açıksa içeriğini o kayda çevirir. */
 export async function showReport(item, tools) {
   const turn = ++asked;
+  const closings = closeCount();
   const [source, rows] = await Promise.all([readSource(item), tools.rows ? tools.rows() : fetchHistory()]);
   const view = await examView(item, source, rows);
-  if (turn !== asked) return;
+  if (turn !== asked || closings !== closeCount()) return;
   const inside = {
     describe,
     open: tools.open ?? ((key) => showReport(rows.find((row) => recordKey(row) === key), tools).catch(tools.fail)),
