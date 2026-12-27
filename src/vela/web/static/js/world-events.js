@@ -209,7 +209,7 @@ function marketTable(markets) {
   return table;
 }
 
-const CHART = { height: 190, left: 66, right: 6, top: 14, bottom: 30 };
+const CHART = { height: 190, left: 50, right: 6, top: 14, bottom: 30 };
 
 /** Seçilen piyasanın çizgisi: olaydan 20 işlem günü önce, 60 gün sonra; sıfır = olay öncesi kapanış. */
 function drawChart(svg, { path, path_at: eventAt }) {
@@ -217,7 +217,6 @@ function drawChart(svg, { path, path_at: eventAt }) {
   if (!width) return;
   const [low, high] = [Math.min(0, ...path), Math.max(0, ...path)];
   const after = path.length - 1 - eventAt;
-  const x = (i) => CHART.left + (i / (eventAt + 60)) * (width - CHART.left - CHART.right);
   const y = (value) => CHART.top + ((high - value) / (high - low || 1)) * (CHART.height - CHART.top - CHART.bottom);
   const label = (text, at, anchor, className) => {
     const node = svgNode('text', { x: at[0], y: at[1], 'text-anchor': anchor, class: className });
@@ -226,13 +225,16 @@ function drawChart(svg, { path, path_at: eventAt }) {
   };
   const levels = [0, ...[high, low].filter((value) => Math.abs(y(value) - y(0)) > 16)];
   const nodes = levels.map((value) => {
-    const node = label(percent(value, true), [CHART.left - 8, y(value) + 4], 'end', 'olaylar-eksen');
+    const node = label(percent(value, true), [0, y(value) + 4], 'start', 'olaylar-eksen');
     node.setAttribute('translate', 'no');
     return node;
   });
+  svg.replaceChildren(...nodes);
+  const left = Math.max(CHART.left, ...nodes.map((node) => node.getComputedTextLength() + 8)); // yazının eni yazı tipine göre değişir
+  const x = (i) => left + (i / (eventAt + 60)) * (width - left - CHART.right);
   const bottom = CHART.height - 8;
   nodes.push(
-    svgNode('line', { x1: CHART.left, x2: width - CHART.right, y1: y(0), y2: y(0), class: 'olaylar-sifir' }),
+    svgNode('line', { x1: left, x2: width - CHART.right, y1: y(0), y2: y(0), class: 'olaylar-sifir' }),
     svgNode('line', { x1: x(eventAt), x2: x(eventAt), y1: 6, y2: CHART.height - 24, class: 'olaylar-an' }),
     svgNode('path', { d: `M${path.map((value, i) => `${x(i).toFixed(1)} ${y(value).toFixed(1)}`).join('L')}`, pathLength: 1 }),
   );

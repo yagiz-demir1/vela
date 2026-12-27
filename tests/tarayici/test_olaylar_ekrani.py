@@ -304,6 +304,7 @@ def test_clicked_market_shows_its_own_chart(app):
     open_record(app, "financial-crisis-2008")
     settle(app)
     line = "#olaylar-dosya svg path"
+    app.page.add_style_tag(content=".olaylar-eksen { letter-spacing: 1.5px; }")  # geniş yazı tipi olan bilgisayar
     first = app.page.get_attribute(line, "d")
     assert app.page.get_attribute("#olaylar-dosya svg", "aria-label").startswith("Altın")
     row = app.page.locator("#olaylar-dosya tbody tr", has_text="VIX")
@@ -313,7 +314,7 @@ def test_clicked_market_shows_its_own_chart(app):
     cut = app.page.evaluate("""() => {
       const chart = document.querySelector('#olaylar-dosya svg');
       return [...chart.querySelectorAll('text')].filter((e) => e.getBoundingClientRect().left < chart.getBoundingClientRect().left).length; }""")
-    assert cut == 0  # "+%140,4" sığar
+    assert cut == 0  # "+%140,4" hangi yazı tipiyle olursa olsun sığar
     pressed = app.page.locator('#olaylar-dosya tbody button[aria-pressed="true"]')
     assert pressed.count() == 1 and pressed.inner_text() == "VIX"
     assert app.page.evaluate("() => document.activeElement.dataset.cizgi") == "^VIX"
