@@ -61,9 +61,10 @@ def pick(app, part, value):
 
 def test_first_question_is_ready_when_the_section_opens(app):
     start(app)
-    assert app.asked == [{"cause": "us10y", "size": "clear", "direction": "up", "target": "reit_rel", "ahead": "0"}]
+    assert app.asked == [{"cause": "us10y", "size": "clear", "direction": "up", "target": "stock_rel", "ahead": "0", "symbol": "AAPL"}]
     chosen = app.page.locator("#nedensel-cumle select").evaluate_all("list => list.map((one) => one.selectedOptions[0].text)")
-    assert chosen == ["ABD 10 yıllık faizi", "belirgin", "artınca", "ABD emlak, borsadan farkı", "aynı hafta"]
+    assert chosen == ["ABD 10 yıllık faizi", "belirgin", "artınca", "Hisse, borsadan farkı", "aynı hafta"]
+    assert app.page.input_value("#nedensel-soru-ara") == "Apple"
     assert app.page.is_hidden("#nedensel-etkiler")
     assert app.problems == []
 
@@ -95,6 +96,32 @@ def test_changing_the_sentence_asks_again_and_known_answers_are_kept(app):
     pick(app, "direction", "up")
     app.page.wait_for_selector("text=Olağan hafta")
     assert len(app.asked) == 3
+
+
+def test_another_stock_can_be_picked_and_stays_picked(app):
+    start(app)
+    app.page.fill("#nedensel-soru-ara", "microsoft")
+    app.page.press("#nedensel-soru-ara", "Enter")
+    app.page.wait_for_function("document.querySelector('#nedensel-cevap th:last-child')?.textContent === 'Microsoft, borsadan farkı'")
+    assert app.asked[-1]["symbol"] == "MSFT"
+    pick(app, "target", "stock")
+    app.page.wait_for_function("document.querySelector('#nedensel-cevap th:last-child')?.textContent === 'Microsoft'")
+    assert "%60" in app.page.locator(f"{CARD} .nedensel-altili .soru-metin").all_text_contents()[1]  # hisse fiyatlarında veri hatası
+    pick(app, "target", "gyo")
+    app.page.wait_for_selector(f"{CARD} th >> text=BIST GYO hisseleri", state="attached")
+    assert app.page.is_hidden("#nedensel-soru-ara") and "symbol" not in app.asked[-1]
+    app.page.click('[data-bolum="nedensel-etkiler"]')
+    assert app.page.input_value("#nedensel-ara") == "Microsoft"
+
+
+def test_stock_picked_elsewhere_is_asked_when_the_section_opens(app):
+    start(app)
+    app.page.click('[data-bolum="nedensel-fiyat"]')
+    app.page.fill("#nedensel-fiyat-ara", "microsoft")
+    app.page.press("#nedensel-fiyat-ara", "Enter")
+    app.page.click('[data-bolum="nedensel-soru"]')
+    app.page.wait_for_function("document.querySelector('#nedensel-cevap th:last-child')?.textContent === 'Microsoft, borsadan farkı'")
+    assert [one["symbol"] for one in app.asked] == ["AAPL", "MSFT"]
 
 
 def test_ready_questions_fill_the_sentence(app):

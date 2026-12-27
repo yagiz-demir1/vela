@@ -2,6 +2,7 @@
 // bu yüzden localStorage önce kurulur, modüller sonra yüklenir.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 globalThis.localStorage = { getItem: (key) => (key === 'vela.dil' ? 'de' : null), setItem() {} };
 const { languageChoice, locale, LANGUAGES, localNumbers, loadDictionary, t } = await import('../../src/vela/web/static/js/i18n.js');
@@ -34,4 +35,11 @@ test('kalıplar Almanca sözlükle çevrilir', () => {
   loadDictionary({ exact: { Açık: 'Offen' }, patterns: { 'Getiri: {}': 'Rendite: {1}', 'Durum: {}': 'Status: {1}' } });
   assert.equal(t('Getiri: %12,5'), 'Rendite: 12,5 %');
   assert.equal(t('Durum: Açık'), 'Status: Offen');
+});
+
+test('tek sebep tekil yazılır', () => {
+  loadDictionary(JSON.parse(readFileSync(new URL('../../src/vela/web/static/i18n/de.json', import.meta.url), 'utf8')));
+  assert.equal(t('1 sebep oynamanın %12 kadarını açıklıyor'), '1 Ursache erklärt 12 % der Bewegungen');
+  assert.equal(t('3 sebep oynamanın %12 kadarını açıklıyor'), '3 Ursachen erklären 12 % der Bewegungen');
+  assert.equal(t('1 sebep'), '1 Ursache');
 });
