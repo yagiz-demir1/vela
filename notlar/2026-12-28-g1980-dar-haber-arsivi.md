@@ -29,3 +29,6 @@ Fiyatı alınamayan olay sonraki taramayı bekler; 30 gün gelmezse olduğu gibi
 ## Kalan
 - Fiyat yalnız adı tanınan şirkette ölçülür; öbür şirket haberi ancak 3 kuruluş yazdıysa kalır.
 - Savaş, seçim gibi siyasi haber piyasa oynamazsa iki kapanış sonra çıkar; `news_today` onu yalnız o süre içinde gösterir.
+
+## Yan düzeltme
+- `test_unfinished_candle_is_not_a_move` 22.30–24.00 UTC arasında düşüyordu (gün o saatte bitmiş sayılır): testin saati öğlene sabitlendi.

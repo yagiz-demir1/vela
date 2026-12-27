@@ -69,6 +69,13 @@ def test_unfinished_candle_is_not_a_move(tmp_path, monkeypatch):
     seen = {}
     monkeypatch.setattr(news_candidates_api.daily_candidates, "daily",
                         lambda rows, closes, since, until, late: seen.update(closes) or {"events": [], "days": []})
+
+    class Noon(datetime):  # 22.30 UTC'den sonra bugünün mumu gerçekten bitmiştir: saat sabit
+        @classmethod
+        def now(cls, tz=None):
+            return datetime.now(tz).replace(hour=12, minute=0)
+
+    monkeypatch.setattr(news_candidates_api, "datetime", Noon)
     write(QUIET)
     index = pd.date_range(end=day(0), periods=300)
 
