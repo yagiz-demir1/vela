@@ -1,0 +1,12 @@
+name: gecici dene
+on:
+  push:
+    branches: ["claude/project-thread-tc8s32"]
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kurulum
+      - run: python -u .gecici/dene.py
