@@ -1,5 +1,5 @@
-"""G-860 (Yağız 19.12): Geriye dönük test sayfasının üç kaynağı görünür düğmedir: "Kendi stratejini yaz",
-"Kalıplarla backtest", "Yapay zekayla". "Yapay zekâsız" ifadesi sayfada geçmez.
+"""G-860 (Yağız 19.12): Geriye dönük testte ne deneneceği görünür düğmelerdir. G-1851: tek satırda "Kendi stratejini yaz",
+"Kendi koşulların", "Kendi koşulların, gelişmiş", "İndikatörlerle", "Yapay zekayla". "Yapay zekâsız" ifadesi sayfada geçmez.
 
 G-1781 (Yağız 27.12): "Yapay zekayla" program içinde model çağırmaz; bağlı programa yapıştırılacak isteği verir.
 """
@@ -9,22 +9,26 @@ from pathlib import Path
 
 import pytest
 
-from test_arastirma import RESEARCH_TIMEOUT, ask_ai, link_ai, open_research, run_as_ai, run_research
+from test_arastirma import RESEARCH_TIMEOUT, ask_ai, candidate_report, link_ai, open_research, run_as_ai, run_research, select_row
 from test_strateji_paneli import run_test
 
-SOURCES = {"kendi": "Kendi stratejini yaz", "sablon": "Kalıplarla backtest", "yapay": "Yapay zekayla"}
+SOURCES = {"kendi": "Kendi stratejini yaz", "kosul": "Kendi koşulların", "gelismis": "Kendi koşulların, gelişmiş",
+           "tara": "İndikatörlerle", "yapay": "Yapay zekayla"}
 
 
 def source_button(app, value):
-    return app.page.locator(f'#arastirma-kaynak button[data-kaynak="{value}"]')
+    return app.page.locator(f'#arastirma-kaynak button:is([data-kaynak="{value}"], [data-kip="{value}"])')
 
 
 def test_sources_are_buttons_with_new_names(app):
     open_research(app)
-    for value, name in SOURCES.items():
+    assert app.page.locator("#arastirma-kaynak button").all_inner_texts() == list(SOURCES.values())
+    for value in SOURCES:
         button = source_button(app, value)
         assert button.is_visible() and button.is_enabled(), value
-        assert button.inner_text().strip() == name
+        button.click()  # aynı anda tek düğme basılıdır
+        pressed = app.page.locator('#arastirma-kaynak button[aria-pressed="true"]').all_inner_texts()
+        assert pressed == [SOURCES[value]]
     text = app.page.inner_text("#arastirma").lower()
     assert "zekâsız" not in text and "zekasız" not in text
     source_button(app, "yapay").click()
@@ -99,15 +103,11 @@ def test_ai_request_is_shown_when_the_clipboard_is_closed(app):
 def test_ai_settings_show_only_for_the_ai_source(app):
     """G-903: yapay zekaya özel alan öbür kaynaklarda görünmez. G-1795: kaynak notları rehberde."""
     open_research(app)
-    for source in ("sablon", "kendi", "yapay"):
+    for source in SOURCES:
         source_button(app, source).click()
-        if source == "sablon":
-            app.page.click('#kosul-kip [data-kip="tara"]')  # G-1642: varsayılan "Kendi koşulların"
-        app.page.click("#arastirma-ayarlar-dugmesi")
-        assert app.page.is_visible("#arastirma-ayarlar")
-        assert app.page.is_visible("#arastirma-butce") == (source != "kendi"), source  # tek aday: sayı sorulmaz
+        assert app.page.is_visible("#arastirma-butce") == (source in ("tara", "yapay")), source  # tek aday: sayı sorulmaz
+        assert app.page.is_visible("#arastirma-istegi") == (source == "yapay"), source
         assert app.page.is_visible("#arastirma-maliyet"), source
-        app.page.click("#arastirma-ayarlar-dugmesi")  # açık menü kaynak düğmelerini örter
     assert app.problems == []
 
 
@@ -115,20 +115,21 @@ def test_status_names_the_source_but_no_model_cost(app):
     open_research(app)
     run_research(app)
     text = app.page.text_content("#arastirma-durum")
-    assert "Kaynak: Yapay zekayla" in text and "Durumbitti" in text and "Model" not in text
-    assert app.page.locator("#aday-tablosu .kaynak-etiketi").first.inner_text() == "Yapay zeka"
+    assert "Kaynak: Yapay zekayla" in text and "Durum: bitti" in text and "Model" not in text
 
 
-def test_settings_menu_stays_inside_the_window(app):
-    """G-903 (22.12): menü sağ kenardan taşıyordu, varsayım özeti kesik görünüyordu."""
+def test_settings_and_the_start_button_fit_the_window(app):
+    """G-903, G-1036: ayarlar ve "Test et" hiçbir seçenekte ve pencere boyunda yana taşmaz."""
     open_research(app)
-    app.page.click("#arastirma-ayarlar-dugmesi")
-    for width in (1440, 1280, 1024):
+    for width in (1440, 1024, 700):
         app.page.set_viewport_size({"width": width, "height": 900})
-        box = app.page.locator("#arastirma-ayarlar").bounding_box()
-        assert box["x"] >= 0 and box["x"] + box["width"] <= width, (width, box)
-        inside = app.page.evaluate("() => { const m = document.getElementById('arastirma-ayarlar'); return m.scrollWidth <= m.clientWidth; }")
-        assert inside, width
+        for source in SOURCES:
+            source_button(app, source).click()
+            for part in ("#arastirma-ayarlar", "#arastirma-baslat"):
+                box = app.page.locator(part).bounding_box()
+                assert box["x"] >= 0 and box["x"] + box["width"] <= width, (width, source, part, box)
+            app.page.locator("#arastirma-varsayimlar").click(trial=True)  # görünür ve başka bir şeyin altında değil
+    assert app.problems == []
 
 
 def test_ready_example_fills_the_box_and_runs_intraday(app):
@@ -144,7 +145,9 @@ def test_ready_example_fills_the_box_and_runs_intraday(app):
     app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
               None, RESEARCH_TIMEOUT, "Test bitmedi")
     assert app.page.get_attribute("#arastirma-durum", "data-durum") == "bitti", app.page.inner_text("#arastirma-durum")
-    assert "İşlem zamanı koddan" in app.page.inner_text("#aday-detay"), app.page.inner_text("#aday-detay")
+    select_row(app)
+    report = candidate_report(app)
+    assert "İşlem zamanı koddan" in report, report
     assert app.problems == []
 
 
@@ -171,9 +174,12 @@ def test_layered_example_shows_the_layer_report_here_and_in_the_single_test(app,
     app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
               None, RESEARCH_TIMEOUT, "Test bitmedi")
     assert app.page.get_attribute("#arastirma-durum", "data-durum") == "bitti", app.page.inner_text("#arastirma-durum")
-    report = app.page.inner_text("#aday-raporu")
+    select_row(app)
+    report = candidate_report(app)
     assert "Vadeli açığa satış, en çok 0,50 kat" in report and "Boştaki paranın faizi" in report, report
 
+    app.page.keyboard.press("Escape")
+    app.page.wait_for_selector(".rapor-penceresi", state="hidden")
     app.page.click("#sayfa-anasayfa")
     app.page.fill("#strateji-kodu", code)
     run_test(app)
@@ -185,22 +191,6 @@ def test_layered_example_shows_the_layer_report_here_and_in_the_single_test(app,
     assert app.problems == []
 
 
-def test_settings_menu_fits_the_screen_for_every_source(app):
-    """G-1036: "Kendi stratejini yaz"da istek kutusu gizlenince Ayarlar düğmesi sola kayar; sağa yaslı menü ekranın
-    solundan taşıyor, "Varsayımlar" düğmesi görünmüyordu."""
-    open_research(app)
-    for width in (1024, 1400):
-        app.page.set_viewport_size({"width": width, "height": 800})
-        for source in SOURCES:
-            source_button(app, source).click()
-            app.page.click("#arastirma-ayarlar-dugmesi")
-            menu = app.page.locator("#arastirma-ayarlar").bounding_box()
-            assert menu["x"] >= 0 and menu["x"] + menu["width"] <= width, (width, source, menu)
-            app.page.locator("#arastirma-varsayimlar").click(trial=True)  # görünür ve başka bir şeyin altında değil
-            app.page.click("#arastirma-ayarlar-dugmesi")
-    assert app.problems == []
-
-
 def test_start_day_is_sent_shown_and_optional(app):
     """G-1037: Ayarlar'daki başlangıç günü teste gider, "Dönem" o günden başlar; boşken gönderilmez ve satır görünmez."""
     open_research(app)
@@ -209,18 +199,15 @@ def test_start_day_is_sent_shown_and_optional(app):
     app.page.on("request", lambda r: sent.append(r.post_data_json) if r.url.endswith("/api/research/start") else None)
     status = app.page.locator("#arastirma-durum")
     for day in ("", "2023-06-01"):
-        app.page.click("#arastirma-ayarlar-dugmesi")
         app.page.fill("#arastirma-baslangic", day)
-        app.page.click("#arastirma-ayarlar-dugmesi")
-        app.page.keyboard.press("Escape")  # açık menü düğmeyi örtebilir
         app.page.click("#arastirma-baslat")
         app.page.wait_for_function("n => document.querySelectorAll('#aday-tablosu tbody tr[data-aday]').length > 0"
                                    " && document.getElementById('arastirma-durum').dataset.durum === 'bitti'"
                                    " && document.getElementById('arastirma-durum').textContent.includes('Başlangıç günü') === n",
                                    arg=bool(day), timeout=60_000)
         assert sent[-1].get("start", "") == day
-    assert "01.06.2023 (önceki veri sadece göstergeleri ısıttı)" in status.inner_text()
-    assert "Dönem: 01.06.2023" in status.inner_text()
+    assert "01.06.2023 (önceki veri sadece göstergeleri ısıttı)" in status.text_content()
+    assert "Dönem: 01.06.2023" in status.text_content()
     assert app.problems == []
 
 
@@ -244,7 +231,7 @@ def test_late_session_list_does_not_replace_a_just_started_test(app):
     assert app.page.get_attribute("#arastirma-durum", "data-durum") == "calisiyor"
     started[0].continue_()
     app.page.wait_for_function("() => document.getElementById('arastirma-durum').dataset.durum === 'bitti'", timeout=60_000)
-    assert "kendi stratejin" in app.page.inner_text("#arastirma-durum").lower()
+    assert "kendi stratejin" in app.page.text_content("#arastirma-durum").lower()
 
 
 LATE_CODE = '@strateji(ad="Faiz")\ndef f(f, g, p):\n    r = g.faiz_try()\n    return r > 0, r < 0\n'
@@ -262,13 +249,12 @@ def test_series_that_starts_late_is_shown_as_missing_data(app):
     open_research(app)
     source_button(app, "kendi").click()
     app.page.fill("#arastirma-kodu", LATE_CODE)
-    app.page.click("#arastirma-ayarlar-dugmesi")
     app.page.select_option("#arastirma-evren", "BIST30")
-    app.page.keyboard.press("Escape")  # açık menü düğmeyi örtebilir
     app.page.click("#arastirma-baslat")
     app._wait("() => ['bitti', 'hata'].includes(document.getElementById('arastirma-durum').dataset.durum)",
               None, RESEARCH_TIMEOUT, "Kendi kodu bitmedi")
-    status = app.page.inner_text("#arastirma-durum")
+    assert app.page.is_visible("#arastirma-durum .uyari-isareti")
+    status = app.page.text_content("#arastirma-durum")
     assert "Eksik veri" in status and "Politika faizi – Türkiye serisi 15.01.2024 gününde başlıyor" in status
     assert app.problems == []
 
@@ -282,7 +268,7 @@ def test_option_example_says_what_other_symbols_need(app):
     assert note.is_hidden()
     label = next(text for text in box.locator("option").all_inner_texts() if "satım opsiyonu" in text.lower())
     box.select_option(label=label)
-    assert note.is_visible() and "oynaklik=g.hv(30)" in note.inner_text()
+    assert note.is_visible() and "oynaklik=g.hv(30)" in note.text_content()
     box.select_option(label="Açılış boşluğu: dünden düşük açılırsa al, kapanışta sat")
     assert note.is_hidden()
     assert app.problems == []

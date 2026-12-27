@@ -1,9 +1,9 @@
-// "Kalıplarla backtest"te kendi koşulların (G-1642): kullanıcı hazır ya da kendi yazdığı
+// Geriye dönük testte kendi koşulların (G-1642): kullanıcı hazır ya da kendi yazdığı
 // göstergelerden giriş ve çıkış koşulları kurar, 13 kalıptan birinden ya da kendi kaydettiği kalıptan başlar.
 // Koşullar sunucuda koda çevrilir ve "kendi" kaynağıyla test edilir: deneme sayımı, şans testi, Sonuç geçmişi ve kilitli
 // final dönemi kendi kodundakiyle aynıdır. G-1644: üç seçenek. "Kendi koşulların" basittir: tek koşul listesi, hepsi
 // doğruyken pozisyonda, biri bozulunca çıkar. "Gelişmiş"te ve/veya, ayrı çıkış, eski mumlar ve aralık araması vardır.
-// "Bütün kalıplar" eski otomatik taramadır. İki formun içeriği ayrı saklanır.
+// "İndikatörlerle" 13 kalıbın otomatik taramasıdır. İki formun içeriği ayrı saklanır.
 
 import { fetchStrategyTemplates, postRulesCode } from './api.js';
 import { localCode } from './code-notes.js';
@@ -37,7 +37,7 @@ let mode = SIMPLE;
 let templates = null;
 let shown = null; // formda hangi hâlin koşulları duruyor (tarama açıkken de kalır)
 let onModeChange = () => {};
-const modeButtons = () => [...$('kosul-kip').querySelectorAll('button[data-kip]')];
+export const modeButtons = () => [...$('kosul-kip').querySelectorAll('button[data-kip]')];
 
 function stored(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
@@ -54,8 +54,9 @@ const ownPatterns = () => {
   return Array.isArray(items) ? items.filter((item) => isRules(item) && item.name) : [];
 };
 
-/** Kaynak "Kalıplarla backtest" iken kendi koşulları mı seçili (değilse otomatik tarama)? */
+/** Koşul düğmelerinden biri seçiliyken kendi koşulları mı seçili (değilse otomatik tarama)? */
 export const buildsOwnRules = () => mode !== SCAN;
+export const chosenMode = () => mode;
 
 // --- Kalıp listesi -------------------------------------------------------------------
 
@@ -231,7 +232,6 @@ function setMode(next) {
 }
 
 function showMode() {
-  for (const button of modeButtons()) button.setAttribute('aria-pressed', String(button.dataset.kip === mode));
   $('kosul-formu').hidden = mode === SCAN;
   $('kosul-formu').dataset.kip = mode;
 }

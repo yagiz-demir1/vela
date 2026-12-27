@@ -129,7 +129,7 @@ function showArrived(items) {
   }
   if (items.some(([kind]) => kind === 'strateji')) {
     loadSavedStrategies();
-    if ($('kayitli-fikirler').offsetParent) { // kapalı sayfa açılırken kendisi okur
+    if ($('arastirma').offsetParent) { // kapalı sayfa açılırken kendisi okur
       loadSavedList();
       loadTrackings(); // G-1150: değişen ya da silinen stratejinin takibinde uyarı görünsün
     }

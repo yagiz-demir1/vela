@@ -1,6 +1,7 @@
 """G-1850…1854: Strateji atölyesi sayfalarının ortak görünümü: ayarlar üstte satır satır, ince çizgi, sonuç tam genişlikte."""
 
 import pytest
+from test_arastirma import RESEARCH_TIMEOUT, SUMMARY, open_research, select_row
 from test_gecmis_listeleri import BODY, record
 
 ROW = f"{BODY} tr[data-kayit]"
@@ -79,3 +80,72 @@ def test_history_page_never_scrolls_sideways(history, width):
     assert wide <= 0
     box = history.page.locator("#gecmis .gecmis-ozeti").bounding_box()
     assert box["x"] >= 0 and box["x"] + box["width"] <= width
+
+
+# --- G-1851: Geriye dönük test ----------------------------------------------------------------------------------
+
+CANDIDATES = "#aday-tablosu tbody tr[data-aday]"
+
+
+@pytest.fixture
+def backtest(app):
+    open_research(app)
+    app.page.click("#arastirma-kaynak [data-kaynak=kendi]")
+    app.page.select_option("#arastirma-evren", "Emtia")
+    app.page.click("#arastirma-baslat")
+    app._wait("() => document.getElementById('arastirma-durum').dataset.durum === 'bitti'", None, RESEARCH_TIMEOUT, "Test bitmedi")
+    return app
+
+
+def test_backtest_results_use_the_full_width_without_a_report_column(backtest):
+    page = backtest.page
+    for old in ("#aday-raporu", ".arastirma-kolonlar", "#arastirma-ayarlar-dugmesi"):
+        assert page.locator(old).count() == 0, old
+    assert "Büyüt" not in page.inner_text("#arastirma")
+    area, table = (page.locator(name).bounding_box() for name in ("#arastirma", "#aday-tablosu"))
+    assert table["width"] > area["width"] * 0.9
+    assert backtest.problems == []
+
+
+def test_candidate_summary_opens_under_its_row_and_closes_again(backtest):
+    page = backtest.page
+    select_row(backtest)
+    above = page.eval_on_selector(SUMMARY, "node => node.closest('tr').previousElementSibling.className")
+    assert "acik" in above.split()
+    box, report = page.locator(SUMMARY).bounding_box(), page.locator(f"{SUMMARY} [data-islem=rapor]").bounding_box()
+    save = page.locator(f"{SUMMARY} [data-islem=kaydet]").bounding_box()
+    assert save["x"] < box["x"] + box["width"] / 2 < report["x"]  # işlemler solda, "Raporu aç" sağda
+    page.locator(f"{CANDIDATES} .satir-adi").first.click()
+    page.wait_for_selector(SUMMARY, state="detached")
+    assert page.locator(f"{CANDIDATES} .satir-adi").first.get_attribute("aria-expanded") == "false"
+    assert backtest.problems == []
+
+
+def test_backtest_tabs_show_one_list_and_its_count(backtest):
+    page = backtest.page
+    tabs = {"aday": "#aday-tablosu", "kayitli": "#kayitli-fikirler", "takip": "#acik-takipler"}
+    assert page.inner_text("[data-bolum=aday] .sayi") == "1"
+    for name in ("kayitli", "takip", "aday"):
+        page.click(f"[data-bolum={name}]")
+        assert [key for key, area in tabs.items() if page.is_visible(f"#bolum-{key}") and page.locator(area).count()] == [name]
+    assert backtest.problems == []
+
+
+def test_typed_candidate_name_survives_a_redraw_of_the_list(backtest):
+    """Test sürerken liste her cevapta yeniden çizilir: açık özet ve yazılan ad yerinde kalır."""
+    page = backtest.page
+    select_row(backtest)
+    page.fill(f"{SUMMARY} .aday-kayit-adi", "Yarım kalan ad")
+    page.uncheck("#arastirma-karsilastir")  # tabloyu yeniden çizer
+    assert page.locator("#aday-tablosu tr.karsilastirma-satiri").count() == 0
+    assert page.input_value(f"{SUMMARY} .aday-kayit-adi") == "Yarım kalan ad"
+    assert page.locator(SUMMARY).count() == 1
+    assert backtest.problems == []
+
+
+@pytest.mark.parametrize("width", [390, 1000, 1440])
+def test_backtest_page_never_scrolls_sideways(backtest, width):
+    page = backtest.page
+    page.set_viewport_size({"width": width, "height": 900})
+    select_row(backtest)
+    assert page.eval_on_selector("#arastirma", "node => node.scrollWidth - node.clientWidth") <= 0

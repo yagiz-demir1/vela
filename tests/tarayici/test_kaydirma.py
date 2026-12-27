@@ -57,7 +57,7 @@ def test_every_full_page_table_scrolls_to_its_last_row(browser, server):
 WORKSHOP = ["gecmis", "arastirma", "parametre", "capraz", "karma"]
 RESULT_AREA = """(id) => {
   const page = document.getElementById(id);
-  const area = page.querySelector(':scope > :is(.arastirma-govde, .aday-kolonu, .alt-icerik)');
+  const area = page.querySelector(':scope > :is(.aday-kolonu, .alt-icerik)');
   const scrolls = page.scrollHeight - page.clientHeight;
   page.scrollTop = page.scrollHeight;
   const box = area.getBoundingClientRect();
@@ -81,9 +81,9 @@ def _workshop_areas(browser, server, size):
         if name != "arastirma":
             areas[name] = app.page.evaluate(RESULT_AREA, name)
             continue
-        for source in ("kendi", "sablon", "yapay"):
-            app.page.evaluate("(s) => document.querySelector(`#arastirma-kaynak [data-kaynak=${s}]`).click()", source)
-            if source == "sablon":
+        for source in ("kendi", "kosul", "yapay"):
+            app.page.evaluate("(s) => document.querySelector(`#arastirma-kaynak :is([data-kaynak=${s}], [data-kip=${s}])`).click()", source)
+            if source == "kosul":
                 app.page.wait_for_selector("#kosul-giris-satirlari .kural-satiri")
             areas[f"{name}-{source}"] = app.page.evaluate(RESULT_AREA, name)
     context.close()
@@ -96,11 +96,11 @@ def test_workshop_pages_scroll_as_a_whole_in_a_small_window(browser, server):
     for name, area in areas.items():
         assert area["height"] >= min(460, area["room"]) - 1, (name, area)
         assert area["below"] <= 1 and area["sideways"] <= 0, (name, area)
-    assert areas["arastirma-kendi"]["scrolls"] > 100 and areas["arastirma-sablon"]["scrolls"] > 100
+    assert areas["arastirma-kendi"]["scrolls"] > 100 and areas["arastirma-kosul"]["scrolls"] > 100
 
 
 def test_workshop_pages_do_not_scroll_when_there_is_room(browser, server):
     areas = _workshop_areas(browser, server, {"width": 1920, "height": 1080})
     # Kod kutusu ve koşul formu açıkken üst kısım bu pencerede de uzundur; oralarda sayfa biraz kayabilir.
-    long_forms = {"arastirma-kendi", "arastirma-sablon"}
+    long_forms = {"arastirma-kendi", "arastirma-kosul"}
     assert {name: area for name, area in areas.items() if area["scrolls"] > 0 and name not in long_forms} == {}

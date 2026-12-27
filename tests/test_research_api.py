@@ -241,7 +241,7 @@ def test_template_source_needs_no_key_and_counts_as_sablon(tmp_path):
     assert response.status_code == 200, response.text
     data = wait_done(real, response.json()["session_id"])
     assert data["session"]["status"] == "bitti" and data["session"]["source"] == "sablon"
-    assert data["model"] == "kalıplarla backtest" and len(data["candidates"]) == 2
+    assert data["model"] == "indikatörlerle" and len(data["candidates"]) == 2
     assert data["session"]["usage"]["usd"] == 0
     assert count_trials(str(tmp_path / "s.sqlite"), "gelistirme", source="sablon") == 2
     assert start(real, source="baska").status_code == 422

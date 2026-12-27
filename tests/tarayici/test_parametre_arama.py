@@ -1,6 +1,8 @@
 """G-830 (Yağız 19.12): "Parametre arama" sekmesi: kayıtlı stratejinin parametreleri aralıklarla, seçilen sembollerde
 denenir; sonuçlar parametre sütunlarıyla; seçili kombinasyonun raporu Strateji fikirlerinde açılır."""
 
+from test_arastirma import candidate_report
+
 RUN_TIMEOUT = 120_000
 CODE = ('# Fikrim: kısa ortalama uzunun üstündeyken içeride\n'
         '@strateji(ad="Arama kesişimi", parametreler={"hizli": 20, "yavas": 60, "tur": "sma"})\n'
@@ -72,11 +74,11 @@ def test_param_search_fills_ranges_runs_and_opens_the_report(app):
     assert f"hizli = {combo[0]}, yavas = {combo[1]}" in report.locator(".rapor-ustu").inner_text()
     report.locator("button[data-islem=atolyede-ac]").click()
     app._wait("() => document.body.dataset.sayfa === 'arastirma'", None, 5_000, "Geriye dönük test açılmadı")
-    app._wait("() => document.querySelector('#aday-tablosu tr.secili') !== null", None, 10_000, "Aday seçilmedi")
-    code = app.page.inner_text("#aday-kodu")
+    app._wait("() => document.querySelector('#aday-tablosu tr.acik') !== null", None, 10_000, "Aday seçilmedi")
+    candidate_report(app)
+    code = app.page.inner_text(".rapor-penceresi .aday-kodu")
     assert f'"hizli": {combo[0]}' in code and f'"yavas": {combo[1]}' in code
-    labels = app.page.locator("#aday-tablosu tbody tr[data-aday] .kaynak-etiketi").all_inner_texts()
-    assert labels == ["Parametre"] * 4
+    assert app.page.locator("#aday-tablosu tbody tr[data-aday]").count() == 4
     assert app.problems == []
 
 
@@ -394,8 +396,8 @@ def test_huge_result_draws_the_best_rows_first_and_opens_the_full_report(app):
     rows.nth(0).locator("button", has_text="Raporu aç").click()
     app.page.wait_for_selector(".rapor-penceresi .egri-kutusu canvas")  # pencerede de tam sonuç
     app.page.click(".rapor-penceresi button[data-islem=atolyede-ac]")
-    app.page.wait_for_selector("#aday-kodu")
-    assert app.page.locator("#aday-detay canvas").count() > 0  # sermaye eğrisi tam sonuçtan
+    app.page.wait_for_selector("#aday-tablosu .aday-grafigi canvas")
+    assert app.page.locator("#aday-tablosu tr.acik").count() > 0  # sermaye eğrisi tam sonuçtan
     assert "600 adayın 500 tanesi gösteriliyor" in app.page.inner_text("#aday-tablosu")
     assert app.problems == []
 

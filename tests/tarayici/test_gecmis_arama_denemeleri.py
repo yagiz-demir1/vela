@@ -44,7 +44,7 @@ def test_search_row_lists_every_run_with_its_idea(app):
     rows.nth(3).locator("button").click()  # G-1822: rapor o ayara geçer; oradan atölyedeki adaya
     app._wait("(old) => document.querySelector('.rapor-adi .soluk-not').textContent !== old", before, 5_000, "Rapor değişmedi")
     app.page.click(f"{DETAIL} button[data-islem=atolyede-ac]")
-    app.page.wait_for_selector(f'#aday-tablosu tr.secili[data-aday="{chosen}"]')
+    app.page.wait_for_selector(f'#aday-tablosu tr.acik[data-aday="{chosen}"]')
     assert app.problems == []
 
 

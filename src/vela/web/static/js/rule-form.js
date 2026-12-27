@@ -1,5 +1,5 @@
 // Göstergelerden koşul kuran form (G-129; ortak parça G-1642): strateji panelindeki "Kural kurucu" penceresi ve
-// Strateji atölyesindeki "Kalıplarla backtest" aynı satırları kullanır. Form kuralları okur; kodu sunucu üretir
+// Geriye dönük testin "Kendi koşulların"ı aynı satırları kullanır. Form kuralları okur; kodu sunucu üretir
 // (POST /api/strategy/rules-code). Basit hâlde (G-1644) satır yalındır: gösterge, ana ayarı, büyüktür/küçüktür ve
 // sayı ya da başka gösterge; ayrı çıkış yoktur (`exit: null`). Kullanıcının kendi göstergeleri (`ozel:<dosya>`, G-1641) listenin başındadır.
 

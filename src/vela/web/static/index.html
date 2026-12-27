@@ -472,43 +472,58 @@
   </aside>
 </div>
 
-<section id="arastirma" class="arastirma" aria-label="Geriye dönük test" hidden>
+<section id="arastirma" class="arastirma atolye-sayfasi" aria-label="Geriye dönük test" hidden>
   <div class="arastirma-ust">
-    <div class="kaynak-satiri">
-      <span id="arastirma-kaynak" class="alan-etiketi kaynak-secimi" role="group" aria-label="Aday kaynağı">Aday kaynağı
-        <button type="button" class="dugme" data-kaynak="kendi" aria-pressed="false" title="Python kodunu sen yazarsın ya da kayıtlı stratejini yüklersin; aynı ölçümle bir kez test edilir.">Kendi stratejini yaz</button>
-        <button type="button" class="dugme" data-kaynak="sablon" aria-pressed="false" title="Kod yazmadan: göstergelerden kendi koşullarını kur ya da 13 klasik stratejinin (kalıbın) sayılarını toplu dene.">Kalıplarla backtest</button>
-        <button type="button" class="dugme yalniz-masaustu" data-kaynak="yapay" aria-pressed="false" title="Bağladığın yapay zeka programı isteğine göre strateji yazar ve Velmast'ta test eder.">Yapay zekayla</button>
+    <div id="arastirma-kaynak" class="yontem-satiri" role="group" aria-label="Ne denensin">
+      <button type="button" class="secenek" data-kaynak="kendi" aria-pressed="false" title="Python kodunu sen yazarsın ya da kayıtlı stratejini yüklersin; aynı ölçümle bir kez test edilir.">Kendi stratejini yaz</button>
+      <span id="kosul-kip">
+        <button type="button" class="secenek" data-kip="kosul" aria-pressed="false" title="Koşulları alt alta yazarsın: hepsi doğruyken pozisyonda kalır, biri bozulunca çıkar.">Kendi koşulların</button>
+        <button type="button" class="secenek" data-kip="gelismis" aria-pressed="false" title="Ayrı giriş ve çıkış koşulları, ve/veya seçimi, kaç mum önceki değer, sayıları aralıkla deneme ve kendi göstergeni yazma.">Kendi koşulların, gelişmiş</button>
+        <button type="button" class="secenek" data-kip="tara" aria-pressed="false" title="13 klasik stratejinin (kalıbın) parametre varyasyonları kendiliğinden denenir.">İndikatörlerle</button>
       </span>
-      <div class="arastirma-ayarlar-kapsayici">
-        <button type="button" id="arastirma-ayarlar-dugmesi" class="dugme" aria-expanded="false" aria-controls="arastirma-ayarlar">Ayarlar</button>
-        <div id="arastirma-ayarlar" class="arastirma-ayarlar-menusu" hidden>
-          <label class="alan-etiketi">Deneme sayısı <input id="arastirma-butce" class="kucuk-kontrol sayi" type="number" min="1" max="100" step="1" value="40" aria-label="Deneme sayısı"></label>
-          <label class="alan-etiketi">Maliyet <input id="arastirma-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"> bps</label>
-          <label class="alan-etiketi" title="Al-tut, şans testi, kayan pencere ve maliyet bu günden ölçülür; önceki veri sadece göstergeleri ısıtır. Boşsa test 01.01.1995'te başlar; veri daha geç başlıyorsa verinin ilk gününde.">Başlangıç günü <input id="arastirma-baslangic" class="kucuk-kontrol" type="date" aria-label="Testin başlangıç günü"></label>
-          <span class="alan-etiketi"><button type="button" id="arastirma-varsayimlar" class="dugme" data-varsayim-ac title="Strateji panelindeki test varsayımlarıyla aynı seçim">⚙ Varsayımlar</button> <span id="arastirma-varsayim-ozeti" data-varsayim-ozeti></span></span>
-        </div>
-      </div>
+      <button type="button" class="secenek yalniz-masaustu" data-kaynak="yapay" aria-pressed="false" title="Bağladığın yapay zeka programı isteğine göre strateji yazar ve Velmast'ta test eder.">Yapay zekayla</button>
     </div>
     <div id="arastirma-gonderilen" class="gonderilen-test" role="note" hidden></div>
-    <span id="kosul-kip" class="alan-etiketi kaynak-secimi" role="group" aria-label="Ne denensin" hidden>
-      <button type="button" class="dugme" data-kip="kosul" aria-pressed="true" title="Koşulları alt alta yazarsın: hepsi doğruyken pozisyonda kalır, biri bozulunca çıkar.">Kendi koşulların</button>
-      <button type="button" class="dugme" data-kip="gelismis" aria-pressed="false" title="Ayrı giriş ve çıkış koşulları, ve/veya seçimi, kaç mum önceki değer, sayıları aralıkla deneme ve kendi göstergeni yazma.">Kendi koşulların (gelişmiş)</button>
-      <button type="button" class="dugme" data-kip="tara" aria-pressed="false" title="13 klasik stratejinin (kalıbın) parametre varyasyonları kendiliğinden denenir.">Bütün kalıplar</button>
-    </span>
-    <div class="test-girdileri">
+    <div class="ayar-baslat">
+      <div id="arastirma-ayarlar" class="test-ayarlari">
+        <span id="arastirma-evren-satiri" class="alan">
+          <label class="alan" title="Fikirler bu sembollerde test edilir: bir varlık türü (endeksler, emtialar, vadeliler), bir listenin hisseleri, listenin endeksinin kendisi ya da kendi seçtiğin hisseler (birden çoksa eşit ağırlıklı)">Semboller <select id="arastirma-evren" class="kucuk-kontrol" aria-label="Varlık evreni"></select></label>
+          <span id="arastirma-endeks-notu" hidden></span>
+          <span id="arastirma-secim" class="sembol-secimi" hidden>
+            <select id="arastirma-sembol" class="kucuk-kontrol" aria-label="Eklenecek sembol"></select>
+            <button type="button" id="arastirma-sembol-ekle" class="dugme">Ekle</button>
+            <span id="arastirma-secilenler" class="secilen-semboller" aria-label="Seçilen semboller"></span>
+          </span>
+        </span>
+        <span id="arastirma-mum" class="alan mum-secimi" role="group" aria-label="Mum boyu">Mum
+          <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip"><span>Koşullar bu mumlarla hesaplanır.</span> <span>Saatlik: yalnız kripto. Öteki piyasalarda 29.11.2024 öncesi saatlik veri yok.</span> <span>Haftalık: karar hafta bitince verilir.</span></span></span>
+          <button type="button" data-mum="1h" aria-label="1 saat">1s</button>
+          <button type="button" data-mum="2h" aria-label="2 saat">2s</button>
+          <button type="button" data-mum="4h" aria-label="4 saat">4s</button>
+          <button type="button" data-mum="1d" aria-label="Günlük">1G</button>
+          <button type="button" data-mum="1w" aria-label="Haftalık">1H</button>
+        </span>
+        <label class="alan">Deneme sayısı <input id="arastirma-butce" class="kucuk-kontrol sayi" type="number" min="1" max="100" step="1" value="40" aria-label="Deneme sayısı"></label>
+        <label class="alan">Maliyet <small>bps</small> <input id="arastirma-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"></label>
+        <label class="alan" title="Al-tut, şans testi, kayan pencere ve maliyet bu günden ölçülür; önceki veri sadece göstergeleri ısıtır. Boşsa test 01.01.1995'te başlar; veri daha geç başlıyorsa verinin ilk gününde.">Başlangıç <input id="arastirma-baslangic" class="kucuk-kontrol" type="date" aria-label="Testin başlangıç günü"></label>
+        <span class="alan">Varsayımlar <span class="soru" tabindex="0">?<span id="arastirma-varsayim-ozeti" class="soru-metin" role="tooltip" data-varsayim-ozeti></span></span> <button type="button" id="arastirma-varsayimlar" class="secenek" data-varsayim-ac title="Strateji panelindeki test varsayımlarıyla aynı seçim">Değiştir</button></span>
+        <label class="alan" title="Her aday iki hesapla ölçülür: boştaki para faiz kazanırsa ve kazanmazsa. Karar, araştırmanın varsayımına göre verilir; öteki hesap karşılaştırma içindir.">Faizsiz hesabı da göster <input type="checkbox" id="arastirma-karsilastir" checked></label>
+      </div>
+      <button type="button" id="arastirma-baslat" class="dugme birincil">İndikatörleri test et</button>
+      <button type="button" id="arastirma-durdur" class="dugme birincil" hidden>Durdur</button>
+    </div>
+    <div id="arastirma-uyari"></div>
     <div id="arastirma-kod-satiri" class="arastirma-kod-satiri" hidden>
       <div class="arastirma-kod-araclari">
         <select id="arastirma-kod-yukle" class="kucuk-kontrol" aria-label="Kayıtlı stratejiden yükle"></select>
         <select id="arastirma-kod-ornek" class="kucuk-kontrol" aria-label="Hazır örnek kod" title="Seçilen örnek kutudaki kodun yerine yazılır"><option value="">Hazır örnek…</option></select>
         <button type="button" id="arastirma-kod-editorden" class="dugme" title="Grafiğin altındaki strateji editöründeki kodu buraya al">Editördeki kodu al</button>
+        <span id="arastirma-kod-notu" class="soru" tabindex="0" hidden>?<span class="soru-metin" role="tooltip">Opsiyon örnekleri S&amp;P 500, NASDAQ-100 ve DAX'ta olduğu gibi çalışır. Başka sembolde oynaklık endeksi yok: opsiyon(...) içine oynaklik=g.hv(30) ekle.</span></span>
       </div>
-      <p id="arastirma-kod-notu" class="soluk-not" hidden>Opsiyon örnekleri S&amp;P 500, NASDAQ-100 ve DAX'ta olduğu gibi çalışır. Başka sembolde oynaklık endeksi yok: opsiyon(...) içine oynaklik=g.hv(30) ekle.</p>
       <textarea id="arastirma-kodu" class="kod-alani arastirma-kodu" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Kendi strateji kodun"></textarea>
     </div>
     <div id="arastirma-kalip-satiri" class="arastirma-kod-satiri" hidden>
       <div id="kosul-formu" class="kosul-formu">
-        <span class="kucuk-baslik">Eklemek istediğin koşullar</span>
         <div class="arastirma-kod-araclari">
           <label class="alan-etiketi" title="Kalıbın koşulları forma yazılır; hepsini değiştirebilir, yenilerini ekleyebilirsin.">Kalıptan başla <select id="kosul-kalip" class="kucuk-kontrol"></select></label>
           <button type="button" id="kosul-sil" class="dugme kucuk-dugme" hidden>Kalıbı sil</button>
@@ -533,65 +548,41 @@
         <span id="kosul-durum" class="soluk-not" role="status"></span>
       </div>
     </div>
-    <div id="arastirma-evren-satiri">
-      <label class="alan-etiketi" title="Fikirler bu sembollerde test edilir: bir varlık türü (endeksler, emtialar, vadeliler), bir listenin hisseleri, listenin endeksinin kendisi ya da kendi seçtiğin hisseler (birden çoksa eşit ağırlıklı)">Test edilecek semboller <select id="arastirma-evren" class="kucuk-kontrol" aria-label="Varlık evreni"></select></label>
-      <span id="arastirma-secim" class="alan-etiketi sembol-secimi" hidden>
-        <select id="arastirma-sembol" class="kucuk-kontrol" aria-label="Eklenecek sembol"></select>
-        <button type="button" id="arastirma-sembol-ekle" class="dugme">Ekle</button>
-        <span id="arastirma-secilenler" class="secilen-semboller" aria-label="Seçilen semboller"></span>
-      </span>
-      <span id="arastirma-mum" class="alan-etiketi mum-secimi" role="group" aria-label="Mum boyu">Mum
-        <button type="button" class="dugme" data-mum="1h">1 saat</button>
-        <button type="button" class="dugme" data-mum="2h">2 saat</button>
-        <button type="button" class="dugme" data-mum="4h">4 saat</button>
-        <button type="button" class="dugme" data-mum="1d">Günlük</button>
-        <button type="button" class="dugme" data-mum="1w">Haftalık</button>
-        <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip"><span>Koşullar bu mumlarla hesaplanır.</span> <span>Saatlik: yalnız kripto. Öteki piyasalarda 29.11.2024 öncesi saatlik veri yok.</span> <span>Haftalık: karar hafta bitince verilir.</span></span></span>
-      </span>
-      <span id="arastirma-endeks-notu" class="soluk-not" hidden></span>
-    </div>
-    </div>
-    <div class="istek-satiri test-satiri">
-      <input id="arastirma-istegi" class="istek-alani" maxlength="2000" autocomplete="off" aria-label="Strateji fikri isteği"
-             placeholder="ör. BIST30'da trendi takip eden, düşüşte nakde geçen stratejiler bul">
-      <button type="button" id="arastirma-baslat" class="dugme birincil">Kalıpları test et</button>
-      <button type="button" id="arastirma-durdur" class="dugme" hidden>Durdur</button>
-    </div>
-    <div id="arastirma-durum" class="durum-satiri" role="status" data-durum="bos"></div>
+    <textarea id="arastirma-istegi" class="istek-alani" rows="3" maxlength="2000" autocomplete="off" aria-label="Strateji fikri isteği"
+              placeholder="ör. BIST30'da trendi takip eden, düşüşte nakde geçen stratejiler bul"></textarea>
     <div id="arastirma-yz-not" class="soluk-not" role="status" hidden></div>
   </div>
-  <div class="arastirma-govde">
-    <div class="aday-kolonu">
-      <label class="alan-etiketi karsilastirma-secimi" title="Her aday iki hesapla ölçülür: boştaki para faiz kazanırsa ve kazanmazsa. Karar, araştırmanın varsayımına göre verilir; öteki hesap karşılaştırma içindir."><input type="checkbox" id="arastirma-karsilastir" checked> Faizli ve faizsiz hesabı karşılaştır</label>
-      <div class="tablo-cercevesi">
-        <table id="aday-tablosu" class="veri-tablosu aday-tablosu">
-          <thead><tr><th>Aday strateji</th><th>Sharpe</th><th>Al-tut'a fark</th><th>Kayan pencere</th><th title="Her deneme sayılır. Çok deneme yapıldıkça &quot;şans eseri iyi&quot; sonuç çıkma ihtimali artar; şans testi (Romano-Wolf) bütün denemeleri birlikte hesaba katar ve stratejiyi aynı piyasa riskindeki al-tut'la kıyaslar. Şans olasılığı %5'in üstündeki aday zayıf sayılır.">Şans olasılığı</th><th>Karar</th></tr></thead>
-          <tbody></tbody>
-        </table>
+  <div class="aday-kolonu">
+    <div class="sekme-satiri">
+      <div id="arastirma-sekmeleri" role="group" aria-label="Sonuçlar">
+        <button type="button" class="secenek" data-bolum="aday" aria-pressed="true">Adaylar <span class="sayi"></span></button>
+        <button type="button" class="secenek" data-bolum="kayitli" aria-pressed="false">Kayıtlı <span class="sayi"></span></button>
+        <button type="button" class="secenek" data-bolum="takip" aria-pressed="false">Takipte <span class="sayi"></span></button>
       </div>
-      <span class="kucuk-baslik">Kayıtlı stratejiler</span>
-      <label class="alan-etiketi">Takip listesi <select id="takip-listesi" class="kucuk-kontrol" aria-label="Takibe alınacak liste"><option value="">Keşif listesi</option></select></label>
+      <div id="arastirma-sonuc-durumu"><div id="arastirma-durum" class="durum-satiri" role="status" data-durum="bos"></div></div>
+    </div>
+    <p id="kayitli-durum" class="soluk-not" role="status"></p>
+    <div id="bolum-aday" class="tablo-cercevesi">
+      <table id="aday-tablosu" class="veri-tablosu aday-tablosu ozetli-tablo">
+        <thead><tr><th>Strateji</th><th>Sharpe</th><th>Al-tut'a fark</th><th>Kayan pencere</th><th title="Her deneme sayılır. Çok deneme yapıldıkça &quot;şans eseri iyi&quot; sonuç çıkma ihtimali artar; şans testi (Romano-Wolf) bütün denemeleri birlikte hesaba katar ve stratejiyi aynı piyasa riskindeki al-tut'la kıyaslar. Şans olasılığı %5'in üstündeki aday zayıf sayılır.">Şans olasılığı</th><th>İşlem</th><th>Karar</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div id="bolum-kayitli" hidden>
       <div class="tablo-cercevesi">
         <table id="kayitli-fikirler" class="veri-tablosu aday-tablosu">
           <thead><tr><th>Strateji</th><th title="Fikrin bulunduğu liste; çapraz testte bu semboller sayıma girmez">Keşif listesi</th><th>Kaydedildi</th><th></th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
-      <p id="kayitli-durum" class="soluk-not" role="status"></p>
-      <span class="kucuk-baslik">Sanal portföyde takip</span>
-      <div class="tablo-cercevesi">
-        <table id="acik-takipler" class="veri-tablosu">
-          <thead><tr><th>Strateji</th><th>Liste</th><th>Başladı</th><th title="Kaydedilen işlem günü">Gün</th><th title="Stratejinin sanal getirisi (maliyet düşülmüş)">Getiri</th><th>Al-tut</th><th>Fark</th><th title="Kaydın şimdiki uzunluğu / sonucun kanıt sayılması için gereken süre">Süre / gereken</th><th></th></tr></thead>
-          <tbody></tbody>
-        </table>
-      </div>
-      <p class="soluk-not">1–3 aylık sonuç kanıt değildir.</p>
-      <div id="takip-kanit"></div>
-      <div id="takip-ayrinti" class="takip-ayrinti" aria-live="polite"></div>
+      <label class="alan">Takip listesi <select id="takip-listesi" class="kucuk-kontrol" aria-label="Takibe alınacak liste"><option value="">Keşif listesi</option></select></label>
     </div>
-    <aside id="aday-detay" class="aday-detay" aria-label="Seçili aday">
-      <p class="soluk-not">Bir aday seçince kodu, sermaye eğrisi ve denetimleri burada görünür.</p>
-    </aside>
+    <div id="bolum-takip" class="tablo-cercevesi" hidden>
+      <table id="acik-takipler" class="veri-tablosu ozetli-tablo">
+        <thead><tr><th>Strateji</th><th>Liste</th><th>Başladı</th><th title="Kaydedilen işlem günü">Gün</th><th title="Stratejinin sanal getirisi (maliyet düşülmüş)">Getiri</th><th>Al-tut</th><th>Fark</th><th title="Kaydın şimdiki uzunluğu / sonucun kanıt sayılması için gereken süre">Süre / gereken <span id="takip-kanit"></span></th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
   </div>
 </section>
 
@@ -808,7 +799,7 @@
   <div class="aday-kolonu">
     <div id="gecmis-karsilastirma" class="karsilastirma" hidden></div>
     <div class="tablo-cercevesi">
-      <table id="gecmis-tablosu" class="veri-tablosu aday-tablosu">
+      <table id="gecmis-tablosu" class="ozetli-tablo veri-tablosu aday-tablosu">
         <thead><tr><th></th><th></th><th data-sirala="tarih">Tarih</th><th data-sirala="strateji">Strateji</th><th data-sirala="hedef">Hedef</th><th data-sirala="getiri">Getiri</th><th data-sirala="reel" title="Enflasyondan arındırılmış getiri">Reel</th><th data-sirala="altut">Al-tut</th><th data-sirala="sharpe">Sharpe</th><th data-sirala="altut-sharpe">Al-tut Sharpe</th><th data-sirala="islem">İşlem</th></tr></thead>
         <tbody><tr><td class="soluk-not" colspan="11">Yükleniyor…</td></tr></tbody>
       </table>

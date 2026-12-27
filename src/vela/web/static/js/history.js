@@ -14,7 +14,8 @@ import { riskLabel } from './risk.js';
 import { formatMoment } from './clock.js';
 import { WORST_BEST_LABEL, profitFactorText, worstBestText } from './trade-measures.js';
 import { KINDS, historySummary, showReport } from './history-detail.js';
-import { calm, closeReport, reportIsOpen } from './report-window.js';
+import { closeReport, reportIsOpen } from './report-window.js';
+import { rowSummaries } from './row-summary.js';
 import { nextSort, recordKey, sortHistory } from './history-lists.js';
 import { activeList, forgetRecord, refreshLists, renderFavoriteBar, setupFavorites, showEverything, starButton } from './history-favorites.js';
 
@@ -27,7 +28,7 @@ const DATE_TIME = { dateStyle: 'short', timeStyle: 'short' }; // 10.12: Ayarlar 
 const DAY = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
 
 const COLUMNS = 11;
-const page = { rows: [], selected: new Set(), kinds: new Set(), sort: null, open: null }; // open: { key, row, summary }, özeti açık satır
+const page = { rows: [], selected: new Set(), kinds: new Set(), sort: null };
 /** G-1200: zayıf atölye denemesi (umut vermeyen) kutu işaretlenmedikçe listelenmez. */
 const hiddenWeak = (item) => fromWorkshop(item) && !item.promising && !$('gecmis-zayiflar').checked;
 
@@ -119,35 +120,26 @@ function recordRow(item) {
     pick.append(selectBox(row, item));
   }
   row.append(pick, ...valueCells(item));
-  row.addEventListener('click', () => toggleSummary(key)); // klavyede addaki düğme
-  markOpen(row, page.open?.key === key);
+  row.addEventListener('click', () => summaries.toggle(key)); // klavyede addaki düğme
   return row;
-}
-
-function markOpen(row, open) {
-  row.classList.toggle('acik', open);
-  row.querySelector('.satir-adi').setAttribute('aria-expanded', String(open));
 }
 
 const rowOf = (key) => $('gecmis-tablosu').querySelector(`tr[data-kayit="${key}"]`);
 
 function renderRows() {
-  const body = $('gecmis-tablosu').querySelector('tbody');
   const shown = visibleRows();
-  if (page.open && !shown.some((item) => recordKey(item) === page.open.key)) closeSummary(false);
   if (shown.length === 0) {
     let text = 'Listelenecek kayıt yok: bütün denemeler zayıf. Görmek için "Zayıfları göster"i işaretle.';
     if (page.rows.length === 0) text = 'Henüz kayıt yok. Strateji panelinde bir test yapınca burada görünür.';
     else if (listedRows().length) text = 'Seçtiğin türde kayıt yok.';
     else if (activeList()) text = 'Bu liste boş. "Hepsi"ne geçip bir satırın yıldızına basarak kayıt ekle.';
-    body.replaceChildren(messageRow(text, COLUMNS));
+    summaries.draw([messageRow(text, COLUMNS)]);
     return;
   }
   const today = formatMoment(new Date(), DAY);
   let day = '';
-  body.replaceChildren(...shown.flatMap((item) => {
+  summaries.draw(shown.flatMap((item) => {
     const nodes = [recordRow(item)];
-    if (page.open?.key === recordKey(item)) nodes.push(page.open.row);
     const own = formatMoment(new Date(item.created_at), DAY);
     if (!page.sort && own !== day) nodes.unshift(dayRow(own, own === today)); // sıralanmış listede günler karışıktır
     day = own;
@@ -187,51 +179,14 @@ function renderKinds() {
 
 // --- Satırın özeti (G-1820) ---------------------------------------------------------
 
-/** Özet kutusunun kayması: yüksekliği 0'dan kendi boyuna (`closing`: tersi). */
-function slide(box, closing) {
-  const height = `${box.offsetHeight}px`;
-  const { paddingTop, paddingBottom } = getComputedStyle(box);
-  box.style.overflow = 'hidden';
-  return box.animate([{ height: 0, paddingTop: 0, paddingBottom: 0 }, { height, paddingTop, paddingBottom }],
-    { duration: closing ? 260 : 340, easing: 'cubic-bezier(.22,.8,.2,1)', direction: closing ? 'reverse' : 'normal' })
-    .finished.catch(() => {}).then(() => { box.style.overflow = ''; });
-}
-
-function closeSummary(sliding = true) {
-  const old = page.open;
-  if (!old) return;
-  page.open = null;
-  const row = rowOf(old.key);
-  if (row) markOpen(row, false);
-  const drop = () => { old.row.remove(); old.summary.chart()?.remove(); };
-  if (!sliding || calm() || !old.row.isConnected) { drop(); return; }
-  old.row.inert = true;
-  old.row.classList.add('kapaniyor');
-  slide(old.summary.node, true).then(drop);
-}
-
-function toggleSummary(key) {
-  const same = page.open?.key === key;
-  closeSummary();
-  if (!same) openSummary(key);
-}
-
-function openSummary(key, sliding = true) {
-  const item = page.rows.find((row) => recordKey(row) === key);
-  const row = rowOf(key);
-  if (!item || !row) return;
-  const cell = element('td', 'ozet-hucresi');
-  cell.colSpan = COLUMNS;
-  const holder = element('tr', 'ozet-satiri');
-  holder.append(cell);
-  row.after(holder);
-  const summary = historySummary(item, tools);
-  cell.append(summary.node);
-  page.open = { key, row: holder, summary };
-  markOpen(row, true);
-  if (sliding && !calm()) slide(summary.node, false);
-  row.scrollIntoView({ block: 'nearest' });
-}
+const summaries = rowSummaries({
+  table: $('gecmis-tablosu'),
+  keyOf: (row) => row.dataset.kayit,
+  build: (key) => {
+    const item = page.rows.find((row) => recordKey(row) === key);
+    return item ? historySummary(item, tools) : null;
+  },
+});
 
 /** Özetin ve raporun sayfadan istedikleri. `source`: büyümenin başladığı satır ve açıksa altındaki özeti. */
 const tools = {
@@ -243,7 +198,7 @@ const tools = {
   source: (item) => {
     const row = rowOf(recordKey(item));
     if (!row) return null;
-    return page.open?.key === recordKey(item) ? [row, page.open.summary.node] : [row];
+    return summaries.key() === recordKey(item) ? [row, summaries.node()] : [row];
   },
 };
 
@@ -256,9 +211,9 @@ function openLinked(key) {
     page.kinds.clear();
     if (hiddenWeak(item)) $('gecmis-zayiflar').checked = true;
   }
-  closeSummary(false);
+  summaries.close(false);
   refresh();
-  openSummary(key, false);
+  summaries.show(key, { sliding: false });
   if (reportIsOpen()) showReport(item, tools).catch(tools.fail);
 }
 
@@ -322,10 +277,10 @@ async function load() {
     setStatus(`Geçmiş okunamadı: ${error.message}`, 'hata');
     return;
   }
-  const key = page.open?.key;
-  closeSummary(false);
+  const key = summaries.key();
+  summaries.close(false);
   refresh();
-  if (visibleRows().some((item) => recordKey(item) === key)) openSummary(key, false); // bu arada yapılan testler de görünsün
+  if (key) summaries.show(key, { sliding: false }); // bu arada yapılan testler de görünsün
 }
 
 /** Liste, sıralama ya da kayıtlar değişince: görünmeyen satırın seçimi kalkar (gizli kayıt karşılaştırmaya girmesin). */

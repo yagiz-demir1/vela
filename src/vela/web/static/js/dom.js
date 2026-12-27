@@ -14,11 +14,12 @@ export function span(className, text) {
   return element('span', className, text);
 }
 
-/** Üzerine gelince açıklamayı gösteren "?" işareti. */
-export function tipMark(text) {
+/** Üzerine gelince açıklamayı gösteren "?" işareti; içi tek metin ya da alt alta satırlar (öğeler). */
+export function tipMark(...content) {
   const mark = span('soru', '?');
   mark.tabIndex = 0;
-  const tip = span('soru-metin', text);
+  const tip = span('soru-metin');
+  tip.append(...content);
   tip.setAttribute('role', 'tooltip');
   mark.append(tip);
   return mark;

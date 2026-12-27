@@ -46,6 +46,9 @@ function sendButtons(item, source, setNote) {
   return buttons;
 }
 
+/** Sayfanın kendi düğmeleri (`tools.actions(kaynak)`; Geriye dönük testin adayı) ya da bütün kayıtlarda aynı olanlar. */
+const actions = (item, source, tools) => tools.actions?.(source) ?? actionRow(item, source, tools);
+
 /** Düğme satırı: göndermeler, atölyede ya da editörde açma; altında (gerekirse) neden gönderilemediği. */
 function actionRow(item, source, { openCode }) {
   const note = element('p', 'soluk-not', source.code ? '' : 'Bu kayıtta kod saklanmamış: başka teste gönderilemez.');
@@ -70,8 +73,8 @@ function removeRow(item, { remove }) {
 
 /** Satırın altındaki özet: hemen çizilir, düğmeler ve eğri kayıt okununca gelir.
  *
- * `tools`: { rows(), open(anahtar), openCode(kayıt), remove(kayıt, düğme), fail(hata) } ve büyümenin
- * kaynağı `source(kayıt)`.
+ * `tools`: { rows(), open(anahtar), openCode(kayıt), remove(kayıt, düğme), fail(hata) }, büyümenin
+ * kaynağı `source(kayıt)` ve sayfanın kendi düğmeleri `actions(kaynak)`.
  * Dönen `chart()`: çizilmiş grafik (kaldırılırken `remove()` için) ya da null. */
 export function historySummary(item, tools) {
   const node = element('div', 'gecmis-ozeti');
@@ -84,10 +87,14 @@ export function historySummary(item, tools) {
   let chart = null;
   const ready = readSource(item).then((source) => {
     if (!node.isConnected) return; // bu arada kapandı
-    const { row, note } = actionRow(item, source, tools);
+    const { row, note } = actions(item, source, tools);
     top.replaceChildren(row, report);
-    if (note.textContent) top.after(note);
-    else row.append(note);
+    top.after(note);
+    if (source.candidate?.error) { // hatalı aday: rakamı ve eğrisi yok
+      node.querySelector('.rapor-rakamlari').remove();
+      curve.replaceChildren(element('p', 'uyari-kutusu', `Hata: ${source.candidate.error}`));
+      return;
+    }
     const box = curveBox(source.candidate ? source.candidate.result?.curves : source.record.detail?.curves, item.assumptions?.benchmark_label);
     curve.replaceChildren(box.node);
     chart = box.draw?.() ?? null;
@@ -123,7 +130,7 @@ export async function showReport(item, tools) {
       close.className = 'rapor-kapat';
       close.setAttribute('aria-label', 'Raporu kapat');
       line.append(name, about, close);
-      const { row, note } = actionRow(item, source, tools);
+      const { row, note } = actions(item, source, tools);
       const origin = originLine(item, rows, inside);
       for (const part of [about, row, note, ...origin, close]) part.dataset.sonra = '';
       head.append(line, row, note, ...origin, figures(item));

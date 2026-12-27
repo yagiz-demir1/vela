@@ -132,7 +132,7 @@ def test_workshop_trial_is_listed_and_opens_its_report(app):
     app.page.click(f"{SUMMARY} button[data-islem=rapor]")
     app.page.click(".rapor-penceresi button[data-islem=atolyede-ac]")
     app.page.wait_for_selector("#arastirma", state="visible")
-    app._wait("(id) => document.querySelector(`#aday-tablosu tr[data-aday='${id}']`)?.classList.contains('secili')",
+    app._wait("(id) => document.querySelector(`#aday-tablosu tr[data-aday='${id}']`)?.classList.contains('acik')",
               made["candidate_id"], 15_000, "Adayın raporu açılmadı")
 
 

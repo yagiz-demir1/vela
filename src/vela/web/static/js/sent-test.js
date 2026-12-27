@@ -1,6 +1,6 @@
 // G-1263: Sonuç geçmişinden başka test sayfasına gönderilen strateji. Sayfanın üstünde nereden geldiği görünür;
 // test, o sonucun kendi varsayımlarıyla yapılır (kullanıcının ⚙ seçimi değişmez) ve kaynağıyla birlikte kaydedilir.
-// "Kalıplarla backtest"te kurulan koşullar da böyle gönderilir (G-1642); onların kaynak kaydı (`origin`) yoktur.
+// Geriye dönük testte kurulan koşullar da böyle gönderilir (G-1642); onların kaynak kaydı (`origin`) yoktur.
 // Gönderilen: `{origin, label, code, assumptions, risk, cost, start, symbols, universe, discovery, discoveryName}`.
 import { assumptionsLabel } from './assumptions.js';
 import { $, element } from './dom.js';
@@ -37,7 +37,7 @@ function banner(sent, notes, onCancel) {
   cancel.dataset.islem = 'vazgec';
   cancel.title = 'Gönderilen stratejiyi bırak, sayfanın önceki seçimine dön';
   cancel.addEventListener('click', onCancel);
-  title.append(element('span', '', sent.origin ? 'Sonuç geçmişinden:' : 'Kalıplarla backtestten:'), name, cancel);
+  title.append(element('span', '', sent.origin ? 'Sonuç geçmişinden:' : 'Kendi koşullarından:'), name, cancel);
   const warnings = notes.map((text) => element('p', '', text));
   if (!sent.origin) return [title, ...warnings]; // G-1642: varsayımlar zaten kullanıcının ⚙ seçimidir
   const label = sent.assumptions ? assumptionsLabel({ ...carried(sent), execution_label: sent.assumptions.execution_label }) : 'eski hesap (kapanışta işlem, nakit faizsiz)';

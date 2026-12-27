@@ -76,12 +76,12 @@ const STEPS = [
   {
     title: 'Strateji atölyesi: geriye dönük test',
     text: [
-      '1. "Kalıplarla backtest"te koşullarını kodsuz kur ya da "Kendi stratejini yaz"da kodunu yaz.',
+      '1. "Kendi koşulların"da koşullarını kodsuz kur ya da "Kendi stratejini yaz"da kodunu yaz.',
       '2. Sembolü seç ve test et; her strateji aynı kurallarla al-tut\'la kıyaslanır.',
       '3. "Yapay zekayla": isteği kopyalayıp bağlı yapay zeka programına yapıştır. Bir kez bağlanır: Ayarlar → Entegrasyon.',
     ],
     siteText: [
-      '1. "Kalıplarla backtest"te koşullarını kodsuz kur ya da "Kendi stratejini yaz"da kodunu yaz.',
+      '1. "Kendi koşulların"da koşullarını kodsuz kur ya da "Kendi stratejini yaz"da kodunu yaz.',
       '2. Sembolü seç ve test et; her strateji aynı kurallarla al-tut\'la kıyaslanır.',
     ],
     target: () => $('sayfa-arastirma'),
