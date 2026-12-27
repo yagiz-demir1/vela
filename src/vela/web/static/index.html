@@ -1009,7 +1009,18 @@
 </section>
 
 <section id="nedensellik" class="arastirma" aria-label="Nedensellik" hidden>
+  <div class="nedensel-tepe">
+  <div id="nedensel-sekmeler" class="nedensel-hap" role="group" aria-label="Nedensellik bölümleri">
+    <button type="button" data-bolum="nedensel-etkiler" aria-pressed="true">Etkiler</button>
+    <button type="button" data-bolum="nedensel-soru" aria-pressed="false">Soru sor</button>
+    <button type="button" data-bolum="nedensel-birlikte" aria-pressed="false">Sebepler birlikte</button>
+    <button type="button" data-bolum="nedensel-zincir" aria-pressed="false">Zincir</button>
+  </div>
+  <button type="button" id="nedensel-mcp" class="yalniz-masaustu" aria-expanded="false" aria-controls="nedensel-mcp-kutu"><span class="genis">MCP ile incele</span><span class="dar" translate="no">MCP</span></button>
+  <section id="nedensel-mcp-kutu" class="yalniz-masaustu" aria-label="MCP ile incele" hidden></section>
+  </div>
   <div id="nedensel-kaydirma">
+    <div id="nedensel-etkiler">
     <div id="nedensel-liste" class="nedensel-duzen">
       <div class="nedensel-sol">
         <div class="nedensel-arama">
@@ -1022,6 +1033,23 @@
       <div id="nedensel-icerik"></div>
     </div>
     <article id="nedensel-dosya" hidden></article>
+    </div>
+    <div id="nedensel-soru" class="nedensel-bolum" hidden>
+      <div id="nedensel-cumle" class="nedensel-cumle"></div>
+      <div id="nedensel-hazir" class="nedensel-hap" role="group" aria-label="Hazır sorular"></div>
+      <section id="nedensel-cevap" class="nedensel-kutu" aria-live="polite"></section>
+    </div>
+    <div id="nedensel-birlikte" class="nedensel-bolum" hidden>
+      <div id="nedensel-varlik" class="nedensel-cumle"></div>
+      <div id="nedensel-sebepler" class="nedensel-hap" role="group" aria-label="Sebepler (en çok 4)"></div>
+      <div id="nedensel-donemler" class="nedensel-hap" role="group" aria-label="Dönem"></div>
+      <div id="nedensel-birlikte-cevap" aria-live="polite"></div>
+    </div>
+    <div id="nedensel-zincir" class="nedensel-bolum" hidden>
+      <div id="nedensel-zincirler" class="nedensel-hap" role="group" aria-label="Hazır zincirler"></div>
+      <section id="nedensel-zincir-cevap" class="nedensel-kutu" aria-live="polite"></section>
+      <div id="nedensel-halkalar"></div>
+    </div>
   </div>
 </section>
 

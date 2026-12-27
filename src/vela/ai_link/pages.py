@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from vela.ai_link.tools import Context
 
 
-def _before() -> str:
+def before_reserved() -> str:
     """Gösterilen sayıların bittiği gün: ayrılmış dönemin başı; sabit sınır yoksa iki yıl öncesi."""
     return holdout_start() or (pd.Timestamp.now() - pd.DateOffset(years=2)).date().isoformat()
 
@@ -129,7 +129,7 @@ async def _event(context: Context, key: str) -> dict:
     event = next((row for row in world_events() if row["id"] == key), None)
     if event is None:
         raise ToolError("Unknown event. Call world_events without id for the list.")
-    before = _before()
+    before = before_reserved()
     measured = await context.api.get("/api/world-events/effects", before=before)
     return shape.world_event(event, measured["effects"][key], measured["missing"], before)
 
@@ -138,7 +138,7 @@ async def _event_type(context: Context, key: str, symbol: str) -> dict:
     known = [row["id"] for row in event_types()]
     if key not in known:
         raise ToolError(f"Unknown type. Use one of: {', '.join(known)}.")
-    before = _before()
+    before = before_reserved()
     answer = await context.api.get(f"/api/world-events/types/{key}", before=before)
     symbols = [market["symbol"] for market in answer["markets"]]
     if not symbols or symbol in answer["missing"]:
@@ -177,7 +177,7 @@ async def show_index(context: Context, args: IndexArgs) -> dict:
     page = await context.api.get("/api/index", symbol=args.symbol)
     weights = await context.api.get("/api/index/weights", symbol=args.symbol)
     try:
-        stats = await context.api.get("/api/index/stats", symbol=args.symbol, before=_before())
+        stats = await context.api.get("/api/index/stats", symbol=args.symbol, before=before_reserved())
     except ToolError:  # oynaklık ölçüsü ya da kısa geçmiş: ötekiler yine gösterilir
         stats = None
     return shape.index_page(page, weights, stats, args.members)

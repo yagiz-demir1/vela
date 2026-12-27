@@ -37,7 +37,8 @@ def answer(**changes):
             "sector": {"name": "Teknoloji", "shared": False, "count": 12}, "move": 24.5,
             "parts": [{"name": "market", "points": 20.0}, {"name": "other", "points": -2.5}, {"name": "rest", "points": 1.0}, {"name": "own", "points": 6.0}],
             "years": [{"year": 2023, "move": 10.0}, {"year": 2024, "move": 13.2}], "days": days,
-            "change": [round(i * 24.5 / (len(days) - 1), 2) for i in range(len(days))], "blocks": BLOCKS, "sources_missing": [], "prices_missing": []}
+            "change": [round(i * 24.5 / (len(days) - 1), 2) for i in range(len(days))], "blocks": BLOCKS, "sources_missing": [], "prices_missing": [],
+            "notes": []}
     return base | changes
 
 
