@@ -36,22 +36,6 @@ export const languageChoice = () => choice;
 /** Sayı ve tarih biçimleri için (Intl): Türkçede 'tr-TR', İngilizcede 'en-US', Almancada 'de-DE'. */
 export const locale = () => LOCALES[choice] ?? 'tr-TR';
 
-// G-215: English (ya da Deutsch) seçiliyse bu sayfanın sunucuya giden her isteği dili `X-Vela-Dil` başlığıyla bildirir; sunucu
-// Gemini'den (araştırma, tarama) o dilde cevap ister. Türkçede
-// istekler değişmez (sunucunun varsayılanı Türkçe; DEFAULT_LANGUAGE English olduğundan yeni kullanıcıda başlık gider). Başka siteye giden isteklere başlık eklenmez.
-if (choice !== 'tr' && typeof window !== 'undefined' && window.fetch) {
-  const originalFetch = window.fetch.bind(window);
-  window.fetch = (input, init = {}) => {
-    const request = input instanceof Request ? input : null;
-    let url;
-    try { url = new URL(request ? request.url : String(input), location.href); } catch { return originalFetch(input, init); }
-    if (url.origin !== location.origin) return originalFetch(input, init);
-    const headers = new Headers(init.headers || (request ? request.headers : undefined));
-    headers.set('X-Vela-Dil', choice);
-    return originalFetch(input, { ...init, headers });
-  };
-}
-
 export function setLanguage(code) {
   if (code === choice) return;
   try { localStorage.setItem(KEY, code); } catch { /* saklanamazsa sadece bu açılışta geçerli olmaz */ }

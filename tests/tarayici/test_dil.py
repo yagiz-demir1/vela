@@ -356,22 +356,6 @@ def test_english_numbers_inside_server_text_are_converted(app):
     assert app.problems == []
 
 
-def test_page_tells_the_server_its_language_for_gemini(app):
-    """G-215: English seçiliyse her sunucu isteği `X-Vela-Dil: en` taşır (Gemini İngilizce cevaplar); Türkçede yok."""
-    seen = []
-    app.page.on("request", lambda r: seen.append((r.url, r.headers.get("x-vela-dil"))) if "/api/" in r.url else None)
-    for language, expected in (("en", {"en"}), ("tr", {None})):
-        app.page.goto(app.base_url)
-        app.page.wait_for_load_state("networkidle")  # önceki dildeki sayfanın istekleri bitsin
-        app.page.evaluate("([key, value]) => localStorage.setItem(key, value)", [LANGUAGE_KEY, language])
-        seen.clear()
-        app.page.goto(app.base_url)
-        wait_for_chart(app, {"en": "Volume", "de": "Volumen"}.get(language, "Hacim"))
-        assert any("/api/candles" in url for url, _ in seen)
-        assert {header for _, header in seen} == expected, seen
-    assert app.problems == []
-
-
 # --- G-450: Deutsch ---------------------------------------------------------------------------------------------------
 
 GERMAN_ONLY_FOREIGN = "çğışÇĞİŞ"  # ö ve ü Almancada da var
@@ -389,10 +373,6 @@ def test_choosing_german_translates_the_page_and_formats_numbers(app):
     app.page.click("#ayarlar")
     assert app.page.inner_text("#ayarlar-baslik") == "Einstellungen"
     assert app.page.eval_on_selector("#ayarlar-dil", "s => s.selectedOptions[0].text") == "Deutsch"
-    # Gemini'ye giden istekler dili bildirir
-    with app.page.expect_request(lambda r: r.url.endswith("/api/symbols")) as request:
-        app.page.evaluate("() => fetch('/api/symbols')")
-    assert request.value.headers.get("x-vela-dil") == "de"
     assert app.problems == []
 
 

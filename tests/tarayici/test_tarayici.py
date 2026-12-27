@@ -1,5 +1,7 @@
 """G-101: Tarayıcı sayfası tarayıcı testleri (sahte veri: tests/tarayici/sunucu.py)."""
 
+from test_arastirma import link_ai
+
 
 def open_scanner(app):
     app.open()
@@ -264,41 +266,40 @@ def test_community_scan_shows_source_and_runs_with_a_long_formula(app):
     assert app.problems == []
 
 
-def test_text_is_turned_into_an_editable_formula_with_sector_and_scanned(app):
-    # G-650: yazı → formül (sahte model); sektör ve evren seçilir, formül kutuda değiştirilebilir, tarama sektörle sınırlı.
+def test_described_scan_is_given_to_the_connected_ai(app):
+    """G-1781: "İsteği kopyala" bağlı programa yapıştırılacak metni verir; formül ve sektörle taramayı kullanıcı başlatır."""
+    link_ai(app)
     open_scanner(app)
     app._wait("() => document.querySelectorAll('#tarama-sektor option').length > 1", None, 10_000, "Sektörler gelmedi")
-    app.page.fill("#tarama-yazi", "hacmi olan, RSI'ı sıfırın üstünde bankalar, yabancı payı artan")
+    app.page.fill("#tarama-kosulu", "close > 0")
     app.page.click("#tarama-cevir")
-    app._wait("() => ['tamam', 'hata'].includes(document.getElementById('tarama-durum').dataset.durum)", None,
-              30_000, "Çeviri bitmedi")
-    assert app.page.get_attribute("#tarama-durum", "data-durum") == "tamam"
-    assert app.page.input_value("#tarama-kosulu") == "rsi(close, 14) > 0 and volume > 0"
-    assert app.page.input_value("#tarama-sektor") == "Banka" and app.page.input_value("#tarama-evren") == "BIST30"
-    note = app.page.inner_text("#tarama-yz-not")
-    assert "RSI sıfırın üstünde" in note and "Sektör süzgeci: Banka" in note and "yabancı payı" in note
-    app.page.fill("#tarama-kosulu", "rsi(close, 14) > 0")  # kullanıcı formülü değiştirebilir
+    assert "Önce taramayı yazıyla tarif et" in app.page.inner_text("#tarama-durum")
+    app.page.fill("#tarama-yazi", "hacmi olan bankalar")
+    app.page.press("#tarama-yazi", "Enter")
+    app.page.wait_for_function("() => document.getElementById('tarama-yz-not').textContent.includes('kopyalandı')")
+    text = app.page.evaluate("() => navigator.clipboard.readText()")
+    assert "İstek: hacmi olan bankalar" in text and "check_only" in text and app.page.input_value("#tarama-evren") in text
+    assert app.page.input_value("#tarama-kosulu") == "close > 0"  # yazılı formül korunur
+    app.page.select_option("#tarama-evren", "BIST30")
+    app.page.select_option("#tarama-sektor", "Banka")
+    app.page.fill("#tarama-kosulu", "rsi(close, 14) > 0")
     app.page.click("#tarama-baslat")
     app._wait("() => ['tamam', 'hata'].includes(document.getElementById('tarama-durum').dataset.durum)", None,
               60_000, "Tarama bitmedi")
     status = app.page.text_content("#tarama-durum")
     assert "BIST30 · BankaSon mumda sağlayan" in status, status
-    rows = app.page.locator("#tarama-sonuclari tbody tr")
-    assert 0 < rows.count() < 30
+    assert 0 < app.page.locator("#tarama-sonuclari tbody tr").count() < 30
     assert app.problems == []
 
 
-def test_invalid_ai_formula_is_rejected_and_condition_is_kept(app):
+def test_described_scan_leads_to_the_connect_button_without_a_link(app):
+    link_ai(app, on=False)
     open_scanner(app)
-    app.page.fill("#tarama-kosulu", "close > 0")
-    app.page.fill("#tarama-yazi", "boş")
-    app.page.press("#tarama-yazi", "Enter")
-    app._wait("() => ['tamam', 'hata'].includes(document.getElementById('tarama-durum').dataset.durum)", None,
-              30_000, "Çeviri bitmedi")
-    assert app.page.get_attribute("#tarama-durum", "data-durum") == "hata"
-    assert "geçerli bir formül üretemedi" in app.page.text_content("#tarama-durum")
-    assert app.page.input_value("#tarama-kosulu") == "close > 0"
-    assert all("400" in problem for problem in app.problems), app.problems
+    app.page.fill("#tarama-yazi", "RSI 30 altı")
+    app.page.click("#tarama-cevir")
+    app.page.locator("#tarama-yz-not").get_by_role("button", name="Yapay zekânı bağla").click()
+    app.page.wait_for_selector("#ayarlar-baglanti-ac", state="visible")
+    assert app.problems == []
 
 
 def test_combined_opportunity_preset_adds_one_chip_with_four_numbers(app):

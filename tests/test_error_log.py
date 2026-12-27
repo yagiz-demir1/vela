@@ -218,7 +218,7 @@ def test_report_file_has_computer_info_errors_and_startup_log(tmp_path, monkeypa
     path = Path(answer["dosya"])
     text = path.read_text(encoding="utf-8-sig")
     assert path.parent == error_log.log_path().parent.resolve() and opened == [path.parent] and answer["acildi"] is True
-    for expected in ("Sürüm:", "Sistem:", "Python:", "Veri anahtarı kayıtlı mı: hayır", "Gemini anahtarı kayıtlı mı: hayır", "rapordaki hata",
+    for expected in ("Sürüm:", "Sistem:", "Python:", "Veri anahtarı kayıtlı mı: hayır", "rapordaki hata",
                      "Traceback: ayrıntı", "açılış satırı"):
         assert expected in text, expected
     assert "cokgizlideger" not in text
@@ -239,10 +239,9 @@ def test_report_only_from_own_page():
 
 
 def test_key_values_never_enter_the_report(monkeypatch):
-    monkeypatch.setenv("GEMINI_API_KEY", "gercek-gemini-degeri")
     monkeypatch.setenv("VELA_VERI_ANAHTARI", "gercek-veri-degeri")
     text = Path(save_report().json()["dosya"]).read_text(encoding="utf-8-sig")
-    assert "Gemini anahtarı kayıtlı mı: evet" in text and "Veri anahtarı kayıtlı mı: evet" in text and "gercek-" not in text
+    assert "Veri anahtarı kayıtlı mı: evet" in text and "gercek-" not in text
 
 
 def test_user_name_in_paths_is_hidden_in_shared_text():

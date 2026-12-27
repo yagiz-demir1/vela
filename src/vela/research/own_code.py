@@ -2,7 +2,7 @@
 
 `OwnCodeProposer` araştırma döngüsünün `Proposer` arayüzünü uygular: dil modeli çağırmaz, ağa çıkmaz, ücretsizdir;
 verilen kodu bir kez önerir, sonra boş liste döner (oturum biter). Değerlendirme, deneme sayımı (kaynak "kendi"),
-rapor, final ve çapraz test Gemini ve şablon adaylarıyla aynıdır (`vela.research.session`).
+rapor, final ve çapraz test şablon adaylarıyla aynıdır (`vela.research.session`).
 """
 
 from vela.strategies.sandbox import check_code
@@ -19,6 +19,20 @@ def checked_code(code: str) -> tuple[str, str]:
         raise ValueError("Strateji kodu boş: kodu yaz ya da kayıtlı bir stratejiyi yükle.")
     check_code(code)
     return code + "\n", strategy_name(code)
+
+
+def checked_ideas(codes: list[str]) -> list[str]:
+    """G-1781: bağlı yapay zekânın bir aramada gönderdiği fikirler; aynı kod bir kez kalır. Bozuk olan kaçıncıysa ValueError'da yazar:
+    hepsi yeniden gönderilir, eksik arama başlamaz."""
+    ready = []
+    for number, code in enumerate(codes, 1):
+        try:
+            ready.append(checked_code(code)[0])
+        except ValueError as exc:
+            raise ValueError(f"{number}. strateji: {exc}") from None
+    if not ready:
+        raise ValueError("Test edilecek strateji yok: en az bir strateji kodu gönder.")
+    return list(dict.fromkeys(ready))
 
 
 class OwnCodeProposer:
@@ -39,3 +53,10 @@ class OwnCodeProposer:
     def cost_summary(self) -> dict:
         """G-808 ile aynı biçim: model isteği yok, maliyet 0."""
         return {"requests": 0, "usd": 0.0, "unknown": [], "models": {}}
+
+
+class AiIdeasProposer(OwnCodeProposer):
+    """Bağlı yapay zekânın yazdığı fikirler (G-1781). Denemeleri eski Gemini oturumlarıyla aynı kaynakta ("arastirma") sayılır."""
+
+    source = "arastirma"
+    model = "yapay zekân"

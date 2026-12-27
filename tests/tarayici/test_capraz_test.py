@@ -38,7 +38,7 @@ def test_cross_test_tab_sits_right_of_strategy_ideas(app):
 
 def test_idea_goes_to_cross_test_and_discovery_symbols_are_not_counted(app):
     open_research(app)
-    run_research(app)  # sahte model, Emtia evreninde
+    run_research(app)  # Emtia evreninde
     select_row(app, "Ortalama üstü")
     app.page.click("#capraza-gonder")
     app.page.wait_for_selector("#capraz", state="visible")

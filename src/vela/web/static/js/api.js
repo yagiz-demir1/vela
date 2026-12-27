@@ -167,7 +167,6 @@ async function sendJson(method, url, payload) {
   return body;
 }
 
-export const fetchResearchKeys = () => getJson('/api/research/keys');
 export const fetchUniverses = () => getJson('/api/research/universes');
 export const fetchAssetTypes = () => getJson('/api/research/asset-types');
 export const postCodeParams = (code) => sendJson('POST', '/api/research/params', { code }); // G-830
@@ -194,7 +193,6 @@ export function runScan(condition, universe, sector = '') {
 }
 
 export const fetchScanSectors = () => getJson('/api/scan/sectors'); // G-650: sektör süzgeci
-export const translateScan = (text) => sendJson('POST', '/api/scan/natural', { text }); // G-650: yazıdan formüle
 
 // G-103: kayıtlı Python stratejileri.
 export const fetchSavedStrategies = () => getJson('/api/strategies');
@@ -257,10 +255,6 @@ export function fetchVersion() {
 export const checkForUpdate = () => getJson('/api/guncelleme'); // 10.12: Ayarlar → Hakkında
 export const fetchDataRefresh = () => getJson('/api/veri-guncelleme'); // 10.12: Ayarlar → Veri
 export const startDataRefresh = () => sendJson('POST', '/api/veri-guncelleme');
-// G-920: Ayarlar → Yapay zeka
-export const fetchGeminiKey = () => getJson('/api/gemini-anahtari');
-export const saveGeminiKey = (anahtar) => sendJson('POST', '/api/gemini-anahtari', { anahtar });
-export const deleteGeminiKey = () => sendJson('DELETE', '/api/gemini-anahtari');
 // G-1550: yapay zeka bağlantısı (MCP)
 export const fetchAiLink = () => getJson('/api/yapay-zeka-baglantisi');
 export const fetchAiPrograms = () => getJson('/api/yapay-zeka-baglantisi/programlar');

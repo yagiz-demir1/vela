@@ -68,7 +68,6 @@ from vela.data.yahoo_errors import failure_text
 from vela.web import error_log
 from vela.web import version as version_module
 from vela.web.alarms_api import register_alarm_routes
-from vela.web.answer_language import AnswerLanguage
 from vela.web.backup import register_backup_routes
 from vela.web.batch_api import register_batch_routes
 from vela.web.builder_api import register_builder_routes
@@ -83,7 +82,6 @@ from vela.web.compare_api import register_compare_routes
 from vela.web.custom_indicators_api import register_custom_indicator_routes
 from vela.web.data_refresh_api import register_data_refresh_routes
 from vela.web.factor_api import register_factor_routes
-from vela.web.gemini_key_api import register_gemini_key_routes
 from vela.web.score_api import register_score_routes
 from vela.web.forward_api import register_forward_routes
 from vela.web.account_api import register_account_routes
@@ -223,9 +221,9 @@ def main_page() -> Response:
 
 
 def create_app(source=None, store_root=None, hourly_source=None, financials_source=None,
-               results_db=None, research_proposer=None, research_runner=None, forward_fetch=None, paper_clock=None,
+               results_db=None, research_runner=None, forward_fetch=None, paper_clock=None,
                calendar_fetch=None, events_source=None, news_fetch=None,
-               news_refresh=None, fundamentals_pit_source=None, scan_ask=None,
+               news_refresh=None, fundamentals_pit_source=None,
                index_weights_fetch=None) -> FastAPI:
     """Uygulamayı kurar.
 
@@ -234,8 +232,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     hourly_source: saatlik fiyat kaynağı (`load_hourly` biçiminde); testlerde sahte kaynak verilir.
     financials_source: finansal tablo kaynağı (`get_financials` biçiminde); testlerde sahte kaynak verilir.
     results_db: deneme veritabanı (G-094); yoksa `VELA_SONUC_DB` ya da `results/sonuclar.sqlite`.
-    research_proposer, research_runner: araştırmanın modeli ve kod çalıştırıcısı (G-099); testlerde sahte,
-    yoksa Gemini ve ayrı süreç.
+    research_runner: strateji aramasının kod çalıştırıcısı (G-099); testlerde sahte, yoksa ayrı süreç.
     forward_fetch: ileri test günlüğünü indiren fonksiyon (06.12); testlerde sahte, yoksa GitHub.
     paper_clock: kağıt işlem kaydının şimdiki anı (07.12); testlerde sabit, yoksa saat.
     events_source: temettü, bölünme ve bilanço kaynağı (`get_corporate_actions` biçiminde); testlerde sahte.
@@ -243,11 +240,10 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     news_fetch: başlık akışı okuyucu; testlerde sahte, yoksa internet. news_refresh: "Başlıkları güncelle"
     (G-167: gizli arşiv + KAP/NSM); testlerde sahte, yoksa `news_sync.refresh`.
     fundamentals_pit_source: nokta-zamanlı finansal kaynak (G-285, `fundamentals_pit.load` biçiminde); testlerde sahte.
-    scan_ask: Tarayıcı'da yazıdan formül çeviren model (G-650; fabrika); testlerde sahte, yoksa Gemini. index_weights_fetch: endeks ağırlığı indiricisi (G-1621).
+    index_weights_fetch: endeks ağırlığı indiricisi (G-1621).
     """
     results_db = str(results_db or os.environ.get("VELA_SONUC_DB", DEFAULT_RESULTS_DB))
     app = FastAPI(title="Vela", docs_url=None, redoc_url=None, openapi_url=None)
-    app.add_middleware(AnswerLanguage)  # G-215: sayfa English ise Gemini de İngilizce cevaplar
     # G-185: beklenmeyen sunucu ve arayüz hataları bu bilgisayardaki hata kaydına (Ayarlar → Hata kaydı)
     error_log.install_hooks()
     error_log.register_error_log_routes(app, check_own_page=check_own_page)
@@ -524,15 +520,14 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         return prices
 
     register_research_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
-                             proposer_factory=research_proposer, runner=research_runner, prefetch=prefetch_daily,
+                             runner=research_runner, prefetch=prefetch_daily,
                              read_hours=lambda symbol, timeframe: clean_candles(read_or_download(symbol, timeframe)[0]))
     refresh_stored = partial(read_or_download, timeframe="1d", read=False)  # sadece depo tazelenir
     register_scan_routes(app, refresh_daily=refresh_stored,
                          store_root=store_root,
                          enrich=with_fundamentals,
                          prefetch=prefetch_daily,
-                         index_loader=lambda ticker, tf: clean_candles(read_or_download(ticker, tf)[0]),
-                         ask_factory=scan_ask)
+                         index_loader=lambda ticker, tf: clean_candles(read_or_download(ticker, tf)[0]))
     strategy_test = register_strategy_test_routes(app, read_or_download=read_or_download, read_daily=read_daily,
                                                   results_db=results_db, check_own_page=check_own_page)
     register_strategy_routes(app, check_own_page=check_own_page)
@@ -597,7 +592,6 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
 
     register_data_refresh_routes(app, store_root=store_root, refresh_one=force_download,
                                  check_own_page=check_own_page)
-    register_gemini_key_routes(app, check_own_page=check_own_page)  # G-920: Ayarlar → Yapay zeka
     register_backup_routes(app, check_own_page=check_own_page, results_db=results_db)  # G-186: Ayarlar → Yedekleme
     register_scorecard_routes(app)  # G-171: ileri test karnesi
     # 11.12: Haberler → Başlıklar ve grafikte şirket bildirimi işaretleri (aynı başlık arşivi)

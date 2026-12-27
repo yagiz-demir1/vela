@@ -69,12 +69,15 @@ def test_full_page_settings_scroll_down_in_a_small_window(app):
     app.open()
     app.page.click("#ayarlar")
     open_section(app, "yapay")
-    app.page.click("#ayarlar-gemini-bolum summary")
+    app.page.click("#ayarlar-baglanti-ac")
+    app.page.wait_for_selector("#ayarlar-baglanti-programlar .yz-satir")
     sizes = app.page.eval_on_selector("#ayarlar-penceresi", "d => [d.scrollWidth, d.clientWidth, d.scrollHeight, d.clientHeight]")
     assert sizes[0] <= sizes[1] and sizes[2] > sizes[3]
-    app.page.locator("#ayarlar-gemini-kaydet").scroll_into_view_if_needed()
+    app.page.locator("#ayarlar-baglanti-programlar .yz-satir").last.scroll_into_view_if_needed()
     menu = app.page.locator("#ayarlar-liste").bounding_box()
     content = app.page.locator(".ayar-icerik[data-bolum='yapay']").bounding_box()
+    app.page.evaluate("""() => fetch('/api/yapay-zeka-baglantisi', {method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({acik: false})})""")  # sunucu öbür testlerle ortak
     assert content["y"] >= menu["y"] + menu["height"]  # dar pencerede içerik menünün altında
     app.page.click("#ayarlar-kapat")
     assert not app.page.is_visible("#ayarlar-penceresi")
@@ -371,22 +374,14 @@ def test_uninstall_button_is_only_in_the_installed_program(app):
     assert app.problems == []
 
 
-def test_enter_in_a_settings_field_saves_instead_of_closing(app):
-    """G-1660: tam sayfada kutuya yazıp Enter'a basınca sayfa kapanmaz, değer kaydedilir."""
+def test_enter_in_a_settings_field_does_not_close_the_page(app):
+    """G-1660: tam sayfada kutuya yazıp Enter'a basınca sayfa kapanmaz."""
     app.open()
     app.page.click("#ayarlar")
-    open_section(app, "yapay")
-    saved = []
-
-    def answer(route):  # anahtar ağa ve dosyaya gitmez
-        if route.request.method != "GET":
-            saved.append(route.request.post_data)
-        route.fulfill(json={"var": bool(saved), "yer": "dosya" if saved else ""})
-
-    app.page.route("**/api/gemini-anahtari", answer)
-    app.page.click("#ayarlar-gemini-bolum summary")
-    app.page.fill("#ayarlar-gemini-anahtari", "AIza" + "x1Y2" * 9)
-    app.page.press("#ayarlar-gemini-anahtari", "Enter")
-    app.page.wait_for_function("() => document.getElementById('ayarlar-gemini-durum').textContent.includes('kaydedildi')")
-    assert len(saved) == 1 and app.page.is_visible("#ayarlar-penceresi")
+    app.page.evaluate("() => { document.getElementById('hesap-satiri').hidden = false; }")  # sahte sunucuda hesap kapalı
+    open_section(app, "hesap")
+    app.page.fill("#hesap-eposta", "a@ornek.com")
+    app.page.press("#hesap-eposta", "Enter")
+    app.page.wait_for_timeout(300)
+    assert app.page.is_visible("#ayarlar-penceresi")
     assert app.problems == []

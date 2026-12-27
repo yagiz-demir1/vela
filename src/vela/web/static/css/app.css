@@ -532,10 +532,8 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .aday-tablosu tbody tr.secili { background: var(--kenar); }
 .aday-tablosu td:first-child { max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
 .karar { font-size: 12px; }
-/* G-860: aday kaynağı düğmeleri; anahtar yoksa "Yapay zekayla" kilitli */
+/* G-860: aday kaynağı düğmeleri */
 .kaynak-secimi { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.kaynak-secimi .dugme:disabled { opacity: 0.45; cursor: not-allowed; }
-.kaynak-secimi .dugme:disabled::before { content: "🔒 "; }
 /* G-123: adayın öteki nakit varsayımıyla (faizli ↔ faizsiz) sonucu; asıl satırın altında, soluk */
 .kaynak-etiketi { margin-left: 6px; padding: 0 5px; border: 1px solid var(--kenar); border-radius: 8px; color: var(--soluk); font-size: 11px; }
 .aday-tablosu tr.karsilastirma-satiri td { color: var(--soluk); font-size: 12px; padding-top: 0; border-top: 0; }
@@ -1285,7 +1283,7 @@ html[lang="en"] .ayar-ek { display: none; }
   .ayar-oge { width: auto; }
   .ayar-govde { overflow: visible; }
 }
-/* G-1780: Ayarlar → Entegrasyon: yapay zeka programları ve Gemini anahtarı satırı */
+/* G-1780: Ayarlar → Entegrasyon: yapay zeka programları */
 #ayarlar-baglanti-programlar { max-width: 460px; }
 .ayar-alt-baslik .soru { font-weight: 400; }
 .ayar-alt-baslik .soru-metin > span { display: block; }
@@ -1298,9 +1296,6 @@ html[lang="en"] .ayar-ek { display: none; }
 .yz-ad.acik::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--yukari); }
 #ayarlar-baglanti-ekle { margin-top: 12px; }
 #ayarlar-baglanti-durum:not(:empty) { margin: 10px 0; }
-.ayar-gemini { margin-top: 16px; }
-.ayar-gemini > summary { width: max-content; color: var(--soluk); font-size: 12.5px; cursor: pointer; }
-.ayar-gemini[open] > summary { margin-bottom: 8px; }
 /* G-185: Ayarlar → Hata kaydı */
 .hata-kaydi { max-height: 260px; overflow: auto; margin: 0 0 10px; padding: 8px; font-size: 11px; line-height: 1.4; white-space: pre-wrap; word-break: break-word; color: var(--yazi); background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 6px; }
 .hata-kaydi[hidden] { display: none; }

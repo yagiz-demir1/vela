@@ -1,18 +1,15 @@
-"""G-098: Araştırma ajanı için Gemini önericisi ve anahtar okuma (sahte HTTP; ağa çıkılmaz)."""
+"""G-098: Gemini istemcisi (sunucudaki haber sınıflaması) ve anahtar okuma (sahte HTTP; ağa çıkılmaz)."""
 
 import io
 import json
 import urllib.error
 
-import pandas as pd
 import pytest
 
-from vela.research.gemini import GeminiProposer, QuotaExhausted, build_prompt, extract_codes
+from vela.research.gemini import GeminiProposer, QuotaExhausted
 from vela.research.keys import load_keys
 
 FREE, PAID = "ucretsiz-anahtar-123", "ucretli-anahtar-456"
-CODE_A = '@strateji(ad="A")\ndef a(f, g, p):\n    return f.close > g.sma(20), f.close < g.sma(20)\n'
-CODE_B = '@strateji(ad="B", parametreler={"n": 14})\ndef b(f, g, p):\n    return g.rsi(p.n) < 30, g.rsi(p.n) > 60\n'
 
 
 def answer(text):
@@ -130,63 +127,41 @@ def test_key_file_is_ignored_by_git():
     assert "/anahtarlar.env" in Path(".gitignore").read_text(encoding="utf-8").split()
 
 
-# --- Cevaptan kod --------------------------------------------------------------------------------
-
-def test_extract_codes_keeps_only_strategy_blocks():
-    text = f"Fikir 1:\n```python\n{CODE_A}```\nAçıklama\n```python\nprint('yok')\n```\n```\n{CODE_B}```"
-    assert extract_codes(text) == [CODE_A.strip(), CODE_B.strip()]
-    assert extract_codes("kod yok") == []
-
-
-# --- İstem ---------------------------------------------------------------------------------------
-
-def test_prompt_has_request_format_indicators_and_history():
-    history = [
-        {"name": "Ortalama üstü", "code": CODE_A, "error": None, "sharpe": 0.81, "total_return": 0.42,
-         "benchmark_return": 0.35, "trades": 40, "windows_beaten": "3/5", "lookahead": False},
-        {"name": None, "code": "bozuk", "error": "Sözdizimi hatası: satır 2", "result": None},
-    ]
-    prompt = build_prompt("BIST30'da trend takip eden stratejiler", history, count=3)
-    for text in ("BIST30'da trend takip eden stratejiler", "@strateji", "3 yeni", "g.sma", "g.macd", "hist",
-                 "Ortalama üstü", "0.81", "3/5", "Sözdizimi hatası", "shift(-"):
-        assert text in prompt, text
-
-
 # --- Model sırası, ücretli anahtar, hatalar ------------------------------------------------------
 
-def test_propose_returns_codes_and_counts_usage():
-    gemini, http, _ = proposer([answer(f"```python\n{CODE_A}```\n```python\n{CODE_B}```")])
-    assert gemini.propose("istek", [], 2) == [CODE_A.strip(), CODE_B.strip()]
+def test_ask_returns_the_answer_and_counts_usage():
+    gemini, http, _ = proposer([answer("A")])
+    assert gemini.ask("istek") == "A"
     assert http.requests[0]["key"] == FREE and "/models/m1:generateContent" in http.requests[0]["url"]
     assert gemini.usage == {"m1": 1, "paid_requests": 0}
 
 
 def test_daily_quota_moves_to_next_model_then_to_paid_key():
     responses = [http_error(429, quota(daily=True)), http_error(404, {"error": {}}),
-                 answer(f"```python\n{CODE_A}```")]
+                 answer("A")]
     gemini, http, waits = proposer(responses)
-    assert gemini.propose("istek", [], 1) == [CODE_A.strip()]
+    assert gemini.ask("istek") == "A"
     assert [r["key"] for r in http.requests] == [FREE, FREE, PAID]
     assert "/models/p1:" in http.requests[-1]["url"] and gemini.usage["paid_requests"] == 1
     assert waits == []
     # Sonraki öneri doğrudan ücretli anahtarla (ücretsiz modeller bu oturumda dolu).
-    http.responses.append(answer(f"```python\n{CODE_B}```"))
-    gemini.propose("istek", [], 1)
+    http.responses.append(answer("B"))
+    gemini.ask("istek")
     assert http.requests[-1]["key"] == PAID
 
 
 def test_minute_quota_and_server_errors_wait_and_retry():
     responses = [http_error(429, quota(daily=False)), http_error(503, {"error": {}}),
-                 urllib.error.URLError("bağlantı yok"), answer(f"```python\n{CODE_A}```")]
+                 urllib.error.URLError("bağlantı yok"), answer("A")]
     gemini, http, waits = proposer(responses)
-    assert gemini.propose("istek", [], 1) == [CODE_A.strip()]
+    assert gemini.ask("istek") == "A"
     assert len(http.requests) == 4 and waits[0] == pytest.approx(9.0)  # retryDelay 7 sn + 2
 
 
 def test_free_quota_without_paid_key_stops_with_message_without_keys():
     gemini, _, _ = proposer([http_error(429, quota(True)), http_error(429, quota(True))], paid=None)
     with pytest.raises(QuotaExhausted) as error:
-        gemini.propose("istek", [], 1)
+        gemini.ask("istek")
     assert "kota" in str(error.value).lower() and FREE not in str(error.value)
 
 
@@ -194,7 +169,7 @@ def test_paid_credit_exhausted_stops():
     billing = http_error(400, {"error": {"message": "Your prepayment credits are depleted."}})
     gemini, _, _ = proposer([http_error(429, quota(True)), http_error(429, quota(True)), billing])
     with pytest.raises(QuotaExhausted) as error:
-        gemini.propose("istek", [], 1)
+        gemini.ask("istek")
     assert "kredi" in str(error.value).lower() and PAID not in str(error.value)
 
 
@@ -239,48 +214,6 @@ def test_no_answer_after_every_attempt_is_its_own_kind_of_model_error():
 def test_missing_free_key_is_a_clear_error():
     with pytest.raises(QuotaExhausted, match="anahtar"):
         GeminiProposer({"free": None, "paid": None})
-
-
-def test_prompt_describes_the_test_conditions_only_when_given():
-    from vela.web.assumptions import Assumptions, describe_for_model
-    realistic = describe_for_model(Assumptions(execution="next_open", cash="rate", currency="USD"), 10)
-    prompt = build_prompt("Trend", [], count=2, conditions=realistic)
-    assert "Test koşulları:" in prompt
-    for text in ("bir gün sonra", "politika faizini", "USD", "10 baz puanı", "reel getiri"):
-        assert text in prompt, text
-    plain = describe_for_model(Assumptions(), 5)
-    assert "kapanışında işlem yapılır" in plain and "getiri kazanmaz" in plain and "kendi para biriminde" in plain
-    assert "Test koşulları:" not in build_prompt("Trend", [], count=2)
-
-
-def test_research_start_gives_the_session_conditions_to_the_model(tmp_path, monkeypatch):
-    from fastapi.testclient import TestClient
-    from vela.ui import watchlists
-    from vela.web.app import create_app
-
-    class Recording:
-        model, usage, conditions = "sahte", {}, ""
-
-        def propose(self, request, history, count):
-            seen.append(self.conditions)
-            return []
-
-    seen: list[str] = []
-    watchlists.save_watchlist("Bankalar", ["GARAN.IS"])
-    index = pd.bdate_range("2020-01-01", "2021-12-31", name="date")
-    frame = pd.DataFrame({"open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0}, index=index)
-    app = create_app(source=lambda *a: frame, store_root=tmp_path / "depo", results_db=tmp_path / "s.sqlite",
-                     research_proposer=lambda keys: Recording())
-    client = TestClient(app, base_url="http://127.0.0.1:8000")
-    body = {"request": "Trend", "universe": "Bankalar", "budget": 1, "cost_bps": 7,
-            "assumptions": {"execution": "next_open", "borrow_bps": 0, "currency": "local", "cash": "rate"}}
-    response = client.post("/api/research/start", json=body, headers={"Origin": "http://127.0.0.1:8000"})
-    assert response.status_code == 200, response.text
-    import time
-    deadline = time.monotonic() + 20
-    while not seen and time.monotonic() < deadline:
-        time.sleep(0.05)
-    assert seen and "politika faizini" in seen[0] and "7 baz puanı" in seen[0]
 
 
 # --- Ücretli anahtara geçiş (G-155) ---

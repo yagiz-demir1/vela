@@ -116,13 +116,15 @@ On Windows, the installed Velmast opens the same interface in its own window.
 
 ### Backtest
 
-The "Backtest" tab (named "Strategy ideas" before 19.12) opens the research page. You write the request (for example "find trend-following strategies on BIST30"); Gemini writes candidate strategies. Each candidate is tested only on the development period. The final period is opened once per candidate.
+The "Backtest" tab tests your own strategy, the ready-made templates, or ideas written by your own AI program. Every candidate is tested only on the development period; the final period is opened once per candidate.
 
-You add the Gemini key yourself; the key stays on your computer and never enters the repository:
+Velmast calls no AI model itself and asks for no API key. You connect the AI program you already use (Claude Code, Gemini CLI, Codex, Cursor or another MCP client):
 
-1. Get a free key from [Google AI Studio](https://aistudio.google.com/apikey).
-2. Paste it in Settings → AI → "Save". It is checked with Google and written to `anahtarlar.env` in `%LOCALAPPDATA%\Velmast` (the repository folder when running from source).
-3. Optional: so that a paid key is used when the free quota runs out, add the line `GEMINI_UCRETLI_API_KEY=...` to that file.
+1. Settings → Integrations → "Connect your AI". Velmast writes the connection into that program's settings; the link works while Velmast is open, only on this computer.
+2. Backtest → "With AI": write what you are looking for and press "Copy request".
+3. Paste it into your AI program. It writes the strategies, tests them through Velmast, and the results open on the page.
+
+The Screener's "describe it in words" row works the same way: the AI program answers with a formula to paste.
 
 News archive (optional): so that News → "Update headlines" also downloads the hourly headline archive from the private `vela-veri` repository, paste a data key in Settings → Data → "Save key" (it is checked and written to the same file; the data pack with prices and financials then downloads too). Create the key at GitHub → Settings → Developer settings → Fine-grained tokens, only for the `vela-veri` repository and with the "Contents: Read-only" permission.
 

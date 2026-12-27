@@ -27,7 +27,6 @@ DAILY, WEEKLY = "1d", "1w"
 HOURLY = ("1h", "2h", "4h")
 TIMEFRAMES = (*HOURLY, DAILY, WEEKLY)
 NAMES = {"1h": "1 saatlik", "2h": "2 saatlik", "4h": "4 saatlik", DAILY: "günlük", WEEKLY: "haftalık"}
-UNITS = {**dict.fromkeys(HOURLY, "saat"), DAILY: "gün", WEEKLY: "hafta"}
 HOURLY_TIMEOUT = (60.0, 10.0, 300.0)  # saniye: taban, sembol başına, en çok (takılan kod atölyeyi uzun süre kilitlemesin)
 WEEKLY_NOTE = "Haftalık mum: karar haftanın son işlem gününün kapanışında verilir; ölçüler günlük sermayeden."
 HOURLY_NOTE = ("{name} mum: karar mumun kapanışında, işlem sonraki mumun açılışında. Ölçüler gün sonu (UTC) sermayesinden; "
@@ -75,18 +74,6 @@ def notes(timeframe: str | None) -> list[str]:
 def tracking_notes(code: str) -> list[str]:
     """Kâğıt takibin mum notu; günlükte yok."""
     return [TRACKING_NOTE] if bar_of(code) == WEEKLY else []
-
-
-def for_model(timeframe: str | None) -> list[str]:
-    """Yapay zekâya verilen istemde mum boyu satırı; günlükte yok."""
-    if timeframe in (None, DAILY):
-        return []
-    name = NAMES[timeframe]
-    lines = [f'- Mumlar: kod {name} mumlarda çalışır. Bu istemde "günlük" ya da "gün" geçen yerde {name} mum anla; '
-             "gösterge uzunlukları bu mumların sayısıdır."]
-    if timeframe in HOURLY:
-        lines.append("- Faiz, makro, endeks ve sektör göstergeleri kullanılamaz.")
-    return lines
 
 
 def refusal(timing: str, layered: bool, ordered: bool) -> str | None:

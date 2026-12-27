@@ -3,7 +3,7 @@
 
 import { expandPanel } from './panel-collapse.js';
 import {
-  fetchResearchKeys, fetchResearchSessions, fetchResearch, fetchResearchCandidate, startResearch, stopResearch, runFinalTest,
+  fetchResearchSessions, fetchResearch, fetchResearchCandidate, startResearch, stopResearch, runFinalTest,
   fetchSavedStrategies, fetchSavedStrategy,
 } from './api.js';
 import { bindPageButton, onPageChange, showPage } from './pages.js';
@@ -15,7 +15,8 @@ import { equityChart } from './equity-chart.js';
 import { EXAMPLE_GROUPS, OWN_CODE_EXAMPLES } from './own-code-examples.js';
 import { openCrossTest } from './cross-test.js';
 import { sentFields, showSent } from './sent-test.js';
-import { openSettings } from './settings.js';
+import { giveAiRequest } from './ai-request.js';
+import { t } from './i18n.js';
 import { HOURLY_BARS, barOf, editorCode, withBar } from './bar-line.js';
 import { BAR_NAMES, borrowBar, choose as chooseBar, chosenBar, setupBars } from './research-bars.js';
 import { buildsOwnRules, openRules, rulesTest, setupRules } from './research-rules.js';
@@ -25,6 +26,8 @@ import { loadSavedList, loadTrackings, loadTrackLists, saveRow, setupSavedList }
 import { localCode } from './code-notes.js';
 
 const POLL_MS = 2000;
+const IDEAS_MS = 3000;
+const MAX_IDEAS = 40; // sunucudaki research_api.MAX_IDEAS
 const MAX_ROWS = 500; // G-906
 const CONFIRM_MS = 4000;
 const CHANCE_LIMIT = 0.05; // G-885: sunucudaki vela.validation.luck.ALPHA
@@ -42,7 +45,8 @@ const page = {
   sent: null, // G-1263: Sonuç geçmişinden gönderilen strateji
   full: null, // G-906: kısa cevaplı oturumda seçili adayın tam hali
   tested: null, // G-1646: bu açılışta başlatılan son test ve o andaki kaynak ile semboller
-  confirmTimer: null, keys: null, refreshToken: 0,
+  confirmTimer: null, refreshToken: 0,
+  ideasAfter: null, ideasTimer: null, // G-1781: istek kopyalandı; bu numaradan sonraki yapay zekâ oturumu beklenir
   sort: null, // 12.12: { column, direction: 1 artan | -1 azalan }; null ise adaylar geliş sırasında
 };
 
@@ -55,7 +59,7 @@ const capital = (text) => text.charAt(0).toLocaleUpperCase('tr-TR') + text.slice
 async function openPage() {
   page.inputError = null;
   const token = page.refreshToken;
-  await Promise.all([loadKeys(), loadUniverses(), loadSavedList(), loadTrackLists(), loadTrackings(), loadOwnCodeList(), openRules()]);
+  await Promise.all([loadUniverses(), loadSavedList(), loadTrackLists(), loadTrackings(), loadOwnCodeList(), openRules()]);
   if (page.sent) showSent('arastirma', page.sent, { onCancel: dropSent, fill: fillSent });
   if (page.sessionId === null) {
     const sessions = await fetchResearchSessions().catch(() => []);
@@ -65,48 +69,25 @@ async function openPage() {
   if (token !== page.refreshToken) return; // sayfa yüklenirken test başlatıldı: eski oturum üstüne yazılmaz
   if (page.sessionId !== null) await refresh();
   else renderStatus(null);
+  waitForIdeas();
 }
 
-// --- Anahtar ve evrenler -------------------------------------------------------
+// --- Aday kaynağı ve evrenler -------------------------------------------------------
 
-// G-810: aday kaynağı ("gemini", "sablon" ya da G-828 "kendi"); seçim saklanır. Gemini dışında anahtar istenmez.
-// G-860 (19.12): kaynaklar görünür düğmelerdir; anahtar yoksa sadece "Yapay zekayla" kilitlidir.
+// G-810: aday kaynağı ("sablon", G-828 "kendi" ya da G-1781 "yapay": bağlı yapay zekâ programı); seçim saklanır. Sitede
+// yapay zekâ bağlantısı yoktur.
 const SOURCE_KEY = 'vela.arastirma.kaynak';
 const OWN_CODE_KEY = 'vela.arastirma.kod'; // G-828: kendi yazdığın kod
-const SOURCE_LABELS = { gemini: 'Gemini', sablon: 'Şablon', kendi: 'Kendi', parametre: 'Parametre' };
-const SOURCES = ['kendi', 'sablon', 'gemini'];
-let currentSource = 'gemini';
+const SOURCE_LABELS = { gemini: 'Gemini', yapay: 'Yapay zeka', sablon: 'Şablon', kendi: 'Kendi', parametre: 'Parametre' };
+const SOURCES = document.documentElement.dataset.kip === 'web' ? ['kendi', 'sablon'] : ['kendi', 'sablon', 'yapay'];
+let currentSource = 'sablon';
 const chosenSource = () => currentSource;
 const ownRules = () => currentSource === 'sablon' && buildsOwnRules(); // G-1642: koşulları kullanıcı kurdu
 const sourceButtons = () => [...$('arastirma-kaynak').querySelectorAll('button[data-kaynak]')];
-// Anahtar dosyası yoksa yapay zekâ kaynağı kullanılamaz (sahte modelli testte anahtar istenmez).
-const aiLocked = () => Boolean(page.keys && page.keys.required && !page.keys.free);
 let applySource = () => {};
 
-function showKeyWarning() {
-  const warning = $('anahtar-uyarisi');
-  const locked = aiLocked();
-  for (const button of sourceButtons()) {
-    button.disabled = locked && button.dataset.kaynak === 'gemini';
-    button.setAttribute('aria-pressed', String(button.dataset.kaynak === currentSource));
-  }
-  warning.hidden = !locked;
-  if (locked) {
-    const button = element('button', 'dugme', 'Gemini anahtarını gir');
-    button.type = 'button';
-    button.addEventListener('click', () => openSettings('yapay')); // G-920
-    warning.replaceChildren(`🔒 "Yapay zekayla" için Gemini anahtarı gerekir (Google AI Studio'da ücretsiz alınır). "Kendi stratejini yaz" ve "Kalıplarla backtest" anahtarsız çalışır. Anahtar dosyası: ${page.keys.file}`, ' ', button);
-  }
-}
-
-let keysRequest = 0;
-async function loadKeys() {
-  const mine = ++keysRequest;
-  const found = await fetchResearchKeys().catch(() => null);
-  if (mine !== keysRequest) return; // geç gelen eski cevap yeni girilen anahtarı kilitlemesin
-  page.keys = found;
-  if (aiLocked() && currentSource === 'gemini') applySource('sablon'); // kilitli seçenek seçili kalmaz
-  showKeyWarning();
+function markSource() {
+  for (const button of sourceButtons()) button.setAttribute('aria-pressed', String(button.dataset.kaynak === currentSource));
 }
 
 /** G-828: "Kayıtlı stratejiden yükle" kutusu (strateji kaydedilince ya da sayfa açılınca yenilenir). */
@@ -221,9 +202,10 @@ function setupOwnCode() {
 
 function setupSource() {
   let saved = null;
-  try { saved = localStorage.getItem(SOURCE_KEY); } catch { /* varsayılan Gemini */ }
+  try { saved = localStorage.getItem(SOURCE_KEY); } catch { /* varsayılan kalıplar */ }
+  if (saved === 'gemini') saved = 'yapay'; // G-1781'den önceki ad
   applySource = (source, remember = false) => {
-    currentSource = SOURCES.includes(source) ? source : 'gemini';
+    currentSource = SOURCES.includes(source) ? source : 'sablon';
     if (remember) {
       try { localStorage.setItem(SOURCE_KEY, currentSource); } catch { /* seçim bu oturumda geçerli */ }
     }
@@ -232,24 +214,23 @@ function setupSource() {
     $('arastirma-kod-satiri').hidden = !own;
     $('arastirma-kalip-satiri').hidden = !ownRules();
     $('kosul-kip').hidden = currentSource !== 'sablon';
-    $('arastirma-istegi').hidden = currentSource !== 'gemini'; // istek yalnız yapay zekaya yazılır
-    $('arastirma-baslat').textContent = single ? 'Test et' : currentSource === 'sablon' ? 'Kalıpları test et' : 'Fikir üret ve test et';
-    // G-903: yapay zekaya özel alan ve notlar öbür kaynaklarda görünmez; kendi kodunda tek aday vardır, sayısı sorulmaz.
-    $('arastirma-istek-basina').closest('label').hidden = currentSource !== 'gemini';
+    $('arastirma-istegi').hidden = currentSource !== 'yapay'; // istek yalnız yapay zekaya yazılır
+    $('arastirma-baslat').textContent = single ? 'Test et' : currentSource === 'sablon' ? 'Kalıpları test et' : 'İsteği kopyala';
+    if (currentSource !== 'yapay') $('arastirma-yz-not').hidden = true;
+    // G-903: kendi kodunda tek aday vardır, sayısı sorulmaz.
     $('arastirma-butce').closest('label').hidden = single;
     for (const note of document.querySelectorAll('#arastirma-amac-notu [data-kaynak-notu]')) {
       note.hidden = note.dataset.kaynakNotu !== currentSource;
     }
     $('arastirma-amac-notu').hidden = ownRules(); // form kendini anlatır
-    // Durumdaki model satırları da kaynağa bağlı; ekranda bir hata mesajı varsa üstüne yazılmaz.
+    // Ekranda bir hata mesajı varsa üstüne yazılmaz.
     const shown = $('arastirma-durum').dataset.durum;
     if (page.data ? shown === page.data.session.status : shown === 'bos') renderStatus(page.data);
     markPrevious();
-    showKeyWarning();
+    markSource();
   };
   for (const button of sourceButtons()) {
     button.addEventListener('click', () => {
-      if (button.disabled) return;
       if (button.dataset.kaynak !== 'kendi') dropSent();
       applySource(button.dataset.kaynak, true);
       if (currentSource !== 'kendi') return;
@@ -324,14 +305,6 @@ function warningSign(text) {
   return sign;
 }
 
-/** G-808: "Model istekleri N · tahmini ≈ X ¢" (tabloda olmayan ücretli model varsa maliyet bilinmiyor). */
-function costText(usage) {
-  if (usage.usd === null || usage.usd === undefined) {
-    return `${usage.requests} · tahmini maliyet bilinmiyor (${(usage.unknown ?? []).join(', ')} fiyat tablosunda yok)`;
-  }
-  return `${usage.requests} · tahmini ≈ ${decimal(usage.usd * 100)} ¢`;
-}
-
 /** Formdaki kaynak, semboller ve mum: ekrandaki sonuç bunlarla mı çıktı? */
 const formNow = () => JSON.stringify([currentSource, ownRules(), universeRequest(), chosenBar()]);
 
@@ -353,8 +326,7 @@ function renderStatus(data) {
   $('arastirma-durdur').hidden = !running;
   if (page.inputError && !running) return;
   if (!data) {
-    status.replaceChildren(element('span', '', currentSource === 'gemini'
-      ? 'Henüz fikir yok. İsteğini yazıp "Fikir üret ve test et"e bas.' : 'Henüz sonuç yok.'));
+    status.replaceChildren(element('span', '', 'Henüz sonuç yok.'));
     status.dataset.durum = 'bos';
     markPrevious();
     return;
@@ -383,14 +355,9 @@ function renderStatus(data) {
   items.push(statusItem('Varsayımlar', session.assumptions
     ? `${assumptionsLabel({ ...session.assumptions, ...execution })}${session.assumptions.cash === 'rate' ? '' : ' · nakit faizsiz'}`
     : 'eski hesap (kapanışta işlem, nakit faizsiz)'));
-  // G-903: model satırları yalnız yapay zeka oturumunda ve "Yapay zekayla" seçiliyken; değilse oturumun kaynağı yazılır.
-  const aiSession = (session.source ?? 'gemini') === 'gemini';
-  const showModel = aiSession && currentSource === 'gemini';
+  const aiSession = ['gemini', 'yapay'].includes(session.source ?? 'gemini'); // "gemini": G-1781'den önceki oturumlar
   const sourceName = aiSession ? 'Yapay zekayla' : data.model;
-  if (!showModel && sourceName) items.push(statusItem('Kaynak', sourceName));
-  if (showModel && data.model) items.push(statusItem('Model', data.model));
-  if (showModel && session.usage) items.push(statusItem('Model istekleri', costText(session.usage)));
-  // G-811: istek başına çok aday istemek kaliteyi düşürebilir; hatalı aday oranı karşılaştırma için görünür.
+  if (sourceName) items.push(statusItem('Kaynak', sourceName));
   if (data.candidates.length) {
     const faulty = data.candidates.filter((c) => c.error).length;
     items.push(statBox('Hatalı aday', `${faulty} / ${data.candidates.length}`, faulty ? 'uyari' : 'sifir'));
@@ -729,17 +696,84 @@ async function loadFullCandidate(chosen) {
 
 // --- Başlat, durdur, atölyeye taşı -----------------------------------------------
 
-async function start() {
+/** G-1781: bağlı yapay zekâ programına yapıştırılacak istek: isteğin kendisi ve sayfadaki ayarlar. */
+function ideasRequest(wish) {
+  const settings = { mode: 'ideas', note: wish.slice(0, 500), ...testSettings() };
+  const count = Math.min(MAX_IDEAS, Math.max(1, Number.parseInt($('arastirma-butce').value, 10) || MAX_IDEAS));
+  return [
+    t("Velmast'ın MCP araçlarıyla strateji fikirleri üret ve test et."),
+    `${t('İstek')}: ${wish}`,
+    t('1. Rehberin "code" ve "results" konularını oku.'),
+    t(`2. En çok ${count} farklı strateji yaz; her birinin bir gerekçesi olsun.`),
+    t('3. Hepsini tek bir start_search ile test et; kodları "codes" alanına, şu ayarlarla:'),
+    JSON.stringify(settings),
+    t('4. Sonucu kısaca anlat: hangisi şans testini geçti, hangisi geçmedi.'),
+  ].join('\n');
+}
+
+function testSettings() {
+  const cost = Number.parseFloat($('arastirma-maliyet').value);
+  return {
+    ...universeRequest(), // G-570: liste ya da elle seçilen hisseler
+    timeframe: chosenBar(), // G-1712
+    cost_bps: Number.isFinite(cost) && cost >= 0 ? cost : 10,
+    ...($('arastirma-baslangic').value && { start: $('arastirma-baslangic').value }), // G-1037
+    assumptions: getAssumptions(), // G-123: strateji paneliyle aynı varsayımlar ("⚙")
+  };
+}
+
+async function requestIdeas() {
   page.inputError = null;
-  const button = $('arastirma-baslat');
-  const built = ownRules();
-  const source = built ? 'kendi' : chosenSource();
-  let request = source === 'gemini' ? $('arastirma-istegi').value.trim() : ''; // kalıp taramasına adını sunucu verir
-  let code = source === 'kendi' && !built ? $('arastirma-kodu').value.trim() : '';
-  if (!request && source === 'gemini') {
+  const wish = $('arastirma-istegi').value.trim();
+  if (!wish) {
     renderInputError('Önce isteğini yaz.');
     return;
   }
+  const { symbols } = universeRequest();
+  if (symbols && !symbols.length) {
+    renderInputError('Önce test edilecek en az bir hisse ekle.');
+    return;
+  }
+  const given = await giveAiRequest($('arastirma-yz-not'), ideasRequest(wish),
+    'İstek kopyalandı. Yapay zeka programına yapıştır; sonuçlar hazır olunca burada açılır.');
+  if (!given) return;
+  const sessions = await fetchResearchSessions().catch(() => []);
+  page.ideasAfter = sessions[0]?.id ?? 0;
+  waitForIdeas();
+}
+
+/** İstek kopyalandıysa yapay zekânın başlattığı arama bu sayfada kendiliğinden açılır. */
+function waitForIdeas() {
+  clearTimeout(page.ideasTimer);
+  if (page.ideasAfter === null || document.body.dataset.sayfa !== 'arastirma') return;
+  page.ideasTimer = setTimeout(async () => {
+    const sessions = await fetchResearchSessions().catch(() => []);
+    const found = page.ideasAfter === null ? null : sessions.find((item) => item.source === 'yapay' && item.id > page.ideasAfter);
+    if (!found) {
+      waitForIdeas();
+      return;
+    }
+    page.ideasAfter = null;
+    $('arastirma-yz-not').hidden = true;
+    page.tested = { id: found.id, form: formNow() };
+    page.sessionId = found.id;
+    page.selected = null;
+    await refresh();
+  }, IDEAS_MS);
+}
+
+async function start() {
+  if (currentSource === 'yapay') {
+    await requestIdeas();
+    return;
+  }
+  page.inputError = null;
+  page.ideasAfter = null;
+  const button = $('arastirma-baslat');
+  const built = ownRules();
+  const source = built ? 'kendi' : chosenSource();
+  let request = ''; // kalıp taramasına adını sunucu verir
+  let code = source === 'kendi' && !built ? $('arastirma-kodu').value.trim() : '';
   if (source === 'kendi' && !built && !code) {
     renderInputError('Önce strateji kodunu yaz ya da kayıtlı bir stratejiyi yükle.');
     return;
@@ -748,14 +782,12 @@ async function start() {
     renderInputError('Bu kod saatlik mumla çalışıyor: kripto sembol seç ya da Mum seçimini değiştir.');
     return;
   }
-  const target = universeRequest(); // G-570: liste ya da elle seçilen hisseler
-  if (target.symbols && !target.symbols.length) {
+  const settings = testSettings();
+  if (settings.symbols && !settings.symbols.length) {
     renderInputError('Önce test edilecek en az bir hisse ekle.');
     return;
   }
   const budget = Number.parseInt($('arastirma-butce').value, 10);
-  const perRequest = Number.parseInt($('arastirma-istek-basina').value, 10); // G-811: 5–10
-  const cost = Number.parseFloat($('arastirma-maliyet').value);
   const form = formNow();
   button.disabled = true;
   stopPolling();
@@ -775,14 +807,8 @@ async function start() {
       request,
       source,
       ...(code ? { code } : {}),
-      ...target,
-      timeframe: chosenBar(), // G-1712
+      ...settings,
       budget: Number.isFinite(budget) ? budget : 40,
-      // G-903: yalnız yapay zeka kaynağının ayarı; öbürlerinde alan gizlidir ve gönderilmez.
-      ...(currentSource === 'gemini' && { per_request: Number.isFinite(perRequest) ? Math.min(10, Math.max(5, perRequest)) : 10 }),
-      cost_bps: Number.isFinite(cost) && cost >= 0 ? cost : 10,
-      ...($('arastirma-baslangic').value && { start: $('arastirma-baslangic').value }), // G-1037
-      assumptions: getAssumptions(), // G-123: strateji paneliyle aynı varsayımlar ("⚙")
       ...sentFields(page.sent),
     });
     page.tested = { id: sessionId, form };
@@ -826,7 +852,6 @@ export function openResearchCandidate(sessionId, candidateId) {
 }
 
 export function setupResearchPage() {
-  document.addEventListener('vela:gemini-anahtari', loadKeys); // G-920: anahtar girilince kilit hemen açılır
   bindPageButton('arastirma', openPage);
   function closeSettings() {
     const settings = $('arastirma-ayarlar');
@@ -837,6 +862,7 @@ export function setupResearchPage() {
   onPageChange((now, previous) => {
     if (previous === 'arastirma') {
       stopPolling(); // sayfadan çıkınca yoklama durur
+      clearTimeout(page.ideasTimer);
       setReportBig(false); // G-770: dönüşte aday tablosu ve üst kısım görünür olsun
       closeSettings();
     }

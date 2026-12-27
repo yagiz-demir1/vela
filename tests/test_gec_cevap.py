@@ -15,7 +15,6 @@ from fastapi.testclient import TestClient
 from starlette.responses import PlainTextResponse
 
 from vela.web import late_answer
-from vela.web.answer_language import AnswerLanguage
 from vela.web.app import create_app
 
 PENDING, READY = late_answer.PENDING, late_answer.READY
@@ -26,7 +25,6 @@ def slow(monkeypatch):
     """Kapısı test açana kadar bekleyen küçük program; ara katmanlar gerçek programdaki gibi iç içe."""
     monkeypatch.setattr(late_answer, "WAIT", 0.05)
     app, gate, done = FastAPI(), threading.Event(), []
-    app.add_middleware(AnswerLanguage)
 
     @app.middleware("http")  # gerçek programdaki hata kaydı katmanı gibi (BaseHTTPMiddleware)
     async def around(request, call_next):

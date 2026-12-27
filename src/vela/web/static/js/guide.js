@@ -76,10 +76,13 @@ const STEPS = [
   {
     title: 'Strateji atölyesi: geriye dönük test',
     text: [
-      '1. İsteğini yaz ve "Fikir üret ve test et"e bas. Model strateji önerir, Velmast onu aynı kurallarla test eder.',
-      '2. "Kendi stratejini yaz" ve "Kalıplarla backtest" anahtarsız (kendi koşullarını kodsuz kur); "Yapay '
-        + 'zekayla" Gemini anahtarı ister.',
-      '3. Gemini anahtarı Google AI Studio\'dan ücretsiz alınır; nasıl alınacağı ve girileceği yer: Ayarlar → Entegrasyon.',
+      '1. "Kalıplarla backtest"te koşullarını kodsuz kur ya da "Kendi stratejini yaz"da kodunu yaz.',
+      '2. Sembolü seç ve test et; her strateji aynı kurallarla al-tut\'la kıyaslanır.',
+      '3. "Yapay zekayla": isteği kopyalayıp bağlı yapay zeka programına yapıştır. Bir kez bağlanır: Ayarlar → Entegrasyon.',
+    ],
+    siteText: [
+      '1. "Kalıplarla backtest"te koşullarını kodsuz kur ya da "Kendi stratejini yaz"da kodunu yaz.',
+      '2. Sembolü seç ve test et; her strateji aynı kurallarla al-tut\'la kıyaslanır.',
     ],
     target: () => $('sayfa-arastirma'),
     page: 'arastirma',

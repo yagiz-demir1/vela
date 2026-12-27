@@ -126,6 +126,23 @@ _CONTEXT = """Background tools. They test nothing and count no trial.
 - index_info: members and weights are today's. Picking today's largest members for a test is hindsight; give start_search the
   `universe` instead, which also uses former members. statistics cover the 5 years before the reserved period."""
 
+_SCAN = """Scan formulas: which symbols of a list meet a condition on their last daily candle. A formula looks like a Python expression.
+
+- Prices: open, high, low, close, volume. Operators: + - * / **, < <= > >= (no == or !=), and, or, not, parentheses.
+- The result must be true or false. No look-ahead: shift needs n >= 0. Lengths are plain numbers.
+- Series functions, x is a price or an expression: sma(x, n), ema(x, n), rsi(x, n), stdev(x, n), highest(x, n), lowest(x, n), sum(x, n),
+  shift(x, n) (value n candles ago), change(x) or change(x, n), abs(x), log(x), max(a, b), min(a, b), iff(condition, a, b),
+  crosses_above(a, b), crosses_below(a, b), bars_since(condition), value_when(condition, x).
+- Indicators: the names of guide topic "indicators" without g., numbers only, no price argument: macd(12, 26, 9, column="signal"),
+  bollinger(20, 2, column="lower"). Valuation: fk() < 10 (P/E), pddd() (P/B). column: which output; the first is the default.
+- Ready examples: scan_presets with `find`.
+- Vague words: use a common threshold and tell the user which one: rising volume = volume > 1.5 * sma(volume, 20), oversold = rsi(close, 14) < 30.
+- A sector is not part of the formula: pass it as `sector` or tell the user to pick it next to the formula. News, foreign holdings and
+  broker data cannot be expressed; say so instead of inventing something.
+- When the user wants the formula for the app, check it with scan and check_only=true, then give the formula, the sector and the list.
+
+Sectors: """
+
 _RESULTS = """Reading results.
 
 - Answers are short: rows come as `columns` and `rows`, empty fields are left out, long notes keep their first sentence (…). get_result with detail=true gives
@@ -153,7 +170,7 @@ INDICATOR_HEAD = ("Indicators are called on g, e.g. g.rsi(14). seri = one Series
                   "valuation ratios known on that day, e.g. g.fk() (P/E), g.pddd() (P/B), g.roe().\n")
 
 
-TOPICS = ("code", "timing", "orders", "futures_options", "settings", "results", "indicators", "examples", "conditions", "context")
+TOPICS = ("code", "timing", "orders", "futures_options", "settings", "results", "indicators", "examples", "conditions", "scan", "context")
 
 
 def _found(parts: list[str], find: str, names: list[str], what: str) -> str:
@@ -177,5 +194,5 @@ def topic_text(topic: str, defaults: dict, find: str = "") -> str:
         return _found([f"# {name}\n{code}" for name, code in examples], find, [name for name, _ in examples], "Examples")
     texts = {"code": _CODE.replace("IMPORTS", ", ".join(ALLOWED_IMPORTS)), "timing": _TIMING, "orders": _ORDERS, "futures_options": _LAYERS,
              "settings": _SETTINGS.replace("DEFAULTS", ", ".join(f"{key}={value}" for key, value in defaults.items())),
-             "results": _RESULTS, "conditions": _CONDITIONS, "context": _CONTEXT}
+             "results": _RESULTS, "conditions": _CONDITIONS, "scan": _SCAN, "context": _CONTEXT}
     return texts[topic]

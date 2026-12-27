@@ -81,7 +81,7 @@ def _workshop_areas(browser, server, size):
         if name != "arastirma":
             areas[name] = app.page.evaluate(RESULT_AREA, name)
             continue
-        for source in ("kendi", "sablon", "gemini"):
+        for source in ("kendi", "sablon", "yapay"):
             app.page.evaluate("(s) => document.querySelector(`#arastirma-kaynak [data-kaynak=${s}]`).click()", source)
             if source == "sablon":
                 app.page.wait_for_selector("#kosul-giris-satirlari .kural-satiri")

@@ -41,6 +41,7 @@ def test_pages_no_longer_have_their_own_chart_button(app):
 def test_idea_request_heading_is_gone_but_the_input_stays(app):
     app.open()
     app.open_workshop("arastirma")
+    app.page.click('#arastirma-kaynak [data-kaynak="yapay"]')
     app.page.wait_for_selector("#arastirma-istegi", state="visible")
     assert "Strateji fikri isteği" not in app.page.text_content("#arastirma")
     assert app.page.get_attribute("#arastirma-istegi", "aria-label") == "Strateji fikri isteği"
