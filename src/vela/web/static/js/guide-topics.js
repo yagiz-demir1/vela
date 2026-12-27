@@ -578,6 +578,8 @@ export const TOPICS = [
       'Her yeni soru şans sınırını sıkılaştırır, çünkü çok sorulunca biri şans eseri tutar.',
       '"Sebepler birlikte", bir varlığın haftalık oynamasını en çok 4 sebebe böler. Birbirine bağlı sebepler ortak payı bölüşür; kalan kısım "Açıklanamayan"dır.',
       '"Zincir" bir etkiyi adım adım ölçer: ilk halka oynayınca sonraki ne kadar oynuyor. "Kopuk": bağ şanstan ayırt edilemiyor. Geleceği söylemez.',
+      '"MCP ile incele" ekrandaki blok ya da soru için, bağladığın yapay zekâya yapıştıracağın hazır bir metin verir.',
+      'Yapay zekâ o günlerin haberini arar, bulduğunu bloka not olarak yazar. Kaynak bağlantısı olmayan not kaydedilmez.',
       'Nasıl çalışır: hissenin önceki 250 günde sektörüyle, sektörün nedenlerle ne kadar birlikte oynadığı ölçülür.',
       'Almanya ve İngiltere’de benzer şirket azsa iki ülke birlikte sayılır.',
       'Kaynak, aynı günlerde açıklanan haber ya da karardır; tarihin tutması nedeni kanıtlamaz. Geçmişi açıklar, al-sat işareti değildir.',

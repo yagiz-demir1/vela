@@ -2,17 +2,21 @@
 
 import { $ } from './dom.js';
 
-/** `opened`: bölüm kimliği → açılınca çalışacak işlev. */
-export function setupSections(opened) {
+let current = null;
+export const currentSection = () => current;
+
+/** `opened`: bölüm kimliği → açılınca çalışacak işlev; `changed`: bölüm her değiştiğinde çalışır. */
+export function setupSections(opened, changed) {
   const scroller = $('nedensel-kaydirma');
   const buttons = [...$('nedensel-sekmeler').children];
   const places = new Map();
-  let current = buttons[0].dataset.bolum;
+  current = buttons[0].dataset.bolum;
   $('nedensel-sekmeler').addEventListener('click', (event) => {
     const next = event.target.closest('[data-bolum]')?.dataset.bolum;
     if (!next || next === current) return;
     places.set(current, scroller.scrollTop);
     current = next;
+    changed();
     buttons.forEach((button) => {
       const chosen = button.dataset.bolum === next;
       button.setAttribute('aria-pressed', String(chosen));

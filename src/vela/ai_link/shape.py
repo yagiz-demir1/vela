@@ -359,3 +359,24 @@ def index_page(page: dict, weights: dict, stats: dict | None, limit: int) -> dic
         "recent_changes": table(changes, ("date", "symbol", "name", "change")) if changes else None,
         "changes_total": total if (total := len(page["changes"])) > len(changes) else None, "statistics": statistics,
         "note": "Members and weights are today's. Large weights are past winners: do not pick symbols for a test by them." if members else None})
+
+
+def stock_blocks(answer: dict, rows: list[dict], before: str, sector: bool) -> dict:
+    """Nedensellik blokları (G-1618); `before` gününe değen bloklarda sayı yoktur."""
+    named = answer["sector"] and answer["sector"]["name"]
+    return _filled({"symbol": answer["symbol"], "name": answer["name"], "sector": named, "measured": "sector" if sector else "stock",
+                    "blocks": table(rows, ("start", "end", "move", *(() if sector else ("company_part",)), "sources", "note")),
+                    "sources_missing": answer["sources_missing"], "moves_until": before,
+                    "note": "Sharp moves of about 5 years, percent. Sources fell on the same days; that does not prove the cause. No move given: reserved "
+                            "period.", "next": "Read pages about a block, then save_block_note with their links."})
+
+
+def measured_cause(answer: dict, before: str, most: int) -> dict:
+    """Bir nedenin geçmişteki haftaları (G-1618), hepsi `before` gününden önce."""
+    names = ("cause", "target", "n", "threshold", "median", "mean", "low", "high", "up", "down", "usual", "chance", "measured")
+    return _filled({name: answer.get(name) for name in names} | {"few": answer["few"] or None, "steady": answer["steady"] if answer.get("measured", 0) > 1 else None,
+                    "periods": table(answer.get("periods", []), ("since", "until", "n", "mean", "usual")),
+                    "weeks": table(answer["weeks"][:most], ("date", "cause", "value")), "missing_prices": answer["prices_missing"], "prices_until": before,
+                    "note": "Weeks end on Fridays; percent, rates in basis points. usual: an average week. chance: how often shifted weeks give a mean this "
+                            "far away. measured: periods with enough examples; steady: same direction in all of them. few: "
+                            "too few examples to measure. What happened together or after, not what caused it."})

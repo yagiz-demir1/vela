@@ -16,7 +16,7 @@ from typing import Annotated, Any, Awaitable, Callable, Literal
 
 from pydantic import ConfigDict, Field, model_validator
 
-from vela.ai_link import access, guide, pages, shape
+from vela.ai_link import access, causes, guide, pages, shape
 from vela.ai_link.calls import WAIT, Api, Args, Jobs, ToolError
 from vela.indicators.formula import SERIES_FUNCTIONS, _number, parse_formula
 from vela.scan import presets
@@ -640,6 +640,12 @@ TOOLS = {tool.name: tool for tool in (
          pages.IndexArgs, pages.show_index, slow=True),
     Tool("conditions_to_code", "Turn indicator conditions into strategy code. Tests nothing.",
          pages.ConditionArgs, pages.conditions_to_code),
+    Tool("stock_blocks", "Sharp moves of a stock in 5 years and their known news sources. Read guide 'causes' first.",
+         causes.BlockArgs, causes.stock_blocks, slow=True),
+    Tool("save_block_note", "Write what you found about a block into it, only with links of the pages you read.",
+         causes.NoteArgs, causes.save_block_note, slow=True, writes=True),
+    Tool("measure_cause", "What a series did when another one moved, before the reserved period.",
+         causes.CauseArgs, causes.measure_cause, slow=True),
     Tool("scan_presets", "Ready-made scan formulas; they also show the formula language.", PresetArgs, _scan_presets),
 )}
 

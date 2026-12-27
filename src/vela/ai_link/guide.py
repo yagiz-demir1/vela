@@ -135,6 +135,20 @@ _CONTEXT = """Background tools. They test nothing and count no trial.
 - index_info: members and weights are today's. Picking today's largest members for a test is hindsight; give start_search the
   `universe` instead, which also uses former members. statistics cover the 5 years before the reserved period."""
 
+_CAUSES = """Causality screen: what moved a stock (or its sector) in the last 5 years, block by block. Tests nothing, counts no trial.
+
+- stock_blocks: days of sharp moves and the kinds of source already found: earnings, filing, news, rate (decision), world (event).
+  company_part: the part of the move that did not come from the sector. Blocks in the reserved period have dates but no numbers: do not look
+  the move up to build or choose a trading rule.
+- To explain a block: search the news of those days, read the pages, then save_block_note with their links. Without a page you read, there is
+  no note: tell the user the reason was not found. One note per block; a new one replaces it.
+  Write what the source says and name it; never say that something caused the move when the source does not, and take no price numbers from memory.
+- measure_cause: when `cause` moved this much in a week, what did `target` do in the same week or after it? Use it for a cause the user missed.
+  size: "clear" = a usual week, "hard" = about twice that. Each question you try is one more chance of a lucky result; say how many you tried.
+- Series. Rates (basis points): us10y, us5y, us3m, tcmb (Turkish policy rate). Markets: spx (S&P 500), vix, dollar (index), credit (risky company
+  bonds without the rate part), oil (Brent), copper, gold, usdtry, emerging (stocks), bist (BIST 100). Sectors: reit (US real estate), builders
+  (US homebuilders), energy (US), banks and gyo (Turkish banks, real estate). reit_rel and gyo_rel: minus their own market."""
+
 _SCAN = """Scan formulas: which symbols of a list meet a condition on their last daily candle. A formula looks like a Python expression.
 
 - Prices: open, high, low, close, volume. Operators: + - * / **, < <= > >= (no == or !=), and, or, not, parentheses.
@@ -179,7 +193,7 @@ INDICATOR_HEAD = ("Indicators are called on g, e.g. g.rsi(14). seri = one Series
                   "valuation ratios known on that day, e.g. g.fk() (P/E), g.pddd() (P/B), g.roe().\n")
 
 
-TOPICS = ("code", "timing", "orders", "futures_options", "settings", "results", "indicators", "examples", "conditions", "scan", "context")
+TOPICS = ("code", "timing", "orders", "futures_options", "settings", "results", "indicators", "examples", "conditions", "scan", "context", "causes")
 
 
 def _found(parts: list[str], find: str, names: list[str], what: str) -> str:
@@ -203,5 +217,5 @@ def topic_text(topic: str, defaults: dict, find: str = "") -> str:
         return _found([f"# {name}\n{code}" for name, code in examples], find, [name for name, _ in examples], "Examples")
     texts = {"code": _CODE.replace("IMPORTS", ", ".join(ALLOWED_IMPORTS)), "timing": _TIMING, "orders": _ORDERS, "futures_options": _LAYERS,
              "settings": _SETTINGS.replace("DEFAULTS", ", ".join(f"{key}={value}" for key, value in defaults.items())),
-             "results": _RESULTS, "conditions": _CONDITIONS, "scan": _SCAN, "context": _CONTEXT}
+             "results": _RESULTS, "conditions": _CONDITIONS, "scan": _SCAN, "context": _CONTEXT, "causes": _CAUSES}
     return texts[topic]
