@@ -93,6 +93,7 @@ from vela.web.index_api import register_index_routes
 from vela.web.indicator_api import register_indicator_routes
 from vela.web.market_api import register_market_routes
 from vela.web.news_api import register_news_routes
+from vela.web.news_candidates_api import register_news_candidate_routes
 from vela.web.paper_api import register_paper_routes
 from vela.web.portfolio_api import register_portfolio_routes
 from vela.web.quotes_api import register_quote_routes
@@ -549,6 +550,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_quote_routes(app, read_daily=read_daily, prefetch=prefetch_daily)
     register_market_routes(app, read_daily=read_daily, prefetch=prefetch_daily)  # 06.12: piyasa özeti
     register_world_event_routes(app, read_daily=read_daily, prefetch=prefetch_daily)  # G-1600: olayların piyasa etkisi
+    register_news_candidate_routes(app, read_daily=read_daily, prefetch=prefetch_daily)  # G-1611: günün kısa haber listesi
     register_heatmap_routes(app, store_root=store_root, read_daily=read_daily, prefetch=prefetch_daily,  # G-1110: ısı haritası
                             refresh_daily=refresh_stored, read_record=lambda symbol: fundamentals_pit.on_hand(
                                 symbol, fundamentals_cache, fundamentals_pit_source))

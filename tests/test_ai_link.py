@@ -237,7 +237,7 @@ def test_several_symbols_and_settings_in_one_call(assistant):
 
 def test_answers_stay_small(assistant):
     """G-1555: bağlantının harcadığı metin. Sınırlar 25.12 ölçümünün biraz üstüdür; aşılıyorsa ayrıntı `detail`e taşınmalı."""
-    assert len(json.dumps(tools.listing(), ensure_ascii=False)) < 17_200  # G-1761…G-1764: dört yeni araç
+    assert len(json.dumps(tools.listing(), ensure_ascii=False)) < 17_700  # G-1761…G-1764: dört yeni araç, G-1611: news_today
     sizes = {"run_test": dict(code=HEDGED, symbols=["^NDX"]), "guide": dict(topic="indicators"), "scan_presets": {}, "overview": {}}
     limits = {"run_test": 2_600, "guide": 2_600, "scan_presets": 5_000, "overview": 1_600}
     for name, arguments in sizes.items():

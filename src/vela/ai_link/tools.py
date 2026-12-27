@@ -634,6 +634,8 @@ TOOLS = {tool.name: tool for tool in (
          pages.PositionArgs, pages.position_today, slow=True),
     Tool("world_events", "World events and elections since 2000; market moves after one (`id`) or all of a `type`, before the reserved period.",
          pages.EventArgs, pages.show_events, slow=True),
+    Tool("news_today", "Short list of the last days' market news from the user's archive: important, at least 3 organisations, related market moved.",
+         pages.NewsArgs, pages.news_today, slow=True),
     Tool("index_info", "An index: rules, members, weights, recent changes; volatility and drawdown before the reserved period.",
          pages.IndexArgs, pages.show_index, slow=True),
     Tool("conditions_to_code", "Turn indicator conditions into strategy code. Tests nothing.",

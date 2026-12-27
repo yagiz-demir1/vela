@@ -127,6 +127,11 @@ _CONTEXT = """Background tools. They test nothing and count no trial.
   Say what happened after such events and how many examples there are; never say that the event caused it. For the "why", look up the sources of
   the examples (id) and name them; where you have no source, say so.
   The list was made afterwards: a rule built on these dates knows the future. Use it to explain a drawdown, not to trade.
+- news_today: the few events of the last days worth reading, out of about 1,500 headlines a day. why: "moved" (a related share, index or
+  commodity moved at least twice its normal day) or "always" (war, rate decisions, coups, defaults: listed without a move). days: how many
+  events each step left; waiting = no two closes yet, no_price = could not be measured: name these, they are not calm. archive_updated:
+  news after that time is not in the list. Judge the content yourself: open the pages, name the sources, say
+  what is a guess. It covers 14 days at most; never build or choose a trading rule from it.
 - index_info: members and weights are today's. Picking today's largest members for a test is hindsight; give start_search the
   `universe` instead, which also uses former members. statistics cover the 5 years before the reserved period."""
 
