@@ -562,7 +562,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 #capraz-sonuclar[hidden] { display: none; }
 .aday-kolonu { min-width: 0; overflow: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
 .tablo-cercevesi { border: 1px solid var(--kenar); border-radius: 6px; overflow: hidden; }
-/* 12.12: çerçeve köşeleri yuvarlatmak için overflow: hidden; dikey flex kolonda (ör. Sektör gezgini şirketler)
+/* 12.12: çerçeve köşeleri yuvarlatmak için overflow: hidden; dikey flex kolonda
    bu çerçeveyi kolon boyuna küçültüp tabloyu alttan kesiyordu, kolon da kaymıyordu. Çerçeve hiç küçülmez; kolon kayar. */
 .tablo-cercevesi { flex: none; }
 .aday-tablosu thead th { background: var(--panel); }
@@ -1429,29 +1429,6 @@ html[lang="en"] .ayar-ek { display: none; }
 .isi-ipucu { position: fixed; z-index: 20; max-width: 300px; padding: 8px 10px; font-size: 12px; line-height: 1.5; pointer-events: none; background: var(--kontrol); border: 1px solid var(--kenar-koyu); border-radius: 6px; box-shadow: var(--golge); }
 .isi-ipucu[hidden] { display: none; }
 
-/* Sektör gezgini (G-380): ülke | endeksler + sektörler | şirketler */
-.gezgin-govde { flex: 1; min-height: 0; display: grid; grid-template-columns: 180px 300px minmax(0, 1fr); }
-.gezgin-kolon { min-width: 0; min-height: 0; overflow: auto; padding: 14px 12px; display: flex; flex-direction: column; gap: 8px; border-right: 1px solid var(--kenar); }
-.gezgin-kolon.gezgin-sirketler { border-right: none; padding: 14px 16px; }
-.gezgin-liste { display: flex; flex-direction: column; gap: 1px; margin-bottom: 8px; }
-.gezgin-satir { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 4px; cursor: pointer; color: var(--ikincil); }
-.gezgin-satir:hover { background: var(--kontrol); }
-.gezgin-satir[aria-selected="true"] { background: var(--secili-satir); color: var(--parlak); }
-.gezgin-satir .ad { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gezgin-satir .sayi { color: var(--soluk); font-size: 12px; font-variant-numeric: tabular-nums; }
-.gezgin-satir.alt-1 { padding-left: 22px; }
-.gezgin-satir.alt-2, .gezgin-satir.alt-3 { padding-left: 36px; }
-.gezgin-satir.alt .ad::before { content: "└ "; color: var(--soluk); }
-.gezgin-satir.sadece-grafik { color: var(--soluk); }
-.gezgin-grafik { padding: 0 6px; font: inherit; font-size: 11px; line-height: 18px; color: var(--ikincil); background: transparent; border: 1px solid var(--kenar); border-radius: 4px; cursor: pointer; }
-.gezgin-grafik:hover { color: var(--parlak); border-color: var(--kenar-koyu); }
-.gezgin-tablo-ust { display: flex; align-items: center; gap: 12px; }
-.gezgin-tablo-ust input { margin-left: auto; width: 200px; }
-.gezgin-tablosu :is(th, td) { text-align: left; }
-.gezgin-tablosu tbody tr[data-sembol] { cursor: pointer; }
-.gezgin-tablosu td.ad { text-align: left; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gezgin-tablosu td.soluk { color: var(--soluk); text-align: left; }
-
 /* 12.12 (tema uyumu): Finansallar çubuk grafiklerinin (SVG) yazı ve çizgileri temadan. CSS, SVG'deki sabit
    fill/stroke özelliklerini ezer; açık temada değer yazıları beyaz, ölçek yazıları soluktu. */
 .cubuk-grafik svg line.izgara { stroke: var(--izgara); }
@@ -1533,7 +1510,6 @@ body.panel-kucuk .alt-panel { flex: 0 0 auto; }
 :is(.arastirma, .finansallar):not([hidden]) > :nth-child(n+2) { animation-delay: 60ms; }
 .kart { transition: border-color 150ms ease, background-color 150ms ease; }
 .kart:hover { border-color: var(--kenar-koyu); }
-.gezgin-satir { transition: background-color 120ms ease, color 120ms ease; }
 
 /* G-1180: beklerken dönen simge (sayfa durum satırları ve grafik). */
 @keyframes adiDon { to { transform: rotate(360deg); } }
@@ -2458,4 +2434,79 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
 @media (prefers-reduced-motion: reduce) {
   .arsiv-panel, .arsiv-panel > div, .arsiv-ok { transition: none; }
   #haber-arsivi-guncelle svg { animation: none !important; }
+}
+
+/* G-1910: Piyasa bakışı → Sektör gezgini. Üstte ülkeler ve endeksler, altında sektörler; her şirket bir nokta (--renk: endeksi). */
+#gezgin-kaydirma { flex: 1; min-height: 0; overflow: hidden auto; font-size: 14px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.gezgin-ic { max-width: 1440px; margin: 0 auto; padding: 22px 20px 70px; }
+:where(#gezgin button:not(.secenek)) { padding: 0; border: 0; color: inherit; background: none; font: inherit; text-align: left; cursor: pointer; }
+#gezgin :is(button, input):focus-visible { outline: 2px solid var(--vurgu); outline-offset: 1px; border-radius: 7px; }
+#gezgin-durum:empty { display: none; }
+#gezgin-ulkeler { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding-bottom: 20px; border-bottom: 1px solid var(--kenar); }
+#gezgin-ulkeler button { padding: 10px 12px; border-radius: 10px; }
+#gezgin-ulkeler button:hover { background: var(--panel); }
+#gezgin-ulkeler button[aria-pressed="true"] { background: var(--kontrol); }
+.gezgin-ulke { display: flex; align-items: center; gap: 9px; color: var(--ikincil); }
+[aria-pressed="true"] > .gezgin-ulke { color: var(--parlak); }
+.gezgin-ulke .bayrak { flex: none; margin: 0; }
+.gezgin-sayi { display: block; margin-top: 4px; white-space: nowrap; }
+.gezgin-sayi strong { color: var(--parlak); font-size: 27px; font-weight: 600; line-height: 1.25; }
+.gezgin-sayi small { margin-left: 6px; color: var(--soluk); font-size: 13px; }
+.gezgin-suzgec { display: flex; align-items: flex-start; gap: 4px; padding: 14px 0; border-bottom: 1px solid var(--kenar); }
+.gezgin-suzgec > span { padding: 0 4px 0 12px; color: var(--soluk); line-height: 34px; }
+#gezgin-endeksler { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 4px; }
+#gezgin-endeksler .dikey-cizgi { margin: 0 4px; }
+.gezgin-endeks { display: flex; align-items: center; border-radius: 8px; }
+.gezgin-endeks:hover { background: var(--kontrol); }
+.gezgin-endeks:has([aria-pressed="true"]) { background: var(--kontrol-ust); }
+.gezgin-endeks.alt::before { content: "›"; margin-right: -3px; padding-left: 8px; color: var(--soluk); }
+#gezgin .gezgin-endeks .secenek { gap: 9px; background: none; }
+#gezgin .gezgin-yalniz-grafik { gap: 6px; padding: 0 6px; }
+#gezgin svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.gezgin-yalniz-grafik svg { color: var(--soluk); }
+.gezgin-grafik { flex: none; display: grid; place-items: center; width: 28px; height: 32px; color: var(--soluk); }
+.gezgin-grafik:hover { color: var(--parlak); }
+.gezgin-bas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 16px 0 10px; }
+.gezgin-bas .secenek { gap: 6px; padding: 0 14px; }
+.gezgin-bas .secenek .sayi { font-size: 12px; }
+#gezgin [aria-pressed="true"] > .sayi { color: var(--ikincil); }
+#gezgin-ara { width: 230px; margin-left: auto; padding: 8px 12px; border: 0; border-radius: 8px; color: var(--parlak); background: var(--kontrol); font: inherit; }
+#gezgin-ara::placeholder { color: var(--soluk); opacity: 1; }
+#gezgin-sektorler { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; gap: 0 34px; }
+#gezgin-sektorler[hidden] { display: none; }
+.gezgin-sektor { display: flex; align-items: center; min-width: 0; border-radius: 8px; }
+.gezgin-sektor:hover { background: var(--panel); }
+.gezgin-sektor.acik { background: var(--kontrol); }
+#gezgin .gezgin-sektor > [data-sektor] { flex: 1; min-width: 0; display: grid; grid-template-columns: 172px 26px minmax(0, 1fr); gap: 0 14px; align-items: center; min-height: 38px; padding: 8px 12px; }
+.gezgin-sektor .ad { overflow: hidden; color: var(--parlak); text-overflow: ellipsis; white-space: nowrap; }
+.gezgin-sektor .sayi { color: var(--soluk); text-align: right; }
+.gezgin-serit { display: flex; flex-wrap: wrap; gap: 3px; }
+.gezgin-serit i { width: 6px; height: 6px; border-radius: 50%; background: var(--renk); }
+.gezgin-serit i.bos { background: none; box-shadow: inset 0 0 0 1px var(--soluk); }
+.tur-noktasi.bos { background: none; box-shadow: inset 0 0 0 1.5px var(--soluk); }
+.gezgin-sirketleri { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 34px; margin: 6px 0 14px; padding: 8px 0; border: solid var(--kenar); border-width: 1px 0; }
+.gezgin-sirket { min-width: 0; width: 100%; display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; gap: 0 12px; align-items: center; min-height: 36px; border-radius: 8px; }
+#gezgin .gezgin-sirket { padding: 0 12px; }
+.gezgin-sirket:hover { background: var(--kontrol); }
+.gezgin-sirket > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gezgin-sirket b { color: var(--parlak); font-weight: 500; }
+.gezgin-uyelik { display: flex; justify-content: flex-end; gap: 4px; }
+#gezgin-sirketler .gezgin-sirket { grid-template-columns: 80px minmax(0, 1.4fr) minmax(0, 1fr) 60px; }
+.gezgin-sirket .soluk { color: var(--soluk); }
+#gezgin-sirketler > p { margin: 0; padding: 30px 12px; }
+@media (max-width: 1020px) {
+  #gezgin-ulkeler { display: flex; overflow-x: auto; }
+  #gezgin-ulkeler button { flex: 0 0 172px; }
+  #gezgin-sektorler { gap: 0 14px; }
+  #gezgin .gezgin-sektor > [data-sektor] { grid-template-columns: 140px 24px minmax(0, 1fr); gap: 0 10px; }
+  .gezgin-sirketleri { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .gezgin-ic { padding: 14px 10px 50px; }
+  #gezgin-sektorler, .gezgin-sirketleri { grid-template-columns: minmax(0, 1fr); }
+  #gezgin-ara { width: 100%; margin-left: 0; }
+  #gezgin .soru-metin { position: fixed; inset: auto 12px 64px; z-index: 30; width: auto; max-width: none; }
+  .gezgin-sirket { min-height: 44px; }
+  #gezgin-sirketler .gezgin-sirket { grid-template-columns: 72px minmax(0, 1fr) 40px; }
+  #gezgin-sirketler .gezgin-sirket .soluk { grid-area: 2 / 2; padding-bottom: 6px; font-size: 12px; }
 }

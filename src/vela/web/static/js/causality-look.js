@@ -14,8 +14,9 @@ const PATIENCE = 30 * 60_000; // bundan sonra sorulmaz; not yine kaydolur ve his
 const GUIDE = 'Önce rehberin "causes" konusunu oku.';
 const EXPLAIN = 'Nedenini kaynağıyla açıkla; gözden kaçan başka bir neden varsa measure_cause ile ölç.';
 
-/** Ekrandaki cümle: seçim kutularının seçili adı, basılı düğmeler ve aradaki yazılar. */
-const sentence = (id) => [...$(id).childNodes].map((node) => (node.tagName === 'SELECT' ? node.selectedOptions[0].textContent : node.textContent)).join('');
+/** Ekrandaki cümle: seçim kutularının seçili adı, basılı düğmeler ve aradaki yazılar. Hisse kutusu ayrı satırda yazılır. */
+const sentence = (id) => [...$(id).childNodes].filter((node) => node.className !== 'nedensel-arama')
+  .map((node) => (node.tagName === 'SELECT' ? node.selectedOptions[0].textContent : node.textContent)).join('');
 const chosen = (id, selector) => [...$(id).querySelectorAll(selector)].map((node) => (node.tagName === 'SELECT' ? node.selectedOptions[0] : node).textContent);
 
 const QUESTIONS = {
@@ -27,9 +28,12 @@ const QUESTIONS = {
 };
 
 function requestText({ symbol, name, sector, block }) {
-  const ask = QUESTIONS[currentSection()];
-  const who = `${t(sector ? 'Hissenin sektörü' : 'Hisse')}: ${name} (${symbol}${sector ? ', sector: true' : ''})`;
-  if (ask) return [t("Velmast'ın MCP araçlarıyla şu soruyu incele:"), ask(), ...(currentSection() === 'nedensel-fiyat' ? [who] : []), t(GUIDE), t(EXPLAIN)].join('\n');
+  const section = currentSection();
+  const ask = QUESTIONS[section];
+  const wide = sector && section !== 'nedensel-soru'; // Soru sor sektörü değil hisseyi ölçer
+  const who = `${t(wide ? 'Hissenin sektörü' : 'Hisse')}: ${name} (${symbol}${wide ? ', sector: true' : ''})`;
+  const named = section === 'nedensel-fiyat' || (section === 'nedensel-soru' && !$('nedensel-soru-hisse').hidden);
+  if (ask) return [t("Velmast'ın MCP araçlarıyla şu soruyu incele:"), ask(), ...(named ? [who] : []), t(GUIDE), t(EXPLAIN)].join('\n');
   const days = block && (block.start === block.end ? block.start : `${block.start} – ${block.end}`);
   return [t("Velmast'ın MCP araçlarıyla son 5 yılın sert hareketlerini incele."),
     who,

@@ -4,7 +4,7 @@ import { element } from './dom.js';
 import { calm } from './report-window.js';
 
 /** Özet kutusunun kayması: yüksekliği 0'dan kendi boyuna (`closing`: tersi). */
-function slide(box, closing) {
+export function slide(box, closing) {
   const height = `${box.offsetHeight}px`;
   const { paddingTop, paddingBottom } = getComputedStyle(box);
   box.style.overflow = 'hidden';

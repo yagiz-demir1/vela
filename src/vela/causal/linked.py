@@ -30,7 +30,6 @@ RATES = ("rate10", "rate2")  # ikisi birlikte oynar, bağı güçlü olan göste
 KNOWN = 3.0
 SAME = 1.65  # önceki dönemde bağın yönü bu kadar belirginse o dönem sayılır
 MIN_WEEKS = 100
-WILD = 60.0  # yüzde: bundan sert hafta bağı ölçerken sayılmaz (tek başına bağ kurar); gerçekleşen harekette kalır
 FOLLOWS = 0.3  # hisse sektörünün en az bu kadarını izliyorsa sektörün bağı onun için de geçerlidir
 USUAL = 1.28  # %80 aralık
 SPANS = {"1m": 4, "3m": 13, "6m": 26, "1y": 52}
@@ -67,7 +66,8 @@ def _later(close: pd.Series, late: pd.Timedelta) -> pd.Series:
 
 
 def _calm(steps: pd.Series) -> pd.Series:
-    return steps.where(np.expm1(steps / 100).abs() * 100 < WILD)
+    """Sert hafta bağı ölçerken sayılmaz (tek başına bağ kurar); gerçekleşen harekette kalır."""
+    return steps.where(np.expm1(steps / 100).abs() * 100 < weekly.WILD)
 
 
 def table(home: str, closes: Mapping[str, pd.Series], yields: Mapping[str, pd.Series], policy: pd.Series | None, last: pd.Timestamp) -> pd.DataFrame:

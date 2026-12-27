@@ -859,34 +859,22 @@
 </section>
 
 <section id="gezgin" class="arastirma" aria-label="Sektör gezgini" hidden>
-  <div class="arastirma-ust">
-    <div class="arastirma-baslik-satiri">
-      <span class="kucuk-baslik">Sektör gezgini</span>
-      <span id="gezgin-ozet" class="durum-satiri" role="status"></span>
-    </div>
-  </div>
-  <div class="gezgin-govde">
-    <div class="gezgin-kolon">
-      <div class="kucuk-baslik">Ülke</div>
-      <div id="gezgin-ulkeler" class="gezgin-liste" role="listbox" aria-label="Ülke"></div>
-    </div>
-    <div class="gezgin-kolon">
-      <div class="kucuk-baslik">Endeksler</div>
-      <div id="gezgin-endeksler" class="gezgin-liste" role="listbox" aria-label="Endeksler"></div>
-      <div class="kucuk-baslik">Sektörler</div>
-      <div id="gezgin-sektorler" class="gezgin-liste" role="listbox" aria-label="Sektörler"></div>
-    </div>
-    <div class="gezgin-kolon gezgin-sirketler">
-      <div class="gezgin-tablo-ust">
-        <span class="kucuk-baslik">Şirketler</span>
-        <input type="search" id="gezgin-ara" class="kucuk-kontrol" placeholder="Şirket ara" aria-label="Şirket ara">
+  <div id="gezgin-kaydirma">
+    <div class="gezgin-ic">
+      <div id="gezgin-durum" class="durum-satiri" role="status"></div>
+      <div id="gezgin-ulkeler" role="group" aria-label="Ülke"></div>
+      <div class="gezgin-suzgec">
+        <span>Endeksler</span>
+        <div id="gezgin-endeksler" role="group" aria-label="Endeksler"></div>
       </div>
-      <div class="tablo-cercevesi">
-        <table id="gezgin-tablosu" class="veri-tablosu aday-tablosu gezgin-tablosu">
-          <thead><tr><th>Sembol</th><th>Ad</th><th>Sektör</th><th>Endeksler</th></tr></thead>
-          <tbody></tbody>
-        </table>
+      <div class="gezgin-bas">
+        <button type="button" id="gezgin-sektor-gorunumu" class="secenek" aria-pressed="true">Sektörler <span class="sayi"></span></button>
+        <button type="button" id="gezgin-sirket-gorunumu" class="secenek" aria-pressed="false">Şirketler <span class="sayi"></span></button>
+        <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">Her nokta bir şirket. Rengi, içinde olduğu endeks; birden çoksa en dar olanı. Boş nokta: hiçbirinde değil.</span></span>
+        <input type="search" id="gezgin-ara" placeholder="Şirket ara" aria-label="Şirket ara">
       </div>
+      <div id="gezgin-sektorler"></div>
+      <div id="gezgin-sirketler" hidden></div>
     </div>
   </div>
 </section>
@@ -1036,7 +1024,10 @@
     <article id="nedensel-dosya" hidden></article>
     </div>
     <div id="nedensel-soru" class="nedensel-bolum" hidden>
-      <div id="nedensel-cumle" class="nedensel-cumle"></div>
+      <div id="nedensel-cumle" class="nedensel-cumle"><span id="nedensel-soru-hisse" class="nedensel-arama">
+        <input type="text" id="nedensel-soru-ara" role="combobox" aria-label="Hisse ara" aria-expanded="false" aria-controls="nedensel-soru-oneriler" autocomplete="off" spellcheck="false" maxlength="40" translate="no">
+        <span id="nedensel-soru-oneriler" class="sembol-onerileri" role="listbox" translate="no" hidden></span>
+      </span></div>
       <div id="nedensel-hazir" class="nedensel-hap" role="group" aria-label="Hazır sorular"></div>
       <section id="nedensel-cevap" class="nedensel-kutu" aria-live="polite"></section>
     </div>

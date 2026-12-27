@@ -79,6 +79,8 @@ def test_ai_request_carries_the_wish_and_the_page_settings(app):
 def test_waiting_for_the_ai_stops_when_the_user_moves_on(app):
     open_research(app)
     run_research(app, budget=1)
+    select_row(app)  # açık özetin düğmeleri ve eğrisi ayrı istekle gelir; gelmeden alınan yazı sonradan değişir
+    app.page.wait_for_load_state("networkidle")
     shown = app.page.inner_text("#aday-tablosu")
     app.page.click("#arastirma-baslat")
     app.page.wait_for_selector("#arastirma-yz-not", state="visible")

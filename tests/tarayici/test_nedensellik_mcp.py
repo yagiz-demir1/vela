@@ -64,7 +64,11 @@ def test_request_of_a_question_is_the_question_on_the_screen(app):
     app.page.click('[data-bolum="nedensel-soru"]')
     app.page.click(BUTTON)
     text = copied(app)
-    assert "ABD 10 yıllık faizi bir haftada belirgin artınca, ABD emlak, borsadan farkı aynı hafta ne yaptı?" in text
+    assert "ABD 10 yıllık faizi bir haftada belirgin artınca, Hisse, borsadan farkı aynı hafta ne yaptı?\nHisse: Apple (AAPL)\n" in text
+    app.page.click("text=Faiz artınca emlak, borsaya göre")
+    app.page.click(BUTTON)
+    text = copied(app)
+    assert "ABD 10 yıllık faizi bir haftada belirgin artınca, ABD emlak, borsadan farkı aynı hafta ne yaptı?" in text and "AAPL" not in text
     assert "measure_cause" in text and "bekleniyor" not in app.page.inner_text(PANEL)
     app.page.click('[data-bolum="nedensel-birlikte"]')
     assert app.page.is_hidden(PANEL)  # bölüm değişince eski soru kalmaz
