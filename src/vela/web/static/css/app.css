@@ -134,7 +134,7 @@ body {
   font: 13px/1.4 Inter, system-ui, sans-serif;
 }
 button { font: inherit; }
-/* Açılır listeler (G-1961, Yağız 27.12): sistemin düz listesi yerine uygulamanın menüsü. Desteklemeyen tarayıcıda kural
+/* Açılır listeler (G-1961): sistemin düz listesi yerine uygulamanın menüsü. Desteklemeyen tarayıcıda kural
    atlanır, eski liste açılır. Seçim, klavye ve "change" olayı <select>'in kendisinindir. */
 @supports (appearance: base-select) {
   select:not([multiple], [size]), ::picker(select) { appearance: base-select; }
