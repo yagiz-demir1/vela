@@ -80,7 +80,7 @@ class RiskConditions(Conditions):
 
 class GuideArgs(Args):
     topic: Literal[guide.TOPICS]
-    find: str = Field(default="", max_length=100, description="For indicators and examples: words to look for; empty lists the names")
+    find: str = Field(default="", max_length=100, description="For indicators and examples; empty lists the names")
 
 
 class SymbolArgs(Args):
@@ -632,11 +632,11 @@ TOOLS = {tool.name: tool for tool in (
     Tool("scan", "Which symbols of a list meet a formula today. Language: guide topic 'scan'.", ScanArgs, _scan, slow=True),
     Tool("position_today", "Whether a saved daily or weekly test on one symbol would hold a position now: side, layer, entry day if recent.",
          pages.PositionArgs, pages.position_today, slow=True),
-    Tool("world_events", "Major world events and elections since 2000; with `id`, the market moves after one (only before the reserved period).",
+    Tool("world_events", "World events and elections since 2000; market moves after one (`id`) or all of a `type`, before the reserved period.",
          pages.EventArgs, pages.show_events, slow=True),
     Tool("index_info", "An index: rules, members, weights, recent changes; volatility and drawdown before the reserved period.",
          pages.IndexArgs, pages.show_index, slow=True),
-    Tool("conditions_to_code", "Turn indicator conditions (as in the app's rule builder) into strategy code. Tests nothing.",
+    Tool("conditions_to_code", "Turn indicator conditions into strategy code. Tests nothing.",
          pages.ConditionArgs, pages.conditions_to_code),
     Tool("scan_presets", "Ready-made scan formulas; they also show the formula language.", PresetArgs, _scan_presets),
 )}

@@ -301,6 +301,21 @@ def world_event(event: dict, markets: list[dict], missing: list[str], before: st
                     "note": "Moves after the event, not proof that it caused them. No markets: too few prices before or after it."})
 
 
+def event_type(answer: dict, symbol: str, before: str) -> dict:
+    """Bir olay türünün bütün örnekleri (G-1609): her piyasanın özeti, örnekler tek piyasada (`symbol`; boşsa ilki)."""
+    spans = {"d1": "after_1_day", "d5": "after_5_days", "d20": "after_20_days"}
+    markets = [{"symbol": market["symbol"], **{new: [market["summary"][span][old] for span in spans]
+                                               for old, new in (("n", "n"), ("median", "median"), ("up", "rose"), ("chance", "chance"))}}
+               for market in answer["markets"]]
+    shown = next((market for market in answer["markets"] if symbol in ("", market["symbol"])), None)
+    rows = [{**row, **{new: row[old] for old, new in spans.items()}} for row in shown["rows"]] if shown else []
+    own = ("symbol",) if any(row["symbol"] not in (None, shown["symbol"]) for row in rows) else ()  # ülke endeksi ya da eski petrol serisi
+    return _filled({"type": answer["type"], "markets": table(markets, ("symbol", "n", "median", "rose", "chance")),
+                    "examples_symbol": shown and shown["symbol"], "examples": table(rows, ("id", "date", *own, *spans.values())),
+                    "luck": answer["luck"], "missing_prices": answer["missing"], "prices_until": before,
+                    "note": "Lists: 1, 5, 20 trading days. What happened after the events, not what they caused. chance null: too few examples (under 5)."})
+
+
 def index_page(page: dict, weights: dict, stats: dict | None, limit: int) -> dict:
     """Endeks sayfası: kurallar, en ağır üyeler, son değişiklikler ve sınırdan önceki 5 yılın ölçüleri (G-1763)."""
     values = weights["values"]

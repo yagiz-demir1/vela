@@ -102,8 +102,9 @@ function marketPicker(markets, chosen) {
   return group;
 }
 
-/** Tür ekranının başlık altı: sonuç cümlesi, piyasa seçimi ve tablo. `symbol` bu türde yoksa ilk piyasa açılır. */
-export function typeTable({ markets, luck, until }, symbol, byId) {
+/** Tür ekranının başlık altı: sonuç cümlesi, piyasa seçimi ve tablo. `symbol` bu türde yoksa ilk piyasa açılır; `ask` açılan
+ *  piyasanın soru düğmesini ve yazısını verir. */
+export function typeTable({ markets, luck, until }, symbol, byId, ask) {
   if (!markets.length) return [element('p', 'olaylar-metin', 'Fiyatlar alınamadı')];
   const market = markets.find((one) => one.symbol === symbol) ?? markets[0];
   const text = element('p', 'olaylar-metin');
@@ -114,5 +115,9 @@ export function typeTable({ markets, luck, until }, symbol, byId) {
     ? `Olaydan önceki son kapanışa göre değişim; nedeni kanıtlamaz. ${isoDay(until)} ve sonrası soluk yazılır, hesaba katılmaz: o dönem son sınama için ayrıldı.`
     : 'Olaydan önceki son kapanışa göre değişim; nedeni kanıtlamaz.'));
   card.append(heading, table(market, luck, byId));
-  return [text, marketPicker(markets, market.symbol), card];
+  const picker = marketPicker(markets, market.symbol);
+  const [button, note] = ask(market.symbol);
+  const row = element('div', 'olaylar-secim');
+  row.append(picker, button);
+  return [text, row, note, card];
 }

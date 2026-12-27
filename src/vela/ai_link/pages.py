@@ -1,4 +1,4 @@
-"""Yardımcının sayfa araçları: açık pozisyon (G-1761), Olaylar (G-1762), endeks sayfası (G-1763), kendi koşulları (G-1764).
+"""Yardımcının sayfa araçları: açık pozisyon (G-1761), Olaylar (G-1762) ve olay türü tablosu (G-1609), endeks sayfası (G-1763), kendi koşulları (G-1764).
 
 Ekran bugünü gösterir; buradaki sayılar ayrılmış dönemden önce biter (`before`). Tek istisna `position_today`: son güne bakar,
 ama yalnız kayıtlı (sayılmış) bir testin yönünü söyler; getiri, fiyat ve büyüklük vermez.
@@ -6,6 +6,7 @@ ama yalnız kayıtlı (sayılmış) bir testin yönünü söyler; getiri, fiyat 
 
 from __future__ import annotations
 
+from collections import Counter
 from datetime import date
 from typing import TYPE_CHECKING, Literal
 
@@ -18,7 +19,7 @@ from vela.validation.holdout import holdout_start
 from vela.web.assumptions import Assumptions
 from vela.web.builder_api import MAX_RULES, IndicatorPart, RulePart, RulesRequest
 from vela.web.risk_settings import RiskSettings
-from vela.web.world_events_api import world_events
+from vela.web.world_events_api import event_types, world_events
 
 if TYPE_CHECKING:
     from vela.ai_link.tools import Context
@@ -30,18 +31,20 @@ def _before() -> str:
 
 
 class PositionArgs(Args):
-    id: str = Field(max_length=40, description="Id of a saved single-symbol test or search candidate (list_results)")
+    id: str = Field(max_length=40, description="Saved single-symbol test or candidate (list_results)")
 
 
 class EventArgs(Args):
-    id: str = Field(default="", max_length=80, description="Id of one event: its text, sources and what markets did afterwards")
-    find: str = Field(default="", max_length=100, description="Words in the title or text")
+    id: str = Field(default="", max_length=80, description="One event: text, sources, market moves")
+    find: str = Field(default="", max_length=100, description="Words to find")
     kind: Literal["event", "election"] | None = None
+    type: str = Field(default="", max_length=40, description="All examples of a type")
+    symbol: str = Field(default="", max_length=20, description="With type: market")
 
 
 class IndexArgs(Args):
     symbol: str = Field(max_length=40, description="Index symbol, e.g. ^GDAXI")
-    members: int = Field(default=20, ge=0, le=600, description="How many members to list, largest weight first")
+    members: int = Field(default=20, ge=0, le=600, description="Members to list, largest first")
 
 
 class StrictPart(IndicatorPart):
@@ -104,11 +107,16 @@ async def position_today(context: Context, args: PositionArgs) -> dict:
 async def show_events(context: Context, args: EventArgs) -> dict:
     if args.id:
         return await _event(context, args.id)
+    if args.type:
+        return await _event_type(context, args.type, args.symbol)
     words = args.find.casefold().split()
     found = [row for row in world_events() if args.kind in (None, row["kind"])
              and all(word in f"{row['id']} {row['title']['en']} {row['text']['en']}".casefold() for word in words)]
     rows = [{**row, "title": row["title"]["en"]} for row in found]
-    return {"total": len(rows), **shape.table(rows, ("id", "date", "end", "kind", "title")), "next": "Give one id for its text and market moves."}
+    counts = Counter(row["type"] for row in found)
+    return {"total": len(rows), **shape.table(rows, ("id", "date", "end", "kind", "title")),
+            "types": {row["id"]: counts[row["id"]] for row in event_types() if counts[row["id"]]},
+            "next": "Give one id for its text and market moves, or one type for all its examples."}
 
 
 async def _event(context: Context, key: str) -> dict:
@@ -118,6 +126,20 @@ async def _event(context: Context, key: str) -> dict:
     before = _before()
     measured = await context.api.get("/api/world-events/effects", before=before)
     return shape.world_event(event, measured["effects"][key], measured["missing"], before)
+
+
+async def _event_type(context: Context, key: str, symbol: str) -> dict:
+    known = [row["id"] for row in event_types()]
+    if key not in known:
+        raise ToolError(f"Unknown type. Use one of: {', '.join(known)}.")
+    before = _before()
+    answer = await context.api.get(f"/api/world-events/types/{key}", before=before)
+    symbols = [market["symbol"] for market in answer["markets"]]
+    if not symbols or symbol in answer["missing"]:
+        raise ToolError(f"Prices could not be loaded: {', '.join(answer['missing'])}. This is temporary; try again.")
+    if symbol and symbol not in symbols:
+        raise ToolError(f"No table for this symbol. Use one of: {', '.join(symbols)}.")
+    return shape.event_type(answer, symbol, before)
 
 
 async def show_index(context: Context, args: IndexArgs) -> dict:
