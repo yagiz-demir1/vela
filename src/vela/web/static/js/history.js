@@ -5,7 +5,7 @@
 import { expandPanel } from './panel-collapse.js';
 import { fetchHistory, fetchHistoryItem, fetchHistoryStorage, deleteHistoryItem, compareHistory } from './api.js';
 import { beats, percent, decimal, tone, isoDay } from './format.js';
-import { $, element, confirmFirst, messageRow, setBoxStatus } from './dom.js';
+import { $, element, confirmFirst, messageRow, setBoxStatus, tipMark } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 import { assumptionsLabel } from './assumptions.js';
 import { withBar } from './bar-line.js';
@@ -24,17 +24,23 @@ const PERIODS = { gelistirme: 'Geliştirme', final: 'Final' };
 const MAX_COMPARE = 20;
 const DSR_GOOD = 0.95;
 const DATE_TIME = { dateStyle: 'short', timeStyle: 'short' }; // 10.12: Ayarlar → Saat
+const DAY = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
 
-const COLUMNS = 13;
-const page = { rows: [], selected: new Set(), sort: null, open: null }; // open: { key, row, summary }, özeti açık satır
+const COLUMNS = 11;
+const page = { rows: [], selected: new Set(), kinds: new Set(), sort: null, open: null }; // open: { key, row, summary }, özeti açık satır
 /** G-1200: zayıf atölye denemesi (umut vermeyen) kutu işaretlenmedikçe listelenmez. */
 const hiddenWeak = (item) => fromWorkshop(item) && !item.promising && !$('gecmis-zayiflar').checked;
 
-/** Ekrandaki kayıtlar, ekrandaki sırayla. Açık favori listesinde zayıf denemeler de görünür: kullanıcı kendi ekledi. */
-function visibleRows() {
+/** Açık listenin kayıtları, bütün türleriyle. Favori listesinde zayıf denemeler de görünür: kullanıcı kendi ekledi. */
+function listedRows() {
   const list = activeList();
   const keys = new Set(list?.items);
-  return sortHistory(page.rows.filter((item) => (list ? keys.has(recordKey(item)) : !hiddenWeak(item))), page.sort);
+  return page.rows.filter((item) => (list ? keys.has(recordKey(item)) : !hiddenWeak(item)));
+}
+
+/** Ekrandaki kayıtlar, ekrandaki sırayla: seçili tür yoksa hepsi (G-1850). */
+function visibleRows() {
+  return sortHistory(listedRows().filter((item) => page.kinds.size === 0 || page.kinds.has(item.kind)), page.sort);
 }
 
 function setStatus(text, kind) {
@@ -51,6 +57,7 @@ function updateCompareButton() {
   const button = $('gecmis-karsilastir');
   button.disabled = count < 2 || count > MAX_COMPARE;
   button.textContent = count >= 2 ? `Karşılaştır (${count})` : 'Karşılaştır';
+  $('gecmis-secimi-kaldir').hidden = count === 0;
 }
 
 async function openCode({ id }) {
@@ -104,11 +111,8 @@ function recordRow(item) {
   const key = recordKey(item);
   row.dataset.kayit = key;
   const pick = element('td');
-  if (fromWorkshop(item)) {
-    row.dataset.aday = String(item.candidate_id);
-    pick.className = item.promising ? 'iyi' : 'soluk-not';
-    pick.textContent = item.promising ? 'Umut veren' : 'Zayıf';
-  } else {
+  if (fromWorkshop(item)) row.dataset.aday = String(item.candidate_id);
+  else {
     row.dataset.id = String(item.id);
     row.classList.toggle('secili', chosen(item));
     pick.addEventListener('click', (event) => event.stopPropagation()); // kutunun çevresine basmak özeti açmaz
@@ -134,12 +138,51 @@ function renderRows() {
   if (shown.length === 0) {
     let text = 'Listelenecek kayıt yok: bütün denemeler zayıf. Görmek için "Zayıfları göster"i işaretle.';
     if (page.rows.length === 0) text = 'Henüz kayıt yok. Strateji panelinde bir test yapınca burada görünür.';
+    else if (listedRows().length) text = 'Seçtiğin türde kayıt yok.';
     else if (activeList()) text = 'Bu liste boş. "Hepsi"ne geçip bir satırın yıldızına basarak kayıt ekle.';
     body.replaceChildren(messageRow(text, COLUMNS));
     return;
   }
-  body.replaceChildren(...shown.flatMap((item) => (page.open?.key === recordKey(item)
-    ? [recordRow(item), page.open.row] : [recordRow(item)])));
+  const today = formatMoment(new Date(), DAY);
+  let day = '';
+  body.replaceChildren(...shown.flatMap((item) => {
+    const nodes = [recordRow(item)];
+    if (page.open?.key === recordKey(item)) nodes.push(page.open.row);
+    const own = formatMoment(new Date(item.created_at), DAY);
+    if (!page.sort && own !== day) nodes.unshift(dayRow(own, own === today)); // sıralanmış listede günler karışıktır
+    day = own;
+    return nodes;
+  }));
+}
+
+function dayRow(day, today) {
+  const row = element('tr', 'gun-satiri');
+  const cell = element('td', '', today ? 'Bugün' : day);
+  cell.colSpan = COLUMNS;
+  cell.translate = today; // tarih zaten seçili dilde
+  row.append(cell);
+  return row;
+}
+
+/** Tür düğmeleri: noktanın adı ve açık listedeki kayıt sayısı; birden çoğu birlikte seçilebilir (G-1850). */
+function renderKinds() {
+  const counts = new Map();
+  for (const { kind } of listedRows()) counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  const present = new Set(page.rows.map((item) => item.kind));
+  $('gecmis-zayif-sayisi').textContent = String(page.rows.filter((item) => fromWorkshop(item) && !item.promising).length);
+  $('gecmis-turleri').replaceChildren(...Object.keys(KINDS).filter((kind) => present.has(kind)).map((kind) => {
+    const button = element('button', 'secenek');
+    button.type = 'button';
+    button.dataset.tur = kind;
+    button.setAttribute('aria-pressed', String(page.kinds.has(kind)));
+    button.append(element('i', 'tur-noktasi'), element('span', '', KINDS[kind].replace(' (en iyi)', '')), element('span', 'sayi', String(counts.get(kind) ?? 0)));
+    button.addEventListener('click', () => {
+      if (!page.kinds.delete(kind)) page.kinds.add(kind);
+      refresh();
+      $('gecmis-turleri').querySelector(`[data-tur="${kind}"]`)?.focus(); // düğmeler yeniden çizildi
+    });
+    return button;
+  }));
 }
 
 // --- Satırın özeti (G-1820) ---------------------------------------------------------
@@ -210,6 +253,7 @@ function openLinked(key) {
   if (!item) return;
   if (!visibleRows().includes(item)) {
     showEverything();
+    page.kinds.clear();
     if (hiddenWeak(item)) $('gecmis-zayiflar').checked = true;
   }
   closeSummary(false);
@@ -218,28 +262,39 @@ function openLinked(key) {
   if (reportIsOpen()) showReport(item, tools).catch(tools.fail);
 }
 
-/** G-1264: başka sonuçtan gönderilen testin adının önünde "↳". */
+/** Adın önünde türün noktası; başka sonuçtan gönderilen testte "↳" (G-1264). Arkasında küçük yazıyla günlük olmayan mum
+ * (G-1712), aramadaki ayar sayısı ve atölye denemesinin umut verip vermediği. */
 function strategyCell(item) {
   const cell = element('td', 'sol');
+  const box = element('div', 'strateji-adi');
+  const dot = element('i', 'tur-noktasi');
+  dot.dataset.tur = item.kind;
+  dot.title = KINDS[item.kind] ?? item.kind;
+  dot.role = 'img';
+  dot.ariaLabel = dot.title;
+  box.append(dot);
+  if (item.origin) {
+    const mark = element('span', 'soluk-not', '↳');
+    mark.title = 'Bu listedeki başka bir sonuçtan gönderildi';
+    box.append(mark);
+  }
   const name = element('button', 'satir-adi', item.strategy);
   name.type = 'button';
   name.dataset.uc = 'ad';
   name.title = 'Özeti aç ya da kapat';
-  cell.append(name);
-  if (item.origin) {
-    const mark = element('span', 'soluk-not', '↳ ');
-    mark.title = 'Bu listedeki başka bir sonuçtan gönderildi';
-    cell.prepend(mark);
-  }
+  box.append(name);
+  const bar = item.assumptions?.timeframe;
+  if (bar && bar !== '1d') box.append(element('small', '', BAR_NAMES[bar]));
+  if (item.count > 1) box.append(element('small', '', `${item.count} ayar`));
+  if (fromWorkshop(item)) box.append(item.promising ? element('small', 'yukari', 'umut veren') : element('small', '', 'zayıf'));
+  cell.append(box);
   return cell;
 }
 
-/** Testin türü; günlük değilse mumu da yazılır (G-1712: 1 saat … Haftalık). */
-function kindCell(item) {
-  const kind = KINDS[item.kind] ?? item.kind;
-  const cell = element('td', '', item.count > 1 ? `${kind} · ${item.count} ayar` : kind);
-  const bar = item.assumptions?.timeframe;
-  if (bar && bar !== '1d') cell.append(' ', element('span', 'soluk-not', BAR_NAMES[bar]));
+function targetCell(item) {
+  const cell = element('td', 'sol hedef', item.target);
+  cell.title = item.target;
+  if (item.period === 'final') cell.prepend(element('small', 'uyari', 'final'), ' ');
   return cell;
 }
 
@@ -248,16 +303,14 @@ function valueCells(item) {
   star.append(starButton(item));
   return [
     star,
-    element('td', '', formatMoment(new Date(item.created_at), DATE_TIME)),
-    kindCell(item),
+    element('td', 'tarih', formatMoment(new Date(item.created_at), page.sort ? DATE_TIME : { timeStyle: 'short' })),
     strategyCell(item),
-    element('td', 'sol', item.target),
-    element('td', item.period === 'final' ? 'uyari' : '', PERIODS[item.period] ?? item.period),
+    targetCell(item),
     element('td', tone(item.metrics.total_return), percent(item.metrics.total_return, true)),
-    element('td', tone(item.metrics.real_total_return), percent(item.metrics.real_total_return, true)), // eski kayıtta yok: "–"
-    element('td', tone(item.benchmark.total_return), percent(item.benchmark.total_return, true)),
-    element('td', beats(item.metrics.sharpe, item.benchmark.sharpe) ? 'iyi' : '', decimal(item.metrics.sharpe)),
-    element('td', '', decimal(item.benchmark.sharpe)),
+    element('td', 'soluk', percent(item.metrics.real_total_return, true)), // eski kayıtta yok: "–"
+    element('td', 'soluk', percent(item.benchmark.total_return, true)),
+    element('td', beats(item.metrics.sharpe, item.benchmark.sharpe) ? 'iyi' : 'parlak', decimal(item.metrics.sharpe)),
+    element('td', 'soluk', decimal(item.benchmark.sharpe)),
     element('td', '', String(item.metrics.trades ?? '–')),
   ];
 }
@@ -281,19 +334,10 @@ function refresh() {
   for (const id of [...page.selected]) if (!ids.has(id)) page.selected.delete(id);
   renderFavoriteBar(page.rows, page.rows.filter((item) => !hiddenWeak(item)).length);
   $('gecmis-zayiflar').disabled = Boolean(activeList()); // listede zayıflar zaten görünür
-  showStatus();
+  setStatus('');
+  renderKinds();
   renderRows();
   updateCompareButton();
-}
-
-function showStatus() {
-  if (activeList()) {
-    setStatus(`Bu listede ${visibleRows().length} kayıt var. Listeden çıkarmak kaydı silmez.`);
-    return;
-  }
-  const workshop = page.rows.filter(fromWorkshop).length;
-  const hidden = page.rows.filter(hiddenWeak).length;
-  setStatus(page.rows.length ? `${page.rows.length - hidden} kayıt${workshop ? ` (${workshop} atölye denemesinden ${hidden} zayıf gizli)` : ''}. Karşılaştırmak için en az iki kutu işaretle.` : '');
 }
 
 function setupSorting() {
@@ -325,56 +369,62 @@ async function showStorage() {
   }
 }
 
+/** Karşılaştırmanın satırları: [ölçü, hücre(kayıt)]. Kayıtlar yan yanadır (G-1850). */
+const COMPARED = [
+  ['Hedef', (row) => element('td', '', row.target)],
+  ['Parametreler', (row) => element('td', '', paramsText(row.params))],
+  ['Varsayımlar', (row) => element('td', '', `${assumptionsLabel(row.assumptions)} · ${row.cost_bps} bps`
+    + (row.assumptions?.risk ? ` · ${riskLabel(row.assumptions.risk)}` : ''))],
+  ['Dönem', (row) => element('td', '', `${PERIODS[row.period] ?? row.period} ${isoDay(row.start)} – ${isoDay(row.end)}`)],
+  ['Getiri', (row) => element('td', tone(row.total_return), percent(row.total_return, true))],
+  ['Al-tut', (row) => element('td', tone(row.bench_total_return), percent(row.bench_total_return, true))],
+  ['Fark', (row) => element('td', tone(row.excess_return), percent(row.excess_return, true))],
+  ['Reel', (row) => element('td', tone(row.real_total_return), percent(row.real_total_return, true))], // eski kayıtta yok: "–"
+  ['Al-tut reel', (row) => element('td', tone(row.bench_real_total_return), percent(row.bench_real_total_return, true))],
+  ['Sharpe', (row) => element('td', row.beat ? 'iyi' : '', decimal(row.sharpe))],
+  ['Al-tut Sharpe', (row) => element('td', '', decimal(row.bench_sharpe))],
+  ['Deflated Sharpe', (row) => element('td', row.deflated_sharpe !== null && row.deflated_sharpe >= DSR_GOOD ? 'iyi' : '', decimal(row.deflated_sharpe))],
+  ['Sortino', (row) => element('td', '', decimal(row.sortino))], // G-1460; eski kayıtta "–"
+  ['Al-tut Sortino', (row) => element('td', '', decimal(row.bench_sortino))],
+  ['Kâr faktörü', (row) => element('td', '', profitFactorText(row.profit_factor, row.hit_rate))],
+  ['Düşüş', (row) => element('td', row.max_drawdown < 0 ? 'asagi' : '', percent(row.max_drawdown))],
+  [WORST_BEST_LABEL, (row) => element('td', '', worstBestText(row))],
+  ['İşlem', (row) => element('td', '', String(row.trades ?? '–'))],
+];
+
+function dsrNote(rows) {
+  const trials = Math.max(...rows.map((row) => row.n_trials));
+  return `Deflated Sharpe: yapılan deneme sayısı (${trials}) hesaba katılınca sonucun gerçek olma olasılığı; `
+    + `${decimal(DSR_GOOD)} ve üstü güçlü. "–": kayıtta günlük istatistik yok (toplu test ve tarama) ya da karşılaştıracak ikinci kayıt yok.`;
+}
+
 function renderComparison(rows) {
   const box = $('gecmis-karsilastirma');
   const table = element('table', 'veri-tablosu');
   table.id = 'karsilastirma-tablosu';
   const head = element('tr');
-  for (const title of ['Strateji', 'Hedef', 'Parametreler', 'Varsayımlar', 'Dönem', 'Getiri', 'Al-tut', 'Fark', 'Reel',
-    'Al-tut reel', 'Sharpe',
-    'Al-tut Sharpe', 'Deflated Sharpe', 'Sortino', 'Al-tut Sortino', 'Kâr faktörü', 'Düşüş', WORST_BEST_LABEL, 'İşlem']) head.append(element('th', '', title));
+  head.append(element('th'), ...rows.map((row) => {
+    const name = element('th', '', `${row.strategy} (${KINDS[row.kind] ?? row.kind})`);
+    name.dataset.id = String(row.id);
+    name.title = name.textContent; // uzun ad kısalır
+    return name;
+  }));
   const thead = element('thead');
   thead.append(head);
   const tbody = element('tbody');
-  for (const row of rows) {
-    const dsr = row.deflated_sharpe;
-    const tr = element('tr');
-    tr.dataset.id = String(row.id);
-    tr.append(
-      element('td', 'sol', `${row.strategy} (${KINDS[row.kind] ?? row.kind})`),
-      element('td', 'sol', row.target),
-      element('td', 'sol', paramsText(row.params)),
-      element('td', 'sol', `${assumptionsLabel(row.assumptions)} · ${row.cost_bps} bps`
-        + (row.assumptions?.risk ? ` · ${riskLabel(row.assumptions.risk)}` : '')),
-      element('td', '', `${PERIODS[row.period] ?? row.period} ${isoDay(row.start)} – ${isoDay(row.end)}`),
-      element('td', tone(row.total_return), percent(row.total_return, true)),
-      element('td', tone(row.bench_total_return), percent(row.bench_total_return, true)),
-      element('td', tone(row.excess_return), percent(row.excess_return, true)),
-      element('td', tone(row.real_total_return), percent(row.real_total_return, true)), // eski kayıtta yok: "–"
-      element('td', tone(row.bench_real_total_return), percent(row.bench_real_total_return, true)),
-      element('td', row.beat ? 'iyi' : '', decimal(row.sharpe)),
-      element('td', '', decimal(row.bench_sharpe)),
-      element('td', dsr === null ? '' : (dsr >= DSR_GOOD ? 'iyi' : ''), decimal(dsr)),
-      element('td', '', decimal(row.sortino)), // G-1460; eski kayıtta "–"
-      element('td', '', decimal(row.bench_sortino)),
-      element('td', '', profitFactorText(row.profit_factor, row.hit_rate)),
-      element('td', row.max_drawdown < 0 ? 'asagi' : '', percent(row.max_drawdown)),
-      element('td', '', worstBestText(row)),
-      element('td', '', String(row.trades ?? '–')),
-    );
-    tr.cells[0].title = tr.cells[0].textContent; // dar pencerede kısalır
-    tbody.append(tr);
+  for (const [title, cell] of COMPARED) {
+    const line = element('tr');
+    const name = element('th', '', title);
+    if (title === 'Deflated Sharpe') name.append(' ', tipMark(dsrNote(rows)));
+    line.append(name, ...rows.map(cell));
+    tbody.append(line);
   }
   table.append(thead, tbody);
-  const trials = Math.max(...rows.map((row) => row.n_trials));
   const sameTarget = new Set(rows.map((row) => `${row.target}|${row.period}|${row.start}|${row.end}`)).size === 1;
-  const notes = [
-    element('p', 'soluk-not', `Deflated Sharpe: yapılan deneme sayısı (${trials}) hesaba katılınca sonucun gerçek olma olasılığı; `
-      + `${decimal(DSR_GOOD)} ve üstü güçlü. "–": kayıtta günlük istatistik yok (toplu test ve tarama) ya da karşılaştıracak ikinci kayıt yok.`),
-  ];
+  const notes = [];
   if (!sameTarget) {
     notes.push(element('p', 'uyari-kutusu', 'Bu kayıtların hedefi ya da dönemi farklı: getiriler doğrudan karşılaştırılamaz. '
-      + 'Her satırı kendi al-tut sonucuyla ("Fark") değerlendir.'));
+      + 'Her kaydı kendi al-tut sonucuyla ("Fark") değerlendir.'));
   }
   const close = element('button', 'dugme', 'Karşılaştırmayı kapat');
   close.type = 'button';
@@ -382,7 +432,7 @@ function renderComparison(rows) {
   close.addEventListener('click', () => { box.hidden = true; });
   const wrap = element('div', 'tablo-cercevesi');
   wrap.append(table);
-  box.replaceChildren(element('div', 'kucuk-baslik', 'Karşılaştırma'), wrap, ...notes, close);
+  box.replaceChildren(wrap, ...notes, close);
   box.hidden = false;
 }
 
@@ -403,4 +453,8 @@ export function setupHistoryPage() {
   bindPageButton('gecmis', () => { showStorage(); return load(); });
   $('gecmis-zayiflar').addEventListener('change', refresh); // sayfa her açıldığında liste yenilenir (geri/ileri tuşuyla da)
   $('gecmis-karsilastir').addEventListener('click', compare);
+  $('gecmis-secimi-kaldir').addEventListener('click', () => {
+    page.selected.clear();
+    refresh();
+  });
 }

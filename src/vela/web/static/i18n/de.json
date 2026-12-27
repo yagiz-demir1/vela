@@ -2110,7 +2110,7 @@
     "Henüz kayıt yok. Strateji panelinde bir test yapınca burada görünür.": "Noch keine Einträge. Sie erscheinen hier, nachdem du im Strategie-Panel einen Test durchgeführt hast.",
     "Kodu aç": "Code öffnen",
     "Al-tut reel": "Buy & Hold real",
-    "Bu kayıtların hedefi ya da dönemi farklı: getiriler doğrudan karşılaştırılamaz. Her satırı kendi al-tut sonucuyla (\"Fark\") değerlendir.": "Diese Einträge haben unterschiedliche Ziele oder Zeiträume: Renditen sind nicht direkt vergleichbar. Beurteile jede Zeile anhand ihres eigenen Buy-&-Hold-Ergebnisses („Differenz“).",
+    "Bu kayıtların hedefi ya da dönemi farklı: getiriler doğrudan karşılaştırılamaz. Her kaydı kendi al-tut sonucuyla (\"Fark\") değerlendir.": "Diese Einträge haben unterschiedliche Ziele oder Zeiträume: Renditen sind nicht direkt vergleichbar. Beurteile jeden Eintrag anhand seines eigenen Buy-&-Hold-Ergebnisses („Differenz“).",
     "Karşılaştırmayı kapat": "Vergleich schließen",
     "Günlükte henüz kayıt yok.": "Noch keine Einträge im Journal.",
     "Günlük GitHub'dan alınıyor…": "Journal wird von GitHub geladen…",
@@ -3902,7 +3902,6 @@
     "Favori listelerine ekle ya da çıkar": "Zu Favoritenlisten hinzufügen oder daraus entfernen",
     "Bu liste boş. \"Hepsi\"ne geçip bir satırın yıldızına basarak kayıt ekle.": "Diese Liste ist leer. Wechsle zu „Alle“ und klicke auf den Stern in einer Zeile, um einen Eintrag hinzuzufügen.",
     "Zayıfları göster": "Schwache anzeigen",
-    "Umut veren": "Vielversprechend",
     "Listelenecek kayıt yok: bütün denemeler zayıf. Görmek için \"Zayıfları göster\"i işaretle.": "Nichts aufzulisten: alle Versuche sind schwach. Hake „Schwache anzeigen“ an, um sie zu sehen.",
     "Noktalı çizgi tahmin: amortisman yalnız yıllık raporda var, arada son yıllık değer eklenir. Dolu nokta kesin değerdir.": "Gepunktet = Schätzung: Abschreibungen stehen nur im Jahresbericht, dazwischen zählt der letzte Jahreswert. Volle Punkte sind exakt.",
     "FAVÖK hesaplanamıyor: şirket amortismanı kaynağa standart kalemle vermiyor (sigorta ve finans şirketlerinde olağan).": "EBITDA kann nicht berechnet werden: Das Unternehmen meldet Abschreibungen nicht unter einem Standardposten (bei Versicherern und Finanzunternehmen üblich).",
@@ -4593,7 +4592,12 @@
     "Kaynağı aç": "Quelle öffnen",
     "Raporu kapat": "Bericht schließen",
     "Satıra basınca özeti ve eğrisi altında açılır; oradan başka teste gönderilir.": "Ein Klick auf eine Zeile öffnet darunter Zusammenfassung und Kurve; von dort lässt sie sich an einen anderen Test senden.",
-    "\"Raporu aç\": sınavlar, yıllar, aylar, düşüşler, işlemler ve kod tek sayfada; Esc kapatır.": "„Bericht öffnen“: Prüfungen, Jahre, Monate, Drawdowns, Trades und Code auf einer Seite; Esc schließt."
+    "\"Raporu aç\": sınavlar, yıllar, aylar, düşüşler, işlemler ve kod tek sayfada; Esc kapatır.": "„Bericht öffnen“: Prüfungen, Jahre, Monate, Drawdowns, Trades und Code auf einer Seite; Esc schließt.",
+    "Karşılaştırmak için en az iki kutu işaretle": "Zum Vergleichen mindestens zwei Kästchen ankreuzen",
+    "Seçimi kaldır": "Auswahl aufheben",
+    "umut veren": "vielversprechend",
+    "Seçtiğin türde kayıt yok.": "Keine Einträge der gewählten Art.",
+    "Renkli noktalar testin türüdür; üstteki tür düğmeleri listeyi süzer.": "Die farbigen Punkte zeigen die Testart; die Schaltflächen oben filtern die Liste."
   },
   "scoped": {
     "#nedensellik": {
@@ -4663,7 +4667,6 @@
     "{} (imtiyazlı)": "{1} (Vorzüge)",
     "{} (battı)": "{1} (insolvent)",
     "{} (eski {})": "{1} (früher {2})",
-    "Bu listede {} kayıt var. Listeden çıkarmak kaydı silmez.": "Diese Liste hat {1} Einträge. Entfernen aus der Liste löscht den Eintrag nicht.",
     "Veri uyarısı: {}": "Datenwarnung: {1}",
     "{}: 2000 öncesi fiyatlar henüz indirilemedi, veri 2000'den başlıyor; en erken 10 dakika sonra yeniden denenir.": "{1}: Die Kurse vor 2000 konnten noch nicht geladen werden, die Daten beginnen 2000; der nächste Versuch erfolgt frühestens in 10 Minuten.",
     "Sadece {} işlem var: sonuç birkaç işleme dayanıyor, şanstan ayırt edilemez.": "Nur {1} Trades: Das Ergebnis beruht auf wenigen Trades und ist nicht vom Zufall zu unterscheiden.",
@@ -5440,8 +5443,6 @@
     "{} işlem (en az {} gerekir)": "{1} Trades (mindestens {2} nötig)",
     "{} sınavı geçti, {} sınavdan kaldı, {} sınav ölçülmedi.": "{1} Prüfungen bestanden, {2} nicht bestanden, {3} nicht gemessen.",
     "Risk kuralları bu sayfada uygulanmaz: {}": "Risikoregeln werden auf dieser Seite nicht angewendet: {1}",
-    "{} kayıt. Karşılaştırmak için en az iki kutu işaretle.": "{1} Einträge. Kreuze zum Vergleichen mindestens zwei Kästchen an.",
-    "{} kayıt ({} atölye denemesinden {} zayıf gizli). Karşılaştırmak için en az iki kutu işaretle.": "{1} Einträge ({3} schwache von {2} Werkstatt-Versuchen ausgeblendet). Kreuze zum Vergleichen mindestens zwei Kästchen an.",
     "Arama başka bir ayarı en iyi buldu ({}): bu ayarın komşuları ölçülmedi.": "Die Suche fand eine andere Einstellung am besten ({1}): Die Nachbarn dieser Einstellung wurden nicht gemessen.",
     "Al-tut ölçülmedi, karşılaştırma başka ({}): Sharpe {}, karşılaştırma {}": "Buy & Hold wurde nicht gemessen, der Vergleich ist ein anderer ({1}): Sharpe {2}, Vergleich {3}",
     "Kalın çizgi strateji, gri çizgi karşılaştırma: {}": "Die dicke Linie ist die Strategie, die graue Linie der Vergleich: {1}",
@@ -5570,6 +5571,7 @@
     "Sharpe, karşılaştırma {}": "Sharpe, Vergleich {1}",
     "Getiri işlem maliyeti dahildir. En yeni {} işlem saklanır.": "Rendite einschließlich Handelskosten. Die neuesten {1} Trades werden gespeichert.",
     "Getiri işlem maliyeti hariçtir. En yeni {} işlem saklanır.": "Rendite ohne Handelskosten. Die neuesten {1} Trades werden gespeichert.",
-    "Karşılaştırmadan iyi yıl: {} / {}": "Jahre besser als der Vergleich: {1} / {2}"
+    "Karşılaştırmadan iyi yıl: {} / {}": "Jahre besser als der Vergleich: {1} / {2}",
+    "{} ayar": "{1} Einstellungen"
   }
 }

@@ -2110,7 +2110,7 @@
     "Henüz kayıt yok. Strateji panelinde bir test yapınca burada görünür.": "No records yet. They appear here after you run a test in the strategy panel.",
     "Kodu aç": "Open code",
     "Al-tut reel": "Buy & hold real",
-    "Bu kayıtların hedefi ya da dönemi farklı: getiriler doğrudan karşılaştırılamaz. Her satırı kendi al-tut sonucuyla (\"Fark\") değerlendir.": "These records have different targets or periods: returns cannot be compared directly. Judge each row against its own buy & hold result (\"Difference\").",
+    "Bu kayıtların hedefi ya da dönemi farklı: getiriler doğrudan karşılaştırılamaz. Her kaydı kendi al-tut sonucuyla (\"Fark\") değerlendir.": "These records have different targets or periods: returns cannot be compared directly. Judge each record against its own buy & hold result (\"Difference\").",
     "Karşılaştırmayı kapat": "Close comparison",
     "Günlükte henüz kayıt yok.": "No entries in the journal yet.",
     "Günlük GitHub'dan alınıyor…": "Fetching the journal from GitHub…",
@@ -3902,7 +3902,6 @@
     "Favori listelerine ekle ya da çıkar": "Add to or remove from favorite lists",
     "Bu liste boş. \"Hepsi\"ne geçip bir satırın yıldızına basarak kayıt ekle.": "This list is empty. Switch to \"All\" and click the star in a row to add a record.",
     "Zayıfları göster": "Show weak ones",
-    "Umut veren": "Promising",
     "Listelenecek kayıt yok: bütün denemeler zayıf. Görmek için \"Zayıfları göster\"i işaretle.": "Nothing to list: every trial is weak. Tick \"Show weak ones\" to see them.",
     "Noktalı çizgi tahmin: amortisman yalnız yıllık raporda var, arada son yıllık değer eklenir. Dolu nokta kesin değerdir.": "Dotted line is an estimate: depreciation is only in annual reports, so the last annual value is added. Filled dots are exact.",
     "FAVÖK hesaplanamıyor: şirket amortismanı kaynağa standart kalemle vermiyor (sigorta ve finans şirketlerinde olağan).": "EBITDA cannot be calculated: the company does not report depreciation under a standard item (usual for insurers and financial companies).",
@@ -4593,7 +4592,12 @@
     "Kaynağı aç": "Open the source",
     "Raporu kapat": "Close the report",
     "Satıra basınca özeti ve eğrisi altında açılır; oradan başka teste gönderilir.": "Clicking a row opens its summary and curve below it; from there it can be sent to another test.",
-    "\"Raporu aç\": sınavlar, yıllar, aylar, düşüşler, işlemler ve kod tek sayfada; Esc kapatır.": "\"Open report\": exams, years, months, drawdowns, trades and code on one page; Esc closes it."
+    "\"Raporu aç\": sınavlar, yıllar, aylar, düşüşler, işlemler ve kod tek sayfada; Esc kapatır.": "\"Open report\": exams, years, months, drawdowns, trades and code on one page; Esc closes it.",
+    "Karşılaştırmak için en az iki kutu işaretle": "Tick at least two boxes to compare",
+    "Seçimi kaldır": "Clear selection",
+    "umut veren": "promising",
+    "Seçtiğin türde kayıt yok.": "No records of the chosen type.",
+    "Renkli noktalar testin türüdür; üstteki tür düğmeleri listeyi süzer.": "The coloured dots show the kind of test; the kind buttons at the top filter the list."
   },
   "scoped": {
     "#nedensellik": {
@@ -4663,7 +4667,6 @@
     "{} (imtiyazlı)": "{1} (preferred)",
     "{} (battı)": "{1} (bankrupt)",
     "{} (eski {})": "{1} (formerly {2})",
-    "Bu listede {} kayıt var. Listeden çıkarmak kaydı silmez.": "This list has {1} records. Removing one from the list does not delete it.",
     "Veri uyarısı: {}": "Data warning: {1}",
     "{}: 2000 öncesi fiyatlar henüz indirilemedi, veri 2000'den başlıyor; en erken 10 dakika sonra yeniden denenir.": "{1}: Prices before 2000 could not be downloaded yet, data starts in 2000; the next attempt is in 10 minutes at the earliest.",
     "Sadece {} işlem var: sonuç birkaç işleme dayanıyor, şanstan ayırt edilemez.": "Only {1} trades: the result rests on a few trades and cannot be told apart from luck.",
@@ -5440,8 +5443,6 @@
     "{} işlem (en az {} gerekir)": "{1} trades (at least {2} needed)",
     "{} sınavı geçti, {} sınavdan kaldı, {} sınav ölçülmedi.": "Passed {1} exams, failed {2}, {3} not measured.",
     "Risk kuralları bu sayfada uygulanmaz: {}": "Risk rules are not applied on this page: {1}",
-    "{} kayıt. Karşılaştırmak için en az iki kutu işaretle.": "{1} records. Tick at least two boxes to compare.",
-    "{} kayıt ({} atölye denemesinden {} zayıf gizli). Karşılaştırmak için en az iki kutu işaretle.": "{1} records ({3} weak of {2} workshop trials hidden). Tick at least two boxes to compare.",
     "Arama başka bir ayarı en iyi buldu ({}): bu ayarın komşuları ölçülmedi.": "The search found another setting best ({1}): this setting's neighbours were not measured.",
     "Al-tut ölçülmedi, karşılaştırma başka ({}): Sharpe {}, karşılaştırma {}": "Buy & hold was not measured, the comparison is different ({1}): Sharpe {2}, comparison {3}",
     "Kalın çizgi strateji, gri çizgi karşılaştırma: {}": "The thick line is the strategy, the grey line is the comparison: {1}",
@@ -5570,6 +5571,7 @@
     "Sharpe, karşılaştırma {}": "Sharpe, benchmark {1}",
     "Getiri işlem maliyeti dahildir. En yeni {} işlem saklanır.": "Returns include trading costs. The newest {1} trades are stored.",
     "Getiri işlem maliyeti hariçtir. En yeni {} işlem saklanır.": "Returns exclude trading costs. The newest {1} trades are stored.",
-    "Karşılaştırmadan iyi yıl: {} / {}": "Years better than the benchmark: {1} / {2}"
+    "Karşılaştırmadan iyi yıl: {} / {}": "Years better than the benchmark: {1} / {2}",
+    "{} ayar": "{1} settings"
   }
 }

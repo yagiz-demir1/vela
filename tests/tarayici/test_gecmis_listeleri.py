@@ -38,7 +38,7 @@ def history(app):
 
 
 def names(app):
-    return app.page.locator(f"{BODY} tr[data-kayit] td:nth-child(5)").all_text_contents()
+    return app.page.locator(f"{BODY} tr[data-kayit] .satir-adi").all_text_contents()
 
 
 def star(app, strategy):

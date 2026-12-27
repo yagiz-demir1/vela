@@ -153,7 +153,7 @@ def test_strategy_is_sent_to_cross_test_and_recorded_once_per_list(app):
     app.page.keyboard.press("Escape")
     app.page.wait_for_selector(DETAIL, state="hidden")
     cross = f'{TABLE} tr[data-kayit="{rows[0]["id"]}"]'
-    assert "Çapraz test" in app.page.inner_text(cross) and "↳" in app.page.inner_text(cross)
+    assert app.page.get_attribute(f"{cross} .tur-noktasi", "title") == "Çapraz test" and "↳" in app.page.inner_text(cross)
     open_detail(app, cross)
     app.page.wait_for_selector(f"{DETAIL} .rapor-semboller")
     assert app.problems == []

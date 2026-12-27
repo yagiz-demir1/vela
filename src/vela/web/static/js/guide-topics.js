@@ -395,6 +395,7 @@ export const TOPICS = [
       'Yeni sonuçlar kaynağıyla (↳) bu listeye yazılır.',
       'Atölyeden yalnız umut veren denemeler listelenir; kayıtlar silinmez.',
       'Umut veren: Sharpe\'ı al-tut\'tan yüksek, en az 3 işlemli, geleceğe bakmayan.',
+      'Renkli noktalar testin türüdür; üstteki tür düğmeleri listeyi süzer.',
       'Sütun başlığına basınca liste sıralanır; üçüncü basışta en yeni üstte sırasına döner. Satırdaki yıldızla kaydı favori listelerine ekle.',
     ],
     target: () => $('sayfa-gecmis'),
