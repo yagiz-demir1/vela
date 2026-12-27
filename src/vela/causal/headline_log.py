@@ -78,7 +78,8 @@ Kurallar:
   gerçek taramada hep açık). Ön filtrenin elediği **yeni** başlık ve modelin geçerli bir cevapla önemsiz dediği yeni
   başlık kayda girmez; cevabını batch'te bekleyen başlık bekleyen olarak durur, cevap önemsizse kayıttan çıkar (sayısı
   `drops`'a eklenir). Saklanmaya devam edenler: modelin satır dönmediği başlık, iki cevabı uyuşmayan başlık
-  (`events.UNSURE`) ve modelin önemli dediği ama `MAX_ITEMS` sınırına takılan başlık (`parse`: `over`). Bu kuraldan önce sınıflanmış satırlar durur. Kaç başlığın saklanmadığı
+  (`events.UNSURE`), modelin önemli dediği ama `MAX_ITEMS` sınırına takılan başlık (`parse`: `over`) ve petrol ile altını
+  belirleyen kurumların haberi (`COMMODITY_SOURCES`, `COMMODITY_CODES`, `COMMODITY_NAMES`; G-1924). Bu kuraldan önce sınıflanmış satırlar durur. Kaç başlığın saklanmadığı
   özette ve tarama günlüğündedir (`filtered`, `unimportant`). Kaydedilmeyen başlık modele ikinci kez gitmez: anahtarı
   görülenler dosyasında kalır; süre son tamamlanan taramadan sayılır (`_seen`), uzun kesinti listeyi unutturmaz.
   Bir olayı kaç kuruluşun yazdığı (`breadth`) ve olayın açık olduğu bilgisi kaybolmasın diye çıkarılan satırdan sadece
@@ -167,7 +168,12 @@ IMPORTANT_ORGS = 3  # G-819: olayı en az bu kadar farklı kuruluş yazdıysa ol
 ORG_LEVELS = (2, 3, 4)  # `measure_breadth` kuralı bu eşiklerle ölçer
 # Resmi kurumların duyuruları (haber arşivindeki kaynaklar, `news.SOURCES`): kayıtta RSS akışlarıyla birlikte sınıflanır.
 OFFICIAL = ("tcmb_basin", "tcmb_ppk", "fed", "ecb", "boe", "boj", "eia",
-            "bis", "usda", "fao", "ab_komisyon", "fda", "ema", "ustr", "beyaz_saray", "ftc")  # G-1920
+            "bis", "usda", "fao", "ab_komisyon", "fda", "ema", "ustr", "beyaz_saray", "ftc", "iea")  # G-1920, G-1923
+# G-1924: arz fazlası, talep tahmini gibi emtia haberini bu kurumlar belirler ama model tahmini "önemsiz" sayar. Kendi
+# başlıkları ve adlarını taşıyan basın başlıkları önemsiz de olsa saklanır (`_useless`); `important` "0" kalır.
+COMMODITY_SOURCES = ("iea", "eia")
+COMMODITY_CODES = re.compile(r"\b(?:IEA|UEA|EIA|OPEC|Opec)\b")
+COMMODITY_NAMES = tuple(map(common.fold, ("International Energy Agency", "Uluslararası Enerji Ajansı", "World Gold Council", "Dünya Altın Konseyi")))
 REGIONS = {"tr": "Türkiye", "abd": "ABD", "avrupa": "Avrupa", "asya": "Asya", "ortadogu": "Orta Doğu",
            "rusya_ukrayna": "Rusya–Ukrayna", "dunya": "Dünya geneli", "diger": "Diğer"}
 
@@ -398,7 +404,11 @@ def _assign(rows: list[dict], open_events: dict[str, list[dict]], today: datetim
 def _useless(row: dict) -> bool:
     """G-1656: model bu başlığa geçerli bir cevapla önemsiz dedi mi (`parse` satırı)? Cevapsız kalan (tür boş), ikinci
     sorusu cevapsız kalan (`late`), önemli sayısı sınırına takılan (`over`) ya da iki cevabı uyuşmayan (`UNSURE`: cevaplardan
-    biri önemli demiş olabilir) başlık gereksiz sayılmaz."""
+    biri önemli demiş olabilir) başlık ile emtiayı belirleyen kurumun haberi (G-1924) gereksiz sayılmaz."""
+    folded = common.fold(row["title"])
+    if (row["source"] in {news.SOURCES[code].title for code in COMMODITY_SOURCES} or COMMODITY_CODES.search(row["title"])
+            or any(name in folded for name in COMMODITY_NAMES)):
+        return False
     return (row["type"] not in ("", events.UNSURE) and row["important"] == "0" and not row.get("over")
             and not row.get("late"))
 
