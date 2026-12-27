@@ -68,6 +68,11 @@ const VISIBLE_BARS = 200;
 // G-340: Grafik ayarları (para birimi, grafik türü, renkler); panel kurulunca onun güncel hâli okunur.
 let chartSettings = readChartSettings();
 
+// G-1961: açık bir açılır listede Esc yalnız o listeyi kapatır; tuş çevresindeki menüye gitmez (odak seçenektedir).
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && event.target.closest?.('select:open')) event.stopImmediatePropagation();
+}, true);
+
 // --- Grafik -----------------------------------------------------------------
 
 const chartColors = () => withChartColors(chartTheme(), chartSettings); // tema + Grafik ayarlarındaki renkler
