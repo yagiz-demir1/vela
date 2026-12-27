@@ -102,6 +102,12 @@ Times are UTC (Berlin is +1 in winter, +2 in summer). None of them writes to the
 | Backup | on every push and Sundays 04:23 | copies the main branch and the `kayit/` branches to the private backup repository |
 | Real data check | manual | separate trial |
 
+Topics of one day's world news, by hand (downloads ~140 MB of headlines from [The GDELT Project](https://www.gdeltproject.org), reads no prices):
+
+```bash
+python -m vela.causal.news_day 2026-12-16
+```
+
 ## Usage
 
 ### Interface (web)
