@@ -2,23 +2,14 @@
 
 import { askQuestion } from './api.js';
 import { badge } from './causality-file.js';
-import { errorBox, points, rangeText, whole } from './causality-parts.js';
+import { rangeText, whole } from './causality-parts.js';
 import { axis, mark, stat } from './causality-similar.js';
 import { $, element, span, tipMark } from './dom.js';
 import { ownText } from './event-parts.js';
-import { decimal, isoDay, percent, tone } from './format.js';
+import { isoDay, percent, tone } from './format.js';
 import { t } from './i18n.js';
+import { amount, answerBox, missingLine, named, NAMES, optionList, pill, press, RATES, statusLine, TARGETS } from './series.js';
 
-const NAMES = { // sunucudaki `causal/weekly.py` ile aynı kimlikler
-  us10y: 'ABD 10 yıllık faizi', us5y: 'ABD 5 yıllık faizi', us3m: 'ABD 3 aylık faizi', tcmb: 'TCMB faizi', spx: 'S&P 500', vix: 'Korku endeksi (VIX)',
-  dollar: 'Dolar endeksi', credit: 'Riskli şirket tahvilleri', oil: 'Brent petrol', copper: 'Bakır', gold: 'Altın', usdtry: 'Dolar/TL',
-  reit: 'ABD emlak hisseleri', reit_rel: 'ABD emlak, borsadan farkı', builders: 'ABD konut üreticileri', energy: 'ABD enerji hisseleri',
-  emerging: 'Gelişen ülke hisseleri', bist: 'BIST 100', banks: 'BIST bankalar', gyo: 'BIST GYO hisseleri', gyo_rel: 'BIST GYO, borsadan farkı',
-};
-const RATES = new Set(['us10y', 'us5y', 'us3m', 'tcmb']);
-const TARGETS = ['reit', 'reit_rel', 'gyo', 'gyo_rel', 'builders', 'spx', 'energy', 'emerging', 'bist', 'banks', 'oil', 'gold', 'copper', 'dollar',
-  'usdtry', 'us10y', 'us5y'];
-const named = (ids) => ids.map((id) => [id, NAMES[id]]);
 const PARTS = {
   cause: ['Neden', named(Object.keys(NAMES).filter((id) => !id.endsWith('_rel')))],
   size: ['Ne kadar', [['any', 'az da olsa'], ['clear', 'belirgin'], ['hard', 'sert']]],
@@ -40,34 +31,28 @@ const FINEST = 0.0012; // ölçüm bundan küçük olasılığı ayırt edemez (
 const JITTER = [-12, 6, -6, 12, 0];
 
 const question = { ...READY[0][1] };
-const answers = new Map(); // sorulanlar; sayısı şans sınırını sıkılaştırır
+let answers; // sorulanların sayısı şans sınırını sıkılaştırır
 const keyOf = (one) => Object.keys(PARTS).map((name) => one[name]).join('/');
 
-const amount = (id, value) => (RATES.has(id) ? `${decimal(Math.round(value), true).replace(/[.,]00$/, '')} bp` : points(value));
 const colored = (tag, id, value) => ownText(tag, tone(value), amount(id, value));
 
 function fillSentence() {
   const nodes = t(SENTENCE).split(/\{(\w+)\}/).map((text, i) => {
     if (i % 2 === 0) return ownText('span', '', text);
     const [label, options] = PARTS[text];
-    const select = element('select');
+    const select = optionList(label, options);
     select.dataset.parca = text;
-    select.setAttribute('aria-label', label);
-    select.append(...options.map(([value, name]) => {
-      const option = element('option', '', name);
-      option.value = value;
-      return option;
-    }));
     return select;
   });
   $('nedensel-cumle').replaceChildren(...nodes);
 }
 
 function verdict(answer) {
-  const limit = Math.max(LIMIT / answers.size, FINEST);
+  const asked = answers.known.size;
+  const limit = Math.max(LIMIT / asked, FINEST);
   const chip = answer.n < FEW ? badge('Az örnek') : answer.chance >= limit ? badge('Etki görünmüyor')
     : answer.measured < 2 ? badge('Tek dönemde ölçüldü') : answer.steady ? badge('Tutarlı', 'farkli') : badge('Döneme göre değişiyor', 'sirketten');
-  return [chip, tipMark(`Tutarlı: şans sınırını geçti ve ölçülen her dönemde aynı yönde. Sınır her yeni soruda sıkılaşır: şu an ${answers.size} soru, sınır ${percent(limit)}.`)];
+  return [chip, tipMark(`Tutarlı: şans sınırını geçti ve ölçülen her dönemde aynı yönde. Sınır her yeni soruda sıkılaşır: şu an ${asked} soru, sınır ${percent(limit)}.`)];
 }
 
 function counted({ cause, threshold }) {
@@ -140,7 +125,7 @@ function weekTable({ cause, target, weeks }) {
 }
 
 function result(answer, { ahead }) {
-  const missing = answer.prices_missing.length ? [element('p', 'nedensel-soluk', `Fiyatı alınamadı: ${answer.prices_missing.join(', ')}`)] : [];
+  const missing = missingLine(answer);
   const line = element('div', 'nedensel-az');
   if (answer.few) {
     const words = element('strong', '', answer.n ? `Yalnız ${answer.n} örnek var` : 'Hiç örnek yok');
@@ -158,41 +143,16 @@ function result(answer, { ahead }) {
   return [line, ...missing, cards(answer, ahead), ...periods(answer, ahead), more];
 }
 
-function status(text) {
-  const line = element('p', 'nedensel-soluk', text);
-  line.setAttribute('role', 'status');
-  return line;
-}
-
-async function ask() {
-  const asked = { ...question };
-  const key = keyOf(asked);
-  const still = () => keyOf(question) === key; // geç gelen cevap yeni sorunun altına yazılmasın
-  const box = $('nedensel-cevap');
-  if (asked.cause === asked.target) {
-    box.replaceChildren(status('Neden ile sonuç aynı. Başka bir sonuç seç.'));
-    return;
-  }
-  if (!answers.has(key)) {
-    box.replaceChildren(status('Yükleniyor…'));
-    try {
-      answers.set(key, await askQuestion(asked));
-    } catch (error) {
-      if (still()) box.replaceChildren(errorBox(error.message, ask));
-      return;
-    }
-  }
-  if (still()) box.replaceChildren(...result(answers.get(key), asked));
-}
-
 function show() {
   if (question.cause === 'tcmb') question.size = 'any'; // her karar sayılır
   $('nedensel-cumle').querySelectorAll('select').forEach((select) => {
     select.value = question[select.dataset.parca];
     select.disabled = select.dataset.parca === 'size' && question.cause === 'tcmb';
   });
-  [...$('nedensel-hazir').children].forEach((button, i) => button.setAttribute('aria-pressed', String(keyOf(READY[i][1]) === keyOf(question))));
-  ask();
+  press($('nedensel-hazir').children, (_, i) => keyOf(READY[i][1]) === keyOf(question));
+  const same = question.cause === question.target;
+  answers.show(same ? null : { ...question });
+  if (same) $('nedensel-cevap').replaceChildren(statusLine('Neden ile sonuç aynı. Başka bir sonuç seç.'));
 }
 
 export function openQuestions() {
@@ -200,12 +160,9 @@ export function openQuestions() {
 }
 
 export function setupQuestions() {
+  answers = answerBox($('nedensel-cevap'), askQuestion, result);
   fillSentence();
-  $('nedensel-hazir').append(...READY.map(([name]) => {
-    const button = element('button', '', name);
-    button.type = 'button';
-    return button;
-  }));
+  $('nedensel-hazir').append(...READY.map(([name]) => pill(name)));
   $('nedensel-hazir').addEventListener('click', (event) => {
     const place = [...$('nedensel-hazir').children].indexOf(event.target.closest('button'));
     if (place < 0) return;

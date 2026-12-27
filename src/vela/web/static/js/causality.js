@@ -8,6 +8,7 @@ import { fillBlock } from './causality-file.js';
 import { causesSum, errorBox, linkButton, numberText, points, rangeText, shareRow } from './causality-parts.js';
 import { fillSimilar } from './causality-similar.js';
 import { setupSections } from './causality-sections.js';
+import { openChain, setupChain } from './chain.js';
 import { $, element, span, svgNode, tipMark } from './dom.js';
 import { ownText } from './event-parts.js';
 import { percent } from './format.js';
@@ -16,6 +17,7 @@ import { state as main } from './state.js';
 import { attachSuggestions } from './symbol-suggest.js';
 import { openWorldEvent } from './world-events.js';
 import { openQuestions, setupQuestions } from './questions.js';
+import { openTogether, setupTogether } from './together.js';
 import { calm, EASE, fontSize, placeOver } from './title-motion.js';
 
 const KEPT = 'vela.nedensellik.hisse';
@@ -348,7 +350,9 @@ export function setupCausalityPage() {
   bindPageButton('nedensellik', onOpen);
   setupSearch();
   setupQuestions();
-  setupSections({ 'nedensel-soru': openQuestions });
+  setupTogether();
+  setupChain();
+  setupSections({ 'nedensel-soru': openQuestions, 'nedensel-birlikte': openTogether, 'nedensel-zincir': openChain });
   $('nedensel-suzgec').addEventListener('click', (event) => {
     const type = event.target.closest('[data-tur]')?.dataset.tur;
     if (!type) return;
