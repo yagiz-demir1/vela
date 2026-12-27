@@ -31,6 +31,9 @@
   --suren: #4ea1ff; --suren-yazi: #9cc8ff; --suren-zemin: #14283d; --secim: #c79bff; --secim-yazi: #d3b5ff; --secim-zemin: #2a1f3b; /* Olaylar (G-1601) */
   --ozet-1: #338ced; --ozet-2: #e76624; --ozet-3: #00a888; --ozet-4: #d28e05; --ozet-5: #e24d8b; --ozet-6: #0aac23; --ozet-diger: #6b6b6b; /* haber arşivi özet grafiği (18.12) */
 }
+/* Krem ve Buz mavisi (G-1810) açık temadan türer: aşağıda yalnız değişen renkleri yazılı. */
+:root[data-tema="krem"],
+:root[data-tema="buz"],
 :root[data-tema="acik"] {
   --zemin: #ffffff;
   --panel: #f6f6f7;
@@ -38,11 +41,11 @@
   --kenar: #d5d5da;
   --izgara: #ededf0;
   --yazi: #222226;
-  --soluk: #6b6b72;
+  --soluk: #6a6a71;
   --ikincil: #46464c;
   --vurgu: #1f1f23;
-  --yukari: #089981;
-  --asagi: #e5394a;
+  --yukari: #06705f; /* 27.12 (G-1811): #089981 ve #e5394a gri zeminde okunmuyordu (3,0 ve 3,5) */
+  --asagi: #c62534;
   color-scheme: light;
   --parlak: #000000;
   --vurgu-yazi: #ffffff;
@@ -60,6 +63,49 @@
   --cizgi: var(--parlak);
   --suren: #1f6fd0; --suren-yazi: #1b5aa8; --suren-zemin: #e3eefc; --secim: #8250c8; --secim-yazi: #6a3ab2; --secim-zemin: #efe6fb;
   --ozet-1: #257de0; --ozet-2: #f47230; --ozet-3: #00b894; --ozet-4: #f2a600; --ozet-5: #ee7fac; --ozet-6: #008a17; --ozet-diger: #a8a8a8;
+}
+/* 27.12 (G-1810): beş yeni tema. Gece mavisi, Grafit ve Kahve koyu temadan (`:root`) türer. */
+:root[data-tema="gece"] {
+  --zemin: #0d1524; --panel: #121c2e; --kontrol: #1a2740; --kenar: #2d3d5c; --izgara: #17233a;
+  --yazi: #d5ddec; --soluk: #8f9dba; --ikincil: #b1bdd5; --vurgu: #e2e9f6; --yukari: #2fb8a6;
+  --asagi: #ff6f6c; --parlak: #ffffff; --vurgu-yazi: #0d1524; --baglanti: #c3d2ee; --uyari-yazi: #f5d27a;
+  --uyari-zemin: #2c2814; --uyari-kenar: #5f5020; --hata-yazi: #ffb8b8; --hata-zemin: #33161f; --hata-kenar: #7a2b38;
+  --iyi-yazi: #9fdcd5; --iyi-zemin: #10343a; --kenar-koyu: #46597f; --secili-satir: #1c2c4b; --kaydirma: #36486b;
+  --kaydirma-ust: #4d628c; --kontrol-ust: #233353; --suren-zemin: #163154; --secim-zemin: #2d2450;
+}
+:root[data-tema="grafit"] {
+  --zemin: #26282c; --panel: #2d3035; --kontrol: #373a40; --kenar: #4a4e56; --izgara: #313439;
+  --yazi: #e0e2e5; --soluk: #abb0b8; --ikincil: #c6c9ce; --vurgu: #eceef0; --yukari: #45c4b3;
+  --asagi: #ff8a87; --parlak: #ffffff; --vurgu-yazi: #26282c; --baglanti: #d6dae0; --uyari-yazi: #f5d27a;
+  --uyari-zemin: #413a22; --uyari-kenar: #6f5f2c; --hata-yazi: #ffc2c2; --hata-zemin: #472a2c; --hata-kenar: #854345;
+  --iyi-yazi: #b0e2dc; --iyi-zemin: #254743; --kenar-koyu: #646973; --secili-satir: #363d49; --kaydirma: #565b64;
+  --kaydirma-ust: #717782; --kontrol-ust: #42464d; --suren-zemin: #2a4058; --secim-zemin: #433656;
+}
+:root[data-tema="kahve"] {
+  --zemin: #1a1512; --panel: #221c18; --kontrol: #2d2520; --kenar: #453a32; --izgara: #282019;
+  --yazi: #e4dad0; --soluk: #a89889; --ikincil: #c8baac; --vurgu: #f0e6da; --yukari: #35b5a3;
+  --asagi: #f77470; --parlak: #fffaf4; --vurgu-yazi: #1a1512; --baglanti: #e2cdb4; --uyari-yazi: #f5d27a;
+  --uyari-zemin: #352b12; --uyari-kenar: #665216; --hata-yazi: #ffbdb4; --hata-zemin: #3a1914; --hata-kenar: #7c3228;
+  --iyi-yazi: #a6d9d0; --iyi-zemin: #1b3732; --kenar-koyu: #5f5146; --secili-satir: #332920; --kaydirma: #50443b;
+  --kaydirma-ust: #6d5e52; --kontrol-ust: #382e27; --suren-zemin: #1d3044; --secim-zemin: #35274a;
+}
+:root[data-tema="krem"] {
+  --zemin: #fbf6ea; --panel: #f4eddc; --kontrol: #ebe2cd; --kenar: #d3c6a9; --izgara: #efe7d5;
+  --yazi: #2e281d; --soluk: #695f4c; --ikincil: #4c4434; --vurgu: #3a3022; --yukari: #07705f;
+  --asagi: #bd2836; --parlak: #15110a; --vurgu-yazi: #fbf6ea; --baglanti: #3f3524; --uyari-yazi: #7a4d00;
+  --uyari-zemin: #fbe7b4; --uyari-kenar: #d9b354; --hata-yazi: #a3211a; --hata-zemin: #fadfd6; --hata-kenar: #e09b8c;
+  --iyi-yazi: #0a5d52; --iyi-zemin: #dcebdc; --kenar-koyu: #b5a684; --secili-satir: #eee0bd; --kaydirma: #c9bb9b;
+  --kaydirma-ust: #a89978; --kontrol-ust: #e0d5bb; --suren: #1a62b8; --suren-yazi: #174f94; --suren-zemin: #e0e8ea;
+  --secim-zemin: #ebdff0;
+}
+:root[data-tema="buz"] {
+  --zemin: #eaf0f7; --panel: #dfe7f1; --kontrol: #d2dce9; --kenar: #b4c2d4; --izgara: #dde5ef;
+  --yazi: #1b2636; --soluk: #4f5d72; --ikincil: #37455a; --vurgu: #1f3350; --yukari: #066657;
+  --asagi: #b3212f; --parlak: #08111e; --vurgu-yazi: #f3f7fc; --baglanti: #23395a; --uyari-yazi: #714700;
+  --uyari-zemin: #f7e6b8; --uyari-kenar: #d3ae52; --hata-yazi: #9b1c17; --hata-zemin: #f6dadb; --hata-kenar: #d9949a;
+  --iyi-yazi: #08564c; --iyi-zemin: #cfe8e4; --kenar-koyu: #93a4ba; --secili-satir: #c9daf2; --kaydirma: #a5b5c9;
+  --kaydirma-ust: #8395ac; --kontrol-ust: #c4d0e0; --suren: #1a5fb4; --suren-yazi: #164b8d; --suren-zemin: #cfe0f6;
+  --secim-yazi: #5c2fa3; --secim-zemin: #e2d8f3;
 }
 /* G-1180: seçilen çizgi rengi iki temada da aynı; "beyaz" temanın en belirgin rengidir (açık temada siyah). */
 :root[data-cizgi="mavi"] { --cizgi: #2962ff; }
@@ -1057,8 +1103,8 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .olay-isareti.temettu { background: #f5d27a; }
 .olay-isareti.bolunme { background: #b388ff; font-size: 12px; }
 .olay-isareti.bilanco { background: #5b8cff; }
-.olay-isareti.bilanco.yukari { background: var(--yukari); color: #0b0b0b; }
-.olay-isareti.bilanco.asagi { background: var(--asagi); color: #0b0b0b; }
+.olay-isareti.bilanco.yukari { background: var(--yukari); color: var(--vurgu-yazi); }
+.olay-isareti.bilanco.asagi { background: var(--asagi); color: var(--vurgu-yazi); }
 .olay-isareti.dunya { background: #ee7fac; }
 .olay-isareti.dunya.secim { background: #c79bff; border-radius: 4px; }
 .olay-isareti:hover { outline: 2px solid var(--parlak); }
