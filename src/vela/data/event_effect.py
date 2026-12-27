@@ -24,6 +24,7 @@ import pandas as pd
 from vela.data import market_close
 
 WEEK, MONTH, MEMORY = 5, 20, 250
+FIRST_ROW = MEMORY + WEEK  # taban satırından önce bir yıllık haftalık değişim ister
 UNUSUAL = 2.0
 PATH_BEFORE, PATH_AFTER = 20, 60  # küçük grafik: olaydan önce ve sonra kaç işlem günü
 WORLD = ("^GSPC", "^GDAXI", "^N225", "BZ=F", "GC=F")
@@ -67,7 +68,7 @@ def base_row(index: pd.DatetimeIndex, symbol: str, day: str, known: str | None =
 
 def market_effect(close: pd.Series, base: int) -> dict | None:
     """Bir piyasanın `base` satırından sonraki hareketi. Öncesinde bir yıl ya da sonrasında bir gün fiyat yoksa None."""
-    if base < MEMORY + WEEK or base + 1 >= len(close):
+    if base < FIRST_ROW or base + 1 >= len(close):
         return None
     logs = np.log(close.to_numpy(dtype=float)[base - MEMORY - WEEK + 1: base + MEMORY + 1])
     here = MEMORY + WEEK - 1

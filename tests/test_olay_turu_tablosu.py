@@ -5,6 +5,7 @@ Fiyatlar elle kurulur: kapanış 100'dür, olaydan sonraki günlerde verilen de�
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
@@ -91,7 +92,7 @@ def test_two_records_of_one_day_count_once():
 
 
 def test_no_example_gives_an_empty_summary():
-    assert table([event("eski", 100)])["summary"]["d5"] == {"n": 0, "median": None, "up": 0}
+    assert table([event("eski", 100)])["summary"]["d5"] == {"n": 0, "median": None, "up": 0, "chance": None}
 
 
 def test_only_the_asked_type_is_listed():
@@ -155,3 +156,71 @@ def test_every_type_in_the_list_can_be_opened(client):
     for kind in world_events_api.event_types():
         answer = client.get(f"/api/world-events/types/{kind['id']}")
         assert answer.status_code == 200 and answer.json()["markets"], kind["id"]
+
+
+# --- G-1607: şans olasılığı ---
+
+
+def walk(rng, length: int = 1200) -> pd.Series:
+    return pd.Series(100 * np.exp(np.cumsum(rng.normal(0.0003, 0.01, length))), pd.bdate_range("2010-01-01", periods=length))
+
+
+def chances(rng, rows, plant: float = 0.0) -> dict:
+    close = walk(rng)
+    for base in rows:
+        close.iloc[base + 1:] *= 1 + plant
+    records = [{"id": str(row), "kind": "event", "type": "war", "date": str(close.index[row + 1].date())} for row in rows]
+    summary = event_type_table.tables("war", records, {GOLD: close}, None)[0]["summary"]
+    return {span: summary[span]["chance"] for span in event_type_table.SPANS}
+
+
+@pytest.mark.parametrize("clustered", [False, True])
+def test_random_events_rarely_look_special(clustered):
+    """Rastgele günlerde 5 % sınırının yanlış alarmı 6 %'yı geçmez; olaylar birbirine yakınken de (üst üste binen aylar)."""
+    rng = np.random.default_rng(7)
+    found = []
+    for _ in range(400):
+        if clustered:
+            start = rng.integers(260, 1000)
+            rows = sorted({int(start + step) for step in rng.integers(0, 60, 8)})
+        else:
+            rows = sorted(int(row) for row in rng.choice(np.arange(260, 1170), 10, replace=False))
+        found += [chance < 0.05 for chance in chances(rng, rows).values()]
+    assert np.mean(found) <= 0.06
+
+
+def test_a_planted_move_is_found():
+    rng = np.random.default_rng(8)
+    found = [chances(rng, sorted(int(r) for r in rng.choice(np.arange(260, 1170, 25), 10, replace=False)), 0.03)["d1"] < 0.05
+             for _ in range(100)]
+    assert np.mean(found) >= 0.95
+
+
+def test_fewer_than_five_examples_have_no_chance():
+    rng = np.random.default_rng(9)
+    assert set(chances(rng, [300, 400, 500, 600]).values()) == {None}
+    assert None not in chances(rng, [300, 400, 500, 600, 700]).values()
+
+
+def test_chance_is_the_same_every_time():
+    first, second = (chances(np.random.default_rng(3), [300, 420, 500, 640, 700, 910]) for _ in range(2))
+    assert first == second and all(0 < chance <= 1 for chance in first.values())
+
+
+def test_chance_never_reads_the_reserved_period():
+    records = [event(str(row), row) for row in (300, 400, 500, 600, 700)]
+    first = prices(MOVES)
+    second = first.copy()
+    second.iloc[1000:] *= np.linspace(1, 3, len(second) - 1000)
+    until = day(1000)
+    summaries = [table(records, {GOLD: close}, until)["summary"] for close in (first, second)]
+    assert summaries[0] == summaries[1] and summaries[0]["d1"]["chance"] is not None
+
+
+def test_api_says_how_many_alarms_chance_alone_would_give(client):
+    answer = client.get("/api/world-events/types/war").json()
+    everything = [client.get(f"/api/world-events/types/{kind['id']}").json() for kind in world_events_api.event_types()]
+    values = [span["chance"] for one in everything for market in one["markets"] for span in market["summary"].values()
+              if span["chance"] is not None]
+    assert values and answer["luck"] == {"tests": len(values), "limit": 0.05, "expected": round(len(values) * 0.05, 1),
+                                         "found": sum(value < 0.05 for value in values)}
