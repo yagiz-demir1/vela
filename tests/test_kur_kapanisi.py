@@ -149,15 +149,32 @@ def test_a_day_without_a_close_still_gives_its_open():
     assert fixed["Close"].iloc[3] == OPENS[4] and fixed["Close"].iloc[4] == OPENS[5]
 
 
-def test_the_running_day_keeps_its_live_price_and_a_finished_last_day_with_the_open_is_dropped():
+def test_the_running_day_keeps_its_live_price_and_a_finished_last_day_stays_blank_until_the_next_open():
     raw = yahoo()
     last = raw.index[-1]
     running = datetime(2016, 6, 30, 9, tzinfo=UTC)
     assert fx_close.true_closes("EURUSD=X", raw, running)["Close"].iloc[-1] == OPENS[-1]
     finished = datetime(2016, 7, 1, 9, tzinfo=UTC)
     assert pd.isna(fx_close.true_closes("EURUSD=X", raw, finished).loc[last, "Close"])  # açılış, kapanış değildir
-    raw.loc[last, ["Close", "Adj Close"]] = 1.1125  # canlı satırdan kalan gerçek son fiyat
-    assert fx_close.true_closes("EURUSD=X", raw, finished).loc[last, "Close"] == 1.1125
+    raw.loc[last, ["Close", "Adj Close"]] = 1.1125  # açılışın kopyası değil; yine de ertesi açılışla değişir (G-1755)
+    assert fx_close.true_closes("EURUSD=X", raw, running).loc[last, "Close"] == 1.1125
+    assert fx_close.true_closes("EURUSD=X", raw, finished)[["Close", "Adj Close"]].loc[last].isna().all()
+
+
+def test_a_finished_close_never_changes_when_later_days_arrive():
+    """G-1755: canlı takip ve alarm kapanışı yazıldığı gün okur; sonraki günler onu değiştirirse geçmiş testten ayrılır."""
+    rng = np.random.default_rng(1755)
+    days = pd.bdate_range("2016-05-02", periods=60)
+    raw = yahoo(list(1.1 + rng.normal(0, 0.004, 60).cumsum()), days)
+    own = rng.random(60) < 0.4  # Yahoo'nun kapanışı bu günlerde açılışın kopyası değil (EURTRY'de olduğu gibi)
+    for column in ("Close", "Adj Close"):
+        raw[column] = raw[column].where(~own, raw["Low"] + 0.9 * (raw["High"] - raw["Low"]))
+    final = fx_close.true_closes("EURTRY=X", raw, LATER)["Close"]
+    for size in range(5, 60):
+        now = (days[size - 1] + pd.Timedelta(days=1, hours=9)).tz_localize("UTC").to_pydatetime()
+        seen = fx_close.true_closes("EURTRY=X", raw.iloc[:size], now)["Close"].dropna()
+        assert len(seen) >= size - 3
+        pd.testing.assert_series_equal(seen, final[seen.index], check_freq=False)
 
 
 def test_an_open_after_a_long_gap_is_not_the_close():
@@ -187,11 +204,12 @@ def test_friday_is_final_only_when_the_next_session_opens():
     assert market_close.close_time("AAPL", friday) == datetime(2016, 6, 24, 20, tzinfo=UTC)
 
 
-def test_over_the_weekend_friday_is_not_asked_again_and_old_history_stays(served, tmp_path):
+def test_over_the_weekend_friday_is_not_asked_again_and_old_history_stays(served, tmp_path, monkeypatch):
     served["table"] = yahoo().iloc[:5]
     served["table"].loc["2016-06-24", ["Close", "Adj Close"]] = 1.12  # cuma öğlen: canlı fiyat
     friday_noon, saturday = datetime(2016, 6, 24, 12, tzinfo=UTC), datetime(2016, 6, 25, 12, tzinfo=UTC)
     options = dict(source=real_fetch, cache_dir=tmp_path)
+    monkeypatch.setattr(fx_close, "datetime", type("Saat", (), {"now": staticmethod(lambda zone: friday_noon)}))  # süren gün
     loader.load_prices("EURUSD=X", "2016-06-20", "2016-06-25", now=friday_noon, **options)
     assert not loader.needs_final_close("EURUSD=X", saturday, str(tmp_path))
     served["table"] = yahoo()

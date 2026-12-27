@@ -64,10 +64,11 @@ def _without_weekends(df: pd.DataFrame, days: pd.DatetimeIndex) -> pd.DataFrame:
 def true_closes(symbol: str, raw: pd.DataFrame, now: datetime | None = None) -> pd.DataFrame:
     """Yahoo'nun ham tablosu (`Open` … `Adj Close`), kur ise kapanışları ertesi işlem gününün açılışıyla.
 
-    Sonraki açılış yoksa: süren günün canlı fiyatı kalır; biten günün kapanışı açılışın kopyasıysa boş yazılır (gerçek
-    kapanış ertesi gün gelir), değilse kalır. Sonraki açılış aralıktan `SLIP`'e kadar taşıyorsa mumun ucu onu kapsar; daha
-    çok taşıyorsa aralığa çekilir. Tatil ve hafta sonu sıçraması gerçekten büyük olabilir: ondan sonraki açılış aralığın
-    ucundan çok ona yakınsa olduğu gibi alınır, henüz yoksa kapanış boş yazılır. `raw` değişmez."""
+    Sonraki açılış yoksa: süren günün canlı fiyatı kalır; biten son gün boş yazılır (gerçek kapanış ertesi gün gelir;
+    Yahoo'nun değeri yazılsa ertesi gün değişirdi, G-1755). `MAX_GAP`'ten uzun boşluktan önceki günde yalnız açılışın kopyası
+    silinir. Sonraki açılış aralıktan `SLIP`'e kadar taşıyorsa mumun ucu onu kapsar; daha çok taşıyorsa aralığa çekilir.
+    Tatil ve hafta sonu sıçraması gerçekten büyük olabilir: ondan sonraki açılış aralığın ucundan çok ona yakınsa olduğu gibi
+    alınır, henüz yoksa kapanış boş yazılır. `raw` değişmez."""
     if not is_rate(symbol) or raw is None or raw.empty:
         return raw
     df = raw.copy()
@@ -97,7 +98,7 @@ def true_closes(symbol: str, raw: pd.DataFrame, now: datetime | None = None) -> 
     today = pd.Timestamp(now or datetime.now(UTC)).tz_convert("Europe/London").tz_localize(None).normalize()
     copied = (df["Close"] - df["Open"]).abs() <= SAME * (df["High"] - df["Low"])
     faulty = days >= FAULTY_SINCE
-    replaced, unknown = faulty & known, faulty & ((~known & copied & (days < today)) | (known & doubtful))
+    replaced, unknown = faulty & known, faulty & ((~known & (copied | following.isna()) & (days < today)) | (known & doubtful))
     for column in df.columns.intersection(["Close", "Adj Close"]):
         df[column] = df[column].astype(float).mask(replaced, following).mask(unknown)
     df["High"] = df["High"].mask(replaced, df[["High", "Close"]].max(axis=1))

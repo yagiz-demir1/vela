@@ -189,7 +189,7 @@ def test_hourly_result_keeps_its_candle_and_stays_out_of_the_cross_test(app):
     app.page.click(f"{DETAIL} button[data-islem=gonder-test]")
     app.page.wait_for_selector("#arastirma-gonderilen", state="visible")
     assert app.page.input_value("#arastirma-kodu").startswith("# Mum: 1h\n")
-    assert app.page.get_attribute('#arastirma-mum button[aria-pressed="true"]', "data-mum") == "1h"
+    app.page.wait_for_selector('#arastirma-mum button[data-mum="1h"][aria-pressed="true"]')  # sembol listesi gelince kripto tanınır
     assert app.problems == []
 
 
