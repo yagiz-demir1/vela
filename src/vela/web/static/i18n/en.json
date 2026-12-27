@@ -1,5 +1,17 @@
 {
   "exact": {
+    "Rakama basınca o tür, çizimde güne basınca o gün, sürükleyince aralık seçilir. Taralı günlerde kayıt eksiktir.": "Click a figure to see that type; in the chart, click a day or drag to choose a range. Hatched days have missing records.",
+    "Piyasayı etkileyebilecek başlıklar.": "Headlines that could move markets.",
+    "Aynı olayı en az bu kadar farklı kuruluş yazmış.": "At least this many different outlets reported the same event.",
+    "Başlık sayısı, döneme ve olay türüne göre": "Number of headlines by period and event type",
+    "Bütün bölgeler": "All regions",
+    "Bütün arşiv": "Whole archive",
+    "Önem": "Importance",
+    "Önemli": "Important",
+    "Son 7 gün": "Last 7 days",
+    "Son 30 gün": "Last 30 days",
+    "kayıt eksik": "records missing",
+    "Güncelleniyor…": "Updating…",
     "Başlığa basınca kaynağı tarayıcıda açılır.": "Click a headline to open its source in the browser.",
     "Dünya ve Türkiye kaynaklarından, resmi kurumlardan başlıklar; en yeni üstte.": "Headlines from world and Turkish sources and official bodies; newest first.",
     "emir(...) seviyeleri sinyal günü kapanışında bildirilir; anlık uyarı değildir. Program emir göndermez.": "emir(...) levels are reported at the signal day close; not a live alert. The program sends no orders.",
@@ -3352,6 +3364,7 @@
     "ABD Ticaret Temsilciliği (USTR)": "US Trade Representative (USTR)",
     "Beyaz Saray başkanlık kararları": "White House presidential actions",
     "ABD rekabet kurumu (FTC)": "US Federal Trade Commission (FTC)",
+    "Uluslararası Enerji Ajansı (IEA)": "International Energy Agency (IEA)",
     "ABD şirket bildirimleri (SEC EDGAR: 8-K, 10-Q, 10-K, 6-K)": "US company filings (SEC EDGAR: 8-K, 10-Q, 10-K, 6-K)",
     "KAP şirket bildirimleri (izlenen BIST hisseleri)": "KAP company disclosures (tracked BIST stocks)",
     "İngiltere şirket bildirimleri (FCA NSM, izlenen LSE hisseleri)": "UK company filings (FCA NSM, tracked LSE stocks)",
@@ -4834,6 +4847,7 @@
     }
   },
   "patterns": {
+    "{n} sorun": "{1} problems",
     "Son kapanış {} · gecikmeli": "Last close {1} · delayed",
     "1. Metni kopyala. 2. {} dosyasına ekle (dosya yoksa oluştur). 3. Programı yeniden başlat. Velmast açıkken çalışır.": "1. Copy the text. 2. Add it to the file {1} (create the file if it does not exist). 3. Restart that program. It works while Velmast is open.",
     "Son kullanım: {} ({})": "Last used: {1} ({2})",

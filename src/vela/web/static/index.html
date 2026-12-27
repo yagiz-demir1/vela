@@ -1136,50 +1136,50 @@
 </section>
 
 <section id="haber-arsivi" class="arastirma" aria-label="Haber arşivi" hidden>
-  <div class="arastirma-ust">
-    <div class="arastirma-baslik-satiri">
-      <span class="kucuk-baslik">Haber arşivi</span>
-      <span id="haber-arsivi-sayilar" class="soluk-not"></span>
-      <span class="bosluk"></span>
-      <input type="search" id="haber-arsivi-ara" class="menu-arama" placeholder="Başlıkta ara…" autocomplete="off" aria-label="Başlıkta ara">
-      <label class="takvim-suzgec">Olay türü <select id="haber-arsivi-tur"><option value="">Hepsi</option></select></label>
-      <label class="takvim-suzgec">Bölge <select id="haber-arsivi-bolge"><option value="">Hepsi</option></select></label>
-      <label class="takvim-suzgec">Kaynak <select id="haber-arsivi-kaynak"><option value="">Hepsi</option></select></label>
-    </div>
-    <div class="arastirma-baslik-satiri">
-      <label class="takvim-suzgec">Başlangıç <input type="date" id="haber-arsivi-baslangic" class="kucuk-kontrol" aria-label="Başlangıç tarihi"></label>
-      <label class="takvim-suzgec">Bitiş <input type="date" id="haber-arsivi-bitis" class="kucuk-kontrol" aria-label="Bitiş tarihi"></label>
-      <label class="takvim-suzgec"><input type="checkbox" id="haber-arsivi-onemli"> Sadece önemli</label>
-      <label class="takvim-suzgec" id="haber-arsivi-genis-etiket" title="Sadece olayını en az bu kadar farklı kuruluşun yazdığı başlıklar (önem kuralı); modelin önemli işaretinden ayrıdır"><input type="checkbox" id="haber-arsivi-genis"> <span>En az 3 kuruluş</span></label>
-      <span class="bosluk"></span>
-      <button type="button" id="haber-arsivi-guncelle" class="dugme yalniz-masaustu" title="Veri paketini şimdi eşitle (arşiv gizli depoda 4 saatte bir büyür; sadece değişen dosyalar iner)">Arşivi güncelle</button>
-    </div>
-    <div id="haber-arsivi-saglik" class="uyari-kutusu arsiv-saglik" role="note" hidden>
-      <span class="kucuk-baslik">Tarama sorunları</span>
-      <div id="haber-arsivi-kaynak-sorunlari" hidden><span>Sorunlu kaynaklar</span></div>
-      <div id="haber-arsivi-bosluklar" hidden><span>Kaydın eksik olduğu dönemler</span></div>
-    </div>
-    <div id="haber-arsivi-ozet" class="arsiv-ozet" hidden>
-      <div class="arsiv-ozet-ust">
-        <span class="kucuk-baslik">Önemli başlık sayısı</span>
-        <div class="dugme-grubu" role="group" aria-label="Özet dönemi">
-          <button type="button" data-ozet-donem="day" aria-pressed="true">Günlük</button>
-          <button type="button" data-ozet-donem="week" aria-pressed="false">Haftalık</button>
+  <div id="haber-arsivi-kaydirma">
+    <div class="takvim-ic">
+      <div id="haber-arsivi-ozet" hidden>
+        <div id="haber-arsivi-turler" role="group" aria-label="Olay türü"></div>
+        <div class="arsiv-ust">
+          <strong id="haber-arsivi-sayilar"></strong>
+          <span id="haber-arsivi-donem" translate="no"></span>
+          <span class="bosluk"></span>
+          <div class="arsiv-haplar" role="group" aria-label="Özet dönemi">
+            <button type="button" data-ozet-donem="day" aria-pressed="true">Günlük</button>
+            <button type="button" data-ozet-donem="week" aria-pressed="false">Haftalık</button>
+          </div>
         </div>
-        <div id="haber-arsivi-lejant" class="arsiv-ozet-lejant"></div>
+        <svg id="haber-arsivi-grafik" role="img" aria-label="Başlık sayısı, döneme ve olay türüne göre"></svg>
       </div>
-      <svg id="haber-arsivi-grafik" role="img" aria-label="Önemli başlık sayısı, döneme ve olay türüne göre"></svg>
-    </div>
-    <div id="haber-arsivi-durum" class="durum-satiri" role="status" data-durum="bos"></div>
-  </div>
-  <div class="aday-kolonu">
-    <div class="tablo-cercevesi">
-      <table id="haber-arsivi-tablosu" class="veri-tablosu aday-tablosu takvim-tablosu">
-        <thead><tr><th>Zaman</th><th>Olay türü</th><th>Bölge</th><th>Kaynak</th><th title="Başlığın olayını yazan farklı kuruluş sayısı">Kuruluş</th><th>Başlık</th></tr></thead>
-        <tbody><tr><td class="soluk-not" colspan="6">Yükleniyor…</td></tr></tbody>
+      <div class="arsiv-suzgec">
+        <div class="arsiv-sira">
+          <div class="arsiv-haplar" role="group" aria-label="Önem">
+            <button type="button" data-onem="1" aria-pressed="true">Önemli</button>
+            <button type="button" data-onem="" aria-pressed="false">Hepsi</button>
+          </div>
+          <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">Piyasayı etkileyebilecek başlıklar.</span></span>
+          <span class="arsiv-ayrac"></span>
+          <button type="button" id="haber-arsivi-tur" class="arsiv-dugme" data-panel="tur" aria-expanded="false" aria-controls="haber-arsivi-panel"><span>Olay türü</span><svg class="arsiv-ok" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></button>
+          <button type="button" id="haber-arsivi-kaynak" class="arsiv-dugme" data-panel="kaynak" aria-expanded="false" aria-controls="haber-arsivi-panel"><span>Kaynak</span><svg class="arsiv-ok" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></button>
+          <button type="button" id="haber-arsivi-tarih" class="arsiv-dugme" data-panel="tarih" aria-expanded="false" aria-controls="haber-arsivi-panel"><span>Tarih</span><svg class="arsiv-ok" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></button>
+          <button type="button" id="haber-arsivi-genis" class="arsiv-dugme" aria-pressed="false">En az 3 kuruluş</button>
+          <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">Aynı olayı en az bu kadar farklı kuruluş yazmış.</span></span>
+          <button type="button" id="haber-arsivi-temizle" class="arsiv-dugme" hidden>Temizle</button>
+          <span class="bosluk"></span>
+          <input type="search" id="haber-arsivi-ara" placeholder="Başlıkta ara…" autocomplete="off" aria-label="Başlıkta ara">
+          <button type="button" id="haber-arsivi-sorun" class="arsiv-dugme" data-panel="sorun" aria-expanded="false" aria-controls="haber-arsivi-panel" hidden></button>
+          <button type="button" id="haber-arsivi-guncelle" class="arsiv-dugme yalniz-masaustu" title="Arşivi güncelle" aria-label="Arşivi güncelle"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.7-4M13.6 1.6V4.4H10.8"/></svg><span id="haber-arsivi-guncellendi"></span></button>
+        </div>
+        <div id="haber-arsivi-panel" class="arsiv-panel"><div></div></div>
+        <div id="haber-arsivi-bolge" class="arsiv-haplar" role="group" aria-label="Bölge" hidden></div>
+      </div>
+      <div id="haber-arsivi-durum" class="durum-satiri" role="status" data-durum="bos"></div>
+      <table id="haber-arsivi-tablosu">
+        <thead><tr><th><span>Zaman</span></th><th></th><th><span>Başlık</span></th><th class="tur"><span>Olay türü</span></th><th class="bolge"><span>Bölge</span></th><th class="kaynak"><span>Kaynak</span></th><th class="kurulus" title="Başlığın olayını yazan farklı kuruluş sayısı">Kuruluş</th></tr></thead>
+        <tbody><tr><td class="soluk-not" colspan="7">Yükleniyor…</td></tr></tbody>
       </table>
+      <button type="button" id="haber-arsivi-daha" class="dugme" hidden>Daha eski başlıklar</button>
     </div>
-    <button type="button" id="haber-arsivi-daha" class="dugme" hidden>Daha eski başlıklar</button>
   </div>
 </section>
 

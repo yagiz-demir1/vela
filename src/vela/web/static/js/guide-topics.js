@@ -649,6 +649,7 @@ export const TOPICS = [
     text: [
       'Dünya ve Türkiye kaynaklarından, resmi kurumlardan başlıklar; en yeni üstte.',
       'Süzgeçlerle daralt; "En az 3 kuruluş" aynı olayı birkaç kaynağın yazdığını gösterir.',
+      'Rakama basınca o tür, çizimde güne basınca o gün, sürükleyince aralık seçilir. Taralı günlerde kayıt eksiktir.',
       'Arşiv onaylı hesapla gizli depodan iner.',
       'Her başlık bir kez sınıflanır: olay türü, bölge, önem.',
       '26.12.2026\'dan beri önemsiz ve ilgisiz başlıklar kaydedilmez.',

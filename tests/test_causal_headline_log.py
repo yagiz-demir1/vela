@@ -2056,3 +2056,20 @@ def test_gold_feed_belongs_to_the_same_organisation_and_may_stay_quiet_for_weeks
     page = _feed(("China buys gold for 25th month", "https://www.scmp.com/1", NOW - pd.Timedelta(days=20)))
     summary = headline_log.update(tmp_path, Model(), fetch=lambda url: page, today=NOW, feeds=(gold,))
     assert summary["health"] == []
+
+
+def test_commodity_institutions_are_stored_even_when_the_model_calls_them_unimportant(tmp_path):
+    """G-1924: IEA'nın arz fazlası tahmini modelde "önemsiz"dir ama petrolü açıklar; satır "önemli" olmadan saklanır."""
+    feeds = (news.Source("bir", "Birinci Ajans", "US", url="https://bir.example/rss"), news.SOURCES["eia"])
+    pages = {feeds[0].url: _feed(("IEA sees record oil glut in 2027", "https://bir.example/1", "2026-12-12 14:00"),
+                                 ("OPEC'in talep tahmini düştü", "https://bir.example/2", "2026-12-12 14:00"),
+                                 ("Opec+ agrees to raise output", "https://bir.example/4", "2026-12-12 14:00"),
+                                 ("ULUSLARARASI ENERJİ AJANSI'NDAN TAHMİN", "https://bir.example/5", "2026-12-12 14:00"),
+                                 ("IAEA başkanı Tahran'da", "https://bir.example/3", "2026-12-12 14:00")),
+             feeds[1].url: _feed(("Gasoline stocks rose", "https://www.eia.gov/1", "2026-12-12 14:00"))}
+    summary = headline_log.update(tmp_path, Model(), fetch=lambda url: pages[url], today=NOW, feeds=feeds, discard=True)
+    assert summary["unimportant"] == 1  # yalnız IAEA (atom enerjisi) haberi
+    rows = _all(tmp_path)
+    assert sorted(rows["title"]) == ["Gasoline stocks rose", "IEA sees record oil glut in 2027", "OPEC'in talep tahmini düştü",
+                                     "Opec+ agrees to raise output", "ULUSLARARASI ENERJİ AJANSI'NDAN TAHMİN"]
+    assert set(rows["important"]) == {"0"} and summary["added"] == 0
