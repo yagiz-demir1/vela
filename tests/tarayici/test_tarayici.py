@@ -298,7 +298,7 @@ def test_described_scan_leads_to_the_connect_button_without_a_link(app):
     app.page.fill("#tarama-yazi", "RSI 30 altı")
     app.page.click("#tarama-cevir")
     app.page.locator("#tarama-yz-not").get_by_role("button", name="Yapay zekânı bağla").click()
-    app.page.wait_for_selector("#ayarlar-baglanti-ac", state="visible")
+    app.page.wait_for_selector("#ayarlar-baglanti-programlar .yz-satir", state="visible")
     assert app.problems == []
 
 

@@ -253,3 +253,23 @@ def test_program_folders_moved_by_environment_are_followed(home, tmp_path, monke
         (tmp_path / folder).mkdir()
         programs.connect(name, URL, "k" * 40)
     assert (tmp_path / "c" / ".claude.json").exists() and (tmp_path / "x" / "config.toml").exists()
+
+
+def test_last_use_is_forgotten_when_a_program_is_disconnected(client, home):
+    """G-1783: kesilen programın kullanımı, sonradan elle eklenen programın kullanımı gibi görünmez."""
+    for name in (".cursor", ".codex"):
+        (home / name).mkdir()
+
+    def use():
+        call = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "scan_presets"}}
+        assert client.post("/mcp", headers=header(), json=call).status_code == 200
+        assert client.get(SWITCH).json()["son"]["arac"] == "scan_presets"
+
+    change(client, "Cursor")
+    change(client, "Codex")
+    use()
+    change(client, "Cursor", connect=False)  # bağlantı Codex için açık kalır
+    assert client.get(SWITCH).json()["acik"] is True and client.get(SWITCH).json()["son"] is None
+    use()
+    client.post(SWITCH, headers=OWN, json={"acik": False})
+    assert client.post(SWITCH, headers=OWN, json={"acik": True}).json()["son"] is None

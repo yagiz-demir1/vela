@@ -163,6 +163,7 @@ def install(app: FastAPI, *, check_own_page: Callable[[Request], None], own_host
     async def close() -> None:
         """Sıradaki testler de düşer, bağlantının süren araması durur; başlamış test biter."""
         access.turn_off()
+        last.update(arac=None, an=None)
         context.jobs.cancel_waiting()
         active = await context.api.get("/api/research/active")
         if active and active["session_id"] in context.searches:
@@ -205,6 +206,7 @@ def install(app: FastAPI, *, check_own_page: Callable[[Request], None], own_host
                 programs.connect(body.ad, _url(request.url.port), access.turn_on())
             else:
                 programs.disconnect(body.ad)
+                last.update(arac=None, an=None)  # kullanan belki bu programdı; kalanın kullanımı sanılmasın
         except programs.FileProblem as error:
             if not was_open:
                 access.turn_off()

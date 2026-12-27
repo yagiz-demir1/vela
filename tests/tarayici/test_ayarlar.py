@@ -69,7 +69,6 @@ def test_full_page_settings_scroll_down_in_a_small_window(app):
     app.open()
     app.page.click("#ayarlar")
     open_section(app, "yapay")
-    app.page.click("#ayarlar-baglanti-ac")
     app.page.wait_for_selector("#ayarlar-baglanti-programlar .yz-satir")
     sizes = app.page.eval_on_selector("#ayarlar-penceresi", "d => [d.scrollWidth, d.clientWidth, d.scrollHeight, d.clientHeight]")
     assert sizes[0] <= sizes[1] and sizes[2] > sizes[3]
