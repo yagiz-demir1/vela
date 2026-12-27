@@ -1,0 +1,175 @@
+// Nedensellik → Etkiler (G-1940, G-1941): haberin seçtiği olaylar. Önce bütün borsayı, sonra sektörü, en son şirketi ilgilendirenler.
+// Grafikte görünen dönemin en çok yazılan olayları gösterilir; dönem değişince liste ve kutular da değişir.
+
+import { numberText, rangeText, shareRow } from './causality-parts.js';
+import { $, element, span } from './dom.js';
+import { ownText } from './event-parts.js';
+import { percent } from './format.js';
+import { inLanguage, newsChart, sign } from './news-chart.js';
+import { openNewsEvent } from './news-event-window.js';
+
+const LAYERS = { company: 'Şirket', sector: 'Sektör', market: 'Borsa' };
+const EACH = { company: 8, sector: 8, market: 12 }; // görünen dönemde en çok olay
+const SPANS = [['3 ay', 63], ['6 ay', 126], ['1 yıl', 252], ['5 yıl', undefined]]; // işlem günü
+const FIRST = 2;
+
+const state = { answer: null, chart: null, range: [0, 0], hidden: new Set(), wait: 0 };
+
+const layerName = (layer) => span('', LAYERS[layer]);
+const written = ({ title }) => typeof title === 'object'; // borsayı sarsan gün: önce o, hisseye borsadan gelen paya göre
+const byWeight = (a, b) => written(b) - written(a) || (written(a) ? Math.abs(b.shares.market) - Math.abs(a.shares.market) : b.sites - a.sites)
+  || (a.day < b.day ? 1 : -1);
+
+/** Görünen dönemin büyük olayları, katman katman. */
+function major() {
+  const { events, days } = state.answer;
+  const [from, to] = [days[state.range[0]], days[state.range[1]]];
+  const inside = events.filter(({ day }) => day >= from && day <= to);
+  return Object.keys(LAYERS).flatMap((layer) => inside.filter((event) => event.layer === layer).sort(byWeight).slice(0, EACH[layer]));
+}
+
+const shown = () => major().filter(({ layer }) => !state.hidden.has(layer)).sort(byWeight);
+
+function shareRows({ shares }) {
+  const rows = Object.keys(LAYERS).filter((layer) => layer in shares);
+  const most = Math.max(...rows.map((layer) => Math.abs(shares[layer])));
+  const box = element('div', 'nedensel-uc-pay');
+  box.append(...rows.map((layer) => shareRow(LAYERS[layer], shares[layer], most, layer)));
+  return box;
+}
+
+const cardOf = (event) => [...$('nedensel-haberler').querySelectorAll('.nedensel-blok')].find((node) => node.newsEvent === event);
+
+function open(event) {
+  state.chart.light(event);
+  openNewsEvent(event, { answer: state.answer, layerName: layerName(event.layer), shares: shareRows(event), card: () => cardOf(event),
+    closed: () => { state.chart?.light(null); cardOf(event)?.querySelector('button').focus({ preventScroll: true }); } });
+}
+
+function eventBox(event) {
+  const node = element('article', 'nedensel-blok');
+  node.newsEvent = event;
+  const top = element('div', 'nedensel-ust');
+  const day = ownText('span', '', rangeText('full', event.day, event.day));
+  day.prepend(sign(event.layer));
+  top.append(day, numberText('b', event.move));
+  const title = element('h3');
+  const button = ownText('button', '', inLanguage(event.title));
+  button.type = 'button';
+  button.addEventListener('click', () => open(event));
+  title.append(button);
+  node.append(top, title, shareRows(event), ...(event.sites ? [element('p', '', `${event.sites} sitede`)] : []));
+  node.addEventListener('pointerenter', () => state.chart.light(event));
+  node.addEventListener('pointerleave', () => state.chart?.light(null));
+  return node;
+}
+
+function yearRow(year, events) {
+  const { days, close } = state.answer;
+  const [first, last] = [days.findIndex((day) => day.startsWith(year)), days.findLastIndex((day) => day.startsWith(year))];
+  const row = element('section', 'nedensel-yil');
+  const label = element('div', 'nedensel-yil-basi');
+  const inner = element('div');
+  inner.append(ownText('h2', '', year), numberText('span', (close[last] / close[Math.max(0, first - 1)] - 1) * 100));
+  label.append(inner);
+  const list = element('div', 'nedensel-bloklar');
+  list.append(...events.map(eventBox));
+  row.append(label, list);
+  return row;
+}
+
+function median(events) {
+  const sizes = events.map(({ move }) => Math.abs(move)).sort((a, b) => a - b);
+  return sizes.length ? percent(sizes[sizes.length >> 1] / 100) : '';
+}
+
+function fillLayers() {
+  const events = major();
+  const heading = element('h3');
+  heading.append(span('', 'Kimi etkiledi'), span('', 'ortanca'));
+  const present = Object.keys(LAYERS).filter((layer) => state.answer.events.some((event) => event.layer === layer));
+  $('nedensel-kim').replaceChildren(...(present.length ? [heading] : []), ...present.map((layer) => {
+    const own = events.filter((event) => event.layer === layer);
+    const button = element('button', 'nedensel-tur');
+    button.type = 'button';
+    button.dataset.katman = layer;
+    button.setAttribute('aria-pressed', String(!state.hidden.has(layer)));
+    button.append(sign(layer), layerName(layer), ownText('span', '', String(own.length)), ownText('span', '', median(own)));
+    return button;
+  }));
+}
+
+function fillRange() {
+  const { days, close } = state.answer;
+  const [from, to] = state.range;
+  $('nedensel-donem').replaceChildren(numberText('b', (close[to] / close[from] - 1) * 100), ownText('span', '', rangeText('full', days[from], days[to])));
+  fillLayers();
+  const events = shown().sort((a, b) => (a.day < b.day ? 1 : -1));
+  const years = [...new Set(events.map(({ day }) => day.slice(0, 4)))];
+  const closed = state.answer.sources_missing.includes('pack');
+  $('nedensel-olaylar').replaceChildren(
+    ...(closed || !years.length ? [element('p', 'nedensel-soluk', closed ? 'Haber paketi şu an alınamadı' : 'Bu dönemde büyük olay yok')] : []),
+    ...years.map((year) => yearRow(year, events.filter(({ day }) => day.startsWith(year)))));
+}
+
+const press = (chosen) => [...$('nedensel-sure').children].forEach((button) => button.setAttribute('aria-pressed', String(button === chosen)));
+
+function spanButtons() {
+  const box = element('div', 'nedensel-hap');
+  box.id = 'nedensel-sure';
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-label', 'Dönem');
+  box.append(...SPANS.map(([name, count]) => {
+    const button = element('button', '', name);
+    button.type = 'button';
+    button.addEventListener('click', () => { state.chart.show(count); press(button); });
+    return button;
+  }));
+  return box;
+}
+
+export function clearNews() {
+  state.chart?.remove();
+  Object.assign(state, { answer: null, chart: null, hidden: new Set() });
+  clearTimeout(state.wait);
+  if ($('nedensel-olay').open) $('nedensel-olay').close();
+  $('nedensel-kim').replaceChildren();
+}
+
+/** `name`: başlıktaki ad (çevrilmeyen şirket adı ya da sektör). */
+export function fillNews(answer, name) {
+  clearNews();
+  state.answer = answer;
+  const heading = element('div', 'nedensel-baslik');
+  const range = span('');
+  range.id = 'nedensel-donem';
+  heading.append(name, range, spanButtons());
+  const box = element('div');
+  box.id = 'nedensel-haber-grafik';
+  const list = element('div');
+  list.id = 'nedensel-olaylar';
+  $('nedensel-haberler').replaceChildren(heading, box, list);
+  state.chart = newsChart(box, answer, {
+    events: () => (state.answer ? shown() : []),
+    onRange: (from, to) => {
+      state.range = [from, to];
+      clearTimeout(state.wait); // sürüklerken kutular her karede yeniden kurulmasın
+      state.wait = setTimeout(fillRange, 120);
+    },
+    onHover: (event) => $('nedensel-olaylar').querySelectorAll('.nedensel-blok').forEach((node) => node.classList.toggle('secili', node.newsEvent === event)),
+    onPick: open,
+  });
+  for (const type of ['wheel', 'pointerdown']) box.addEventListener(type, () => press(null), { passive: true });
+  $('nedensel-sure').children[FIRST].click();
+}
+
+export function setupNews() {
+  $('nedensel-kim').addEventListener('click', (event) => {
+    const layer = event.target.closest('[data-katman]')?.dataset.katman;
+    if (!layer) return;
+    if (!state.hidden.delete(layer)) state.hidden.add(layer);
+    fillRange();
+    state.chart.draw();
+    $('nedensel-kim').querySelector(`[data-katman="${layer}"]`).focus({ preventScroll: true });
+  });
+}

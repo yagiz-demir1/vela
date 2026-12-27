@@ -198,6 +198,7 @@ def test_no_button_on_the_site(app):
 def test_panel_and_note_are_readable(app, theme):
     start(app, notes=[NOTE])
     set_theme(app, theme)
+    show(app)
     open_card(app, "2024-07-01")
     app.page.click(BUTTON)
     copied(app)

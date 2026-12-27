@@ -5,7 +5,7 @@ from urllib.parse import unquote
 import pytest
 from test_arastirma import link_ai
 from test_dil import TURKISH_LETTERS, open_in
-from test_nedensellik_ekrani import LEFTOVER, answer, texts
+from test_nedensellik_ekrani import LEFTOVER, answer, choose, texts
 from test_nedensellik_mcp import BUTTON, copied
 from test_tema_uyumu import set_theme, unreadable
 
@@ -46,8 +46,8 @@ def serve(app, reply=linked):
 
 
 def open_section(app):
-    app.open_workshop("nedensellik")
-    app.page.wait_for_selector("#nedensel-grafik path", state="attached")
+    choose(app)
+    app.page.wait_for_selector("#nedensel-haber-grafik canvas", state="attached")
     app.page.click('[data-bolum="nedensel-fiyat"]')
     app.page.wait_for_selector(f"{BOX} .nedensel-kutu, {BOX} .nedensel-hata")
     return app
@@ -139,11 +139,11 @@ def test_stock_and_sector_are_shared_with_the_blocks(app):
     app.page.wait_for_selector(".nedensel-veriler")
     assert app.asked[-1] == ("MSFT", "linked", False) and sentence(app) == "Microsoft neye bağlı?"
     assert ("MSFT", "", False) not in app.asked  # bloklar ancak Etkiler açılınca istenir
-    app.page.click('[data-bolum="nedensel-etkiler"]')
+    app.page.click('[data-bolum="nedensel-sert"]')
     app.page.wait_for_selector("#nedensel-grafik path", state="attached")
     assert app.asked[-1] == ("MSFT", "", False) and app.page.input_value("#nedensel-ara") == "Microsoft"
     app.page.click('[data-bolum="nedensel-fiyat"]')
-    app.page.click('[data-bolum="nedensel-etkiler"]')
+    app.page.click('[data-bolum="nedensel-sert"]')
     assert app.asked[-1] == ("MSFT", "", False) and len(app.asked) == 5
 
 
@@ -157,11 +157,11 @@ def test_request_for_the_ai_names_the_sector_on_the_screen(app):
     assert "Hissenin sektörü: Apple (AAPL, sector: true)" in copied(app)
 
 
-def test_stock_without_a_link_leads_to_its_blocks(app):
+def test_stock_without_a_link_leads_to_its_events(app):
     start(app, lambda: linked([], unlinked=["oil", "gold"]))
     assert app.page.inner_text(f"{BOX} h2").startswith("Ölçülebilen bir veri bağı yok")
     app.page.click("text=Etkilerini gör ›")
-    assert app.page.is_visible("#nedensel-grafik") and app.page.is_hidden("#nedensel-fiyat")
+    assert app.page.is_visible("#nedensel-haber-grafik") and app.page.is_hidden("#nedensel-fiyat")
 
 
 def test_stock_without_a_sector_has_no_sector_button(app):

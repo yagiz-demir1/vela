@@ -1,0 +1,63 @@
+"""Haber olayının o günkü hareketi (G-1938): önce borsayı, sonra sektörü, en son şirketi ilgilendiren olaylar.
+
+Olayı haber seçer (`news_pack`), fiyat yalnız ölçülür: tepkisiz haber de listededir. Bir haber en geniş katmanında bir kez yazılır.
+
+- Borsayı sarsan günün sebebi elle yazılmışsa (`market_reasons`) o gün borsa katmanında yalnız o durur; adı ve sebebi dile göre sözlüktür.
+- `day`: haberin yansıyabileceği ilk işlem günü (`block_sources.session`).
+- `shares`: o günün hareketi, yüzde puan; toplamı `move`dur. Sektörü ölçülemeyen günde yalnız "company" ve "market" vardır.
+- `usual`: önceki `WINDOW` günün %5–%95 aralığı; `beyond`: hareket onun dışında mı.
+
+Aynı gün olması, hareketin o haberden geldiğini kanıtlamaz.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+
+import pandas as pd
+
+from vela.causal.block_sources import session
+from vela.causal.influence import WINDOW
+
+LAYERS = ("market", "sector", "company")
+A_DAY = 2  # katman başına günde en çok
+MIN_DAYS = 60  # olağan aralık için
+KEPT = ("time", "title", "url", "sites", "named", "of", "said", "why", "why_url", "up", "down")
+
+
+def events(days: pd.DatetimeIndex, symbol: str, measured: pd.DataFrame, layers: dict[str, list[dict]], *, company: bool = True,
+           reasons: dict[str, dict] | None = None) -> list[dict]:
+    """`days`: işlem günleri; `measured`: `influence.Influence.days`; `layers`: katman → `news_pack` satırları; `company=False`: sektörün
+    kendisi ölçülüyor, şirket payı yok; `reasons`: `market_reasons.of`. Eskiden yeniye."""
+    seen, taken, found = set(), defaultdict(int), []
+    ranges = measured["move"].rolling(WINDOW, min_periods=MIN_DAYS).quantile
+    low, high = ranges(0.05).shift(1), ranges(0.95).shift(1)
+
+    def add(layer: str, day: pd.Timestamp, row: dict) -> None:
+        move = float(measured.at[day, "move"])
+        usual = None if pd.isna(low[day]) else [float(low[day]), float(high[day])]
+        found.append({"layer": layer, "day": str(day.date()), **row, "move": move, "shares": _shares(measured.loc[day], company),
+                      "usual": usual, "beyond": bool(usual and not usual[0] <= move <= usual[1])})
+
+    for name, reason in (reasons or {}).items():
+        day = pd.Timestamp(name)
+        if day in measured.index:
+            taken["market", day] = A_DAY
+            links = dict(zip(("url", "why_url"), reason["sources"], strict=False))
+            add("market", day, {"title": reason["title"], "why": reason["why"], **links})
+    for layer in LAYERS:
+        for row in sorted(layers.get(layer, ()), key=lambda row: -row["sites"]):
+            day = session(days, symbol, f"{row['time']}+00:00")
+            if day not in measured.index or row["title"] in seen or taken[layer, day] == A_DAY:
+                continue
+            seen.add(row["title"])
+            taken[layer, day] += 1
+            add(layer, day, {name: row[name] for name in KEPT if name in row})
+    return sorted(found, key=lambda event: (event["day"], LAYERS.index(event["layer"]), -event.get("sites", 0)))
+
+
+def _shares(day: pd.Series, company: bool) -> dict[str, float]:
+    shares = {"company": float(day["own"])} if company else {}
+    if day["by_sector"]:
+        shares["sector"] = float(day[["rate", "oil", "gold", "currency", "rest"]].sum())
+    return shares | {"market": float(day["market"])}

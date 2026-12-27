@@ -3,6 +3,7 @@
 - `GET /api/causality/{symbol}?sector=`: hissenin (ya da `sector` ile sektörünün) son beş yılı ve kaynaklarıyla bloklar (`causal.five_years`,
   `causal.block_sources`). `sources_missing`: o an okunamayan kaynaklar; `prices_missing`: fiyatı alınamayan benzer şirketler.
   Nedenlerden birinin ya da hissenin kendi fiyatı yoksa 502, hissenin geçmişi kısaysa 422.
+  `events`: hazır haber paketinin (`data.news_files`) borsa, sektör ve şirket olayları ve o günkü hareket; paket alınamazsa `sources_missing`de "pack".
 - `GET /api/causality/{symbol}/notes?sector=`: bağlı yapay zekânın bloklara yazdığı notlar (`ui.block_notes`); ilk yolun cevabında da vardır.
 - `GET /api/causality/{symbol}/linked?sector=`: bağlı olduğu veriler ve ne kadarının yansıdığı (`causal.linked`, G-1619); hatalar ilk yoldaki gibi.
   Fiyatı alınamayan veri `prices_missing`dedir.
@@ -22,8 +23,8 @@ from typing import Any, Callable
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 
-from vela.causal import block_sources, five_years, influence, linked, similar_days, weekly
-from vela.data import calendar, company_filings, daily_series, event_effect, news, pack_sync, rates
+from vela.causal import block_sources, five_years, influence, linked, market_reasons, news_pack, similar_days, weekly
+from vela.data import calendar, company_filings, daily_series, event_effect, market_names, news, news_files, pack_sync, rates
 from vela.data.corporate_actions import get_corporate_actions
 from vela.data.symbols import get_symbol
 from vela.ui import block_notes
@@ -49,6 +50,14 @@ def _headlines(days: pd.DatetimeIndex, symbol: str, blocks: list[dict]) -> list[
     if table is None:
         raise OSError("Haber arşivi inmemiş.")
     return block_sources.headlines(days, symbol, table, blocks)
+
+
+def _layers(symbol: str, sector: bool) -> dict[str, list[dict]]:
+    """Hazır haber paketinden: hissenin borsası, sektörü ve kendisi."""
+    row = get_symbol(symbol)
+    names = {"market": market_names.market(row["exchange"]), "sector": market_names.sector(symbol, row["exchange"], row["sector"])}
+    found = {layer: news_files.read(news_pack.area_name(area)) for layer, area in names.items() if area}
+    return found if sector else found | {"company": news_files.read(news_pack.name(symbol))}
 
 
 def register_causality_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], events_source: Callable[[str], dict[str, Any]] | None = None,
@@ -108,14 +117,19 @@ def register_causality_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
     def causality(symbol: str, sector: bool = False) -> dict:  # async değil: indirme diğer istekleri bekletmesin
         closes, missing = read_closes(symbol, sector)
         try:
-            found = five_years.answer(symbol, closes, sector=sector)
+            layers, no_pack = _layers(symbol, sector), []
+        except OSError:
+            layers, no_pack = {}, ["pack"]
+        try:
+            found = five_years.answer(symbol, closes, sector=sector, layers=layers,
+                                      reasons=market_reasons.of(market_names.market(get_symbol(symbol)["exchange"])))
         except five_years.TooShort as error:
             raise short(error) from error
         blocks = found["blocks"]
         rows, closed = sources(symbol, found["country"], closes[symbol].index, blocks, sector)
         for block, attached in zip(blocks, block_sources.attach(closes[symbol].index, blocks, rows), strict=True):
             block["sources"] = attached
-        return {**found, "name": get_symbol(symbol)["name"], "sources_missing": closed, "prices_missing": missing,
+        return {**found, "name": get_symbol(symbol)["name"], "sources_missing": closed + no_pack, "prices_missing": missing,
                 "notes": block_notes.notes(symbol, sector=sector)}
 
     @app.get("/api/causality/{symbol}/notes")

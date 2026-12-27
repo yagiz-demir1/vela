@@ -8,8 +8,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from test_influence import DAYS, level, world
-from vela.causal import five_years, headline_archive, influence
-from vela.data import company_filings
+from vela.causal import five_years, headline_archive, influence, market_reasons
+from vela.data import company_filings, news_files
 from vela.web import causality_api
 from vela.web.app import create_app
 
@@ -86,6 +86,8 @@ def quiet_sources(monkeypatch):
     """Bildirim listesi ve haber arşivi açık, ama boş."""
     company_filings.save(company_filings.default_dir() / company_filings.FILE, [])
     monkeypatch.setattr(causality_api.news_api, "archive_table", lambda folder: pd.DataFrame(columns=[*headline_archive.COLUMNS]))
+    monkeypatch.setattr(news_files, "read", lambda name: [])
+    monkeypatch.setattr(market_reasons, "records", lambda: [])
 
 
 def make_client(tmp_path, monkeypatch, closes, *, events=None, broken=()):
@@ -117,6 +119,38 @@ def test_api_attaches_the_sources_to_the_blocks(tmp_path, monkeypatch, closes):
     assert shocked(answer)["sources"][0]["kind"] == "earnings"
     assert answer["name"] and answer["country"] == "us"
     json.dumps(answer, allow_nan=False)
+
+
+def test_api_measures_the_news_of_market_sector_and_company(tmp_path, monkeypatch, closes):
+    row = {"day": str(SHOCK.date()), "time": f"{SHOCK.date()}T14:00", "url": "https://example.com/a", "sites": 9}
+    monkeypatch.setattr(news_files, "read", lambda name: [row | {"title": name}])
+    answer = make_client(tmp_path, monkeypatch, closes, events=earnings).get("/api/causality/PLD").json()
+    assert [(event["layer"], event["title"]) for event in answer["events"]] == [
+        ("market", "alan/us.json.gz"), ("sector", "alan/gayrimenkul.json.gz"), ("company", "sembol/PLD.json.gz")]
+    assert answer["events"][0]["shares"]["company"] < -12
+    sector = make_client(tmp_path / "2", monkeypatch, closes, events=earnings).get("/api/causality/PLD?sector=true").json()
+    assert [event["layer"] for event in sector["events"]] == ["market", "sector"] and set(sector["events"][0]["shares"]) == {"sector", "market"}
+
+
+def test_closed_news_pack_is_named(tmp_path, monkeypatch, closes):
+    def closed(name):
+        raise OSError("bağlantı yok")
+
+    monkeypatch.setattr(news_files, "read", closed)
+    answer = make_client(tmp_path, monkeypatch, closes, events=earnings).get("/api/causality/PLD").json()
+    assert answer["sources_missing"] == ["pack"] and answer["events"] == [] and answer["blocks"]
+
+
+def test_written_market_reasons_come_even_when_the_pack_is_closed(tmp_path, monkeypatch, closes):
+    def closed(name):
+        raise OSError("bağlantı yok")
+
+    record = {"day": str(SHOCK.date()), "title": {"tr": "Olay"}, "why": {"tr": "Sebep."}, "sources": ["https://example.com/k"]}
+    monkeypatch.setattr(news_files, "read", closed)
+    monkeypatch.setattr(market_reasons, "records", lambda: [record | {"markets": ["US"]}, record | {"markets": ["TR"], "title": {"tr": "Öteki"}}])
+    answer = make_client(tmp_path, monkeypatch, closes, events=earnings).get("/api/causality/PLD").json()
+    assert [(event["layer"], event["title"]) for event in answer["events"]] == [("market", {"tr": "Olay"})]
+    assert answer["sources_missing"] == ["pack"]
 
 
 def test_blocks_come_when_a_source_is_closed(tmp_path, monkeypatch, closes):

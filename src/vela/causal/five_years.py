@@ -4,14 +4,15 @@
   "other"da birleşir. Sektörü ölçülemeyen hissede yalnız "market" ve "own" vardır.
 - `blocks`: `vela.causal.blocks` satırları, ayrıca `moves` (nedenlerin blok boyunca kendi hareketi; faizde baz puan), `known` (bağı bloktan önce
   ölçülebiliyor mu) ve `field` (sektörün kendi hareketi ve payları). Kaynakları `block_sources` ekler.
-- `days`, `change`: grafik; ilk günden önceki kapanışa göre yüzde.
+- `events`: `vela.causal.news_effects` satırları: haberin seçtiği borsa, sektör ve şirket olayları (G-1938).
+- `days`, `change`, `close`: grafik; `change` ilk günden önceki kapanışa göre yüzde, `close` kapanış (sektörde 100'den başlayan seri).
 """
 
 from __future__ import annotations
 
 import pandas as pd
 
-from vela.causal import blocks, influence
+from vela.causal import blocks, influence, news_effects
 from vela.causal.influence import CAUSES, Influence
 
 HISTORY = "2006-01-01"  # benzer günler buradan başlar; faiz, petrol ve altının fiyatı ondan önce eksik
@@ -71,8 +72,9 @@ def _block(measured: Influence, block: dict) -> dict:
             "beta": float(rows["beta"].iloc[0]), "by_sector": bool(rows["by_sector"].all()), "field": _field(rows)}
 
 
-def answer(symbol: str, closes: dict[str, pd.Series], *, sector: bool = False) -> dict:
-    """`closes`: `influence.symbols_needed` serileri. Kısa geçmişte `TooShort`."""
+def answer(symbol: str, closes: dict[str, pd.Series], *, sector: bool = False, layers: dict[str, list[dict]] | None = None,
+           reasons: dict[str, dict] | None = None) -> dict:
+    """`closes`: `influence.symbols_needed` serileri; `layers` ve `reasons`: `news_effects.events`. Kısa geçmişte `TooShort`."""
     measured, level = measure(symbol, closes, sector=sector)
     days = measured.days
     since = begins(days.index[-1])
@@ -84,5 +86,8 @@ def answer(symbol: str, closes: dict[str, pd.Series], *, sector: bool = False) -
     return {"symbol": symbol, "country": influence.country(symbol), "since": str(recent.index[0].date()), "until": str(recent.index[-1].date()),
             "sector": {"name": group.name, "shared": group.shared, "count": len(group.members)} if group else None,
             "move": move, "parts": parts, "years": [{"year": int(year), "move": float(value)} for year, value in yearly.items()],
+            "events": [event for event in news_effects.events(level.index, symbol, days, layers or {}, company=not sector, reasons=reasons)
+                       if event["day"] >= since],
             "days": [str(day.date()) for day in recent.index], "change": change.tolist(),
+            "close": [float(f"{value:.6g}") for value in level.loc[recent.index]],
             "blocks": [_block(measured, block) for block in blocks.find(measured, level, since)]}

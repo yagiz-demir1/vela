@@ -1,0 +1,179 @@
+"""G-1940…G-1942: Nedensellik → Etkiler. Açılışta yalnız arama kutusu; sonra haberin seçtiği borsa, sektör ve şirket olayları."""
+
+import pytest
+from test_dil import TURKISH_LETTERS, open_in
+from test_nedensellik_ekrani import LEFTOVER, answer, choose, serve, texts
+from test_tema_uyumu import set_theme, unreadable
+
+CARDS = "#nedensel-olaylar .nedensel-blok"
+WINDOW = "#nedensel-olay"
+
+
+def event(layer, day, title, sites, move, shares, **more):
+    return {"layer": layer, "day": day, "time": f"{day}T08:00", "title": title, "url": "https://www.example.com/a", "sites": sites, "move": move,
+            "shares": dict(zip(("company", "sector", "market"), shares, strict=True)), "usual": [-2.0, 2.0], "beyond": abs(move) > 2} | more
+
+
+EVENTS = [
+    event("market", "2023-03-10", "Bank failure shakes markets", 300, -4.0, (-0.5, -0.5, -3.0)),
+    event("company", "2024-02-08", "Apple beats estimates", 40, 5.0, (4.0, 0.5, 0.5), why="Shares rose after the company beat estimates.",
+          why_url="https://news.example.org/b"),
+    event("sector", "2024-07-10", "Chip rules tightened", 80, 0.5, (0.1, 0.6, -0.2)),
+    event("market", "2024-11-06", "<b>Election</b> result", 500, 3.0, (0.2, 0.8, 2.0)),
+]
+
+WRITTEN = event("market", "2024-09-04", {"tr": "Büyük olay", "en": "Big event", "de": "Großes Ereignis"}, None, -3.0, (-0.5, 0.5, -3.0),
+                why={"tr": "Yatırımcılar sattı.", "en": "Investors sold.", "de": "Anleger verkauften."})
+
+
+@pytest.fixture
+def screen(app):
+    app.asked = serve(app, answer(events=EVENTS))
+    app.open("#AAPL/1d")
+    choose(app)
+    app.page.wait_for_selector("#nedensel-haber-grafik canvas")
+    app.page.click("#nedensel-sure >> text=5 yıl")
+    app.page.wait_for_function(f"document.querySelectorAll('{CARDS}').length === {len(EVENTS)}")
+    return app
+
+
+def test_page_opens_with_only_a_search_box(app):
+    asked = serve(app, answer(events=EVENTS))
+    app.open("#AAPL/1d")
+    app.open_workshop("nedensellik")
+    assert app.page.is_visible("#nedensel-sembol-ara") and asked == []
+    assert app.page.is_hidden("#nedensel-sekmeler") and app.page.is_hidden("#nedensel-kaydirma")
+    app.page.click("#nedensel-sembol-ara")
+    assert app.page.is_visible("#nedensel-sembol-penceresi .sp-satir")
+    app.page.fill("#nedensel-sembol-ara", "micros")
+    app.page.press("#nedensel-sembol-ara", "Enter")
+    app.page.wait_for_selector("#nedensel-haber-grafik canvas")
+    assert asked == ["MSFT"] and app.page.is_hidden("#nedensel-kapi") and app.page.inner_text("#nedensel-yeni") == "Microsoft"
+    assert app.problems == []
+
+
+def test_search_again_can_be_left_without_choosing(screen):
+    screen.page.click("#nedensel-yeni")
+    assert screen.page.is_visible("#nedensel-sembol-penceresi .sp-satir") and screen.page.is_hidden("#nedensel-kaydirma")
+    screen.page.keyboard.press("Escape")
+    assert screen.page.is_visible("#nedensel-haberler h1") and screen.asked == ["AAPL"]
+
+
+def test_boxes_are_under_their_year_with_three_shares(screen):
+    assert texts(screen, "#nedensel-olaylar .nedensel-yil-basi h2") == ["2024", "2023"]
+    assert texts(screen, f"{CARDS} h3") == ["<b>Election</b> result", "Chip rules tightened", "Apple beats estimates", "Bank failure shakes markets"]
+    first = texts(screen, CARDS)[0]
+    assert "+%3,0" in first and "Şirket +%0,2" in first and "Sektör +%0,8" in first and "Borsa +%2,0" in first and "500 sitede" in first
+
+
+def test_layers_are_counted_and_can_be_hidden(screen):
+    assert texts(screen, "#nedensel-kim .nedensel-tur") == ["Şirket 1 %5,0", "Sektör 1 %0,5", "Borsa 2 %4,0"]
+    screen.page.click('[data-katman="market"]')
+    assert texts(screen, f"{CARDS} h3") == ["Chip rules tightened", "Apple beats estimates"]
+    assert screen.page.locator(".nedensel-ust-cizim .market").count() == 0
+    screen.page.click('[data-katman="market"]')
+    assert screen.page.locator(CARDS).count() == 4
+
+
+def test_chart_marks_the_events_and_the_period_filters_the_boxes(screen):
+    assert screen.page.locator(".nedensel-ust-cizim .nedensel-isaret").count() == 4
+    assert "Bank failure shakes markets" in screen.page.locator(".nedensel-ust-cizim text").all_text_contents()
+    screen.page.click("#nedensel-sure >> text=6 ay")
+    screen.page.wait_for_function(f"document.querySelectorAll('{CARDS}').length === 1")
+    assert texts(screen, f"{CARDS} h3") == ["<b>Election</b> result"]
+
+
+def test_box_grows_and_tells_the_reason_in_the_words_of_the_news(screen):
+    screen.page.click(f"{CARDS} >> text=Apple beats estimates")
+    screen.page.wait_for_selector(WINDOW)
+    assert screen.page.inner_text(f"{WINDOW} h2") == "Apple beats estimates"
+    assert screen.page.inner_text(f"{WINDOW} blockquote") == "Shares rose after the company beat estimates."
+    shown = screen.page.inner_text(WINDOW)
+    assert "İlk gün" in shown and "1 hafta" in shown and "1 ay" in shown and "Olağanı" not in shown
+    assert texts(screen, f"{WINDOW} a") == ["example.com ↗", "news.example.org ↗"]
+    screen.page.keyboard.press("Escape")
+    screen.page.wait_for_selector(WINDOW, state="hidden")
+    assert screen.page.evaluate("() => document.activeElement.textContent") == "Apple beats estimates"
+
+
+def test_event_without_a_written_reason_says_so_and_shows_the_usual_range(screen):
+    screen.page.click(f"{CARDS} >> text=Chip rules tightened")
+    shown = screen.page.inner_text(WINDOW)
+    assert "Haberlerde sebep yazmıyor" in shown and "-%2,0 … +%2,0" in shown
+    screen.page.click(f"{WINDOW} .nedensel-kapat")
+    screen.page.wait_for_selector(WINDOW, state="hidden")
+
+
+@pytest.mark.parametrize(("language", "title", "why", "says"), [("tr", "Büyük olay", "Yatırımcılar sattı.", "Haberlere göre"),
+                                                                ("en", "Big event", "Investors sold.", "According to the news"),
+                                                                ("de", "Großes Ereignis", "Anleger verkauften.", "Laut den Nachrichten")])
+def test_written_reason_is_shown_in_the_language_of_the_page_not_as_a_quote(app, language, title, why, says):
+    serve(app, answer(events=[*EVENTS, WRITTEN]))
+    open_in(app, language)
+    choose(app)
+    app.page.click(f"{CARDS} >> text={title}")
+    app.page.wait_for_selector(WINDOW)
+    shown = app.page.inner_text(WINDOW)
+    assert why in shown and says in shown and "null" not in shown and "undefined" not in shown
+    assert app.page.locator(f"{WINDOW} blockquote").count() == 0
+    assert app.page.locator(f"{WINDOW} >> text={why}").bounding_box()["height"] < 40  # tek satır
+    assert title in app.page.locator(".nedensel-ust-cizim text").all_text_contents()
+
+
+def test_written_market_events_come_before_the_most_read_ones(app):
+    many = [event("market", f"2024-0{month}-{day}", f"News {month} {day}", 900, 1.0, (0.2, 0.3, 0.5)) for month in (5, 6, 7, 8) for day in (13, 14, 15, 16)]
+    serve(app, answer(events=[*many, WRITTEN]))
+    app.open("#AAPL/1d")
+    choose(app)
+    app.page.wait_for_selector(f"{CARDS} >> text=Büyük olay")
+    assert app.page.locator(CARDS).count() == 12
+
+
+def test_closed_news_pack_is_said_even_when_written_events_are_shown(app):
+    serve(app, answer(events=[WRITTEN], sources_missing=["pack"]))
+    app.open("#AAPL/1d")
+    choose(app)
+    app.page.wait_for_selector(f"{CARDS} >> text=Büyük olay")
+    assert app.page.is_visible("#nedensel-olaylar >> text=Haber paketi şu an alınamadı")
+
+
+def test_closed_news_pack_is_said_and_moves_still_open(app):
+    serve(app, answer(sources_missing=["pack"]))
+    app.open("#AAPL/1d")
+    choose(app)
+    app.page.wait_for_selector("#nedensel-olaylar >> text=Haber paketi şu an alınamadı")
+    app.page.click('[data-bolum="nedensel-sert"]')
+    app.page.wait_for_selector("#nedensel-grafik path", state="attached")
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_page_is_translated(app, language):
+    serve(app, answer(events=EVENTS))
+    open_in(app, language)
+    choose(app)
+    app.page.wait_for_selector(CARDS)
+    app.page.locator(f"{CARDS} h3 button").first.click()
+    assert app.page.evaluate(LEFTOVER, TURKISH_LETTERS if language == "en" else "çğışÇĞİŞ") == []
+    assert {"en": "sites", "de": "Seiten"}[language] in app.page.inner_text(WINDOW)
+
+
+@pytest.mark.parametrize("theme", ["koyu", "acik", "gece", "grafit", "kahve", "krem", "buz"])
+def test_page_is_readable_in_every_theme(app, theme):
+    serve(app, answer(events=EVENTS))
+    set_theme(app, theme)
+    choose(app)
+    app.page.wait_for_selector(CARDS)
+    assert unreadable(app, "#nedensellik") == []
+
+
+def test_fits_a_phone(app):
+    app.page.set_viewport_size({"width": 390, "height": 844})
+    serve(app, answer(events=EVENTS))
+    app.open("#AAPL/1d")
+    choose(app)
+    app.page.wait_for_selector(CARDS)
+    sizes = app.page.evaluate("() => { const box = document.getElementById('nedensel-kaydirma'); return [box.scrollWidth, box.clientWidth]; }")
+    assert sizes[0] == sizes[1]
+    app.page.locator(f"{CARDS} h3 button").first.click()
+    box = app.page.locator(WINDOW).bounding_box()
+    assert box["x"] >= 0 and box["x"] + box["width"] <= 390

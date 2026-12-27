@@ -37,7 +37,8 @@ def answer(**changes):
             "sector": {"name": "Teknoloji", "shared": False, "count": 12}, "move": 24.5,
             "parts": [{"name": "market", "points": 20.0}, {"name": "other", "points": -2.5}, {"name": "rest", "points": 1.0}, {"name": "own", "points": 6.0}],
             "years": [{"year": 2023, "move": 10.0}, {"year": 2024, "move": 13.2}], "days": days,
-            "change": [round(i * 24.5 / (len(days) - 1), 2) for i in range(len(days))], "blocks": BLOCKS, "sources_missing": [], "prices_missing": [],
+            "change": [round(i * 24.5 / (len(days) - 1), 2) for i in range(len(days))],
+            "close": [round(100 + i * 24.5 / (len(days) - 1), 2) for i in range(len(days))], "events": [], "blocks": BLOCKS, "sources_missing": [], "prices_missing": [],
             "notes": []}
     return base | changes
 
@@ -55,8 +56,18 @@ def serve(app, *answers):
     return asked
 
 
-def show(app):
+def choose(app, symbol="AAPL"):
+    """Sayfayı açar; açılışta yalnız arama kutusu vardır."""
     app.open_workshop("nedensellik")
+    if app.page.is_visible("#nedensel-kapi"):
+        app.page.fill("#nedensel-sembol-ara", symbol)
+        app.page.press("#nedensel-sembol-ara", "Enter")
+
+
+def show(app):
+    """Sert hareketler bölümü."""
+    choose(app)
+    app.page.click('[data-bolum="nedensel-sert"]')
     app.page.wait_for_selector("#nedensel-grafik path", state="attached")
 
 
@@ -72,11 +83,11 @@ def texts(app, selector):
     return [text.replace("\n", " ") for text in app.page.locator(selector).all_inner_texts()]
 
 
-def test_is_the_last_tab_of_the_workshop_and_opens_the_stock_on_the_chart(screen):
+def test_is_the_last_tab_of_the_workshop(screen):
     assert screen.page.locator("#atolye-sekmeleri button").last.inner_text() == "Nedensellik"
     assert screen.asked == ["AAPL"]
     assert screen.page.inner_text("#nedensel-icerik h1") == "Apple" and screen.page.input_value("#nedensel-ara") == "Apple"
-    assert "+%24,5" in screen.page.inner_text(".nedensel-baslik")
+    assert "+%24,5" in screen.page.inner_text("#nedensel-icerik .nedensel-baslik")
     assert screen.page.is_hidden(".govde") and screen.page.is_hidden("#karma")
     assert screen.problems == []
 
@@ -133,24 +144,18 @@ def test_log_scale_only_for_a_large_range(app):
     app.page.wait_for_selector("#nedensel-log", state="visible")
 
 
-def test_search_opens_another_stock_and_remembers_it(screen):
+def test_search_opens_another_stock(screen):
     screen.page.fill("#nedensel-ara", "micros")
     screen.page.press("#nedensel-ara", "Enter")
     screen.page.wait_for_function("() => document.querySelector('#nedensel-icerik h1')?.textContent === 'Microsoft'")
     assert screen.asked == ["AAPL", "MSFT"] and screen.page.input_value("#nedensel-ara") == "Microsoft"
-    screen.open("#AAPL/1d")
-    show(screen)
-    assert screen.asked[-1] == "MSFT"
 
 
 def test_stock_that_left_the_exchange_is_not_offered(app):
-    asked = serve(app, answer())
-    app.page.goto(app.base_url)
-    gone = app.page.evaluate("() => fetch('/api/symbols').then((r) => r.json()).then((rows) => rows.find((row) => row.delisted).symbol)")
-    app.page.evaluate("(symbol) => localStorage.setItem('vela.nedensellik.hisse', symbol)", gone)
+    serve(app, answer())
     app.open("#AAPL/1d")
+    gone = app.page.evaluate("() => fetch('/api/symbols').then((r) => r.json()).then((rows) => rows.find((row) => row.delisted).symbol)")
     show(app)
-    assert asked == ["AAPL"]
     app.page.fill("#nedensel-ara", gone)
     assert gone not in app.page.inner_text("#nedensel-oneriler")
 
@@ -191,11 +196,11 @@ def test_closed_sources_and_missing_prices_are_named(app):
 def test_error_is_shown_and_can_be_retried(app):
     serve(app, {"status": 502, "detail": "Fiyatı alınamadı: GC=F"}, answer())
     app.open("#AAPL/1d")
-    app.open_workshop("nedensellik")
+    choose(app)
     app.page.wait_for_selector(".nedensel-hata")
-    assert "Fiyatı alınamadı: GC=F" in app.page.inner_text(".nedensel-hata")
-    app.page.click(".nedensel-hata button")
-    app.page.wait_for_selector("#nedensel-grafik path", state="attached")
+    assert "Fiyatı alınamadı: GC=F" in app.page.locator(".nedensel-hata").first.inner_text()
+    app.page.locator(".nedensel-hata button").first.click()
+    app.page.wait_for_selector("#nedensel-haber-grafik canvas")
 
 
 def test_late_answer_of_the_previous_stock_is_dropped(app):
@@ -203,14 +208,15 @@ def test_late_answer_of_the_previous_stock_is_dropped(app):
     app.page.route("**/api/causality/AAPL", lambda route: held.append(route))
     app.page.route("**/api/causality/MSFT", lambda route: route.fulfill(json=answer(move=77.0)))
     app.open("#AAPL/1d")
-    app.open_workshop("nedensellik")
-    app.page.wait_for_selector(".nedensel-golgeler")
+    choose(app)
+    app.page.click('[data-bolum="nedensel-sert"]')
+    app.page.wait_for_selector("#nedensel-icerik .nedensel-golgeler")
     app.page.fill("#nedensel-ara", "MSFT")
     app.page.press("#nedensel-ara", "Enter")
     app.page.wait_for_selector("#nedensel-grafik path", state="attached")
     held[0].fulfill(json=answer(move=11.0))
     app.page.wait_for_timeout(200)
-    assert app.page.inner_text("#nedensel-icerik h1") == "Microsoft" and "+%77,0" in app.page.inner_text(".nedensel-baslik")
+    assert app.page.inner_text("#nedensel-icerik h1") == "Microsoft" and "+%77,0" in app.page.inner_text("#nedensel-icerik .nedensel-baslik")
 
 
 def test_news_titles_are_text_not_html(app):

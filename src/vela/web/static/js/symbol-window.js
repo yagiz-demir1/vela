@@ -44,16 +44,19 @@ function shownItem(item) {
   return { ...item, name: item.asset_class === 'hisse' ? readyText(name) : t(name), alias: name };
 }
 
-/** `symbols`: /api/symbols satırları; `onPick(sembol)`: seçim. */
-export function setupSymbolWindow(symbols, onPick) {
-  const [slot, input, menu] = [$('sembol-arama'), $('sembol-ara'), $('sembol-penceresi')];
-  if (!slot || !input || !menu) return;
+/**
+ * `symbols`: /api/symbols satırları; `onPick(sembol)`: seçim. Kutunun kimlikleri `<name>-arama`, `<name>-ara`, `<name>-penceresi`dir.
+ * `top()`: pencerenin üst kenarı (px); `onClose()`: seçmeden kapandı. Döner: `open()`, pencereyi açar.
+ */
+export function setupSymbolWindow(symbols, onPick, { name = 'sembol', top = null, onClose = () => {} } = {}) {
+  const [slot, input, menu] = [$(`${name}-arama`), $(`${name}-ara`), $(`${name}-penceresi`)];
+  if (!slot || !input || !menu) return null;
   let items = null; // ilk açılışta kurulur: uygulamanın açılışı yavaşlamasın
   const side = element('nav', 'gm-yan');
   side.setAttribute('aria-label', 'Bölümler');
   const markets = element('div', 'sp-pazar');
   const list = element('div', 'gm-liste');
-  list.id = 'sembol-sonuclari';
+  list.id = `${name}-sonuclari`;
   list.setAttribute('role', 'listbox');
   list.setAttribute('aria-label', 'Semboller');
   const right = element('div', 'sp-sag');
@@ -69,11 +72,13 @@ export function setupSymbolWindow(symbols, onPick) {
   const query = () => input.value.trim();
   const isOpen = () => menu.classList.contains('acik');
 
-  function close() {
+  function close(picked = false) {
+    if (!isOpen()) return;
     menu.classList.remove('acik');
     slot.classList.remove('acik');
     input.setAttribute('aria-expanded', 'false');
     input.removeAttribute('aria-activedescendant');
+    if (!picked) onClose();
   }
 
   function open() {
@@ -82,7 +87,7 @@ export function setupSymbolWindow(symbols, onPick) {
       items = symbols.map(shownItem);
       menu.replaceChildren(element('div', 'sp-ust'), body);
     }
-    menu.style.setProperty('--gm-ust', `${Math.round(slot.getBoundingClientRect().bottom) + 4}px`);
+    menu.style.setProperty('--gm-ust', `${Math.round(top ? top() : slot.getBoundingClientRect().bottom + 4)}px`);
     slot.style.setProperty('--gm-ust', menu.style.getPropertyValue('--gm-ust'));
     menu.classList.add('acik');
     slot.classList.add('acik');
@@ -92,7 +97,7 @@ export function setupSymbolWindow(symbols, onPick) {
   }
 
   function pick(item) {
-    close();
+    close(true);
     input.blur(); // G-1496
     onPick(item.symbol);
   }
@@ -101,7 +106,7 @@ export function setupSymbolWindow(symbols, onPick) {
     const button = element('button', 'sp-satir');
     button.type = 'button';
     button.tabIndex = -1;
-    button.id = `sembol-sonucu-${rows.length}`;
+    button.id = `${name}-sonucu-${rows.length}`;
     button.dataset.sembol = item.symbol;
     button.title = item.name;
     button.setAttribute('role', 'option');
@@ -227,6 +232,7 @@ export function setupSymbolWindow(symbols, onPick) {
     }
   });
   menu.addEventListener('mousedown', (event) => event.preventDefault()); // tıklarken kutu odağı bırakmasın
-  document.addEventListener('pointerdown', (event) => { if (!event.target.closest('#sembol-arama')) close(); });
+  document.addEventListener('pointerdown', (event) => { if (!slot.contains(event.target)) close(); });
   slot.addEventListener('focusout', (event) => { if (event.relatedTarget && !slot.contains(event.relatedTarget)) close(); });
+  return open;
 }

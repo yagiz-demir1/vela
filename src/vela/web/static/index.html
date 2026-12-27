@@ -66,7 +66,7 @@
   <button type="button" id="sayfa-parametre" class="dugme" aria-pressed="false" title="Kayıtlı stratejinin sayılarını (ör. ortalama uzunluğu) istediğin aralıkta değiştirip seçtiğin sembollerde dene: hangi değerler en iyi?">Parametre arama</button>
   <button type="button" id="sayfa-capraz" class="dugme" aria-pressed="false" title="Bir stratejiyi başka endeks, hisse ve emtialarda test et: tek sembole şansla mı uydu?">Çapraz test</button>
   <button type="button" id="sayfa-karma" class="dugme" aria-pressed="false" title="Birden çok stratejiyi aynı sermayeyle birlikte geçmişte test et; birbirine benzeyenler. Araştırma aracı: emir göndermez, pozisyon tutmaz.">Strateji karması</button>
-  <button type="button" id="sayfa-nedensellik" class="dugme" aria-pressed="false" title="Bir hisseyi son 5 yılda ne oynattı: borsa, faiz, petrol, sektörü ya da kendi haberi, blok blok">Nedensellik</button>
+  <button type="button" id="sayfa-nedensellik" class="dugme" aria-pressed="false" title="Son 5 yılın haberleri: borsayı, sektörü ve şirketi ilgilendiren olaylar, o günkü hareketle">Nedensellik</button>
 </nav>
 
 <nav id="haberler-sekmeleri" class="alt-baslik" aria-label="Haberler" hidden>
@@ -1004,9 +1004,19 @@
 </section>
 
 <section id="nedensellik" class="arastirma" aria-label="Nedensellik" hidden>
+  <div id="nedensel-kapi">
+    <div id="nedensel-sembol-arama" class="arama-yeri">
+      <label class="arama">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+        <input id="nedensel-sembol-ara" placeholder="Sembol ara" autocomplete="off" spellcheck="false" aria-label="Sembol ara" role="combobox" aria-expanded="false" aria-controls="nedensel-sembol-sonuclari">
+      </label>
+      <div id="nedensel-sembol-penceresi" class="menu"></div>
+    </div>
+  </div>
   <div class="nedensel-tepe">
   <div id="nedensel-sekmeler" class="nedensel-hap" role="group" aria-label="Nedensellik bölümleri">
-    <button type="button" data-bolum="nedensel-etkiler" aria-pressed="true">Etkiler</button>
+    <button type="button" data-bolum="nedensel-haber" aria-pressed="true">Etkiler</button>
+    <button type="button" data-bolum="nedensel-sert" aria-pressed="false">Sert hareketler</button>
     <button type="button" data-bolum="nedensel-soru" aria-pressed="false">Soru sor</button>
     <button type="button" data-bolum="nedensel-birlikte" aria-pressed="false">Sebepler birlikte</button>
     <button type="button" data-bolum="nedensel-zincir" aria-pressed="false">Zincir</button>
@@ -1015,8 +1025,16 @@
   <button type="button" id="nedensel-mcp" class="yalniz-masaustu" aria-expanded="false" aria-controls="nedensel-mcp-kutu"><span class="genis">MCP ile incele</span><span class="dar" translate="no">MCP</span></button>
   <section id="nedensel-mcp-kutu" class="yalniz-masaustu" aria-label="MCP ile incele" hidden></section>
   </div>
+  <dialog id="nedensel-olay"></dialog>
   <div id="nedensel-kaydirma">
-    <div id="nedensel-etkiler">
+    <div id="nedensel-haber" class="nedensel-duzen">
+      <div class="nedensel-sol">
+        <button type="button" id="nedensel-yeni" title="Başka sembol ara"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg><span translate="no"></span></button>
+        <div id="nedensel-kim" role="group" aria-label="Kimi etkiledi"></div>
+      </div>
+      <div id="nedensel-haberler"></div>
+    </div>
+    <div id="nedensel-sert" hidden>
     <div id="nedensel-liste" class="nedensel-duzen">
       <div class="nedensel-sol">
         <div class="nedensel-arama">

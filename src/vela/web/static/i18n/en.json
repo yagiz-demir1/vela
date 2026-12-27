@@ -738,7 +738,7 @@
     "Birden çok stratejiyi aynı sermayeyle birlikte geçmişte test et; birbirine benzeyenler. Araştırma aracı: emir göndermez, pozisyon tutmaz.": "Backtest several strategies together on one capital; shows which ones are alike. A research tool: it sends no orders and holds no positions.",
     "Strateji karması": "Strategy mix",
     "Nedensellik": "Causality",
-    "Bir hisseyi son 5 yılda ne oynattı: borsa, faiz, petrol, sektörü ya da kendi haberi, blok blok": "What moved a stock over the last 5 years: the market, rates, oil, its sector or its own news, block by block",
+    "Son 5 yılın haberleri: borsayı, sektörü ve şirketi ilgilendiren olaylar, o günkü hareketle": "News of the last 5 years: events for the market, the sector and the company, with the move of that day",
     "Hisse ara": "Search stock",
     "Blok türü": "Block type",
     "Şirket duyurusu": "Company announcement",
@@ -1025,7 +1025,6 @@
     "Beş yıllık değişim ve bloklar": "Five-year change and blocks",
     "5 yıl neyden geldi?": "Where did the 5 years come from?",
     "Günlük payların toplamı, yüzde puan. Bağı günlerin yarısından azında ölçülebilen nedenler \"Diğer nedenler\"dedir.": "Sum of the daily shares, in percentage points. Causes whose link could be measured on fewer than half of the days are in \"Other causes\".",
-    "Bir hisseyi son 5 yılda ne oynattı: her sert hareket bir bloktur, yıl yıl sıralanır.": "What moved a stock over the last 5 years: each sharp move is a block, listed year by year.",
     "Hareket paylara ayrılır: borsa, ABD faizi, petrol, altın, kur, sektörün kendisi ve şirkete özel kısım.": "The move is split into shares: market, US interest rate, oil, gold, currency, the sector itself and the company-specific part.",
     "Turuncu blokta hareketin çoğu şirketin kendisinden, mavi blokta dışarıdan gelir. \"Sektörün blokları\" aynı hesabı sektöre yapar.": "In an orange block most of the move comes from the company itself, in a blue one from outside. \"Blocks of the sector\" does the same for the sector.",
     "Nasıl çalışır: hissenin önceki 250 günde sektörüyle, sektörün nedenlerle ne kadar birlikte oynadığı ölçülür.": "How it works: over the 250 days before, it measures how closely the stock moved with its sector and the sector with the causes.",
@@ -4809,7 +4808,21 @@
     "Dolar karşılığı, bilançonun açıklandığı günün kuruyladır. Lira hızla değer kaybederken bu, yılın ortalama kuruna göre daha düşük bir tutar verir.": "The dollar amount uses the rate of the day the report was published. When the lira falls fast, this gives a lower amount than the year's average rate.",
     "Büyüme ve kârlılık yalnız yeni bilanço açıklanınca değişir: grafikte her nokta bir bilançodur, içi boş nokta tahmindir.": "Growth and margins change only when a new report is published: each dot in the chart is one report, a hollow dot is an estimate.",
     "≈ işaretli açıklanma günü tahmindir (BIST'te yasal son gün). Gerçek günler KAP'tan alınır.": "A publication day marked ≈ is an estimate (on BIST the legal deadline). Actual days come from KAP.",
-    "Bir kaleme basınca bütün dönemleri çubuk grafikle açılır.": "Click an item to open a bar chart of all its periods."
+    "Bir kaleme basınca bütün dönemleri çubuk grafikle açılır.": "Click an item to open a bar chart of all its periods.",
+    "Sert hareketler": "Sharp moves",
+    "Kimi etkiledi": "Who it affected",
+    "Haberlere göre": "According to the news",
+    "Haberlerde sebep yazmıyor": "The news gives no reason",
+    "İlk gün": "First day",
+    "Olağanı": "Usual range",
+    "Haber paketi şu an alınamadı": "The news pack could not be loaded right now",
+    "Bu dönemde büyük olay yok": "No major event in this period",
+    "Başka sembol ara": "Search another symbol",
+    "Sembol arayıp seç. \"Etkiler\" haberden başlar: önce bütün borsayı, sonra sektörü, en son yalnız şirketi ilgilendiren olaylar.": "Search and pick a symbol. \"Influences\" starts from the news: first events for the whole market, then the sector, last the company alone.",
+    "Olayı o gün onu yazan site sayısı seçer, fiyat değil; hareketsiz geçen haber de görünür. Kutudaki barlar o günün hareketini üçe böler.": "The number of sites writing about it picks an event, not the price; news without a move shows too. The bars split that day's move in three.",
+    "Grafiği tekerlekle yakınlaştır, sürükle ya da süre seç; kutular görünen döneme göre değişir. Kutuya basınca haberin yazdığı sebep açılır.": "Zoom the chart with the wheel, drag it or pick a period; the boxes follow what is visible. Click a box for the reason the news gives.",
+    "Haber başlıkları The GDELT Project’ten gelir (gdeltproject.org).": "News headlines come from The GDELT Project (gdeltproject.org).",
+    "\"Sert hareketler\" fiyattan başlar: son 5 yılın her sert hareketi bir bloktur, yıl yıl sıralanır.": "\"Sharp moves\" starts from the price: every sharp move of the last 5 years is a block, listed year by year."
   },
   "scoped": {
     "#nedensellik": {
@@ -5818,6 +5831,7 @@
     "ortanca {n}": "median {1}",
     "{n} yılın ortancası": "{1}-year median",
     "açıklandı {}": "published {1}",
-    "{} geçmişi": "{1} history"
+    "{} geçmişi": "{1} history",
+    "{n} sitede": "{1} sites"
   }
 }
