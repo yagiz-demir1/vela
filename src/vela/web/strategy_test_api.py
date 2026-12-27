@@ -28,7 +28,8 @@ from vela.metrics import equity_metrics, finite_or_none, hit_rate, sharpe, sorti
 from vela.metrics.trades import best_trades_report
 from vela.research import bars
 from vela.research.layered import LayeredBook
-from vela.research.evaluate import weekly_points
+from vela.research.evaluate import weekly_points, yearly_returns
+from vela.research.report_parts import equity_parts, listed_trades
 from vela.results import history as results_history
 from vela.results.db import count_trials, log_screen_trials, screen_trials
 from vela.strategies.sandbox import companion_options, run_strategy_code
@@ -556,7 +557,9 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             end=prices.index[-1].date().isoformat(), code=body.code, equity=equity, risk_free=risk_free,
             detail={"curves": {"equity": weekly_points(equity), "benchmark_equity": weekly_points(benchmark)},
                     "lookahead": [pd.Timestamp(day).date().isoformat() for day in result["lookahead"]],
-                    "without_best": without_best, "notes": notes, "benchmark_label": benchmark_label})
+                    "without_best": without_best, "notes": notes, "benchmark_label": benchmark_label,
+                    "yearly": yearly_returns(equity, benchmark), **equity_parts(equity),
+                    "trade_list": listed_trades(body.symbol, trades, prices.index)})
         return {
             "name": result["name"],
             "params": result["params"],

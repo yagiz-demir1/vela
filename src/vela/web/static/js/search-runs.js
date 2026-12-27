@@ -1,4 +1,4 @@
-// G-1595: bir parametre aramasının denemeleri. Sonuç geçmişinde arama tek satırdır (en iyisi); satırın ayrıntısında bütün
+// G-1595: bir parametre aramasının denemeleri. Sonuç geçmişinde arama tek satırdır (en iyisi); raporunda bütün
 // denemeler buradaki tabloyla listelenir. Kayıtlar kopyalanmaz: aramanın kendi adayları gösterilir, deneme sayısı değişmez.
 import { element } from './dom.js';
 import { beats, decimal, percent, tone } from './format.js';
@@ -60,7 +60,8 @@ export function decisionCell(run) {
 export function reportButton(onClick) {
   const button = element('button', 'dugme kucuk-dugme', 'Raporu aç');
   button.type = 'button';
-  button.title = 'Geriye dönük testte bu kombinasyonun raporunu aç: kaydet, final ve çapraz test oradan';
+  button.dataset.islem = 'rapor';
+  button.title = 'Bu ayarın bütün ayrıntılarını aç';
   button.addEventListener('click', onClick);
   return button;
 }
@@ -86,7 +87,8 @@ function runRow(run, names, notes, open) {
   return row;
 }
 
-/** Aramanın bütün denemeleri; `makeTable` ve `makeSection` raporun ortak kurucuları, `open(aday)` raporu açar. */
+/** Aramanın bütün denemeleri; `makeTable` ve `makeSection` raporun ortak kurucuları, `open(aday)` raporu
+ * o denemeye çevirir. */
 export function runsSection(runs, { makeTable, makeSection, open }) {
   const names = changingParams(runs);
   const notes = names.length === 1 ? valueNotes(runs[0].code, runs.map((run) => run.code_params[names[0]])) : new Map();

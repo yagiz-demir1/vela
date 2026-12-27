@@ -19,6 +19,7 @@ from vela.engine.shorting import carried_weights, price_factors
 from vela.metrics import equity_metrics, finite_or_none, hit_rate, sortino, trade_count
 from vela.metrics.trades import best_trades_report, net_trade_returns, profit_factor
 from vela.research.layered import LayeredBook
+from vela.research.report_parts import Held, equity_parts, trade_rows
 from vela.validation.cross_symbol import beats
 from vela.validation.walkforward import walk_forward_splits
 
@@ -164,9 +165,10 @@ def drawdown_episode(equity: pd.Series) -> dict | None:
 
 
 def symbol_breakdown(closes: pd.DataFrame, positions: dict[str, pd.Series], member: Member | None = None,
-                     cash=None, short_interest: Collection[str] = ()) -> list[dict]:
+                     cash=None, short_interest: Collection[str] = (), held_out: list[Held] | None = None) -> list[dict]:
     """Sembol başına sonuç (tek başına, maliyet hariç; `cash` verilirse boştaki paranın getirisi dahil, G-1403): strateji ve al-tut getirisi, işlem, isabet, piyasada
-    kalma oranı ve pozisyonlu gün sayısı. `member`: al-tut ve kalma oranı sembolün endekste olduğu günlerde ölçülür."""
+    kalma oranı ve pozisyonlu gün sayısı. `member`: al-tut ve kalma oranı sembolün endekste olduğu günlerde ölçülür.
+    `held_out`: verilirse sembollerin pozisyonları oraya da eklenir (işlem listesi, G-1820)."""
     rows = []
     for symbol in closes.columns:
         close = closes[symbol].dropna()
@@ -188,6 +190,8 @@ def symbol_breakdown(closes: pd.DataFrame, positions: dict[str, pd.Series], memb
             carried = carried_weights(prices, amounts)[1] if (amounts < 0).any() else amounts
             growth = price_factors(carried[:-1], _daily_changes(prices))
             in_position = amounts != 0
+        if held_out is not None:
+            held_out.append(Held(symbol, close.index, amounts, growth))
         inside = None if member is None else np.asarray(member(symbol, close.index), dtype=bool)
         if cash is not None:  # al-tut gibi sadece sembolün sayıldığı günlerde
             idle = 1.0 - (carried if symbol in short_interest else np.abs(amounts))
@@ -219,8 +223,10 @@ def _clean_positions(held: pd.Series, days: pd.Index) -> np.ndarray | None:
 def report_details(closes: pd.DataFrame, weights: pd.DataFrame, positions: dict[str, pd.Series],
                    strategy: pd.Series, benchmark: pd.Series, member: Member | None = None,
                    cash=None, short_interest: Collection[str] = ()) -> dict:
-    """Raporun ayrıntıları (G-770): yıllara göre getiri, en büyük düşüş, piyasada kalma, kazanan işlem oranı, semboller."""
-    symbols = symbol_breakdown(closes, positions, member, cash, short_interest)
+    """Raporun ayrıntıları (G-770): yıllara göre getiri, en büyük düşüş, piyasada kalma, kazanan işlem oranı, semboller;
+    aylar, en büyük beş düşüş ve işlem listesi (G-1820)."""
+    held: list[Held] = []
+    symbols = symbol_breakdown(closes, positions, member, cash, short_interest, held)
     trades = sum(row["trades"] for row in symbols)
     wins = sum(row["win_rate"] * row["trades"] for row in symbols if row["win_rate"] is not None)
     return {
@@ -231,6 +237,8 @@ def report_details(closes: pd.DataFrame, weights: pd.DataFrame, positions: dict[
         "avg_hold_days": sum(row["days_held"] for row in symbols) / trades if trades else None,
         "symbols": symbols,
         "symbols_cash": cash is not None,  # G-1403: sembol satırlarında boştaki paranın getirisi var (eski kayıtlarda yok)
+        **equity_parts(strategy),
+        "trade_list": trade_rows(held, strategy.index),
     }
 
 
@@ -422,6 +430,7 @@ def evaluate_candidate(
             return report_details(traded, weights, positions, strategy["equity"], benchmark["equity"], member,
                                   idle_cash, short_interest)
         return {"yearly": yearly_returns(strategy["equity"], benchmark["equity"]), "drawdown": drawdown_episode(strategy["equity"]),
+                **equity_parts(strategy["equity"]), "trade_list": book.trade_list(),
                 **book.details(closes, lambda symbol, close: buy_hold_return(
                     close, None if member is None else np.asarray(member(symbol, close.index), dtype=bool)), counted)}
 

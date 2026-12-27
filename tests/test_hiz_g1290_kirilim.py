@@ -33,6 +33,7 @@ from vela.engine.shorting import carried_weights, price_factors
 from vela.metrics import finite_or_none, hit_rate, trade_count
 from vela.research import evaluate
 from vela.research.evaluate import buy_hold_return, symbol_breakdown
+from vela.research.report_parts import Held
 
 
 def reference_buy_hold_return(close, inside=None):
@@ -42,7 +43,7 @@ def reference_buy_hold_return(close, inside=None):
     return finite_or_none(float((1.0 + close.pct_change().fillna(0.0).where(before, 0.0)).prod() - 1.0))
 
 
-def reference_symbol_breakdown(closes, positions, member=None, cash=None, short_interest=()):
+def reference_symbol_breakdown(closes, positions, member=None, cash=None, short_interest=(), held_out=None):
     rows = []
     for symbol in closes.columns:
         close = closes[symbol].dropna()
@@ -53,6 +54,8 @@ def reference_symbol_breakdown(closes, positions, member=None, cash=None, short_
         trades = trade_count(held)
         _, carried = carried_weights(close.to_numpy(dtype=float), held.to_numpy(dtype=float))
         growth = price_factors(carried[:-1], close.pct_change().to_numpy()[1:])
+        if held_out is not None:  # G-1820: işlem listesinin pozisyonları
+            held_out.append(Held(symbol, close.index, held.to_numpy(dtype=float), growth))
         inside = None if member is None else np.asarray(member(symbol, close.index), dtype=bool)
         if cash is not None:
             idle = 1.0 - (carried if symbol in short_interest else np.abs(held.to_numpy(dtype=float)))

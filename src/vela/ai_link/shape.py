@@ -19,6 +19,7 @@ RECENT_DAYS = 36  # takvim günü: taramadaki 26 mumun karşılığı; daha eski
 LAYERS = {"spot": "spot", "vadeli": "futures", "satım opsiyonu": "put option", "alım opsiyonu": "call option"}
 WEIGHT_KINDS = {"sabit": "fixed", "halka_acik": "from free-float market value", "resmi": "official", "fon": "from a fund that tracks the index",
                 "tahmin": "not available"}
+REPORT_ONLY = ("monthly", "drawdowns", "trade_list")  # G-1820: raporun uzun bölümleri; cevabı şişirmesin
 CORE = ("total_return", "annual_return", "sharpe", "max_drawdown", "trades")  # her cevapta olan ölçüler
 MAX_CHANGES = 20  # endeks: yazılan son giriş ve çıkış
 NOTE = 160  # bundan uzun notun kısa cevapta yalnız ilk cümlesi yazılır (cümle bölünmez)
@@ -233,7 +234,7 @@ def history_record(record: dict, rows: int) -> dict:
     """Tek kaydın ayrıntısı, eğriler ve ham istatistik olmadan; toplu testte en çok `rows` sembol."""
     if saw_final(record):
         return {**{key: record[key] for key in ("id", "strategy", "target", "period", "start", "end")}, "hidden": HIDDEN}
-    detail = {key: value for key, value in (record.get("detail") or {}).items() if key not in ("curves", "discovery", "failed", "data_warnings")}
+    detail = {key: value for key, value in (record.get("detail") or {}).items() if key not in ("curves", "discovery", "failed", "data_warnings", "yearly", *REPORT_ONLY)}
     detail |= _missing(record.get("detail") or {})
     if isinstance(detail.get("rows"), list):
         detail |= {**table(detail["rows"][:rows], LIST_COLUMNS), "rows_total": len(detail["rows"])}
@@ -273,6 +274,8 @@ def candidate(row: dict) -> dict:
     summary = {key: value for key, value in _candidate(row).items() if key not in CORE and not key.startswith("bench_")}
     details = {key: value for key, value in (row["result"] or {}).items()
                if key not in ("curves", "equity", "benchmark_equity", "alt", "stats", "metrics", "benchmark", "params")}
+    if isinstance(details.get("details"), dict):
+        details["details"] = {key: value for key, value in details["details"].items() if key not in REPORT_ONLY}
     return _filled({**details, **summary, "session_id": row["session_id"], "code": row["code"]})
 
 

@@ -235,7 +235,8 @@ export const TOPICS = [
     covers: ['sayfa:gecmis'],
     text: [
       'Her test ve Strateji atölyesinin her denemesi kendiliğinden kaydedilir.',
-      'Satıra basınca eğrisi, geçtiği ve kaldığı sınavlar altında açılır; oradan başka teste gönderilir.',
+      'Satıra basınca özeti ve eğrisi altında açılır; oradan başka teste gönderilir.',
+      '"Raporu aç": sınavlar, yıllar, aylar, düşüşler, işlemler ve kod tek sayfada; Esc kapatır.',
       'İki ya da daha çok kutuyu işaretleyip "Karşılaştır"a basınca yan yana görünür.',
       'Sütun başlığı sıralar; satırdaki yıldız kaydı kendi adlandırdığın favori listelerine ekler.',
     ],

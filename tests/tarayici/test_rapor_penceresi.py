@@ -1,0 +1,206 @@
+"""G-1820…1824: satır yalnız özet açar; "Raporu aç" özeti büyüyen, sekmesiz, aşağı kayan rapor penceresine çevirir."""
+
+import pytest
+from test_gecmis_arama_denemeleri import run_search
+from test_gecmis_ayrintisi import CODE, DETAIL, SUMMARY, TABLE, open_detail, open_history, open_report, open_summary, settle
+from test_gecmis_ayrintisi import start_with_one_test
+from test_gecmis_sayfasi import clear_history, run_test
+
+ROW = f"{TABLE} tr[data-id]"
+RUNNING = "() => document.getAnimations().filter((move) => move.effect.target?.closest('.rapor-katmani')).length"
+
+
+@pytest.fixture
+def history(app):
+    start_with_one_test(app)
+    open_history(app, weak=False)
+    return app
+
+
+def box_of(app, selector):
+    return app.page.evaluate("(s) => { const b = document.querySelector(s).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }", selector)
+
+
+def closed(app):
+    app.page.wait_for_selector(DETAIL, state="hidden")
+    assert app.page.locator(f"{DETAIL} *").count() == 0
+
+
+def test_row_shows_only_a_summary(history):
+    open_summary(history, ROW)
+    history.page.wait_for_selector(f"{SUMMARY} canvas")
+    text = history.page.inner_text(SUMMARY)
+    for expected in ("Getiri", "Al-tut", "Sharpe", "En büyük düşüş", "İşlem", "Geliştirme dönemi", "Raporu aç", "Sil"):
+        assert expected in text, expected
+    for hidden in ("Sınavlar", "Riske göre", "Ölçüler", "Ayrıntı"):  # sınavlar ve bölümler yalnız raporda
+        assert hidden not in text, hidden
+    assert history.problems == []
+
+
+def test_summary_has_lines_above_and_below_but_no_frame(history):
+    open_summary(history, ROW)
+    settle(history)
+    widths = history.page.evaluate("""(s) => { const c = getComputedStyle(document.querySelector(s));
+        return [c.borderTopWidth, c.borderRightWidth, c.borderBottomWidth, c.borderLeftWidth]; }""", SUMMARY)
+    row = history.page.evaluate("""(s) => { const c = getComputedStyle(document.querySelector(`${s} td`));
+        return [c.borderTopWidth, c.borderBottomWidth]; }""", ROW)
+    assert widths == ["0px", "0px", "1px", "0px"] and row == ["1px", "1px"]
+
+
+def test_buttons_are_left_report_is_top_right_and_delete_is_bottom_right(history):
+    open_summary(history, ROW)
+    settle(history)
+    frame = box_of(history, SUMMARY)
+    send = box_of(history, f"{SUMMARY} button[data-islem=gonder-test]")
+    report = box_of(history, f"{SUMMARY} button[data-islem=rapor]")
+    delete = box_of(history, f"{SUMMARY} button[data-islem=sil]")
+    assert send[0] - frame[0] < 20 and frame[2] - report[2] < 20 and frame[2] - delete[2] < 20
+    assert report[1] - frame[1] < 20 and frame[3] - delete[3] < 20
+
+
+def test_summary_slides_open_and_shut(history):
+    name = f"{ROW} .satir-adi"
+    history.page.click(name)
+    history.page.wait_for_selector(SUMMARY)
+    assert history.page.get_attribute(name, "aria-expanded") == "true"
+    settle(history)
+    history.page.click(name)
+    assert history.page.evaluate("(s) => document.querySelector(s).getAnimations().length", SUMMARY) == 1  # hemen kaybolmaz
+    history.page.wait_for_selector(SUMMARY, state="detached")
+    assert history.page.get_attribute(name, "aria-expanded") == "false"
+
+
+def test_window_grows_from_the_row_and_shrinks_back(history):
+    open_summary(history, ROW)
+    settle(history)
+    row, summary = box_of(history, ROW), box_of(history, SUMMARY)
+    history.page.evaluate("""() => { const play = Element.prototype.animate; window.frames_ = [];
+        Element.prototype.animate = function (frames, options) {
+          if (this.className === 'rapor-cizgisi') window.frames_.push([frames, options.direction ?? 'normal']);
+          return play.call(this, frames, options); }; }""")
+    history.page.click(f"{SUMMARY} button[data-islem=rapor]")
+    history.page.wait_for_function("() => window.frames_.length === 1")
+    settle(history)
+    history.page.keyboard.press("Escape")
+    closed(history)
+    (opening, forward), (closing, back) = history.page.evaluate("() => window.frames_")
+    assert (forward, back) == ("normal", "reverse")
+    assert abs(float(opening[0]["top"][:-2]) - row[1]) < 2 and abs(float(opening[0]["left"][:-2]) - row[0]) < 2
+    assert float(opening[0]["height"][:-2]) > (row[3] - row[1]) + 50 < summary[3] - row[1]  # satır ve özeti birlikte
+    assert abs(float(closing[0]["top"][:-2]) - row[1]) < 2
+    assert history.page.evaluate("() => document.activeElement.className") == "satir-adi"  # odak satıra döner
+    assert history.problems == []
+
+
+@pytest.mark.parametrize("way", ["button", "shade", "early"])
+def test_window_closes_every_way(history, way):
+    open_summary(history, ROW)
+    if way == "early":  # açılırken kapatma: geldiği yoldan döner
+        history.page.click(f"{SUMMARY} button[data-islem=rapor]")
+        history.page.wait_for_selector(f"{DETAIL} .rapor-govdesi")
+        history.page.keyboard.press("Escape")
+    else:
+        open_report(history)
+        if way == "button":
+            history.page.click(".rapor-kapat")
+        else:
+            history.page.mouse.click(4, 4)
+    closed(history)
+    assert history.page.is_visible(SUMMARY) and history.problems == []
+
+
+def test_reduced_motion_opens_and_closes_at_once(history):
+    history.page.emulate_media(reduced_motion="reduce")
+    open_summary(history, ROW)
+    history.page.click(f"{SUMMARY} button[data-islem=rapor]")
+    history.page.wait_for_selector(f"{DETAIL} .rapor-govdesi")
+    assert history.page.evaluate(RUNNING) == 0
+    history.page.keyboard.press("Escape")
+    closed(history)
+
+
+def test_report_is_one_scrolling_page_with_every_section(history):
+    open_detail(history, ROW)
+    assert history.page.locator(f"{DETAIL} [role=tab]").count() == 0
+    titles = " | ".join(history.page.locator(f"{DETAIL} .rapor-basligi").all_text_contents())
+    for title in ("Sermaye eğrisi", "Sınavlar", "Ölçüler", "Yıllar", "En büyük düşüşler", "Aylara göre getiri", "İşlemler (", "Kod"):
+        assert title in titles, title
+    assert history.page.evaluate("""() => { const b = document.querySelector('.rapor-govdesi'); b.scrollTop = 1e6;
+        return b.scrollTop > 0 && b.scrollWidth <= b.clientWidth; }""")
+    folded = history.page.locator(f"{DETAIL} .rapor-islemleri tbody tr:visible").count()
+    history.page.click(f"{DETAIL} button[data-islem=gerisi]")
+    assert folded == 20 < history.page.locator(f"{DETAIL} .rapor-islemleri tbody tr:visible").count()
+    assert history.problems == []
+
+
+def test_old_record_opens_without_the_new_sections(history):
+    def old(route):
+        data = route.fetch().json()
+        for name in ("monthly", "drawdowns", "trade_list", "yearly", "curves"):
+            (data.get("detail") or {}).pop(name, None)
+        route.fulfill(json=data)
+
+    key = history.page.get_attribute(ROW, "data-id")
+    history.page.route(f"**/api/history/{key}", old)
+    open_detail(history, ROW)
+    titles = " | ".join(history.page.locator(f"{DETAIL} .rapor-basligi").all_text_contents())
+    assert "Ölçüler" in titles and "Aylara göre getiri" not in titles and "İşlemler" not in titles
+    assert "testi yeniden yap" in history.page.inner_text(f"{DETAIL} .egri-kutusu")
+    assert history.problems == []
+
+
+def test_report_scrolls_whole_and_fits_on_a_phone(history):
+    history.page.set_viewport_size({"width": 390, "height": 844})
+    history.page.click(f"{ROW} .satir-adi")
+    open_report(history)
+    fits = history.page.evaluate("""() => { const w = document.querySelector('.rapor-penceresi'); w.scrollTop = 1e6;
+        return w.scrollTop > 0 && w.scrollWidth <= w.clientWidth; }""")
+    assert fits
+
+
+def test_page_change_closes_the_window(history):
+    open_detail(history, ROW)
+    history.page.go_back()
+    closed(history)
+    assert history.problems == []
+
+
+def test_delete_in_the_report_asks_first_and_removes_the_row(history):
+    open_detail(history, ROW)
+    delete = f"{DETAIL} button[data-islem=sil]"
+    history.page.click(delete)
+    assert history.page.inner_text(delete) == "Emin misin?"
+    history.page.click(delete)
+    history.page.wait_for_selector(ROW, state="detached")
+    closed(history)
+
+
+def test_parameter_search_opens_the_same_window(app):
+    app.open()
+    run_search(app)
+    app.open_workshop("parametre")
+    app.page.locator("#parametre-sonuclar tr[data-aday] button[data-islem=rapor]").first.click()
+    app.page.wait_for_selector(f"{DETAIL} .egri-kutusu canvas")
+    settle(app)
+    assert app.page.locator(f"{DETAIL} .arama-denemeleri tbody tr").count() == 5
+    before = app.page.inner_text(".rapor-adi .soluk-not")
+    app.page.locator(f"{DETAIL} .param-harita td[data-params]").last.click()  # haritadan başka ayara geçiş
+    app.page.wait_for_function("(old) => document.querySelector('.rapor-adi .soluk-not').textContent !== old", arg=before)
+    app.page.keyboard.press("Escape")
+    closed(app)
+    assert app.page.evaluate("() => document.body.dataset.sayfa") == "parametre"
+    assert app.problems == []
+
+
+def test_second_row_replaces_the_first_summary(app):
+    app.open()
+    clear_history(app)
+    run_test(app, CODE)
+    run_test(app, CODE.replace("20", "30"))
+    app.page.unroute("**/api/history")
+    open_history(app, weak=False)
+    for number in (0, 1):
+        app.page.locator(f"{ROW} .satir-adi").nth(number).click()
+    app.page.wait_for_function("(s) => document.querySelectorAll(s).length === 1", arg=SUMMARY)
+    assert app.page.locator(f"{ROW} .satir-adi").nth(1).get_attribute("aria-expanded") == "true"
+    assert app.problems == []

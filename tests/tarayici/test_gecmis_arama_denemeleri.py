@@ -41,6 +41,10 @@ def test_search_row_lists_every_run_with_its_idea(app):
     assert app.page.evaluate("async () => (await (await fetch('/api/history')).json()).length") == trials  # yeni kayıt yok
     chosen = rows.nth(3).get_attribute("data-aday")
     rows.nth(3).locator("button").click()
+    shown = app.page.locator(f"{DETAIL} h2 + span")  # G-1822: rapor o ayara geçer; oradan atölyedeki adaya
+    app._wait("() => document.querySelector('.rapor-adi .soluk-not').textContent.includes('fikir = ')", None, 5_000, "Rapor değişmedi")
+    assert shown.count() == 1
+    app.page.click(f"{DETAIL} button[data-islem=atolyede-ac]")
     app.page.wait_for_selector(f'#aday-tablosu tr.secili[data-aday="{chosen}"]')
     assert app.problems == []
 

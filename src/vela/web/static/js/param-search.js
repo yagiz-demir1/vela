@@ -2,7 +2,7 @@
 // ideal sayıları bulalım"; Strateji fikirleri ile Çapraz test arasında). Kayıtlı strateji (ya da editördeki kod)
 // seçilir, koddaki sayı parametreleri için başlangıç/bitiş/adım yazılır; her kombinasyon araştırma oturumunda bir aday
 // olarak (`source: "parametre"`, G-829) seçilen sembollerde test edilir. Sonuçlar parametre sütunlarıyla, Sharpe'a
-// göre sıralı; "Raporu aç" adayı Strateji fikirlerinde açar (rapor, kaydet, final, çapraz test orada).
+// göre sıralı; "Raporu aç" ayarın raporunu büyüyen pencerede açar (G-1823); kaydet ve final oradaki "Atölyede aç"la.
 // G-844: grafik altındaki Tarama sekmesi kaldırıldı; sağlamlık haritası ve sağlam bölge burada (param-map.js).
 // G-1011: haritanın üstünde en iyi ayar, bütün ayarların ortalaması ve al-tut yan yana.
 
@@ -17,7 +17,6 @@ import { $, element, messageRow, splitDataWarning, statBox } from './dom.js';
 import { bindPageButton, onPageChange, showPage } from './pages.js';
 import { getAssumptions } from './assumptions.js';
 import { createSymbolPicker } from './research-symbols.js';
-import { openResearchCandidate } from './research.js';
 import { renderAverage, renderParamMap } from './param-map.js';
 import { changingParams, decisionCell, orderRuns, reportButton } from './search-runs.js'; // G-1595: ortak tablo parçaları
 import { sentFields, showSent } from './sent-test.js';
@@ -35,7 +34,7 @@ const CHOICE_KEY = 'vela.parametre.strateji';
 const STATUS_NAMES = { calisiyor: 'çalışıyor', bitti: 'bitti', durduruldu: 'durduruldu', hata: 'hata' };
 const symbols = createSymbolPicker('parametre', () => updateEstimate());
 const page = {
-  code: '', params: {}, sessionId: null, data: null, pollTimer: null, token: 0, getEditorCode: () => '',
+  code: '', params: {}, sessionId: null, data: null, pollTimer: null, token: 0, getEditorCode: () => '', openReport: null,
   limits: null, combos: 0, allRows: false, // G-906
   progress: null, // G-906: süren aramanın son ilerlemesi (param-progress.js)
   sent: null, takeSent: false, // G-1263
@@ -354,7 +353,7 @@ function render() {
     const result = candidate.result;
     const excess = result ? result.metrics.total_return - result.benchmark.total_return : null;
     const action = element('td');
-    action.append(reportButton(() => openResearchCandidate(page.sessionId, candidate.id)));
+    action.append(reportButton(() => page.openReport(session, candidate, (error) => setStatus(error.message, 'hata'))));
     if (candidate.few_trades) row.dataset.islemYok = '1';
     row.append(
       ...names.map((name) => element('td', 'parametre-degeri', String(params[name] ?? '–'))),
@@ -426,8 +425,10 @@ async function openPage() {
   if (page.sessionId !== null) await refresh();
 }
 
-/** `getEditorCode`: grafiğin altındaki strateji editörünün kodu ("Editördeki kod" seçeneği). */
-export function setupParamSearchPage({ getEditorCode }) {
+/** `getEditorCode`: grafiğin altındaki strateji editörünün kodu ("Editördeki kod" seçeneği).
+ * `openReport(oturum, aday, hata)`: ayarın raporunu açar (app.js verir: rapor modülü bu sayfayı zaten kullanır). */
+export function setupParamSearchPage({ getEditorCode, openReport }) {
+  page.openReport = openReport;
   page.getEditorCode = getEditorCode;
   symbols.setup();
   bindPageButton('parametre', openPage);

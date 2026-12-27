@@ -60,7 +60,7 @@ export function ideaText(code) {
 
 // --- Bölümler ----------------------------------------------------------------------
 
-function ideaSection(candidate) {
+export function ideaSection(candidate) {
   const result = candidate.result;
   const parts = [];
   const idea = ideaText(localCode(candidate.code));
@@ -104,11 +104,8 @@ function differenceCell(value, kind) {
   return kind === 'yuzde' ? signedCell(value) : cell('td', decimal(value, true), tone(value));
 }
 
-/** Strateji, al-tut ve fark sütunları; final dönem açıldıysa onun strateji ve al-tut sütunları da. */
-export function metricsSection(candidate, benchmarkName = 'Al-tut') {
-  const { result, final } = candidate;
-  const headers = ['Ölçü', 'Strateji', benchmarkName, 'Fark'];
-  if (final) headers.push('Final: strateji', 'Final: al-tut');
+/** Strateji, al-tut ve fark satırları; final dönem açıldıysa onun strateji ve al-tut sütunları da. */
+function compareRows({ result, final }) {
   const rows = [];
   for (const [label, key, kind, hint] of METRIC_ROWS) {
     const ours = result.metrics[key];
@@ -123,6 +120,11 @@ export function metricsSection(candidate, benchmarkName = 'Al-tut') {
     if (final) row.append(cell('td', metricText(final.metrics[key], kind)), cell('td', metricText(final.benchmark[key], kind)));
     rows.push(row);
   }
+  return rows;
+}
+
+/** Yalnız stratejinin ölçüleri: [ad, değer, final dönemin değeri, ipucu]. */
+function singleMeasures({ result, final }) {
   const details = result.details;
   const extra = [
     ['İşlem sayısı', String(result.metrics.trades), final ? String(final.metrics.trades) : null],
@@ -139,21 +141,47 @@ export function metricsSection(candidate, benchmarkName = 'Al-tut') {
     extra.push([BEST_TRADES_LABEL, percent(result.without_best.total_return, true),
       final ? percent(final.without_best?.total_return, true) : null]);
   }
-  for (const [label, value, finalValue, hint] of extra) {
-    if (!result.windows && value === '–') continue; // Sonuç geçmişi (G-1262): bu ölçüler o kayıtta yok
+  return extra.filter(([, value]) => result.windows || value !== '–'); // Sonuç geçmişi (G-1262): bu ölçüler o kayıtta yok
+}
+
+const metricHeaders = (final, benchmarkName) => ['Ölçü', 'Strateji', benchmarkName, 'Fark', ...(final ? ['Final: strateji', 'Final: al-tut'] : [])];
+
+/** Tablonun altı: gün içi emirler (G-1411) ve en iyi işlemlerin payı (G-1012). */
+function measureNotes({ result }) {
+  const best = bestTradesNote(result.without_best, result.metrics.total_return, result.benchmark.total_return);
+  return [...(result.orders ? [ordersRow(result.orders)] : []),
+    ...(best ? [element('p', best.warning ? 'uyari-kutusu' : 'soluk-not', best.text)] : [])];
+}
+
+function metricsSection(candidate) {
+  const { final } = candidate;
+  const rows = compareRows(candidate);
+  for (const [label, value, finalValue, hint] of singleMeasures(candidate)) {
     const row = element('tr');
     if (hint) row.title = hint;
     row.append(cell('th', label), cell('td', value), cell('td', '–'), cell('td', ''));
     if (final) row.append(cell('td', finalValue), cell('td', '–'));
     rows.push(row);
   }
-  const best = bestTradesNote(result.without_best, result.metrics.total_return, result.benchmark.total_return);
-  return section('Özet ölçüler', table(headers, rows, 'rapor-olculer'),
-    ...(result.orders ? [ordersRow(result.orders)] : []), // G-1411: gün içi emirler
-    ...(best ? [element('p', best.warning ? 'uyari-kutusu' : 'soluk-not', best.text)] : []));
+  return section('Özet ölçüler', table(metricHeaders(final, 'Al-tut'), rows, 'rapor-olculer'), ...measureNotes(candidate));
 }
 
-function drawdownSection(details) {
+/** Rapor penceresindeki iki sütun (G-1822): solda al-tut'la karşılaştırma, sağda yalnız stratejinin ölçüleri. */
+export function measureColumns(candidate, benchmarkName = 'Al-tut') {
+  const { final } = candidate;
+  const singles = singleMeasures(candidate).map(([label, value, finalValue, hint]) => {
+    const row = element('tr');
+    if (hint) row.title = hint;
+    row.append(cell('th', label), cell('td', value), ...(final ? [cell('td', finalValue)] : []));
+    return row;
+  });
+  const columns = element('div', 'rapor-olcu-sutunlari');
+  columns.append(table(metricHeaders(final, benchmarkName), compareRows(candidate), 'rapor-olculer'),
+    table(['Ölçü', 'Strateji', ...(final ? ['Final: strateji'] : [])], singles, 'rapor-olculer'));
+  return section('Ölçüler', columns, ...(candidate.result.orders ? [ordersRow(candidate.result.orders)] : []));
+}
+
+export function drawdownSection(details) {
   const episode = details.drawdown;
   if (!episode) return section('En büyük düşüş', element('p', 'soluk-not', 'Bu dönemde sermaye hiç düşmedi.'));
   const facts = element('dl', 'rapor-bilgileri');
@@ -199,7 +227,24 @@ function windowsSection(result) {
     table(['Test yılı', 'Strateji', 'Al-tut', 'Daha iyi'], rows, 'rapor-pencereler'));
 }
 
-function symbolsSection(details, layered) {
+/** Tablonun ilk `limit` satırı ve altında gerisini açan düğme; satırlar azsa düğme yok. `text(kalan)`: düğmenin yazısı. */
+export function foldedTable(headers, rows, className, limit, text) {
+  const frame = table(headers, rows.slice(0, limit), className);
+  if (rows.length <= limit) return [frame];
+  const more = element('button', 'dugme', text(rows.length - limit));
+  more.type = 'button';
+  more.dataset.islem = 'gerisi';
+  more.addEventListener('click', () => {
+    frame.querySelector('tbody').append(...rows.slice(limit));
+    more.remove();
+  });
+  return [frame, more];
+}
+
+export const moreSymbols = (left) => `${left} sembol daha`;
+
+/** Sembol kırılımı; `limit`: önce bu kadar satır (rapor penceresi). */
+export function symbolsSection(details, layered, limit = Infinity) {
   const gap = (item) => (item.strategy ?? 0) - (item.buy_hold ?? 0);
   const sorted = [...details.symbols].sort((a, b) => gap(b) - gap(a)); // al-tut'u en çok geçen üstte
   const rows = sorted.map((item) => {
@@ -217,7 +262,7 @@ function symbolsSection(details, layered) {
       : 'Her sembol tek başına; işlem maliyeti ve nakit faizi hariç. ')
     + `Al-tut'tan iyi sembol: ${beaten} / ${details.symbols.length}`);
   return section('Sembollere göre',
-    table(['Sembol', 'Strateji', 'Al-tut', 'Fark', 'İşlem', 'İsabet', 'Piyasada'], rows, 'rapor-semboller'), note);
+    ...foldedTable(['Sembol', 'Strateji', 'Al-tut', 'Fark', 'İşlem', 'İsabet', 'Piyasada'], rows, 'rapor-semboller', limit, moreSymbols), note);
 }
 
 /** Seçili adayın rapor bölümleri (hatalı adayda boş liste). `id`: rapor kutusunun kimliği. */

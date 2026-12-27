@@ -179,7 +179,11 @@ def add_candidate(db_path: str, session_id: int, name: str | None, code: str, er
         cash = result["curves"].get("cash_equity")  # sadece şans testi için; saklanan eğrilere girmez
         result = {**result, "curves": {key: value for key, value in result["curves"].items() if key != "cash_equity"}}
         timing = _pack(timing_returns(result["curves"]["equity"], result["curves"]["benchmark_equity"], cash))
-        curves = zlib.compress(json.dumps(result["curves"]).encode())
+        packed = result["curves"]
+        if trades := (result.get("details") or {}).get("trade_list"):  # G-1820: en uzun bölüm eğrilerle sıkışık saklanır
+            packed = {**packed, "trade_list": trades}
+            result["details"] = {key: value for key, value in result["details"].items() if key != "trade_list"}
+        curves = zlib.compress(json.dumps(packed).encode())
         result = {key: value for key, value in result.items() if key != "curves"}
     with closing(_connect(db_path)) as conn:
         cursor = conn.execute(
@@ -208,6 +212,8 @@ def _candidate_row(row: sqlite3.Row) -> dict:
     curves = data.pop("curves", None)
     if curves is not None and data["result"] is not None:
         data["result"]["curves"] = json.loads(zlib.decompress(curves))
+        if trades := data["result"]["curves"].pop("trade_list", None):
+            data["result"]["details"]["trade_list"] = trades
     return data
 
 
