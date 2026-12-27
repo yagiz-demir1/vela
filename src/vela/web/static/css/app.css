@@ -189,11 +189,12 @@ a:hover { color: var(--parlak); }
 
 /* Finansallar sekmesi (G-090) */
 .finansallar {
-  flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 300px; column-gap: 16px; align-content: start;
+  flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 16px; align-content: start;
   padding: 30px; overflow-y: auto; background: var(--zemin);
 }
 .finansallar[hidden] { display: none; }
 .finansallar > * { grid-column: 1; }
+.endeks-sayfasi { grid-template-columns: minmax(0, 1fr) 300px; } /* bilgi kutuları yalnız endekste */
 .finansal-baslik { font-size: 20px; font-weight: 600; color: var(--parlak); margin-bottom: 24px; }
 .finansal-mesaj { padding: 40px; text-align: center; color: var(--soluk); border: 1px solid var(--kenar); border-radius: 12px; font-size: 14px; }
 .finansal-mesaj:empty { display: none; }
