@@ -4,7 +4,8 @@
 
 import { fetchMarketGroup, fetchMarketRates } from './api.js';
 import { changeText, decimal, tone, isoDay, formatPrice, withPercent, rateText } from './format.js';
-import { $, element, flag, setBoxStatus } from './dom.js';
+import { $, element, setBoxStatus } from './dom.js';
+import { flag } from './flags.js';
 import { bindPageButton, showPage } from './pages.js';
 
 const GROUPS = [['endeksler', 'Endeksler'], ['doviz', 'Döviz'], ['emtia', 'Emtia'], ['tahvil', 'Tahvil ve faiz']];

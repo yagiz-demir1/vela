@@ -4,8 +4,9 @@
 
 import { fetchCalendar } from './api.js';
 import { drawHistory } from './calendar-chart.js';
-import { $, element, flag, setBoxStatus } from './dom.js';
+import { $, element, setBoxStatus } from './dom.js';
 import { ownText } from './event-parts.js';
+import { flag } from './flags.js';
 import { bindPageButton } from './pages.js';
 import { clockOptions, dayStart, formatMoment } from './clock.js';
 import { locale, t } from './i18n.js';

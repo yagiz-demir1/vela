@@ -20,7 +20,7 @@ import { setupChartSettings, readChartSettings, requestCurrency, seriesSpec, ser
 import { formatPrice, legendParts, priceDecimals } from './format.js';
 import { editorCode } from './bar-line.js';
 import { TIMEFRAMES, timeframeByCode, isIntraday } from './timeframes.js';
-import { resolveSymbol } from './lists.js';
+import { setupSymbolWindow } from './symbol-window.js';
 import { fetchCandles, fetchSymbols, fetchVersion } from './api.js';
 import { state } from './state.js';
 import { $, element, span, setStatus, setLoading } from './dom.js';
@@ -389,27 +389,6 @@ function renderTabs() {
   if (showSymbolTabs()) chart.resize($('grafik').parentElement.clientWidth, $('grafik').parentElement.clientHeight);
 }
 
-function setupSearch() {
-  const options = $('sembol-secenekleri');
-  if (!options) return;
-  options.replaceChildren(...state.symbols.map((s) => {
-    const option = document.createElement('option');
-    option.value = s.symbol; option.label = s.name;
-    return option;
-  }));
-  const input = $('sembol-ara');
-  if (!input) return;
-  const submit = () => {
-    const symbol = resolveSymbol(state.symbols, input.value);
-    if (symbol) {
-      input.blur(); // öneri kutusu grafiğin üstünde açık kalmasın (G-1496)
-      selectSymbol(symbol);
-    } else if (input.value.trim()) setStatus(`Sembol bulunamadı: ${input.value.trim()}`, true);
-  };
-  input.addEventListener('keydown', (event) => { if (event.key === 'Enter') submit(); });
-  input.addEventListener('change', submit);
-}
-
 function setupLogScale() {
   const button = $('log-olcek');
   if (!button) return;
@@ -485,7 +464,7 @@ async function start() {
     const symbols = await fetchSymbols().catch(() => []);
     state.symbols = symbols || [];
     state.bySymbol = new Map(state.symbols.map((s) => [s.symbol, s]));
-    setupSearch();
+    setupSymbolWindow(state.symbols, selectSymbol); // G-1840: bölümlü sembol penceresi
     await setupListPanel({ onSelect: selectSymbol });
     await setupIndicatorPanel(chart);
     setupCustomIndicatorEditor(); // 06.12: kendi göstergesi

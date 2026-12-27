@@ -27,6 +27,7 @@ export const TOPICS = [
     covers: [],
     text: [
       'Sağdaki listede bir sembole basınca günlük mum grafiği açılır; "Sembol ara" ile listede olmayanı bulursun.',
+      '"Sembol ara"ya basınca semboller bölümlere ayrılmış açılır: hisse, endeks, emtia, döviz, faiz, kripto, fon. Yazınca hepsinde arar; oklarla seç, Enter ile aç.',
       'Kendi listeni kurabilir, "+ Grafikteki sembol" ile ekleyebilir, satırları sürükleyerek sıralayabilirsin.',
       'Nasıl çalışır: fiyatlar ilk seçimde indirilir, bilgisayarda saklanır ve gecikmelidir (gün sonu).',
     ],

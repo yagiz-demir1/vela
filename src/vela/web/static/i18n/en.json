@@ -840,7 +840,6 @@
     "Listeyi seçip \"Denetle\"ye bas.": "Choose a list and press \"Check\".",
     "Ülke": "Country",
     "Hepsi": "All",
-    "Faiz": "Rates",
     "Resmi sayfa": "Official page",
     "Önceki ay": "Previous month",
     "Sonraki ay": "Next month",
@@ -4397,7 +4396,18 @@
     "2. Formülü yaz ve scan aracıyla denetle (check_only: true).": "2. Write the formula and check it with the scan tool (check_only: true).",
     "Bazı fikirler çalışmadı: hatalar aday satırlarında.": "Some ideas did not run: see the errors in the candidate rows.",
     "İsteğine göre al-sat stratejisi yazdır: isteği kopyala, bağlı yapay zeka programına yapıştır; sonuçlar burada açılır.": "Get trading strategies written to your request: copy the request and paste it into your connected AI program; the results open here.",
-    "Velmast'ın MCP araçlarıyla farklı stratejiler yaz ve test et.": "Use Velmast's MCP tools to come up with strategy ideas and test them."
+    "Velmast'ın MCP araçlarıyla farklı stratejiler yaz ve test et.": "Use Velmast's MCP tools to come up with strategy ideas and test them.",
+    "Faiz": "Rates",
+    "Amerika": "Americas",
+    "Asya ve Pasifik": "Asia Pacific",
+    "Endeks vadelileri": "Index futures",
+    "Diğer çapraz kurlar": "Other crosses",
+    "Sanayi metali": "Industrial metals",
+    "Sembol bulunamadı": "No symbol found",
+    "Semboller": "Symbols",
+    "BIST 100 (BIST 30 dışı)": "BIST 100 (excluding BIST 30)",
+    "S&P 500 (NASDAQ-100 dışı)": "S&P 500 (excluding NASDAQ-100)",
+    "\"Sembol ara\"ya basınca semboller bölümlere ayrılmış açılır: hisse, endeks, emtia, döviz, faiz, kripto, fon. Yazınca hepsinde arar; oklarla seç, Enter ile aç.": "Click \"Search symbol\" to see symbols in sections: stocks, indices, commodities, currencies, rates, crypto, funds. Typing searches all of them; choose with the arrow keys, open with Enter."
   },
   "scoped": {
     "#ayarlar-tema": {
