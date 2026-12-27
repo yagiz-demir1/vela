@@ -919,7 +919,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 /* G-1821: büyüyen rapor penceresi. Katman bütün ekranı kaplayan <dialog>'dur; hareket report-window.js'te. */
 .rapor-katmani { position: fixed; inset: 0; width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; color: var(--yazi); overflow: hidden; }
 .rapor-katmani::backdrop { background: none; }
-.rapor-perdesi { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.6); }
+.rapor-perdesi { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.45); }
 .rapor-penceresi { position: absolute; inset: 14px; display: flex; flex-direction: column; overflow: hidden; background: var(--zemin); border-radius: 14px; outline: 0; }
 .rapor-cizgisi { position: absolute; inset: 14px; box-sizing: border-box; border: 1px solid var(--kenar-koyu); border-radius: 14px; pointer-events: none; }
 .rapor-penceresi [data-uc] { transform-origin: 0 0; }
