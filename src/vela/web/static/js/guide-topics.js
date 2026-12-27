@@ -626,7 +626,7 @@ export const TOPICS = [
     title: 'Başlıklar',
     covers: ['sayfa:basliklar'],
     text: [
-      'Merkez bankası duyuruları ve şirket bildirimleri (KAP, SEC, NSM).',
+      'Resmî kurum duyuruları ve şirket bildirimleri (KAP, SEC, NSM).',
       'Başlığa basınca kaynağı tarayıcıda açılır.',
       'Kaynaklar: TCMB, Fed, ECB, BoE, BoJ, EIA, KAP, SEC EDGAR, FCA NSM.',
       'Yalnız başlık, kaynak ve zaman saklanır; arşiv bu bilgisayardadır.',

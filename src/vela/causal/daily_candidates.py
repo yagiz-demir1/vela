@@ -3,7 +3,8 @@
 Haber arşivindeki olay (`event`; aynı haberin başlıkları) şu üçünü sağlarsa listeye girer:
 
 1. Model önemli dedi (başlıklarından en az biri `important`).
-2. En az `headline_log.IMPORTANT_ORGS` farklı kuruluş yazdı (`orgs`).
+2. En az `headline_log.IMPORTANT_ORGS` farklı kuruluş yazdı (`orgs`) ya da önemli başlık resmî kurumun kendi duyurusu
+   (`headline_log.OFFICIAL`, G-1922): haberin kaynağı kurumdur, gazetelerin yazması beklenmez.
 3. İlgili piyasa oynadı: olayın ilk gününden sonraki ilk iki kapanıştan birinde günlük değişim, önceki `NORMAL` günün günlük
    değişimlerinin standart sapmasının en az `MOVED` katı.
 
@@ -25,7 +26,7 @@ import numpy as np
 import pandas as pd
 
 from vela.causal import events, headline_log, headlines
-from vela.data import company_names
+from vela.data import company_names, news
 
 NORMAL = 60
 MOVED = 2.0
@@ -72,13 +73,15 @@ def _reports(rows: pd.DataFrame) -> list[dict]:
 
 
 def _events(rows: pd.DataFrame, since: str, until: str) -> list[dict]:
-    """İlk haberi `since`–`until` içinde olan olaylar; önemli ve geniş (`wide`) olanların türü, piyasaları ve haberleri de."""
+    """İlk haberi `since`–`until` içinde olan olaylar; önemli ve geniş (`wide`; ya da resmî) olanların türü, piyasaları ve haberleri de."""
     named = rows[rows["event"] != ""]
     opened = named.groupby("event")["date"].min()
     chosen = opened[(opened >= since) & (opened <= until)]
     named = named[named["event"].isin(chosen.index)]
     count = pd.to_numeric(named["orgs"], errors="coerce").fillna(0).astype(int).groupby(named["event"]).max()
-    wide = set(count.index[count >= headline_log.IMPORTANT_ORGS]) & set(named.loc[named["important"] == "1", "event"])
+    marked = named[named["important"] == "1"]
+    official = marked["source"].isin({news.SOURCES[code].title for code in headline_log.OFFICIAL})
+    wide = (set(count.index[count >= headline_log.IMPORTANT_ORGS]) & set(marked["event"])) | set(marked.loc[official, "event"])
     parts = dict(list(named[named["event"].isin(wide)].groupby("event")))  # yalnız kalanlar tek tek okunur: günde binden çok olay var
     found = []
     for key, day in chosen.items():
