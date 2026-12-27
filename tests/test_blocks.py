@@ -169,6 +169,29 @@ def test_few_days_are_listed_without_a_range():
     assert answer["few"] and answer["after"] == [] and len(answer["days"]) == 2
 
 
+def test_place_of_the_day_among_its_examples():
+    moves = [-5.0, -5.2, -5.4, -5.6, -5.8, -6.2, -6.4, -6.6, -6.8]
+    answer = similar({300 + 60 * i: (move, 0, 0, 0) for i, move in enumerate(moves)} | {900: (-6.0, 0, 0, 0)}, 900)
+    assert answer["n"] == 9 and answer["milder"] == 5 and answer["down"]
+    assert answer["typical"]["median"] == pytest.approx(-5.8, abs=0.3)
+    assert answer["typical"]["low"] < answer["typical"]["median"] < answer["typical"]["high"] < 0
+
+
+def test_ranges_have_a_wide_band_and_back_a_month():
+    answer = similar({row: (-6.0, 0, 0, 0) for row in range(300, 1240, 40)}, 1220)
+    assert all(row["worst"] <= row["wide_low"] <= row["low"] <= row["high"] <= row["wide_high"] <= row["best"] for row in answer["after"])
+    assert 0 <= answer["back"]["month"] <= answer["back"]["within"] <= 1
+
+
+def test_listed_days_have_their_own_next_days():
+    days = table({500: (-6.0, 0, 0, 0), 700: (-6.0, 0, 0, 0), 706: (0, 0, 0, 0), 712: (-6.0, 0, 0, 0)})
+    prices = level(days)
+    listed = similar_days.similar([("X", days, prices)], str(DAYS[712].date()), until=HOLDOUT)["days"]
+    assert [row["date"] for row in listed] == [str(DAYS[row].date()) for row in (700, 500)]
+    assert listed[1]["after"] == {"5": pytest.approx((prices.iloc[505] / prices.iloc[500] - 1) * 100), "20": pytest.approx((prices.iloc[520] / prices.iloc[500] - 1) * 100)}
+    assert listed[0]["after"]["5"] is not None and listed[0]["after"]["20"] is None  # 20 gün sonrası, ölçülen günden sonraya düşer
+
+
 def test_same_day_of_two_companies_counts_once():
     days = table({row: (-6.0, 0, 0, 0) for row in range(300, 1000, 40)})
     one = similar_days.similar([("X", days, level(days))], str(DAYS[980].date()), until=HOLDOUT)

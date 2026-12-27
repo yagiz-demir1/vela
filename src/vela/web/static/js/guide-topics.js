@@ -570,6 +570,8 @@ export const TOPICS = [
       'Bir hisseyi son 5 yılda ne oynattı: her sert hareket bir bloktur, yıl yıl sıralanır.',
       'Hareket paylara ayrılır: borsa, ABD faizi, petrol, altın, kur, sektörün kendisi ve şirkete özel kısım.',
       'Turuncu blokta hareketin çoğu şirketin kendisinden, mavi blokta dışarıdan gelir. "Sektörün blokları" aynı hesabı sektöre yapar.',
+      'Bir bloka ya da grafikteki noktaya basınca açılır: genel nedenlerden sektöre, sektörden hisseye zincir ve o günlerin haberleri.',
+      '"Benzer geçmiş günler": aynı yönde, benzer boydaki eski günlerden 1, 5, 20 ve 60 gün sonra fiyat neredeydi. 8’den az örnekte aralık verilmez.',
       'Nasıl çalışır: hissenin önceki 250 günde sektörüyle, sektörün nedenlerle ne kadar birlikte oynadığı ölçülür.',
       'Almanya ve İngiltere’de benzer şirket azsa iki ülke birlikte sayılır.',
       'Kaynak, aynı günlerde açıklanan haber ya da karardır; tarihin tutması nedeni kanıtlamaz. Geçmişi açıklar, al-sat işareti değildir.',

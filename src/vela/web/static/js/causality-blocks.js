@@ -40,22 +40,27 @@ const PARTS = { market: 'Borsadan', rate: 'Faizden', oil: 'Petrolden', gold: 'Al
 
 export const partName = (name, country) => (name === 'currency' ? CURRENCY[country][0] : PARTS[name]);
 
+/** Blok sektöre göre ölçüldüyse sektör; o gün sektör ortalaması yoksa sunucu borsaya göre ölçer: null. */
+export const measuredBy = (block, { sector }) => (block.by_sector === false ? null : sector);
+
 const outside = (block) => [...CAUSES, 'rest'].reduce((sum, name) => sum + block.shares[name], 0);
 
 /** Şirkete özel bloğun türünü veren kaynak: şirketin kendi haberi (bilanço, bildirim, haber); kaynaklar önem sırasındadır. */
 const companyNews = (block) => block.sources.find(({ kind }) => ['earnings', 'filing', 'news'].includes(kind));
 
-export function typeOf(block, { sector }) {
+export function typeOf(block, answer) {
   if (block.kind === 'against') return 'against';
-  if (block.kind !== 'company') return block.cause ?? (sector ? 'sector' : 'market');
+  if (block.kind !== 'company') return block.cause ?? (measuredBy(block, answer) ? 'sector' : 'market');
   const found = companyNews(block);
   return found?.code === '2.02' ? 'earnings' : found?.kind ?? 'unknown';
 }
 
-export function titleOf(block, { country, sector }) {
+export function titleOf(block, answer) {
   const { kind, cause, shares } = block;
+  const { country } = answer;
+  const sector = measuredBy(block, answer);
   if (kind === 'company') {
-    const type = typeOf(block, { sector });
+    const type = typeOf(block, answer);
     if (type === 'filing') return ITEMS[companyNews(block).code] ?? 'Şirket duyurusu';
     return type === 'earnings' ? 'Bilanço' : shares.own > 0 ? 'Şirkete özel yükseliş' : 'Şirkete özel düşüş';
   }

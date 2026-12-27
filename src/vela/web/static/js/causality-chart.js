@@ -74,22 +74,28 @@ export function drawCausalityChart(svg, { days, change }, marks) {
   });
   nodes.push(svgNode('path', { d: `M${line.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('L')}`, class: 'nedensel-cizgi' }));
   const placed = marks.map((mark) => ({ ...mark, point: line[Math.max(0, days.indexOf(mark.day))] }));
+  const touches = []; // parmakla da tutulsun; noktaların altındadır ki yakındaki öbür noktanın üstünü örtmesin
+  const dots = [];
   for (const mark of placed) {
     const dot = svgNode('circle', { cx: mark.point.x, cy: mark.point.y, r: 4.5, class: `nedensel-nokta ${mark.group}${mark.shown ? '' : ' sonuk'}`,
       'data-gun': mark.day });
     const tip = svgNode('title');
     tip.textContent = `${isoDay(mark.day)} · ${translateIn(svg, mark.title)} · ${percent(mark.move / 100, true)}`;
+    dots.push(dot);
+    if (!mark.shown) continue;
+    const touch = svgNode('circle', { cx: mark.point.x, cy: mark.point.y, r: 11, class: 'nedensel-dokun', 'data-gun': mark.day });
+    touch.append(tip.cloneNode(true));
     dot.append(tip);
-    nodes.push(dot);
+    touches.push(touch);
   }
-  svg.append(...nodes);
+  svg.append(...nodes, ...touches, ...dots);
 
   const taken = [];
   const written = new Map();
   const named = placed.filter((mark) => mark.shown && mark.label)
     .sort((a, b) => b.label.rank * 3 + Math.abs(b.move) / 3 - a.label.rank * 3 - Math.abs(a.move) / 3);
   let left = narrow ? MOST.narrow : MOST.wide;
-  for (const { point, label } of named) {
+  for (const { point, label, day } of named) {
     if (!left) break;
     const full = label.own ? label.text : translateIn(svg, label.text);
     const short = full.length > LONGEST ? `${full.slice(0, LONGEST - 2).trimEnd()}…` : full;
@@ -99,6 +105,7 @@ export function drawCausalityChart(svg, { days, change }, marks) {
     svg.append(node);
     const place = freePlace(point, node.getComputedTextLength(), area, taken, line);
     if (!place) { node.remove(); continue; }
+    node.dataset.gun = day;
     node.setAttribute('x', place.x);
     node.setAttribute('y', place.y);
     svg.append(svgNode('line', { x1: place.from, y1: place.to, x2: point.x, y2: point.y + (place.y < point.y ? -5 : 5), class: 'nedensel-bag' }));
