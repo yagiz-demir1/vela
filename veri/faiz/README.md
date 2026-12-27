@@ -47,6 +47,8 @@ dosyaları G-1161 ile eklendi (FTSE 100 ve Nikkei 225); ana dosyaları 1999'dan 
 - EUR 2014–2022 arasında negatif: nakit bu dönemde para kaybeder (para piyasası fonlarında da böyleydi).
 - Faiz değişikliğinden sonra yeni bir karar eklenmezse son değer geçerli kalır; dosyalar her faiz kararından sonra güncellenmeli.
 - **JPY:** BIS bazı BoJ kararlarını yürürlük gününe yazar (ör. 24 Ocak 2025 kararı dosyada 27 Ocak); 2001–2006 ve 2013–2016 arasındaki miktar hedefli dönemlerde politika faizi tek bir sayı değildi, BIS'in yazdığı değer kullanılır. 2000'den beri 14 değişiklik var: olay ölçümü için yetersiz.
+- **INR:** BIS Hindistan'ı aylar geriden yayımlar; 4 Aralık 2026 satırı (6,00) RBI kararından elle girildi (G-1877). BIS o güne gelince uyuşmazlık varsa uyarı yazar.
+- **MXN (2008 öncesi), ZAR ve NZD (1999), AUD (2008):** BIS bu dönemlerde hedefi değil günlük piyasa faizini yazar; satır sayısı bu yüzden çoktur, hepsi karar değildir.
 - **GBP:** 2000'den beri 29 artırım, 28 indirim (12.12.2026); olay ölçümü eşiğinin (30) hemen altında.
 - **TRY eski kararlar:** 20 Mayıs 2010'dan önce politika faizi gecelik borçlanma faiziydi; o gün bir hafta repoya geçiş seride bir artırım gibi görünür (gerçek bir sıkılaştırma değildi). Akla yatkın olmayan değerlerin (2001 krizi) olduğu günler ve öncesi alınmaz.
 - **EUR eski kararlar:** 8 Ekim 2008 indirimi ve 9 Ekim 2008 koridor daraltması (mevduat faizi 3,25 → 2,75 → 3,25) alınmadı; ikincisi artırım değildi. İndirim 12 Kasım 2008 satırıyla görünür.

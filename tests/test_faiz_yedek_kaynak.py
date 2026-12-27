@@ -3,6 +3,7 @@
 import io
 import zipfile
 from datetime import date
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -108,6 +109,18 @@ def test_the_api_is_preferred_while_it_works(folder):
         return source(seen)(url)
 
     assert run(folder, fetch)["CHF"]["status"] == "guncellendi" and rates_fetch.BULK_URL not in seen
+
+
+def test_the_repository_files_hold_the_known_december_2026_rates():
+    folder = Path(__file__).parents[1] / "veri" / "faiz"
+    known = {"JPY": ("2026-12-21", 1.5), "INR": ("2026-12-04", 6.0), "CAD": ("2026-12-10", 2.75), "AUD": ("2026-11-04", 4.85),
+             "NZD": ("2026-12-10", 3.0), "CHF": ("2025-06-20", 0.0), "NOK": ("2026-09-25", 4.5), "SEK": ("2026-11-11", 2.0)}
+    for currency, (day, rate) in known.items():
+        table = pd.read_csv(folder / f"{currency}.csv", dtype={"date": str}).set_index("date")["annual_pct"]
+        assert table[day] == rate, currency
+    for currency in rates_fetch.SOURCES:
+        table = pd.read_csv(folder / f"{currency}.csv", dtype={"date": str})
+        assert table["date"].is_monotonic_increasing and table["date"].is_unique, currency
 
 
 def test_zip_content_is_unpacked_and_a_changed_layout_is_refused(monkeypatch):
