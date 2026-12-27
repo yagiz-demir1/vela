@@ -2100,7 +2100,19 @@ button.takvim-satir[aria-expanded="true"] { background: var(--kontrol); }
 .nedensel-kutu :is(th, td):first-child { padding-left: 0; text-align: left; }
 .nedensel-az { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 10px 0; }
 .nedensel-az strong { color: var(--parlak); font-size: 20px; font-weight: 600; }
-#nedensel-sekmeler { flex: none; margin: 0; padding: 10px 14px 0; }
+.nedensel-tepe { position: relative; display: flex; flex: none; align-items: center; gap: 10px; padding: 10px 14px 0; }
+#nedensel-sekmeler { flex: 1; min-width: 0; margin: 0; }
+#nedensellik #nedensel-mcp { flex: none; min-height: 36px; padding: 6px 13px; border-radius: 99px; background: var(--kontrol); color: var(--parlak); font-weight: 600; }
+#nedensellik #nedensel-mcp:is(:hover, [aria-expanded="true"]) { box-shadow: inset 0 0 0 2px var(--suren); }
+#nedensel-mcp .dar { display: none; }
+#nedensel-mcp-kutu { position: absolute; z-index: 5; top: calc(100% + 8px); right: 14px; width: min(440px, calc(100vw - 28px)); padding: 14px 16px 16px; border-radius: 12px; background: var(--panel); box-shadow: 0 0 0 1px var(--kenar), 0 12px 32px rgb(0 0 0 / 0.35); font-size: 14px; line-height: 1.5; }
+#nedensel-mcp-kutu h2 { margin: 0 0 10px; color: var(--parlak); font-size: 15px; font-weight: 600; }
+#nedensel-mcp-kutu > p { margin: 10px 0 0; }
+#nedensel-mcp-kutu .nedensel-istek { max-height: 40vh; margin: 0 0 12px; padding: 10px 12px; overflow-y: auto; border-radius: 8px; background: var(--kontrol); color: var(--parlak); white-space: pre-line; overflow-wrap: anywhere; user-select: text; }
+#nedensel-mcp-kutu .hata-kaydi { display: none; } /* metin zaten yukarıda */
+.nedensel-bekliyor { color: var(--soluk); }
+.nedensel-not p { max-width: 72ch; margin: 8px 0 0; overflow-wrap: anywhere; }
+.nedensel-kaynaklar { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 #nedensel-sekmeler button { flex: none; white-space: nowrap; }
 #nedensel-etkiler { min-height: 100%; }
 .nedensel-bolum { max-width: 1000px; margin: 0 auto; padding: 14px 18px 60px; }
@@ -2174,7 +2186,12 @@ button.takvim-satir[aria-expanded="true"] { background: var(--kontrol); }
   .nedensel-sebep.nedensel-soluk { display: none; }
   .nedensel-sebep > :nth-child(3) { text-align: right; }
   .nedensel-sebep > :nth-child(4) { grid-column: 2; }
+  #atolye-sekmeleri { overflow-x: auto; scrollbar-width: none; } /* sığmayan sekmeler bütün sayfayı yana kaydırmasın */
+  #atolye-sekmeleri .dugme { flex: none; }
   #nedensel-sekmeler { overflow-x: auto; scrollbar-width: none; }
+  #nedensel-mcp .genis { display: none; }
+  #nedensel-mcp .dar { display: inline; }
+  #nedensel-mcp-kutu .dugme { width: 100%; min-height: 44px; }
   .nedensel-bolum { padding: 10px 14px 40px; }
   .nedensel-altili { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .nedensel-donem { grid-template-columns: minmax(0, 1fr); gap: 2px; }

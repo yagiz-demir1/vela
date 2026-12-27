@@ -4,7 +4,8 @@
 import { fetchCausality, fetchSimilarDays, fetchWorldEvents } from './api.js';
 import { counts, groupOf, matches, measuredBy, partName, sourceLine, chartLabel, titleOf, typeName, typeOf } from './causality-blocks.js';
 import { drawCausalityChart } from './causality-chart.js';
-import { fillBlock } from './causality-file.js';
+import { fillBlock, noteBox, noteOf } from './causality-file.js';
+import { setupLook } from './causality-look.js';
 import { causesSum, errorBox, linkButton, numberText, points, rangeText, shareRow } from './causality-parts.js';
 import { fillSimilar } from './causality-similar.js';
 import { setupSections } from './causality-sections.js';
@@ -31,6 +32,7 @@ const SOURCES = { earnings: 'bilanço tarihleri', filings: 'şirket bildirimleri
 
 const state = { symbol: null, sector: false, answer: null, error: null, type: null, records: new Map(), loadedOn: '',
   open: null, scroll: 0, peers: false, similar: new Map(), year: null };
+let look; // "MCP ile incele" paneli
 let request = 0; // geç gelen cevap, sonradan seçilen hissenin üstüne yazılmasın
 
 const stocks = () => main.symbols.filter((item) => item.asset_class === 'hisse' && !item.delisted); // borsadan çıkan ölçülmez
@@ -93,11 +95,15 @@ function shareRows(block) {
   return pairs.map(([name, value, group]) => shareRow(name, value, most, group));
 }
 
+const siteOf = ({ sources: [{ title, url }] }) => (URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, '') : title);
+
 function sourceRow(block) {
   const row = element('p');
   const found = sourceLine(block, state.answer, state.records);
   if (!found) {
-    row.textContent = 'Haber kaynağı bulunamadı';
+    const note = noteOf(block, state.answer.notes);
+    if (note) row.append(element('b', '', 'Yapay zekânın notu'), ownText('span', '', ` · ${siteOf(note)}`));
+    else row.textContent = 'Haber kaynağı bulunamadı';
     return row;
   }
   const words = element('b', '', found.text);
@@ -241,6 +247,7 @@ async function showSimilar() {
 }
 
 function openBlock(day) {
+  look.close();
   const scroller = $('nedensel-kaydirma');
   const from = state.open ? null : cardTitle(day);
   const start = from?.getBoundingClientRect();
@@ -270,6 +277,7 @@ function hideBlock() {
 }
 
 function closeBlock() {
+  look.close();
   const day = state.open.peak;
   const heading = $('nedensel-dosya').querySelector('h1');
   const [from, big] = [heading.getBoundingClientRect(), fontSize(heading)];
@@ -281,6 +289,25 @@ function closeBlock() {
   if (!calm()) {
     title.animate([{ transform: placeOver(from, title.getBoundingClientRect(), big / fontSize(title)) }, { transform: 'none' }], { duration: 400, easing: EASE });
   }
+}
+
+// --- Yapay zekânın notları ----------------------------------------------------------------------------------------
+
+/** İsteğin konusu: ekrandaki hisse, sektör ve açık blok. */
+const subject = () => ({ symbol: state.symbol, name: nameOf(state.symbol), sector: state.sector, block: state.open,
+  notes: state.answer?.notes ?? null });
+
+function showNotes(notes) {
+  const before = state.open && JSON.stringify(noteOf(state.open, state.answer.notes));
+  state.answer.notes = notes;
+  fillYears();
+  if (!state.open || JSON.stringify(noteOf(state.open, notes)) === before) return; // başka blokun notu geldi: okunan yer kaymasın
+  const file = $('nedensel-dosya');
+  const box = noteBox(state.open, notes);
+  file.querySelector('.nedensel-not')?.remove();
+  file.querySelector('.nedensel-benzer').before(box);
+  look.close();
+  box.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
 }
 
 // --- Yükleme ve olaylar -------------------------------------------------------------------------------------------
@@ -295,6 +322,7 @@ async function loadRecords() {
 }
 
 async function load() {
+  look.close();
   const mine = ++request;
   Object.assign(state, { answer: null, error: null, type: null, similar: new Map() });
   hideBlock();
@@ -352,7 +380,8 @@ export function setupCausalityPage() {
   setupQuestions();
   setupTogether();
   setupChain();
-  setupSections({ 'nedensel-soru': openQuestions, 'nedensel-birlikte': openTogether, 'nedensel-zincir': openChain });
+  look = setupLook(subject, showNotes);
+  setupSections({ 'nedensel-soru': openQuestions, 'nedensel-birlikte': openTogether, 'nedensel-zincir': openChain }, look.close);
   $('nedensel-suzgec').addEventListener('click', (event) => {
     const type = event.target.closest('[data-tur]')?.dataset.tur;
     if (!type) return;

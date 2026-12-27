@@ -1,17 +1,17 @@
 """Nedensellik → Soru sor, Sebepler birlikte ve Zincir'in sunucu yolları (G-1616, G-1617).
 
-- `GET /api/questions/ask?cause=&size=&direction=&target=&ahead=`: neden bir haftada bu kadar oynayınca hedef ne yaptı (`causal.questions`).
+- `GET /api/questions/ask?cause=&size=&direction=&target=&ahead=&before=`: neden bir haftada bu kadar oynayınca hedef ne yaptı (`causal.questions`).
 - `GET /api/questions/together?target=&cause=&cause=&period=`: hedefin oynamasını sebepler ne kadar açıklıyor (`causal.together`).
 - `GET /api/questions/chain?link=&link=&link=`: ilk halkadan sonuca zincir.
   Bilinmeyen seçenek 422, fiyatı alınamayan seri 502.
 
 Aynı haftaya bakan ölçümler ayrılmış dönemin fiyatını da okur: ekran geçmişi açıklar, kural sınamaz (karar 26.12.2026). Sonraki haftalara bakan
-sorular o dönemden önce durur. Yapay zekâ bağlantısı bu yolu sunmaz.
+sorular o dönemden önce durur. Yapay zekâ bağlantısı yalnız ilk yolu, `before` ile (o günden önceki haftalar) kullanır.
 """
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from itertools import pairwise
 from typing import Annotated, Callable, Literal
 
@@ -61,11 +61,13 @@ def register_question_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
 
     @app.get("/api/questions/ask")
     def ask_question(cause: str, target: str, size: Literal["any", "clear", "hard"] = "clear", direction: Literal["up", "down"] = "up",
-                     ahead: Literal["0", "1", "4"] = "0") -> dict:  # async değil: indirme diğer istekleri bekletmesin
+                     ahead: Literal["0", "1", "4"] = "0", before: date | None = None) -> dict:  # async değil: indirme diğer istekleri bekletmesin
         if cause == target:
             raise HTTPException(422, "Neden ile sonuç aynı.")
         _refuse_overlap(cause, target)
         weeks, missing = read_weeks([cause, target])
+        if before:
+            weeks = weeks[weeks.index < pd.Timestamp(before)]
         return questions.ask(weeks, cause, target, size=size, up=direction == "up", ahead=int(ahead),
                              until=_until(), target_unit=weekly.SERIES[target].unit) | {"prices_missing": missing}
 

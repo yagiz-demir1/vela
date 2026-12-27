@@ -135,6 +135,31 @@ function events(block, context) {
   return box;
 }
 
+/** Bağlı yapay zekânın bu bloka yazdığı not; yoksa null. */
+export const noteOf = (block, notes) => notes.find((note) => block.start <= note.day && note.day <= block.end) ?? null;
+
+export function noteBox(block, notes) {
+  const note = noteOf(block, notes);
+  if (!note) return null;
+  const box = element('section', 'nedensel-kutu nedensel-not');
+  const title = element('h2', '', 'Yapay zekânın notu');
+  title.append(tipMark('Bağladığın yapay zekâ yazdı, program doğrulamadı. Kaynağı açıp bakabilirsin.'));
+  box.append(title, ownText('p', '', note.text));
+  if (note.other) {
+    const other = element('p');
+    other.append(span('nedensel-soluk', 'Başka neden adayı'), ' ', ownText('span', '', note.other));
+    box.append(other);
+  }
+  const links = element('p', 'nedensel-kaynaklar');
+  links.append(...note.sources.filter(({ url }) => /^https?:\/\//.test(url)).map(({ title: name, url }) => {
+    const link = ownText('a', '', name);
+    Object.assign(link, { href: url, target: '_blank', rel: 'noopener' });
+    return link;
+  }));
+  box.append(links);
+  return box;
+}
+
 // --- Komşu bloklar ------------------------------------------------------------------------------------------------
 
 function neighbour(block, answer, before) {
@@ -152,6 +177,6 @@ export function fillBlock(box, block, context, similar) {
   const nav = element('nav', 'nedensel-komsu');
   nav.setAttribute('aria-label', 'Komşu bloklar');
   nav.append(neighbour(answer.blocks[i - 1], answer, true), neighbour(answer.blocks[i + 1], answer, false));
-  box.replaceChildren(linkButton('nedensel-geri', '‹ Etkiler'), element('h1', '', titleOf(block, answer)), summary(block, context),
-    chain(block, context), events(block, context), similar, nav);
+  box.replaceChildren(...[linkButton('nedensel-geri', '‹ Etkiler'), element('h1', '', titleOf(block, answer)), summary(block, context),
+    chain(block, context), events(block, context), noteBox(block, answer.notes), similar, nav].filter(Boolean));
 }

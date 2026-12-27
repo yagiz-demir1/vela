@@ -3,9 +3,11 @@
 - `GET /api/causality/{symbol}?sector=`: hissenin (ya da `sector` ile sektörünün) son beş yılı ve kaynaklarıyla bloklar (`causal.five_years`,
   `causal.block_sources`). `sources_missing`: o an okunamayan kaynaklar; `prices_missing`: fiyatı alınamayan benzer şirketler.
   Nedenlerden birinin ya da hissenin kendi fiyatı yoksa 502, hissenin geçmişi kısaysa 422.
+- `GET /api/causality/{symbol}/notes?sector=`: bağlı yapay zekânın bloklara yazdığı notlar (`ui.block_notes`); ilk yolun cevabında da vardır.
 - `GET /api/causality/{symbol}/similar?day=&sector=&peers=`: o güne benzeyen geçmiş günler (`causal.similar_days`); yalnız ayrılmış dönemden önce.
 
-Bloklar ayrılmış dönemin fiyatını da okur: ekran geçmişi açıklar, kural sınamaz (karar 26.12.2026). Yapay zekâ bağlantısı bu yolları sunmaz.
+Bloklar ayrılmış dönemin fiyatını da okur: ekran geçmişi açıklar, kural sınamaz (karar 26.12.2026). Yapay zekâ
+bağlantısı o dönemin yalnız gün ve kaynaklarını verir (`ai_link.causes`).
 """
 
 from __future__ import annotations
@@ -22,6 +24,7 @@ from vela.causal import block_sources, five_years, influence, similar_days
 from vela.data import calendar, company_filings, event_effect, news, pack_sync, rates
 from vela.data.corporate_actions import get_corporate_actions
 from vela.data.symbols import get_symbol
+from vela.ui import block_notes
 from vela.validation.holdout import holdout_start
 from vela.web import calendar_api, news_api, world_events_api
 
@@ -99,7 +102,12 @@ def register_causality_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         rows, closed = sources(symbol, found["country"], closes[symbol].index, blocks, sector)
         for block, attached in zip(blocks, block_sources.attach(closes[symbol].index, blocks, rows), strict=True):
             block["sources"] = attached
-        return {**found, "name": get_symbol(symbol)["name"], "sources_missing": closed, "prices_missing": missing}
+        return {**found, "name": get_symbol(symbol)["name"], "sources_missing": closed, "prices_missing": missing,
+                "notes": block_notes.notes(symbol, sector=sector)}
+
+    @app.get("/api/causality/{symbol}/notes")
+    def causality_notes(symbol: str, sector: bool = False) -> list[dict]:
+        return block_notes.notes(symbol, sector=sector)
 
     @app.get("/api/causality/{symbol}/similar")
     def causality_similar(symbol: str, day: date, sector: bool = False, peers: bool = False) -> dict:
