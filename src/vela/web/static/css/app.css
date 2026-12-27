@@ -1552,6 +1552,8 @@ ul.aciklama li { margin-bottom: 3px; }
 .piyasa-tablosu { width: 100%; }
 .piyasa-tablosu td.ad { text-align: left; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .piyasa-tablosu td.ad small { margin-left: 6px; color: var(--soluk); }
+.bayrak { width: 18px; height: 12px; margin-right: 7px; border-radius: 2px; vertical-align: -1px; box-shadow: 0 0 0 1px var(--kenar); }
+.piyasa-para { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
 @media (max-width: 1100px) {
   .piyasa-karti { padding: 6px 8px; }
   .piyasa-karti svg.kivilcim { width: 70px; }
