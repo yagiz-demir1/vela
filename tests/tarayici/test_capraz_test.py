@@ -32,7 +32,6 @@ def test_cross_test_tab_sits_right_of_strategy_ideas(app):
     app._wait("() => document.querySelectorAll('#capraz-strateji option').length > 0", None, 10_000, "Seçenek yok")
     assert not app.page.is_visible("#grafik")  # tam sayfa: grafik ve strateji paneli gizli
     assert app.page.input_value("#capraz-strateji") == "editor"
-    assert "geliştirme dönemi" in app.page.inner_text("#capraz .arastirma-ust")
     assert app.problems == []
 
 

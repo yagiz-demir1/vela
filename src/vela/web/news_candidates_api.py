@@ -19,7 +19,7 @@ import pandas as pd
 from fastapi import FastAPI, Query
 
 from vela.causal import daily_candidates, headline_archive, headline_log
-from vela.data import event_effect, market_close, pack_sync
+from vela.data import event_effect, market_close, news, pack_sync
 from vela.web import news_api
 
 MAX_DAYS = 14
@@ -60,6 +60,6 @@ def register_news_candidate_routes(app: FastAPI, *, read_daily: Callable[[str], 
                 failed.append(symbol)
         answer = daily_candidates.daily(rows, closes, since, until, late=failed)
         for report in (report for event in answer["events"] for report in event["reports"]):
-            report["url"] = news_api.safe_url(report["url"])
+            report["url"] = news.safe_url(report["url"])
         return {**answer, "since": since, "until": until, "missing": missing, "prices_missing": failed,
                 "archive_updated": headline_archive.read_manifest(folder).get("updated")}

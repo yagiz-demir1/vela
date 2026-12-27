@@ -343,6 +343,11 @@ def merge(old: list[dict], new: Iterable[dict], *, now: str) -> list[dict]:
     return rows
 
 
+def safe_url(url: str) -> str:
+    """Sadece http(s) bağlantısı geçer: akıştan gelen `javascript:` gibi adres sayfada çalışmasın."""
+    return url if str(url).lower().startswith(("http://", "https://")) else ""
+
+
 def load(path: str | Path) -> list[dict]:
     path = Path(path)
     if not path.is_file():

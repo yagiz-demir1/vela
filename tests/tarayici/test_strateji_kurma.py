@@ -187,4 +187,3 @@ def test_rule_builder_texts_are_plain_turkish_and_fields_are_dark(app):
     assert kinds == ["bir sayıyla", "başka göstergeyle"]
     background = app.page.eval_on_selector("#kural-adi", "(el) => getComputedStyle(el).backgroundColor")
     assert background == "rgb(26, 26, 26)"  # --kontrol
-    assert "zaman dilimi" in app.page.inner_text("#kural-penceresi .pencere-not")

@@ -5,7 +5,7 @@ Yahoo gün içinde de o günün mumunu verir; "kapanış" sütunu o anki fiyatt�
 portföy (`forward/paper.py`) kaydetmez.
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -61,17 +61,29 @@ MARKET_CLOSE = {
     "NZX": ("Pacific/Auckland", "17:00"),
 }
 FALLBACK_CLOSE = ("UTC", "23:59")
+TOKYO_LONGER = pd.Timestamp("2024-11-05")  # Tokyo bu günden beri 15.30'da, öncesinde 15.00'te kapanır
+
+
+def _exchange(symbol: str) -> str:
+    try:
+        return str(get_symbol(symbol)["exchange"])
+    except KeyError:
+        return "FX" if is_rate(symbol) else ""
+
+
+def local_day(symbol: str, moment: datetime) -> date:
+    """`moment` anında sembolün borsasındaki takvim günü."""
+    return moment.astimezone(ZoneInfo(MARKET_CLOSE.get(_exchange(symbol), FALLBACK_CLOSE)[0])).date()
 
 
 def close_time(symbol: str, day) -> datetime:
     """Sembolün piyasasının `day` günündeki kapanış anı (UTC)."""
-    try:
-        exchange = str(get_symbol(symbol)["exchange"])
-    except KeyError:
-        exchange = "FX" if is_rate(symbol) else ""
+    exchange = _exchange(symbol)
     zone, hour = MARKET_CLOSE.get(exchange, FALLBACK_CLOSE)
     hh, mm = (int(part) for part in hour.split(":"))
     day = pd.Timestamp(day)
+    if exchange == "TSE" and day < TOKYO_LONGER:
+        hh, mm = 15, 0
     if exchange == "FX" and day.dayofweek >= 4:
         day += pd.Timedelta(days=6 - day.dayofweek)
     local = datetime(day.year, day.month, day.day, hh, mm, tzinfo=ZoneInfo(zone))
