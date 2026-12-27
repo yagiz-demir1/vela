@@ -290,7 +290,10 @@ class RunningServer:
                          index_weights_fetch=fake_index_weights)
         self.requests = RequestCounter(app)
         self.server = uvicorn.Server(uvicorn.Config(self.requests, host="127.0.0.1", port=self.port,
-                                                    log_level="warning"))
+                                                    log_level="warning",
+                                                    # 27.12: 5 sn (varsayılan) boş kalan bağlantı tam yeni istek
+                                                    # gelirken kapanıyordu (Route.fetch: ECONNRESET)
+                                                    timeout_keep_alive=120))
         self.thread = threading.Thread(target=self.server.run, args=([self.socket],), daemon=True)
 
     @property

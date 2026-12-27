@@ -40,7 +40,10 @@ def test_search_row_lists_every_run_with_its_idea(app):
     assert rows.first.get_attribute("data-aday") == best  # listedeki satır tablonun ilk satırıdır
     assert app.page.evaluate("async () => (await (await fetch('/api/history')).json()).length") == trials  # yeni kayıt yok
     chosen = rows.nth(3).get_attribute("data-aday")
-    rows.nth(3).locator("button").click()
+    before = app.page.inner_text(".rapor-adi .soluk-not")
+    rows.nth(3).locator("button").click()  # G-1822: rapor o ayara geçer; oradan atölyedeki adaya
+    app._wait("(old) => document.querySelector('.rapor-adi .soluk-not').textContent !== old", before, 5_000, "Rapor değişmedi")
+    app.page.click(f"{DETAIL} button[data-islem=atolyede-ac]")
     app.page.wait_for_selector(f'#aday-tablosu tr.secili[data-aday="{chosen}"]')
     assert app.problems == []
 

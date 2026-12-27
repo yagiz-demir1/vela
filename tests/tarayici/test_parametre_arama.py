@@ -65,7 +65,12 @@ def test_param_search_fills_ranges_runs_and_opens_the_report(app):
     assert sharpes == sorted(sharpes, reverse=True)  # en iyi üstte
     first = results.nth(0)
     combo = first.locator("td").all_inner_texts()[:2]
-    first.locator("button", has_text="Raporu aç").click()
+    first.locator("button", has_text="Raporu aç").click()  # G-1823: rapor aynı sayfada, büyüyen pencerede
+    report = app.page.locator(".rapor-penceresi")
+    report.locator(".rapor-govdesi").wait_for()
+    assert app.page.evaluate("() => document.body.dataset.sayfa") == "parametre"
+    assert f"hizli = {combo[0]}, yavas = {combo[1]}" in report.locator(".rapor-ustu").inner_text()
+    report.locator("button[data-islem=atolyede-ac]").click()
     app._wait("() => document.body.dataset.sayfa === 'arastirma'", None, 5_000, "Geriye dönük test açılmadı")
     app._wait("() => document.querySelector('#aday-tablosu tr.secili') !== null", None, 10_000, "Aday seçilmedi")
     code = app.page.inner_text("#aday-kodu")
@@ -387,6 +392,8 @@ def test_huge_result_draws_the_best_rows_first_and_opens_the_full_report(app):
     app.page.click("text=İlk 500 gösteriliyor; 600 satırın hepsini göster")
     assert rows.count() == 600 and app.page.is_hidden("#parametre-hepsi")
     rows.nth(0).locator("button", has_text="Raporu aç").click()
+    app.page.wait_for_selector(".rapor-penceresi .egri-kutusu canvas")  # pencerede de tam sonuç
+    app.page.click(".rapor-penceresi button[data-islem=atolyede-ac]")
     app.page.wait_for_selector("#aday-kodu")
     assert app.page.locator("#aday-detay canvas").count() > 0  # sermaye eğrisi tam sonuçtan
     assert "600 adayın 500 tanesi gösteriliyor" in app.page.inner_text("#aday-tablosu")

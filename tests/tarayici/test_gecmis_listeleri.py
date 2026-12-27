@@ -132,6 +132,7 @@ def test_deleted_record_leaves_lists_and_hidden_selection_is_dropped(history):
     assert app.page.inner_text("#gecmis-karsilastir") == "Karşılaştır (2)"
     app.page.click('#gecmis-listeleri button[data-liste=""]')
     assert app.page.is_disabled("#gecmis-karsilastir")  # görünmeyen satır karşılaştırmaya girmez
+    app.page.locator(f"{BODY} tr", has_text="Tek test").locator(".satir-adi").click()  # G-1820: "Sil" özetin altında
     delete = f"{BODY} button[data-islem=sil]"
     app.page.click(delete)
     app.page.click(delete)

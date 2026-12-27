@@ -10,9 +10,10 @@ from typing import Callable
 import numpy as np
 import pandas as pd
 
-from vela.engine.layers import SPOT, LayerRun, Leg, active_days, layer_report, run_layers, trade_days, trade_gains
+from vela.engine.layers import SPOT, LayerRun, Leg, active_days, layer_report, run_layers, trade_days, trade_extremes, trade_gains
 from vela.metrics import equity_metrics, finite_or_none
 from vela.metrics.trades import BEST_TRADES, ZERO_RETURN
+from vela.research.report_parts import MAX_TRADES
 
 
 @dataclass(frozen=True)
@@ -88,6 +89,19 @@ class LayeredBook:
     def trade_returns(self) -> list[float]:
         """Bütün işlemlerin getirisi (`trade_gains`: maliyet ve büyüklük dahil)."""
         return [gain for run in self.symbol_runs().values() for gain in trade_gains(run)]
+
+    def trade_list(self) -> dict:
+        """Rapordaki işlem listesi (G-1820, `report_parts.trade_rows` biçiminde); getiri maliyet ve büyüklük dahildir.
+        Son gün hâlâ süren işlem açıktır (çıkışı None); son gün kapanan değildir (G-1765)."""
+        rows = []
+        for symbol, run in self.symbol_runs().items():
+            days = run.returns.index
+            for (at, start, end), gain, (worst, _) in zip(run.trades, trade_gains(run), trade_extremes(run)):
+                open_ = end == len(days) - 1 and (at, start) in run.stats["open"]
+                rows.append([symbol, days[start].date().isoformat(), None if open_ else days[end].date().isoformat(),
+                             int(end - start), finite_or_none(round(float(gain), 6)), finite_or_none(round(worst, 6))])
+        newest = sorted(rows, key=lambda row: row[1], reverse=True)[:MAX_TRADES]
+        return {"total": len(rows), "net": True, "rows": newest}
 
     def win_rate(self) -> float | None:
         gains = self.trade_returns()

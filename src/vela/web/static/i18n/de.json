@@ -183,7 +183,6 @@
     "Değer yaklaşımını Tarama sistemleri → Faktör testleri ölçer.": "Den Value-Ansatz prüfen Scansysteme → Faktortests.",
     "Her test ve atölye denemesi kendiliğinden burada görünür.": "Jeder Test und Werkstattversuch erscheint hier von selbst.",
     "Toplu testte portföy özeti saklanır.": "Bei Stapeltests wird die Portfolio-Übersicht gespeichert.",
-    "Parametre aramasında en iyi ayar tek satırdır; bütün denemeler ayrıntısındadır.": "Eine Parametersuche ist eine Zeile mit der besten Einstellung; alle Versuche stehen in den Details.",
     "Yeni sonuçlar kaynağıyla (↳) bu listeye yazılır.": "Neue Ergebnisse kommen mit ihrer Herkunft (↳) in diese Liste.",
     "Atölyeden yalnız umut veren denemeler listelenir; kayıtlar silinmez.": "Aus der Werkstatt stehen nur aussichtsreiche Versuche da; nichts wird gelöscht.",
     "Umut veren: Sharpe'ı al-tut'tan yüksek, en az 3 işlemli, geleceğe bakmayan.": "Aussichtsreich: Sharpe über Buy-and-Hold, mindestens 3 Trades, kein Blick in die Zukunft.",
@@ -2699,7 +2698,6 @@
     "Ölçülemeyen": "Nicht messbar",
     "Aday yok": "Keine Kandidaten",
     "Aday": "Kandidat",
-    "Gerekçe": "Grund",
     "petrol": "Öl",
     "kur": "USD/TRY",
     "dolar_endeksi": "Dollar-Index",
@@ -3970,8 +3968,6 @@
     "Test varsayılan olarak 01.01.1995'te başladı; önceki fiyatlar sadece göstergeleri ısıttı.": "Der Test begann standardmäßig am 01.01.1995; frühere Kurse haben nur die Indikatoren aufgewärmt.",
     "Test varsayılan olarak 01.01.2000'de başladı: sembollerin ya da kurların hepsinde daha eski veri yok; endekslerin önceki fiyatları sadece göstergeleri ısıttı.": "Der Test begann standardmäßig am 01.01.2000: nicht alle Symbole oder Wechselkurse haben ältere Daten; frühere Kurse der Indizes haben nur die Indikatoren aufgewärmt.",
     "Satıra basınca ayrıntısı altında açılır: eğri, ölçüler, geçtiği ve kaldığı sınavlar. Oradan aynı stratejiyi çapraz teste, parametre aramaya ya da yeniden geriye dönük teste gönder; sonuçları da bu listeye, kaynağıyla (↳) yazılır.": "Ein Klick auf eine Zeile öffnet darunter die Details: Kurve, Kennzahlen sowie bestandene und nicht bestandene Prüfungen. Von dort schickst du dieselbe Strategie in einen Kreuztest, eine Parametersuche oder einen neuen Backtest; auch deren Ergebnisse landen in dieser Liste, mit ihrer Herkunft (↳).",
-    "Strateji panelindeki her test (tek sembol, toplu test) ve Strateji atölyesinin her denemesi kendiliğinden burada görünür. Toplu testte portföy özeti saklanır; parametre aramasında arama başına en iyi ayar tek satırdır, bütün denemeleri ayrıntısındadır.": "Jeder Test im Strategie-Panel (einzelnes Symbol, Sammeltest) und jeder Versuch der Strategie-Werkstatt erscheint hier automatisch. Beim Sammeltest wird die Portfolio-Zusammenfassung gespeichert; eine Parametersuche zeigt pro Suche eine Zeile, die beste Einstellung; alle Läufe stehen in ihren Details.",
-    "Satıra basınca eğrisi, geçtiği ve kaldığı sınavlar altında açılır; oradan başka teste gönderilir.": "Ein Klick auf eine Zeile öffnet darunter Kurve sowie bestandene und nicht bestandene Prüfungen; von dort geht es in einen anderen Test.",
     "İki ya da daha çok kutuyu işaretleyip \"Karşılaştır\"a basınca yan yana görünür.": "Zwei oder mehr Kästchen ankreuzen und „Vergleichen“ drücken, um sie nebeneinander zu sehen.",
     "Geleceğe bakma": "Vorausschau",
     "İki kat maliyet": "Doppelte Kosten",
@@ -3992,13 +3988,10 @@
     "Kaldı": "Nicht bestanden",
     "Sınırda": "Grenzwertig",
     "Ölçülmedi": "Nicht gemessen",
-    "Neyi geçti, neyi geçemedi": "Was bestanden wurde und was nicht",
     "Sınav": "Prüfung",
     "Sermaye eğrisi": "Kapitalkurve",
     "Bu kayıt eğriler saklanmadan önce yapıldı: eğriyi görmek için testi yeniden yap.": "Dieser Eintrag entstand, bevor Kurven gespeichert wurden: Test wiederholen, um die Kurve zu sehen.",
-    "Kalın çizgi strateji, gri çizgi al-tut.": "Die dicke Linie ist die Strategie, die graue Linie Buy & Hold.",
     "Bu sonuçtan yapılan testler": "Tests aus diesem Ergebnis",
-    "Henüz yok. Yukarıdaki düğmelerle gönderdiğin testler burada listelenir.": "Noch keine. Tests, die du mit den Schaltflächen oben schickst, stehen hier.",
     "Şu sonuçtan gönderildi:": "Von diesem Ergebnis geschickt:",
     "silinmiş kayıt": "gelöschter Eintrag",
     "Çapraz teste gönder": "In den Kreuztest schicken",
@@ -4013,7 +4006,6 @@
     "Kaydet, final dönemi ve öteki adaylar orada": "Speichern, Finalperiode und die anderen Kandidaten sind dort",
     "Bu denemenin kaydı bulunamadı.": "Der Eintrag dieses Versuchs wurde nicht gefunden.",
     "Notlar": "Hinweise",
-    "Ayrıntısını burada aç ya da kapat": "Details hier öffnen oder schließen",
     "Bu listedeki başka bir sonuçtan gönderildi": "Von einem anderen Ergebnis dieser Liste geschickt",
     "Sonuç geçmişinden": "Aus dem Ergebnisverlauf",
     "Sonuç geçmişinden:": "Aus dem Ergebnisverlauf:",
@@ -4586,7 +4578,22 @@
     "Semboller": "Symbole",
     "BIST 100 (BIST 30 dışı)": "BIST 100 (ohne BIST 30)",
     "S&P 500 (NASDAQ-100 dışı)": "S&P 500 (ohne NASDAQ-100)",
-    "\"Sembol ara\"ya basınca semboller bölümlere ayrılmış açılır: hisse, endeks, emtia, döviz, faiz, kripto, fon. Yazınca hepsinde arar; oklarla seç, Enter ile aç.": "„Symbol suchen“ öffnet die Symbole nach Bereichen: Aktien, Indizes, Rohstoffe, Währungen, Zinsen, Krypto, Fonds. Beim Tippen wird überall gesucht; mit den Pfeiltasten wählen, mit Enter öffnen."
+    "\"Sembol ara\"ya basınca semboller bölümlere ayrılmış açılır: hisse, endeks, emtia, döviz, faiz, kripto, fon. Yazınca hepsinde arar; oklarla seç, Enter ile aç.": "„Symbol suchen“ öffnet die Symbole nach Bereichen: Aktien, Indizes, Rohstoffe, Währungen, Zinsen, Krypto, Fonds. Beim Tippen wird überall gesucht; mit den Pfeiltasten wählen, mit Enter öffnen.",
+    "Parametre aramasında en iyi ayar tek satırdır; bütün denemeler raporundadır.": "Eine Parametersuche ist eine Zeile mit der besten Einstellung; alle Läufe stehen im Bericht.",
+    "Sınavlar": "Prüfungen",
+    "Yıllar": "Jahre",
+    "En büyük düşüşler": "Größte Drawdowns",
+    "Aylara göre getiri": "Rendite nach Monaten",
+    "İşlem günü": "Handelstage",
+    "İçindeyken en kötü": "Tiefststand während der Position",
+    "Getiri işlem maliyeti dahildir.": "Rendite einschließlich Handelskosten.",
+    "Getiri işlem maliyeti hariçtir.": "Rendite ohne Handelskosten.",
+    "Bu ayarın bütün ayrıntılarını aç": "Alle Details dieser Einstellung öffnen",
+    "Özeti aç ya da kapat": "Zusammenfassung öffnen oder schließen",
+    "Kaynağı aç": "Quelle öffnen",
+    "Raporu kapat": "Bericht schließen",
+    "Satıra basınca özeti ve eğrisi altında açılır; oradan başka teste gönderilir.": "Ein Klick auf eine Zeile öffnet darunter Zusammenfassung und Kurve; von dort lässt sie sich an einen anderen Test senden.",
+    "\"Raporu aç\": sınavlar, yıllar, aylar, düşüşler, işlemler ve kod tek sayfada; Esc kapatır.": "„Bericht öffnen“: Prüfungen, Jahre, Monate, Drawdowns, Trades und Code auf einer Seite; Esc schließt."
   },
   "scoped": {
     "#nedensellik": {
@@ -4623,6 +4630,9 @@
     ".kural-grubu": {
       "Giriş": "Einstieg",
       "Çıkış": "Ausstieg"
+    },
+    ".rapor-islemleri": {
+      "Açık": "Offen"
     }
   },
   "patterns": {
@@ -5554,6 +5564,12 @@
     "{} bağlantısı kesildi.": "{1} ist getrennt.",
     "{} dosyası değiştirilemedi. Aşağıdaki metni elle ekle.": "Die Datei {1} konnte nicht geändert werden. Füge den Text unten von Hand ein.",
     "{} dosyası değiştirilemedi. İçindeki velmast kaydını elle sil.": "Die Datei {1} konnte nicht geändert werden. Lösche den Eintrag velmast darin von Hand.",
-    "2. En çok {} farklı strateji yaz; her birinin bir gerekçesi olsun.": "2. Schreibe bis zu {1} verschiedene Strategien, jede mit einer Begründung."
+    "2. En çok {} farklı strateji yaz; her birinin bir gerekçesi olsun.": "2. Schreibe bis zu {1} verschiedene Strategien, jede mit einer Begründung.",
+    "{} işlem daha": "{1} weitere Trades",
+    "Sharpe, al-tut {}": "Sharpe, Buy & Hold {1}",
+    "Sharpe, karşılaştırma {}": "Sharpe, Vergleich {1}",
+    "Getiri işlem maliyeti dahildir. En yeni {} işlem saklanır.": "Rendite einschließlich Handelskosten. Die neuesten {1} Trades werden gespeichert.",
+    "Getiri işlem maliyeti hariçtir. En yeni {} işlem saklanır.": "Rendite ohne Handelskosten. Die neuesten {1} Trades werden gespeichert.",
+    "Karşılaştırmadan iyi yıl: {} / {}": "Jahre besser als der Vergleich: {1} / {2}"
   }
 }

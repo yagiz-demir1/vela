@@ -405,6 +405,7 @@ def test_big_search_answer_is_light_and_the_full_candidate_is_read_alone(tmp_pat
         for key in ("chance_p", "edge", "decision", "code", "code_params", "few_trades"):
             assert small[key] == whole[key], key
         alone = real.get(f"/api/research/candidates/{small['id']}").json()
+        assert alone["result"]["details"].pop("trade_list")["rows"]  # G-1820: işlem listesi yalnız burada
         assert alone["result"] == whole["result"]
     assert light["param_average"] == full["param_average"] is not None
     assert light["param_map"] == full["param_map"] and light["trials"] == full["trials"]

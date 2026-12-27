@@ -179,7 +179,11 @@ def add_candidate(db_path: str, session_id: int, name: str | None, code: str, er
         cash = result["curves"].get("cash_equity")  # sadece şans testi için; saklanan eğrilere girmez
         result = {**result, "curves": {key: value for key, value in result["curves"].items() if key != "cash_equity"}}
         timing = _pack(timing_returns(result["curves"]["equity"], result["curves"]["benchmark_equity"], cash))
-        curves = zlib.compress(json.dumps(result["curves"]).encode())
+        packed = result["curves"]
+        if trades := (result.get("details") or {}).get("trade_list"):  # G-1820: en uzun bölüm eğrilerle sıkışık saklanır
+            packed = {**packed, "trade_list": trades}
+            result["details"] = {key: value for key, value in result["details"].items() if key != "trade_list"}
+        curves = zlib.compress(json.dumps(packed).encode())
         result = {key: value for key, value in result.items() if key != "curves"}
     with closing(_connect(db_path)) as conn:
         cursor = conn.execute(
@@ -208,6 +212,8 @@ def _candidate_row(row: sqlite3.Row) -> dict:
     curves = data.pop("curves", None)
     if curves is not None and data["result"] is not None:
         data["result"]["curves"] = json.loads(zlib.decompress(curves))
+        if trades := data["result"]["curves"].pop("trade_list", None):
+            data["result"]["details"]["trade_list"] = trades
     return data
 
 
@@ -218,7 +224,10 @@ def list_candidates(db_path: str, session_id: int | None = None) -> list[dict]:
         query, args = query + " WHERE session_id = ?", (session_id,)
     with closing(_connect(db_path)) as conn:
         rows = conn.execute(query + " ORDER BY id", args).fetchall()
-    return [_candidate_row(row) for row in rows]
+    candidates = [_candidate_row(row) for row in rows]
+    for candidate in candidates:  # sayfa bu cevabı arama sürerken sık okur: işlem listesi yalnız `get_candidate`'te (G-1820)
+        ((candidate["result"] or {}).get("details") or {}).pop("trade_list", None)
+    return candidates
 
 
 def brief_candidates(db_path: str, session_id: int) -> list[dict]:
@@ -229,7 +238,7 @@ def brief_candidates(db_path: str, session_id: int) -> list[dict]:
     with closing(_connect(db_path)) as conn:
         rows = conn.execute(f"SELECT id, session_id, created_at, name, code, error, final, final_at,"
                             f" result IS NOT NULL AS has_result, json_extract(result, '$.first_date') AS first_date,"
-                            f" json_extract(result, '$.warm_from') AS warm_from,"
+                            f" json_extract(result, '$.last_date') AS last_date, json_extract(result, '$.warm_from') AS warm_from,"
                             f" json_extract(result, '$.missing') AS missing, {columns}"
                             f" FROM research_candidates WHERE session_id = ? ORDER BY id", (session_id,)).fetchall()
 
@@ -245,7 +254,7 @@ def brief_candidates(db_path: str, session_id: int) -> list[dict]:
             result = only_beats({key: json.loads(row[key]) for key in keys if row[key] is not None})
             if result.get("alt"):
                 result["alt"] = only_beats(result["alt"])
-            result.update(partial=True, first_date=row["first_date"])  # G-1033: sayfadaki dönemin başı
+            result.update(partial=True, first_date=row["first_date"], last_date=row["last_date"])  # G-1033: sayfadaki dönemin başı
             if row["warm_from"]:  # G-1037: ısınma verisinin ilk günü ("Eksik veri" uyarısı)
                 result["warm_from"] = row["warm_from"]
             if row["missing"]:  # G-1161

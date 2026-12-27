@@ -387,10 +387,11 @@ export const TOPICS = [
     covers: ['sayfa:gecmis'],
     text: [
       'Her test ve atölye denemesi kendiliğinden burada görünür.',
-      'Satıra basınca eğrisi, geçtiği ve kaldığı sınavlar altında açılır; oradan başka teste gönderilir.',
+      'Satıra basınca özeti ve eğrisi altında açılır; oradan başka teste gönderilir.',
+      '"Raporu aç": sınavlar, yıllar, aylar, düşüşler, işlemler ve kod tek sayfada; Esc kapatır.',
       'İki ya da daha çok kutuyu işaretleyip "Karşılaştır"a basınca yan yana görünür.',
       'Toplu testte portföy özeti saklanır.',
-      'Parametre aramasında en iyi ayar tek satırdır; bütün denemeler ayrıntısındadır.',
+      'Parametre aramasında en iyi ayar tek satırdır; bütün denemeler raporundadır.',
       'Yeni sonuçlar kaynağıyla (↳) bu listeye yazılır.',
       'Atölyeden yalnız umut veren denemeler listelenir; kayıtlar silinmez.',
       'Umut veren: Sharpe\'ı al-tut\'tan yüksek, en az 3 işlemli, geleceğe bakmayan.',

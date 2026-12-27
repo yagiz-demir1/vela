@@ -183,7 +183,6 @@
     "Değer yaklaşımını Tarama sistemleri → Faktör testleri ölçer.": "The value approach is tested in Scanning systems → Factor tests.",
     "Her test ve atölye denemesi kendiliğinden burada görünür.": "Every test and workshop trial appears here by itself.",
     "Toplu testte portföy özeti saklanır.": "For batch tests the portfolio summary is kept.",
-    "Parametre aramasında en iyi ayar tek satırdır; bütün denemeler ayrıntısındadır.": "A parameter search is one row with the best setting; all trials are in its details.",
     "Yeni sonuçlar kaynağıyla (↳) bu listeye yazılır.": "New results are added to this list with their source (↳).",
     "Atölyeden yalnız umut veren denemeler listelenir; kayıtlar silinmez.": "Only promising workshop trials are listed; no record is deleted.",
     "Umut veren: Sharpe'ı al-tut'tan yüksek, en az 3 işlemli, geleceğe bakmayan.": "Promising: Sharpe above buy and hold, at least 3 trades, no look-ahead.",
@@ -2699,7 +2698,6 @@
     "Ölçülemeyen": "Not measurable",
     "Aday yok": "No candidates",
     "Aday": "Candidate",
-    "Gerekçe": "Reason",
     "petrol": "oil",
     "kur": "USD/TRY",
     "dolar_endeksi": "dollar index",
@@ -3970,8 +3968,6 @@
     "Test varsayılan olarak 01.01.1995'te başladı; önceki fiyatlar sadece göstergeleri ısıttı.": "By default the test started on 01.01.1995; earlier prices only warmed up the indicators.",
     "Test varsayılan olarak 01.01.2000'de başladı: sembollerin ya da kurların hepsinde daha eski veri yok; endekslerin önceki fiyatları sadece göstergeleri ısıttı.": "By default the test started on 01.01.2000: not all of the symbols or exchange rates have older data; earlier prices of the indexes only warmed up the indicators.",
     "Satıra basınca ayrıntısı altında açılır: eğri, ölçüler, geçtiği ve kaldığı sınavlar. Oradan aynı stratejiyi çapraz teste, parametre aramaya ya da yeniden geriye dönük teste gönder; sonuçları da bu listeye, kaynağıyla (↳) yazılır.": "Click a row to open its details below it: curve, measures, and the exams it passed and failed. From there send the same strategy to a cross test, a parameter search or a new backtest; their results are added to this list too, with their source (↳).",
-    "Strateji panelindeki her test (tek sembol, toplu test) ve Strateji atölyesinin her denemesi kendiliğinden burada görünür. Toplu testte portföy özeti saklanır; parametre aramasında arama başına en iyi ayar tek satırdır, bütün denemeleri ayrıntısındadır.": "Every test in the strategy panel (single symbol, batch test) and every trial of the strategy workshop appears here automatically. A batch test stores the portfolio summary; a parameter search shows one row per search, its best setting; open it to see all runs.",
-    "Satıra basınca eğrisi, geçtiği ve kaldığı sınavlar altında açılır; oradan başka teste gönderilir.": "Click a row to open its curve and the exams it passed and failed below it; from there it can be sent to another test.",
     "İki ya da daha çok kutuyu işaretleyip \"Karşılaştır\"a basınca yan yana görünür.": "Tick two or more boxes and press \"Compare\" to see them side by side.",
     "Geleceğe bakma": "Look-ahead",
     "İki kat maliyet": "Double costs",
@@ -3992,13 +3988,10 @@
     "Kaldı": "Failed",
     "Sınırda": "Borderline",
     "Ölçülmedi": "Not measured",
-    "Neyi geçti, neyi geçemedi": "What it passed and failed",
     "Sınav": "Exam",
     "Sermaye eğrisi": "Equity curve",
     "Bu kayıt eğriler saklanmadan önce yapıldı: eğriyi görmek için testi yeniden yap.": "This record was made before curves were stored: run the test again to see the curve.",
-    "Kalın çizgi strateji, gri çizgi al-tut.": "The thick line is the strategy, the grey line is buy & hold.",
     "Bu sonuçtan yapılan testler": "Tests made from this result",
-    "Henüz yok. Yukarıdaki düğmelerle gönderdiğin testler burada listelenir.": "None yet. Tests you send with the buttons above are listed here.",
     "Şu sonuçtan gönderildi:": "Sent from this result:",
     "silinmiş kayıt": "deleted record",
     "Çapraz teste gönder": "Send to cross test",
@@ -4013,7 +4006,6 @@
     "Kaydet, final dönemi ve öteki adaylar orada": "Saving, the final period and the other candidates are there",
     "Bu denemenin kaydı bulunamadı.": "The record of this trial was not found.",
     "Notlar": "Notes",
-    "Ayrıntısını burada aç ya da kapat": "Open or close its details here",
     "Bu listedeki başka bir sonuçtan gönderildi": "Sent from another result in this list",
     "Sonuç geçmişinden": "From the result history",
     "Sonuç geçmişinden:": "From the result history:",
@@ -4586,7 +4578,22 @@
     "Semboller": "Symbols",
     "BIST 100 (BIST 30 dışı)": "BIST 100 (excluding BIST 30)",
     "S&P 500 (NASDAQ-100 dışı)": "S&P 500 (excluding NASDAQ-100)",
-    "\"Sembol ara\"ya basınca semboller bölümlere ayrılmış açılır: hisse, endeks, emtia, döviz, faiz, kripto, fon. Yazınca hepsinde arar; oklarla seç, Enter ile aç.": "Click \"Search symbol\" to see symbols in sections: stocks, indices, commodities, currencies, rates, crypto, funds. Typing searches all of them; choose with the arrow keys, open with Enter."
+    "\"Sembol ara\"ya basınca semboller bölümlere ayrılmış açılır: hisse, endeks, emtia, döviz, faiz, kripto, fon. Yazınca hepsinde arar; oklarla seç, Enter ile aç.": "Click \"Search symbol\" to see symbols in sections: stocks, indices, commodities, currencies, rates, crypto, funds. Typing searches all of them; choose with the arrow keys, open with Enter.",
+    "Parametre aramasında en iyi ayar tek satırdır; bütün denemeler raporundadır.": "A parameter search is one row with its best setting; all runs are in its report.",
+    "Sınavlar": "Exams",
+    "Yıllar": "Years",
+    "En büyük düşüşler": "Largest drawdowns",
+    "Aylara göre getiri": "Returns by month",
+    "İşlem günü": "Trading days",
+    "İçindeyken en kötü": "Worst while open",
+    "Getiri işlem maliyeti dahildir.": "Returns include trading costs.",
+    "Getiri işlem maliyeti hariçtir.": "Returns exclude trading costs.",
+    "Bu ayarın bütün ayrıntılarını aç": "Open every detail of this setting",
+    "Özeti aç ya da kapat": "Open or close the summary",
+    "Kaynağı aç": "Open the source",
+    "Raporu kapat": "Close the report",
+    "Satıra basınca özeti ve eğrisi altında açılır; oradan başka teste gönderilir.": "Clicking a row opens its summary and curve below it; from there it can be sent to another test.",
+    "\"Raporu aç\": sınavlar, yıllar, aylar, düşüşler, işlemler ve kod tek sayfada; Esc kapatır.": "\"Open report\": exams, years, months, drawdowns, trades and code on one page; Esc closes it."
   },
   "scoped": {
     "#nedensellik": {
@@ -4623,6 +4630,9 @@
     ".kural-grubu": {
       "Giriş": "Entry",
       "Çıkış": "Exit"
+    },
+    ".rapor-islemleri": {
+      "Açık": "Open"
     }
   },
   "patterns": {
@@ -5554,6 +5564,12 @@
     "{} bağlantısı kesildi.": "{1} is disconnected.",
     "{} dosyası değiştirilemedi. Aşağıdaki metni elle ekle.": "The file {1} could not be changed. Add the text below by hand.",
     "{} dosyası değiştirilemedi. İçindeki velmast kaydını elle sil.": "The file {1} could not be changed. Delete the velmast entry in it by hand.",
-    "2. En çok {} farklı strateji yaz; her birinin bir gerekçesi olsun.": "2. Write up to {1} different strategies, each with a reason."
+    "2. En çok {} farklı strateji yaz; her birinin bir gerekçesi olsun.": "2. Write up to {1} different strategies, each with a reason.",
+    "{} işlem daha": "{1} more trades",
+    "Sharpe, al-tut {}": "Sharpe, buy & hold {1}",
+    "Sharpe, karşılaştırma {}": "Sharpe, benchmark {1}",
+    "Getiri işlem maliyeti dahildir. En yeni {} işlem saklanır.": "Returns include trading costs. The newest {1} trades are stored.",
+    "Getiri işlem maliyeti hariçtir. En yeni {} işlem saklanır.": "Returns exclude trading costs. The newest {1} trades are stored.",
+    "Karşılaştırmadan iyi yıl: {} / {}": "Years better than the benchmark: {1} / {2}"
   }
 }
