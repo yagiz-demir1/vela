@@ -214,3 +214,21 @@ def test_unreachable_tuik_site_is_tried_once_not_for_every_year():
         return fetch(url)
     _, refreshed = cf.collect(blocked, TODAY, log=lambda _: None)
     assert "tr_tufe" not in refreshed and len(asked) == 1  # eski satırlar kalır, iş kırmızı olur
+
+
+def test_waiting_decisions_are_filled_after_the_page_moves_to_the_next_year(tmp_path):
+    """27.12.2026: TCMB ve BoE takvimi yalnız 2027'yi gösteriyordu; Aralık kararları dosyada boş duruyordu."""
+    path, fetch = tmp_path / "takvim.csv", december_fetch()
+    calendar.save([calendar.make_row("tcmb_faiz", "2026-12-10", previous="36"),
+                   calendar.make_row("boe_faiz", "2026-12-17", previous="4")], path)
+    boe = page("boe_mpc.html")
+    boe_2027 = boe[boe.index("2027"):]
+    next_year = {
+        cf.URLS["tcmb"]: '<table id="midTable">' + "".join(
+            f"<tr><td>{day} 2027</td></tr>" for day in ("21 Ocak", "18 Mart", "22 Nisan", "10 Haziran")) + "</table>",
+        cf.URLS["boe"]: "<h2>" + boe_2027,
+    }
+    assert cf.parse_boe(next_year[cf.URLS["boe"]])[0].startswith("2027")
+    cf.update(str(path), fetch=lambda url: next_year.get(url) or fetch(url), today=TODAY, log=lambda _: None)
+    rows = {row["id"]: row for row in calendar.load(path)}
+    assert rows["tcmb_faiz:2026-12-10"]["actual"] == "36" and rows["boe_faiz:2026-12-17"]["actual"] == "4"

@@ -15,6 +15,8 @@
 Bu iki sayfa yalnız faiz değişikliklerini gösterir. Karar günü değişiklik görünmüyorsa bu "sabit" de "sayfa henüz
 güncellenmedi" de olabilir; TCMB'de 2, BoJ'da 4 gün beklenir. Değişiklik ise görünür görünmez yazılır.
 
+TCMB ve BoE takvimi yeni yıla geçince eski toplantıları sildiği için boş kalan geçmiş kararlar eldeki dosyadan bulunur.
+
 ## Karar: Fed dosyada aralığın ortası, ekranda aralık
 Eski satırlar ve öteki kullanıcılar bozulmasın diye dosya biçimi değişmedi (4,125); ekran ±0,125 ile "%4–4,25" yazar.
 

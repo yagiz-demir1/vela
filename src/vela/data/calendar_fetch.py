@@ -43,7 +43,7 @@ import re
 import sys
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
-from typing import Callable
+from typing import Callable, Sequence
 from zoneinfo import ZoneInfo
 
 from vela.data import calendar, calendar_dates, download
@@ -689,8 +689,11 @@ def fetch_text(url: str) -> str:
     return download.fetch_text(url, HEADERS, errors="replace")
 
 
-def collect(fetch: Callable[[str], str], today: str, log: Callable[[str], None] = print) -> tuple[list[dict], set[str]]:
-    """Bütün kaynakları okur. Dönüş: (satırlar, kaynağı okunan olay kodları). Hata o kaynağı atlar ve yazılır."""
+def collect(fetch: Callable[[str], str], today: str, log: Callable[[str], None] = print,
+            old: Sequence[dict] = ()) -> tuple[list[dict], set[str]]:
+    """Bütün kaynakları okur. Dönüş: (satırlar, kaynağı okunan olay kodları). Hata o kaynağı atlar ve yazılır.
+    `old` (eldeki dosya): değeri boş kalmış geçmiş kararlar için; TCMB ve BoE takvimi yeni yıla geçince eski yılın
+    toplantılarını sayfadan kaldırıyor (27.12.2026'da ikisi de yalnız 2027'yi gösteriyordu)."""
     rows: list[dict] = []
     refreshed: set[str] = set()
     errors: list[str] = []
@@ -722,6 +725,8 @@ def collect(fetch: Callable[[str], str], today: str, log: Callable[[str], None] 
     for event, (source, parser) in MEETING_PARSERS.items():
         def job(event=event, source=source, parser=parser) -> list[dict]:
             dates = (ecb_dates if event == "ecb_faiz" else parser)(fetch(URLS[source]))
+            waiting = {row["date"] for row in old if row["event"] == event and row["date"] < today and not row["actual"]}
+            dates = sorted(waiting.union(dates))
             try:
                 own = own_rates(event, fetch, dates, today, log)
                 return meeting_rows(event, dates, own.series, today, own.effect_days, own.announced)
@@ -863,7 +868,7 @@ def update(path: str, fetch: Callable[[str], str] = fetch_text, today: str | Non
     """Dosyayı yeniler. Dönüş: çıkış kodu (her kaynak okunduysa ve eksik kalmadıysa 0)."""
     today = today or date.today().isoformat()
     old = calendar.load(path)
-    rows, refreshed = collect(fetch, today, log)
+    rows, refreshed = collect(fetch, today, log, old)
     merged = calendar.fill_previous(calendar.merge(old, rows, refreshed=refreshed, today=today), today)
     calendar.save(merged, path)
     log(f"takvim: {len(merged)} satır ({len(old)} önceden)")
