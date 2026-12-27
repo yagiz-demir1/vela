@@ -12,6 +12,8 @@ import traceback
 import uuid
 from typing import Awaitable, Callable
 
+from pydantic import BaseModel, ConfigDict
+
 from vela.web import error_log
 
 WAIT = 40.0  # saniye: istemcilerin çoğu tek cevabı 60 saniye bekler
@@ -19,6 +21,11 @@ MAX_RUNNING = 2  # birlikte çalışan uzun iş: ekrandaki kullanıcı beklemesi
 MAX_KEPT = 100  # bellekte tutulan iş
 
 MAX_WAITING = 6  # sırada bekleyen iş
+
+
+class Args(BaseModel):
+    """Araç alanları; tanınmayan alan hatadır (ör. dönem ya da final sınırı istenirse sessizce yutulmaz)."""
+    model_config = ConfigDict(extra="forbid")
 
 
 class ToolError(Exception):

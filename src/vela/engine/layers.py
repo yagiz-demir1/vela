@@ -399,9 +399,11 @@ def run_layers(close: pd.Series, legs: list[Leg], cost_bps: "float | pd.Series" 
     else:
         trades += [(at, held[at].since, n - 1) for at in range(len(legs)) if held[at].units]
 
+    still_open = set() if ruined is not None else {(at, held[at].since) for at in range(len(legs)) if held[at].units}
     curve = pd.Series(equity, index=index)
     return LayerRun(curve.pct_change().fillna(0.0), curve, shares, sorted(trades, key=lambda t: (t[1], t[0])), {
         "margin_calls": [index[i].date().isoformat() for i in calls], "peak_leverage": peak_leverage, "waiting": waiting,
+        "open": still_open,  # (katman, ilk gün): son günün sonunda da elde
         "ruined": None if ruined is None else index[ruined].date().isoformat(),
         "legs": [{"cost": pos.cost, "premium": pos.premium, "payoff": pos.payoff, "rolls": pos.rolls} for pos in held]})
 

@@ -3,12 +3,15 @@
 - `GET /api/explorer`: ülke → endeks/sektör → şirket, sembol listesinden.
 - `GET /api/index?symbol=^GDAXI`: genel bilgiler, üyeler, son giriş ve çıkışlar (ağ yok, hemen gelir).
 - `GET /api/index/weights?symbol=^GDAXI`: ağırlıklar ve kaynağı (`vela.data.index_weights`; ilk açılışta indirilir).
-- `GET /api/index/stats?symbol=^GDAXI`: son 5 yılın oynaklığı ve zirveden uzaklığı (G-1725, `vela.data.index_stats`).
+- `GET /api/index/stats?symbol=^GDAXI`: son 5 yılın oynaklığı ve zirveden uzaklığı (G-1725, `vela.data.index_stats`);
+  `before` (G-1763) verilirse o günden önceki 5 yılın.
 Üyelerin fiyatı ve piyasa değeri ısı haritasının isteğinden (`/api/heatmap`) gelir.
 """
 
+from datetime import date
 from typing import Callable
 
+import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 
 from vela.data import index_weights
@@ -45,13 +48,14 @@ def register_index_routes(app: FastAPI, *, store_root, refresh_daily: Callable[[
                                      store_root=store_root, fetch=fetch)
 
     @app.get("/api/index/stats")
-    def stats(symbol: str = Query(...)) -> dict:  # async değil: fiyat eskiyse indirilir
+    def stats(symbol: str = Query(...), before: date | None = None) -> dict:  # async değil: fiyat eskiyse indirilir
         page = page_of(symbol)
         if page["kind"] == GAUGE:
             raise HTTPException(422, "Oynaklık ölçüsünün kendi oynaklığı hesaplanmaz.")
         refresh_daily(page["index"])
         try:
             prices, _ = usable_prices(read_prices(page["index"], timeframe="1d", root=store_root))
-            return {"symbol": page["index"], **index_stats(prices["close"])}
+            close = prices["close"] if before is None else prices["close"][prices.index < pd.Timestamp(before)]
+            return {"symbol": page["index"], **index_stats(close)}
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
