@@ -112,6 +112,8 @@ def _earnings_events(earn: pd.DataFrame | None, today: date) -> tuple[list[dict[
             "eps_actual": actual,
             "surprise_pct": _num(row.get("Surprise(%)")),
         }
+        if ts.tzinfo and ts.hour:  # gün başı: saat bilinmiyor
+            past[day]["at"] = ts.tz_convert("UTC").strftime("%Y-%m-%dT%H:%M:%SZ")
     return list(past.values()), (min(upcoming) if upcoming else None)
 
 
@@ -125,7 +127,7 @@ def get_corporate_actions(
     """Sembolün temettü, bölünme ve bilanço olayları (tarihe göre sıralı).
 
     Döner: {symbol, available, currency, events: [{date, type, ...}], next_earnings, warning, dividend_yield (son 12 ay)}.
-    type: "temettu" (amount, yield_pct), "bolunme" (ratio, text), "bilanco" (eps_estimate, eps_actual, surprise_pct).
+    type: "temettu" (amount, yield_pct), "bolunme" (ratio, text), "bilanco" (eps_estimate, eps_actual, surprise_pct; saati biliniyorsa UTC `at`).
     Hisse olmayan varlıklarda kaynak çağrılmaz, `available` False döner.
     """
     info = get_symbol(symbol)

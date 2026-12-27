@@ -35,6 +35,7 @@ def temporary_paths(root: Path) -> dict[str, str]:
         "VELA_MAKRO_DIR": str(root / "makro"),
         # G-427: jeopolitik risk endeksi depodaki veri/jeopolitik'ten değil geçici (boş) klasörden okunur.
         "VELA_JEOPOLITIK_DIR": str(root / "jeopolitik"),
+        "VELA_BILDIRIM_DIR": str(root / "bildirimler"),
         # G-133: alarmlar depodaki veri/alarmlar.json'a değil geçici dosyaya yazılır.
         "VELA_ALARM_DOSYASI": str(root / "alarmlar.json"),
         "VELA_GOSTERGE_DIR": str(root / "gostergeler"),  # 06.12: kendi göstergeleri

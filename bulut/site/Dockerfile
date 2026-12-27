@@ -15,6 +15,7 @@ COPY veri/semboller.csv veri/endeks_degisiklikleri.csv ./veri/
 COPY veri/faiz ./veri/faiz
 COPY veri/makro ./veri/makro
 COPY veri/jeopolitik ./veri/jeopolitik
+COPY veri/bildirimler ./veri/bildirimler
 COPY veri/haber/on_filtre.csv ./veri/haber/
 RUN python -m compileall -q src
 

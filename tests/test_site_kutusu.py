@@ -57,6 +57,7 @@ def test_only_the_program_and_repo_data_enter_the_box():
     allowed = [rule[1:].removesuffix("/**") for rule in rules if rule.startswith("!")]
     assert "veri" not in allowed and "src" not in allowed
     copied = {path.rstrip("/") for line in re.findall(r"^COPY (.+) \S+$", DOCKERFILE, re.M) for path in line.split()}
+    assert "veri/bildirimler" in copied  # G-1614: yoksa ABD hisselerinin beş yıllık bildirimleri görünmez
     assert {path for path in copied if path.startswith("veri")} == {rule for rule in allowed if rule.startswith("veri")}
     assert "." not in copied and "veri" not in copied  # eski Docker kurucusu izin listesini okumaz
     tracked = subprocess.run(["git", "ls-files", *allowed], cwd=REPO, capture_output=True, text=True, check=True).stdout

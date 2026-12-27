@@ -133,7 +133,7 @@ def test_build_script_bundles_page_files_and_symbols_and_leaves_out_streamlit():
     built = {"surum.json"}  # derleme sırasında yazılır (write_version)
     assert all(source.exists() for source in sources if source.name not in built), sources
     assert {source.name for source in sources} == {"static", "semboller.csv", "endeks_degisiklikleri.csv", "surum.json",
-                                                  "faiz", "makro", "jeopolitik"}  # jeopolitik: G-427
+                                                  "faiz", "makro", "jeopolitik", "bildirimler"}  # jeopolitik: G-427
     assert (sources[0] / "index.html").exists() or (sources[1] / "index.html").exists()
     excluded = {args[i + 1] for i, a in enumerate(args) if a == "--exclude-module"}
     assert {"streamlit", "plotly", "duckdb"} <= excluded  # duckdb: G-181, kullanılmıyor (45 MB)
@@ -328,6 +328,18 @@ def test_geopolitical_risk_data_comes_from_the_bundle(tmp_path, monkeypatch):
     assert env["VELA_JEOPOLITIK_DIR"] == str(bundle / "veri" / "jeopolitik")
     root = Path(masaustu.__file__).resolve().parents[3]
     assert "veri/jeopolitik" in (root / "araclar" / "exe_olustur.py").read_text(encoding="utf-8")
+
+
+def test_company_filings_come_from_the_bundle(tmp_path, monkeypatch):
+    """G-1614: ABD şirketlerinin beş yıllık bildirim listesi de pakette; yoksa blokların kaynağı exe'de bulunamazdı."""
+    monkeypatch.chdir(tmp_path)
+    bundle = tmp_path / "paket"
+    (bundle / "veri" / "bildirimler").mkdir(parents=True)
+    env: dict[str, str] = {}
+    masaustu.prepare_environment(tmp_path / "v", bundle, env)
+    assert env["VELA_BILDIRIM_DIR"] == str(bundle / "veri" / "bildirimler")
+    root = Path(masaustu.__file__).resolve().parents[3]
+    assert "veri/bildirimler" in (root / "araclar" / "exe_olustur.py").read_text(encoding="utf-8")
 
 
 def test_self_test_runs_a_strategy_in_the_sandbox(monkeypatch):
