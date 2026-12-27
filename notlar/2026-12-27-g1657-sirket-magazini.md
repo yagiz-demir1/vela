@@ -19,5 +19,7 @@ kurallarını değiştirirse eski sürüm bu listeden çıkarılmalıdır.
 ## Kalan
 Tür doğruluğu kuralı (G-817: yeni istem en az eskisi kadar doğru olmalı) istem 6 için henüz ölçülmedi; ölçüm model
 isteği harcar, depo sahibinin onayıyla çalıştırılır. Karşılaştırılacak sayı: istem 5, 300 başlıkta 262 doğru.
+Ölçüm Flex katmanında üç kez süresinde bitmedi; `accuracy.py` artık Standart katmanda ve tek modelle sorar (ölçüm başına
+yaklaşık 0,10 $).
 Yeni istemin önem kararı gerçek modelle denenmedi, test seti de önemi ölçmez. Kontrol yolu: önemsiz çıkan başlık bir tarama boyunca bekleyen satır
 olarak kayıt dalında durur; ardışık iki kayıt gönderimi karşılaştırılınca silinen başlıklar okunur.
