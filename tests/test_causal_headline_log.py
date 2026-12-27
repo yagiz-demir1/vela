@@ -979,9 +979,10 @@ def test_main_without_a_key_still_reads_the_feeds_and_keeps_the_headlines_waitin
     kayit = tmp_path / "kayit"
     assert headline_log.main(["--klasor", str(kayit)]) == 2  # iş kırmızı kalır: anahtarın eksik olduğu görünsün
     rows = _all(kayit)
-    assert len(rows) == 4 and set(rows["prompt_version"]) == {headline_log.WAITING} and set(rows["type"]) == {""}
+    # G-1980: ekonomiyle ilgisi görünmeyen iki başlık modele gitmeyecekti, beklemeye de yazılmaz
+    assert len(rows) == 2 and set(rows["prompt_version"]) == {headline_log.WAITING} and set(rows["type"]) == {""}
     summary = json.loads((kayit / headline_log.SUMMARY_FILE).read_text(encoding="utf-8"))
-    assert summary["waiting"] == 4 and "anahtarı yok" in summary["model_error"] and "error" not in summary
+    assert summary["waiting"] == summary["not_asked"] == 2 and "anahtarı yok" in summary["model_error"] and "error" not in summary
     assert summary["tokens"]["requests"] == 0 and summary["spend"]["usd"] == 0.0  # istek gitmedi: harcama yok
 
 
