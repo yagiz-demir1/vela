@@ -60,7 +60,7 @@ from vela.data.history import DEFAULT_START, EARLY_MISSING, EARLY_STARTS, EarlyY
 from vela.data.loader import forget_latest_day, needs_final_close
 from vela.data.quality import clean_prices
 from vela.data.store import read_prices, resample_prices, store_path, update_store
-from vela.data.symbols import get_symbol, load_symbols
+from vela.data.symbols import get_symbol, is_delisted, load_symbols
 from vela.data.turn import acquire_patiently, in_turn, taking_turns
 from vela.data.user_file import FileBusy
 from vela.data import closing, yahoo_errors
@@ -491,6 +491,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         for row, record in zip(rows, records):
             if country := country_of(record):  # G-1840: endeks ve tahvilin bayrağı
                 row["country"] = country
+            if is_delisted(record["symbol"]):
+                row["delisted"] = True
         return rows
 
     @app.get("/api/candles")

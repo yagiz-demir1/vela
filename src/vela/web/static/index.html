@@ -66,6 +66,7 @@
   <button type="button" id="sayfa-parametre" class="dugme" aria-pressed="false" title="Kayıtlı stratejinin sayılarını (ör. ortalama uzunluğu) istediğin aralıkta değiştirip seçtiğin sembollerde dene: hangi değerler en iyi?">Parametre arama</button>
   <button type="button" id="sayfa-capraz" class="dugme" aria-pressed="false" title="Bir stratejiyi başka endeks, hisse ve emtialarda test et: tek sembole şansla mı uydu?">Çapraz test</button>
   <button type="button" id="sayfa-karma" class="dugme" aria-pressed="false" title="Birden çok stratejiyi aynı sermayeyle birlikte geçmişte test et; birbirine benzeyenler. Araştırma aracı: emir göndermez, pozisyon tutmaz.">Strateji karması</button>
+  <button type="button" id="sayfa-nedensellik" class="dugme" aria-pressed="false" title="Bir hisseyi son 5 yılda ne oynattı: borsa, faiz, petrol, sektörü ya da kendi haberi, blok blok">Nedensellik</button>
 </nav>
 
 <nav id="haberler-sekmeleri" class="alt-baslik" aria-label="Haberler" hidden>
@@ -1010,6 +1011,22 @@
         <thead><tr><th>Sembol</th><th>Ad</th><th>Son veri</th><th>Durum</th><th>Sorunlar</th></tr></thead>
         <tbody><tr><td class="soluk-not" colspan="5">Listeyi seçip "Denetle"ye bas.</td></tr></tbody>
       </table>
+    </div>
+  </div>
+</section>
+
+<section id="nedensellik" class="arastirma" aria-label="Nedensellik" hidden>
+  <div id="nedensel-kaydirma">
+    <div class="nedensel-duzen">
+      <div class="nedensel-sol">
+        <div class="nedensel-arama">
+          <input type="text" id="nedensel-ara" role="combobox" aria-label="Hisse ara" aria-expanded="false" aria-controls="nedensel-oneriler" autocomplete="off" spellcheck="false" maxlength="40" translate="no">
+          <span id="nedensel-oneriler" class="sembol-onerileri" role="listbox" translate="no" hidden></span>
+        </div>
+        <div id="nedensel-suzgec" role="group" aria-label="Blok türü"></div>
+        <div id="nedensel-kaynak"></div>
+      </div>
+      <div id="nedensel-icerik"></div>
     </div>
   </div>
 </section>
