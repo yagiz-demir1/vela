@@ -6,6 +6,10 @@ Kaynaklar (anahtar gerekmez):
 - USD: New York Fed'in efektif fon faizi tablosundaki Fed hedef aralığı; dosyaya orta nokta yazılır (aralık 25 baz puan).
   Okunamazsa BIS `WS_CBPOL` `D.US` (aralığın orta noktası; G-992).
 - TRY: BIS `WS_CBPOL` `D.TR`, TCMB politika faizi (20 Mayıs 2010'dan beri bir hafta repo).
+- BIS'in veri API'si okunamazsa aynı serilerin toplu dosyası (`BULK_URL`, başka sunucu) kullanılır (G-1875): API
+  23.12.2026'dan beri 503 veriyordu.
+- TRY, GBP ve JPY'nin yeni kararları bankanın kendi sayfasından okunur (G-1876, `calendar_fetch`): BIS günler sonra
+  günceller. Yalnız var olan dosyaya ekler; dosyayı kuran geçmiş BIS'tendir.
 - GBP, JPY (G-426): BIS `WS_CBPOL` `D.GB` (BoE Bank Rate) ve `D.JP` (BoJ politika faizi); geçmiş 1999'dan istenir
   (hizalı tablo 2000'de başlar; ilk değer olay sayılmaz).
 
@@ -22,6 +26,7 @@ Kullanım: `python -m vela.data.rates_fetch` (iş akışı: `.github/workflows/m
 import io
 import json
 import sys
+import zipfile
 from datetime import date
 from http.client import HTTPException
 from pathlib import Path
@@ -29,7 +34,7 @@ from typing import Callable
 
 import pandas as pd
 
-from vela.data import download
+from vela.data import calendar_fetch, download
 from vela.data.atomic import atomic_write_text
 from vela.data.macro_update import HEADERS
 from vela.data.rates import HISTORY_FOLDER, default_rates_dir
@@ -37,17 +42,20 @@ from vela.data.rates_update import change_points, merge_rates, midpoint
 
 NYFED_URL = "https://markets.newyorkfed.org/api/rates/unsecured/effr/search.json?startDate={start}&endDate={end}"
 BIS_URL = "https://stats.bis.org/api/v1/data/WS_CBPOL/D.{area}?format=csv&startPeriod={start}&detail=dataonly"
+BULK_URL = "https://data.bis.org/static/bulk/WS_CBPOL_csv_flat.zip"
+BIS_PREFIX = BIS_URL.split("{")[0]
 ECB_URL = ("https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV?format=csvdata&detail=dataonly"
            "&startPeriod={start}")
 FIRST_DAYS = {"EUR": "1999-01-01", "USD": "2008-12-16"}  # dosya hiç yokken istenen ilk gün (G-991)
 STALE_DAYS = 45  # kaynağın son günü bundan eskiyse seri güncel değil sayılır (yazılmaz)
+SLOW_DAYS = {"INR": 120}  # G-1877: BIS Hindistan'ı aylar geriden yayımlar
 LOW, HIGH = -2.0, 150.0  # akıl kontrolü: politika faizi (yüzde) bu aralıkta olmalı
 SOURCES = {  # para birimi → kaynak açıklaması (özette ve README'de)
     "EUR": "ECB FM DFR",
     "USD": "New York Fed hedef aralığı orta noktası",  # okunamazsa BIS D.US
-    "TRY": "BIS WS_CBPOL D.TR",
-    "GBP": "BIS WS_CBPOL D.GB",
-    "JPY": "BIS WS_CBPOL D.JP",
+    "TRY": "BIS WS_CBPOL D.TR + TCMB",
+    "GBP": "BIS WS_CBPOL D.GB + BoE",
+    "JPY": "BIS WS_CBPOL D.JP + BoJ",
     # G-1512: yeni ülke endekslerinin paraları. Tayvan için kaynak eklenmedi: testte "TWD için faiz verisi yok" yazar.
     "CHF": "BIS WS_CBPOL D.CH",
     "HKD": "BIS WS_CBPOL D.HK",
@@ -85,9 +93,102 @@ BIS_AREAS = {"TRY": ("TR", "2010-05-20"), "GBP": ("GB", "1999-01-01"), "JPY": ("
                  "NZD": "NZ"}.items()}}  # alan, ilk gün
 
 
+# Kararı BIS'ten önce veren kendi kaynakları: para → (takvimdeki adres, sayfa → {yürürlük günü: faiz}).
+OWN_SOURCES = {
+    "TRY": ("tcmb_faiz", calendar_fetch.parse_tcmb_repo),
+    "GBP": ("boe_faiz", calendar_fetch.parse_boe_rate),
+    "JPY": ("boj_faiz", lambda page: dict([calendar_fetch.parse_boj_rate(page)])),
+}
+
+
 def fetch_text(url: str) -> str:
-    """Adresin metni; geçici hatada birkaç kez dener."""
-    return download.fetch_text(url, HEADERS)
+    """Adresin metni (zip ise içindeki ilk dosyanınki); geçici hatada birkaç kez dener."""
+    if url in {calendar_fetch.URLS[event] for event, _ in OWN_SOURCES.values()}:
+        return calendar_fetch.fetch_text(url)  # banka sayfaları: takvimin başlıkları, bozuk harf okumayı durdurmaz
+    if not url.endswith(".zip"):
+        return download.fetch_text(url, HEADERS)
+    with zipfile.ZipFile(io.BytesIO(download.fetch_bytes(url, HEADERS))) as archive:
+        return archive.read(archive.namelist()[0]).decode("utf-8-sig")
+
+
+def parse_bulk(text: str) -> pd.DataFrame:
+    """BIS'in toplu faiz dosyası → günlük satırlar (`area`, `TIME_PERIOD`, `OBS_VALUE`). Sütun adları ve kodlar
+    "REF_AREA:Reference area", "JP: Japan" biçimindedir; iki noktadan öncesi alınır."""
+    wanted = {"FREQ", "REF_AREA", "TIME_PERIOD", "OBS_VALUE"}
+    frame = pd.read_csv(io.StringIO(text), dtype=str, usecols=lambda name: name.split(":")[0].strip() in wanted)
+    frame.columns = [name.split(":")[0].strip() for name in frame.columns]
+    if missing := wanted - set(frame.columns):
+        raise ValueError(f"BIS toplu dosyasında sütun yok: {', '.join(sorted(missing))}")
+    code = {name: frame[name].str.split(":").str[0].str.strip() for name in ("FREQ", "REF_AREA")}
+    return frame.assign(area=code["REF_AREA"])[code["FREQ"] == "D"]
+
+
+def with_bulk(fetch: Callable[[str], str]) -> Callable[[str], str]:
+    """`fetch`, BIS API'si okunamayınca toplu dosyaya geçen hâliyle. Cevap API'nin biçimindedir. API üst üste
+    iki kez okunamayınca o çalışmada yeniden denenmez (20 para, her biri üç deneme); dosya da en çok bir kez istenir."""
+    failures: list[str] = []
+    bulk: list[pd.DataFrame] = []
+    bulk_errors: list[Exception] = []
+
+    def get(url: str) -> str:
+        if not url.startswith(BIS_PREFIX):
+            return fetch(url)
+        if len(failures) < 2:
+            try:
+                text = fetch(url)
+                failures.clear()
+                return text
+            except (OSError, HTTPException) as error:
+                failures.append(str(error))
+        area, query = url[len(BIS_PREFIX):].split("?")
+        start = query.split("startPeriod=")[1].split("&")[0]
+        if not bulk and not bulk_errors:
+            try:
+                bulk.append(parse_bulk(fetch(BULK_URL)))
+            except (OSError, HTTPException, ValueError, zipfile.BadZipFile) as error:
+                bulk_errors.append(error)
+        if bulk_errors:
+            raise OSError(f"D.{area}: {failures[-1]}; toplu dosya da okunamadı: {bulk_errors[0]}") from bulk_errors[0]
+        rows = bulk[0][(bulk[0]["area"] == area) & (bulk[0]["TIME_PERIOD"] >= start)]
+        return rows[["TIME_PERIOD", "OBS_VALUE"]].to_csv(index=False)
+
+    return get
+
+
+def newest_rates(currency: str, fetch: Callable[[str], str], start: str, today: date, notes: list[str]) -> pd.Series:
+    """Dosyası olan paranın günlük faizi: BIS, üstüne bankanın kendi kaynağı (`OWN_SOURCES`). Banka okunamazsa BIS
+    yeter (uyarı yazılır), BIS okunamazsa banka yeter; ikisi de okunamazsa OSError. BIS, bankanın son gününden sonra
+    başka bir karara geçmişse banka kaynağı geride kalmıştır: BIS'in kararı alınır, uyarı yazılır."""
+    event, parse = OWN_SOURCES[currency]
+    own = None
+    try:
+        steps = parse(fetch(calendar_fetch.URLS[event]))
+        own = pd.Series(steps, dtype=float).rename(index=pd.Timestamp).sort_index()
+        own = own[own.index <= pd.Timestamp(today)]  # yürürlüğe girmemiş karar o gün gelince yazılır
+        check_daily(own, own.index[-1].date() if len(own) else today)
+    except (OSError, HTTPException, ValueError) as error:
+        own, failure = None, error
+        notes.append(f"Bankanın kendi kaynağı okunamadı, BIS kullanıldı: {error}")
+    try:
+        daily = daily_rates(currency, fetch, start)
+        check_daily(daily, today)
+    except (OSError, HTTPException, ValueError) as error:
+        if own is None:
+            raise OSError(f"{error}; bankanın kendi kaynağı da okunamadı: {failure}") from error
+        notes.append(f"BIS okunamadı, bankanın kendi kaynağı kullanıldı: {error}")
+        if len(own) == 1:
+            notes.append("Banka yalnız son kararını veriyor: dosyanın son satırıyla arasında başka karar var mı bakılmalı.")
+        daily = own
+    if own is None:
+        return daily
+    changes = daily[daily != daily.shift()].iloc[1:]
+    newer = changes[(changes.index > own.index[-1]) & (changes != own.iloc[-1])]
+    if len(newer):
+        notes.append(f"Bankanın kendi kaynağı geride: BIS'te {newer.index[0].date()} kararı {newer.iloc[0]:g}, BIS kullanıldı.")
+        return pd.concat([daily[daily.index < own.index[0]], own, daily[daily.index >= newer.index[0]]])
+    now = pd.Series([own.iloc[-1]], index=[max(pd.Timestamp(today), own.index[-1])])  # son değer bugün de geçerli
+    parts = pd.concat([daily[daily.index < own.index[0]], own, now])
+    return parts[~parts.index.duplicated()]
 
 
 def parse_nyfed(text: str) -> pd.Series:
@@ -147,7 +248,7 @@ def format_rate(value: float) -> str:
     return text
 
 
-def check_daily(series: pd.Series, today: date) -> None:
+def check_daily(series: pd.Series, today: date, stale_days: int = STALE_DAYS) -> None:
     """Akıl kontrolü; geçmezse ValueError (dosya yazılmaz)."""
     if series.empty:
         raise ValueError("kaynak boş veri döndürdü")
@@ -155,7 +256,7 @@ def check_daily(series: pd.Series, today: date) -> None:
         bad = series[(series < LOW) | (series > HIGH)]
         raise ValueError(f"akla yatkın olmayan değer: {bad.index[0].date()} → {bad.iloc[0]:g}")
     last = series.index.max().date()
-    if (today - last).days > STALE_DAYS:
+    if (today - last).days > stale_days:
         raise ValueError(f"kaynak güncel değil: son gün {last}")
 
 
@@ -170,9 +271,17 @@ def update_currency(currency: str, folder: Path, fetch: Callable[[str], str], to
             start = (pd.Timestamp(existing["date"].iloc[-1]) - pd.Timedelta(days=365)).date().isoformat()
         else:
             start = FIRST_DAYS.get(currency) or BIS_AREAS[currency][1]
-        daily = daily_rates(currency, fetch, start, lambda series: check_daily(series, today), today)
-        check_daily(daily, today)
+        warnings: list[str] = []
+        limit = SLOW_DAYS.get(currency, STALE_DAYS)
+        if currency in OWN_SOURCES and not existing.empty:
+            daily = newest_rates(currency, fetch, start, today, warnings)
+        else:
+            daily = daily_rates(currency, fetch, start, lambda series: check_daily(series, today, limit), today)
+        check_daily(daily, today, limit)
         merged, notes = merge_rates(existing, change_points(daily))
+        if not existing.empty and daily.index.max() < pd.Timestamp(existing["date"].iloc[-1]):
+            notes = []  # kaynak dosyanın son kararına henüz gelmedi: farklı değer uyuşmazlık değil (G-1877)
+        notes += warnings
         added = merged.iloc[len(existing):]
         entry.update(notes=notes, added=len(added), last_date=daily.index.max().date().isoformat())
         if added.empty:
@@ -235,6 +344,7 @@ def backfill_currency(currency: str, folder: Path, fetch: Callable[[str], str]) 
 def backfill(fetch: Callable[[str], str] = fetch_text, folder: str | Path | None = None) -> list[dict]:
     """Eski faiz kararlarını (`HISTORY_SOURCES`) bir kez indirir; para başına bir rapor satırı."""
     root = Path(folder) if folder is not None else default_rates_dir()
+    fetch = with_bulk(fetch)
     return [backfill_currency(currency, root, fetch) for currency in HISTORY_SOURCES]
 
 
@@ -272,6 +382,7 @@ def early_currency(currency: str, folder: Path, fetch: Callable[[str], str]) -> 
 def early(fetch: Callable[[str], str] = fetch_text, folder: str | Path | None = None) -> list[dict]:
     """1999 öncesi faiz kararları (`EARLY_AREAS`); para başına bir rapor satırı."""
     root = Path(folder) if folder is not None else default_rates_dir()
+    fetch = with_bulk(fetch)
     return [early_currency(currency, root, fetch) for currency in EARLY_AREAS]
 
 
@@ -280,6 +391,7 @@ def update_rates(fetch: Callable[[str], str] = fetch_text, folder: str | Path | 
     """Faiz dosyalarını (`SOURCES`) günceller; para başına bir rapor satırı."""
     root = Path(folder) if folder is not None else default_rates_dir()
     day = today or date.today()
+    fetch = with_bulk(fetch)
     return [update_currency(currency, root, fetch, day) for currency in SOURCES]
 
 
