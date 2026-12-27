@@ -130,7 +130,7 @@ def test_theme_light_is_translated_by_context(app):
     app.page.click("#ayarlar")
     app.page.click("#ayarlar-liste .ayar-oge[data-bolum='arayuz']")
     options = app.page.eval_on_selector_all("#ayarlar-tema option", "os => os.map(o => o.text)")
-    assert options == ["Dark", "Light", "Same as system"]
+    assert options == ["Dark", "Light", "Midnight blue", "Graphite", "Coffee", "Cream", "Ice blue", "Same as system"]
     assert app.problems == []
 
 
@@ -170,8 +170,10 @@ def test_english_sweep_and_mix_show_no_turkish_text(app):
     open_in(app, "en")
     app.open_workshop("karma")
     app.page.click("#portfoy-test-et")
-    app.page.wait_for_selector("#portfoy-ozet .kart", timeout=90_000)
-    assert turkish_leftovers(app) == []
+    app.page.wait_for_selector("#portfoy-ozet .buyuk-rakam", timeout=90_000)
+    for name in ("tablo", "benzerlik", "notlar"):
+        app.page.click(f"#portfoy-sekmeleri [data-bolum={name}]")
+        assert turkish_leftovers(app) == [], name
     app.page.click("#sayfa-anasayfa")
     for name in ("kayitli", "alarm", "toplu"):
         app.strategy_tab(name)
@@ -270,13 +272,18 @@ def test_english_data_health_page(app):
 def test_english_economic_calendar(app):
     open_in(app, "en")
     app.page.click("#sayfa-haberler")
-    app.page.wait_for_selector("#takvim-yaklasan tbody tr td.gun")
+    app.page.wait_for_selector("#takvim-liste .takvim-satir[data-olay]")
     assert turkish_leftovers(app) == []
-    days = app.page.eval_on_selector_all("#takvim-yaklasan td.gun, #takvim-gecmis td.gun", "es => es.map(e => e.innerText)")
+    days = app.page.eval_on_selector_all("#takvim-liste .takvim-gun", "es => es.map(e => e.innerText).filter(Boolean)")
     assert days and all(day[:3] in ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun") for day in days)
-    periods = app.page.eval_on_selector_all("#takvim-gecmis td.donem", "es => es.map(e => e.innerText)")
+    assert app.page.locator("#takvim .takvim-olay", has_text="Fed rate decision").count() >= 1
+    app.page.click("#takvim-gecmis")
+    periods = app.page.eval_on_selector_all("#takvim-liste .takvim-donem", "es => es.map(e => e.innerText)")
     assert any(period.startswith(("Oct ", "Nov ")) for period in periods)
-    assert app.page.locator("#takvim td.olay", has_text="Fed rate decision").count() >= 1
+    app.page.click("#takvim-liste [data-olay='us_tufe']")
+    assert app.page.inner_text(".takvim-ayrinti-ust a") == "Official page"
+    assert app.page.inner_text(".takvim-ayrinti-ust b") == "3.1%"
+    assert turkish_leftovers(app) == []
     assert app.problems == []
 
 
@@ -356,22 +363,6 @@ def test_english_numbers_inside_server_text_are_converted(app):
     assert app.problems == []
 
 
-def test_page_tells_the_server_its_language_for_gemini(app):
-    """G-215: English seçiliyse her sunucu isteği `X-Vela-Dil: en` taşır (Gemini İngilizce cevaplar); Türkçede yok."""
-    seen = []
-    app.page.on("request", lambda r: seen.append((r.url, r.headers.get("x-vela-dil"))) if "/api/" in r.url else None)
-    for language, expected in (("en", {"en"}), ("tr", {None})):
-        app.page.goto(app.base_url)
-        app.page.wait_for_load_state("networkidle")  # önceki dildeki sayfanın istekleri bitsin
-        app.page.evaluate("([key, value]) => localStorage.setItem(key, value)", [LANGUAGE_KEY, language])
-        seen.clear()
-        app.page.goto(app.base_url)
-        wait_for_chart(app, {"en": "Volume", "de": "Volumen"}.get(language, "Hacim"))
-        assert any("/api/candles" in url for url, _ in seen)
-        assert {header for _, header in seen} == expected, seen
-    assert app.problems == []
-
-
 # --- G-450: Deutsch ---------------------------------------------------------------------------------------------------
 
 GERMAN_ONLY_FOREIGN = "çğışÇĞİŞ"  # ö ve ü Almancada da var
@@ -389,10 +380,6 @@ def test_choosing_german_translates_the_page_and_formats_numbers(app):
     app.page.click("#ayarlar")
     assert app.page.inner_text("#ayarlar-baslik") == "Einstellungen"
     assert app.page.eval_on_selector("#ayarlar-dil", "s => s.selectedOptions[0].text") == "Deutsch"
-    # Gemini'ye giden istekler dili bildirir
-    with app.page.expect_request(lambda r: r.url.endswith("/api/symbols")) as request:
-        app.page.evaluate("() => fetch('/api/symbols')")
-    assert request.value.headers.get("x-vela-dil") == "de"
     assert app.problems == []
 
 

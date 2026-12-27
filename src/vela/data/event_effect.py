@@ -15,7 +15,7 @@ Bu ekran açıklama içindir ve 29.11.2024 sonrası fiyatı da okur; strateji te
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -28,21 +28,20 @@ FIRST_ROW = MEMORY + WEEK  # taban satırından önce bir yıllık haftalık de�
 UNUSUAL = 2.0
 PATH_BEFORE, PATH_AFTER = 20, 60  # küçük grafik: olaydan önce ve sonra kaç işlem günü
 WORLD = ("^GSPC", "^GDAXI", "^N225", "BZ=F", "GC=F")
+FEAR = "^VIX"  # Yağız 27.12: açılan olayda VIX de görünsün; öbürlerinden hep çok oynadığı için öne geçmez, en sonda durur
 OIL, OLD_OIL = "BZ=F", "CL=F"  # Brent'in fiyatı 2007'de başlar; öncesinde WTI
 OWN_INDEX = {"US": "^GSPC", "GB": "^FTSE", "DE": "^GDAXI", "FR": "^FCHI", "JP": "^N225", "IN": "^BSESN", "CN": "000001.SS"}
-SYMBOLS = tuple(dict.fromkeys((*WORLD, OLD_OIL, *OWN_INDEX.values())))
+SYMBOLS = tuple(dict.fromkeys((*WORLD, FEAR, OLD_OIL, *OWN_INDEX.values())))
 # Yahoo'nun günlük vadeli kapanışı oturum sonu (17.00) değil uzlaşma fiyatıdır. Ölçüm 26.12.2026, 19–21 gün, o saatteki
 # fiyattan ortanca fark: altın 13.30'da 0,8 bp (17.00'de 34), WTI 14.30'da 3,9 bp (21). Brent de en çok 14.30'a uyuyor.
 SETTLEMENT = {"GC=F": "13:30", "BZ=F": "14:30", "CL=F": "14:30"}
 NEW_YORK = ZoneInfo("America/New_York")
-TOKYO, TOKYO_LONGER = "^N225", pd.Timestamp("2024-11-05")  # Tokyo bu günden beri 15.30'da, öncesinde 15.00'te kapanır
 
 
 def _close_time(symbol: str, day: pd.Timestamp) -> datetime:
     clock = SETTLEMENT.get(symbol)
     if clock is None:
-        close = market_close.close_time(symbol, day)
-        return close - timedelta(minutes=30) if symbol == TOKYO and day < TOKYO_LONGER else close
+        return market_close.close_time(symbol, day)
     hour, minute = map(int, clock.split(":"))
     return datetime(day.year, day.month, day.day, hour, minute, tzinfo=NEW_YORK).astimezone(UTC)
 
@@ -88,15 +87,16 @@ def market_effect(close: pd.Series, base: int) -> dict | None:
             "unusual": strength is not None and strength >= UNUSUAL, "back": back, "watched": len(after)}
 
 
-def path(close: pd.Series, base: int) -> list[list]:
-    """Küçük grafik: [gün, tabana göre değişim]; taban günü 0'dır."""
-    part = close.iloc[max(0, base - PATH_BEFORE): base + PATH_AFTER + 1] / close.iloc[base] - 1
-    return [[day.strftime("%Y-%m-%d"), round(float(value), 4)] for day, value in part.items()]
+def path(close: pd.Series, base: int) -> dict:
+    """Küçük grafik: işlem günlerinin tabana göre değişimi; `path_at`: tabanın sırası (orada değer 0'dır)."""
+    first = max(0, base - PATH_BEFORE)
+    part = close.iloc[first: base + PATH_AFTER + 1] / close.iloc[base] - 1
+    return {"path": [round(float(value), 4) for value in part], "path_at": base - first}
 
 
 def effects(records: list[dict], closes: dict[str, pd.Series]) -> dict[str, list[dict]]:
-    """Kayıt → ölçülebilen piyasalar. Seçimde önce ülkenin kendi endeksi; kalanı en güçlü hareketten başlar. Grafik (`path`)
-    sadece ilk piyasada vardır. `closes`: sembol → pozitif, tarih sıralı günlük kapanış."""
+    """Kayıt → ölçülebilen piyasalar. Seçimde önce ülkenin kendi endeksi; kalanı en güçlü hareketten başlar, VIX en
+    sondadır. Her satırda küçük grafiği de (`path`) vardır. `closes`: sembol → pozitif, tarih sıralı günlük kapanış."""
     result = {}
     for record in records:
         own = OWN_INDEX.get(record.get("country", ""))
@@ -106,9 +106,10 @@ def effects(records: list[dict], closes: dict[str, pd.Series]) -> dict[str, list
             if row:
                 rows.append({**row, "own": symbol == own})
         rows.sort(key=lambda row: (not row["own"], -(row["strength"] or 0)))
-        for row in rows[:1]:
-            row["path"] = path(closes[row["symbol"]], row["base"])
+        if rows and (fear := measured(FEAR, record, closes)):
+            rows.append({**fear, "own": False})
         for row in rows:
+            row |= path(closes[row["symbol"]], row["base"])
             row["base"] = closes[row["symbol"]].index[row["base"]].strftime("%Y-%m-%d")
         result[record["id"]] = rows
     return result

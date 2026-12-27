@@ -16,7 +16,7 @@ from vela import site_mode
 from vela.ai_link import calls, guide, server, shape, tools
 from vela.data import fundamentals_pit
 from vela.data.rates import _REPO_RATES_DIR
-from vela.indicators.formula import parse_formula
+from vela.indicators.formula import SERIES_FUNCTIONS, parse_formula
 from vela.scan import presets
 from vela.research.own_code import checked_code
 from vela.ui import watchlists
@@ -237,7 +237,7 @@ def test_several_symbols_and_settings_in_one_call(assistant):
 
 def test_answers_stay_small(assistant):
     """G-1555: bağlantının harcadığı metin. Sınırlar 25.12 ölçümünün biraz üstüdür; aşılıyorsa ayrıntı `detail`e taşınmalı."""
-    assert len(json.dumps(tools.listing(), ensure_ascii=False)) < 17_200  # G-1761…G-1764: dört yeni araç
+    assert len(json.dumps(tools.listing(), ensure_ascii=False)) < 19_800  # G-1761…G-1764: dört yeni araç, G-1611: news_today, G-1618: üç Nedensellik aracı
     sizes = {"run_test": dict(code=HEDGED, symbols=["^NDX"]), "guide": dict(topic="indicators"), "scan_presets": {}, "overview": {}}
     limits = {"run_test": 2_600, "guide": 2_600, "scan_presets": 5_000, "overview": 1_600}
     for name, arguments in sizes.items():
@@ -360,6 +360,29 @@ def test_search_runs_with_luck_test_and_shows_in_history(assistant):
     assert assistant.use("get_result", id=f"arama-{grid['session_id']}")["candidates_total"] == 3
     moved = finished(assistant, assistant.use("start_search", mode="own", code=PLAIN, symbols=["^GSPC"], origin=f"arama-{grid['session_id']}"))
     assert next(row for row in history(assistant.client) if row.get("session_id") == moved["session_id"])["origin"].startswith("arama-")
+
+
+def test_many_ideas_run_as_one_search_with_the_users_request(assistant):
+    """G-1781: "Yapay zekayla" ekranının isteği; fikirler tek tabloda karşılaştırılır."""
+    assert "`codes`" in assistant.refused("start_search", mode="ideas", code=PLAIN, symbols=["^NDX"], note="x")
+    assert "`codes`" in assistant.refused("start_search", mode="own", code=PLAIN, codes=[PLAIN], symbols=["^NDX"])
+    assert "`note`" in assistant.refused("start_search", mode="ideas", codes=[PLAIN], symbols=["^NDX"])
+    assert "2. strateji" in assistant.refused("start_search", mode="ideas", codes=[PLAIN, "x = 1"], symbols=["^NDX"], note="x")
+    done = finished(assistant, assistant.use("start_search", mode="ideas", codes=[PLAIN, HEDGED], symbols=["^NDX"], note="Düşüşte korunan fikirler",
+                                             timeframe="1d", cost_bps=10, universe="", assumptions=tools.SCREEN_DEFAULTS))
+    assert done["request"] == "Düşüşte korunan fikirler" and done["evaluated"] == 2
+    assert all(row["luck_p"] is not None for row in rows_of(done["candidates"]))
+    assert assistant.client.get("/api/research/sessions").json()[0]["source"] == "yapay"
+
+
+def test_scan_formula_is_checked_without_scanning(assistant):
+    """G-1781: Tarayıcı'daki "İsteği kopyala"; formülü kullanıcı yapıştırıp kendisi tarar, orada geriye bakış sınırı yoktur."""
+    assert assistant.use("scan", check_only=True, condition="close > highest(close, 900) * 0.9 and fk() < 10")["ok"]
+    assert "mantıksal" in assistant.refused("scan", check_only=True, condition="close + 1")
+    text = assistant.raw("guide", topic="scan")["content"][0]["text"]
+    assert "Banka" in text.split("Sectors:")[1]
+    for name in SERIES_FUNCTIONS:
+        assert f"{name}(" in text, name
 
 
 def test_only_own_searches_can_be_stopped(assistant):

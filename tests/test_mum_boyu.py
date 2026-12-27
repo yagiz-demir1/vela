@@ -15,7 +15,7 @@ from vela.indicators.custom import embedded_source
 from vela.research import bars
 from vela.strategies.sandbox import run_strategy_code_many
 from vela.web.app import create_app
-from vela.web.assumptions import Assumptions, describe_for_model
+from vela.web.assumptions import Assumptions
 from vela.web.portfolio_measure import evaluate_universe
 
 BASE = "http://127.0.0.1:8000"
@@ -166,12 +166,6 @@ def test_hanging_code_cannot_lock_the_workshop_for_long():
     frames = {symbol: bars.day_candles(table) for symbol, table in hours.items()}
     bars.hourly_runner(run, hours, "1h")(FAST, frames)
     assert limits == [300.0]
-
-
-@pytest.mark.parametrize("timeframe, expected", [("4h", "sonraki mumun açılışında"), ("1w", "haftanın son işlem gününün")])
-def test_model_is_told_the_real_execution_time(timeframe, expected):
-    text = "\n".join([describe_for_model(Assumptions(), 10, bars.UNITS[timeframe]), *bars.for_model(timeframe)])
-    assert expected in text and "sinyal günün kapanışında" not in text and bars.NAMES[timeframe] in text
 
 
 @pytest.mark.parametrize("timeframe, count", [("2h", 2), ("4h", 4)])

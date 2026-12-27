@@ -5,12 +5,18 @@
 import { fetchMarketGroup, fetchMarketRates } from './api.js';
 import { changeText, decimal, tone, isoDay, formatPrice, withPercent, rateText } from './format.js';
 import { $, element, setBoxStatus } from './dom.js';
+import { flag } from './flags.js';
 import { bindPageButton, showPage } from './pages.js';
 
 const GROUPS = [['endeksler', 'Endeksler'], ['doviz', 'Döviz'], ['emtia', 'Emtia'], ['tahvil', 'Tahvil ve faiz']];
 const CARDS = [['XU100.IS', 'BIST 100'], ['^GDAXI', 'DAX'], ['^NDX', 'NASDAQ-100'], ['^GSPC', 'S&P 500'],
   ['USDTRY=X', 'Dolar / TL'], ['GC=F', 'Altın'], ['BZ=F', 'Brent petrol'], ['^TNX', 'ABD 10 yıllık faiz']];
 const TAB_KEY = 'vela.piyasa.sekme';
+const CURRENCY_KEY = 'vela.piyasa.para';
+// G-1801: seçim düğmelerinin adı ve sırası; burada olmayan para koduyla yazılır.
+const CURRENCY_NAMES = new Map([['USD', 'Dolar'], ['TRY', 'TL'], ['EUR', 'Euro'], ['GBP', 'Sterlin'], ['JPY', 'Yen'],
+  ['CHF', 'İsviçre frangı'], ['AUD', 'Avustralya doları'], ['NZD', 'Yeni Zelanda doları'], ['SEK', 'İsveç kronu'],
+  ['NOK', 'Norveç kronu']]);
 const MOVERS = 5;
 const PERIODS = [['1g', '1g'], ['1h', '1h'], ['1a', '1a'], ['3a', '3a'], ['ybb', 'YBB'], ['1y', '1y']];
 const SVG = 'http://www.w3.org/2000/svg';
@@ -79,9 +85,9 @@ export function commonDate(rows) {
   return [...counts].sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0]))[0]?.[0] ?? null;
 }
 
-/** Günün en çok artan ve düşenleri. Getiri (puan) ve VIX sayılmaz; o güne ait olmayan eski kapanış da sayılmaz. */
+/** Günün en çok artan ve düşenleri. Getiri (puan), VIX ve grafiği olmayan resmî seri (spot petrol) sayılmaz; o güne ait olmayan eski kapanış da sayılmaz. */
 export function movers(rows, date, count = MOVERS) {
-  const pool = rows.filter((row) => !row.error && row.unit !== 'puan' && row.symbol !== '^VIX'
+  const pool = rows.filter((row) => !row.error && row.unit !== 'puan' && !row.source && row.symbol !== '^VIX'
     && row.last_date >= date && Number.isFinite(row['1g'])).sort((a, b) => b['1g'] - a['1g']);
   return {
     up: pool.filter((row) => row['1g'] > 0).slice(0, count),
@@ -89,10 +95,25 @@ export function movers(rows, date, count = MOVERS) {
   };
 }
 
+/** Dövizde seçilebilen paralar: en az iki paritede geçenler (tek paritelik para "Hepsi"nde zaten bir satırdır). */
+export function currencyChoices(rows) {
+  const counts = new Map();
+  for (const row of rows) for (const code of row.name.split('/')) counts.set(code, (counts.get(code) ?? 0) + 1);
+  const order = [...CURRENCY_NAMES.keys()];
+  const rank = (code) => (order.includes(code) ? order.indexOf(code) : order.length);
+  return [...counts].filter(([, count]) => count > 1).map(([code]) => code)
+    .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+}
+
+export const hasCurrency = (row, code) => !code || row.name.split('/').includes(code);
+
 function summaryCard(item, label) {
   const button = symbolButton(item, 'piyasa-karti');
   const text = element('span', 'metin');
-  text.append(element('span', 'soluk-not', label), element('strong', '', lastText(item)),
+  const title = element('span', 'soluk-not');
+  if (item.country) title.append(flag(item.country));
+  title.append(element('span', '', label));
+  text.append(title, element('strong', '', lastText(item)),
     element('span', tone(item['1g']), changeText(item['1g'], item.unit)));
   button.append(text, sparkline(item.spark));
   return button;
@@ -134,19 +155,26 @@ function groupTable(group) {
     const row = element('tr');
     const name = element('td', 'ad');
     name.title = item.name ?? item.symbol;
-    const code = element('small', '', item.symbol);
+    if (item.country) name.append(flag(item.country));
+    const code = element('small', '', item.source ?? item.symbol);
     code.setAttribute('translate', 'no');
     name.append(element('span', '', item.name ?? ''), code, element('small', 'eski-tarih'));
     row.append(name);
+    if (group.group === 'doviz') row.dataset.parite = item.name;
     if (item.error) {
       const cell = element('td', 'soluk-not', item.error);
       cell.colSpan = PERIODS.length + 2;
       row.append(cell);
     } else {
-      row.dataset.sembol = item.symbol;
       row.dataset.tarih = item.last_date;
-      row.title = `${item.symbol} grafiğini aç`;
-      row.addEventListener('click', () => open(item.symbol));
+      if (item.source) {
+        row.dataset.seri = item.symbol;
+        row.title = `Kaynak: ${item.source}`;
+      } else {
+        row.dataset.sembol = item.symbol;
+        row.title = [`${item.symbol} grafiğini aç`, item.note].filter(Boolean).join(' · ');
+        row.addEventListener('click', () => open(item.symbol));
+      }
       row.append(element('td', '', lastText(item)));
       for (const [key] of PERIODS) row.append(element('td', tone(item[key]), changeText(item[key], item.unit)));
       const spark = element('td');
@@ -159,6 +187,32 @@ function groupTable(group) {
   const frame = element('div', 'tablo-cercevesi');
   frame.append(table);
   return frame;
+}
+
+/** Döviz tablosunun üstündeki para düğmeleri; seçim saklanır, satırlar yeniden istenmeden gizlenir. */
+function currencyFilter(rows, frame) {
+  const bar = element('div', 'piyasa-para');
+  bar.setAttribute('role', 'group');
+  bar.setAttribute('aria-label', 'Para birimi');
+  const codes = currencyChoices(rows);
+  const show = (selected) => {
+    for (const button of bar.children) button.setAttribute('aria-pressed', String(button.dataset.para === selected));
+    for (const row of frame.querySelectorAll('tr[data-parite]')) row.hidden = !hasCurrency({ name: row.dataset.parite }, selected);
+  };
+  bar.append(...['', ...codes].map((code) => {
+    const button = element('button', 'dugme', code ? CURRENCY_NAMES.get(code) ?? code : 'Hepsi');
+    button.type = 'button';
+    button.dataset.para = code;
+    button.addEventListener('click', () => {
+      try { localStorage.setItem(CURRENCY_KEY, code); } catch { /* sadece bu açılışta */ }
+      show(code);
+    });
+    return button;
+  }));
+  let stored = null;
+  try { stored = localStorage.getItem(CURRENCY_KEY); } catch { /* saklama kapalı */ }
+  show(codes.includes(stored) ? stored : '');
+  return bar;
 }
 
 function rateCard(item) {
@@ -226,7 +280,8 @@ async function load() {
     try {
       const data = await fetchMarketGroup(group);
       if (current !== request) return;
-      slots.get(group).replaceChildren(groupTable(data));
+      const table = groupTable(data);
+      slots.get(group).replaceChildren(...(group === 'doviz' ? [currencyFilter(data.rows, table), table] : [table]));
       count.textContent = String(data.rows.length);
       loaded.set(group, data.rows);
       renderSummary();

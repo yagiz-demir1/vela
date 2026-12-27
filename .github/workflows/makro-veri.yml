@@ -3,7 +3,7 @@ name: Makro veri ve faizler
 # Enflasyon ve makro seriler (işsizlik, GSYH, güven; G-352) BLS ve OECD'den indirilir (python -m vela.data.macro_update, G-118) ve veri/makro/ altına yazılır.
 # Politika faizleri ECB, New York Fed ve BIS'ten indirilir (python -m vela.data.rates_fetch, G-128); veri/faiz/ dosyalarına sadece
 # son tarihten sonraki kararlar eklenir.
-# Tahvil getirileri ve petrol (günlük; G-1473) ECB, Fed H.15 ve EIA'dan indirilir (python -m vela.data.daily_series) ve
+# Tahvil getirileri ve petrol (günlük; G-1473) ECB, Fed H.15, Bundesbank, Japonya Maliye Bakanlığı ve EIA'dan indirilir (python -m vela.data.daily_series) ve
 # veri/makro/gunluk/ altına yazılır.
 # Jeopolitik risk endeksi (GPR, günlük; G-427) matteoiacoviello.com'dan indirilir (python -m vela.data.gpr) ve
 # veri/jeopolitik/gpr.csv'ye yazılır (kaynak her pazartesi güncellenir).

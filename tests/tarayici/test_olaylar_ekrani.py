@@ -22,9 +22,7 @@ def market(symbol, d5, *, unusual=True, back=None, watched=250, own=False, path=
     row = {"symbol": symbol, "base": "2008-09-12", "d1": d5 / 2, "d5": d5, "d20": None, "strength": 3.0 if unusual else 0.4,
            "unusual": unusual, "back": back, "watched": watched, "own": own}
     if path:
-        days = [f"2008-{8 + i // 28:02d}-{i % 28 + 1:02d}" for i in range(20)] + ["2008-09-12"] + \
-               [f"2008-{10 + i // 28:02d}-{i % 28 + 1:02d}" for i in range(60)]
-        row["path"] = [[day, round((i - 20) * d5 / 60, 4)] for i, day in enumerate(days)]
+        row |= {"path": [round((i - 20) * d5 / 60, 4) for i in range(81)], "path_at": 20}
     return row
 
 
@@ -200,6 +198,17 @@ def test_failed_downloads_are_not_shown_as_missing_history(app):
     assert body.count("Fiyatlar alınamadı") == 2 and "Bu tarihin fiyatı yok" not in body
 
 
+def test_missing_vix_alone_does_not_explain_an_empty_event(app):
+    fake_prices(app, missing=["^VIX"])
+    app.open()
+    open_events(app)
+    app.page.wait_for_selector("#olaylar-durum button")
+    empty = next(name for name, rows in EFFECTS.items() if not rows)
+    open_record(app, empty)
+    body = app.page.inner_text("#olaylar-dosya")
+    assert "Bu tarihin fiyatı yok" in body and "Fiyatlar alınamadı" not in body
+
+
 def test_prices_arriving_late_keep_the_focus_and_the_title(app):
     waiting = []
     app.page.route(API, lambda route: waiting.append(route))
@@ -224,6 +233,23 @@ def test_prices_arriving_late_keep_the_focused_row(app):
     waiting[0].fulfill(json={"effects": EFFECTS, "missing": []})
     app.page.wait_for_selector("#olaylar-cetvel .olaylar-oran")
     assert app.page.evaluate("() => document.activeElement.dataset.kayit") == "us-tariffs-2025"
+
+
+def test_renewed_prices_keep_the_focused_market(app):
+    waiting = []
+    app.page.route(API, lambda route: waiting.append(route))
+    app.open()
+    with app.page.expect_request(API):
+        open_events(app)
+    open_record(app, "financial-crisis-2008")
+    waiting[0].fulfill(json={"effects": EFFECTS, "missing": ["^VIX"]})
+    app.page.wait_for_selector("#olaylar-dosya tbody tr")
+    with app.page.expect_request(API):
+        app.page.click("#olaylar-durum button")
+    app.page.click('#olaylar-dosya [data-cizgi="GC=F"]')
+    waiting[1].fulfill(json={"effects": EFFECTS, "missing": []})
+    app.page.wait_for_selector("#olaylar-durum", state="hidden")
+    assert app.page.evaluate("() => document.activeElement.dataset.cizgi") == "GC=F"
 
 
 def test_failed_daily_refresh_is_tried_again_on_the_next_visit(app):
@@ -268,6 +294,38 @@ def test_chart_labels_do_not_overlap_for_a_recent_event(app, language):
           return [...document.querySelectorAll('#olaylar-dosya svg .olaylar-eksen')].map((e) => e.getBoundingClientRect())
             .filter((b) => b.bottom > event.top && b.left < event.right && b.right > event.left).length; }""")
         assert gap == 0, days
+
+
+def test_clicked_market_shows_its_own_chart(app):
+    fake_prices(app, EFFECTS | {"financial-crisis-2008": [market("GC=F", 0.132, path=True), market("^GSPC", -0.1, path=True),
+                                                          market("^VIX", 1.404, path=True)]})
+    app.open()
+    open_events(app)
+    open_record(app, "financial-crisis-2008")
+    settle(app)
+    line = "#olaylar-dosya svg path"
+    app.page.add_style_tag(content=".olaylar-eksen { letter-spacing: 1.5px; }")  # geniş yazı tipi olan bilgisayar
+    first = app.page.get_attribute(line, "d")
+    assert app.page.get_attribute("#olaylar-dosya svg", "aria-label").startswith("Altın")
+    row = app.page.locator("#olaylar-dosya tbody tr", has_text="VIX")
+    row.locator("td").last.click()  # satırın her yeri tıklanır
+    assert app.page.get_attribute("#olaylar-dosya svg", "aria-label").startswith("VIX")
+    assert app.page.get_attribute(line, "d") != first
+    cut = app.page.evaluate("""() => {
+      const chart = document.querySelector('#olaylar-dosya svg');
+      return [...chart.querySelectorAll('text')].filter((e) => e.getBoundingClientRect().left < chart.getBoundingClientRect().left).length; }""")
+    assert cut == 0  # "+%140,4" hangi yazı tipiyle olursa olsun sığar
+    pressed = app.page.locator('#olaylar-dosya tbody button[aria-pressed="true"]')
+    assert pressed.count() == 1 and pressed.inner_text() == "VIX"
+    assert app.page.evaluate("() => document.activeElement.dataset.cizgi") == "^VIX"
+    assert "Altın eski seviyesine dönmedi" in app.page.inner_text("#olaylar-dosya")  # süre kutusu ilk piyasayı anlatır
+
+    app.page.set_viewport_size({"width": 900, "height": 800})  # en değişince seçilen piyasa kalır
+    assert app.page.get_attribute("#olaylar-dosya svg", "aria-label").startswith("VIX")
+    app.page.keyboard.press("Escape")
+    open_record(app, "us-tariffs-2025")
+    assert app.page.get_attribute("#olaylar-dosya svg", "aria-label").startswith("DAX")
+    assert app.problems == []
 
 
 def test_no_movement_when_the_system_asks_for_less(browser, server):
@@ -344,6 +402,7 @@ def test_real_server_answer_fills_the_page(app):
     open_events(app)
     open_record(app, "us-tariffs-2025")
     app.page.wait_for_selector("#olaylar-dosya tbody tr", timeout=60_000)
-    assert app.page.locator("#olaylar-dosya tbody tr").count() == 5
+    assert app.page.locator("#olaylar-dosya tbody tr").count() == 6
+    assert "VIX" in app.page.locator("#olaylar-dosya tbody tr").last.inner_text()
     assert app.page.locator("#olaylar-dosya svg path").count() == 1
     assert app.problems == []

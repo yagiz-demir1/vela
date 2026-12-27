@@ -4,3 +4,8 @@ Copyright (c) TradingView, Inc. https://www.tradingview.com/
 Sürüm: 5.3.0 (npm: lightweight-charts). Lisans: Apache 2.0 (LIGHTWEIGHT-CHARTS-LICENSE.txt).
 Lisans, TradingView'e atıf ve https://www.tradingview.com/ bağlantısı istiyor: sayfanın altında ve
 index.html'in altındaki atıf satırıyla verilir (grafikteki logo 06.12'de kapatıldı; atıf satırı kaldırılmamalı).
+
+country-flag-icons (bayrak/)
+Copyright (c) 2020 @catamphetamine
+
+Sürüm: 1.6.20 (npm: country-flag-icons, 3x2). Lisans: MIT (bayrak/LICENSE.txt). Windows bayrak emojisi göstermediği için resim kullanılır.

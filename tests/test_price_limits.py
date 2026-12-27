@@ -18,7 +18,7 @@ from vela.metrics import equity_metrics
 from vela.strategies.python_strategy import compile_strategy, lookahead_dates
 from vela.ui import watchlists
 from vela.web.app import create_app
-from vela.web.assumptions import Assumptions, describe_for_model
+from vela.web.assumptions import Assumptions
 
 BASE = "http://127.0.0.1:8000"
 OWN = {"Origin": BASE}
@@ -101,8 +101,6 @@ def test_restrict_price_limits_note_and_markets():
 
 def test_server_default_is_old_behaviour():
     assert Assumptions().limits == "none"
-    assert "Tavan/taban" in describe_for_model(Assumptions(limits="market"), 10)
-    assert "Tavan/taban" not in describe_for_model(Assumptions(), 10)
 
 
 # --- Web ------------------------------------------------------------------------------------------------------

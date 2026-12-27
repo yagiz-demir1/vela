@@ -1,4 +1,4 @@
-"""G-099: Araştırma API'si (sahte model ve aynı süreçte çalıştırma; ağa çıkılmaz)."""
+"""G-099: Strateji araması API'si (kod aynı süreçte çalışır; ağa çıkılmaz)."""
 
 import threading
 import time
@@ -36,29 +36,24 @@ def in_process(code, frames, params=None, timeout=None, memory_mb=1024, lookahea
             "lookahead": {s: lookahead_dates(strategy, frames[s]) for s in list(frames)[:1]}}
 
 
-class Proposer:
-    def __init__(self, batches, gate=None):
-        self.batches, self.gate, self.model, self.usage, self.seen_frames = list(batches), gate, "sahte", {}, None
-
-    def propose(self, request, history, count):
-        if self.gate is not None:
-            self.gate.wait(10)
-        return self.batches.pop(0)[:count] if self.batches else []
-
-
 @pytest.fixture
 def make(tmp_path, monkeypatch):
     monkeypatch.setenv("VELA_HOLDOUT_START", "2024-01-01")
     seen = {}
 
     def runner(code, frames, **kwargs):
+        if gate is not None:
+            gate.wait(10)
         seen["last_date"] = max(df.index.max() for df in frames.values())
         return in_process(code, frames)
 
-    def _make(batches=([MA, ALWAYS],), gate=None, proposer=None):
-        factory = proposer or (lambda keys: Proposer(batches, gate))
+    gate = None
+
+    def _make(wait_for=None):
+        nonlocal gate
+        gate = wait_for
         app = create_app(source=source, store_root=tmp_path / "depo", results_db=tmp_path / "sonuc.sqlite",
-                         research_proposer=factory, research_runner=runner)
+                         research_runner=runner)
         app.seen = seen
         return TestClient(app, base_url=BASE)
 
@@ -66,8 +61,8 @@ def make(tmp_path, monkeypatch):
 
 
 def start(client, **body):
-    return client.post("/api/research/start", json={"request": "Trend stratejileri bul", "universe": "Emtia",
-                                                    "budget": 2, "cost_bps": 10, **body}, headers=OWN)
+    return client.post("/api/research/start", json={"request": "Trend stratejileri bul", "universe": "Emtia", "source": "yapay",
+                                                    "codes": [MA, ALWAYS], "budget": 2, "cost_bps": 10, **body}, headers=OWN)
 
 
 def wait_done(client, session_id, timeout=30):
@@ -78,29 +73,6 @@ def wait_done(client, session_id, timeout=30):
             return data
         time.sleep(0.05)
     raise AssertionError("Araştırma bitmedi")
-
-
-def test_keys_endpoint_never_returns_values(make, tmp_path, monkeypatch):
-    key_path = str((tmp_path / "anahtarlar.env").resolve())  # tests/conftest.py: VELA_ANAHTAR_DOSYASI
-    client = make(proposer=None)
-    assert client.get("/api/research/keys").json() == {"free": False, "paid": False, "required": False,
-                                                       "file": key_path}
-    real = TestClient(create_app(source=source, store_root=tmp_path / "d2", results_db=tmp_path / "s2.sqlite"),
-                      base_url=BASE)
-    assert real.get("/api/research/keys").json() == {"free": False, "paid": False, "required": True,
-                                                     "file": key_path}
-    (tmp_path / "anahtarlar.env").write_text("GEMINI_API_KEY=gizli-1\nGEMINI_UCRETLI_API_KEY=gizli-2\n",
-                                             encoding="utf-8")
-    response = real.get("/api/research/keys")
-    assert response.json() == {"free": True, "paid": True, "required": True, "file": key_path}
-    assert "gizli" not in response.text
-
-
-def test_without_key_start_is_400(tmp_path):
-    real = TestClient(create_app(source=source, store_root=tmp_path / "d", results_db=tmp_path / "s.sqlite"),
-                      base_url=BASE)
-    response = start(real)
-    assert response.status_code == 400 and "anahtar" in response.json()["detail"].lower()
 
 
 def test_universes_are_watchlists(make):
@@ -119,15 +91,15 @@ def test_research_runs_in_background_on_development_data_and_is_summarised(make,
     assert data["period"] == {"cutoff": "2024-01-01", "start": "2016-01-01", "end": "2023-12-29", "early_missing": False,
                               "missing": roll_notes(["BZ=F", "CL=F", "NG=F", "ZC=F", "ZW=F"])}  # G-1520
     assert client.app.seen["last_date"] < pd.Timestamp("2024-01-01")  # model ve kod final verisini görmedi
-    assert data["model"] == "sahte"
+    assert data["model"] == "yapay zekân" and data["session"]["source"] == "yapay"
     assert count_trials(str(tmp_path / "sonuc.sqlite"), "gelistirme", source="arastirma") == 2
     assert client.get("/api/research/sessions").json()[0]["id"] == data["session"]["id"]
 
 
 def test_one_research_at_a_time_and_stop(make):
     gate = threading.Event()
-    client = make(batches=[[MA]] * 5, gate=gate)
-    first = start(client, budget=5).json()["session_id"]
+    client = make(wait_for=gate)
+    first = start(client, codes=[MA.replace("20", str(days)) for days in range(20, 25)]).json()["session_id"]
     assert start(client).status_code == 409
     assert client.post(f"/api/research/{first}/stop", headers=OWN).status_code == 200
     gate.set()
@@ -269,55 +241,16 @@ def test_template_source_needs_no_key_and_counts_as_sablon(tmp_path):
     assert response.status_code == 200, response.text
     data = wait_done(real, response.json()["session_id"])
     assert data["session"]["status"] == "bitti" and data["session"]["source"] == "sablon"
-    assert data["model"] == "kalıplarla backtest" and len(data["candidates"]) == 2
+    assert data["model"] == "indikatörlerle" and len(data["candidates"]) == 2
     assert data["session"]["usage"]["usd"] == 0
     assert count_trials(str(tmp_path / "s.sqlite"), "gelistirme", source="sablon") == 2
     assert start(real, source="baska").status_code == 422
-    empty = start(real, request="")  # Gemini'de istek gerekir
+    empty = start(real, request="")  # yapay zekâ fikirlerinde istek gerekir
     assert empty.status_code == 400 and "boş olamaz" in empty.json()["detail"]
 
 
-def test_candidates_per_request_is_five_to_ten(make):
-    """G-811: istek başına aday sayısı 5–10 (varsayılan 10)."""
-    client = make()
-    assert start(client, per_request=4).status_code == 422 and start(client, per_request=11).status_code == 422
-    seen = []
-
-    class Recording(Proposer):
-        def propose(self, request, history, count):
-            seen.append(count)
-            return super().propose(request, history, count)
-
-    client = make(proposer=lambda keys: Recording([[MA, ALWAYS]] * 3))
-    response = start(client, budget=2, per_request=5)
-    wait_done(client, response.json()["session_id"])
-    assert seen[0] == 2  # bütçe küçükse bütçe kadar
-    client = make(proposer=lambda keys: Recording([[MA, ALWAYS]] * 10))
-    data = wait_done(client, start(client, budget=12, per_request=7).json()["session_id"])
-    assert seen[1] == 7 and data["session"]["status"] in {"bitti"}
-
-
-def test_template_source_does_not_depend_on_per_request(tmp_path, monkeypatch):
-    """G-903: "Aday / istek" yalnız yapay zekâ içindir; kalıp kaynağında gönderilse de sonucu ve parça boyunu değiştirmez."""
-    from vela.research.template_scan import TemplateProposer
-
-    asked = []
-    original = TemplateProposer.propose
-    monkeypatch.setattr(TemplateProposer, "propose",
-                        lambda self, request, history, count: asked.append(count) or original(self, request, history, count))
-    runs = []
-    for per_request in (5, 10):
-        folder = tmp_path / str(per_request)
-        folder.mkdir()
-        client = real_client(folder)
-        data = wait_done(client, start(client, source="sablon", request="", budget=7, per_request=per_request).json()["session_id"])
-        runs.append([row["code"] for row in data["candidates"]])
-    assert runs[0] == runs[1] and len(runs[0]) == 7
-    assert asked[: len(asked) // 2] == asked[len(asked) // 2:], asked
-
-
 def real_client(tmp_path):
-    """Gemini'siz uygulama (anahtar yok); kod aynı süreçte çalışır."""
+    """Kod aynı süreçte çalışır."""
     return TestClient(create_app(source=source, store_root=tmp_path / "d", results_db=tmp_path / "s.sqlite",
                                  research_runner=lambda code, frames, **kw: in_process(code, frames)), base_url=BASE)
 
@@ -472,6 +405,7 @@ def test_big_search_answer_is_light_and_the_full_candidate_is_read_alone(tmp_pat
         for key in ("chance_p", "edge", "decision", "code", "code_params", "few_trades"):
             assert small[key] == whole[key], key
         alone = real.get(f"/api/research/candidates/{small['id']}").json()
+        assert alone["result"]["details"].pop("trade_list")["rows"]  # G-1820: işlem listesi yalnız burada
         assert alone["result"] == whole["result"]
     assert light["param_average"] == full["param_average"] is not None
     assert light["param_map"] == full["param_map"] and light["trials"] == full["trials"]
@@ -510,7 +444,7 @@ def test_symbols_are_fetched_together_and_patiently_before_the_search(tmp_path):
 
     app, asked = FastAPI(), []
     register_research_routes(app, read_daily=lambda symbol: source(symbol, None, None), results_db=str(tmp_path / "s.sqlite"),
-                             check_own_page=lambda request: None, proposer_factory=lambda keys: Proposer(([ALWAYS],)),
+                             check_own_page=lambda request: None,
                              runner=in_process, prefetch=lambda symbols: asked.append((symbols, yahoo_errors.deadline())))
     client = TestClient(app, base_url=BASE)
     data = wait_done(client, start(client, budget=1).json()["session_id"])
@@ -656,3 +590,38 @@ def test_templates_are_tried_again_only_when_the_conditions_change(tmp_path):  #
     assert len(first) == 2 and not set(first) & set(codes(assumptions=fixed))
     assert codes(assumptions=fixed, cost_bps=25) == first
     assert codes(assumptions={**fixed, "cash": "none"}) == first
+
+
+# --- G-1781: bağlı yapay zekânın fikirleri; Velmast dil modeli çağırmaz ve anahtar istemez (Yağız 27.12) ---
+
+
+def test_ideas_of_the_connected_ai_are_checked_before_the_search(tmp_path):
+    client = real_client(tmp_path)
+    broken = start(client, codes=[MA, "x = 1"])
+    assert broken.status_code == 400 and broken.json()["detail"].startswith("2. strateji: ")
+    assert "en az bir" in start(client, codes=[]).json()["detail"]
+    assert start(client, codes=[MA] * 41).status_code == 422
+    assert client.get("/api/research/sessions").json() == []
+    mixed = start(client, codes=["# Mum: 1w\n" + MA, ALWAYS])
+    assert mixed.status_code == 400 and "farklı mumlarla" in mixed.json()["detail"]
+    data = wait_done(client, start(client, codes=[MA, ALWAYS, MA]).json()["session_id"])
+    assert data["session"]["budget"] == 2 and [row["name"] for row in data["candidates"]] == ["Ortalama üstü", "Hep içeride"]
+    weekly = wait_done(client, start(client, codes=["# Mum: 1w\n" + MA, "# Mum: 1w\n" + ALWAYS]).json()["session_id"])
+    assert weekly["session"]["timeframe"] == "1w"
+
+
+def test_one_broken_idea_does_not_stop_the_others(tmp_path):
+    crash = '@strateji(ad="Çöken")\ndef c(f, g, p):\n    return f.close > g.sma(-1), f.close < 0\n'
+    client = real_client(tmp_path)
+    data = wait_done(client, start(client, codes=[crash, ALWAYS]).json()["session_id"])
+    assert data["session"]["status"] == "bitti"
+    assert [bool(row["error"]) for row in data["candidates"]] == [True, False]
+    assert data["session"]["message"].startswith("Bazı fikirler çalışmadı")
+
+
+def test_the_program_has_no_key_and_no_model_of_its_own(tmp_path):
+    client = real_client(tmp_path)
+    assert start(client, source="gemini").status_code == 422
+    for path in ("/api/gemini-anahtari", "/api/research/keys"):
+        assert client.get(path).status_code in (404, 422), path
+    assert client.post("/api/scan/natural", json={"text": "RSI 30 altı"}, headers=OWN).status_code in (404, 405)

@@ -1,5 +1,12 @@
 """G-1675…G-1679: Genel bakış sayfası: özet kartları, günün en çok artan/düşenleri, grup sekmeleri, tek tarih."""
 
+import os
+from pathlib import Path
+
+import pandas as pd
+
+from vela.data import daily_series
+
 CARDS = ["XU100.IS", "^GDAXI", "^NDX", "^GSPC", "USDTRY=X", "GC=F", "BZ=F", "^TNX"]
 
 
@@ -70,4 +77,50 @@ def test_narrow_window_scrolls_as_a_whole_and_keeps_all_columns(app):
     assert wide <= 0 and table <= 0
     app.page.eval_on_selector("#piyasa-icerik", "e => e.scrollTo(0, e.scrollHeight)")
     assert app.page.eval_on_selector("#piyasa-tarih", "e => e.getBoundingClientRect().bottom") < 0
+    assert app.problems == []
+
+
+def test_indexes_carry_their_country_flag(app):
+    open_overview(app)
+    # Her satırda bir bayrak var ve resmi gerçekten yüklenir (resimler tablodan sonra iner: beklenir).
+    app.page.wait_for_function("""() => {
+        const rows = [...document.querySelectorAll('#piyasa-gruplari table[data-grup="endeksler"] tbody tr')];
+        return rows.length > 0 && rows.every((r) => r.querySelector('td.ad img.bayrak')?.naturalWidth > 0);
+    }""")
+    row = app.page.locator('tr[data-sembol="^N225"] img.bayrak')
+    assert row.get_attribute("src").endswith("/jp.svg")
+    assert app.page.locator('#piyasa-kartlar [data-sembol="^GDAXI"] img.bayrak').count() == 1
+    assert app.page.locator('table[data-grup="doviz"] img.bayrak').count() == 0
+
+
+def test_currency_buttons_filter_pairs_and_remember_the_choice(app):
+    open_overview(app)
+    app.page.click('#piyasa-grup-sekmeleri button[data-grup="doviz"]')
+    visible = ("() => [...document.querySelectorAll('table[data-grup=\"doviz\"] tbody tr')]"
+               ".filter(r => r.offsetParent).map(r => r.dataset.parite)")
+    everything = app.page.evaluate(visible)
+    app.page.click('.piyasa-para button[data-para="TRY"]')
+    assert app.page.evaluate(visible) == [pair for pair in everything if "TRY" in pair.split("/")] != []
+    app.page.click('.piyasa-para button[data-para="EUR"]')
+    euro = app.page.evaluate(visible)
+    assert euro == [pair for pair in everything if "EUR" in pair.split("/")] and "EUR/USD" in euro
+    open_overview(app)
+    assert app.page.evaluate(visible) == euro
+    app.page.click('.piyasa-para button[data-para=""]')
+    assert app.page.evaluate(visible) == everything
+    assert app.problems == []
+
+
+def test_official_series_row_names_its_source_and_opens_no_chart(app):
+    folder = Path(os.environ["VELA_MAKRO_DIR"])
+    daily_series.save("petrol_wti", pd.Series([90.0, 80.0], index=pd.DatetimeIndex(["2026-11-26", "2026-11-27"])), folder)
+    open_overview(app)
+    app.page.click('#piyasa-grup-sekmeleri button[data-grup="emtia"]')
+    row = app.page.locator('tr[data-seri="seri:petrol_wti"]')
+    assert "WTI petrol (spot)" in row.inner_text() and "EIA" in row.inner_text()
+    assert "vadeli" not in app.page.inner_text('table[data-grup="emtia"]').lower()
+    assert "Vadeli sözleşme fiyatı" in app.page.get_attribute('tr[data-sembol="GC=F"]', "title")
+    row.click()
+    assert app.page.is_visible("#piyasa")
+    assert app.page.locator('#piyasa-dusen [data-sembol^="seri:"]').count() == 0
     assert app.problems == []

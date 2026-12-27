@@ -5,13 +5,13 @@
 // G-806 (18.12): "Varlık türüne göre" grubu: endeksler, emtialar, vadeliler sabit sepet olarak test edilir.
 // G-830: aynı seçici Parametre arama sekmesinde de kullanılır (`createSymbolPicker(önek)`: kimlikler `<önek>-evren`…,
 // saklama `vela.<önek>.evren` ve `vela.<önek>.semboller`).
-// Hisse listesi seçiliyken bugünkü üyelerin geçmişe taşındığı (sonuç iyimser) yazılır; üyelik geçmişi olan listede
-// (G-1032: S&P 500, DAX 40) hisselerin sadece endekste oldukları günlerde sayıldığı yazılır.
+// Hisse listesi seçiliyken "?"te bugünkü üyelerin geçmişe taşındığı (sonuç iyimser) yazar; üyelik geçmişi olan listede
+// (G-1032: S&P 500, DAX 40) hisselerin sadece endekste oldukları günlerde sayıldığı yazar.
 // G-827 (19.12 "hisseler, vadelilerin kendisini seçebilelim"): kendi seçimindeki sembol listesi varlık türüne
 // göre gruplu (Hisseler, Vadeliler, Endeksler, Emtialar, Döviz, Diğer); `=F` ile biten her sembol vadelidir.
 
 import { fetchAssetTypes, fetchSymbols, fetchUniverses } from './api.js';
-import { $, element } from './dom.js';
+import { $, element, tipMark } from './dom.js';
 import { isoDay } from './format.js';
 import { searchable } from './select-search.js';
 
@@ -132,30 +132,24 @@ export function createSymbolPicker(prefix, onChange = () => {}) {
     if (own) loadSymbolOptions();
     const note = node('endeks-notu');
     const option = select.selectedOptions[0];
-    let text = '';
-    let detail = '';
+    const { gecmis: since, tahmin: estimated, endeks: index } = option?.dataset ?? {};
+    const lines = [];
     if (select.value.startsWith(ON_INDEX)) {
-      text = `Fikirler sadece ${option.dataset.endeks} üzerinde test edilir (tek sembol); al-tut da `
-        + `endeksi alıp tutmaktır. ${PERFORMANCE_INDEXES.has(option.dataset.endeks)
-          ? 'Endeks getiri endeksidir: temettüler dahil.' : 'Endeks fiyat endeksidir: temettüler dahil değil.'}`;
+      lines.push(`Fikirler sadece ${index} üzerinde test edilir (tek sembol); al-tut da `
+        + `endeksi alıp tutmaktır. ${PERFORMANCE_INDEXES.has(index)
+          ? 'Endeks getiri endeksidir: temettüler dahil.' : 'Endeks fiyat endeksidir: temettüler dahil değil.'}`, EARLY_NOTES[index]);
     } else if (select.value.startsWith(ASSET_TYPE)) {
-      text = ASSET_NOTES[select.value.slice(ASSET_TYPE.length)] ?? '';
-    } else if (option?.dataset.gecmis) {
-      text = 'Her hisse sadece endekste olduğu günlerde sayılır.'; // G-1645: ayrıntı üzerine gelince
-      detail = `Üyelik geçmişi ${isoDay(option.dataset.gecmis)} gününden beri. `
-        + 'Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.';
-      if (option.dataset.tahmin) { // G-995: BIST'in eski üyelikleri resmî liste değil
-        detail = `Üyelik geçmişi ${isoDay(option.dataset.gecmis)} gününden beri; ${isoDay(option.dataset.tahmin)} öncesi tahmin. `
-          + 'Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.';
-      }
+      lines.push(ASSET_NOTES[select.value.slice(ASSET_TYPE.length)]);
+    } else if (since) {
+      lines.push('Her hisse sadece endekste olduğu günlerde sayılır.',
+        `${estimated ? `Üyelik geçmişi ${isoDay(since)} gününden beri; ${isoDay(estimated)} öncesi tahmin. ` // G-995: BIST'in eski üyelikleri resmî liste değil
+          : `Üyelik geçmişi ${isoDay(since)} gününden beri. `}Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.`);
     } else if (option?.dataset.hisse === '1') {
-      text = STOCK_NOTE;
+      lines.push(STOCK_NOTE);
     }
-    note.hidden = !text;
-    note.title = detail;
-    note.classList.toggle('ayrintili', Boolean(detail));
-    const early = select.value.startsWith(ON_INDEX) ? EARLY_NOTES[option.dataset.endeks] : null;
-    note.replaceChildren(text, ...(early ? [' ', element('span', '', early)] : []));
+    const shown = lines.filter(Boolean); // G-1851: açıklama yazı olarak durmaz, "?"in üzerine gelince okunur
+    note.hidden = !shown.length;
+    note.replaceChildren(...(shown.length ? [tipMark(...shown.map((text) => element('span', '', text)))] : []));
   }
 
   /** Evren kutusunu doldurur (bir kez) ve kayıtlı seçimi geri yükler. */

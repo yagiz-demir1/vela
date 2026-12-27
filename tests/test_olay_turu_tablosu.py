@@ -5,6 +5,8 @@ Fiyatlar elle kurulur: kapanış 100'dür, olaydan sonraki günlerde verilen de�
 
 from __future__ import annotations
 
+import time
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -224,3 +226,15 @@ def test_api_says_how_many_alarms_chance_alone_would_give(client):
               if span["chance"] is not None]
     assert values and answer["luck"] == {"tests": len(values), "limit": 0.05, "expected": round(len(values) * 0.05, 1),
                                          "found": sum(value < 0.05 for value in values)}
+
+
+def test_all_tables_are_ready_within_a_second():
+    """G-1610: fiyatlar hazırken bütün türler 1 saniyeden kısa sürede hesaplanır (ölçülen 0,2 sn; şans hesabı dahil)."""
+    rng = np.random.default_rng(3)
+    days = pd.bdate_range("2000-01-03", periods=7_000)
+    closes = {symbol: walk(rng, len(days)).set_axis(days) for symbol in event_effect.SYMBOLS}
+    started = time.perf_counter()
+    markets = [market for kind in world_events_api.event_types()
+               for market in event_type_table.tables(kind["id"], world_events_api.world_events(), closes, None)]
+    assert time.perf_counter() - started < 1.0
+    assert event_type_table.luck(markets)["tests"] >= 40

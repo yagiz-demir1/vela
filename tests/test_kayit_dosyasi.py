@@ -10,11 +10,18 @@ import pytest
 from fastapi.testclient import TestClient
 
 from vela.data import deletions, user_file
-from vela.ui import alarms, drawings, watchlists
+from vela.ui import alarms, block_notes, drawings, watchlists
 from vela.web.app import create_app
 
 LINE = {"id": "a", "type": "yatay", "color": "#2962ff", "points": [{"time": 1, "price": 2.0}]}
 PRICE = {"symbol": "AAPL", "kind": "fiyat", "op": "ustune", "level": 110}
+
+
+def note(symbol):
+    return block_notes.save(symbol, start="2024-04-15", end="2024-04-17", day="2024-04-17", sector=False, text="Not", other="",
+                            sources=[{"title": "Haber", "url": "https://www.example.com/a"}])
+
+
 # Dosya, iki kayıt ekleyen iş, bir kayıt daha ekleyen iş, kayıtları okuyan iş
 STORES = {
     "alarm": ("VELA_ALARM_DOSYASI", lambda: [alarms.add_alarm(PRICE), alarms.add_alarm(PRICE)],
@@ -26,6 +33,8 @@ STORES = {
     "cizim": ("VELA_CIZIM_DOSYASI", lambda: [drawings.save_drawings("AAPL", [LINE]), drawings.save_drawings("NVDA", [LINE])],
               lambda: drawings.change_drawings("SAP.DE", [LINE], []),
               lambda: sum(len(drawings.load_drawings(s)) for s in ("AAPL", "NVDA", "SAP.DE"))),
+    "blok-notu": ("VELA_BLOK_NOT_DOSYASI", lambda: [note("AAPL"), note("NVDA")], lambda: note("PLD"),
+                  lambda: sum(len(block_notes.notes(s, sector=False)) for s in ("AAPL", "NVDA", "PLD"))),
     "silinen": ("VELA_SILINENLER_DOSYASI", lambda: deletions.update_deleted("liste", added=["Bir", "İki"]),
                 lambda: deletions.update_deleted("cizim", added=["AAPL"]),
                 lambda: len(deletions.deleted_keys("liste")) + len(deletions.deleted_keys("cizim"))),

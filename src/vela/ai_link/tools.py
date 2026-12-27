@@ -1,7 +1,7 @@
 """Yardımcının araçları (G-1553). Her araç programın var olan bir yolunu çağırır; kendi hesabı yoktur.
 
 Bilerek olmayanlar: final dönemi (hiçbir aracın dönem ya da sınır alanı yok, yazılırsa istek reddedilir), silme, üstüne yazma,
-kâğıt işlem, alarm, anahtarlar, yedek, hesap ve Gemini'ye giden (ücretli olabilen) işler. Mumlar da verilmez: veriye elle bakıp
+kâğıt işlem, alarm, yedek ve hesap işleri. Mumlar da verilmez: veriye elle bakıp
 kural seçmek deneme sayılmadan veriyi tüketirdi.
 """
 
@@ -12,19 +12,20 @@ import asyncio
 import time
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Any, Awaitable, Callable, Literal
+from typing import Annotated, Any, Awaitable, Callable, Literal
 
 from pydantic import ConfigDict, Field, model_validator
 
-from vela.ai_link import access, guide, pages, shape
+from vela.ai_link import access, causes, guide, pages, shape
 from vela.ai_link.calls import WAIT, Api, Args, Jobs, ToolError
 from vela.indicators.formula import SERIES_FUNCTIONS, _number, parse_formula
 from vela.scan import presets
+from vela.scan.check import check_formula
 from vela.ui.saved_strategies import MAX_CODE
 from vela.validation.holdout import holdout_start
 from vela.web.assumptions import Assumptions
 from vela.web.portfolio_api import Sleeve
-from vela.web.research_api import MAX_PICKED, ParamRange
+from vela.web.research_api import MAX_IDEAS, MAX_PICKED, ParamRange
 from vela.web.risk_settings import RiskSettings
 from vela.web.tax_settings import TaxSettings
 from vela.web.ui_settings_api import add_favorite, favorite_lists
@@ -79,7 +80,7 @@ class RiskConditions(Conditions):
 
 class GuideArgs(Args):
     topic: Literal[guide.TOPICS]
-    find: str = Field(default="", max_length=100, description="For indicators and examples: words to look for; empty lists the names")
+    find: str = Field(default="", max_length=100, description="For indicators and examples; empty lists the names")
 
 
 class SymbolArgs(Args):
@@ -147,9 +148,11 @@ class MixArgs(RiskConditions):
 
 
 class SearchArgs(Conditions):
-    mode: Literal["own", "grid", "templates"] = Field(description="own: this code as it is. grid: every combination of `ranges`, each one a trial. "
+    mode: Literal["own", "ideas", "grid", "templates"] = Field(description="own: this code as it is. ideas: different strategies in `codes`. "
+                                                                  "grid: every combination of `ranges`, each one a trial. "
                                                                   "templates: the app's ready-made strategies")
     code: str = Field(default="", max_length=MAX_CODE)
+    codes: list[Annotated[str, Field(min_length=1, max_length=MAX_CODE)]] = Field(default_factory=list, max_length=MAX_IDEAS)
     ranges: dict[str, StrictRange] = Field(default_factory=dict, max_length=20, description="For grid: parameter name to start, stop, step")
     symbols: list[str] = Field(default_factory=list, max_length=MAX_PICKED, description="One or more symbols; or give universe or asset_type")
     universe: str = ""
@@ -158,8 +161,16 @@ class SearchArgs(Conditions):
     timeframe: Candle | None = CANDLE
     start: date | None = None
     budget: int = Field(default=20, ge=1, le=100, description="For templates: how many to try")
-    note: str = Field(default="", max_length=500, description="The idea in one sentence")
+    note: str = Field(default="", max_length=500, description="The idea, or what the user asked for")
     origin: str | None = Field(default=None, description="Id of the result this strategy came from")
+
+    @model_validator(mode="after")
+    def _ideas_are_complete(self):
+        if (self.mode == "ideas") != bool(self.codes):
+            raise ValueError("mode 'ideas' needs `codes`; the other modes use `code`")
+        if self.mode == "ideas" and not self.note.strip():
+            raise ValueError("mode 'ideas' needs `note`: what the user asked for")
+        return self
 
 
 class SearchResultArgs(Args):
@@ -211,9 +222,16 @@ class SaveArgs(Args):
 
 class ScanArgs(Args):
     condition: str = Field(min_length=1, max_length=5000, description="Formula, e.g. 'rsi(close, 14) < 30 and close > sma(close, 200)'")
-    universe: str = Field(description="Name of a list from overview")
+    universe: str = Field(default="", description="Name of a list from overview")
     sector: str = ""
     limit: int = Field(default=30, ge=1, le=300)
+    check_only: bool = Field(default=False, description="Only check a formula the user will run in the app")
+
+    @model_validator(mode="after")
+    def _universe_is_given(self):
+        if not (self.universe or self.check_only):
+            raise ValueError("`universe` is needed")
+        return self
 
 
 class PresetArgs(Args):
@@ -242,6 +260,8 @@ async def _overview(context: Context, args: NoArgs) -> dict:
 
 async def _guide(context: Context, args: GuideArgs) -> str:
     text = guide.topic_text(args.topic, SCREEN_DEFAULTS, args.find)
+    if args.topic == "scan":
+        return text + ", ".join((await context.api.get("/api/scan/sectors"))["sectors"])
     return text + pages.own_indicators(await context.api.get("/api/custom-indicators")) if args.topic == "conditions" else text
 
 
@@ -331,8 +351,8 @@ async def _mix(context: Context, args: MixArgs) -> dict:
 
 
 async def _start_search(context: Context, args: SearchArgs) -> dict:
-    body = {**args.common(), "source": {"own": "kendi", "grid": "parametre", "templates": "sablon"}[args.mode], "request": args.note,
-            "code": args.code, "ranges": {key: value.model_dump() for key, value in args.ranges.items()}, "symbols": args.symbols,
+    body = {**args.common(), "source": {"own": "kendi", "ideas": "yapay", "grid": "parametre", "templates": "sablon"}[args.mode], "request": args.note,
+            "code": args.code, "codes": args.codes, "ranges": {key: value.model_dump() for key, value in args.ranges.items()}, "symbols": args.symbols,
             "universe": args.universe, "on_index": args.on_index, "asset_type": args.asset_type, "budget": args.budget, **_candle(args.timeframe),
             "start": args.start and args.start.isoformat(), "origin": await _origin(context, args.origin)}
     session_id = (await context.api.post("/api/research/start", body))["session_id"]
@@ -533,6 +553,12 @@ def _is_preset(tree: ast.AST) -> bool:
 
 
 async def _scan(context: Context, args: ScanArgs) -> dict:
+    if args.check_only:  # G-1781: kullanıcı formülü Tarayıcı'da kendisi çalıştırır; orada geriye bakış sınırı yoktur
+        try:
+            await asyncio.to_thread(check_formula, args.condition)
+        except ValueError as error:
+            raise ToolError(str(error)) from None
+        return {"ok": True, "next": "Give the user the formula to paste into the Screener's formula box."}
     try:
         tree = parse_formula(args.condition).tree
     except ValueError as error:
@@ -590,7 +616,7 @@ TOOLS = {tool.name: tool for tool in (
          ListTestArgs, _list_test, slow=True, writes=True),
     Tool("run_mix", "Portfolio of 2 to 8 strategies: joint return, drawdown and correlation. Counts as trials. As in the app, a mix is not saved in "
                     "Result history, so report its numbers to the user.", MixArgs, _mix, slow=True, writes=True),
-    Tool("start_search", "Run a strategy, a parameter grid or the ready-made templates in the workshop, with the luck test over all trials so far. "
+    Tool("start_search", "Search in the workshop, with the luck test over all trials so far. "
                          "Every candidate counts as a trial and is saved. One search at a time.", SearchArgs, _start_search, writes=True),
     Tool("search_result", "Progress or result of a search, best candidates first.", SearchResultArgs, _search_result),
     Tool("stop_search", "Stop a search started from here; finished candidates stay.", SessionArgs, _stop_search, writes=True),
@@ -603,15 +629,23 @@ TOOLS = {tool.name: tool for tool in (
     Tool("list_strategies", "Strategies saved in the app.", NoArgs, _list_strategies),
     Tool("get_strategy", "Code of a saved strategy.", FileArgs, _get_strategy),
     Tool("save_strategy", "Save strategy code under a new name; an existing one is never overwritten.", SaveArgs, _save_strategy, writes=True),
-    Tool("scan", "Which symbols of a list meet a formula today.", ScanArgs, _scan, slow=True),
+    Tool("scan", "Which symbols of a list meet a formula today. Language: guide topic 'scan'.", ScanArgs, _scan, slow=True),
     Tool("position_today", "Whether a saved daily or weekly test on one symbol would hold a position now: side, layer, entry day if recent.",
          pages.PositionArgs, pages.position_today, slow=True),
-    Tool("world_events", "Major world events and elections since 2000; with `id`, the market moves after one (only before the reserved period).",
+    Tool("world_events", "World events and elections since 2000; market moves after one (`id`) or all of a `type`, before the reserved period.",
          pages.EventArgs, pages.show_events, slow=True),
+    Tool("news_today", "Short list of the last days' market news from the user's archive: important, at least 3 organisations, related market moved.",
+         pages.NewsArgs, pages.news_today, slow=True),
     Tool("index_info", "An index: rules, members, weights, recent changes; volatility and drawdown before the reserved period.",
          pages.IndexArgs, pages.show_index, slow=True),
-    Tool("conditions_to_code", "Turn indicator conditions (as in the app's rule builder) into strategy code. Tests nothing.",
+    Tool("conditions_to_code", "Turn indicator conditions into strategy code. Tests nothing.",
          pages.ConditionArgs, pages.conditions_to_code),
+    Tool("stock_blocks", "Sharp moves of a stock in 5 years and their known news sources. Read guide 'causes' first.",
+         causes.BlockArgs, causes.stock_blocks, slow=True),
+    Tool("save_block_note", "Write what you found about a block into it, only with links of the pages you read.",
+         causes.NoteArgs, causes.save_block_note, slow=True, writes=True),
+    Tool("measure_cause", "What a series did when another one moved, before the reserved period.",
+         causes.CauseArgs, causes.measure_cause, slow=True),
     Tool("scan_presets", "Ready-made scan formulas; they also show the formula language.", PresetArgs, _scan_presets),
 )}
 

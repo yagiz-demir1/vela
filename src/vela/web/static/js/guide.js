@@ -76,10 +76,13 @@ const STEPS = [
   {
     title: 'Strateji atölyesi: geriye dönük test',
     text: [
-      '1. İsteğini yaz ve "Fikir üret ve test et"e bas. Model strateji önerir, Velmast onu aynı kurallarla test eder.',
-      '2. "Kendi stratejini yaz" ve "Kalıplarla backtest" anahtarsız (kendi koşullarını kodsuz kur); "Yapay '
-        + 'zekayla" Gemini anahtarı ister.',
-      '3. Gemini anahtarı Google AI Studio\'dan ücretsiz alınır; nasıl alınacağı ve girileceği yer: Ayarlar → Entegrasyon.',
+      '1. "Kendi koşulların"da koşullarını kodsuz kur ya da "Kendi stratejini yaz"da kodunu yaz.',
+      '2. Sembolü seç ve test et; her strateji aynı kurallarla al-tut\'la kıyaslanır.',
+      '3. "Yapay zekayla": isteği kopyalayıp bağlı yapay zeka programına yapıştır. Bir kez bağlanır: Ayarlar → Entegrasyon.',
+    ],
+    siteText: [
+      '1. "Kendi koşulların"da koşullarını kodsuz kur ya da "Kendi stratejini yaz"da kodunu yaz.',
+      '2. Sembolü seç ve test et; her strateji aynı kurallarla al-tut\'la kıyaslanır.',
     ],
     target: () => $('sayfa-arastirma'),
     page: 'arastirma',
@@ -89,7 +92,7 @@ const STEPS = [
     title: 'Strateji atölyesi: parametre arama',
     text: [
       '1. Atölyede Parametre arama (rehber şimdi açtı). Kayıtlı stratejini seç; koddaki sayılar tabloya dolar.',
-      '2. Her sayı için başlangıç, bitiş ve adım yaz, test edilecek sembolleri seç, "▶ Aramayı başlat"a bas.',
+      '2. Her sayı için başlangıç, bitiş ve adım yaz, test edilecek sembolleri seç, sağdaki düğmeye bas; üstünde kaç ayar deneneceği yazar.',
       '3. Sonuçlar en iyi Sharpe üstte sıralanır. 3\'ten az işlemli kombinasyonlar "İşlem yok" yazar, en iyi sayılmaz.',
       '4. İki parametrede sağlamlık haritası çıkar: komşular da iyiyse kural sağlamdır; ◆ sağlam bölgenin ortası. '
         + 'Her deneme sayılır.',
@@ -103,7 +106,7 @@ const STEPS = [
     text: [
       'Soru: strateji tek sembole şansla mı uydu, yoksa başka yerlerde de çalışıyor mu?',
       '1. Geriye dönük testte bir aday seçip "Başka sembollerde test et"e bas ya da burada kayıtlı bir strateji seç.',
-      '2. Listeleri seç (ör. BIST100, SP100, Emtia) ve "Çapraz test et"e bas. Sadece geliştirme dönemi kullanılır.',
+      '2. Listeleri seç (ör. BIST100, SP100, Emtia) ve sağdaki düğmeye bas. Sadece geliştirme dönemi kullanılır.',
       '3. Liste başına: al-tut\'u yenen sembol sayısı, ortanca fark, şans olasılığı. Hisseler birlikte gittiği '
         + 'için "etkin sembol sayısı" kullanılır.',
     ],

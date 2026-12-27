@@ -131,7 +131,7 @@ def test_guide_explains_the_cross_test(fresh_app):
         assert app.page.inner_text("#rehber-ileri") != "Bitir", "çapraz test kartı yok"
         app.page.click("#rehber-ileri")
     text = app.page.inner_text("#rehber-metin")
-    for part in ("şansla", "Başka sembollerde test et", "Çapraz test et", "geliştirme dönemi", "etkin sembol sayısı"):
+    for part in ("şansla", "Başka sembollerde test et", "sağdaki düğmeye bas", "geliştirme dönemi", "etkin sembol sayısı"):
         assert part in text, part
     assert app.page.is_visible("#capraz-baslat")
     assert "İleri test" not in app.page.inner_text("#rehber")

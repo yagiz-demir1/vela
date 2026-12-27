@@ -8,7 +8,7 @@ import { $, element, setBoxStats, setBoxStatus, statBox } from './dom.js';
 import { locale } from './i18n.js';
 import { loadScanPresets, setupScanPresets } from './scan-presets.js';
 import { setValuationSymbols, setupValuation } from './scan-valuation.js';
-import { loadScanSectors, setupScanNatural } from './scan-natural.js';
+import { loadScanSectors, setupScanRequest } from './scan-request.js';
 import { SCAN_COLUMNS, sortScanResults } from './scan-sort.js';
 
 const EXAMPLES = [
@@ -162,6 +162,6 @@ export function setupScannerPage({ onOpenSymbol } = {}) {
   });
   renderExamples();
   setupScanPresets({ onConditionChange: clearError });
-  setupScanNatural();
+  setupScanRequest();
   setupValuation({ onOpenSymbol: (symbol) => { showPage(null); openSymbol(symbol); } });
 }

@@ -87,6 +87,13 @@ def test_earnings_past_are_events_future_is_next(tmp_path):
     assert result["next_earnings"] == "2099-01-30"
 
 
+def test_earnings_hour_is_kept_when_known(tmp_path):
+    """G-1614: kapanıştan sonraki bilanço ertesi günün haberidir; gün başı (00.00) saatin bilinmediğini söyler."""
+    source = FakeSource(earn=earnings([("2024-05-02 16:00", 1.2, 1.3, 8.33), ("2024-02-01 00:00", 1.2, 1.3, 8.33)]))
+    unknown, known = by_type(ca.get_corporate_actions("AAPL", source=source, cache_dir=tmp_path), "bilanco")
+    assert known["at"] == "2024-05-02T20:00:00Z" and "at" not in unknown
+
+
 def test_events_sorted_by_date(tmp_path):
     result = ca.get_corporate_actions("AAPL", source=FakeSource(), cache_dir=tmp_path)
     dates = [e["date"] for e in result["events"]]

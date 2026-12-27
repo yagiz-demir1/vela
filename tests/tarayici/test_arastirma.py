@@ -1,10 +1,13 @@
-"""G-099: Yapay zeka araştırması sayfası tarayıcı testleri (sahte model: tests/tarayici/sunucu.py).
+"""G-099: Geriye dönük test sayfası tarayıcı testleri (yapay zekânın yerine: tests/tarayici/sunucu.py RESEARCH_CODES).
 
 Sahte veride (2023-01 … 2026-11) final sınırı kayan 2 yıl; geliştirme dönemi ~2 yıl, kayan pencere (3/1 yıl) için
 kısa. Kod gerçekten ayrı süreçte çalışır.
 """
 
+import json
 import re
+
+from sunucu import RESEARCH_CODES
 
 RESEARCH_TIMEOUT = 90_000
 
@@ -17,21 +20,69 @@ def open_research(app):
               "Evren listesi gelmedi")
 
 
-def run_research(app, request="Emtialarda trend takip eden stratejiler bul", budget=3):
+def link_ai(app, on=True):
+    """Ayarlar'daki bağlantı açıkmış gibi (sunucudaki ayar öbür testlerle ortaktır, değişmez)."""
+    app.page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    app.page.route("**/api/yapay-zeka-baglantisi", lambda route: route.fulfill(json={"acik": on}))
+
+
+def ask_ai(app, request):
+    link_ai(app)
+    app.page.click('#arastirma-kaynak [data-kaynak="yapay"]')
     app.page.fill("#arastirma-istegi", request)
-    app.page.click("#arastirma-ayarlar-dugmesi")
+
+
+def run_as_ai(app, count):
+    """Kopyalanan isteği bağlı program gibi yerine getirir: metindeki ayarlarla `count` fikri test eder. Döner: metin.
+
+    Sayfa yeni aramayı kendisi bulup açar (G-1781)."""
+    app.page.click("#arastirma-baslat")
+    app.page.wait_for_function("() => document.getElementById('arastirma-yz-not').textContent.includes('kopyalandı')")
+    text = app.page.evaluate("() => navigator.clipboard.readText()")
+    settings = json.loads(next(line for line in text.splitlines() if line.startswith("{")))
+    assert settings.pop("mode") == "ideas"
+    body = {**settings, "request": settings.pop("note"), "source": "yapay", "codes": RESEARCH_CODES[:count]}
+    body.pop("note", None)
+    started = app.page.evaluate("""async (body) => { const r = await fetch('/api/research/start', {method: 'POST',
+        headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}); return [r.status, await r.text()]; }""", body)
+    assert started[0] == 200, started
+    app.page.wait_for_selector("#arastirma-yz-not", state="hidden", timeout=15_000)
+    app._wait("""() => { const box = document.getElementById('arastirma-durum'); return !box.textContent.includes('Önceki test')
+        && ['bitti', 'hata', 'durduruldu'].includes(box.dataset.durum); }""", None, RESEARCH_TIMEOUT, "Araştırma bitmedi")
+    return text
+
+
+def run_research(app, request="Emtialarda trend takip eden stratejiler bul", budget=3):
+    ask_ai(app, request)
     app.page.select_option("#arastirma-evren", "Emtia")
     app.page.fill("#arastirma-butce", str(budget))
-    app.page.keyboard.press("Escape")  # açık menü düğmeyi örtebilir
-    app.page.click("#arastirma-baslat")
-    app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
-              None, RESEARCH_TIMEOUT, "Araştırma bitmedi")
+    run_as_ai(app, budget)
     assert app.page.get_attribute("#arastirma-durum", "data-durum") == "bitti", app.page.text_content("#arastirma-durum")
 
 
-def select_row(app, name):
-    app.page.click(f'#aday-tablosu tbody tr:has-text("{name}")')
-    app._wait("(n) => document.getElementById('aday-detay').innerText.includes(n)", name, 5_000, f"{name} seçilmedi")
+SUMMARY = "#aday-tablosu .gecmis-ozeti"
+REPORT = ".rapor-penceresi"
+
+
+def select_row(app, name=None):
+    """Adayın satırını açar (ad verilmezse ilk aday): özeti altında kayarak gelir (G-1851)."""
+    row = app.page.locator("#aday-tablosu tbody tr[data-aday]" + (f':has-text("{name}")' if name else "")).first
+    if row.locator(".satir-adi").get_attribute("aria-expanded") != "true":
+        row.locator(".satir-adi").click()
+    app.page.wait_for_selector(f"{SUMMARY} [data-islem=kaydet]")
+
+
+def candidate_report(app):
+    """Açık özetten raporu büyütür; bütün yazısı ("?" içindekiler de)."""
+    app.page.click(f"{SUMMARY} [data-islem=rapor]")
+    app.page.wait_for_selector(f"{REPORT} .rapor-govdesi")
+    app.page.wait_for_function("() => document.querySelector('.rapor-penceresi').getAnimations({subtree: true}).length === 0")
+    return app.page.text_content(REPORT)
+
+
+def close_report(app):
+    app.page.keyboard.press("Escape")
+    app.page.wait_for_selector(REPORT, state="hidden")
 
 
 def test_research_runs_and_shows_candidates_and_details(app):
@@ -41,21 +92,21 @@ def test_research_runs_and_shows_candidates_and_details(app):
     run_research(app)
 
     status = app.page.text_content("#arastirma-durum")
-    assert "Deneme3 / 3" in status and "geliştirme" in status and "sahte model" in status
-    assert "Model istekleri: 1 · tahmini ≈ 1,23 ¢" in status  # G-808
-    assert "Hatalı aday0 / 3" in status  # G-811
+    assert "Deneme: 3 / 3" in status and "geliştirme" in status and "Kaynak: Yapay zekayla" in status
+    assert "Hatalı aday: 0 / 3" in status  # G-811
     rows = app.page.locator("#aday-tablosu tbody tr[data-aday]")  # karşılaştırma satırları (G-123) ayrı sayılır
     assert rows.count() == 3
     header = app.page.inner_text("#aday-tablosu thead")
-    for text in ("Aday strateji", "Sharpe", "Al-tut'a fark", "Kayan pencere", "Şans olasılığı", "Karar"):
+    for text in ("Strateji", "Sharpe", "Al-tut'a fark", "Kayan pencere", "Şans olasılığı", "İşlem", "Karar"):
         assert text in header
 
     select_row(app, "Ortalama üstü")
-    detail = app.page.inner_text("#aday-detay")
-    assert "@strateji" in app.page.inner_text("#aday-kodu")
+    app.page.wait_for_selector(f"{SUMMARY} .aday-grafigi canvas")
+    detail = candidate_report(app)
+    assert "@strateji" in app.page.inner_text(f"{REPORT} .aday-kodu")
     for text in ("Geleceğe bakma testi geçti", "Kayan pencere", "Şansla çıkma olasılığı", "Aynı piyasa riskindeki al-tut", "deneme", "Final dönem"):
         assert text in detail, text
-    app.page.wait_for_selector("#aday-grafigi canvas")
+    app.page.wait_for_selector(f"{REPORT} .aday-grafigi canvas")
     assert app.problems == []
 
 
@@ -64,8 +115,8 @@ def test_lookahead_candidate_cannot_go_to_final(app):
     run_research(app)
     assert "Geleceğe bakıyor" in app.page.inner_text('#aday-tablosu tbody tr:has-text("Yarını bilen")')
     select_row(app, "Yarını bilen")
-    assert app.page.is_disabled("#final-test-et")
-    assert "geleceğe bakıyor" in app.page.inner_text("#aday-detay").lower()
+    assert app.page.is_disabled(f"{SUMMARY} [data-islem=final]")
+    assert "Geleceğe bakıyor" in candidate_report(app)
     assert app.problems == []
 
 
@@ -73,12 +124,12 @@ def test_final_test_needs_two_presses_and_runs_once(app):
     open_research(app)
     run_research(app)
     select_row(app, "RSI dönüşü")
-    app.page.click("#final-test-et")
-    assert app.page.get_attribute("#final-test-et", "data-onay") == "bekliyor"
-    app.page.click("#final-test-et")
-    app._wait("() => document.getElementById('aday-detay').innerText.includes('Final dönem (')", None, 60_000,
+    app.page.click(f"{SUMMARY} [data-islem=final]")
+    assert app.page.get_attribute(f"{SUMMARY} [data-islem=final]", "data-onay") == "bekliyor"
+    app.page.click(f"{SUMMARY} [data-islem=final]")
+    app._wait("() => document.querySelector('#aday-tablosu .aday-notlari')?.innerText.includes('Final dönem (')", None, 60_000,
               "Final sonucu görünmedi")
-    assert app.page.is_disabled("#final-test-et")
+    assert app.page.is_disabled(f"{SUMMARY} [data-islem=final]")
     assert app.problems == []
 
 
@@ -86,7 +137,7 @@ def test_open_in_workshop_puts_code_into_strategy_panel(app):
     open_research(app)
     run_research(app)
     select_row(app, "RSI dönüşü")
-    app.page.click("#atolyede-ac")
+    app.page.click(f"{SUMMARY} [data-islem=editorde-ac]")
     assert app.page.is_visible("#grafik") and not app.page.is_visible("#arastirma")
     assert 'ad="RSI dönüşü"' in app.page.input_value("#strateji-kodu")
     assert app.problems == []
@@ -109,10 +160,8 @@ def test_research_uses_panel_assumptions_and_compares_with_and_without_interest(
     app.page.on("request", lambda request: bodies.append(request.post_data_json)
                 if request.url.endswith("/api/research/start") else None)
     open_research(app)
-    app.page.click("#arastirma-ayarlar-dugmesi")
-    assert "aynı gün kapanışı" in app.page.inner_text("#arastirma-varsayim-ozeti")
-    assert "nakit faizli" in app.page.inner_text("#arastirma-varsayim-ozeti")
-    app.page.click("#arastirma-ayarlar-dugmesi")  # run_research ayarları yeniden açar
+    assert "aynı gün kapanışı" in app.page.text_content("#arastirma-varsayim-ozeti")
+    assert "nakit faizli" in app.page.text_content("#arastirma-varsayim-ozeti")
     run_research(app)
     assert bodies[-1]["assumptions"] == {"execution": "close", "borrow_bps": 0, "currency": "local", "cash": "rate", "costs": "market", "shorts": "market", "limits": "market"}
     status = app.page.text_content("#arastirma-durum")
@@ -124,8 +173,9 @@ def test_research_uses_panel_assumptions_and_compares_with_and_without_interest(
     assert "faizsiz hesap" in compared.first.inner_text()
 
     select_row(app, "Ortalama üstü")
-    detail = app.page.inner_text("#aday-detay")
+    detail = candidate_report(app)
     assert "Faizsiz hesapla: getiri" in detail  # "ertesi günün kapanışında" notu sadece açılış varsayımında
+    close_report(app)
 
     app.page.uncheck("#arastirma-karsilastir")
     assert app.page.locator("#aday-tablosu tbody tr.karsilastirma-satiri").count() == 0
@@ -141,13 +191,12 @@ def test_research_uses_panel_assumptions_and_compares_with_and_without_interest(
     assert app.page.locator("#aday-tablosu tbody tr.karsilastirma-satiri").count() >= 2
 
     # Varsayım araştırma sayfasından da değiştirilebilir (aynı pencere); özet güncellenir.
-    app.page.click("#arastirma-ayarlar-dugmesi")
     app.page.click("#arastirma-varsayimlar")
     app.page.wait_for_selector("#varsayim-penceresi", state="visible")
     app.page.select_option("#varsayim-nakit", "none")
     app.page.click("#varsayim-tamam")
     app.page.wait_for_selector("#varsayim-penceresi", state="hidden")
-    assert "nakit faizli" not in app.page.inner_text("#arastirma-varsayim-ozeti")
+    assert "nakit faizli" not in app.page.text_content("#arastirma-varsayim-ozeti")
     assert app.problems == []
 
 
@@ -169,22 +218,22 @@ def test_long_candidate_list_scrolls_to_the_last_row(app):
     open_research(app)
     run_research(app)
     assert app.page.locator("#aday-tablosu tbody tr[data-aday]").count() == 20
-    app.page.click("#aday-tablosu tbody tr[data-aday]")
-    app.page.wait_for_selector("#aday-grafigi canvas")
+    select_row(app)
+    app.page.wait_for_selector(f"{SUMMARY} .aday-grafigi canvas")
     sizes = app.page.evaluate("""() => {
-        const column = document.querySelector('#arastirma .aday-kolonu');
-        const frame = column.querySelector('.tablo-cercevesi');
-        return {frame: [frame.clientHeight, frame.scrollHeight], column: [column.clientHeight, column.scrollHeight],
-                chart: document.getElementById('aday-grafigi').getBoundingClientRect().height};
+        const page = document.getElementById('arastirma');
+        const frame = document.getElementById('bolum-aday');
+        return {frame: [frame.clientHeight, frame.scrollHeight], page: [page.clientHeight, page.scrollHeight],
+                chart: document.querySelector('#aday-tablosu .aday-grafigi').getBoundingClientRect().height};
     }""")
     assert sizes["frame"][1] <= sizes["frame"][0] + 1, sizes  # tablo çerçevesi içeriğini kesmiyor
-    assert sizes["column"][1] > sizes["column"][0], sizes  # uzun liste kolonu kaydırılabilir yapıyor
-    assert abs(sizes["chart"] - 150) < 2, sizes  # sağ paneldeki grafik ezilmiyor
-    app.page.hover("#arastirma .aday-kolonu")
-    app.page.mouse.wheel(0, 5000)
-    app._wait("""() => { const c = document.querySelector('#arastirma .aday-kolonu');
-        const last = c.querySelector('#aday-tablosu tbody tr:last-child').getBoundingClientRect();
-        return last.bottom <= c.getBoundingClientRect().bottom + 1; }""", None, 5_000, "Son aday satırına inilemedi")
+    assert sizes["page"][1] > sizes["page"][0], sizes  # uzun liste sayfayı kaydırılabilir yapıyor
+    assert abs(sizes["chart"] - 190) < 2, sizes  # özetteki grafik ezilmiyor
+    app.page.hover("#aday-tablosu tbody tr[data-aday]")
+    app.page.mouse.wheel(0, 9000)
+    app._wait("""() => { const page = document.getElementById('arastirma');
+        const last = page.querySelector('#aday-tablosu tbody tr:last-child').getBoundingClientRect();
+        return last.bottom <= page.getBoundingClientRect().bottom + 1; }""", None, 5_000, "Son aday satırına inilemedi")
 
 
 def add_failed_candidate(route):
@@ -211,10 +260,10 @@ def test_old_candidate_with_a_smoothed_series_says_why_it_is_invalid(app):
     open_research(app)
     run_research(app)
     select_row(app, "eski_guven")
-    detail = app.page.inner_text("#aday-detay")
+    assert app.page.is_disabled(f"{SUMMARY} [data-islem=final]")
+    detail = candidate_report(app)
     assert "tuketici_guveni_de serisinin geçmiş değerleri sonradan değişiyor" in detail
     assert "Geleceğe bakma testi geçti" not in detail
-    assert app.page.is_disabled("#final-test-et")
 
 
 def table_order(app):
@@ -269,7 +318,7 @@ def test_research_runs_on_picked_stocks_and_remembers_them(app):
     assert not app.page.is_visible("#arastirma-secim")
     app.page.select_option("#arastirma-evren", "__secim__")
     app._wait("() => document.querySelectorAll('#arastirma-sembol option').length > 100", None, 10_000, "Semboller gelmedi")
-    app.page.fill("#arastirma-istegi", "Bu hissede trend takip eden stratejiler bul")
+    ask_ai(app, "Bu hissede trend takip eden stratejiler bul")
     app.page.click("#arastirma-baslat")  # sembol yokken başlamaz
     assert "en az bir hisse" in app.page.text_content("#arastirma-durum")
     app.page.fill("#arastirma-sembol-ara", "thy")
@@ -282,12 +331,8 @@ def test_research_runs_on_picked_stocks_and_remembers_them(app):
     assert [chips.nth(i).get_attribute("data-sembol") for i in range(chips.count())] == ["THYAO.IS", "ASELS.IS"]
     app.page.click('#arastirma-secilenler [data-sembol="ASELS.IS"] button')
     assert chips.count() == 1
-    app.page.click("#arastirma-ayarlar-dugmesi")
     app.page.fill("#arastirma-butce", "2")
-    app.page.keyboard.press("Escape")  # açık menü düğmeyi örtebilir
-    app.page.click("#arastirma-baslat")
-    app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
-              None, RESEARCH_TIMEOUT, "Araştırma bitmedi")
+    run_as_ai(app, 2)
     assert app.page.get_attribute("#arastirma-durum", "data-durum") == "bitti", app.page.text_content("#arastirma-durum")
     assert "Evren: THYAO.IS" in app.page.text_content("#arastirma-durum")
     # Yeniden açılınca seçim yerinde
@@ -299,28 +344,22 @@ def test_research_runs_on_picked_stocks_and_remembers_them(app):
     assert app.page.input_value("#arastirma-evren") == "__secim__"
 
 
-def test_detailed_report_and_maximize(app):
-    """G-770: seçili adayın ayrıntılı raporu (ölçüler, yıllar, kayan pencere, semboller) ve "Büyüt" / Esc."""
+def test_detailed_report_grows_and_closes(app):
+    """G-770, G-1851: adayın ayrıntılı raporu (ölçüler, yıllar, kayan pencere, semboller) büyüyen pencerede; Esc kapatır."""
     open_research(app)
     run_research(app)
     select_row(app, "Ortalama üstü")
-    report = app.page.inner_text("#aday-raporu")
-    for text in ("Fikir ve kurallar", "Özet ölçüler", "Yıllık getiri", "En büyük düşüş", "Kazanan işlem oranı", "En iyi 5 işlem olmadan getiri",
-                 "Piyasada kalma", "Yıllara göre getiri", "Sembollere göre", "n = 50"):
+    report = candidate_report(app)
+    for text in ("Fikir ve kurallar", "Ölçüler", "Yıllık getiri", "En büyük düşüş", "Kazanan işlem oranı", "En iyi 5 işlem olmadan getiri",
+                 "Piyasada kalma", "Yıllar", "Sembollere göre", "n = 50"):
         assert text in report, text
-    assert app.page.locator("#aday-raporu .rapor-yillar tbody tr").count() >= 2
-    assert app.page.locator("#aday-raporu .rapor-semboller tbody tr").count() >= 2
-
-    narrow = app.page.locator("#aday-detay").bounding_box()["width"]
-    app.page.click("#rapor-buyut")
-    assert not app.page.is_visible("#aday-tablosu")
-    assert app.page.locator("#aday-detay").bounding_box()["width"] > 2 * narrow
-    assert app.page.get_attribute("#rapor-buyut", "aria-pressed") == "true"
-    app.page.keyboard.press("Escape")
-    assert app.page.is_visible("#aday-tablosu")
-    assert app.page.get_attribute("#rapor-buyut", "aria-pressed") == "false"
-    app.page.click("#rapor-buyut")  # büyükken sayfadan çıkılırsa dönüşte tablo ve üst kısım görünür
-    app.page.click("#atolyede-ac")
+    assert app.page.locator(f"{REPORT} .cift-cubuk").count() >= 2
+    assert app.page.locator(f"{REPORT} .rapor-semboller tbody tr").count() >= 2
+    assert app.page.locator(REPORT).bounding_box()["width"] > 0.9 * app.page.viewport_size["width"]
+    close_report(app)
+    assert app.page.is_visible("#aday-tablosu") and app.page.is_visible(SUMMARY)
+    candidate_report(app)  # pencere açıkken sayfadan çıkılırsa dönüşte tablo ve üst kısım görünür
+    app.page.click(f"{REPORT} [data-islem=editorde-ac]")
     app.open_workshop("arastirma")
     assert app.page.is_visible("#aday-tablosu") and app.page.is_visible("#arastirma-baslat")
     assert app.problems == []
@@ -331,16 +370,17 @@ def test_save_candidate_with_name_and_send_to_cross_test(app):
     open_research(app)
     run_research(app)
     select_row(app, "Ortalama üstü")
-    app.page.fill("#aday-kayit-adi", "Benim ortalama fikrim")
-    app.page.click("#aday-kaydet")
+    app.page.fill(f"{SUMMARY} .aday-kayit-adi", "Benim ortalama fikrim")
+    app.page.click(f"{SUMMARY} [data-islem=kaydet]")
+    app.page.click("[data-bolum=kayitli]")
     row = app.page.locator('#kayitli-fikirler tbody tr[data-kayit="benim-ortalama-fikrim"]')
     row.wait_for()
-    assert "Emtia" in row.inner_text() and "Kaydedildi: Benim ortalama fikrim" in app.page.inner_text("#aday-kayit-durum")
+    assert "Emtia" in row.inner_text() and "Kaydedildi: Benim ortalama fikrim" in app.page.text_content(f"{SUMMARY} [data-kayit-durumu]")
 
     row.locator("button", has_text="Çapraz test").click()
     app._wait("() => document.getElementById('capraz-strateji').value === 'kayit:benim-ortalama-fikrim'", None, 10_000,
               "Kayıtlı strateji çapraz testte seçili değil")
-    assert app.page.is_visible("#capraz-kesif") and "Emtia" in app.page.inner_text("#capraz-kesif")
+    assert app.page.is_visible("#capraz-kesif") and "Emtia" in app.page.text_content("#capraz-kesif")
     assert app.problems == []
 
 
@@ -351,16 +391,12 @@ def test_research_on_the_index_itself_is_a_separate_choice(app):
     group = app.page.locator('#arastirma-evren optgroup[data-grup="endeks"] option')
     values = [group.nth(i).get_attribute("value") for i in range(group.count())]
     assert "__endeks__:NASDAQ100" in values and not any(v.endswith(":Emtia") for v in values)
-    assert "^NDX" not in app.page.inner_text("#arastirma-endeks-notu")  # G-806: hisse listesinde iyimserlik uyarısı var
+    assert "^NDX" not in app.page.text_content("#arastirma-endeks-notu")  # G-806: hisse listesinde iyimserlik uyarısı var
     app.page.select_option("#arastirma-evren", "__endeks__:NASDAQ100")
-    assert "^NDX" in app.page.inner_text("#arastirma-endeks-notu")  # al-tut endeksin kendisi; temettü notu
-    app.page.fill("#arastirma-istegi", "Endekste düşüşte nakde geçen stratejiler bul")
-    app.page.click("#arastirma-ayarlar-dugmesi")
+    assert "^NDX" in app.page.text_content("#arastirma-endeks-notu")  # al-tut endeksin kendisi; temettü notu
+    ask_ai(app, "Endekste düşüşte nakde geçen stratejiler bul")
     app.page.fill("#arastirma-butce", "2")
-    app.page.keyboard.press("Escape")  # açık menü düğmeyi örtebilir
-    app.page.click("#arastirma-baslat")
-    app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
-              None, RESEARCH_TIMEOUT, "Araştırma bitmedi")
+    run_as_ai(app, 2)
     assert app.page.get_attribute("#arastirma-durum", "data-durum") == "bitti", app.page.text_content("#arastirma-durum")
     assert "Evren: NASDAQ100 endeksi (^NDX)" in app.page.text_content("#arastirma-durum")
     app.open()  # seçim saklanır
@@ -377,31 +413,26 @@ def test_research_by_asset_type_and_stock_list_warning(app):
     group = app.page.locator('#arastirma-evren optgroup[data-grup="tur"] option')
     values = [group.nth(i).get_attribute("value") for i in range(group.count())]
     assert values == ["__tur__:endeksler", "__tur__:emtialar", "__tur__:vadeliler"]
-    note = app.page.inner_text("#arastirma-endeks-notu")  # varsayılan BIST30: geçmişi var, 2017 öncesi tahmin (G-995)
-    assert note == "Her hisse sadece endekste olduğu günlerde sayılır."  # G-1645: ayrıntı üzerine gelince
-    detail = app.page.get_attribute("#arastirma-endeks-notu", "title")
-    assert "01.07.2017 öncesi tahmin" in detail and "iyimser" in detail
+    note = app.page.text_content("#arastirma-endeks-notu")  # varsayılan BIST30: geçmişi var, 2017 öncesi tahmin (G-995)
+    assert "Her hisse sadece endekste olduğu günlerde sayılır." in note  # G-1851: hepsi "?"in üzerine gelince
+    assert app.page.is_hidden("#arastirma-endeks-notu .soru-metin")
+    assert "01.07.2017 öncesi tahmin" in note and "iyimser" in note
     app.page.select_option("#arastirma-evren", "FTSE100")  # üyelik geçmişi olmayan liste: uyarı görünür
-    assert "NVDA" in app.page.inner_text("#arastirma-endeks-notu") and not app.page.get_attribute("#arastirma-endeks-notu", "title")
+    assert "NVDA" in app.page.text_content("#arastirma-endeks-notu")
     app.page.select_option("#arastirma-evren", "DAX40")  # G-1032: üyelik geçmişi olan liste
-    note = app.page.inner_text("#arastirma-endeks-notu")
-    detail = app.page.get_attribute("#arastirma-endeks-notu", "title")
-    assert "sadece endekste olduğu günlerde" in note and "2000" in detail and "tahmin" not in detail
+    note = app.page.text_content("#arastirma-endeks-notu")
+    assert "sadece endekste olduğu günlerde" in note and "2000" in note and "tahmin" not in note
     app.page.select_option("#arastirma-evren", "__endeks__:DAX40")
-    assert "temettüler dahil." in app.page.inner_text("#arastirma-endeks-notu")  # DAX getiri endeksidir
-    assert "Veri 1987'den başlar" in app.page.inner_text("#arastirma-endeks-notu")  # G-1033
+    assert "temettüler dahil." in app.page.text_content("#arastirma-endeks-notu")  # DAX getiri endeksidir
+    assert "Veri 1987'den başlar" in app.page.text_content("#arastirma-endeks-notu")  # G-1033
     app.page.select_option("#arastirma-evren", "Emtia")
     assert not app.page.is_visible("#arastirma-endeks-notu")
     app.page.select_option("#arastirma-evren", "__tur__:vadeliler")
-    note = app.page.inner_text("#arastirma-endeks-notu")
+    note = app.page.text_content("#arastirma-endeks-notu")
     assert "sabit" in note and "vade" in note.lower()
-    app.page.fill("#arastirma-istegi", "Trendde kalan, düşüşte nakde geçen stratejiler bul")
-    app.page.click("#arastirma-ayarlar-dugmesi")
+    ask_ai(app, "Trendde kalan, düşüşte nakde geçen stratejiler bul")
     app.page.fill("#arastirma-butce", "2")
-    app.page.keyboard.press("Escape")  # açık menü düğmeyi örtebilir
-    app.page.click("#arastirma-baslat")
-    app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
-              None, RESEARCH_TIMEOUT, "Araştırma bitmedi")
+    run_as_ai(app, 2)
     assert app.page.get_attribute("#arastirma-durum", "data-durum") == "bitti", app.page.text_content("#arastirma-durum")
     assert "Evren: Vadeliler (" in app.page.text_content("#arastirma-durum")
     app.open()  # seçim saklanır
@@ -412,21 +443,18 @@ def test_research_by_asset_type_and_stock_list_warning(app):
     assert app.problems == []
 
 
-def test_template_source_runs_without_key_labels_candidates_and_is_remembered(app):
-    """G-810: "Kalıplarla backtest" (hazır şablonlar) seçiliyken istek ve anahtar istenmez; adaylar "Şablon" etiketli;
+def test_template_source_runs_labels_candidates_and_is_remembered(app):
+    """G-810: "İndikatörlerle" (hazır şablonlar) seçiliyken istek sorulmaz; durum kaynağı söyler;
     seçim sayfa yenilenince kalır."""
     open_research(app)
-    app.page.click('#arastirma-kaynak [data-kaynak="sablon"]')
-    app.page.click('#kosul-kip [data-kip="tara"]')  # G-1642: varsayılan "Kendi koşulların"
-    assert app.page.is_hidden("#anahtar-uyarisi")
+    app.page.click('#kosul-kip [data-kip="tara"]')
+    assert app.page.is_hidden("#arastirma-yz-not")
     # İstek yalnız yapay zekaya yazılır: kutu gizli, önceden yazılmış yazı teste ad olarak gitmez.
     assert app.page.is_hidden("#arastirma-istegi")
-    assert app.page.inner_text("#arastirma-baslat") == "Kalıpları test et"
+    assert app.page.inner_text("#arastirma-baslat") == "İndikatörleri test et"
     app.page.evaluate("() => { document.getElementById('arastirma-istegi').value = 'eski istek'; }")
-    app.page.click("#arastirma-ayarlar-dugmesi")
     app.page.select_option("#arastirma-evren", "Emtia")
     app.page.fill("#arastirma-butce", "3")
-    app.page.keyboard.press("Escape")  # açık menü düğmeyi örtebilir
     with app.page.expect_request("**/api/research/start") as sent:
         app.page.click("#arastirma-baslat")
     assert sent.value.post_data_json["request"] == ""
@@ -434,14 +462,13 @@ def test_template_source_runs_without_key_labels_candidates_and_is_remembered(ap
               None, RESEARCH_TIMEOUT, "Şablon taraması bitmedi")
     status = app.page.text_content("#arastirma-durum")
     assert app.page.get_attribute("#arastirma-durum", "data-durum") == "bitti", status
-    assert "Kaynak: kalıplarla backtest" in status and "Model" not in status  # G-903: model çağrılmaz
-    labels = app.page.locator("#aday-tablosu tbody tr[data-aday] .kaynak-etiketi").all_inner_texts()
-    assert labels == ["Şablon"] * 3
+    assert "Kaynak: indikatörlerle" in status and "Model" not in status  # G-903: model çağrılmaz
+    assert app.page.locator("#aday-tablosu tbody tr[data-aday]").count() == 3
 
     app.page.reload()
     app.wait_until_ready()
     app.open_workshop("arastirma")
-    assert app.page.get_attribute('#arastirma-kaynak [data-kaynak="sablon"]', "aria-pressed") == "true"
+    assert app.page.get_attribute('#kosul-kip [data-kip="tara"]', "aria-pressed") == "true"
     assert app.problems == []
 
 
@@ -466,15 +493,11 @@ def test_own_pick_groups_symbols_by_asset_type_and_runs_on_a_future(app):
     app.page.click("#arastirma-sembol-ekle")
     chips = app.page.locator("#arastirma-secilenler .secilen-sembol")
     assert [chips.nth(i).get_attribute("data-sembol") for i in range(chips.count())] == ["CL=F"]
-    app.page.fill("#arastirma-istegi", "Petrolde trend takip eden stratejiler bul")
-    app.page.click("#arastirma-ayarlar-dugmesi")
+    ask_ai(app, "Petrolde trend takip eden stratejiler bul")
     app.page.fill("#arastirma-butce", "1")
-    app.page.keyboard.press("Escape")  # açık menü düğmeyi örtebilir
     with app.page.expect_request(lambda r: r.url.endswith("/api/research/start")) as started:
-        app.page.click("#arastirma-baslat")
+        run_as_ai(app, 1)
     assert started.value.post_data_json["symbols"] == ["CL=F"]
-    app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
-              None, RESEARCH_TIMEOUT, "Araştırma bitmedi")
     assert "Evren: CL=F" in app.page.text_content("#arastirma-durum")
     assert app.problems == []
 
@@ -487,8 +510,8 @@ OWN_CODE = ('# Kendi fikrim: fiyat 30 günlük ortalamanın üstündeyken içeri
 
 
 def test_own_code_source_loads_a_saved_strategy_and_tests_it(app):
-    """G-828: "Kendi yazdığım strateji" seçilince kod alanı görünür, anahtar istenmez; kayıtlı strateji yüklenir;
-    tek aday "Kendi" etiketiyle çıkar; kod ve seçim sayfa yenilenince kalır."""
+    """G-828: "Kendi yazdığım strateji" seçilince kod alanı görünür; kayıtlı strateji yüklenir;
+    tek aday çıkar; kod ve seçim sayfa yenilenince kalır."""
     open_research(app)
     saved = app.page.evaluate("""async (code) => (await fetch('/api/strategies', {method: 'POST',
         headers: {'Content-Type': 'application/json'}, body: JSON.stringify({code, overwrite: true})})).status""",
@@ -496,7 +519,7 @@ def test_own_code_source_loads_a_saved_strategy_and_tests_it(app):
     assert saved == 200
     assert app.page.is_hidden("#arastirma-kod-satiri")
     app.page.click('#arastirma-kaynak [data-kaynak="kendi"]')
-    assert app.page.is_visible("#arastirma-kodu") and app.page.is_hidden("#anahtar-uyarisi")
+    assert app.page.is_visible("#arastirma-kodu") and app.page.is_hidden("#arastirma-yz-not")
     app.page.fill("#arastirma-kodu", "")
     assert app.page.is_hidden("#arastirma-istegi")  # kendi kodunda istek yok
     app.page.select_option("#arastirma-evren", "Emtia")
@@ -513,11 +536,11 @@ def test_own_code_source_loads_a_saved_strategy_and_tests_it(app):
               None, RESEARCH_TIMEOUT, "Test bitmedi")
     status = app.page.text_content("#arastirma-durum")
     assert app.page.get_attribute("#arastirma-durum", "data-durum") == "bitti", status
-    assert "kendi stratejin" in status and "Deneme1 / 1" in status
+    assert "kendi stratejin" in status and "Deneme: 1 / 1" in status
     rows = app.page.locator("#aday-tablosu tbody tr[data-aday]")
     assert rows.count() == 1 and "Benim ortalamam" in rows.inner_text()
-    assert rows.locator(".kaynak-etiketi").inner_text() == "Kendi"
-    assert "Kendi fikrim" in app.page.inner_text("#aday-detay")  # rapor ve kod aynı yerde
+    select_row(app)  # tek aday: özeti kendiliğinden açıktır
+    assert "Kendi fikrim" in candidate_report(app)  # rapor ve kod aynı yerde
 
     app.page.reload()
     app.wait_until_ready()
@@ -527,95 +550,49 @@ def test_own_code_source_loads_a_saved_strategy_and_tests_it(app):
     assert app.problems == []
 
 
-def test_settings_menu_opens_as_dropdown_overlay_and_sends_values(app):
+def test_settings_are_open_in_the_row_and_send_their_values(app):
+    """G-1851: ayarlar menü değil, "Test et"in yanında açık alanlardır."""
     open_research(app)
-    button = app.page.locator("#arastirma-ayarlar-dugmesi")
+    ask_ai(app, "")
     settings = app.page.locator("#arastirma-ayarlar")
-    status = app.page.locator("#arastirma-durum")
-
-    assert not settings.is_visible()
-    assert button.get_attribute("aria-expanded") == "false"
-
-    status_y_before = status.bounding_box()["y"]
-
-    button.click()
-    assert settings.is_visible()
-    assert button.get_attribute("aria-expanded") == "true"
-
-    status_y_after = status.bounding_box()["y"]
-    assert status_y_before == status_y_after
-    position = app.page.evaluate("() => window.getComputedStyle(document.getElementById('arastirma-ayarlar')).position")
-    assert position in ("absolute", "fixed")
-
-    btn_box = button.bounding_box()
-    settings_box = settings.bounding_box()
-    assert settings_box["y"] >= btn_box["y"] + btn_box["height"] - 1
-
-    app.page.keyboard.press("Escape")
-    assert not settings.is_visible()
-    assert button.get_attribute("aria-expanded") == "false"
-
-    button.click()
-    assert settings.is_visible()
-    assert button.get_attribute("aria-expanded") == "true"
-    app.page.click("#arastirma-istegi")
-    assert not settings.is_visible()
-    assert button.get_attribute("aria-expanded") == "false"
-
-    button.click()
-    assert settings.is_visible()
+    assert settings.is_visible() and app.page.locator("#arastirma-ayarlar-dugmesi").count() == 0
+    for field in ("evren", "mum", "butce", "maliyet", "baslangic", "varsayimlar", "karsilastir"):
+        assert settings.locator(f"#arastirma-{field}").is_visible(), field
     app.page.fill("#arastirma-butce", "5")
 
-    # Varsayımlar penceresi menünün içinden açılır; pencere açıkken menü kapanmaz. Sabit maliyet seçilince
-    # bps kutusu açılır (piyasaya göre maliyette kapalıdır).
+    # Sabit maliyet seçilince bps kutusu açılır (piyasaya göre maliyette kapalıdır).
     app.page.click("#arastirma-varsayimlar")
     app.page.wait_for_selector("#varsayim-penceresi", state="visible")
     app.page.select_option("#varsayim-nakit", "none")
     app.page.select_option("#varsayim-maliyet", "fixed")
     app.page.click("#varsayim-tamam")
     app.page.wait_for_selector("#varsayim-penceresi", state="hidden")
-    assert settings.is_visible()
     app.page.fill("#arastirma-maliyet", "25")
-
-    app.page.click("#arastirma-istegi")
-    assert not settings.is_visible()
 
     app.page.fill("#arastirma-istegi", "Trend takip eden stratejiler bul")
     app.page.select_option("#arastirma-evren", "Emtia")
     with app.page.expect_request(lambda r: r.url.endswith("/api/research/start")) as req:
-        app.page.click("#arastirma-baslat")
+        text = run_as_ai(app, 1)
 
+    assert "En çok 5 farklı strateji" in text
     payload = req.value.post_data_json
-    assert payload["budget"] == 5
     assert payload["cost_bps"] == 25
     assert payload["assumptions"]["cash"] == "none"
-    # sıradaki test yeni araştırma başlatabilsin (sunucu ortak; aynı anda tek oturum çalışır)
-    app._wait("() => ['bitti', 'hata', 'durduruldu'].includes(document.getElementById('arastirma-durum').dataset.durum)",
-              None, RESEARCH_TIMEOUT, "Araştırma bitmedi")
     assert app.problems == []
 
 
-def test_settings_labels_and_tooltips_in_all_languages(app):
+def test_settings_labels_in_all_languages(app):
     cases = {
         "tr": {
             "trial_label": "Deneme sayısı",
-            "req_label": "Aday / istek",
-            "aria_label": "Her model isteğinde kaç aday",
-            "tooltip": "Yapay zekadan tek seferde istenen aday sayısı (5–10). Büyük sayı daha az istek ve daha az maliyet demektir; ama hatalı aday oranı artabilir. Toplam deneme sayısı değişmez.",
             "forbidden": ["Bütçe", "İstek başına"],
         },
         "en": {
             "trial_label": "Number of trials",
-            "req_label": "Candidates / request",
-            "aria_label": "How many candidates per model request",
-            "tooltip": "Number of candidates requested from AI at once (5–10). A larger number means fewer requests and lower cost, but the share of broken candidates may increase. The total number of trials does not change.",
             "forbidden": ["Budget", "Per request"],
         },
         "de": {
             "trial_label": "Anzahl der Versuche",
-            "req_label": "Kandidaten / Anfrage",
-            "aria_label": "Wie viele Kandidaten pro Modellanfrage",
-            "tooltip": "Anzahl der auf einmal von der KI angeforderten Kandidaten (5–10). Eine größere Zahl bedeutet weniger Anfragen und geringere Kosten, aber der Anteil fehlerhafter Kandidaten kann steigen. Die Gesamtzahl der Versuche ändert sich nicht.",
             "forbidden": ["Budget", "Pro Anfrage"],
         },
     }
@@ -623,15 +600,11 @@ def test_settings_labels_and_tooltips_in_all_languages(app):
         app.page.goto(app.base_url)
         app.page.evaluate("([k, v]) => localStorage.setItem(k, v)", ["vela.dil", lang])
         open_research(app)
-        app.page.click("#arastirma-ayarlar-dugmesi")
+        app.page.click('#arastirma-kaynak [data-kaynak="yapay"]')
         settings_text = app.page.inner_text("#arastirma-ayarlar")
         for bad in exp["forbidden"]:
             assert bad not in settings_text
         assert exp["trial_label"] in settings_text
-        assert exp["req_label"] in settings_text
-        tooltip = app.page.get_attribute("label:has(#arastirma-istek-basina)", "title")
-        assert tooltip == exp["tooltip"]
-        assert app.page.get_attribute("#arastirma-istek-basina", "aria-label") == exp["aria_label"]
     app.page.evaluate("() => localStorage.removeItem('vela.dil')")
     assert app.problems == []
 
@@ -648,7 +621,7 @@ def test_late_session_answer_does_not_hide_the_input_error(app):
     app.wait_until_ready()
     app.open_workshop("arastirma")
     app.page.select_option("#arastirma-evren", "__secim__")
-    app.page.fill("#arastirma-istegi", "Bu hissede trend takip eden stratejiler bul")
+    ask_ai(app, "Bu hissede trend takip eden stratejiler bul")
     app.page.click("#arastirma-baslat")
     assert "en az bir hisse" in app.page.text_content("#arastirma-durum")
     for route in waiting:

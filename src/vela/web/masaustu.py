@@ -190,7 +190,7 @@ def prepare_environment(data: Path, bundle: Path | None, env: MutableMapping[str
         # hesaplanamıyordu (depo kökü aranıyor, pakette yok).
         # Jeopolitik risk endeksi (G-427): hizalı tablo (vela.data.panel) kurulurken okunur.
         for key, folder in (("VELA_FAIZ_DIR", "faiz"), ("VELA_MAKRO_DIR", "makro"),
-                            ("VELA_JEOPOLITIK_DIR", "jeopolitik")):
+                            ("VELA_JEOPOLITIK_DIR", "jeopolitik"), ("VELA_BILDIRIM_DIR", "bildirimler")):
             current = env.get(key)
             if (not current or not Path(current).is_dir()) and (bundle / "veri" / folder).is_dir():
                 env[key] = str(bundle / "veri" / folder)

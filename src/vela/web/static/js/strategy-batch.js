@@ -160,7 +160,6 @@ async function run() {
     renderSummary(result, costBps);
     renderNotes(result);
     renderTable(result);
-    $('toplu-aciklama').hidden = true; // sonuç gelince yer açılır; aynı bilgi notlarda ve başlıkta var
     setStatus('', 'tamam');
   } catch (error) {
     clearResult('Toplu test yapılamadı.');

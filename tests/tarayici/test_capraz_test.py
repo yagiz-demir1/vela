@@ -2,7 +2,7 @@
 
 import re
 
-from test_arastirma import open_research, run_research, select_row
+from test_arastirma import SUMMARY, open_research, run_research, select_row
 from test_arastirma_kaynak import zero_rates  # noqa: F401
 from test_dil import open_in, turkish_leftovers
 
@@ -32,19 +32,18 @@ def test_cross_test_tab_sits_right_of_strategy_ideas(app):
     app._wait("() => document.querySelectorAll('#capraz-strateji option').length > 0", None, 10_000, "Seçenek yok")
     assert not app.page.is_visible("#grafik")  # tam sayfa: grafik ve strateji paneli gizli
     assert app.page.input_value("#capraz-strateji") == "editor"
-    assert "geliştirme dönemi" in app.page.inner_text("#capraz .arastirma-ust")
     assert app.problems == []
 
 
 def test_idea_goes_to_cross_test_and_discovery_symbols_are_not_counted(app):
     open_research(app)
-    run_research(app)  # sahte model, Emtia evreninde
+    run_research(app)  # Emtia evreninde
     select_row(app, "Ortalama üstü")
-    app.page.click("#capraza-gonder")
+    app.page.click(f"{SUMMARY} [data-islem=capraz]")
     app.page.wait_for_selector("#capraz", state="visible")
     app._wait("() => document.getElementById('capraz-strateji').value === 'secilen'", None, 10_000, "Aday seçilmedi")
     assert "Ortalama üstü" in app.page.inner_text("#capraz-strateji option:checked")
-    assert "Emtia listesinde bulundu" in app.page.inner_text("#capraz-kesif")
+    assert "Emtia listesinde bulundu" in app.page.text_content("#capraz-kesif")
 
     bodies = []
     app.page.on("request", lambda request: bodies.append(request.post_data_json)
@@ -55,17 +54,20 @@ def test_idea_goes_to_cross_test_and_discovery_symbols_are_not_counted(app):
     assert sorted(body["universe"] for body in bodies) == ["BIST30", "Emtia"]
     assert all(body["cross"] and "Ortalama üstü" in body["code"] and body["discovery"] for body in bodies)
 
-    rows = app.page.locator("#capraz-ozet tbody tr")
-    assert rows.count() == 2
-    bist = rows.filter(has_text="BIST30").inner_text()
-    counted = int(re.search(r"\d+/(\d+)", bist).group(1))  # yenen / sayılan sembol
+    figures = app.page.locator("#capraz-rakamlar .buyuk-rakam")
+    assert figures.count() == 2 and app.page.locator("#capraz-ozet tbody tr").count() == 2
+    bist = figures.filter(has_text="BIST30").inner_text()
+    counted = int(re.search(r"\d+ / (\d+)", bist).group(1))  # yenen / sayılan sembol
     assert counted > 30  # bugünkü 30 üye ve veri aralığında endekste olmuş eski üyeler (G-995)
-    emtia = rows.filter(has_text="Emtia").inner_text()
+    emtia = figures.filter(has_text="Emtia").inner_text()
     assert "Az sembol" in emtia  # bütün semboller keşif evreni: sayıma girmez
-    notes = app.page.inner_text("#capraz-notlar")
+    notes = app.page.text_content("#capraz-notlar")
     assert "fikrin bulunduğu" in notes and "bağımsız deneme" in notes
-    details = app.page.inner_text("#capraz-semboller")
-    assert "Keşif sembolü" in details and ("Yendi" in details or "Yenemedi" in details)
+    app.page.click("#capraz-sekmeleri [data-liste=Emtia]")
+    outcomes = "nodes => nodes.map(n => n.title)"
+    assert set(app.page.eval_on_selector_all("#capraz-semboller tbody .tur-noktasi", outcomes)) == {"Keşif sembolü"}
+    app.page.click("#capraz-sekmeleri [data-liste=BIST30]")
+    assert set(app.page.eval_on_selector_all("#capraz-semboller tbody .tur-noktasi", outcomes)) <= {"Yendi", "Yenemedi"}
 
     app.page.locator("#capraz-semboller tbody tr").first.click()  # satır grafiği açar
     app.page.wait_for_selector("#grafik", state="visible")
@@ -92,7 +94,7 @@ def hep(fiyat, gosterge, params):
     with app.page.expect_request(lambda request: request.url.endswith("/api/strategy/batch")) as sent:
         run(app)
     assert sent.value.post_data_json["discovery"] == ["SAP.DE", "GC=F"]
-    assert "fikrin bulunduğu 1 sembol" in app.page.inner_text("#capraz-notlar")
+    assert "fikrin bulunduğu 1 sembol" in app.page.text_content("#capraz-notlar")
     assert app.problems == []
 
 
@@ -102,7 +104,7 @@ def test_english_cross_test_shows_no_turkish_text(app):
     app.page.wait_for_selector("#capraz", state="visible")
     choose_lists(app, {"BIST30"})
     run(app)
-    app.page.wait_for_selector("#capraz-ozet tbody tr td .karar")
+    app.page.wait_for_selector("#capraz-rakamlar .karar")
     assert turkish_leftovers(app) == []
     assert app.problems == []
 
@@ -137,7 +139,7 @@ def test_unmeasurable_strategy_is_refused_before_any_list_is_tried(app):
     assert "burada ölçülemez" in app.page.inner_text("#capraz-durum")
     assert app.page.is_disabled("#capraz-baslat") and app.page.is_hidden("#capraz-ozet") and app.page.is_hidden("#capraz-semboller")
     app.page.select_option("#capraz-strateji", "editor")
-    app.page.wait_for_selector("#capraz-ozet", state="visible")
+    app.page.wait_for_selector("#capraz-sonuclar", state="visible")
     assert app.page.is_enabled("#capraz-baslat") and app.page.inner_text("#capraz-durum") == ""
     assert sent == [] and app.problems == []
 
@@ -174,7 +176,7 @@ def test_layered_strategy_is_really_measured(app, zero_rates):
     choose_lists(app, {"Emtia"})
     run(app)
     assert app.page.get_attribute("#capraz-durum", "data-durum") == "tamam", app.page.inner_text("#capraz-ozet")
-    assert app.page.locator("#capraz-ozet tbody .karar").count() == 1
+    assert app.page.locator("#capraz-rakamlar .karar").count() == 1
     assert app.page.locator("#capraz-semboller tbody tr.tiklanir").count() >= 5
     assert app.problems == []
 

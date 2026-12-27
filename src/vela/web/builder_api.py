@@ -3,7 +3,7 @@
 - `GET /api/strategy/templates`: hazır stratejiler (klasik stratejiler Python koduyla, grupları ve parametreleriyle).
 - `POST /api/strategy/template-code` (G-200): hazır stratejinin kodu, formdaki parametrelerle (kod yazmadan).
 - `POST /api/strategy/rules-code`: kural kurucunun kurallarından Python kodu (G-126 `rules_to_code`). Kod
-  çalıştırılmaz, sadece üretilir; editöre yazılır ya da "Kalıplarla backtest"te (G-1642) test edilir. Kuralda geçen kendi
+  çalıştırılmaz, sadece üretilir; editöre yazılır ya da Geriye dönük testte (G-1642) test edilir. Kuralda geçen kendi
   göstergesinin (`ozel:<dosya>`) kayıtlı kodu stratejinin içine yazılır.
 """
 

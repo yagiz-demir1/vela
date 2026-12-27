@@ -1,5 +1,5 @@
 """G-123: yapay zeka araştırması ekrandaki testlerle aynı varsayımları kullanır (işlem zamanı, nakit faizi, para
-birimi) ve her adayı faizli ve faizsiz iki hesapla karşılaştırır. Sahte model; ağa çıkılmaz."""
+birimi) ve her adayı faizli ve faizsiz iki hesapla karşılaştırır. Ağa çıkılmaz."""
 
 import os
 import sqlite3
@@ -45,22 +45,12 @@ def runner(code, frames, params=None, **kwargs):
             "errors": {}, "lookahead": {s: lookahead_dates(strategy, frames[s]) for s in list(positions)[:1]}}
 
 
-class Proposer:
-    model, usage = "sahte", {}
-
-    def __init__(self):
-        self.batches = [[MA, ALWAYS]]
-
-    def propose(self, request, history, count):
-        return self.batches.pop(0)[:count] if self.batches else []
-
-
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("VELA_HOLDOUT_START", "2024-01-01")
     watchlists.save_watchlist("Bankalar", SYMBOLS)
     app = create_app(source=source, store_root=tmp_path / "depo", results_db=tmp_path / "s.sqlite",
-                     research_proposer=lambda keys: Proposer(), research_runner=runner)
+                     research_runner=runner)
     app.db = str(tmp_path / "s.sqlite")
     return TestClient(app, base_url=BASE)
 
@@ -72,8 +62,8 @@ def write_rates(**annual_pct) -> None:
 
 
 def research(client, **body):
-    response = client.post("/api/research/start", json={"request": "Trend stratejileri bul", "universe": "Bankalar",
-                                                        "budget": 2, "cost_bps": 10, **body}, headers=OWN)
+    response = client.post("/api/research/start", json={"request": "Trend stratejileri bul", "universe": "Bankalar", "source": "yapay",
+                                                        "codes": [MA, ALWAYS], "cost_bps": 10, **body}, headers=OWN)
     assert response.status_code == 200, response.text
     session_id = response.json()["session_id"]
     deadline = time.monotonic() + 30
@@ -246,7 +236,7 @@ def test_old_candidates_are_measured_when_the_exchange_rate_starts_midweek(tmp_p
     watchlists.save_watchlist("Bankalar", SYMBOLS)
     db = str(tmp_path / "s.sqlite")
     app = create_app(source=late_rate, store_root=tmp_path / "depo", results_db=db,
-                     research_proposer=lambda keys: Proposer(), research_runner=runner)
+                     research_runner=runner)
     client = TestClient(app, base_url=BASE)
     write_rates(TRY=40.0, USD=2.0)
     data = research(client, assumptions={**REALISTIC, "currency": "USD"})

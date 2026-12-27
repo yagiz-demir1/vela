@@ -18,20 +18,6 @@ import { comparisonTable } from './compare-table.js';
 
 const MAX_STRATEGIES = 8;
 const PERIOD_NAMES = { gelistirme: 'Geliştirme', final: 'Final' };
-const NOTES = {
-  toplu: [
-    'Seçilen her strateji Toplu test listesinde ayrı ayrı test edilir.',
-    'Hücre: stratejinin Sharpe\'ı eksi al-tut Sharpe\'ı.',
-    'Geliştirme dönemi; her strateji × sembol bir deneme sayılır.',
-    'Aynı varsayım, maliyet ve risk kuralları; portföy özeti Geçmiş\'e yazılır.',
-  ],
-  tek: [
-    'Seçilen stratejiler grafikteki sembolde al-tut ile yan yana test edilir.',
-    'Al-tut\'un Sharpe\'ını geçemeyen elenir.',
-    'Aynı dönem, maliyet, varsayım ve risk kuralları.',
-    'Her strateji bir deneme sayılır ve Geçmiş\'e yazılır.',
-  ],
-};
 const compare = {
   getCode: () => '', getCost: () => 10, onOpenSymbol: () => {}, getSymbol: () => '', getPeriod: () => 'gelistirme',
   showComparison: () => {}, running: false, mode: 'toplu',
@@ -53,9 +39,6 @@ function option(value, label, checked = false) {
 
 async function openDialog(mode) {
   compare.mode = mode;
-  const notes = element('ul', 'aciklama');
-  notes.append(...NOTES[mode].map((note) => element('li', '', note)));
-  $('karsilastir-not').replaceChildren(notes);
   const error = $('karsilastir-hata');
   error.textContent = '';
   let templates = [];

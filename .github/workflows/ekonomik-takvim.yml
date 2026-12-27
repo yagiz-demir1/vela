@@ -3,18 +3,21 @@ name: Ekonomik takvim
 # 07.12 (Yağız: Haberler → Ekonomik takvim): faiz kararları ve veri açıklamaları resmi kaynaklardan okunur
 # (python -m vela.data.calendar_fetch) ve kayit/takvim dalındaki takvim.csv'ye yazılır. Program dosyayı oradan indirir.
 # Var olan satırlar silinmez; açıklanan bir değer ilk yazıldığı gibi kalır. Bir kaynak okunamazsa o olayların eski
-# satırları kalır ve iş akışı kırmızı olur (özet hangi kaynağın kaldığını yazar).
+# satırları kalır ve iş akışı kırmızı olur (özet hangi kaynağın kaldığını yazar). Bir olayın ileri tarihi yoksa ya da
+# açıklanmış bir değer günlerdir boşsa da kırmızı olur (G-1831).
 # Okuyucu değişen önerilerde canlı kaynaklarla denenir; o zaman dala yazılmaz, sadece sonuç gösterilir.
 
 on:
   schedule:
-    # Hafta içi 06:41 ve 18:41 UTC: sabahki çalışma geceki takvim değişikliklerini, akşamki o günün açıklamalarını alır.
-    - cron: "41 6,18 * * 1-5"
+    # Her gün 06:41 ve 18:41 UTC: sabahki çalışma geceki takvim değişikliklerini, akşamki o günün açıklamalarını alır.
+    # G-1830: hafta sonu da çalışır; perşembe kararları cumartesi görünür (TCMB sayfasında "sabit" iki gün sonra kesinleşir).
+    - cron: "41 6,18 * * *"
   workflow_dispatch:
   pull_request:
     paths:
       - "src/vela/data/calendar.py"
       - "src/vela/data/calendar_fetch.py"
+      - "src/vela/data/calendar_dates.py"
       - ".github/workflows/ekonomik-takvim.yml"
 
 permissions:
@@ -103,8 +106,8 @@ jobs:
           git push -q origin kayit/takvim
           echo "Takvim yazıldı; toplam $satir satır." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Okunamayan kaynak varsa işi kırmızı göster
+      - name: Okunamayan kaynak ya da eksik veri varsa işi kırmızı göster
         if: steps.oku.outputs.kod != '0'
         run: |
-          echo "En az bir kaynak okunamadı (ayrıntı 'Kaynakları oku' adımında); o olayların eski satırları kaldı." >> "$GITHUB_STEP_SUMMARY"
+          echo "En az bir kaynak okunamadı ya da veri eksik (ayrıntı 'Kaynakları oku' adımında); okunamayan olayların eski satırları kaldı." >> "$GITHUB_STEP_SUMMARY"
           exit 1

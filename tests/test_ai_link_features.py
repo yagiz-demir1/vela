@@ -1,14 +1,17 @@
 """G-1760…G-1764: yapay zekâ bağlantısında yeni özellikler: mum boyu, açık pozisyon, Olaylar, endeks sayfası, kendi koşulları.
 Ayrılmış dönem (2022-01-01'den sonrası) hiçbirinde görünmez; yalnız "bugün pozisyonda mı" sorusu son güne bakar."""
 
+import asyncio
 import json
 import re
+from types import SimpleNamespace
 
 import pytest
 
 from test_ai_link import Assistant, assistant, client, finished, history, rows_of  # noqa: F401 (fikstürler)
 from test_layers_api import HEDGED, OWN, PLAIN
-from vela.ai_link import guide, shape
+from vela.ai_link import guide, pages, shape
+from vela.ai_link.calls import ToolError
 from vela.data import index_weights
 from vela.ui import saved_indicators, watchlists
 
@@ -182,6 +185,62 @@ def test_event_effect_is_measured_only_with_prices_before_the_reserved_period(as
     assert "Unknown event" in assistant.refused("world_events", id="yok")
 
 
+# --- G-1609: olay türü tablosu ---
+
+def test_event_type_gives_every_example_with_counts_and_chance(assistant):
+    types = assistant.use("world_events")["types"]
+    assert len(types) == 11 and types["war"] == 18
+    answer = assistant.use("world_events", type="war")
+    page = assistant.client.get("/api/world-events/types/war", params={"before": CUTOFF}).json()
+    markets = rows_of(answer["markets"])
+    assert [row["symbol"] for row in markets] == [market["symbol"] for market in page["markets"]]
+    summary = page["markets"][0]["summary"]
+    assert markets[0]["n"] == [summary[span]["n"] for span in ("d1", "d5", "d20")]
+    assert markets[0]["median"] == [summary[span]["median"] for span in ("d1", "d5", "d20")]
+    assert markets[0]["rose"] == [summary[span]["up"] for span in ("d1", "d5", "d20")]
+    assert len(rows_of(answer["examples"])) == 18 and answer["examples_symbol"] == markets[0]["symbol"]
+    assert answer["luck"]["tests"] >= answer["luck"]["found"] and "after" in answer["note"] and "caused" in answer["note"]
+
+
+def test_event_type_examples_of_another_market(assistant):
+    answer = assistant.use("world_events", type="war", symbol="GC=F")
+    assert answer["examples_symbol"] == "GC=F"
+    assert "^GDAXI" in assistant.refused("world_events", type="war", symbol="AAPL")
+    assert "war" in assistant.refused("world_events", type="yok")
+
+
+def test_event_type_never_shows_the_reserved_period(assistant):
+    full = {row["id"]: row for row in assistant.client.get("/api/world-events/types/war").json()["markets"][0]["rows"]}
+    late = [key for key, row in full.items() if row["date"] >= CUTOFF and row["d1"] is not None]
+    answer = assistant.use("world_events", type="war")
+    shown = {row["id"]: row for row in rows_of(answer["examples"])}
+    assert late and all(shown[key].get("after_1_day") is None for key in late) and answer["prices_until"] == CUTOFF
+
+
+def test_examples_name_the_market_they_were_measured_on(assistant):
+    """Yabancı seçim kendi ülkesinin endeksiyle ölçülür: hangisi olduğu yazmazsa program tahmin eder."""
+    answer = assistant.use("world_events", type="other_election", symbol="own")
+    page = assistant.client.get("/api/world-events/types/other_election", params={"before": CUTOFF}).json()["markets"][0]["rows"]
+    assert [row["symbol"] for row in rows_of(answer["examples"])] == [row["symbol"] for row in page]
+    assert "symbol" not in assistant.use("world_events", type="war", symbol="GC=F")["examples"]["columns"]  # hepsi aynıysa yinelenmez
+
+
+@pytest.mark.parametrize(("markets", "missing", "symbol"), [([{"symbol": "^GSPC"}], ["GC=F"], "GC=F"), ([], ["^GSPC", "GC=F"], "")])
+def test_failed_price_download_is_not_called_an_unknown_symbol(markets, missing, symbol):
+    async def get(path, **params):
+        return {"type": "war", "markets": markets, "missing": missing}
+
+    context = SimpleNamespace(api=SimpleNamespace(get=get))
+    with pytest.raises(ToolError, match="could not be loaded"):
+        asyncio.run(pages.show_events(context, pages.EventArgs(type="war", symbol=symbol)))
+
+
+def test_guide_says_after_and_asks_for_sources(assistant):
+    text = guide.topic_text("context", {})
+    for expected in ("type", "never say that the event caused", "sources", "too few examples", "luck"):
+        assert expected in text, expected
+
+
 # --- G-1763: endeks sayfası ---
 
 def test_index_members_facts_and_statistics_before_the_reserved_period(assistant):
@@ -244,7 +303,7 @@ def test_example_conditions_in_the_guide_work(assistant):
 
 def test_new_answers_stay_small(assistant):
     """G-1555 ile aynı kural: aşılıyorsa ayrıntı ayrı çağrıya taşınmalı."""
-    for name, arguments, limit in (("world_events", {}, 7_000), ("world_events", {"id": "suez-2021"}, 1_600),
+    for name, arguments, limit in (("world_events", {}, 7_000), ("world_events", {"id": "suez-2021"}, 1_600), ("world_events", {"type": "war"}, 3_500),
                                    ("index_info", {"symbol": "^GDAXI"}, 3_000)):
         assert len(assistant.raw(name, **arguments)["content"][0]["text"]) < limit, name
 

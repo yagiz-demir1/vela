@@ -108,7 +108,7 @@ def fake_financials_source(ticker: str) -> dict:
     }
 
 
-# Araştırma sayfası (G-099) için sahte model: her istekte aynı üç aday (biri geleceğe bakıyor).
+# Bağlı yapay zekânın yazdığı fikirlerin yerine (G-1781): üç aday, biri geleceğe bakıyor.
 RESEARCH_CODES = [
     '@strateji(ad="Ortalama üstü", parametreler={"n": 50})\ndef o(f, g, p):\n'
     '    ort = g.sma(p.n)\n    return f.close > ort, f.close < ort\n',
@@ -117,19 +117,6 @@ RESEARCH_CODES = [
     '@strateji(ad="Yarını bilen")\ndef y(f, g, p):\n'
     '    yarin = f.close.shift(-1)\n    return yarin > f.close, yarin < f.close\n',
 ]
-
-
-class FakeResearchProposer:
-    """Gemini'nin yerine: ağa çıkmaz, anahtar istemez."""
-
-    model = "sahte model"
-    usage = {}
-
-    def propose(self, request, history, count):
-        return RESEARCH_CODES[:count]
-
-    def cost_summary(self):  # G-808: durum satırındaki "Model istekleri N · tahmini ≈ X ¢"
-        return {"requests": 1, "usd": 0.0123, "unknown": [], "models": {}}
 
 
 def fake_index_weights(url: str) -> str:
@@ -187,7 +174,7 @@ def fake_events_source(ticker: str) -> dict:
 
 
 def fake_calendar() -> str:
-    """Ekonomik takvim (07.12): bugüne göre iki geçmiş, üç yaklaşan olay; internete çıkılmaz."""
+    """Ekonomik takvim (07.12): bugüne göre üç geçmiş, dört yaklaşan olay; internete çıkılmaz."""
     from datetime import date, timedelta
 
     from vela.data import calendar
@@ -196,11 +183,13 @@ def fake_calendar() -> str:
         return (date.today() + timedelta(days=offset)).isoformat()
 
     return calendar.to_csv([
+        calendar.make_row("fed_faiz", day(-45), time_utc="19:00", actual="3.875", previous="3.875"),
         calendar.make_row("tcmb_faiz", day(-40), time_utc="11:00", actual="36", previous="37"),
         calendar.make_row("us_tufe", day(-20), time_utc="13:30", period="2026-10", actual="3.1", previous="3"),
         calendar.make_row("fed_faiz", day(3), time_utc="19:00", previous="3.875"),
         calendar.make_row("tcmb_faiz", day(5), time_utc="11:00", previous="36"),
         calendar.make_row("uk_tufe", day(9), time_utc="07:00", period="2026-11", previous="3.6"),
+        calendar.make_row("fed_faiz", day(45), time_utc="19:00", previous="3.875"),
     ])
 
 
@@ -280,39 +269,32 @@ def fake_news_fetch(url: str) -> str:
     return f'<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel><title>x</title>{items}</channel></rss>'
 
 
-SCAN_PROMPTS: list[str] = []  # G-650: sahte formül çevirmenine gelen istemler
-
-
-def fake_scan_ask(prompt: str, schema=None) -> str:
-    """Tarayıcı'nın sahte formül çevirmeni (G-650): "boş" geçerse geçersiz formül, yoksa RSI + banka sektörü."""
-    import json
-
-    SCAN_PROMPTS.append(prompt)
-    if "Kullanıcının isteği: boş" in prompt:
-        return json.dumps({"formula": "close + 1", "universe": "", "sector": "", "explanation": "", "unsupported": []})
-    return json.dumps({"formula": "rsi(close, 14) > 0 and volume > 0", "universe": "BIST30", "sector": "Banka",
-                       "explanation": "RSI sıfırın üstünde ve hacim var.", "unsupported": ["yabancı payı"]})
-
-
 class RunningServer:
     """Uygulamayı arka planda (ayrı iş parçacığında) boş bir portta çalıştırır."""
 
     def __init__(self, store_root, port: int | None = None):
         self.store_root = Path(store_root)
-        self.port = port or free_port()
+        # Port hemen tutulur ve sunucuya açık soket verilir (G-1804): önce boş port sorulup uygulama kurulurken port
+        # bırakılınca aynı anda çalışan başka bir test süreci onu alabiliyordu ("address already in use").
+        self.socket = socket.socket()
+        self.socket.bind(("127.0.0.1", port or 0))
+        self.port = self.socket.getsockname()[1]
         # Ekrandan yapılan strateji testleri geçici veritabanına yazılır (G-095), depodaki results/ dosyasına değil.
         app = create_app(source=fake_source, store_root=store_root, hourly_source=fake_hourly_source,
                          financials_source=fake_financials_source, results_db=Path(store_root) / "sonuclar.sqlite",
-                         research_proposer=lambda keys: FakeResearchProposer(), forward_fetch=fake_journal,
+                         forward_fetch=fake_journal,
                          calendar_fetch=fake_calendar, events_source=fake_events_source,
                          paper_clock=lambda: PAPER_CLOCK["now"],
                          news_refresh=fake_news_refresh, fundamentals_pit_source=fake_pit_source,
                          news_fetch=fake_news_fetch,
-                         scan_ask=lambda: fake_scan_ask, index_weights_fetch=fake_index_weights)
+                         index_weights_fetch=fake_index_weights)
         self.requests = RequestCounter(app)
         self.server = uvicorn.Server(uvicorn.Config(self.requests, host="127.0.0.1", port=self.port,
-                                                    log_level="warning"))
-        self.thread = threading.Thread(target=self.server.run, daemon=True)
+                                                    log_level="warning",
+                                                    # 27.12: 5 sn (varsayılan) boş kalan bağlantı tam yeni istek
+                                                    # gelirken kapanıyordu (Route.fetch: ECONNRESET)
+                                                    timeout_keep_alive=120))
+        self.thread = threading.Thread(target=self.server.run, args=([self.socket],), daemon=True)
 
     @property
     def url(self) -> str:

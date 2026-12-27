@@ -29,7 +29,7 @@ def test_eski_ad_arayuzde_kalmadi():
 def test_sekme_dugmesi_ve_bolum_adi():
     html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
     assert re.search(r'id="sayfa-arastirma"[^>]*>Geriye dönük test</button>', html)
-    assert 'id="arastirma" class="arastirma" aria-label="Geriye dönük test"' in html
+    assert 'id="arastirma" class="arastirma atolye-sayfasi" aria-label="Geriye dönük test"' in html
 
 
 def test_ceviriler():

@@ -337,7 +337,8 @@ export const INDICATOR_GROUPS = [
     'enflasyon_uk', 'reel_try', 'reel_usd', 'reel_eur']],
   // G-1473: günlük resmî seriler (günün değeri ertesi mumda)
   ['Tahvil getirisi ve petrol', ['getiri_usd_2', 'getiri_usd_10', 'getiri_usd_30', 'getiri_eur_2', 'getiri_eur_10',
-    'getiri_eur_30', 'petrol_wti', 'petrol_brent']],
+    'getiri_eur_30', 'getiri_de_2', 'getiri_de_10', 'getiri_de_30',
+    'getiri_jp_2', 'getiri_jp_10', 'getiri_jp_30', 'petrol_wti', 'petrol_brent']],
   // G-285: finansal oranlar (her güne o gün açıklanmış dönemlerden; hisselerde)
   ['Finansal oranlar', ['fk', 'pddd', 'fd_favok', 'net_marj', 'favok_marj', 'roe', 'borc_ozk', 'satis_buyume',
     'kar_buyume', 'roa', 'brut_marj', 'brut_varlik', 'fcf_verim', 'peg', 'cari_oran', 'piotroski', 'altman_z']],

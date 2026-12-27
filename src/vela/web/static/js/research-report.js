@@ -1,18 +1,14 @@
-// G-770 (13.12): Strateji fikirleri sayfasında seçili adayın ayrıntılı raporu ve raporu büyütme.
-// Rapor: fikir (modelin kodun ilk satırına yazdığı yorum), parametreler, strateji / al-tut / fark ölçüleri (final
-// dönem açıldıysa onun da sütunları), en büyük düşüşün tarihleri, yıllara göre getiri, kayan pencere yılları ve sembol
-// kırılımı. Hesaplar sunucuda (`research/evaluate.py` → `details`); bu modül sadece gösterir. G-770'ten önce test
-// edilen adaylarda `details` yoktur: o bölümler yerine kısa not yazılır.
+// Raporun ortak bölümleri (G-770, G-1822): fikir (modelin kodun ilk satırına yazdığı yorum) ve parametreler, strateji /
+// al-tut / fark ölçüleri (final dönem açıldıysa onun da sütunları), en büyük düşüş ve sembol kırılımı. Hesaplar sunucuda
+// (`research/evaluate.py` → `details`); bu modül sadece gösterir. Bölümleri `report-content.js` dizer.
 
-import { beats, percent, decimal, isoDay, tied, tone } from './format.js';
-import { $, element } from './dom.js';
-import { BEST_TRADES_LABEL, bestTradesNote } from './best-trades.js';
-import { layerReport } from './layer-report.js';
+import { percent, decimal, isoDay, tone } from './format.js';
+import { element } from './dom.js';
+import { BEST_TRADES_LABEL } from './best-trades.js';
 import { PROFIT_FACTOR_HINT, SORTINO_HINT, profitFactorText } from './trade-measures.js';
 import { localCode } from './code-notes.js';
 import { ordersRow } from './risk.js';
 
-const BIG_CLASS = 'rapor-buyuk';
 const DIRECTIONS = { uzun: 'Uzun', kisa: 'Kısa' };
 
 // --- Yardımcılar -------------------------------------------------------------------
@@ -60,7 +56,7 @@ export function ideaText(code) {
 
 // --- Bölümler ----------------------------------------------------------------------
 
-function ideaSection(candidate) {
+export function ideaSection(candidate) {
   const result = candidate.result;
   const parts = [];
   const idea = ideaText(localCode(candidate.code));
@@ -104,11 +100,8 @@ function differenceCell(value, kind) {
   return kind === 'yuzde' ? signedCell(value) : cell('td', decimal(value, true), tone(value));
 }
 
-/** Strateji, al-tut ve fark sütunları; final dönem açıldıysa onun strateji ve al-tut sütunları da. */
-export function metricsSection(candidate, benchmarkName = 'Al-tut') {
-  const { result, final } = candidate;
-  const headers = ['Ölçü', 'Strateji', benchmarkName, 'Fark'];
-  if (final) headers.push('Final: strateji', 'Final: al-tut');
+/** Strateji, al-tut ve fark satırları; final dönem açıldıysa onun strateji ve al-tut sütunları da. */
+function compareRows({ result, final }) {
   const rows = [];
   for (const [label, key, kind, hint] of METRIC_ROWS) {
     const ours = result.metrics[key];
@@ -123,6 +116,11 @@ export function metricsSection(candidate, benchmarkName = 'Al-tut') {
     if (final) row.append(cell('td', metricText(final.metrics[key], kind)), cell('td', metricText(final.benchmark[key], kind)));
     rows.push(row);
   }
+  return rows;
+}
+
+/** Yalnız stratejinin ölçüleri: [ad, değer, final dönemin değeri, ipucu]. */
+function singleMeasures({ result, final }) {
   const details = result.details;
   const extra = [
     ['İşlem sayısı', String(result.metrics.trades), final ? String(final.metrics.trades) : null],
@@ -139,21 +137,27 @@ export function metricsSection(candidate, benchmarkName = 'Al-tut') {
     extra.push([BEST_TRADES_LABEL, percent(result.without_best.total_return, true),
       final ? percent(final.without_best?.total_return, true) : null]);
   }
-  for (const [label, value, finalValue, hint] of extra) {
-    if (!result.windows && value === '–') continue; // Sonuç geçmişi (G-1262): bu ölçüler o kayıtta yok
-    const row = element('tr');
-    if (hint) row.title = hint;
-    row.append(cell('th', label), cell('td', value), cell('td', '–'), cell('td', ''));
-    if (final) row.append(cell('td', finalValue), cell('td', '–'));
-    rows.push(row);
-  }
-  const best = bestTradesNote(result.without_best, result.metrics.total_return, result.benchmark.total_return);
-  return section('Özet ölçüler', table(headers, rows, 'rapor-olculer'),
-    ...(result.orders ? [ordersRow(result.orders)] : []), // G-1411: gün içi emirler
-    ...(best ? [element('p', best.warning ? 'uyari-kutusu' : 'soluk-not', best.text)] : []));
+  return extra.filter(([, value]) => result.windows || value !== '–'); // Sonuç geçmişi (G-1262): bu ölçüler o kayıtta yok
 }
 
-function drawdownSection(details) {
+const metricHeaders = (final, benchmarkName) => ['Ölçü', 'Strateji', benchmarkName, 'Fark', ...(final ? ['Final: strateji', 'Final: al-tut'] : [])];
+
+/** Rapor penceresindeki iki sütun (G-1822): solda al-tut'la karşılaştırma, sağda yalnız stratejinin ölçüleri. */
+export function measureColumns(candidate, benchmarkName = 'Al-tut') {
+  const { final } = candidate;
+  const singles = singleMeasures(candidate).map(([label, value, finalValue, hint]) => {
+    const row = element('tr');
+    if (hint) row.title = hint;
+    row.append(cell('th', label), cell('td', value), ...(final ? [cell('td', finalValue)] : []));
+    return row;
+  });
+  const columns = element('div', 'rapor-olcu-sutunlari');
+  columns.append(table(metricHeaders(final, benchmarkName), compareRows(candidate), 'rapor-olculer'),
+    table(['Ölçü', 'Strateji', ...(final ? ['Final: strateji'] : [])], singles, 'rapor-olculer'));
+  return section('Ölçüler', columns, ...(candidate.result.orders ? [ordersRow(candidate.result.orders)] : []));
+}
+
+export function drawdownSection(details) {
   const episode = details.drawdown;
   if (!episode) return section('En büyük düşüş', element('p', 'soluk-not', 'Bu dönemde sermaye hiç düşmedi.'));
   const facts = element('dl', 'rapor-bilgileri');
@@ -166,40 +170,24 @@ function drawdownSection(details) {
   return section('En büyük düşüş', facts);
 }
 
-function yearlySection(details) {
-  const rows = details.yearly.map((year) => {
-    const row = element('tr');
-    const difference = year.strategy === null || year.benchmark === null ? null : year.strategy - year.benchmark;
-    row.append(cell('th', String(year.year)), signedCell(year.strategy), signedCell(year.benchmark), signedCell(difference));
-    return row;
+/** Tablonun ilk `limit` satırı ve altında gerisini açan düğme; satırlar azsa düğme yok. `text(kalan)`: düğmenin yazısı. */
+export function foldedTable(headers, rows, className, limit, text) {
+  const frame = table(headers, rows.slice(0, limit), className);
+  if (rows.length <= limit) return [frame];
+  const more = element('button', 'dugme', text(rows.length - limit));
+  more.type = 'button';
+  more.dataset.islem = 'gerisi';
+  more.addEventListener('click', () => {
+    frame.querySelector('tbody').append(...rows.slice(limit));
+    more.remove();
   });
-  const beaten = details.yearly.filter((y) => beats(y.strategy, y.benchmark)).length;
-  const summary = element('p', 'soluk-not', `Al-tut'tan iyi yıl: ${beaten} / ${details.yearly.length}`);
-  return section('Yıllara göre getiri', table(['Yıl', 'Strateji', 'Al-tut', 'Fark'], rows, 'rapor-yillar'), summary);
+  return [frame, more];
 }
 
-/** Eşit yıl ne kazanç ne kayıptır (G-1366). */
-function betterCell(window) {
-  if (tied(window.strategy, window.benchmark)) return cell('td', '=', 'soluk-not');
-  return cell('td', window.beat ? '✓' : '✗', window.beat ? 'yukari' : 'asagi');
-}
+export const moreSymbols = (left) => `${left} sembol daha`;
 
-function windowsSection(result) {
-  if (!result.windows.length) {
-    return section('Kayan pencere (3 yıl eğitim, 1 yıl test)',
-      element('p', 'soluk-not', 'Geliştirme dönemi kısa: en az 4 yıl veri gerekir.'));
-  }
-  const rows = result.windows.map((window) => {
-    const row = element('tr');
-    row.append(cell('th', `${isoDay(window.start)} – ${isoDay(window.end)}`), signedCell(window.strategy),
-      signedCell(window.benchmark), betterCell(window));
-    return row;
-  });
-  return section('Kayan pencere (3 yıl eğitim, 1 yıl test)',
-    table(['Test yılı', 'Strateji', 'Al-tut', 'Daha iyi'], rows, 'rapor-pencereler'));
-}
-
-function symbolsSection(details, layered) {
+/** Sembol kırılımı; `limit`: önce bu kadar satır. */
+export function symbolsSection(details, layered, limit) {
   const gap = (item) => (item.strategy ?? 0) - (item.buy_hold ?? 0);
   const sorted = [...details.symbols].sort((a, b) => gap(b) - gap(a)); // al-tut'u en çok geçen üstte
   const rows = sorted.map((item) => {
@@ -217,63 +205,5 @@ function symbolsSection(details, layered) {
       : 'Her sembol tek başına; işlem maliyeti ve nakit faizi hariç. ')
     + `Al-tut'tan iyi sembol: ${beaten} / ${details.symbols.length}`);
   return section('Sembollere göre',
-    table(['Sembol', 'Strateji', 'Al-tut', 'Fark', 'İşlem', 'İsabet', 'Piyasada'], rows, 'rapor-semboller'), note);
-}
-
-/** Seçili adayın rapor bölümleri (hatalı adayda boş liste). `id`: rapor kutusunun kimliği. */
-export function reportSections(candidate, id = 'aday-raporu') {
-  const result = candidate.result;
-  if (!result) return [];
-  const parts = [ideaSection(candidate), metricsSection(candidate)];
-  if (result.layers) parts.push(section('Katmanlar', ...layerReport(result.layers))); // G-1222
-  const details = result.details;
-  if (details) parts.push(drawdownSection(details), yearlySection(details));
-  parts.push(windowsSection(result));
-  if (details) parts.push(symbolsSection(details, Boolean(result.layers)));
-  else parts.push(element('p', 'soluk-not', 'Bu aday raporun ayrıntılı sürümünden önce test edildi: yıllar, sembol '
-    + 'kırılımı ve düşüş tarihleri için fikri yeniden test et.'));
-  const wrapper = element('div', 'rapor-bolumleri');
-  wrapper.id = id;
-  wrapper.append(...parts);
-  return [wrapper];
-}
-
-// --- Büyütme -----------------------------------------------------------------------
-
-export const reportIsBig = () => $('arastirma').classList.contains(BIG_CLASS);
-
-function updateButton(button) {
-  const big = reportIsBig();
-  button.textContent = big ? '⤡ Küçült' : '⤢ Büyüt';
-  button.title = big ? 'Raporu yan panele geri al (Esc)' : 'Raporu bütün sayfada aç';
-  button.setAttribute('aria-pressed', String(big));
-}
-
-export function setReportBig(big, onChange) {
-  $('arastirma').classList.toggle(BIG_CLASS, big);
-  const button = $('rapor-buyut');
-  if (button) updateButton(button);
-  onChange?.();
-}
-
-/** Rapor başlığındaki büyüt / küçült düğmesi. `onChange`: grafik yeniden boyutlansın diye. */
-export function maximizeButton(onChange) {
-  const button = element('button', 'dugme');
-  button.type = 'button';
-  button.id = 'rapor-buyut';
-  updateButton(button);
-  button.addEventListener('click', () => setReportBig(!reportIsBig(), onChange));
-  return button;
-}
-
-/** Esc büyük raporu küçültür (sayfa açıkken ve başka bir pencere/menü açık değilken). */
-export function setupReportKeys(onChange) {
-  document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || event.defaultPrevented || !reportIsBig()) return;
-    if (document.body.dataset.sayfa !== 'arastirma' || document.querySelector('dialog[open]')) return;
-    // görünür açık menü/açılır pencere varsa Esc onundur (gizli üst kısımdaki "Ayarlar" sayılmaz)
-    if ([...document.querySelectorAll('[aria-expanded="true"]')].some((node) => node.offsetParent !== null)) return;
-    if (event.target instanceof Element && event.target.closest('input, textarea, select')) return; // yazarken Esc
-    setReportBig(false, onChange);
-  });
+    ...foldedTable(['Sembol', 'Strateji', 'Al-tut', 'Fark', 'İşlem', 'İsabet', 'Piyasada'], rows, 'rapor-semboller', limit, moreSymbols), note);
 }

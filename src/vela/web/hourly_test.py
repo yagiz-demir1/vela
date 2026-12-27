@@ -23,7 +23,8 @@ from vela.engine.sessions import TIMINGS, spread_cash
 from vela.indicators.external_series import external_names_in
 from vela.metrics import equity_metrics, finite_or_none, hit_rate, sortino, trade_count
 from vela.metrics.trades import best_trades_report
-from vela.research.evaluate import weekly_points
+from vela.research.evaluate import weekly_points, yearly_returns
+from vela.research.report_parts import equity_parts, listed_trades
 from vela.results.db import log_screen_trials, screen_trials
 from vela.strategies.sandbox import run_strategy_code
 from vela.ui.workshop import add_excursions, next_open_fill, trade_list
@@ -199,7 +200,9 @@ def hourly_test(body: StrategyTest, *, read_or_download: Callable, read_daily: C
         assumptions={**shown, "timeframe": body.timeframe, **({"final_boundary": boundary} if body.cutoff else {})}, params=result["params"],
         metrics=clean_metrics, benchmark=clean_benchmark, start=start, end=end, code=body.code, equity=equity, risk_free=risk_free,
         detail={"curves": {"equity": weekly_points(equity), "benchmark_equity": weekly_points(benchmark)}, "lookahead": lookahead,
-                "without_best": without_best, "notes": notes, "benchmark_label": HOLD_LABEL})
+                "without_best": without_best, "notes": notes, "benchmark_label": HOLD_LABEL,
+                "yearly": yearly_returns(equity, benchmark), **equity_parts(equity),
+                "trade_list": listed_trades(body.symbol, trades, prices.index)})
     # Rejim tablosu bir günün getirisini önceki günün pozisyonuna yazar: gün içinde elde tutulan, bir gün geri yazılır.
     held = positions.abs().shift(1, fill_value=0.0)
     held = held.groupby(held.index.normalize()).max().shift(-1, fill_value=0.0)
