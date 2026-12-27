@@ -1,0 +1,108 @@
+"""Bir güne benzeyen geçmiş günler ve sonrasında ne oldu (G-1613).
+
+Benzer gün: aynı yönde, aynı kaynaktan (sektör ya da şirketin kendisi), boyu `SMALLER`–`LARGER` kat. Yalnız o günden ve ayrılmış
+dönemden önceki günler sayılır; sonrasına bakan aralık da ayrılmış döneme girmez. Aynı gün birkaç şirkette olduysa tek örnektir.
+
+`chance`: bütün örnek günler takvimde birlikte kaydırılınca (aralarındaki uzaklık korunur) ortanca kaç kez bu kadar uç çıkıyor.
+`FEW`ten az örnekte aralık verilmez, yalnız günler listelenir.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from vela.causal.blocks import times_usual
+from vela.causal.influence import real_closes
+
+SPANS = (1, 5, 20, 60)
+SMALLER, LARGER = 0.67, 1.5
+FEW = 8
+APART = 5  # aynı şirketin iki örneği, son örnek ile ölçülen gün arasında en az bu kadar işlem günü
+SHIFTS = 500
+BACK_WITHIN = 250
+LISTED = 8
+
+
+def _alike(days: pd.DataFrame, target: pd.Series, times: float, before: pd.Timestamp) -> list[tuple[pd.Timestamp, float]]:
+    size = times_usual(days["move"]).abs()
+    own = days["own"].abs() > days["sector"].abs()
+    same = (days["move"] * target["move"] > 0) & (own == (abs(target["own"]) > abs(target["sector"])))
+    fits = same & size.between(times * SMALLER, max(times * LARGER, times + 1)) & (days.index < before)
+    kept, last = [], -APART
+    for row in np.flatnonzero(fits):
+        if row - last >= APART:
+            kept.append((days.index[row], float(days["move"].iloc[row])))
+            last = row
+    return kept
+
+
+def _median_after(after: np.ndarray, rows: np.ndarray, who: np.ndarray) -> tuple[np.ndarray, float]:
+    """`after`: gün × şirket; örnek başına o günün şirketlerinin ortalaması ve bunların ortancası."""
+    picked = np.where(who, after[rows], np.nan)
+    count = np.isfinite(picked).sum(axis=1)
+    each = np.nansum(picked, axis=1)[count > 0] / count[count > 0]
+    return each, float(np.median(each)) if len(each) else np.nan
+
+
+def _after(levels: np.ndarray, rows: np.ndarray, who: np.ndarray, end: int) -> list[dict]:
+    found = []
+    for span in SPANS:
+        after = (levels[span:end] / levels[:end - span] - 1) * 100
+        inside = rows < len(after)
+        each, median = _median_after(after, rows[inside], who[inside]) if inside.any() else (np.array([]), np.nan)
+        if len(each) < FEW:
+            continue
+        first = int(np.flatnonzero(np.isfinite(after).any(axis=1))[0])
+        width = len(after) - first
+        steps = np.unique(np.linspace(1, width - 1, min(SHIFTS, width - 1)).astype(int))
+        shifted = np.array([_median_after(after, first + (rows[inside] - first + step) % width, who[inside])[1] for step in steps])
+        shifted = shifted[np.isfinite(shifted)]
+        usual = float(np.median(shifted))
+        found.append({"days": span, "n": len(each), "median": median, "low": float(np.percentile(each, 25)), "high": float(np.percentile(each, 75)),
+                      "worst": float(each.min()), "best": float(each.max()), "down": float((each < 0).mean()), "usual": usual,
+                      "chance": float((1 + (np.abs(shifted - usual) >= abs(median - usual)).sum()) / (1 + len(shifted)))})
+    return found
+
+
+def _back(levels: np.ndarray, rows: np.ndarray, who: np.ndarray, end: int, down: bool) -> dict | None:
+    """Önceki fiyata dönüş: `BACK_WITHIN` günü tamamlanan örneklerde."""
+    waits = []
+    for row, members in zip(rows, who, strict=True):
+        if row < 1 or row + BACK_WITHIN >= end:
+            continue
+        later, before = levels[row + 1:row + BACK_WITHIN + 1, members], levels[row - 1, members]
+        there = later >= before if down else later <= before
+        waits.append(float(np.median(np.where(there.any(axis=0), there.argmax(axis=0) + 1, BACK_WITHIN + 1))))
+    if len(waits) < FEW:
+        return None
+    middle = float(np.median(waits))
+    return {"n": len(waits), "median": int(middle) if middle <= BACK_WITHIN else None, "within": float(np.mean(np.array(waits) <= BACK_WITHIN))}
+
+
+def similar(companies: list[tuple[str, pd.DataFrame, pd.Series]], day: str, *, until: str) -> dict:
+    """`companies`: (sembol, `Influence.days`, kapanış); ilki ölçülen hisse, öbürleri istenirse aynı sektörden. `until`: ayrılmış
+    dönemin ilk günü."""
+    own_days = companies[0][1]
+    moment = pd.Timestamp(day)
+    target, times = own_days.loc[moment], abs(float(times_usual(own_days["move"]).loc[moment]))
+    companies = [(symbol, days, real_closes(level)) for symbol, days, level in companies]
+    own_level = companies[0][2]
+    earlier = own_level.index[own_level.index <= moment]
+    before = min(earlier[max(len(earlier) - APART, 0)], pd.Timestamp(until))
+    events: dict[pd.Timestamp, dict[int, float]] = {}
+    for place, (_, days, _) in enumerate(companies):
+        for when, move in _alike(days, target, times, before):
+            events.setdefault(when, {})[place] = move
+    calendar = own_level.index[own_level.index < before]
+    events = {when: moves for when, moves in sorted(events.items()) if when in calendar}
+    levels = np.column_stack([level.reindex(calendar.union(level.index)).ffill().where(lambda known: known.index <= level.index[-1])
+                              .reindex(calendar).to_numpy(dtype=float) for _, _, level in companies])
+    rows = calendar.get_indexer(list(events))
+    who = np.array([[place in moves for place in range(len(companies))] for moves in events.values()]).reshape(len(events), len(companies))
+    few = len(events) < FEW
+    listed = [{"date": str(when.date()), "move": float(np.mean(list(moves.values()))), "count": len(moves),
+               "symbol": companies[next(iter(moves))][0]} for when, moves in events.items()]
+    return {"n": len(events), "few": few, "times": times, "source": "company" if abs(target["own"]) > abs(target["sector"]) else "sector",
+            "days": listed[::-1][:LISTED], "after": [] if few else _after(levels, rows, who, len(calendar)),
+            "back": None if few else _back(levels, rows, who, len(calendar), target["move"] < 0)}
