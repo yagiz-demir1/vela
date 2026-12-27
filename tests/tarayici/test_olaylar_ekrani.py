@@ -198,6 +198,17 @@ def test_failed_downloads_are_not_shown_as_missing_history(app):
     assert body.count("Fiyatlar alınamadı") == 2 and "Bu tarihin fiyatı yok" not in body
 
 
+def test_missing_vix_alone_does_not_explain_an_empty_event(app):
+    fake_prices(app, missing=["^VIX"])
+    app.open()
+    open_events(app)
+    app.page.wait_for_selector("#olaylar-durum button")
+    empty = next(name for name, rows in EFFECTS.items() if not rows)
+    open_record(app, empty)
+    body = app.page.inner_text("#olaylar-dosya")
+    assert "Bu tarihin fiyatı yok" in body and "Fiyatlar alınamadı" not in body
+
+
 def test_prices_arriving_late_keep_the_focus_and_the_title(app):
     waiting = []
     app.page.route(API, lambda route: waiting.append(route))
@@ -222,6 +233,23 @@ def test_prices_arriving_late_keep_the_focused_row(app):
     waiting[0].fulfill(json={"effects": EFFECTS, "missing": []})
     app.page.wait_for_selector("#olaylar-cetvel .olaylar-oran")
     assert app.page.evaluate("() => document.activeElement.dataset.kayit") == "us-tariffs-2025"
+
+
+def test_renewed_prices_keep_the_focused_market(app):
+    waiting = []
+    app.page.route(API, lambda route: waiting.append(route))
+    app.open()
+    with app.page.expect_request(API):
+        open_events(app)
+    open_record(app, "financial-crisis-2008")
+    waiting[0].fulfill(json={"effects": EFFECTS, "missing": ["^VIX"]})
+    app.page.wait_for_selector("#olaylar-dosya tbody tr")
+    with app.page.expect_request(API):
+        app.page.click("#olaylar-durum button")
+    app.page.click('#olaylar-dosya [data-cizgi="GC=F"]')
+    waiting[1].fulfill(json={"effects": EFFECTS, "missing": []})
+    app.page.wait_for_selector("#olaylar-durum", state="hidden")
+    assert app.page.evaluate("() => document.activeElement.dataset.cizgi") == "GC=F"
 
 
 def test_failed_daily_refresh_is_tried_again_on_the_next_visit(app):

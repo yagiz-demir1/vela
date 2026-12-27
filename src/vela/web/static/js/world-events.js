@@ -168,7 +168,8 @@ function drawRuler() {
 
 /** Kaydın piyasa satırı yokken yazılacak neden: yükleniyor, alınamadı ya da o tarihin fiyatı yok. */
 function whyEmpty() {
-  if (state.failed || state.missing.length) return 'Fiyatlar alınamadı';
+  // VIX tek başına satır açmaz: yalnız o eksikse neden o değildir.
+  if (state.failed || state.missing.some((symbol) => symbol !== '^VIX')) return 'Fiyatlar alınamadı';
   return state.effects ? 'Bu tarihin fiyatı yok' : 'Fiyatlar yükleniyor…';
 }
 
@@ -300,8 +301,10 @@ function lengthCards(record) {
 
 /** Süre ve piyasa kutuları; fiyat sonradan gelince yalnız bunlar yenilenir (başlık, odak ve animasyon yerinde kalır). */
 function fillCards(record) {
+  const focused = document.activeElement?.dataset.cizgi;
   $('olaylar-kutular').replaceChildren(lengthCards(record), marketCard(record));
   drawOpenChart();
+  if (focused) $('olaylar-kutular').querySelector(`[data-cizgi="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
 }
 
 function backButton() {
