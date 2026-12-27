@@ -28,6 +28,7 @@ function rank(item, query, words) {
   const name = fold(item.name);
   if (code === query) return -3;
   if (code.split('.')[0] === query || fold(displayCode(item.symbol)) === query) return -2;
+  if (item.asset_class === 'kripto' && code === `${query}usdt`) return -2; // "btc" → BTCUSDT
   if (name === query) return -1;
   if (code.startsWith(query)) return 0;
   if (name.startsWith(query)) return 1;
@@ -47,6 +48,12 @@ function typoDistance(item, query) {
 function bestOfNames(item, score) {
   const values = [score(item), item.alias && item.alias !== item.name ? score({ ...item, name: item.alias }) : null];
   return values.reduce((least, value) => (value !== null && (least === null || value < least) ? value : least), null);
+}
+
+/** Yazı kodda ya da adda geçiyor mu? Değilse sonuç yalnız yazım hatası tahminidir. */
+export function containsText(item, text) {
+  const query = fold(text).trim();
+  return bestOfNames(item, (named) => rank(named, query, query.split(/\s+/))) !== null;
 }
 
 /** Yazıya uyan bütün semboller, en iyisi önce; eşitlikte liste sırası korunur. */

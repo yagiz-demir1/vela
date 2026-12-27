@@ -108,3 +108,44 @@ def test_every_currency_has_a_flag():
                   script.split("COUNTRY_OF_CURRENCY = {")[1].split("}")[0].replace("\n", " ").split(",") if part.strip())
     assert codes <= set(listed)
     assert {listed[code].strip("'") for code in codes} <= flags
+
+
+def test_misspelled_text_is_suggested_but_not_opened_by_enter(app):
+    open_window(app)
+    before = app.page.evaluate("() => location.hash")
+    app.page.keyboard.type("garnati")
+    assert app.page.locator(ROWS).first.get_attribute("data-sembol") == "GARAN.IS"
+    app.page.keyboard.press("Enter")
+    assert "bulunamadı" in app.status()
+    assert app.page.evaluate("() => location.hash") == before
+    app.page.keyboard.press("ArrowDown")
+    app.page.keyboard.press("Enter")
+    app.wait_for_legend("GARAN.IS")
+
+
+def test_text_left_in_the_closed_window_still_opens_with_enter(app):
+    open_window(app)
+    app.page.keyboard.type("garan")
+    app.page.mouse.click(1000, 890)  # sayfanın altındaki boş satır
+    assert not app.page.is_visible(WINDOW)
+    app.page.press("#sembol-ara", "Enter")
+    app.wait_for_legend("GARAN.IS")
+
+
+def test_focus_never_gets_stuck_in_the_window(app):
+    open_window(app)
+    app.page.keyboard.type("apple")
+    app.page.locator(f'{WINDOW} [data-bolum="doviz"]').click(force=True)  # sonucu olmayan bölüm
+    assert app.page.evaluate("() => document.activeElement.id") == "sembol-ara"
+    assert selected(app) == "AAPL"
+    app.page.keyboard.press("Tab")
+    assert not app.page.is_visible(WINDOW)
+
+
+def test_browser_back_shortcut_is_not_taken_by_the_window(app):
+    open_window(app)
+    app.page.keyboard.press("ArrowDown")
+    chosen = selected(app)
+    taken = app.page.evaluate("""() => !document.getElementById('sembol-ara').dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true }))""")
+    assert not taken and selected(app) == chosen

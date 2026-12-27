@@ -5,7 +5,7 @@ import { flag } from './flags.js';
 import { readyText, t } from './i18n.js';
 import { displayCode } from './lists.js';
 import { countriesOf, headingOf, MARKETS, marketOf, PARTS, sectionGroups } from './symbol-groups.js';
-import { matchSymbols } from './symbol-suggest.js';
+import { containsText, matchSymbols } from './symbol-suggest.js';
 
 const PER_PART = 8; // aramada bölüm başına satır; soldan bölüm seçilince ALONE kadar
 const ALONE = 100;
@@ -133,12 +133,13 @@ export function setupSymbolWindow(symbols, onPick) {
     side.replaceChildren(...(searching ? [ALL, ...PARTS] : PARTS).map(([id, title]) => {
       const total = count(id);
       const button = pressButton('gm-kategori', id === (searching ? only : part), () => {
+        if (searching && !total) return;
         if (searching) only = id; else part = id;
         draw();
       }, icon(id), span('gm-ad', title), span('gm-sayi', String(total)));
       button.dataset.bolum = id;
       button.title = title;
-      button.disabled = searching && !total;
+      button.setAttribute('aria-disabled', String(searching && !total)); // `disabled` değil: o düğmeye basınca kutu odağı yitirir
       return button;
     }));
   }
@@ -175,7 +176,8 @@ export function setupSymbolWindow(symbols, onPick) {
       return button;
     }));
     list.replaceChildren(...(searching ? resultNodes(found) : groupNodes()));
-    mark(searching && rows.length ? 0 : -1); // en iyi eşleşme seçili gelir: Enter onu açar
+    // En iyi eşleşme seçili gelir: Enter onu açar. Yazım hatası tahmini seçili gelmez; yanlış şirket açılmasın.
+    mark(searching && rows.length && containsText(rows[0].item, query()) ? 0 : -1);
     list.scrollTop = 0;
   }
 
@@ -206,9 +208,13 @@ export function setupSymbolWindow(symbols, onPick) {
     if (isOpen()) draw(); else open();
   });
   input.addEventListener('keydown', (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return; // Alt+sol ok: tarayıcının geri tuşu
     if (event.key === 'Enter') {
+      if (query()) open(); // kapalı pencerede kutuda kalan yazı da aranır
       if (isOpen() && rows[active]) pick(rows[active].item);
       else if (query()) setStatus(`Sembol bulunamadı: ${query()}`, true);
+    } else if (event.key === 'Tab') {
+      close();
     } else if (event.key === 'Escape' && isOpen()) {
       event.preventDefault();
       event.stopPropagation(); // büyütülmüş grafik ya da panel aynı tuşla kapanmasın

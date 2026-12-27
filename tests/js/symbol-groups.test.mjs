@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { countriesOf, headingOf, sectionGroups } from '../../src/vela/web/static/js/symbol-groups.js';
-import { matchSymbols, suggestSymbols } from '../../src/vela/web/static/js/symbol-suggest.js';
+import { containsText, matchSymbols, suggestSymbols } from '../../src/vela/web/static/js/symbol-suggest.js';
 
 const stock = (symbol, name, group, indices = []) => ({ symbol, name, group, indices, asset_class: 'hisse', sector: 'Banka' });
 const SYMBOLS = [
@@ -51,7 +51,11 @@ test('tam kod, kısa kod ve tam ad başa gelir', () => {
   assert.equal(first('dxy'), 'DX-Y.NYB');
   assert.equal(first('altın'), 'GC=F'); // Altınay değil; iki dildeki adla da bulunur
   assert.equal(first('gold'), 'GC=F');
-  assert.equal(first('akbnak'), 'AKBNK.IS'); // yazım hatası
+  const guess = matchSymbols(SYMBOLS, 'akbnak')[0]; // yazım hatası: önerilir ama tahmin sayılır
+  assert.equal(guess.symbol, 'AKBNK.IS');
+  assert.ok(!containsText(guess, 'akbnak') && containsText(guess, 'akbank'));
+  const coins = [stock('BTCIM.IS', 'Batıçim', 'bist'), { symbol: 'BTCUSDT', name: 'Bitcoin (USDT)', asset_class: 'kripto' }];
+  assert.equal(matchSymbols(coins, 'btc')[0].symbol, 'BTCUSDT');
 });
 
 test('eşleşmelerin hepsi döner, öneri listesi kısa kalır', () => {
