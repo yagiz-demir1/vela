@@ -6,6 +6,7 @@ import pandas as pd
 import pytest
 
 from vela.causal import daily_candidates, headline_archive, headlines
+from vela.data import news
 
 DAYS = pd.bdate_range("2026-08-03", periods=100)  # son gün 18.12.2026
 DAY = "2026-12-15"
@@ -154,3 +155,24 @@ def test_feeds_of_one_organisation_count_as_one_report():
     same = next(titles for titles in feeds.values() if len(titles) >= 2)
     rows = [headline("20261215-a", source=name) for name in (*same, "B")]
     assert len(listed(rows, {"^GSPC": prices(0.03)})["events"][0]["reports"]) == 2
+
+
+def test_important_official_announcement_does_not_need_three_organisations():
+    """G-1922: kurumun kendi duyurusu haberin kaynağıdır; gazetelerin yazması beklenmez. Öteki iki koşul aynen aranır."""
+    official = news.SOURCES["usda"].title
+    moved = {"^GSPC": prices(0.05)}
+    rows = [headline("20261215-a", orgs="1", source=official)]
+    assert ids(listed(rows, moved)) == ["20261215-a"]
+    assert ids(listed(rows, {"^GSPC": prices()})) == []  # piyasa oynamadı
+    assert ids(listed([headline("20261215-a", orgs="1", source=official, important="0")], moved)) == []
+
+
+def test_unimportant_official_row_does_not_carry_a_single_newspaper():
+    """Resmî satır önemsizse olay, tek gazetenin önemli başlığı yüzünden geçmez."""
+    rows = [headline("20261215-a", orgs="2", source=news.SOURCES["usda"].title, important="0"), headline("20261215-a", orgs="2")]
+    assert ids(listed(rows, {"^GSPC": prices(0.05)})) == []
+
+
+def test_company_filing_source_is_not_an_institution():
+    rows = [headline("20261215-a", orgs="1", source=news.SOURCES["kap"].title)]
+    assert ids(listed(rows, {"^GSPC": prices(0.05)})) == []
