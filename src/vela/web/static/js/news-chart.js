@@ -2,18 +2,16 @@
 // daire şirket, kare sektör, baklava borsa. Yer varsa olayın başlığı da yazılır.
 
 import { createChart, LineSeries, PriceScaleMode } from '../vendor/lightweight-charts.standalone.production.mjs';
+import { eventTitle } from './causality-blocks.js';
 import { svgNode } from './dom.js';
 import { decimal } from './format.js';
-import { languageChoice, locale } from './i18n.js';
+import { locale } from './i18n.js';
 import { chartTheme, cssVar, themedChart } from './theme.js';
 
 const NEAR = 14; // px: imleç bu kadar yakındaki noktayı tutar
 const LETTER = 6.4; // px, 12 punto yazıda ortalama
 const ROWS = [-26, 36, -48, 58, -70, 80]; // yazının noktaya göre denenen yerleri
 const NARROW = 600;
-
-/** Basının başlığı tek dildedir; elle yazılan olayın adı ve sebebi sayfanın dilinde seçilir (`piyasa-sebepleri.json`). */
-export const inLanguage = (text) => (typeof text === 'object' ? text[languageChoice()] : text);
 
 /** Katmanın işareti; listede, kutuda ve grafikte aynıdır. */
 export function shape(layer, x, y, size, className = '') {
@@ -77,7 +75,7 @@ export function newsChart(box, { days, close }, { events, onRange, onHover, onPi
     for (const mark of [...marks].sort((a, b) => (b.event === lit) - (a.event === lit))) {
       if (!left) break;
       const most = Math.floor(widest / LETTER);
-      const title = inLanguage(mark.event.title);
+      const title = eventTitle(mark.event);
       const text = title.length > most ? `${title.slice(0, most - 1).trimEnd()}…` : title;
       const half = (text.length * LETTER) / 2 + 4;
       for (const row of ROWS) {

@@ -4,7 +4,9 @@ import { numberText, points, rangeText } from './causality-parts.js';
 import { $, element, span } from './dom.js';
 import { ownText } from './event-parts.js';
 import { calm, EASE, fontSize, placeOver } from './title-motion.js';
-import { inLanguage, sign } from './news-chart.js';
+import { eventTitle, sourceText } from './causality-blocks.js';
+import { languageChoice } from './i18n.js';
+import { sign } from './news-chart.js';
 
 const AFTER = [['İlk gün', 1], ['1 hafta', 5], ['1 ay', 21]]; // işlem günü
 
@@ -38,11 +40,14 @@ function links(event) {
   return row;
 }
 
-/** Basının cümlesi tırnak içindedir; elle yazılan sebep alıntı değildir, "Haberlere göre" diye verilir. */
-function reason({ why }) {
+/** Basının cümlesi tırnak içindedir; elle yazılan sebep alıntı değildir, "Haberlere göre" diye verilir. Bilançoda kâr ve beklenti yazar. */
+function reason(event, answer) {
+  const { kind, why } = event;
+  if (kind === 'earnings') return [element('p', 'nedensel-gerekce', sourceText(event, answer).text)];
+  if (kind) return [element('p', 'nedensel-soluk', 'Resmî bildirim')];
   if (!why) return [element('p', 'nedensel-soluk', 'Haberlerde sebep yazmıyor')];
   if (typeof why === 'string') return [ownText('blockquote', '', why)];
-  return [element('small', 'nedensel-soluk', 'Haberlere göre'), ownText('p', 'nedensel-gerekce', inLanguage(why))];
+  return [element('small', 'nedensel-soluk', 'Haberlere göre'), ownText('p', 'nedensel-gerekce', why[languageChoice()])];
 }
 
 /** Kutunun yerinden pencerenin yerine kırpma: içerik ezilmeden büyür. */
@@ -73,8 +78,8 @@ export function openNewsEvent(event, { answer, layerName, shares, card, closed }
   top.append(sign(event.layer), layerName, ownText('span', 'nedensel-soluk', rangeText('full', event.day, event.day)),
     ...(event.sites ? [span('nedensel-soluk', `${event.sites} sitede`)] : []), shut);
   const body = element('div', 'nedensel-olay-ic');
-  body.append(...reason(event), shares, after(answer, event), links(event));
-  const heading = ownText('h2', '', inLanguage(event.title));
+  body.append(...reason(event, answer), shares, after(answer, event), links(event));
+  const heading = ownText('h2', '', eventTitle(event));
   heading.id = 'nedensel-olay-adi';
   dialog.setAttribute('aria-labelledby', heading.id);
   dialog.replaceChildren(top, heading, body);

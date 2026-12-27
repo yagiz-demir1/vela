@@ -125,8 +125,9 @@ def test_api_measures_the_news_of_market_sector_and_company(tmp_path, monkeypatc
     row = {"day": str(SHOCK.date()), "time": f"{SHOCK.date()}T14:00", "url": "https://example.com/a", "sites": 9}
     monkeypatch.setattr(news_files, "read", lambda name: [row | {"title": name}])
     answer = make_client(tmp_path, monkeypatch, closes, events=earnings).get("/api/causality/PLD").json()
-    assert [(event["layer"], event["title"]) for event in answer["events"]] == [
-        ("market", "alan/us.json.gz"), ("sector", "alan/gayrimenkul.json.gz"), ("company", "sembol/PLD.json.gz")]
+    assert [(event["layer"], event.get("kind") or event["title"]) for event in answer["events"]] == [
+        ("market", "alan/us.json.gz"), ("sector", "alan/gayrimenkul.json.gz"), ("company", "earnings"), ("company", "sembol/PLD.json.gz")]
+    assert answer["events"][2]["eps_actual"] == 0.5
     assert answer["events"][0]["shares"]["company"] < -12
     sector = make_client(tmp_path / "2", monkeypatch, closes, events=earnings).get("/api/causality/PLD?sector=true").json()
     assert [event["layer"] for event in sector["events"]] == ["market", "sector"] and set(sector["events"][0]["shares"]) == {"sector", "market"}
@@ -138,7 +139,7 @@ def test_closed_news_pack_is_named(tmp_path, monkeypatch, closes):
 
     monkeypatch.setattr(news_files, "read", closed)
     answer = make_client(tmp_path, monkeypatch, closes, events=earnings).get("/api/causality/PLD").json()
-    assert answer["sources_missing"] == ["pack"] and answer["events"] == [] and answer["blocks"]
+    assert answer["sources_missing"] == ["pack"] and [event["kind"] for event in answer["events"]] == ["earnings"] and answer["blocks"]
 
 
 def test_written_market_reasons_come_even_when_the_pack_is_closed(tmp_path, monkeypatch, closes):
@@ -149,7 +150,7 @@ def test_written_market_reasons_come_even_when_the_pack_is_closed(tmp_path, monk
     monkeypatch.setattr(news_files, "read", closed)
     monkeypatch.setattr(market_reasons, "records", lambda: [record | {"markets": ["US"]}, record | {"markets": ["TR"], "title": {"tr": "Öteki"}}])
     answer = make_client(tmp_path, monkeypatch, closes, events=earnings).get("/api/causality/PLD").json()
-    assert [(event["layer"], event["title"]) for event in answer["events"]] == [("market", {"tr": "Olay"})]
+    assert [(event["layer"], event["title"]) for event in answer["events"] if event["layer"] == "market"] == [("market", {"tr": "Olay"})]
     assert answer["sources_missing"] == ["pack"]
 
 

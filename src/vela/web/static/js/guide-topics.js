@@ -578,7 +578,8 @@ export const TOPICS = [
     covers: ['sayfa:nedensellik', 'pencere:nedensel-olay'],
     text: [
       'Sembol arayıp seç. "Etkiler" haberden başlar: önce bütün borsayı, sonra sektörü, en son yalnız şirketi ilgilendiren olaylar.',
-      'Olayı o gün onu yazan site sayısı seçer, fiyat değil; hareketsiz geçen haber de görünür. Kutudaki barlar o günün hareketini üçe böler.',
+      'Borsa ve sektör olayını o gün onu yazan site sayısı seçer, fiyat değil; hareketsiz geçen haber de görünür.',
+      'Şirkette bilanço, resmî bildirim ve haberlere bakılır; şirkete özel payı büyük olan önce gelir. Kutudaki barlar o günün hareketini üçe böler.',
       'Grafiği tekerlekle yakınlaştır, sürükle ya da süre seç; kutular görünen döneme göre değişir. Kutuya basınca haberin yazdığı sebep açılır.',
       'Haber başlıkları The GDELT Project’ten gelir (gdeltproject.org).',
       '"Sert hareketler" fiyattan başlar: son 5 yılın her sert hareketi bir bloktur, yıl yıl sıralanır.',

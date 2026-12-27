@@ -2,10 +2,11 @@
 // Grafikte görünen dönemin en çok yazılan olayları gösterilir; dönem değişince liste ve kutular da değişir.
 
 import { numberText, rangeText, shareRow } from './causality-parts.js';
+import { eventTitle } from './causality-blocks.js';
 import { $, element, span } from './dom.js';
 import { ownText } from './event-parts.js';
 import { percent } from './format.js';
-import { inLanguage, newsChart, sign } from './news-chart.js';
+import { newsChart, sign } from './news-chart.js';
 import { openNewsEvent } from './news-event-window.js';
 
 const LAYERS = { company: 'Şirket', sector: 'Sektör', market: 'Borsa' };
@@ -22,9 +23,15 @@ function moveOf(from, to) {
 }
 
 const layerName = (layer) => span('', LAYERS[layer]);
-const written = ({ title }) => typeof title === 'object'; // borsayı sarsan gün: önce o, hisseye borsadan gelen paya göre
-const byWeight = (a, b) => written(b) - written(a) || (written(a) ? Math.abs(b.shares.market) - Math.abs(a.shares.market) : b.sites - a.sites)
-  || (a.day < b.day ? 1 : -1);
+/** [sıra, büyüklük]: borsayı sarsan yazılı gün borsanın payıyla, şirketin olayı şirketin payıyla, öbür haberler site sayısıyla. */
+function weight({ layer, title, shares, sites }) {
+  if (title && typeof title === 'object') return [2, Math.abs(shares.market)];
+  return layer === 'company' ? [1, Math.abs(shares.company)] : [0, sites];
+}
+function byWeight(a, b) {
+  const [[first, one], [second, other]] = [weight(a), weight(b)];
+  return second - first || other - one || (a.day < b.day ? 1 : -1);
+}
 
 /** Görünen dönemin büyük olayları, katman katman. */
 function major() {
@@ -60,11 +67,11 @@ function eventBox(event) {
   day.prepend(sign(event.layer));
   top.append(day, numberText('b', event.move));
   const title = element('h3');
-  const button = ownText('button', '', inLanguage(event.title));
+  const button = ownText('button', '', eventTitle(event));
   button.type = 'button';
   button.addEventListener('click', () => open(event));
   title.append(button);
-  node.append(top, title, shareRows(event), ...(event.sites ? [element('p', '', `${event.sites} sitede`)] : []));
+  node.append(top, title, shareRows(event), ...(event.sites ? [element('p', '', `${event.sites} sitede`)] : event.kind === 'filing' ? [element('p', '', 'Resmî bildirim')] : []));
   node.addEventListener('pointerenter', () => state.chart.light(event));
   node.addEventListener('pointerleave', () => state.chart?.light(null));
   return node;

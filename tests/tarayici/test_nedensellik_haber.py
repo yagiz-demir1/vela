@@ -129,6 +129,29 @@ def test_written_market_events_come_before_the_most_read_ones(app):
     assert app.page.locator(CARDS).count() == 12
 
 
+def filed(day, own, **more):
+    row = event("company", day, "", None, own, (own, 0.0, 0.0)) | more
+    return {name: value for name, value in row.items() if value not in ("", None) or name == "code"}
+
+
+@pytest.mark.parametrize(("language", "titles", "says"), [
+    ("tr", ["Bilanço beklentinin altında", "İhale Süreci: Kazanıldı", "Yönetici değişikliği", "Ara rakamlar açıklandı"], "Hisse başı kâr 1,00, beklenti 1,20"),
+    ("en", ["Earnings missed estimates", "İhale Süreci: Kazanıldı", "Management change", "Interim figures published"], "Earnings per share 1.00, expected 1.20")])
+def test_company_filings_are_events_and_the_largest_company_share_comes_first(app, language, titles, says):
+    own = [filed("2024-08-08", -9.0, kind="earnings", eps_actual=1.0, eps_estimate=1.2), filed("2024-07-09", 6.0, kind="filing", title="İhale Süreci: Kazanıldı"),
+           filed("2024-06-10", 4.0, kind="filing", code="5.02"), filed("2024-06-07", 3.0, kind="filing", code="2.02")]
+    small = [event("company", f"2024-05-{day}", f"News {day}", 900, 0.2, (0.1, 0.1, 0.0)) for day in range(10, 20)]
+    serve(app, answer(events=[*small, *own]))
+    open_in(app, language) if language != "tr" else app.open("#AAPL/1d")
+    choose(app)
+    app.page.wait_for_selector(CARDS)
+    found = texts(app, f"{CARDS} h3")
+    assert len(found) == 8 and found[:4] == titles
+    assert titles[0] in app.page.locator(".nedensel-ust-cizim text").all_text_contents()
+    app.page.click(f"{CARDS} >> text={titles[0]}")
+    assert says in app.page.inner_text(WINDOW) and "sebep" not in app.page.inner_text(WINDOW)
+
+
 def test_closed_news_pack_is_said_even_when_written_events_are_shown(app):
     serve(app, answer(events=[WRITTEN], sources_missing=["pack"]))
     app.open("#AAPL/1d")

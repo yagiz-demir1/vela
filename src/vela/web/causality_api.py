@@ -102,13 +102,14 @@ def register_causality_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                                                           rates.load_history(block_sources.BANK[home][1])),
             "world": lambda: block_sources.world(days, symbol, home, world_events_api.world_events()),
         }
-        if not sector:
-            readers |= {
-                "earnings": partial(_earnings, days, symbol, events_source, cache_dir),
-                "filings": lambda: block_sources.filings(days, symbol, company_filings.read(symbol, news.load(news_api.headlines_path()))),
-                "news": partial(_headlines, days, symbol, blocks),
-            }
-        return block_sources.gather(readers)
+        return block_sources.gather(readers | ({} if sector else {"news": partial(_headlines, days, symbol, blocks)}))
+
+    def filed(symbol: str, days: pd.DatetimeIndex) -> tuple[list[dict], list[str]]:
+        """Şirketin bilançoları ve resmî bildirimleri: hem blokların kaynağı hem Etkiler'in şirket olayı."""
+        return block_sources.gather({
+            "earnings": partial(_earnings, days, symbol, events_source, cache_dir),
+            "filings": lambda: block_sources.filings(days, symbol, company_filings.read(symbol, news.load(news_api.headlines_path()))),
+        })
 
     def short(error: Exception) -> HTTPException:
         return HTTPException(422, "Geçmişi 250 günden kısa, ölçülemez.")
@@ -120,13 +121,15 @@ def register_causality_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             layers, no_pack = _layers(symbol, sector), []
         except OSError:
             layers, no_pack = {}, ["pack"]
+        own, unread = ([], []) if sector else filed(symbol, closes[symbol].index)
         try:
-            found = five_years.answer(symbol, closes, sector=sector, layers=layers,
+            found = five_years.answer(symbol, closes, sector=sector, layers=layers, filed=own,
                                       reasons=market_reasons.of(market_names.market(get_symbol(symbol)["exchange"])))
         except five_years.TooShort as error:
             raise short(error) from error
         blocks = found["blocks"]
         rows, closed = sources(symbol, found["country"], closes[symbol].index, blocks, sector)
+        rows, closed = own + rows, unread + closed
         for block, attached in zip(blocks, block_sources.attach(closes[symbol].index, blocks, rows), strict=True):
             block["sources"] = attached
         return {**found, "name": get_symbol(symbol)["name"], "sources_missing": closed + no_pack, "prices_missing": missing,

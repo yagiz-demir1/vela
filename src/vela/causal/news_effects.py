@@ -3,6 +3,7 @@
 Olayı haber seçer (`news_pack`), fiyat yalnız ölçülür: tepkisiz haber de listededir. Bir haber en geniş katmanında bir kez yazılır.
 
 - Borsayı sarsan günün sebebi elle yazılmışsa (`market_reasons`) o gün borsa katmanında yalnız o durur; adı ve sebebi dile göre sözlüktür.
+- Şirketin bilançosu ve resmî bildirimi (`company_events`) şirket katmanındadır: `kind` "earnings" ya da "filing"; adını ekran yazar.
 - `day`: haberin yansıyabileceği ilk işlem günü (`block_sources.session`).
 - `shares`: o günün hareketi, yüzde puan; toplamı `move`dur. Sektörü ölçülemeyen günde yalnız "company" ve "market" vardır.
 - `usual`: önceki `WINDOW` günün %5–%95 aralığı; `beyond`: hareket onun dışında mı.
@@ -13,6 +14,7 @@ Aynı gün olması, hareketin o haberden geldiğini kanıtlamaz.
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Iterable
 
 import pandas as pd
 
@@ -20,15 +22,16 @@ from vela.causal.block_sources import session
 from vela.causal.influence import WINDOW
 
 LAYERS = ("market", "sector", "company")
+FILED = ("kind", "code", "title", "url", "eps_estimate", "eps_actual", "surprise_pct")
 A_DAY = 2  # katman başına günde en çok
 MIN_DAYS = 60  # olağan aralık için
 KEPT = ("time", "title", "url", "sites", "named", "of", "said", "why", "why_url", "up", "down")
 
 
 def events(days: pd.DatetimeIndex, symbol: str, measured: pd.DataFrame, layers: dict[str, list[dict]], *, company: bool = True,
-           reasons: dict[str, dict] | None = None) -> list[dict]:
+           reasons: dict[str, dict] | None = None, own: Iterable[dict] = ()) -> list[dict]:
     """`days`: işlem günleri; `measured`: `influence.Influence.days`; `layers`: katman → `news_pack` satırları; `company=False`: sektörün
-    kendisi ölçülüyor, şirket payı yok; `reasons`: `market_reasons.of`. Eskiden yeniye."""
+    kendisi ölçülüyor, şirket payı yok; `reasons`: `market_reasons.of`; `own`: `company_events.choose`. Eskiden yeniye."""
     seen, taken, found = set(), defaultdict(int), []
     ranges = measured["move"].rolling(WINDOW, min_periods=MIN_DAYS).quantile
     low, high = ranges(0.05).shift(1), ranges(0.95).shift(1)
@@ -45,6 +48,9 @@ def events(days: pd.DatetimeIndex, symbol: str, measured: pd.DataFrame, layers: 
             taken["market", day] = A_DAY
             links = dict(zip(("url", "why_url"), reason["sources"], strict=False))
             add("market", day, {"title": reason["title"], "why": reason["why"], **links})
+    for row in own:
+        taken["company", row["session"]] += 1
+        add("company", row["session"], {name: row[name] for name in FILED if name in row})
     for layer in LAYERS:
         for row in sorted(layers.get(layer, ()), key=lambda row: -row["sites"]):
             day = session(days, symbol, f"{row['time']}+00:00")
@@ -55,7 +61,7 @@ def events(days: pd.DatetimeIndex, symbol: str, measured: pd.DataFrame, layers: 
                 continue
             taken[layer, day] += 1
             add(layer, day, {name: row[name] for name in KEPT if name in row})
-    return sorted(found, key=lambda event: (event["day"], LAYERS.index(event["layer"]), -event.get("sites", 0)))
+    return sorted(found, key=lambda event: (event["day"], LAYERS.index(event["layer"]), -event.get("sites", 10**6)))
 
 
 def _shares(day: pd.Series, company: bool) -> dict[str, float]:

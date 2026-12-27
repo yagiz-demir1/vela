@@ -10,9 +10,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 import pandas as pd
 
-from vela.causal import blocks, influence, news_effects
+from vela.causal import blocks, company_events, influence, news_effects
 from vela.causal.influence import CAUSES, Influence
 
 HISTORY = "2006-01-01"  # benzer günler buradan başlar; faiz, petrol ve altının fiyatı ondan önce eksik
@@ -73,8 +75,8 @@ def _block(measured: Influence, block: dict) -> dict:
 
 
 def answer(symbol: str, closes: dict[str, pd.Series], *, sector: bool = False, layers: dict[str, list[dict]] | None = None,
-           reasons: dict[str, dict] | None = None) -> dict:
-    """`closes`: `influence.symbols_needed` serileri; `layers` ve `reasons`: `news_effects.events`. Kısa geçmişte `TooShort`."""
+           reasons: dict[str, dict] | None = None, filed: Iterable[dict] = ()) -> dict:
+    """`closes`: `influence.symbols_needed` serileri; `layers` ve `reasons`: `news_effects.events`; `filed`: `company_events.choose`. Kısa geçmişte `TooShort`."""
     measured, level = measure(symbol, closes, sector=sector)
     days = measured.days
     since = begins(days.index[-1])
@@ -86,7 +88,8 @@ def answer(symbol: str, closes: dict[str, pd.Series], *, sector: bool = False, l
     return {"symbol": symbol, "country": influence.country(symbol), "since": str(recent.index[0].date()), "until": str(recent.index[-1].date()),
             "sector": {"name": group.name, "shared": group.shared, "count": len(group.members)} if group else None,
             "move": move, "parts": parts, "years": [{"year": int(year), "move": float(value)} for year, value in yearly.items()],
-            "events": [event for event in news_effects.events(level.index, symbol, days, layers or {}, company=not sector, reasons=reasons)
+            "events": [event for event in news_effects.events(level.index, symbol, days, layers or {}, company=not sector, reasons=reasons,
+                                                              own=company_events.choose(filed, days))
                        if event["day"] >= since],
             "days": [str(day.date()) for day in recent.index], "change": change.tolist(),
             "close": [float(f"{value:.6g}") for value in level.loc[recent.index]],
