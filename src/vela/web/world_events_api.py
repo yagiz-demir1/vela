@@ -3,7 +3,7 @@
 - `GET /api/world-events/effects`: `static/olaylar.json`daki her kaydın piyasa etkisi (`vela.data.event_effect`).
   `effects`: kayıt → piyasa satırları; `missing`: fiyatı alınamayan semboller. Listenin kendisini sayfa doğrudan okur.
 - `GET /api/world-events/types/{kind}` (G-1606): bir türün bütün örnekleri, piyasa piyasa (`vela.data.event_type_table`);
-  `until`: özet bu günden önceki fiyatlarla hesaplanır.
+  `until`: özet bu günden önceki fiyatlarla hesaplanır; `luck`: bütün türlerde yalnız şansla beklenen düşük olasılık sayısı.
 - `before` (G-1762, ikisinde de): yalnız bu günden önceki fiyatlarla; yapay zekâ bağlantısı ayrılmış dönemi böyle görmez.
 """
 
@@ -64,4 +64,6 @@ def register_world_event_routes(app: FastAPI, *, read_daily: Callable[[str], pd.
             raise HTTPException(404, "Böyle bir olay türü yok")
         closes, missing = read_closes(before)
         until = holdout_start()
-        return {"type": kind, "until": until, "markets": event_type_table.tables(kind, world_events(), closes, until), "missing": missing}
+        tables = {row["id"]: event_type_table.tables(row["id"], world_events(), closes, until) for row in event_types()}
+        return {"type": kind, "until": until, "markets": tables[kind], "missing": missing,
+                "luck": event_type_table.luck([market for markets in tables.values() for market in markets])}
