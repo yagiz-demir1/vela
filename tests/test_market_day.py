@@ -83,3 +83,8 @@ def test_few_of_many_sector_articles_are_not_the_sector_event():
 def test_counts_can_be_saved():
     counts, _ = day(("Borsa güne sert düşüşle başladı", 6), ("Zorblax kararı çıktı", 30))
     assert market_day.Counts.from_json(counts.to_json()) == counts
+
+
+def test_one_event_is_written_once():
+    counts, rows = day(("Borsa zorblax mahkemesi kırpılı gümrüğü iptal edince düştü", 9), ("Zorblax mahkemesi kırpılı gümrüğü iptal etti", 40))
+    assert [story["title"] for story in market_day.stories("TR", counts, quiet(), rows)] == ["Zorblax mahkemesi kırpılı gümrüğü iptal etti"]

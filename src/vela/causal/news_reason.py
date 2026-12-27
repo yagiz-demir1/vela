@@ -23,8 +23,8 @@ _LINK = re.compile(
     r"\b(?:because|due to|amid|driven by|fuell?ed by|on (?:hopes?|fears?|expectations?|signs|bets|concerns?|worries|optimism|news|reports?)|as|after|since|despite|"
     r"nedeniyle|yuzunden|sebebiyle|gerekcesiyle|dolayi|sonrasi\w*|ardindan|etkisiyle|beklentisi\w*|kapsaminda|amaciyla|ragmen|uzerine|"
     r"weil|wegen|aufgrund|nachdem|nach|trotz|angesichts|infolge)\b")
-_SPLIT = re.compile(r'(?<=[.!?])\s+(?=[A-ZÇĞİÖŞÜÄ"“„])')
-_END = re.compile(r'[.!?]["”“]?$')
+_SPLIT = re.compile(r'(?<=[.!?])(?<!\b[A-Z]\.)(?<!\b(?:Mr|Dr|St|No|Co|Jr|vs)\.)(?<!\b(?:Mrs|Inc|Ltd|Gov|Sen|Rep|Gen)\.)(?<!\bCorp\.)\s+(?=[A-ZÇĞİÖŞÜÄ"“„])')  # "U.S." cümle sonu değildir
+_END = re.compile(r'(?<!\.\.)[.!?]["”“]?$')  # "..." ile biten özet yarım kalmıştır
 _WORD = re.compile(r"[^\W_]{4,}")
 
 

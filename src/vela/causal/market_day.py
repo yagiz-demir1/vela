@@ -141,6 +141,9 @@ def stories(area: str, today: Counts, before: Sequence[Counts], headlines: Colle
             del left[word]
         found = _headline(language, name, mine, [found for found in named if best in found], told)
         if found:
+            for word in left.keys() & set(words(language, found["title"])):  # aynı olay öteki sözleriyle ikinci kez yazılmasın
+                del left[word]
+        if found and all(found["title"] != story["title"] for story in out):
             out.append({"terms": name, "named": today.named[area][best], "of": today.sites[area], **found})
     return out
 

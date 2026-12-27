@@ -39,3 +39,13 @@ def test_turkish_sentence_is_read():
     title = "Borsa İstanbul güne sert düşüşle başladı"
     text = "Borsa İstanbul, belediye başkanının gözaltına alınmasının ardından güne yüzde 6,9 sert düşüşle başladı."
     assert reason([title], [article("a.test", title, text, "tr")], lambda text: "Borsa" in text).text == text
+
+
+def test_summary_cut_with_three_dots_is_unfinished():
+    row = article("a.test", "Oil falls", "Oil fell on Monday. It fell because the IEA sees a surplus and traders were...")
+    assert sentences(row) == ["Oil falls", "Oil fell on Monday."]
+
+
+def test_abbreviation_is_not_the_end_of_a_sentence():
+    text = "The surplus was described to the U.S. Senate by J. Powell and Boeing Inc. Chairman Smith."
+    assert sentences(article("a.test", "Oil falls", text)) == ["Oil falls", text]

@@ -37,6 +37,30 @@ def test_days_are_weighed_with_the_days_before_them():
     assert "BA" not in records[1]["companies"]
 
 
+def test_gap_in_the_source_does_not_shrink_the_usual_days():
+    asked = []
+
+    def get(when):
+        asked.append(when)
+        if FIRST - timedelta(days=18) <= when < FIRST:
+            raise ValueError("haber dosyası yok")
+        return fake(when)
+
+    list(news_pack.build(FIRST, FIRST, get, workers=0))
+    read = [when for when in asked if when < FIRST - timedelta(days=18)]
+    assert len(read) == len(set(asked)) - 19 == news_pack.WARM_UP
+
+
+def test_network_error_stops_the_work_instead_of_losing_the_day():
+    def get(when):
+        if when == FIRST:
+            raise OSError("bağlantı yok")
+        return fake(when)
+
+    with pytest.raises(OSError, match="bağlantı yok"):
+        list(news_pack.build(FIRST, FIRST + timedelta(days=2), get, workers=0))
+
+
 def topic(title, sites=5, why=None, **more):
     return {"terms": ["x"], "sites": sites, "title": title, "url": f"https://a.test/{title}", "time": "2026-05-18T09:00", "why": why, **more}
 

@@ -3,6 +3,7 @@
 import gzip
 import http.client
 import json
+import urllib.error
 from datetime import date
 
 import pytest
@@ -182,3 +183,15 @@ def test_event_of_the_market_is_written_first():
     out = news_day.record(rows, news_day.rarity(), news_day.Usual(), before)
     assert list(out) == ["areas", "assets", "companies"]
     assert out["areas"]["TR"][0]["title"] == "Zorblax kararı çıktı"
+
+
+def test_minute_without_a_file_is_known_even_after_a_network_error(monkeypatch):
+    """Dakikaların çoğunun dosyası yoktur (404): ilk istekte ağ koparsa ikincisinin 404'ü hata sayılmaz, gün düşmez."""
+    answers = [ConnectionResetError("koptu"), urllib.error.HTTPError("https://a.test", 404, "yok", None, None)]
+
+    def open_(*_, **__):
+        raise answers.pop(0)
+
+    monkeypatch.setattr(gdelt_titles.urllib.request, "urlopen", open_)
+    monkeypatch.setattr(gdelt_titles.time, "sleep", lambda _: None)
+    assert gdelt_titles.fetch("https://a.test") is None and answers == []

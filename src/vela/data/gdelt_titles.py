@@ -13,6 +13,7 @@ import gzip
 import html
 import http.client
 import json
+import time
 import urllib.error
 import urllib.request
 import zlib
@@ -42,16 +43,19 @@ class Headline(NamedTuple):
 
 
 def fetch(url: str) -> bytes | None:
-    """Dakikanın dosyası; o dakikada dosya yoksa `None`. Ağ hatasında birkaç kez dener."""
-    try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers=HEADERS), timeout=download.TIMEOUT_SECONDS) as response:  # noqa: S310 (sabit https adresi)
-            return response.read()
-    except urllib.error.HTTPError as error:
-        if error.code == 404:
-            return None
-    except (OSError, http.client.HTTPException):  # HTTPException: bağlantı dosyanın ortasında kesildi
-        pass
-    return download.fetch_bytes(url, HEADERS)
+    """Dakikanın dosyası; o dakikada dosya yoksa `None`. Ağ hatasında birkaç kez dener, sonra OSError."""
+    last_error: Exception | None = None
+    for attempt in range(download.ATTEMPTS):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=HEADERS), timeout=download.TIMEOUT_SECONDS) as response:  # noqa: S310 (sabit https adresi)
+                return response.read()
+        except (OSError, http.client.HTTPException) as error:  # HTTPException: bağlantı dosyanın ortasında kesildi
+            if isinstance(error, urllib.error.HTTPError) and error.code == 404:
+                return None
+            last_error = error
+            if attempt + 1 < download.ATTEMPTS:
+                time.sleep(5 * (attempt + 1))
+    raise OSError(f"okunamadı ({download.ATTEMPTS} deneme): {url}: {last_error}")
 
 
 def day(when: date, get: Callable[[str], bytes | None] = fetch) -> list[Headline]:

@@ -45,3 +45,8 @@ def test_sector_of_a_turkish_stock_is_read_from_the_turkish_press():
     assert market_names.sector("THYAO.IS", "BIST", "Ulaştırma") == "TR/Havayolu"
     assert market_names.sector("KLAC", "NASDAQ", "Yarı iletken ekipmanı") == "Yarı iletken"
     assert market_names.sector("9020.T", "TSE", "Ulaştırma") is None
+
+
+def test_turkish_capital_i_is_read():
+    assert market_names.find("tr", "BİST 100 güne yükselişle başladı") == ["TR"]
+    assert market_names.find("tr", "BANKA HİSSELERİ yükseldi") == ["TR/Banka"]

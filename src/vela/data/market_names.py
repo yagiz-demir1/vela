@@ -73,6 +73,7 @@ _GATE = {"en": ("stock", "share", "equit", "sector", "industry", "market", "nasd
 
 def find(language: str, title: str) -> list[str]:
     """Başlıkta adı geçen alanlar: önce borsa, sonra sektör."""
+    title = title.replace("İ", "i")  # "BİST": küçük harfe çevrilince noktası ayrılır, söz tanınmaz
     low = title.lower()
     if not any(word in low for word in _GATE.get(language, ())):
         return []

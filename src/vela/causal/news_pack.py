@@ -35,6 +35,7 @@ from vela.data.filenames import safe_stem
 from vela.data.gdelt_titles import Headline
 
 WARM_UP = news_day.WINDOW
+FARTHEST = 60  # olağan gün aranırken en çok bu kadar geri gidilir
 A_YEAR = 40
 WORKERS = 4
 _SYMBOL = re.compile(r"\^?[A-Za-z0-9=_-]+(?:\.[A-Za-z0-9=_-]+)*")
@@ -42,11 +43,14 @@ Get = Callable[[date], list[Headline]]
 
 
 def build(first: date, last: date, get: Get = gdelt_titles.day, workers: int = WORKERS) -> Iterator[dict]:
-    """`first`–`last` günlerinin kayıtları, sırayla. Haber dosyası olmayan gün atlanır."""
+    """`first`–`last` günlerinin kayıtları, sırayla. Haber dosyası olmayan gün atlanır; ağ hatası (OSError) işi durdurur, gün sessizce kaybolmaz."""
     start = first - timedelta(days=WARM_UP)
     days = [start + timedelta(days=number) for number in range((last - start).days + 1)]
     with tempfile.TemporaryDirectory() as folder, _pool(workers) as run:
         counts = [found for found in run(partial(_count, folder, get), days) if found]
+        while (short := WARM_UP - sum(found[0] < first for found in counts)) > 0 and (first - start).days < FARTHEST:
+            start -= timedelta(days=short)  # kaynağın boş günleri olağan gün ölçüsünü küçültmesin
+            counts = [found for found in run(partial(_count, folder, get), [start + timedelta(days=number) for number in range(short)]) if found] + counts
         jobs = [(found, counts[max(0, place - WARM_UP):place]) for place, found in enumerate(counts) if found[0] >= first]
         yield from run(partial(_record, folder), jobs)
 
@@ -68,7 +72,7 @@ class _pool:
 def _count(folder: str, get: Get, when: date) -> tuple[date, market_day.Counts, dict] | None:
     try:
         headlines = get(when)
-    except (ValueError, OSError) as error:
+    except ValueError as error:
         print(f"{when}: okunamadı ({error})", file=sys.stderr, flush=True)
         return None
     with gzip.open(Path(folder) / f"{when}.gz", "wb", compresslevel=1) as file:
