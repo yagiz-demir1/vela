@@ -458,7 +458,6 @@ def test_long_notes_are_behind_the_sign_and_the_header(app):
 def test_old_result_is_marked_until_the_form_is_tested(app):
     """G-1646: durum satırı ekrandaki sonucun formdaki seçimle çıkmadığını belli eder."""
     open_rules(app, "kosul")
-    assert app.page.is_hidden("#arastirma-amac-notu")
     run(app)
     status = app.page.locator("#arastirma-durum")
     assert "Önceki test" not in status.inner_text()

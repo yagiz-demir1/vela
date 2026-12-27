@@ -7,5 +7,6 @@
 !veri/faiz/**
 !veri/makro/**
 !veri/jeopolitik/**
+!veri/bildirimler/**
 !veri/haber/on_filtre.csv
 **/__pycache__
