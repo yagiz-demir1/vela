@@ -4386,7 +4386,18 @@
     "2. Formülü yaz ve scan aracıyla denetle (check_only: true).": "2. Schreibe die Formel und prüfe sie mit dem Werkzeug scan (check_only: true).",
     "Bazı fikirler çalışmadı: hatalar aday satırlarında.": "Einige Ideen liefen nicht: Fehler stehen in den Kandidatenzeilen.",
     "İsteğine göre al-sat stratejisi yazdır: isteği kopyala, bağlı yapay zeka programına yapıştır; sonuçlar burada açılır.": "Lass Handelsstrategien nach deiner Anfrage schreiben: Anfrage kopieren und in dein verbundenes KI-Programm einfügen; die Ergebnisse öffnen sich hier.",
-    "Velmast'ın MCP araçlarıyla farklı stratejiler yaz ve test et.": "Entwickle mit den MCP-Werkzeugen von Velmast Strategieideen und teste sie."
+    "Velmast'ın MCP araçlarıyla farklı stratejiler yaz ve test et.": "Entwickle mit den MCP-Werkzeugen von Velmast Strategieideen und teste sie.",
+    "Faiz": "Zinsen",
+    "Amerika": "Amerika",
+    "Asya ve Pasifik": "Asien-Pazifik",
+    "Endeks vadelileri": "Index-Futures",
+    "Diğer çapraz kurlar": "Weitere Kreuzkurse",
+    "Sanayi metali": "Industriemetalle",
+    "Sembol bulunamadı": "Kein Symbol gefunden",
+    "Semboller": "Symbole",
+    "BIST 100 (BIST 30 dışı)": "BIST 100 (ohne BIST 30)",
+    "S&P 500 (NASDAQ-100 dışı)": "S&P 500 (ohne NASDAQ-100)",
+    "\"Sembol ara\"ya basınca semboller bölümlere ayrılmış açılır: hisse, endeks, emtia, döviz, faiz, kripto, fon. Yazınca hepsinde arar; oklarla seç, Enter ile aç.": "„Symbol suchen“ öffnet die Symbole nach Bereichen: Aktien, Indizes, Rohstoffe, Währungen, Zinsen, Krypto, Fonds. Beim Tippen wird überall gesucht; mit den Pfeiltasten wählen, mit Enter öffnen."
   },
   "scoped": {
     "#ayarlar-tema": {
