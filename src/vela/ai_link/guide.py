@@ -122,6 +122,10 @@ _CONTEXT = """Background tools. They test nothing and count no trial.
 - world_events: major events and elections since 2000. after_1_day, after_5_days, after_20_days: change since the last close before
   the news. times_normal: the 5-day move as a multiple of this market's usual one; from 2 on it is `unusual`, but on about every fifth
   random day one of five markets reaches that too. days_until_back: trading days until the price was back.
+  type="war" (ids in the list) puts all examples of one type in one table; symbol "own" = each country's own index. chance: how often equally spaced random days would give a median
+  this far from normal; null = too few examples. luck: how many such numbers exist over all types and how many chance alone puts below 5%.
+  Say what happened after such events and how many examples there are; never say that the event caused it. For the "why", look up the sources of
+  the examples (id) and name them; where you have no source, say so.
   The list was made afterwards: a rule built on these dates knows the future. Use it to explain a drawdown, not to trade.
 - index_info: members and weights are today's. Picking today's largest members for a test is hindsight; give start_search the
   `universe` instead, which also uses former members. statistics cover the 5 years before the reserved period."""

@@ -7,6 +7,7 @@
 import { fetchWorldEvents, fetchWorldEventEffects, fetchWorldEventType } from './api.js';
 import { $, element, span, svgNode, tipMark } from './dom.js';
 import { change, jumpButton, marketName, ownText } from './event-parts.js';
+import { requestButton } from './event-request.js';
 import { typeTable } from './event-types.js';
 import { isoDay, percent } from './format.js';
 import { languageChoice, locale, t } from './i18n.js';
@@ -348,7 +349,10 @@ function fillType(focus) {
     retry.addEventListener('click', () => loadType(state.type));
     parts = [element('div', 'olaylar-kutu')];
     parts[0].append(element('p', '', answer.error), retry);
-  } else if (answer) parts = typeTable(answer, state.market, byId);
+  } else if (answer) {
+    const { id, title } = state.type;
+    parts = typeTable(answer, state.market, byId, (symbol) => requestButton(id, title[languageChoice()], symbol));
+  }
   $('olaylar-tur-icerik').replaceChildren(...parts);
   if (focus) $('olaylar-tur-icerik').querySelector(focus)?.focus({ preventScroll: true });
 }

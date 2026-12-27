@@ -1639,6 +1639,9 @@ ul.aciklama li { margin-bottom: 3px; }
 .olaylar-piyasalar { display: flex; flex-wrap: wrap; gap: 6px; }
 #olaylar .olaylar-piyasalar button { min-height: 40px; padding: 8px 16px; border-radius: 99px; color: var(--ikincil); font-size: 14px; font-weight: 600; }
 #olaylar .olaylar-piyasalar button[aria-pressed="true"] { color: var(--vurgu-yazi); background: var(--vurgu); }
+.olaylar-secim { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+#olaylar #olaylar-incele { min-height: 40px; padding: 8px 16px; border-radius: 99px; color: var(--parlak); background: var(--panel); font-size: 14px; font-weight: 600; }
+#olaylar-incele-not { margin-top: 10px; }
 .olaylar-tur-tablosu { table-layout: fixed; }
 .olaylar-tur-tablosu th:not(:first-child) { width: 104px; }
 .olaylar-tur-tablosu .olaylar-ozet td { padding: 5px 0; border-top: 0; color: var(--parlak); font-size: 17px; font-weight: 600; }

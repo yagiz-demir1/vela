@@ -4,6 +4,7 @@
 import re
 
 import pytest
+from test_arastirma import link_ai
 from test_dil import TURKISH_LETTERS, open_in
 from test_olaylar_ekrani import LEFTOVER, RECORDS, ROWS, SIDEWAYS, fake_prices, open_events, settle
 from test_tema_uyumu import set_theme, unreadable
@@ -356,3 +357,61 @@ def test_arrow_keys_open_the_list_of_types_not_the_first_table(app):
     app.page.keyboard.press("ArrowDown")
     assert app.page.evaluate("() => window.acildi") == 1
     assert app.page.input_value("#olaylar-turu") == "" and not app.page.locator(FILE).is_visible()
+
+
+# G-1609: "MCP ile incele" bağlı yapay zekâ programına yapıştırılacak soruyu kopyalar
+
+ASK, NOTE = "#olaylar-incele", "#olaylar-incele-not"
+
+
+def test_question_for_the_connected_ai_names_the_type_and_the_market(app):
+    link_ai(app)
+    fake_tables(app)
+    app.open()
+    open_events(app)
+    choose(app, "war")
+    app.page.click(f"{FILE} [data-piyasa='GC=F']")
+    app.page.click(ASK)
+    app.page.wait_for_function(f"() => document.querySelector('{NOTE}').textContent.includes('kopyalandı')")
+    text = app.page.evaluate("() => navigator.clipboard.readText()")
+    assert 'type: "war"' in text and 'symbol: "GC=F"' in text and "world_events" in text and "Savaş ve saldırı" in text
+    assert "kaynak" in text and "örnek sayısı" in text and "nedeni oydu deme" in text
+    app.page.locator(f"{FILE} [data-piyasa]").first.click()
+    assert not app.page.locator(NOTE).is_visible()  # başka piyasanın sorusu henüz kopyalanmadı
+    assert app.problems == []
+
+
+def test_question_leads_to_the_settings_without_a_link(app):
+    link_ai(app, on=False)
+    fake_tables(app)
+    app.open()
+    open_events(app)
+    choose(app, "war")
+    app.page.click(ASK)
+    app.page.locator(NOTE).get_by_role("button", name="Yapay zekânı bağla").click()
+    app.page.wait_for_selector("#ayarlar-baglanti-ac", state="visible")
+    assert app.problems == []
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_question_is_written_in_the_chosen_language(app, language):
+    link_ai(app)
+    fake_tables(app)
+    open_in(app, language)
+    open_events(app)
+    choose(app, "war")
+    app.page.click(ASK)
+    app.page.wait_for_function(f"() => document.querySelector('{NOTE}').textContent")
+    text = app.page.evaluate("() => navigator.clipboard.readText()")
+    assert 'type: "war"' in text and not re.search(f"[{TURKISH_LETTERS}]" if language == "en" else "[çğışÇĞİŞ]", text), text
+
+
+def test_site_has_no_question_button(app):
+    """Sitede MCP bağlantısı yok (G-1781)."""
+    fake_tables(app)
+    app.open()
+    open_events(app)
+    choose(app, "war")
+    assert app.page.locator(ASK).is_visible()
+    app.page.evaluate("() => { document.documentElement.dataset.kip = 'web'; }")
+    assert not app.page.locator(ASK).is_visible()
