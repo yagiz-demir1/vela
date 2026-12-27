@@ -114,7 +114,7 @@ def test_chart_has_a_dot_for_each_block_and_names_the_known_events(screen):
     assert not any(a[0] < b[1] and a[1] > b[0] and a[2] < b[3] and a[3] > b[2] for i, a in enumerate(boxes) for b in boxes[i + 1:])
     frame = screen.page.locator("#nedensel-grafik").bounding_box()
     assert all(box[0] >= frame["x"] and box[1] <= frame["x"] + frame["width"] for box in boxes)
-    assert "Yönetici değişikliği" in screen.page.locator('[data-gun="2024-07-01"] title').text_content()
+    assert "Yönetici değişikliği" in screen.page.locator('.nedensel-nokta[data-gun="2024-07-01"] title').text_content()
 
 
 def test_parts_of_the_whole_move_are_written(screen):

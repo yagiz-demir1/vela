@@ -1,16 +1,20 @@
 // Strateji atölyesi → Nedensellik (G-1791): bir hisseyi (ya da sektörünü) son beş yılda ne oynattı, blok blok.
 // Solda arama ve türler, sağda grafik, beş yılın payları ve yıl yıl bloklar. Hesap sunucudadır (`/api/causality/{sembol}`).
 
-import { fetchCausality, fetchWorldEvents } from './api.js';
-import { counts, groupOf, matches, partName, sourceLine, chartLabel, titleOf, typeName, typeOf, CAUSES } from './causality-blocks.js';
+import { fetchCausality, fetchSimilarDays, fetchWorldEvents } from './api.js';
+import { counts, groupOf, matches, measuredBy, partName, sourceLine, chartLabel, titleOf, typeName, typeOf } from './causality-blocks.js';
 import { drawCausalityChart } from './causality-chart.js';
+import { fillBlock } from './causality-file.js';
+import { causesSum, errorBox, linkButton, numberText, points, rangeText, shareRow } from './causality-parts.js';
+import { fillSimilar } from './causality-similar.js';
 import { $, element, span, svgNode, tipMark } from './dom.js';
 import { ownText } from './event-parts.js';
-import { percent, tone } from './format.js';
-import { locale } from './i18n.js';
+import { percent } from './format.js';
 import { bindPageButton, currentPage } from './pages.js';
 import { state as main } from './state.js';
 import { attachSuggestions } from './symbol-suggest.js';
+import { openWorldEvent } from './world-events.js';
+import { calm, EASE, fontSize, placeOver } from './title-motion.js';
 
 const KEPT = 'vela.nedensellik.hisse';
 const EXAMPLE = 'PLD'; // grafikte hisse yokken ilk açılış
@@ -21,22 +25,13 @@ const GROUPS = {
 };
 const SOURCES = { earnings: 'bilanço tarihleri', filings: 'şirket bildirimleri', news: 'haberler', rates: 'faiz kararları', world: 'dünya olayları' };
 
-const state = { symbol: null, sector: false, answer: null, error: null, type: null, records: new Map(), loadedOn: '' };
+const state = { symbol: null, sector: false, answer: null, error: null, type: null, records: new Map(), loadedOn: '',
+  open: null, scroll: 0, peers: false, similar: new Map(), year: null };
 let request = 0; // geç gelen cevap, sonradan seçilen hissenin üstüne yazılmasın
 
 const stocks = () => main.symbols.filter((item) => item.asset_class === 'hisse' && !item.delisted); // borsadan çıkan ölçülmez
 const nameOf = (symbol) => main.bySymbol.get(symbol)?.name ?? symbol;
-const points = (value) => percent(value / 100, true);
 const today = () => new Date().toDateString();
-
-function numberText(tag, value) {
-  const node = ownText(tag, tone(value), points(value));
-  return node;
-}
-
-const dayRange = new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short', timeZone: 'UTC' });
-const monthRange = new Intl.DateTimeFormat(locale(), { month: 'short', year: 'numeric', timeZone: 'UTC' });
-const rangeText = (format, from, to) => format.formatRange(new Date(`${from}T00:00:00Z`), new Date(`${to}T00:00:00Z`));
 
 // --- Sol sütun ----------------------------------------------------------------------------------------------------
 
@@ -85,23 +80,11 @@ function fillSources() {
 
 // --- Sağ sütun ----------------------------------------------------------------------------------------------------
 
-/** Ortadan iki yana çubuk: `most` bu karttaki en büyük değer. */
-function shareRow(name, value, most, group) {
-  const row = element('span', 'nedensel-pay');
-  const track = element('i');
-  const bar = element('i', group);
-  bar.style.width = `${Math.min(1, Math.abs(value) / (most || 1)) * 50}%`;
-  bar.style[value < 0 ? 'right' : 'left'] = '50%';
-  track.append(bar);
-  row.append(span('', name), track, ownText('b', '', points(value)));
-  return row;
-}
-
 function shareRows(block) {
   const { shares } = block;
-  const causes = CAUSES.reduce((sum, name) => sum + shares[name], 0);
+  const causes = causesSum(shares);
   const pairs = state.sector ? [['Genel nedenler', causes, 'outside'], ['Kendisi', shares.rest, 'outside']]
-    : [['Şirkete özel', shares.own, 'company'], [state.answer.sector ? 'Sektörden' : 'Borsadan', causes + shares.rest, 'outside']];
+    : [['Şirkete özel', shares.own, 'company'], [measuredBy(block, state.answer) ? 'Sektörden' : 'Borsadan', causes + shares.rest, 'outside']];
   const most = Math.max(...pairs.map(([, value]) => Math.abs(value)));
   return pairs.map(([name, value, group]) => shareRow(name, value, most, group));
 }
@@ -125,8 +108,12 @@ function blockCard(block) {
   const node = element('article', 'nedensel-blok');
   node.dataset.gun = block.peak;
   const top = element('div', 'nedensel-ust');
-  top.append(ownText('span', '', rangeText(dayRange, block.start, block.end)), numberText('b', block.move));
-  node.append(top, element('h3', '', titleOf(block, state.answer)), ...shareRows(block), sourceRow(block));
+  top.append(ownText('span', '', rangeText('day', block.start, block.end)), numberText('b', block.move));
+  const title = element('h3');
+  const open = element('button', '', titleOf(block, state.answer)); // tıklama alanı bütün karttır (app.css)
+  open.type = 'button';
+  title.append(open);
+  node.append(top, title, ...shareRows(block), sourceRow(block));
   return node;
 }
 
@@ -134,6 +121,7 @@ function yearRow({ year, move }) {
   const blocks = state.answer.blocks.filter((block) => block.peak.startsWith(String(year)) && matches(block, state.type, state.answer)).reverse();
   if (!blocks.length) return null;
   const row = element('section', 'nedensel-yil');
+  row.dataset.yil = year;
   const label = element('div', 'nedensel-yil-basi');
   const inner = element('div');
   inner.append(ownText('h2', '', String(year)), numberText('span', move));
@@ -171,18 +159,11 @@ function partsBox() {
   return box;
 }
 
-function linkButton(id, text, own) {
-  const button = own ? ownText('button', 'nedensel-gecis', text) : element('button', 'nedensel-gecis', text);
-  button.type = 'button';
-  button.id = id;
-  return button;
-}
-
 function headingRow() {
   const { sector, move, since, until } = state.answer;
   const row = element('div', 'nedensel-baslik');
   const name = state.sector ? element('h1', '', `${sector.name} sektörü`) : ownText('h1', '', nameOf(state.symbol));
-  row.append(name, numberText('b', move), ownText('span', '', rangeText(monthRange, since, until)));
+  row.append(name, numberText('b', move), ownText('span', '', rangeText('month', since, until)));
   if (!sector) {
     const missing = span('', 'Sektörü ölçülemedi');
     missing.append(tipMark('Ülkesinde ölçülebilen en az 6 benzer şirket yok; hareket borsa ve şirket diye ayrıldı.'));
@@ -219,20 +200,83 @@ function fillAnswer() {
 function fillWaiting() {
   $('nedensel-suzgec').replaceChildren();
   $('nedensel-kaynak').replaceChildren();
-  const status = element('p', 'nedensel-soluk', state.error ?? 'Yükleniyor…');
-  status.setAttribute('role', 'status');
   if (state.error) {
-    const retry = element('button', 'dugme', 'Yeniden dene');
-    retry.type = 'button';
-    retry.addEventListener('click', load);
-    const box = element('div', 'nedensel-hata');
-    box.append(status, retry);
-    $('nedensel-icerik').replaceChildren(ownText('h1', '', nameOf(state.symbol)), box);
+    $('nedensel-icerik').replaceChildren(ownText('h1', '', nameOf(state.symbol)), errorBox(state.error, load));
     return;
   }
+  const status = element('p', 'nedensel-soluk', 'Yükleniyor…');
+  status.setAttribute('role', 'status');
   const shadows = element('div', 'nedensel-bloklar nedensel-golgeler');
   shadows.append(...Array.from({ length: 6 }, () => element('div', 'nedensel-blok')));
   $('nedensel-icerik').replaceChildren(ownText('h1', '', nameOf(state.symbol)), status, shadows);
+}
+
+// --- Açılan blok --------------------------------------------------------------------------------------------------
+
+const cardTitle = (day) => $('nedensel-icerik').querySelector(`.nedensel-blok[data-gun="${day}"] h3 button`);
+
+/** Benzer günler bir kez istenir; başka bloka geçilmişse geç gelen cevap yalnız saklanır. */
+async function showSimilar() {
+  const { open: block, sector, peers, similar } = state;
+  const key = `${block.peak}/${peers}`;
+  const box = $('nedensel-dosya').querySelector('.nedensel-benzer');
+  const draw = (found) => {
+    if (state.open !== block || state.peers !== peers) return;
+    const chosen = box.contains(document.activeElement) && document.activeElement.dataset.benzer; // düğmeler yenilenir, odak kalsın
+    fillSimilar(box, block, { peers, ...found }, { choices: !sector && Boolean(state.answer.sector), nameOf, retry: showSimilar });
+    if (chosen) box.querySelector(`[data-benzer="${chosen}"]`).focus({ preventScroll: true });
+  };
+  draw({ answer: similar.get(key) });
+  if (similar.has(key)) return;
+  try {
+    similar.set(key, await fetchSimilarDays(state.symbol, { day: block.peak, sector, peers }));
+    draw({ answer: similar.get(key) });
+  } catch (error) {
+    draw({ error: error.message });
+  }
+}
+
+function openBlock(day) {
+  const scroller = $('nedensel-kaydirma');
+  const from = state.open ? null : cardTitle(day);
+  const start = from?.getBoundingClientRect();
+  const small = from ? fontSize(from) : 0;
+  if (!state.open) state.scroll = scroller.scrollTop;
+  Object.assign(state, { open: state.answer.blocks.find((block) => block.peak === day), peers: false });
+  const file = $('nedensel-dosya');
+  fillBlock(file, state.open, { answer: state.answer, records: state.records, inSector: state.sector,
+    name: state.sector ? `${state.answer.sector.name} sektörü` : nameOf(state.symbol) }, element('section', 'nedensel-kutu nedensel-benzer'));
+  showSimilar();
+  $('nedensel-liste').hidden = true;
+  file.hidden = false;
+  scroller.scrollTop = 0;
+  if (!calm()) {
+    const heading = file.querySelector('h1');
+    heading.animate([start ? { transform: placeOver(start, heading.getBoundingClientRect(), small / fontSize(heading)) }
+      : { opacity: 0, transform: 'translateY(20px)' }, { opacity: 1, transform: 'none' }], { duration: start ? 480 : 320, easing: EASE });
+  }
+  $('nedensel-geri').focus({ preventScroll: true });
+}
+
+function hideBlock() {
+  state.open = null;
+  $('nedensel-dosya').hidden = true;
+  $('nedensel-dosya').replaceChildren();
+  $('nedensel-liste').hidden = false;
+}
+
+function closeBlock() {
+  const day = state.open.peak;
+  const heading = $('nedensel-dosya').querySelector('h1');
+  const [from, big] = [heading.getBoundingClientRect(), fontSize(heading)];
+  hideBlock();
+  $('nedensel-kaydirma').scrollTop = state.scroll;
+  const title = cardTitle(day); // süzgeç kartı gizlemiş olabilir
+  if (!title) return;
+  title.focus({ preventScroll: true });
+  if (!calm()) {
+    title.animate([{ transform: placeOver(from, title.getBoundingClientRect(), big / fontSize(title)) }, { transform: 'none' }], { duration: 400, easing: EASE });
+  }
 }
 
 // --- Yükleme ve olaylar -------------------------------------------------------------------------------------------
@@ -248,7 +292,8 @@ async function loadRecords() {
 
 async function load() {
   const mine = ++request;
-  Object.assign(state, { answer: null, error: null, type: null });
+  Object.assign(state, { answer: null, error: null, type: null, similar: new Map() });
+  hideBlock();
   $('nedensel-ara').value = nameOf(state.symbol);
   fillWaiting();
   const done = {};
@@ -260,10 +305,13 @@ async function load() {
   if (mine !== request) return;
   Object.assign(state, done, { loadedOn: today() });
   if (state.answer) fillAnswer(); else fillWaiting();
+  if (state.year) $('nedensel-icerik').querySelector(`[data-yil="${state.year}"]`)?.scrollIntoView();
+  state.year = null;
 }
 
-function choose(symbol, sector = false) {
-  Object.assign(state, { symbol, sector });
+/** `year`: yüklenince o yılın bloklarına gidilir (açık bloktan sektöre geçiş). */
+function choose(symbol, sector = false, year = null) {
+  Object.assign(state, { symbol, sector, year });
   try { localStorage.setItem(KEPT, symbol); } catch { /* saklama kapalı */ }
   $('nedensel-kaydirma').scrollTop = 0;
   load();
@@ -309,6 +357,21 @@ export function setupCausalityPage() {
   $('nedensel-icerik').addEventListener('click', (event) => {
     if (event.target.closest('#nedensel-sektor')) choose(state.symbol, true);
     if (event.target.closest('#nedensel-hisse')) choose(state.symbol);
+    const day = event.target.closest('[data-gun]')?.dataset.gun;
+    if (day) openBlock(day);
+  });
+  $('nedensel-dosya').addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    const { git, olay, benzer } = button.dataset;
+    if (button.id === 'nedensel-geri') closeBlock();
+    else if (button.id === 'nedensel-sektor') choose(state.symbol, true, state.open.peak.slice(0, 4));
+    else if (git) openBlock(git);
+    else if (olay) openWorldEvent(olay);
+    else if (benzer) {
+      state.peers = benzer === 'peers';
+      showSimilar();
+    }
   });
   new ResizeObserver(() => { if (currentPage() === 'nedensellik') drawChart(); }).observe($('nedensel-icerik'));
 }

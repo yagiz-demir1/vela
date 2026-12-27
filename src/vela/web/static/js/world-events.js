@@ -12,10 +12,10 @@ import { typeTable } from './event-types.js';
 import { isoDay, percent } from './format.js';
 import { languageChoice, locale, t } from './i18n.js';
 import { bindPageButton, currentPage, showPage } from './pages.js';
+import { calm, EASE, fontSize, placeOver } from './title-motion.js';
 
 const YEAR_WATCHED = 250; // sunucunun izlediği en uzun süre (`event_effect.MEMORY`), işlem günü
 const DAY_MS = 86400000;
-const EASE = 'cubic-bezier(.22,.8,.2,1)';
 
 const state = { records: [], effects: null, failed: false, missing: [], loading: false, kind: 'all', open: null, scroll: 0,
   loadedOn: '', types: [], type: null, tables: {}, market: null, typeScroll: 0, drawn: null };
@@ -439,15 +439,7 @@ function fillTypeChoice() {
 
 // --- Açılma ve kapanma animasyonu ---------------------------------------------------------------------------------
 
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const rowTitle = (record) => document.querySelector(`#olaylar-cetvel [data-kayit="${record.id}"] .olaylar-ad`);
-
-/** `to` kutusunu `from` kutusunun yerinde ve boyunda gösteren dönüşüm (yazının yüksekliği ölçüdür). */
-function placeOver(from, to, scale) {
-  return `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${scale})`;
-}
-
-const fontSize = (node) => parseFloat(getComputedStyle(node).fontSize);
 
 function appear() {
   const parts = [...$('olaylar-dosya').children].filter((node) => node.tagName !== 'H1');

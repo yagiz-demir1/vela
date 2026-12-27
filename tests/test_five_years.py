@@ -61,6 +61,12 @@ def test_company_shock_is_a_company_block_with_the_moves_of_the_day(answer):
     assert field["move"] == pytest.approx(sum(field["shares"].values()))
 
 
+def test_block_says_if_it_was_measured_against_the_sector(closes, monkeypatch):
+    assert all(block["by_sector"] for block in five_years.answer("PLD", closes)["blocks"])
+    monkeypatch.setattr(influence, "peers", lambda symbol: None)
+    assert not any(block["by_sector"] for block in five_years.answer("PLD", closes)["blocks"])
+
+
 def test_sector_has_no_company_share(closes):
     found = five_years.answer("PLD", closes, sector=True)
     assert found["sector"]["name"] == influence.peers("PLD").name

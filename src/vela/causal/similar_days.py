@@ -20,8 +20,9 @@ SMALLER, LARGER = 0.67, 1.5
 FEW = 8
 APART = 5  # aynı şirketin iki örneği, son örnek ile ölçülen gün arasında en az bu kadar işlem günü
 SHIFTS = 500
-BACK_WITHIN = 250
+BACK_WITHIN, MONTH = 250, 20
 LISTED = 8
+LISTED_SPANS = (5, 20)
 
 
 def _alike(days: pd.DataFrame, target: pd.Series, times: float, before: pd.Timestamp) -> list[tuple[pd.Timestamp, float]]:
@@ -60,7 +61,8 @@ def _after(levels: np.ndarray, rows: np.ndarray, who: np.ndarray, end: int) -> l
         shifted = shifted[np.isfinite(shifted)]
         usual = float(np.median(shifted))
         found.append({"days": span, "n": len(each), "median": median, "low": float(np.percentile(each, 25)), "high": float(np.percentile(each, 75)),
-                      "worst": float(each.min()), "best": float(each.max()), "down": float((each < 0).mean()), "usual": usual,
+                      "worst": float(each.min()), "best": float(each.max()),
+                      "wide_low": float(np.percentile(each, 10)), "wide_high": float(np.percentile(each, 90)), "down": float((each < 0).mean()), "usual": usual,
                       "chance": float((1 + (np.abs(shifted - usual) >= abs(median - usual)).sum()) / (1 + len(shifted)))})
     return found
 
@@ -77,7 +79,18 @@ def _back(levels: np.ndarray, rows: np.ndarray, who: np.ndarray, end: int, down:
     if len(waits) < FEW:
         return None
     middle = float(np.median(waits))
-    return {"n": len(waits), "median": int(middle) if middle <= BACK_WITHIN else None, "within": float(np.mean(np.array(waits) <= BACK_WITHIN))}
+    return {"n": len(waits), "median": int(middle) if middle <= BACK_WITHIN else None, "within": float(np.mean(np.array(waits) <= BACK_WITHIN)),
+            "month": float(np.mean(np.array(waits) <= MONTH))}
+
+
+def _next_days(levels: np.ndarray, row: int, members: np.ndarray) -> dict[str, float | None]:
+    """Listelenen bir örneğin kendi sonrası; ölçülen günden ya da ayrılmış dönemden sonraya düşen boştur."""
+    found = {}
+    for span in LISTED_SPANS:
+        change = (levels[row + span, members] / levels[row, members] - 1) * 100 if row + span < len(levels) else np.array([])
+        change = change[np.isfinite(change)]
+        found[str(span)] = float(change.mean()) if len(change) else None
+    return found
 
 
 def similar(companies: list[tuple[str, pd.DataFrame, pd.Series]], day: str, *, until: str) -> dict:
@@ -101,8 +114,12 @@ def similar(companies: list[tuple[str, pd.DataFrame, pd.Series]], day: str, *, u
     rows = calendar.get_indexer(list(events))
     who = np.array([[place in moves for place in range(len(companies))] for moves in events.values()]).reshape(len(events), len(companies))
     few = len(events) < FEW
-    listed = [{"date": str(when.date()), "move": float(np.mean(list(moves.values()))), "count": len(moves),
-               "symbol": companies[next(iter(moves))][0]} for when, moves in events.items()]
+    moved = np.array([np.mean(list(moves.values())) for moves in events.values()])
+    listed = [{"date": str(when.date()), "move": float(move), "count": len(moves), "symbol": companies[next(iter(moves))][0],
+               "after": _next_days(levels, row, members)}
+              for (when, moves), move, row, members in list(zip(events.items(), moved, rows, who, strict=True))[-LISTED:]]
     return {"n": len(events), "few": few, "times": times, "source": "company" if abs(target["own"]) > abs(target["sector"]) else "sector",
-            "days": listed[::-1][:LISTED], "after": [] if few else _after(levels, rows, who, len(calendar)),
+            "days": listed[::-1], "down": bool(target["move"] < 0), "milder": int((np.abs(moved) < abs(target["move"])).sum()),
+            "typical": {"median": float(np.median(moved)), "low": float(moved.min()), "high": float(moved.max())} if events else None,
+            "after": [] if few else _after(levels, rows, who, len(calendar)),
             "back": None if few else _back(levels, rows, who, len(calendar), target["move"] < 0)}

@@ -68,7 +68,7 @@ def _block(measured: Influence, block: dict) -> dict:
     factors = measured.factors.loc[block["start"]:block["end"], list(CAUSES)]
     moves = {name: float(factors[name].sum() if name == "rate" else ((1 + factors[name] / 100).prod() - 1) * 100) for name in CAUSES}
     return {**block, "moves": moves, "known": {name: bool(rows[f"{name}_known"].iloc[0]) for name in CAUSES},
-            "beta": float(rows["beta"].iloc[0]), "field": _field(rows)}
+            "beta": float(rows["beta"].iloc[0]), "by_sector": bool(rows["by_sector"].all()), "field": _field(rows)}
 
 
 def answer(symbol: str, closes: dict[str, pd.Series], *, sector: bool = False) -> dict:
