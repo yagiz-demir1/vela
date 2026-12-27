@@ -3,11 +3,12 @@
 import gzip
 import http.client
 import json
+import urllib.error
 from datetime import date
 
 import pytest
 
-from vela.causal import news_day
+from vela.causal import market_day, news_day
 from vela.data import gdelt_titles
 from vela.data.gdelt_titles import Headline
 
@@ -42,6 +43,12 @@ def test_day_is_read_minute_by_minute_and_missing_minutes_are_normal():
     rows = gdelt_titles.day(DAY, fetch)
     assert len(asked) == 24 * 60
     assert rows == [Headline("2026-12-16T09:01", "en", "a.test", "Oil falls on surplus", "https://a.test/x")]
+
+
+def test_summary_of_the_site_is_kept_and_cleaned():
+    body = lines({**raw("Borsa düştü", lang="tr"), "desc": "Karar  sonrasý &quot;sert&quot; düþüþ."}, {**raw("Oil falls", site="b.test"), "desc": None})
+    rows = gdelt_titles.day(DAY, lambda url: body if url.endswith("090100.gal.json.gz") else None)
+    assert [row.summary for row in rows] == ["", 'Karar sonrası "sert" düşüş.']
 
 
 def test_broken_line_does_not_lose_the_file():
@@ -156,3 +163,35 @@ def test_price_is_never_read():
         with open(path, encoding="utf-8") as file:
             text = file.read()
         assert "yahoo" not in text and "prices(" not in text and "load_prices" not in text
+
+
+def test_reason_sentence_comes_from_the_summary_of_the_same_news():
+    text = "Boeing shares fell on Tuesday after the zorblax ruling because regulators halted deliveries of its largest jet."
+    rows = [line._replace(summary=text) for line in news("Boeing hit by zorblax ruling", "Zorblax ruling stuns Boeing", "Boeing appeals zorblax ruling")]
+    [topic] = record(rows)["companies"]["BA"]
+    assert topic["why"] == {"text": text, "sites": 3, "site": "site0.test", "url": "https://site0.test/x"}
+    [oil] = record([line._replace(summary="Oil prices fell on Tuesday because the OPEC decision came as a surprise after weeks of talks, traders said.")
+                    for line in news("Oil falls after OPEC decision", "Oil slides on OPEC decision", "Crude drops after OPEC decision")])["assets"]["BZ=F"]
+    assert oil["why"]["text"].startswith("Oil prices fell on Tuesday because")
+    assert record(news("Boeing hit by zorblax ruling", "Zorblax ruling stuns Boeing", "Boeing appeals zorblax ruling"))["companies"]["BA"][0]["why"] is None
+
+
+def test_event_of_the_market_is_written_first():
+    before = [market_day.count(news("Borsa güne yatay başladı", "Borsa günü yatay tamamladı", "Kedi ağaçta kaldı", language="tr")) for _ in range(5)]
+    rows = [line._replace(summary="Borsa zorblax kararının ardından sert düştü.") for line in news(*[f"Borsa sert düştü {i}" for i in range(6)], language="tr")]
+    rows += [line._replace(site=f"genel{i}.test") for i, line in enumerate(news(*["Zorblax kararı çıktı"] * 30, language="tr"))]
+    out = news_day.record(rows, news_day.rarity(), news_day.Usual(), before)
+    assert list(out) == ["areas", "assets", "companies"]
+    assert out["areas"]["TR"][0]["title"] == "Zorblax kararı çıktı"
+
+
+def test_minute_without_a_file_is_known_even_after_a_network_error(monkeypatch):
+    """Dakikaların çoğunun dosyası yoktur (404): ilk istekte ağ koparsa ikincisinin 404'ü hata sayılmaz, gün düşmez."""
+    answers = [ConnectionResetError("koptu"), urllib.error.HTTPError("https://a.test", 404, "yok", None, None)]
+
+    def open_(*_, **__):
+        raise answers.pop(0)
+
+    monkeypatch.setattr(gdelt_titles.urllib.request, "urlopen", open_)
+    monkeypatch.setattr(gdelt_titles.time, "sleep", lambda _: None)
+    assert gdelt_titles.fetch("https://a.test") is None and answers == []

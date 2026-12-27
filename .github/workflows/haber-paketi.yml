@@ -1,0 +1,145 @@
+name: Haber paketi
+
+# Nedensellik ekranının haberleri (G-1937): son beş yılın borsa, sektör, emtia ve şirket konuları.
+# python -m vela.causal.news_pack; sonuç kayit/haber-konu dalında, sembol başına bir dosya. Program dosyayı oradan indirir.
+# HERKESE AÇIK: kaynak yalnız GDELT'tir (dağıtmaya izin verir, bağlantıyla anılmak ister). Gizli depodan, KAP'tan, hesaptan hiçbir şey girmez.
+# - Her gün 03:10 UTC: paketteki son günden düne kadar eklenir (önceki 20 gün de okunur, olağan gün ölçüsü için).
+# - Elle başlatınca (`ilk` verilirse): o günden düne kadar bütün günler, çeyrek yıl başına ayrı makinede baştan hazırlanır.
+# - Önerilerde: yalnız bir günlük deneme; dala yazılmaz.
+# Dalda tek kayıt tutulur (her yazışta yenilenir): dosyaların eski hâli depoyu şişirmesin.
+
+on:
+  schedule:
+    - cron: "10 3 * * *"
+  workflow_dispatch:
+    inputs:
+      ilk:
+        description: "Baştan hazırlanacaksa ilk gün (ör. 2021-12-27); boşsa yalnız yeni günler eklenir"
+        required: false
+        default: ""
+  pull_request:
+    paths:
+      - "src/vela/causal/news_pack.py"
+      - "src/vela/causal/news_day.py"
+      - "src/vela/causal/market_day.py"
+      - "src/vela/causal/news_reason.py"
+      - "src/vela/data/gdelt_titles.py"
+      - "src/vela/data/market_names.py"
+      - ".github/workflows/haber-paketi.yml"
+
+permissions:
+  contents: write # kayit/haber-konu dalına yazmak için
+
+concurrency:
+  group: haber-paketi-${{ github.event_name == 'pull_request' && github.ref || 'yaz' }}
+  cancel-in-progress: false
+
+jobs:
+  deneme:
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kurulum
+      - name: Bir günlük deneme
+        run: |
+          time python -u -m vela.causal.news_pack parca 2026-05-21 2026-05-21 deneme.jsonl.gz
+          python -m vela.causal.news_pack birlestir paket deneme.jsonl.gz
+          python - <<'EOF' | tee -a "$GITHUB_STEP_SUMMARY"
+          from vela.causal import news_pack
+          for key in ("TR", "US", "DE", "BZ=F", "GC=F"):
+              print(f"### {key}")
+              for row in news_pack.read("paket", key) if "=" in key else news_pack.read_area("paket", key):
+                  print("-", row["sites"], row["title"], "·", row.get("why", ""))
+          EOF
+          du -sh paket deneme.jsonl.gz
+
+  liste:
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') && github.event_name == 'workflow_dispatch' && inputs.ilk != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      ceyrekler: ${{ steps.liste.outputs.ceyrekler }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kurulum
+      - id: liste
+        env:
+          ILK: ${{ inputs.ilk }}
+        run: echo "ceyrekler=$(python -m vela.causal.news_pack ceyrekler "$ILK" "$(date -u -d yesterday +%Y-%m-%d)")" >> "$GITHUB_OUTPUT"
+
+  parca:
+    needs: liste
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek')
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 6 # kaynağa aynı anda en çok 6 makine × 4 gün × 24 istek
+      matrix:
+        ceyrek: ${{ fromJSON(needs.liste.outputs.ceyrekler) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kurulum
+      - name: Çeyreğin günleri
+        env:
+          CEYREK: ${{ matrix.ceyrek }}
+        run: |
+          read -r ilk son <<< "$CEYREK"
+          python -u -m vela.causal.news_pack parca "$ilk" "$son" "haber-$ilk.jsonl.gz"
+          echo "ILK=$ilk" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: haber-${{ env.ILK }}
+          path: haber-*.jsonl.gz
+          retention-days: 90 # paket kuralı değişirse günler yeniden okunmadan birleştirilebilsin
+
+  yaz:
+    needs: [liste, parca]
+    if: >-
+      github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') && github.event_name != 'pull_request'
+      && !cancelled() && (needs.liste.result == 'skipped' || needs.parca.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kurulum
+      - uses: actions/download-artifact@v4
+        if: needs.parca.result == 'success'
+        with:
+          pattern: haber-*
+          path: parcalar
+          merge-multiple: true
+      - name: Paketi hazırla
+        env:
+          YENI: ${{ needs.parca.result == 'success' }}
+        run: |
+          set -e
+          mkdir -p /tmp/paket
+          if [ "$YENI" = "true" ]; then
+            python -u -m vela.causal.news_pack birlestir /tmp/paket parcalar/*.jsonl.gz
+          else
+            if ! git ls-remote --exit-code --heads origin kayit/haber-konu > /dev/null; then
+              echo "Paket daha hazırlanmamış: işi elle, ilk günü vererek başlat." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            git fetch -q --depth 1 origin kayit/haber-konu
+            git archive FETCH_HEAD | tar -x -C /tmp/paket
+            python -u -m vela.causal.news_pack guncelle /tmp/paket
+          fi
+          echo "HAZIR=true" >> "$GITHUB_ENV"
+          echo "$(find /tmp/paket -name '*.json.gz' | wc -l) dosya, $(du -sh /tmp/paket | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Dala yaz
+        if: env.HAZIR == 'true'
+        run: |
+          set -e
+          printf '%s\n' "# Haber konuları" "" "Kaynak: [The GDELT Project](https://www.gdeltproject.org). Başlık, kısa sebep cümlesi, site sayısı ve bağlantı; haber metni yoktur." "" "Dosyaları \`.github/workflows/haber-paketi.yml\` her gün yeniler; biçim: \`src/vela/causal/news_pack.py\`. Dalda tek kayıt tutulur." > /tmp/paket/README.md
+          cd /tmp/paket
+          rm -rf .git
+          git init -q -b haber-konu
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Haber konuları: $(date -u +%Y-%m-%d)"
+          git -c http.extraheader="$(git -C "$GITHUB_WORKSPACE" config --get http.https://github.com/.extraheader)" push -q --force "https://github.com/${{ github.repository }}" HEAD:kayit/haber-konu
