@@ -59,7 +59,9 @@ def test_ai_request_carries_the_wish_and_the_page_settings(app):
     app.page.fill("#arastirma-istegi", "Düşüşte nakde geçen fikirler")
     app.page.route("**/api/research/sessions", lambda route: route.abort(), times=1)
     app.page.click("#arastirma-baslat")  # sunucu cevap vermedi: eski arama yeni sanılmasın, istek verilmez
-    app.page.wait_for_function("() => !document.getElementById('arastirma-durum').textContent.includes('Önce isteğini yaz')")
+    app.page.wait_for_function("() => { const d = document.getElementById('arastirma-durum');"
+                               " return d.dataset.durum === 'hata' && !d.textContent.includes('Önce isteğini yaz'); }")
+    app.page.wait_for_timeout(200)  # konsol iletisi de gelsin
     assert app.page.is_hidden("#arastirma-yz-not")
     app.problems.clear()  # kesilen istek
     text = run_as_ai(app, 2)
