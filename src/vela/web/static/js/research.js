@@ -46,6 +46,7 @@ const page = {
   full: null, // G-906: kısa cevaplı oturumda seçili adayın tam hali
   tested: null, // G-1646: bu açılışta başlatılan son test ve o andaki kaynak ile semboller
   confirmTimer: null, refreshToken: 0,
+  wishTouched: false, // kullanıcı istek kutusunu değiştirdi: silinen yazı geri gelmesin
   ideasAfter: null, ideasTimer: null, // G-1781: istek kopyalandı; bu numaradan sonraki yapay zekâ oturumu beklenir
   sort: null, // 12.12: { column, direction: 1 artan | -1 azalan }; null ise adaylar geliş sırasında
 };
@@ -370,7 +371,7 @@ function renderStatus(data) {
   status.dataset.durum = session.status;
   markPrevious();
   // Yalnız yapay zeka oturumunun adı istektir; öbürlerininki istek kutusuna yazılmaz.
-  if (!$('arastirma-istegi').value && aiSession) $('arastirma-istegi').value = session.request;
+  if (!page.wishTouched && !$('arastirma-istegi').value && aiSession) $('arastirma-istegi').value = session.request;
 }
 
 // --- Aday tablosu ----------------------------------------------------------------
@@ -865,6 +866,7 @@ export function openResearchCandidate(sessionId, candidateId) {
 }
 
 export function setupResearchPage() {
+  $('arastirma-istegi').addEventListener('input', () => { page.wishTouched = true; });
   bindPageButton('arastirma', openPage);
   function closeSettings() {
     const settings = $('arastirma-ayarlar');

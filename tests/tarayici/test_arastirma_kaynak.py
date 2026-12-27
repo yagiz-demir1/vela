@@ -37,8 +37,7 @@ def test_ai_needs_the_link_and_leads_to_the_connect_button(app):
     app.page.add_init_script("localStorage.setItem('vela.arastirma.kaynak', 'gemini')")  # G-1781'den önce saklanan seçim
     open_research(app)
     assert source_button(app, "yapay").get_attribute("aria-pressed") == "true"
-    app.page.wait_for_load_state("networkidle")
-    app.page.fill("#arastirma-istegi", "")  # son yapay zekâ aramasının isteği kutuya geri gelir
+    app.page.fill("#arastirma-istegi", "")  # son aramanın isteği kutuya konur; silinince geri gelmez
     app.page.click("#arastirma-baslat")
     assert "Önce isteğini yaz" in app.page.inner_text("#arastirma-durum")
     app.page.fill("#arastirma-istegi", "Trend takip eden stratejiler bul")
