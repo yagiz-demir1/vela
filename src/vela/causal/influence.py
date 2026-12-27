@@ -142,8 +142,18 @@ def basket(calendar: pd.DatetimeIndex, closes: dict[str, pd.Series], members: tu
     table = pd.DataFrame(table, index=calendar)
     if table.empty:
         return pd.Series(np.nan, calendar)
-    clipped = table.clip(table.quantile(0.1, axis=1), table.quantile(0.9, axis=1), axis=0)
+    ordered = np.sort(table.to_numpy(), axis=1)  # pandas'ın satır satır `quantile`ı bir ekranı 14 sn bekletiyordu
+    clipped = table.clip(_quantile(ordered, 0.1), _quantile(ordered, 0.9), axis=0)
     return clipped.mean(axis=1).where(table.count(axis=1) >= MIN_TRADED)
+
+
+def _quantile(ordered: np.ndarray, part: float) -> np.ndarray:
+    """Satır satır sıralı tabloda (boşlar sonda) yüzdelik; `DataFrame.quantile` ile aynı sayı."""
+    place = part * np.maximum(np.isfinite(ordered).sum(axis=1) - 1, 0)
+    low = np.floor(place).astype(int)
+    rows = np.arange(len(ordered))
+    below, above = ordered[rows, low], ordered[rows, np.ceil(place).astype(int)]
+    return below + (above - below) * (place - low)
 
 
 def split(y: np.ndarray, x: np.ndarray, rows, at: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:

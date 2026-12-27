@@ -258,3 +258,12 @@ def test_market_link_is_tested_too(monkeypatch):
     monkeypatch.setattr(influence, "peers", lambda symbol: None)
     assert influence.measure("PLD", closes | {"PLD": alone}, SINCE).days["market_known"].mean() < 0.2
     assert influence.measure("PLD", closes, SINCE).days["market_known"].all()
+
+
+def test_row_quantiles_equal_those_of_pandas():
+    g = np.random.default_rng(5)
+    table = pd.DataFrame(g.normal(size=(300, 9))).mask(lambda known: g.random(known.shape) < 0.4)
+    table.iloc[0] = np.nan
+    for part in (0.1, 0.9):
+        ours = influence._quantile(np.sort(table.to_numpy(), axis=1), part)
+        np.testing.assert_allclose(ours, table.quantile(part, axis=1).to_numpy(), rtol=1e-12)
