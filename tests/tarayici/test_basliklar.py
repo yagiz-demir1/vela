@@ -69,6 +69,22 @@ def test_company_filing_markers_are_gone_from_chart(app):
     assert app.page.get_attribute("#olay-katmani", "data-haber-sayisi") is None
     assert asked == []
     assert app.problems == []
+def wait_for_total(app, count):
+    app.page.wait_for_function("(text) => document.getElementById('haber-arsivi-sayilar').textContent === text", arg=f"{count} başlık")
+
+
+def open_news_archive(app, *, everything=True):
+    """Haber arşivi "Önemli" başlıklarla açılır (G-1901); `everything` "Hepsi"ye geçer."""
+    app.page.click("#sayfa-haberler")
+    app.page.click("#sayfa-haber-arsivi")
+    if everything:
+        app.page.click("[data-onem='']")
+
+
+def pick_type(app, code):
+    """Olay türü satırını açar ve türü seçer (seçiliyse kaldırır)."""
+    app.page.click("#haber-arsivi-tur")
+    app.page.click(f'#haber-arsivi-panel [data-kod="{code}"]')
 
 
 def test_news_archive_page_lists_newest_first_without_detail(app):
@@ -93,8 +109,7 @@ def test_news_archive_page_lists_newest_first_without_detail(app):
         row("2026-12-17T11:00:00Z", "diger", "tr", "Asgari ücret görüşmesi başladı", important="0"),
     ]))
     app.open("#THYAO.IS")
-    app.page.click("#sayfa-haberler")
-    app.page.click("#sayfa-haber-arsivi")
+    open_news_archive(app)
     rows = app.page.locator("#haber-arsivi-tablosu tbody tr[data-tur]")
     app.page.wait_for_function(
         "() => document.querySelectorAll('#haber-arsivi-tablosu tbody tr[data-tur]').length === 4")
@@ -102,26 +117,32 @@ def test_news_archive_page_lists_newest_first_without_detail(app):
     assert "Asgari ücret" in rows.nth(0).inner_text()  # en yeni üstte
     assert "Election" in rows.nth(3).inner_text()
     assert "Savaş ya da silahlı çatışma" in rows.nth(1).inner_text() and "Orta Doğu" in rows.nth(1).inner_text()
-    assert "Başlık4" in app.page.text_content("#haber-arsivi-sayilar")
-    assert not app.page.is_visible("#haber-arsivi-saglik")  # G-803: sorun yokken tarama uyarısı görünmez
+    wait_for_total(app, 4)
+    assert not app.page.is_visible("#haber-arsivi-sorun")  # G-803: sorun yokken tarama uyarısı görünmez
 
-    rows.nth(1).locator("td").first.click()  # satırın içi açılmaz: ayrıntı / özet yok
-    assert app.page.locator("#haber-arsivi-tablosu tbody tr").count() == 4
+    # satırın içi açılmaz: ayrıntı / özet yok, satırın her yeri kaynağın bağlantısıdır
+    assert rows.nth(1).locator("td").first.evaluate(
+        "td => { const r = td.getBoundingClientRect(); return document.elementFromPoint(r.x + 5, r.y + 5).tagName }") == "A"
+    assert rows.count() == 4
+    days = app.page.locator("#haber-arsivi-tablosu tr[data-gun]")
+    assert days.evaluate_all("rows => rows.map(r => r.dataset.gun)") == ["2026-12-17", "2026-12-16", "2026-12-15"]
+    assert days.nth(1).locator("small").inner_text() == "2"  # günün başlık sayısı
     assert "özet metni" not in app.page.inner_text("#haber-arsivi")
     link = rows.nth(1).locator("a")
     assert link.get_attribute("target") == "_blank" and link.get_attribute("href").startswith("https://")
 
-    app.page.select_option("#haber-arsivi-tur", "jeopolitik:catisma")
-    app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').querySelector('b')?.textContent === '2'")
-    app.page.select_option("#haber-arsivi-tur", "")
-    app.page.check("#haber-arsivi-onemli")
-    app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').querySelector('b')?.textContent === '3'")
-    app.page.uncheck("#haber-arsivi-onemli")
+    pick_type(app, "jeopolitik:catisma")
+    wait_for_total(app, 2)
+    pick_type(app, "jeopolitik:catisma")
+    app.page.click("[data-onem='1']")
+    wait_for_total(app, 3)
+    app.page.click("[data-onem='']")
     app.page.fill("#haber-arsivi-ara", "ucret")
-    app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').querySelector('b')?.textContent === '1'")
+    wait_for_total(app, 1)
     app.page.fill("#haber-arsivi-ara", "")
+    app.page.click("#haber-arsivi-tarih")
     app.page.fill("#haber-arsivi-baslangic", "2026-12-16")
-    app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').querySelector('b')?.textContent === '3'")
+    wait_for_total(app, 3)
     assert app.problems == []
 
 
@@ -145,15 +166,15 @@ def test_news_archive_page_shows_scan_problems_and_gaps(app):
                         "note": "Harcama sınırı kesintisi"}]}
     headline_archive.add(pack_sync.default_dir(), pd.DataFrame([item]), status=status)
     app.open("#THYAO.IS")
-    app.page.click("#sayfa-haberler")
-    app.page.click("#sayfa-haber-arsivi")
-    app.page.wait_for_selector("#haber-arsivi-saglik", state="visible")
-    feeds = app.page.inner_text("#haber-arsivi-kaynak-sorunlari")
+    open_news_archive(app)
+    app.page.wait_for_selector("#haber-arsivi-sorun", state="visible")
+    assert app.page.inner_text("#haber-arsivi-sorun") == "3 sorun"
+    app.page.click("#haber-arsivi-sorun")
+    feeds = gaps = app.page.inner_text("#haber-arsivi-panel")
     assert "Middle East Eye" in feeds and "aksıyor" in feeds and "4/12 okuma hatalı" in feeds
     assert "ABC Haber" in feeds and "okunamıyor" in feeds and "tarihinden beri" in feeds
-    gaps = app.page.inner_text("#haber-arsivi-bosluklar")
     assert "Harcama sınırı kesintisi" in gaps and "2026" in gaps
-    assert app.page.locator("#haber-arsivi-kaynak-sorunlari [data-durum]").count() == 2
+    assert app.page.locator("#haber-arsivi-panel [data-durum]").count() == 2
     assert app.problems == []
 
 
@@ -177,31 +198,28 @@ def test_news_archive_organisation_filter_is_off_by_default_and_remembered(app):
         row("2026-12-16T11:00:00Z", "Al Jazeera", "Gaza three", "gazze"),
         row("2026-12-17T08:00:00Z", "Reuters", "Lone report", "tek")]))
     app.open("#THYAO.IS")
-    app.page.click("#sayfa-haberler")
-    app.page.click("#sayfa-haber-arsivi")
-    app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').querySelector('b')?.textContent === '4'")
-    assert not app.page.is_checked("#haber-arsivi-genis")
-    assert "3" in app.page.inner_text("#haber-arsivi-genis-etiket")
-    gaza = app.page.locator("#haber-arsivi-tablosu tbody tr", has_text="Gaza one")
+    open_news_archive(app)
+    wait_for_total(app, 4)
+    assert app.page.get_attribute("#haber-arsivi-genis", "aria-pressed") == "false"
+    assert "3" in app.page.inner_text("#haber-arsivi-genis")
+    gaza = app.page.locator("#haber-arsivi-tablosu tr[data-tur]", has_text="Gaza one")
     assert gaza.locator("td.kurulus").inner_text().strip() == "3"
-    app.page.check("#haber-arsivi-genis")
-    app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').querySelector('b')?.textContent === '3'")
+    app.page.click("#haber-arsivi-genis")
+    wait_for_total(app, 3)
     app.page.reload()  # seçim saklanır
     app.wait_until_ready()
-    app.page.click("#sayfa-haberler")
-    app.page.click("#sayfa-haber-arsivi")
-    app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').querySelector('b')?.textContent === '3'")
-    assert app.page.is_checked("#haber-arsivi-genis")
+    open_news_archive(app)
+    wait_for_total(app, 3)
+    assert app.page.get_attribute("#haber-arsivi-genis", "aria-pressed") == "true"
     assert app.problems == []
 
 
 def test_news_archive_page_says_why_when_missing(app):
     app.open("#THYAO.IS")
-    app.page.click("#sayfa-haberler")
-    app.page.click("#sayfa-haber-arsivi")
+    open_news_archive(app, everything=False)
     app.page.wait_for_function(
         "() => document.getElementById('haber-arsivi-tablosu').innerText.includes('giriş yap')")
-    assert not app.page.is_visible("#haber-arsivi-saglik")
+    assert not app.page.is_visible("#haber-arsivi-sorun")
     assert app.problems == []
 
 
@@ -233,11 +251,10 @@ def test_news_archive_summary_chart_counts_important_events(app):
         archive_item("2026-12-22", "diger", "tr", "Minimum wage talks begin", important="0"),
     ])
     app.open("#THYAO.IS")
-    app.page.click("#sayfa-haberler")
-    app.page.click("#sayfa-haber-arsivi")
+    open_news_archive(app, everything=False)
     app.page.wait_for_function("() => document.getElementById('haber-arsivi-grafik').dataset.donemSayisi === '3'")
     assert app.page.is_visible("#haber-arsivi-ozet")
-    legend = app.page.inner_text("#haber-arsivi-lejant")
+    legend = app.page.inner_text("#haber-arsivi-turler")
     assert legend.index("Savaş ya da silahlı çatışma") < legend.index("Seçim ve sonucu")  # çoktan aza
     app.page.click("[data-ozet-donem='week']")
     # haftanın pazartesisi: 14.12 ve 15.12 aynı hafta, 22.12 sonraki
@@ -279,8 +296,7 @@ def test_stale_news_archive_is_synced_when_the_page_opens(app, monkeypatch):
     monkeypatch.setenv("VELA_VERI_ANAHTARI", "deneme")
     monkeypatch.setattr(news_api.pack_sync, "sync_only", synced)
     app.open("#THYAO.IS")
-    app.page.click("#sayfa-haberler")
-    app.page.click("#sayfa-haber-arsivi")
+    open_news_archive(app)
     app.page.wait_for_function(
         "() => document.getElementById('haber-arsivi-tablosu').innerText.includes('Synced headline')")
     assert app.problems == []
@@ -314,10 +330,10 @@ def test_auto_synced_news_archive_keeps_the_filter_and_the_loaded_rows(app, monk
         app.open("#THYAO.IS")
         app.page.click("#sayfa-haberler")
         app.page.click("#sayfa-haber-arsivi")
-        rows = "() => document.querySelectorAll('#haber-arsivi-tablosu tbody tr').length"
+        rows = "() => document.querySelectorAll('#haber-arsivi-tablosu tr[data-tur]').length"
         app.page.wait_for_function(f"({rows})() === 500")
-        app.page.select_option("#haber-arsivi-tur", "siyaset:secim")
-        app.page.wait_for_function("() => document.getElementById('haber-arsivi-sayilar').innerText.includes('600')")
+        pick_type(app, "siyaset:secim")
+        wait_for_total(app, 600)
         app.page.click("#haber-arsivi-daha")
         app.page.wait_for_function(f"({rows})() === 600")
     finally:
@@ -326,8 +342,9 @@ def test_auto_synced_news_archive_keeps_the_filter_and_the_loaded_rows(app, monk
         "() => document.getElementById('haber-arsivi-tablosu').innerText.includes('Synced headline')")
     assert app.page.evaluate(rows) == 600  # yeni gelen en üstte; gösterilen satır sayısı aynı kalır
     assert "601" in app.page.text_content("#haber-arsivi-sayilar")
-    assert app.page.input_value("#haber-arsivi-tur") == "siyaset:secim"
-    assert app.page.locator('#haber-arsivi-tur option[value="siyaset:hukumet"]').count() == 1
+    assert app.page.inner_text("#haber-arsivi-tur") == "Seçim ve sonucu"
+    app.page.click("#haber-arsivi-tur")
+    assert app.page.locator('#haber-arsivi-panel [data-kod="siyaset:hukumet"]').count() == 1
     assert app.problems == []
 
 
@@ -342,13 +359,14 @@ def test_archive_type_list_is_fully_translated_in_english(app):
     write_news_archive([filtered, pending])
     app.page.add_init_script("try { localStorage.setItem('vela.dil', 'en'); } catch (e) {}")
     app.page.goto(app.base_url)
-    app.page.click("#sayfa-haberler")
-    app.page.click("#sayfa-haber-arsivi")
+    open_news_archive(app)
     app.page.wait_for_function(
         "() => document.querySelectorAll('#haber-arsivi-tablosu tbody tr[data-tur]').length === 2")
-    options = app.page.locator("#haber-arsivi-tur option").all_inner_texts()
-    assert "Filtered out (sport, gossip etc.) (1)" in options
-    assert "Waiting (not classified yet) (1)" in options
+    app.page.click("#haber-arsivi-tur")
+    app.page.wait_for_selector("#haber-arsivi-panel [data-kod]")
+    options = [text.split("\n") for text in app.page.locator("#haber-arsivi-panel [data-kod]").all_inner_texts()]
+    assert ["Filtered out (sport, gossip etc.)", "1"] in options
+    assert ["Waiting (not classified yet)", "1"] in options
     assert app.problems == []
 
 
@@ -364,7 +382,7 @@ def test_news_archive_fits_the_page_in_every_language(app):
         app.page.wait_for_selector("#haber-arsivi", state="visible")
         for width in (1280, 1024):
             app.page.set_viewport_size({"width": width, "height": 800})
-            over = app.page.evaluate("""() => [...document.querySelectorAll('#haber-arsivi .arastirma-baslik-satiri *')]
+            over = app.page.evaluate("""() => [...document.querySelectorAll('#haber-arsivi .arsiv-sira *')]
               .filter((e) => e.getClientRects().length && e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.id || e.className)""")
             assert over == [], (language, width, over)
     assert app.problems == []
@@ -389,16 +407,17 @@ def test_archive_date_filter_follows_the_shown_clock_and_the_headline_column_is_
         row("2026-12-23T20:59:00Z", "Haber C"), row("2026-12-23T22:30:00Z", "Haber D")]))
     app.page.add_init_script("localStorage.setItem('vela.saat', JSON.stringify({ zone: 'Europe/Istanbul' }))")
     app.open("#THYAO.IS")
-    app.page.click("#sayfa-haberler")
-    app.page.click("#sayfa-haber-arsivi")
+    open_news_archive(app)
     count = "(n) => document.querySelectorAll('#haber-arsivi-tablosu tbody tr[data-tur]').length === n"
     app.page.wait_for_function(count, arg=4)
+    app.page.click("#haber-arsivi-tarih")
     app.page.fill("#haber-arsivi-baslangic", "2026-12-23")
     app.page.fill("#haber-arsivi-bitis", "2026-12-23")
     app.page.wait_for_function(count, arg=2)
-    rows = app.page.locator("#haber-arsivi-tablosu tbody tr").all_inner_texts()
-    assert [text.split()[-1] for text in rows] == ["C", "B"] and all(text.startswith("23.12.2026") for text in rows)
-    header = app.page.locator("#haber-arsivi-tablosu th").last
+    titles = app.page.locator("#haber-arsivi-tablosu tr[data-tur] a").all_inner_texts()
+    assert titles == ["Haber C", "Haber B"]
+    assert app.page.inner_text("#haber-arsivi-tablosu tr[data-gun] th").startswith("23 Aralık")
+    header = app.page.locator("#haber-arsivi-tablosu thead th").nth(2)
     assert header.evaluate("th => getComputedStyle(th).textAlign") == "left"
     assert app.problems == []
 
@@ -417,4 +436,77 @@ def test_sec_headline_labels_follow_the_language(app):
     app.page.wait_for_function("() => document.querySelectorAll('#basliklar-tablosu tbody tr[data-kaynak]').length === 5")
     text = app.page.inner_text("#basliklar-tablosu tbody")
     assert "CHD 8-K: Management change (5.02)" in text and "THYAO Pay Alım Satım Bildirimi" in text
+    assert app.problems == []
+
+
+def test_archive_opens_with_important_headlines_and_the_chart_picks_days(app):
+    """G-1901, G-1902: sayfa "Önemli" ile açılır; rakama basınca tür, çizimde güne basınca gün, sürükleyince aralık seçilir."""
+    write_news_archive([
+        archive_item("2026-12-14", "siyaset:secim", "tr", "Election day in Turkey"),
+        archive_item("2026-12-15", "jeopolitik:catisma", "ortadogu", "Strikes near Gaza city"),
+        archive_item("2026-12-15", "jeopolitik:catisma", "ortadogu", "Rockets fired at northern Israel"),
+        archive_item("2026-12-16", "enerji:arz", "dunya", "OPEC agrees output cut"),
+        archive_item("2026-12-16", "diger", "tr", "Minimum wage talks begin", important="0"),
+    ])
+    app.open("#THYAO.IS")
+    open_news_archive(app, everything=False)
+    wait_for_total(app, 4)
+    app.page.wait_for_selector("#haber-arsivi-turler [data-kod]")
+    figure = lambda code: app.page.locator(f'#haber-arsivi-turler [data-kod="{code}"]')  # noqa: E731
+    assert figure("jeopolitik:catisma").locator("strong").inner_text() == "2"
+    centre = lambda day: app.page.locator(f'#haber-arsivi-grafik [data-donem="{day}"]').evaluate(  # noqa: E731
+        "r => { const b = r.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2] }")
+
+    app.page.mouse.move(*centre("2026-12-14"))  # üstüne gelince o günün rakamları; liste değişmez
+    wait_for_total(app, 1)
+    assert figure("jeopolitik:catisma").locator("strong").inner_text() == "0"
+    assert app.page.locator("#haber-arsivi-tablosu tr[data-tur]").count() == 4
+    app.page.mouse.move(5, 5)
+    wait_for_total(app, 4)
+
+    listed = "(n) => document.querySelectorAll('#haber-arsivi-tablosu tr[data-tur]').length === n"
+    app.page.mouse.click(*centre("2026-12-15"))
+    app.page.wait_for_function(listed, arg=2)
+    app.page.mouse.click(*centre("2026-12-15"))  # aynı gün yeniden: süzgeç kalkar
+    app.page.wait_for_function(listed, arg=4)
+    app.page.mouse.move(*centre("2026-12-16"))
+    app.page.mouse.down()
+    app.page.mouse.move(*centre("2026-12-15"))
+    app.page.mouse.up()
+    app.page.mouse.move(5, 5)
+    app.page.wait_for_function(listed, arg=3)
+    figure("enerji:arz").click()
+    app.page.wait_for_function(listed, arg=1)
+    assert figure("enerji:arz").get_attribute("aria-pressed") == "true"
+    app.page.click("#haber-arsivi-temizle")
+    app.page.wait_for_function(listed, arg=4)
+    assert not app.page.is_visible("#haber-arsivi-temizle")
+    assert app.problems == []
+
+
+def test_archive_region_and_source_buttons_filter_and_a_reversed_date_range_is_repaired(app):
+    """G-1901: bölge ve kaynak seçenekleri sayılarıyla; başlangıç bitişten sonraya çekilince bitiş ona uyar."""
+    other = {**archive_item("2026-12-15", "siyaset:secim", "abd", "US vote"), "source": "World Gold Council"}
+    write_news_archive([archive_item("2026-12-14", "siyaset:secim", "tr", "TR vote"), other])
+    app.open("#THYAO.IS")
+    open_news_archive(app, everything=False)
+    wait_for_total(app, 2)
+    app.page.click('#haber-arsivi-bolge [data-kod="tr"]')
+    wait_for_total(app, 1)
+    app.page.click('#haber-arsivi-bolge [data-kod=""]')
+    wait_for_total(app, 2)
+    app.page.click("#haber-arsivi-kaynak")
+    app.page.click('#haber-arsivi-panel [data-kod="World Gold Council"]')
+    wait_for_total(app, 1)
+    assert app.page.inner_text("#haber-arsivi-kaynak") == "World Gold Council"
+    app.page.click("#haber-arsivi-temizle")
+    wait_for_total(app, 2)
+    app.page.click("#haber-arsivi-tarih")
+    app.page.fill("#haber-arsivi-bitis", "2026-12-14")
+    wait_for_total(app, 1)
+    app.page.fill("#haber-arsivi-baslangic", "2026-12-15")
+    app.page.wait_for_function("() => document.getElementById('haber-arsivi-bitis').value === '2026-12-15'")
+    app.page.wait_for_function("() => document.getElementById('haber-arsivi-tablosu').innerText.includes('US vote')")
+    app.page.keyboard.press("Escape")
+    app.page.wait_for_function("() => !document.getElementById('haber-arsivi-panel').classList.contains('acik')")
     assert app.problems == []

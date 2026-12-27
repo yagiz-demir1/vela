@@ -25,7 +25,10 @@ gizli depoda 4 saatte bir büyür, `pack_sync` indirir).
   başlıkları döner; `important=1` ile birlikte ikisini de sağlayanları. Modelin "önemli" süzgeci ayrı kalır.
 - `POST /api/news/archive/refresh`: veri paketini hemen eşitler (sadece değişen dosyalar iner). `auto=1` (G-1051,
   sayfa açılınca): arşiv 4 saatten eskiyse sadece haber dosyaları eşitlenir.
-- `GET /api/news/archive/summary?period=day|week` (Yağız 18.12): önemli başlık sayıları, dönem × olay türü.
+  G-1900: `types`, `regions`, `sources` seçeneklerinin sayısı öteki süzgeçlere uyar; `zone` (IANA adı) verilirse
+  `days` günleri o saat dilimindedir; `updated` arşivin son yazıldığı an.
+- `GET /api/news/archive/summary?period=day|week&important=1&…`: başlık sayıları, dönem × olay türü (18.12). G-1900:
+  listenin süzgeçlerini alır (tarih dışında); parametresiz çağrı eskisi gibi yalnız önemli başlıkları sayar.
 """
 
 from __future__ import annotations
@@ -35,6 +38,7 @@ from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
 from typing import Callable
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import pandas as pd
 from fastapi import FastAPI, Query, Request
@@ -113,30 +117,53 @@ SUMMARY_TYPES = 6  # özet grafikte ayrı renkli en çok tür; kalanı "Diğer t
 OTHER_TYPES = "_diger_turler"
 
 
-def archive_summary(folder: Path, period: str = "day") -> dict:
+def _shown_days(frame: pd.DataFrame, zone: str) -> pd.Series:
+    """Satırların günü: `zone` (ekrandaki saat dilimi) verilirse `time`'ın o dilimdeki günü, yoksa arşivin UTC günü."""
+    if not zone:
+        return frame["date"]
+    try:
+        local = pd.to_datetime(frame["time"], errors="coerce", utc=True).dt.tz_convert(ZoneInfo(zone))
+    except (ZoneInfoNotFoundError, ValueError, OSError):  # tanınmayan ad: UTC günü
+        return frame["date"]
+    return local.dt.strftime("%Y-%m-%d").fillna("")
+
+
+def archive_summary(folder: Path, period: str = "day", *, kind: str = "", region: str = "", source: str = "",
+                    important: bool = True, wide: bool = False, q: str = "", zone: str = "") -> dict:
+    """Dönem × olay türü sayıları. Ayrı renkli türler süzgeçten bağımsız sabittir (arşivin en çok görülen önemli türleri);
+    `colored` onların sayısı. `kind` onların dışındaysa kendi serisi olur, satır elemez (sayfa seçili türü kendi çizer). Dönemler de öteki
+    süzgeçlerle azalmaz: çizimin ekseni yerinde kalır."""
     frame = archive_table(folder)
-    empty = {"periods": [], "series": [], "totals": [], "period": period}
+    empty = {"periods": [], "series": [], "totals": [], "colored": 0, "period": period}
     if frame is None:
         return {**empty, "missing": pack_sync.why_missing()}
-    part = frame[(frame["important"] == "1") & (frame["date"] != "")]
-    days = pd.to_datetime(part["date"], errors="coerce")
-    part, days = part[days.notna().to_numpy()], days[days.notna()]
-    if part.empty:
+    marked = frame["important"] == "1"
+    shown = _shown_days(frame, zone)
+    base = (marked if important else pd.Series(True, index=frame.index)) & (shown != "")
+    days = pd.to_datetime(shown[base], errors="coerce").dropna()
+    if days.empty:
         return {**empty, "missing": None}
+    part = frame.loc[days.index]
     keys = (days - pd.to_timedelta(days.dt.weekday, unit="D")) if period == "week" else days
-    keys = keys.dt.strftime("%Y-%m-%d").to_numpy()
-    table = pd.crosstab(keys, part["type"].to_numpy())
-    order = table.sum().sort_values(ascending=False, kind="stable")
-    order = order.reindex(sorted(order.index, key=lambda code: (-order[code], code)))
+    keys = keys.dt.strftime("%Y-%m-%d")
+    periods = sorted(keys.unique())
+    seen = frame["type"][marked & (frame["date"] != "")].value_counts()
+    top = sorted(seen.index, key=lambda code: (-seen[code], code))[:SUMMARY_TYPES]
+    named = top + ([kind] if kind and kind not in top else [])
+    keep = _all(_masks(part, q=q, region=region, source=source, wide=wide), part)
+    table = pd.crosstab(keys[keep], part["type"][keep]).reindex(index=periods, fill_value=0)
     types = type_titles()
-    series = [{"code": code, "title": types.get(code, code), "counts": table[code].astype(int).tolist()}
-              for code in order.index[:SUMMARY_TYPES]]
-    rest = order.index[SUMMARY_TYPES:]
-    if len(rest):
-        series.append({"code": OTHER_TYPES, "title": "Diğer türler",
-                       "counts": table[list(rest)].sum(axis=1).astype(int).tolist()})
-    return {"periods": table.index.tolist(), "series": series, "totals": table.sum(axis=1).astype(int).tolist(),
-            "period": period, "missing": None}
+
+    def series_of(code: str, title: str, counts: pd.Series) -> dict:
+        return {"code": code, "title": title, "counts": counts.astype(int).tolist()}
+
+    zero = pd.Series(0, index=periods)
+    series = [series_of(code, types.get(code, code), table[code] if code in table else zero) for code in named]
+    rest = [code for code in table.columns if code not in named]
+    if rest:
+        series.append(series_of(OTHER_TYPES, "Diğer türler", table[rest].sum(axis=1)))
+    return {"periods": periods, "series": series, "totals": table.sum(axis=1).astype(int).tolist(),
+            "colored": len(top), "period": period, "missing": None}
 
 
 def auto_archive_refresh(folder: Path) -> dict:
@@ -194,39 +221,63 @@ def scan_status(folder: Path) -> dict:
     return {"feeds": _records(status.get("feeds"), FEED_FIELDS), "gaps": _records(status.get("gaps"), GAP_FIELDS)}
 
 
-def archive_list(folder: Path, *, q: str = "", kind: str = "", region: str = "", source: str = "",
-                 important: bool = False, wide: bool = False, since: str = "", until: str = "",
-                 limit: int = ARCHIVE_LIMIT, offset: int = 0) -> dict:
-    frame = archive_table(folder)
-    if frame is None:
-        return {"rows": [], "total": 0, "types": [], "regions": [], "sources": [], "first": None, "last": None,
-                "wide_orgs": headline_log.IMPORTANT_ORGS, "status": scan_status(folder), "missing": pack_sync.why_missing()}
-    types = type_titles()
-    part = frame
-    if kind:
-        part = part[part["type"] == kind]
-    if region:
-        part = part[part["region"] == region]
-    if source:
-        part = part[part["source"] == source]
+def _masks(frame: pd.DataFrame, *, q: str = "", kind: str = "", region: str = "", source: str = "",
+           important: bool = False, wide: bool = False, since: str = "", until: str = "") -> dict[str, pd.Series]:
+    """Seçili süzgeçlerin her biri için satır maskesi (seçilmeyen süzgeç sözlükte yoktur)."""
+    masks = {}
+    for name, value in (("type", kind), ("region", region), ("source", source)):
+        if value:
+            masks[name] = frame[name] == value
     if important:
-        part = part[part["important"] == "1"]
+        masks["important"] = frame["important"] == "1"
     if wide:
-        part = part[part["orgs_n"] >= headline_log.IMPORTANT_ORGS]
+        masks["wide"] = frame["orgs_n"] >= headline_log.IMPORTANT_ORGS
     if since:  # G-1385: "T" taşıyan sınır andır (ekrandaki saat dilimine göre günün başı); yoksa UTC günü
-        part = part[part["time" if "T" in since else "date"] >= since]
+        masks["since"] = frame["time" if "T" in since else "date"] >= since
     if until:  # an verilirse o an girmez (ertesi günün başı)
-        part = part[part["time"] < until] if "T" in until else part[part["date"] <= until]
+        masks["until"] = frame["time"] < until if "T" in until else frame["date"] <= until
     needle = fold(q).strip()
     if needle:
-        part = part[part["folded"].str.contains(needle, regex=False)]
+        masks["q"] = frame["folded"].str.contains(needle, regex=False)
+    return masks
+
+
+def _all(masks: dict[str, pd.Series], frame: pd.DataFrame, skip: str = "") -> pd.Series:
+    """Bütün süzgeçlerden geçen satırlar; `skip` hesaba katılmaz (bir süzgecin kendi seçeneklerinin sayısı için)."""
+    keep = pd.Series(True, index=frame.index)
+    for name, mask in masks.items():
+        if name != skip:
+            keep &= mask
+    return keep
+
+
+def archive_list(folder: Path, *, limit: int = ARCHIVE_LIMIT, offset: int = 0, zone: str = "", **filters) -> dict:
+    """Süzgeçler `_masks`'ın adlarıyla. Tür, bölge ve kaynak seçeneklerinin sayısı öteki süzgeçlere uyar; `days`
+    gönderilen satırların günlerinde süzgeçten geçen bütün başlıkların sayısıdır."""
+    frame = archive_table(folder)
+    manifest = headline_archive.read_manifest(folder)
+    common_fields = {"wide_orgs": headline_log.IMPORTANT_ORGS, "status": scan_status(folder),
+                     "updated": str(manifest.get("updated") or "")}
+    if frame is None:
+        return {"rows": [], "total": 0, "types": [], "regions": [], "sources": [], "days": {}, "first": None,
+                "last": None, **common_fields, "missing": pack_sync.why_missing()}
+    types = type_titles()
+    masks = _masks(frame, **filters)
+    part = frame[_all(masks, frame)]
+    page = part.iloc[offset:offset + limit]
+    counts = _shown_days(part, zone).value_counts()
     dates = frame["date"][frame["date"] != ""]
-    return {"rows": [_archive_row(raw, types) for raw in part.iloc[offset:offset + limit].itertuples(index=False)],
-            "total": int(len(part)), "types": _counts(frame["type"], types),
-            "regions": _counts(frame["region"][frame["region"] != ""], headline_log.REGIONS),
-            "sources": sorted(frame["source"].unique().tolist()),
+
+    def options(name: str, titles: dict[str, str]) -> list[dict]:
+        column = frame[name][_all(masks, frame, skip=name)]
+        return _counts(column[column != ""], titles)
+
+    return {"rows": [_archive_row(raw, types) for raw in page.itertuples(index=False)],
+            "total": int(len(part)), "types": options("type", types),
+            "regions": options("region", headline_log.REGIONS), "sources": options("source", {}),
+            "days": {day: int(counts[day]) for day in _shown_days(page, zone).unique()},
             "first": dates.min() if len(dates) else None, "last": dates.max() if len(dates) else None,
-            "wide_orgs": headline_log.IMPORTANT_ORGS, "status": scan_status(folder), "missing": None}
+            **common_fields, "missing": None}
 
 
 def _row(raw: dict) -> dict:
@@ -274,9 +325,10 @@ def register_news_routes(app: FastAPI, *, check_own_page: Callable[[Request], No
     @app.get("/api/news/archive")
     def news_archive(q: str = "", type: str = "", region: str = "", source: str = "",  # noqa: A002
                      important: bool = False, wide: bool = False, since: str = "", until: str = "",
-                     limit: int = Query(ARCHIVE_LIMIT, ge=1, le=MAX_LIMIT), offset: int = Query(0, ge=0)) -> dict:
+                     zone: str = "", limit: int = Query(ARCHIVE_LIMIT, ge=1, le=MAX_LIMIT), offset: int = Query(0, ge=0)) -> dict:
         return archive_list(pack_sync.default_dir(), q=q, kind=type, region=region, source=source,
-                            important=important, wide=wide, since=since, until=until, limit=limit, offset=offset)
+                            important=important, wide=wide, since=since, until=until, zone=zone,
+                            limit=limit, offset=offset)
 
     @app.post("/api/news/archive/refresh")
     def news_archive_refresh(request: Request, auto: bool = False) -> dict:
@@ -288,5 +340,8 @@ def register_news_routes(app: FastAPI, *, check_own_page: Callable[[Request], No
         return {"error": NOT_SIGNED_IN if error and not news_sync.token() else error}
 
     @app.get("/api/news/archive/summary")
-    def news_archive_summary(period: str = Query("day", pattern="^(day|week)$")) -> dict:
-        return archive_summary(pack_sync.default_dir(), period)
+    def news_archive_summary(period: str = Query("day", pattern="^(day|week)$"), q: str = "", type: str = "",  # noqa: A002
+                             region: str = "", source: str = "", important: bool = True, wide: bool = False,
+                             zone: str = "") -> dict:
+        return archive_summary(pack_sync.default_dir(), period, q=q, kind=type, region=region, source=source,
+                               important=important, wide=wide, zone=zone)

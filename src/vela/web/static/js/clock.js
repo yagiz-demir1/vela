@@ -35,6 +35,9 @@ export function clockOptions(options) {
   return { ...options, ...(current.zone ? { timeZone: current.zone } : {}), ...(withTime ? { hour12: current.hour12 } : {}) };
 }
 
+/** Ekrandaki saatin dilimi (IANA adı): ayarlanan ya da bilgisayarınki. */
+export const shownZone = () => current.zone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
 /** Takvim gününün ("2026-12-23") ayarlanan saat diliminde başladığı an, UTC ("2026-12-22T21:00:00Z"); `add` gün eklenir. */
 export function dayStart(day, add = 0) {
   const [year, month, date] = day.split('-').map(Number);

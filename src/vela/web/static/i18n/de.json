@@ -1,5 +1,17 @@
 {
   "exact": {
+    "Rakama basınca o tür, çizimde güne basınca o gün, sürükleyince aralık seçilir. Taralı günlerde kayıt eksiktir.": "Ein Klick auf eine Zahl zeigt diese Art; im Diagramm einen Tag anklicken oder einen Bereich ziehen. An schraffierten Tagen fehlen Daten.",
+    "Piyasayı etkileyebilecek başlıklar.": "Schlagzeilen, die Märkte bewegen können.",
+    "Aynı olayı en az bu kadar farklı kuruluş yazmış.": "Mindestens so viele verschiedene Medien berichteten über dasselbe Ereignis.",
+    "Başlık sayısı, döneme ve olay türüne göre": "Anzahl der Schlagzeilen nach Zeitraum und Ereignisart",
+    "Bütün bölgeler": "Alle Regionen",
+    "Bütün arşiv": "Gesamtes Archiv",
+    "Önem": "Wichtigkeit",
+    "Önemli": "Wichtig",
+    "Son 7 gün": "Letzte 7 Tage",
+    "Son 30 gün": "Letzte 30 Tage",
+    "kayıt eksik": "Daten unvollständig",
+    "Güncelleniyor…": "Wird aktualisiert…",
     "Başlığa basınca kaynağı tarayıcıda açılır.": "Klick auf eine Überschrift öffnet die Quelle im Browser.",
     "Dünya ve Türkiye kaynaklarından, resmi kurumlardan başlıklar; en yeni üstte.": "Schlagzeilen aus Welt- und türkischen Quellen und von Behörden; neueste zuerst.",
     "emir(...) seviyeleri sinyal günü kapanışında bildirilir; anlık uyarı değildir. Program emir göndermez.": "emir(...)-Marken werden zum Schluss des Signaltags gemeldet; kein Echtzeit-Alarm. Das Programm sendet keine Orders.",
@@ -4801,6 +4813,7 @@
     }
   },
   "patterns": {
+    "{n} sorun": "{1} Probleme",
     "Son kapanış {} · gecikmeli": "Letzter Schluss {1} · verzögert",
     "1. Metni kopyala. 2. {} dosyasına ekle (dosya yoksa oluştur). 3. Programı yeniden başlat. Velmast açıkken çalışır.": "1. Text kopieren. 2. In die Datei {1} einfügen (falls nicht vorhanden, anlegen). 3. Das Programm neu starten. Es funktioniert, solange Velmast geöffnet ist.",
     "Son kullanım: {} ({})": "Zuletzt benutzt: {1} ({2})",
