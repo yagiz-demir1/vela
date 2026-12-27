@@ -15,6 +15,7 @@ bağlantısı o dönemin yalnız gün ve kaynaklarını verir (`ai_link.causes`)
 
 from __future__ import annotations
 
+from contextlib import suppress
 from datetime import UTC, date, datetime
 from functools import partial
 from pathlib import Path
@@ -52,14 +53,18 @@ def _headlines(days: pd.DatetimeIndex, symbol: str, blocks: list[dict]) -> list[
     return block_sources.headlines(days, symbol, table, blocks)
 
 
-def _layers(symbol: str, sector: bool) -> dict[str, list[dict]]:
-    """Hazır haber paketinden: hissenin borsası, sektörü ve kendisi."""
+def _layers(symbol: str, sector: bool) -> tuple[dict[str, list[dict]], list[str]]:
+    """Hazır haber paketinden hissenin borsası, sektörü ve kendisi; paketten biri bile alınamadıysa ["pack"], alınanlar durur."""
     row = get_symbol(symbol)
     names = {"market": market_names.market(row["exchange"]), "sector": market_names.sector(symbol, row["exchange"], row["sector"])}
-    found = {layer: news_files.read(news_pack.area_name(area)) for layer, area in names.items() if area}
+    files = {layer: news_pack.area_name(area) for layer, area in names.items() if area} | ({} if sector else {"company": news_pack.name(symbol)})
+    found = {}
+    for layer, name in files.items():
+        with suppress(OSError):
+            found[layer] = news_files.read(name)
     if "sector" in found:
         found["sector"] = [news for news in found["sector"] if market_names.tells_move(names["sector"], news["title"])]
-    return found if sector else found | {"company": news_files.read(news_pack.name(symbol))}
+    return found, ["pack"] if len(found) < len(files) else []
 
 
 def register_causality_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], events_source: Callable[[str], dict[str, Any]] | None = None,
@@ -119,10 +124,7 @@ def register_causality_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
     @app.get("/api/causality/{symbol}")
     def causality(symbol: str, sector: bool = False) -> dict:  # async değil: indirme diğer istekleri bekletmesin
         closes, missing = read_closes(symbol, sector)
-        try:
-            layers, no_pack = _layers(symbol, sector), []
-        except OSError:
-            layers, no_pack = {}, ["pack"]
+        layers, no_pack = _layers(symbol, sector)
         own, unread = ([], []) if sector else filed(symbol, closes[symbol].index)
         try:
             found = five_years.answer(symbol, closes, sector=sector, layers=layers, filed=own,

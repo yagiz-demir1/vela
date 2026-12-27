@@ -61,6 +61,7 @@ def test_turkish_capital_i_is_read():
     ("Perakende", "Dyson offered at a lower price than most retailers", False),
     ("İlaç", "Healthcare industry: surgeons and tankers on new routes", False),
     ("TR/Banka", "Bankacılık sektörü sert düştü", True),
+    ("TR/Enerji", "Enerji hisseleri değer kazandı", True),
     ("TR/Gayrimenkul", "GYO'lar günü yükselişle kapattı", True),
     ("Yarı iletken", "Chipmaker opens a new office", False),
     ("Yarı iletken", "Chipmaker shares roadmap for new plant", False),

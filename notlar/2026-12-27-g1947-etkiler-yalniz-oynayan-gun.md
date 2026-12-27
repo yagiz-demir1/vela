@@ -28,3 +28,10 @@
 ## Test
 
 `tests/test_news_effects.py`, `tests/test_news_day.py`, `tests/test_market_names.py`, `tests/test_five_years.py`.
+
+## Son incelemede düzeltilenler
+
+- ABD bilançosunun günü: takvim ile SEC bildirimi bir gün ayrıysa şirketin kendisinin daha çok oynadığı gün; geç gelen bildirim saati bilinmeyen
+  bilançonun ertesi gün denetimini kapatmaz. Gerçek takvimle ölçülemedi: Yahoo'nun takvimi buluttan okunamıyor.
+- Olay penceresi açıkken geri tuşuna basınca ekran kilitleniyordu. Haber dosyalarından biri inmeyince ötekiler artık durur.
+- "Hisseleri değer kazandı" sözü sektör hareketi sayılır.

@@ -8,7 +8,8 @@ import { ownText } from './event-parts.js';
 import { percent } from './format.js';
 import { t } from './i18n.js';
 import { newsChart, sign } from './news-chart.js';
-import { openNewsEvent } from './news-event-window.js';
+import { leaveNewsEvent, openNewsEvent } from './news-event-window.js';
+import { onPageChange } from './pages.js';
 
 const LAYERS = { company: 'Şirket', sector: 'Sektör', market: 'Borsa' };
 const FILED_BY = { earnings: 'bilanço tarihleri', filings: 'şirket bildirimleri' };
@@ -145,10 +146,10 @@ function spanButtons() {
 }
 
 export function clearNews() {
+  leaveNewsEvent();
   state.chart?.remove();
   Object.assign(state, { answer: null, chart: null, hidden: new Set() });
   clearTimeout(state.wait);
-  if ($('nedensel-olay').open) $('nedensel-olay').close();
   $('nedensel-kim').replaceChildren();
 }
 
@@ -180,6 +181,7 @@ export function fillNews(answer, name) {
 }
 
 export function setupNews() {
+  onPageChange(leaveNewsEvent);
   $('nedensel-kim').addEventListener('click', (event) => {
     const layer = event.target.closest('[data-katman]')?.dataset.katman;
     if (!layer) return;

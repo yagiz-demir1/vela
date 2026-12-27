@@ -52,8 +52,8 @@ def choose(rows: Iterable[dict], measured: pd.DataFrame) -> list[dict]:
     best: dict[pd.Timestamp, tuple] = {}
     for row in _joined(rows, days):
         day, weight = row["session"], _weight(row)
-        if row["kind"] == "earnings" and row["late"]:  # saati bilinmiyor: kapanıştan sonraysa hareket ertesi gündedir
-            day = max(days[days.get_loc(day):][:2], key=own.get)
+        if row["kind"] == "earnings" and (row["late"] or "filed_on" in row):  # saati bilinmiyor: kapanıştan sonraysa hareket ertesi gündedir
+            day = max(days[days.get_loc(day):][:2] if row["late"] else (row["filed_on"], day), key=own.get)
             row = {**row, "session": day}
         if row.get("title", "").startswith(ASKED) or (weight is None and not sharp[day]):
             continue
@@ -66,7 +66,8 @@ def choose(rows: Iterable[dict], measured: pd.DataFrame) -> list[dict]:
 def _joined(rows: Iterable[dict], days: pd.DatetimeIndex) -> list[dict]:
     """Bilanço ile onun bildirimi tek olaydır: bağlantı bildirimden, rakam takvimden. Fiyatın ölçülmediği günler atılır.
 
-    Gün bildirimindir (saati bellidir); SEC bildirimi `NEAR`den geç geldiyse takvimin günü kalır, çünkü 8-K dört iş günü sonra da verilebilir."""
+    KAP ilk duyurudur: gün bildirimindir. SEC'e dört iş günü sonra da bildirilebilir: `NEAR` içindeyse takvimin ve bildirimin gününden şirketin
+    kendisinin daha çok oynadığı (`filed_on`), daha geçse takvimin günü."""
     rows = list(rows)
     first = min((row["session"] for row in rows if row["kind"] == "earnings"), default=None)
     place = {day: i for i, day in enumerate(days)}
@@ -79,9 +80,11 @@ def _joined(rows: Iterable[dict], days: pd.DatetimeIndex) -> list[dict]:
             near = [row for row in filed if abs(place[row["session"]] - place[report["session"]]) <= reach]
             if report.get("filed") or not near:
                 continue
-            report |= {"url": near[0]["url"], "late": False, "filed": True}
-            if reach == NEAR or not near[0]["code"]:
-                report["session"] = near[0]["session"]
+            report |= {"url": near[0]["url"], "filed": True}
+            if not near[0]["code"]:
+                report |= {"session": near[0]["session"], "late": False}
+            elif reach == NEAR:
+                report |= {"filed_on": near[0]["session"], "late": False}
             filed = [row for row in filed if row not in near]
     facts = dict.fromkeys(("eps_estimate", "eps_actual", "surprise_pct"))
     for row in sorted(filed, key=lambda row: row["session"]):

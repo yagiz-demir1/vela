@@ -82,7 +82,7 @@ def find(language: str, title: str) -> list[str]:
 
 
 _MOVED = (r"\b(?:(?:drop|slip|dip|jump|climb|gain|surge|tumble|slide|plunge|soar|slump|sink|rebound|retreat|crash|rise|fall|rally|tank)(?:s|ped|ed|d|ping|ing)?|surging|tumbling|sliding"
-          r"|plunging|rising|rallies|rallied|rose|fell|sank|slid|rout|sell-?offs?|lower|higher|(?:düş|yüksel|geril|çakıl)\w*|ralli\w*|değer kay\w*|kayıp\w*)\b")
+          r"|plunging|rising|rallies|rallied|rose|fell|sank|slid|rout|sell-?offs?|lower|higher|(?:düş|yüksel|geril|çakıl)\w*|ralli\w*|değer ka(?:y|zan)\w*|kazandır\w*|kayıp\w*)\b")
 _STOCKS_MOVED = re.compile(rf"(?=.*\b(?:stocks?|equities|hisse\w*|endeks\w*)\b).*{_MOVED}", re.I)
 _SOON = re.compile(rf"(?:['’]\w+)?\W+(?:\w+\W+)?{_MOVED}", re.I)
 

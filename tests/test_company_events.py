@@ -81,6 +81,18 @@ def test_takvimden_uc_gun_sonraki_bildirim_ayni_bilancodur():
     assert (tr["session"], tr["eps_actual"], tr["url"]) == (late, 1.2, "https://example.com/Finansal Rapor")
 
 
+def test_bilancodan_sonra_gelen_bildirim_hareketin_gununu_degistirmez():
+    """8-K kapanıştan sonra kabul edildi, bilanço sabah açıklanmıştı; tersinde takvimin saati yanlıştı: şirketin oynadığı gün kalır."""
+    before, after = SHARP - pd.offsets.BDay(1), SHARP + pd.offsets.BDay(1)
+    assert [day for day, *_ in names([report(SHARP), filing(after, code="2.02")])] == [SHARP]
+    assert [day for day, *_ in names([report(before), filing(SHARP, code="2.02")])] == [SHARP]
+
+
+def test_gec_bildirim_saati_bilinmeyen_bilancoyu_sakin_gunde_birakmaz():
+    before = SHARP - pd.offsets.BDay(1)
+    assert [day for day, *_ in names([report(before, late=True), filing(before + pd.offsets.BDay(3), code="2.02")])] == [SHARP]
+
+
 def test_duzeltilen_finansal_rapor_ikinci_bilanco_degildir():
     again = [filing(DAYS[i], title="Finansal Rapor") for i in (200, 206, 262)]
     assert names(again) == [(DAYS[200], "earnings", None, None), (DAYS[262], "earnings", None, None)]

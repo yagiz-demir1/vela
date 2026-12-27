@@ -161,6 +161,19 @@ def test_closed_news_pack_is_named(tmp_path, monkeypatch, closes):
     assert answer["sources_missing"] == ["pack"] and [event["kind"] for event in answer["events"]] == ["earnings"] and answer["blocks"]
 
 
+def test_one_closed_news_file_does_not_hide_the_others(tmp_path, monkeypatch, closes):
+    row = {"day": str(SHOCK.date()), "time": f"{SHOCK.date()}T14:00", "title": "Bank failure", "url": "https://example.com/a", "sites": 9}
+
+    def read(name):
+        if name.startswith("sembol/"):
+            raise OSError("bağlantı yok")
+        return [row] if name.startswith("alan/us") else []
+
+    monkeypatch.setattr(news_files, "read", read)
+    answer = make_client(tmp_path, monkeypatch, stormy(closes), events=earnings).get("/api/causality/PLD").json()
+    assert answer["sources_missing"] == ["pack"] and [event["title"] for event in answer["events"] if event["layer"] == "market"] == ["Bank failure"]
+
+
 def test_written_market_reasons_come_even_when_the_pack_is_closed(tmp_path, monkeypatch, closes):
     def closed(name):
         raise OSError("bağlantı yok")

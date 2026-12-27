@@ -104,6 +104,16 @@ def test_box_grows_and_tells_the_reason_in_the_words_of_the_news(screen):
     assert screen.page.evaluate("() => document.activeElement.textContent") == "Apple beats estimates"
 
 
+def test_going_back_closes_the_window(screen):
+    screen.page.click(f"{CARDS} >> text=Apple beats estimates")
+    screen.page.wait_for_selector(WINDOW)
+    screen.page.go_back()
+    screen.page.wait_for_selector(WINDOW, state="hidden")
+    assert not screen.page.evaluate("() => document.querySelector('dialog#nedensel-olay').open")
+    screen.page.go_forward()
+    assert screen.page.locator(f"{CARDS} >> text=Apple beats estimates").is_visible()
+
+
 def test_event_without_a_written_reason_says_so_and_shows_the_usual_range(screen):
     screen.page.click(f"{CARDS} >> text=Chip rules tightened")
     shown = screen.page.inner_text(WINDOW)

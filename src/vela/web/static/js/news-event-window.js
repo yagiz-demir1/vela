@@ -68,6 +68,11 @@ function play(dialog, card, backwards) {
   return dialog.animate([{ clipPath: clip(from, to) }, { clipPath: `inset(0 0 0 0 round 16px)` }], options);
 }
 
+let finishOpen = () => {};
+
+/** Sayfa değişince açık pencere hemen kapanır: yoksa görünmeden ekranı kilitler. */
+export const leaveNewsEvent = () => finishOpen();
+
 /** `context`: {answer, layerName, shares}; `card()`: olayın listedeki kutusu (süzgeç gizlemişse yok); `closed()`: kapandı. */
 export function openNewsEvent(event, { answer, layerName, shares, card, closed }) {
   const dialog = $('nedensel-olay');
@@ -89,12 +94,15 @@ export function openNewsEvent(event, { answer, layerName, shares, card, closed }
   play(dialog, source, false);
 
   const finish = () => {
+    if (finishOpen !== finish) return; // bu arada sayfa değişti
+    finishOpen = () => {};
     if (source) source.style.visibility = '';
     dialog.getAnimations({ subtree: true }).forEach((animation) => animation.cancel());
     dialog.classList.remove('kapaniyor');
     dialog.close();
     closed();
   };
+  finishOpen = finish;
   const close = () => {
     if (dialog.classList.contains('kapaniyor')) return;
     dialog.classList.add('kapaniyor');
