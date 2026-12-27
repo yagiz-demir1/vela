@@ -97,6 +97,7 @@ from vela.web.news_api import register_news_routes
 from vela.web.news_candidates_api import register_news_candidate_routes
 from vela.web.paper_api import register_paper_routes
 from vela.web.portfolio_api import register_portfolio_routes
+from vela.web.questions_api import register_question_routes
 from vela.web.quotes_api import register_quote_routes
 from vela.web.research_api import register_research_routes
 from vela.web.scan_api import register_scan_routes
@@ -560,6 +561,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_news_candidate_routes(app, read_daily=read_daily, prefetch=prefetch_daily)  # G-1611: günün kısa haber listesi
     register_causality_routes(app, read_daily=read_daily, prefetch=prefetch_daily, events_source=events_source,  # G-1615: Nedensellik
                               store_root=store_root)
+    register_question_routes(app, read_daily=read_daily, prefetch=prefetch_daily)  # G-1616: Soru sor
     register_heatmap_routes(app, store_root=store_root, read_daily=read_daily, prefetch=prefetch_daily,  # G-1110: ısı haritası
                             refresh_daily=refresh_stored, read_record=lambda symbol: fundamentals_pit.on_hand(
                                 symbol, fundamentals_cache, fundamentals_pit_source))

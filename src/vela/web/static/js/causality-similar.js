@@ -25,7 +25,7 @@ function choice(peers) {
   return box;
 }
 
-function stat(name, value, tip, className = '') {
+export function stat(name, value, tip, className = '') {
   const cell = element('div');
   const label = element('small', '', name);
   if (tip) label.append(tipMark(tip));
@@ -46,7 +46,7 @@ function stats({ n, down, milder, typical, back }) {
 }
 
 /** Bütün satırların ortak ekseni: 0 her zaman içindedir. */
-function axis(rows) {
+export function axis(rows) {
   const low = Math.min(0, ...rows.map((row) => Math.min(row.wide_low, row.usual)));
   const high = Math.max(0, ...rows.map((row) => Math.max(row.wide_high, row.usual)));
   const room = (high - low || 1) * 0.06;
@@ -57,7 +57,7 @@ function axis(rows) {
   return { at: (value) => `${((value - from) / (to - from)) * 100}%`, ticks };
 }
 
-function mark(className, left, right) {
+export function mark(className, left, right) {
   const node = element('i', className);
   node.style.left = left;
   if (right !== undefined) node.style.width = `calc(${right} - ${left})`;
