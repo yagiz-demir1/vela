@@ -168,10 +168,10 @@ IMPORTANT_ORGS = 3  # G-819: olayı en az bu kadar farklı kuruluş yazdıysa ol
 ORG_LEVELS = (2, 3, 4)  # `measure_breadth` kuralı bu eşiklerle ölçer
 # Resmi kurumların duyuruları (haber arşivindeki kaynaklar, `news.SOURCES`): kayıtta RSS akışlarıyla birlikte sınıflanır.
 OFFICIAL = ("tcmb_basin", "tcmb_ppk", "fed", "ecb", "boe", "boj", "eia",
-            "bis", "usda", "fao", "ab_komisyon", "fda", "ema", "ustr", "beyaz_saray", "ftc", "iea")  # G-1920, G-1923
+            "bis", "fao", "ab_komisyon", "fda", "ema", "ustr", "beyaz_saray")  # G-1920, G-1925
 # G-1924: arz fazlası, talep tahmini gibi emtia haberini bu kurumlar belirler ama model tahmini "önemsiz" sayar. Kendi
 # başlıkları ve adlarını taşıyan basın başlıkları önemsiz de olsa saklanır (`_useless`); `important` "0" kalır.
-COMMODITY_SOURCES = ("iea", "eia")
+COMMODITY_SOURCES = ("eia",)
 COMMODITY_CODES = re.compile(r"\b(?:IEA|UEA|EIA|OPEC|Opec)\b")
 COMMODITY_NAMES = tuple(map(common.fold, ("International Energy Agency", "Uluslararası Enerji Ajansı", "World Gold Council", "Dünya Altın Konseyi")))
 REGIONS = {"tr": "Türkiye", "abd": "ABD", "avrupa": "Avrupa", "asya": "Asya", "ortadogu": "Orta Doğu",

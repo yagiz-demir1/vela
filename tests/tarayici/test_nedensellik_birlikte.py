@@ -10,6 +10,7 @@ from test_tema_uyumu import set_theme, unreadable
 JOINT, PATH = "#nedensel-birlikte", "#nedensel-zincir"
 STATES = ("steady", "varies", "unclear", "steady")
 LINK_STATES = ("strong", "weak", "broken", "varies")
+LOADED = "() => ![...document.querySelectorAll('.nedensel-bolum [role=status]')].some((n) => n.textContent === 'Yükleniyor…')"
 
 
 def joint(target, causes):
@@ -49,6 +50,7 @@ def open_section(app, section):
     app.page.wait_for_selector("#nedensel-haber-grafik canvas", state="attached")
     open_hidden(app, section[1:])
     app.page.wait_for_selector(f"{section} .nedensel-az, {section} .nedensel-hata, {section} [role=status]")
+    app.page.wait_for_function(LOADED)  # "Yükleniyor…" yazısı da [role=status]
 
 
 def start(app, section, reply=None):
@@ -61,7 +63,7 @@ def start(app, section, reply=None):
 
 def settle(app, count):
     """`count` soru soruldu ve son cevap çizildi."""
-    app.page.wait_for_function("() => ![...document.querySelectorAll('.nedensel-bolum [role=status]')].some((n) => n.textContent === 'Yükleniyor…')")
+    app.page.wait_for_function(LOADED)
     assert len(app.asked) == count
 
 

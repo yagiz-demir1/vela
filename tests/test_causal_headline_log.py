@@ -2040,8 +2040,8 @@ def test_rare_answer_kept_from_a_kept_version_still_counts_as_the_first_answer(t
 
 
 def test_deciding_institutions_are_scanned_and_kept_as_official_sources():
-    """G-1920: BIS, USDA, FAO, AB Komisyonu, FDA, EMA, USTR, Beyaz Saray ve FTC resmî kaynaktır; başlıkları iki kayda da girer."""
-    added = {"bis", "usda", "fao", "ab_komisyon", "fda", "ema", "ustr", "beyaz_saray", "ftc"}
+    """G-1920: BIS, FAO, AB Komisyonu, FDA, EMA, USTR ve Beyaz Saray resmî kaynaktır; başlıkları iki kayda da girer."""
+    added = {"bis", "fao", "ab_komisyon", "fda", "ema", "ustr", "beyaz_saray"}
     assert added <= set(news.default_sources())  # Başlıklar sayfası ve ham arşiv
     assert added <= set(headline_log.OFFICIAL)  # sınıflanan kayıt
     assert all(news.SOURCES[code].kind == "resmi" for code in added)
