@@ -107,8 +107,9 @@ def test_opposite_direction_is_a_new_trade():
 
 
 def test_layered_strategy_lists_its_layer_trades(layer_client):  # noqa: F811
-    from tests.test_hiz_g1290_bolumler import workshop
-    result = workshop(layer_client, code=HEDGED)
+    from tests.test_layers_api import research
+    candidate = research(layer_client, code=HEDGED)["candidates"][0]
+    result = layer_client.get(f"/api/research/candidates/{candidate['id']}").json()["result"]
     trades = result["details"]["trade_list"]
     assert trades["net"] and trades["total"] == result["metrics"]["trades"] and trades["rows"]
     assert result["details"]["monthly"] and result["details"]["drawdowns"]
@@ -154,6 +155,8 @@ def test_trade_list_is_stored_packed_and_comes_back(tmp_path, frames):  # noqa: 
     raw = sqlite3.connect(db).execute("SELECT result FROM research_candidates").fetchone()[0]
     assert "trade_list" not in raw
     loaded = store.get_candidate(db, candidate)["result"]
+    (listed,) = store.list_candidates(db, session)  # sık okunan oturum cevabını şişirmez
+    assert "trade_list" not in listed["result"]["details"] and "trade_list" not in listed["result"]["curves"]
     assert loaded["details"] == result["details"] and "trade_list" not in loaded["curves"]
 
 

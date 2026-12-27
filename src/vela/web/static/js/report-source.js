@@ -12,7 +12,8 @@ async function workshopSource(item) {
   const data = await fetchResearch(item.session_id);
   const found = data.candidates.find((candidate) => candidate.id === item.candidate_id);
   if (!found) throw new Error('Bu denemenin kaydı bulunamadı.');
-  const full = found.result?.partial ? await fetchResearchCandidate(found.id) : found;
+  const full = found.result ? await fetchResearchCandidate(found.id) : found;
+  // Oturumun cevabı kısadır (işlem listesi yok, büyük aramada eğriler de yok): sonucun tamamı ayrıca okunur.
   const candidate = { ...found, result: full.result };
   const { session } = data;
   return {

@@ -224,7 +224,10 @@ def list_candidates(db_path: str, session_id: int | None = None) -> list[dict]:
         query, args = query + " WHERE session_id = ?", (session_id,)
     with closing(_connect(db_path)) as conn:
         rows = conn.execute(query + " ORDER BY id", args).fetchall()
-    return [_candidate_row(row) for row in rows]
+    candidates = [_candidate_row(row) for row in rows]
+    for candidate in candidates:  # sayfa bu cevabı arama sürerken sık okur: işlem listesi yalnız `get_candidate`'te (G-1820)
+        ((candidate["result"] or {}).get("details") or {}).pop("trade_list", None)
+    return candidates
 
 
 def brief_candidates(db_path: str, session_id: int) -> list[dict]:
