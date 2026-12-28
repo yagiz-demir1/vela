@@ -31,6 +31,7 @@ MIN_FINE = 8  # ülkede bu kadar şirketi olmayan ince sektör ("Lastik") geniş
 LATE = 5  # üyelerin fiyatı bu kadar güne dek gecikmiş olabilir
 MIN_TRADED = 5  # sektör ortalaması o gün en az bu kadar üyeyle
 KNOWN = 2.6
+WILD = 3  # olağan oynaklığı üyelerin ortancasının bu katından çok olan üye (iflas etmiş, kuruşluk pay) o gün sektöre girmez
 CAUSES = ("market", "rate", "oil", "gold", "currency")
 # Bağ ölçülürken tek günlük hareket bunlarla sınırlanır: bir çöküş günü sonraki 250 günün bağını belirlemesin. Günün kendi hareketi
 # sınırlanmaz.
@@ -40,7 +41,9 @@ RATE, OIL, GOLD = "^TNX", "BZ=F", "GC=F"
 COUNTRY = {"NYSE": "us", "NASDAQ": "us", "BIST": "tr", "XETRA": "de", "LSE": "uk", "TSE": "jp"}
 MARKET = {"us": "^GSPC", "tr": "XU100.IS", "de": "^GDAXI", "uk": "^FTSE", "jp": "^N225"}
 CURRENCY = {"us": "DX-Y.NYB", "tr": "USDTRY=X", "de": "EURUSD=X", "uk": "GBPUSD=X", "jp": "JPY=X"}
-SHARED = ("de", "uk")  # kendi ülkesinde yeterli benzeri olmayan sektör ikisinin ortak sepetiyle ölçülür
+# Kendi ülkesinde yeterli benzeri olmayan ince sektör ikisinin ortak sepetiyle ölçülür: 2022–2026'da ince sepet böyle 76 hissenin oynaklığının
+# ortalama %39'unu açıkladı, ülkenin geniş grubu %37'sini; bankalarda %50'ye karşı %42.
+SHARED = ("de", "uk")
 SIBLINGS = (*SHARE_CLASSES, ("UA", "UAA"), ("VOW3.DE", "VOW.DE"))  # aynı şirketin iki pay türü
 _SUBSETS = [subset for size in range(len(CAUSES) + 1) for subset in combinations(range(len(CAUSES)), size)]
 
@@ -88,8 +91,12 @@ def peers(symbol: str) -> Peers | None:
         return None
     level = "group" if row["field"] == row["group"] else "sector"
     own = Peers(row["field"], tuple(stocks.index[(stocks["country"] == home) & (stocks[level] == row["field"])]), False)
-    both = Peers(row["group"], tuple(stocks.index[stocks["country"].isin(SHARED) & (stocks["group"] == row["group"])]), True)
-    return next((found for found in ((own, both) if home in SHARED else (own,)) if len(found.others(symbol)) >= MIN_PEERS), None)
+    choices = [own]
+    if home in SHARED:
+        abroad = stocks[stocks["country"].isin(SHARED)]
+        fine, both = (Peers(row[column], tuple(abroad.index[abroad[column] == row[column]]), True) for column in ("sector", "group"))
+        choices = [own, fine, both] if level == "sector" else [fine, own, both]
+    return next((found for found in choices if len(found.others(symbol)) >= MIN_PEERS), None)
 
 
 def symbols_needed(symbol: str) -> list[str]:
@@ -133,7 +140,7 @@ def causes(home: str, closes: dict[str, pd.Series]) -> pd.DataFrame:
 
 def basket(calendar: pd.DatetimeIndex, closes: dict[str, pd.Series], members: tuple[str, ...]) -> pd.Series:
     """Üyelerin o günkü ortalaması; uçtaki onda birler sınıra çekilir ki tek hisse sektörü oynatmasın. Yalnız hem o gün hem bir
-    önceki gün kapanışı olan üye sayılır: kapalı borsanın iki günlük hareketi tek güne yazılmasın."""
+    önceki gün kapanışı olan üye sayılır: kapalı borsanın iki günlük hareketi tek güne yazılmasın. `WILD` üye de sayılmaz."""
     table = {}
     for symbol in members:
         if symbol in closes:
@@ -142,6 +149,8 @@ def basket(calendar: pd.DatetimeIndex, closes: dict[str, pd.Series], members: tu
     table = pd.DataFrame(table, index=calendar)
     if table.empty:
         return pd.Series(np.nan, calendar)
+    usual = table.rolling(WINDOW, min_periods=60).std().shift(1)
+    table = table.mask(usual.gt(WILD * usual.median(axis=1), axis=0))
     ordered = np.sort(table.to_numpy(), axis=1)  # pandas'ın satır satır `quantile`ı bir ekranı 14 sn bekletiyordu
     clipped = table.clip(_quantile(ordered, 0.1), _quantile(ordered, 0.9), axis=0)
     return clipped.mean(axis=1).where(table.count(axis=1) >= MIN_TRADED)

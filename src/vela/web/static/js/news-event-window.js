@@ -29,11 +29,15 @@ function after({ days, close }, event) {
   return row;
 }
 
+/** Kaynaklar: başlığı çevrilmiş olayda ve aynı günün öbür haberlerinde basının kendi başlığı bağlantıda yazar. */
 function links(event) {
   const row = element('p', 'nedensel-haber-kaynak');
-  for (const url of new Set([event.url, event.why_url])) {
-    if (!/^https?:\/\//.test(url ?? '')) continue;
-    const link = ownText('a', '', `${siteOf(url)} ↗`);
+  const sources = [event, { url: event.why_url }, ...(event.more ?? []).map(({ url, title, headline }) => ({ url, headline: headline ?? title }))];
+  const seen = new Set();
+  for (const { url, headline } of sources) {
+    if (!/^https?:\/\//.test(url ?? '') || seen.has(url)) continue;
+    seen.add(url);
+    const link = ownText('a', '', `${headline ? `${headline} · ` : ''}${siteOf(url)} ↗`);
     Object.assign(link, { href: url, target: '_blank', rel: 'noopener' });
     row.append(link);
   }

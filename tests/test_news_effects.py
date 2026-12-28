@@ -58,10 +58,21 @@ def test_elle_yazilan_sebep_ve_sirket_bildirimi_sakin_gunde_de_vardir():
     assert [event["layer"] for event in news_effects.events(DAYS, SYMBOL, measured(), {}, reasons=reasons, own=own)] == ["market", "company"]
 
 
-def test_ayni_gun_katman_basina_en_cok_yazilan_iki_olay_kalir():
+def test_ayni_gunun_ayni_katmandaki_haberleri_tek_olaydir():
+    """G-2003: aynı hareket iki kutuda yazılmaz; en çok yazılan olaydır, ikincisi içindedir, üçüncüsü yazılmaz."""
     rows = [row(DAYS[290], f"Olay {sites}", sites) for sites in (5, 50, 20)]
     found = news_effects.events(DAYS, SYMBOL, measured(), {"market": rows, "company": [row(DAYS[290], "Şirket", 3)]})
-    assert [(event["layer"], event["sites"]) for event in found] == [("market", 50), ("market", 20), ("company", 3)]
+    assert [(event["layer"], event["sites"]) for event in found] == [("market", 50), ("company", 3)]
+    assert found[0]["more"] == [{"title": "Olay 20", "url": "https://example.com/a"}] and "more" not in found[1]
+
+
+def test_bilanco_gunundeki_haber_bilancoyla_ayni_olaydadir():
+    """Commerzbank 6 Ağustos 2026: "Bilanço beklentinin altında" ve "Mit Rekordgewinn in Gespräche mit der Unicredit" iki ayrı kutuydu."""
+    table = measured()
+    table.loc[DAYS[290], "own"] = -4.0
+    own = [{"kind": "earnings", "eps_actual": 1.0, "eps_estimate": 1.2, "url": "", "session": DAYS[290]}]
+    [event] = news_effects.events(DAYS, SYMBOL, table, {"company": [row(DAYS[290], "Rekordgewinn", 45)]}, own=own)
+    assert event["kind"] == "earnings" and [other["title"] for other in event["more"]] == ["Rekordgewinn"]
 
 
 def test_ayni_haber_iki_katmanda_yazilmaz():

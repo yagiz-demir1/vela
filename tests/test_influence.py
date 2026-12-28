@@ -207,6 +207,23 @@ def test_member_that_did_not_trade_stays_out_of_the_day():
     assert influence.basket(calendar, closes, tuple("ABFGHI")).iloc[5:7].isna().all()
 
 
+def test_a_bankrupt_member_does_not_move_the_sector():
+    """20.11.2026: iflas etmiş Wirecard %70 oynadı, düşen Alman finans sektörü artıda göründü."""
+    calendar = pd.bdate_range("2024-01-01", periods=300)
+    daily = pd.Series(np.where(np.arange(300) % 2, 1.0, -1.0), calendar)
+    closes = {name: 100 * (1 + daily / 100).cumprod() for name in "ABCDEFGH"}
+    closes["X"] = 100 * (1 + 12 * daily / 100).cumprod()
+    closes["X"].iloc[-1] = closes["X"].iloc[-2] * 1.7
+    assert influence.basket(calendar, closes, tuple("ABCDEFGHX")).iloc[-1] == pytest.approx(daily.iloc[-1])
+
+
+def test_banks_are_compared_with_banks_of_both_countries():
+    """Almanya'da iki banka var: Commerzbank'ın hareketini İngiliz bankaları, Alman sigortacılarından iyi açıklıyor (%43'e karşı %30)."""
+    banks = influence.peers("CBK.DE")
+    assert banks.name == "Banka" and banks.shared and {"DBK.DE", "BARC.L"} <= set(banks.members) and "ALV.DE" not in banks.members
+    assert not influence.peers("BAS.DE").shared  # kendi ülkesinde yeterli kimya şirketi var
+
+
 def test_zero_price_spoils_only_its_own_days():
     closes = world()[2]
     broken = closes["BZ=F"].copy()
