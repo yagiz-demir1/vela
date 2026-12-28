@@ -263,6 +263,7 @@ def test_score_backtest_answer_is_the_same_as_with_the_old_path(make, monkeypatc
     monkeypatch.setattr(factor_api, "score_history", reference_score_history)
     old = {part: post(client, universe="Altılı", factor=f"puan_{part}").json() for part in PARTS}
     assert new["toplam"]["periods"]["edge"]["annual"] is not None and new["toplam"]["latest"]["values"]
-    for part in PARTS:  # "trials": deneme sayacı, her istekte artar
-        assert {key: value for key, value in new[part].items() if key != "trials"} == \
-               {key: value for key, value in old[part].items() if key != "trials"}
+    counters = ("trials", "chance")  # deneme sayacı ve bütün denemelerle ölçülen şans olasılığı (G-960): her istekte değişir
+    for part in PARTS:
+        assert {key: value for key, value in new[part].items() if key not in counters} == \
+               {key: value for key, value in old[part].items() if key not in counters}

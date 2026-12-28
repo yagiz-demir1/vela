@@ -7,6 +7,7 @@
 import {
   fetchSavedStrategies, fetchSavedStrategy, fetchStrategyTemplates, fetchUniverses, postStrategyPortfolio,
 } from './api.js';
+import { chanceNote } from './chance-note.js';
 import { decimal, isMissing, isoDay, percent, tone } from './format.js';
 import { $, bigFigure, element, isDataWarning, statRow, setBoxStatus, resultNote } from './dom.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
@@ -205,6 +206,8 @@ function renderNotes(result) {
   const warnings = resultWarnings(result);
   const notes = warnings.map((text) => element('p', 'uyari-kutusu', text));
   for (const text of result.notes) if (!warnings.includes(text)) notes.push(resultNote(text));
+  const chance = chanceNote(result.chance, result.lookahead); // G-960
+  if (chance) notes.push(element('p', chance.warning ? 'uyari-kutusu' : 'not', chance.text));
   notes.push(element('p', 'not', `Korelasyon nedensellik değildir. Final dönemi (${isoDay(result.cutoff)} ve sonrası) `
     + `kullanılmadı. Ekrandan yapılan geliştirme denemesi: ${result.trials ?? '?'}.`));
   $('portfoy-notlar').replaceChildren(...notes);

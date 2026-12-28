@@ -16,6 +16,7 @@ import { setupStrategyBuilder } from './strategy-builder.js';
 import { setupStrategyCompare } from './strategy-compare.js';
 import { setupPortfolioTab } from './strategy-portfolio.js';
 import { setupFactorTab } from './strategy-factor.js';
+import { chanceNote } from './chance-note.js';
 import { isMissing, percent, decimal, tone, isoDay } from './format.js';
 import { HOURLY_BARS, barLabel, barOf, editorCode, withBar } from './bar-line.js';
 import { strategyLabel } from './compare-table.js';
@@ -370,6 +371,9 @@ function renderNotes(result) {
   } else {
     notes.append(note('Sharpe farkı testi yapılmadı: dönemde 30 günden az veri var.'));
   }
+
+  const chance = chanceNote(result.chance, result.lookahead); // G-960
+  if (chance) notes.append(note(chance.text, chance.warning ? 'uyari-kutusu' : 'not'));
 
   const period = PERIOD_NAMES[result.period].toLocaleLowerCase('tr-TR');
   notes.append(note(`Bu ${period} döneminde ekrandan ${result.trials ?? '?'} deneme yapıldı. Ne kadar çok deneme yapılırsa `

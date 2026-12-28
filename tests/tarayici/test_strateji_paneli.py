@@ -4,6 +4,8 @@ Sahte sunucunun verisi 2023-01-02 … 2026-11-27; testlerde final sınırı kaya
 dönemi 2023-01 … 2024-11. Kod gerçekten ayrı süreçte çalışır (G-093), bu yüzden beklemeler uzun.
 """
 
+import re
+
 LOOKAHEAD_CODE = '''@strateji(ad="Yarını bilen")
 def yarin(f, g, p):
     yarin = f.close.shift(-1)
@@ -461,6 +463,18 @@ def test_single_test_notes_show_deflated_sharpe(app):
     run_single(app)
     notes = app.page.inner_text("#strateji-notlar")
     assert "Deflated Sharpe" in notes and "denemeye göre" in notes
+
+
+def test_single_test_notes_show_the_shared_luck_test(app):
+    """G-960: bütün denemelerle şans olasılığı ve hesaba giren deneme sayısı Notlar'da yazar; tekrar yeni deneme değildir."""
+    def counted() -> int:
+        run_single(app)
+        notes = app.page.inner_text("#strateji-notlar")
+        return int(re.search(r"Şansla çıkma olasılığı %[\d,]+ \((\d+) deneme hesaba katıldı; en çok %5,0 olmalı\)", notes)[1])
+
+    app.open()
+    first = counted()
+    assert first >= 1 and counted() == first
 
 
 MANY_TRADES_CODE = '''@strateji(ad="Kısa ortalama", parametreler={"n": 5})

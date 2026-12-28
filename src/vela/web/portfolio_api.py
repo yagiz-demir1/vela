@@ -34,6 +34,7 @@ from vela.indicators.coverage import flat_notes, late_notes, roll_notes
 from vela.metrics import finite_or_none, hit_rate, trade_count
 from vela.metrics.trades import net_trade_returns, profit_factor
 from vela.research import bars
+from vela.research.chance import screen_chance
 from vela.research.evaluate import members_only, weekly_points
 from vela.results.db import log_screen_trials, screen_trials
 from vela.strategies import sandbox
@@ -385,6 +386,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                     equal_weight(counted).reindex(columns=closes.columns, fill_value=0.0), chosen)
 
         weights, slots, held_in, benchmarks, sleeves_out, returns = {}, {}, {}, {}, [], {}
+        tried = []  # G-960: şans testine giren denemeler (her kol tek başına): eğri, al-tut'u, boştaki paranın getirisi
         for index in range(len(sleeve_positions)):
             own = [symbol for symbol in closes.columns if symbol in daily_positions[index]]
             member = targets[index]["member"]
@@ -408,6 +410,8 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                 "benchmark": summary_metrics(bench["equity"], sleeve_base),
                 "curve": weekly_points(alone["equity"]),
             })
+            tried.append((sleeves_out[index]["curve"], weekly_points(bench["equity"]),
+                          earned(with_slots(cash_returns, benchmarks[index]))))
 
         shared, held = combine_weights(slots, allocation), combine_weights(benchmarks, allocation)
         sharpe_base = earned(with_slots(base, held))
@@ -453,6 +457,8 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
              "start": first_day, "end": last_day, "period": "gelistirme", "source": "ekran"}
             for name, sleeve in zip(names, body.sleeves)])
 
+        chance = screen_chance(results_db, weekly_points(account["equity"]), weekly_points(account_bench["equity"]),
+                               earned(with_slots(cash_returns, held)), others=tried)
         return {
             "sleeves": sleeves_out,
             "portfolio": portfolio,
@@ -475,5 +481,6 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             "errors": errors,
             "failed": loaded.failed,
             "lookahead": lookahead,
+            "chance": chance,
             "trials": screen_trials(results_db, "gelistirme"),
         }

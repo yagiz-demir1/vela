@@ -31,6 +31,7 @@ from vela.engine.risk import halt_on_drawdown
 from vela.engine.sessions import daily_result, spread_cash
 from vela.indicators.coverage import flat_notes, late_notes, roll_notes
 from vela.research import bars
+from vela.research.chance import screen_chance
 from vela.research.evaluate import SKIPPABLE, Member, evaluate_candidate, members_only, portfolio_weights
 from vela.research.layered import LayeredBook
 from vela.results.db import log_screen_trials, screen_trials
@@ -551,6 +552,8 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                                                        notes, members.member)
         if layered is not None:
             notes += layered.texts + layer_notes(done.book(None).accounts, portfolio["layers"], layered.assumptions)
+        curves = portfolio["curves"]  # G-960: liste testi şans hesabında tek deneme
+        chance = screen_chance(results_db, curves["equity"], curves["benchmark_equity"], curves.get("cash_equity"))
         portfolio_currency = portfolio_currencies(done.frames, body.assumptions)[1]
         portfolio_info, portfolio_real_note = inflation_between(portfolio["first_date"], portfolio["last_date"],
                                                                 portfolio_currency)
@@ -607,6 +610,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             "data_warnings": loaded.warnings,  # sembol → veri uyarıları (düzeltilen birim kırılması, şüpheli günler …)
             "lookahead": lookahead_found(result),
             "trials": screen_trials(results_db, "gelistirme"),
+            "chance": chance,
             "cross": cross,
             "discovery": discovery,
         }

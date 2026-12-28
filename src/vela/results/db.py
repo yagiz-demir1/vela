@@ -2,12 +2,15 @@
 
 from contextlib import closing
 from datetime import datetime, timezone
+import hashlib
 import json
 from pathlib import Path
 import sqlite3
 
 import numpy as np
 import pandas as pd
+
+from vela.validation.luck import Timing, pack_timing, unpack_timing
 
 
 def _get_connection(db_path: str) -> sqlite3.Connection:
@@ -66,6 +69,9 @@ def _get_connection(db_path: str) -> sqlite3.Connection:
         )
         """
     )
+    # G-960: ekran testlerinin şans testine giren haftalık getirisi; aynı getiri bir kez durur (`mark`: özeti)
+    conn.execute("CREATE TABLE IF NOT EXISTS screen_timings (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT,"
+                 " mark TEXT UNIQUE, timing BLOB)")
     # Eski veritabanlarında yeni sütunlar yoksa ekle (Migration)
     cursor = conn.cursor()
     cursor.execute("PRAGMA table_info(runs)")
@@ -251,6 +257,31 @@ def log_trials(db_path: str, trials: list[dict]) -> list[int]:
             conn.rollback()
             raise
     return ids
+
+
+def save_screen_timing(db_path: str, timing: Timing) -> int:
+    """Ekran testinin haftalık getirisini şans testi için saklar; aynısı varsa onun numarasını döndürür (G-960)."""
+    Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+    packed = pack_timing(timing)
+    mark = hashlib.sha256(packed).hexdigest()
+    with closing(_get_connection(db_path)) as conn:
+        conn.execute("INSERT OR IGNORE INTO screen_timings (created_at, mark, timing) VALUES (?, ?, ?)",
+                     (datetime.now(timezone.utc).isoformat(), mark, packed))
+        conn.commit()
+        return conn.execute("SELECT id FROM screen_timings WHERE mark = ?", (mark,)).fetchone()[0]
+
+
+def screen_timings(db_path: str) -> list[tuple[int, Timing]]:
+    """Şans testine giren ekran testleri: (numara, haftalık getiri)."""
+    with closing(_get_connection(db_path)) as conn:
+        rows = conn.execute("SELECT id, timing FROM screen_timings ORDER BY id").fetchall()
+    return [(number, unpack_timing(packed)) for number, packed in rows]
+
+
+def screen_timing_mark(db_path: str) -> tuple:
+    """Kayıtlı ekran testlerinin imzası: yeni test eklenince ya da veritabanı yedekten değişince değişir."""
+    with closing(_get_connection(db_path)) as conn:
+        return tuple(conn.execute("SELECT COUNT(*), MAX(id), MIN(created_at), MAX(created_at) FROM screen_timings").fetchone())
 
 
 UNCOUNTED_NOTE = "Bu test deneme sayısına eklenemedi: sonuç dosyası meşgul ya da yazılamıyor."

@@ -1,0 +1,148 @@
+"""G-960: tek, toplu, karma ve faktör testleri araştırma adaylarıyla aynı şans testine girer."""
+
+import sqlite3
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from test_batch_api import MA, SYMBOLS, make  # noqa: F401  (make: sahte veriyle uygulama)
+from test_batch_api import OWN
+from test_factor_api import make as make_factor  # noqa: F401
+from test_factor_api import post as post_factor
+from test_research_chance import DAYS, new_session, result_of
+
+from vela.research import store
+from vela.research.chance import chances, family_size, screen_chance
+from vela.research.evaluate import weekly_points
+from vela.results.db import count_trials, screen_timings
+from vela.research.session import session_summary
+
+MA_LONG = MA.replace("20", "100")
+
+
+@pytest.fixture
+def db(tmp_path):
+    return str(tmp_path / "ortak.sqlite")
+
+
+def curves(seed, skill=0.0):
+    points = result_of(seed, skill)["curves"]
+    return points["equity"], points["benchmark_equity"]
+
+
+def single(client, code=MA, **body):
+    response = client.post("/api/strategy/test", headers=OWN, json={
+        "symbol": "GARAN.IS", "timeframe": "1d", "code": code, "cost_bps": 10, "period": "gelistirme", **body})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_forty_independent_screen_tests_raise_a_candidates_p_value(db):
+    candidate = store.add_candidate(db, new_session(db), "A", "kod", result=result_of(1, skill=0.0006))
+    alone = chances(db)[candidate]["p"]
+    for seed in range(20, 60):
+        screen_chance(db, *curves(seed))
+    assert chances(db)[candidate]["p"] > alone
+    assert set(chances(db)) == {candidate}  # aday tablosuna ekran denemesi karışmaz
+    assert family_size(db) == 41
+
+
+def test_screen_test_is_measured_against_the_candidates_too(db):
+    alone = screen_chance(db, *curves(1, skill=0.0006))
+    session = new_session(db)
+    for seed in range(20, 60):
+        store.add_candidate(db, session, "B", "kod", result=result_of(seed))
+    crowded = screen_chance(db, *curves(1, skill=0.0006))
+    assert crowded["p"] > alone["p"] and crowded["edge"] == pytest.approx(alone["edge"])
+    assert (alone["trials"], crowded["trials"]) == (1, 41)
+
+
+def test_repeating_the_same_test_does_not_move_the_bar(db):
+    candidate = store.add_candidate(db, new_session(db), "A", "kod", result=result_of(1, skill=0.0006))
+    first = screen_chance(db, *curves(2))
+    before = chances(db)[candidate]
+    assert screen_chance(db, *curves(2)) == first
+    assert chances(db)[candidate] == before and len(screen_timings(db)) == 1
+
+
+def test_interest_on_idle_cash_is_not_skill(db):
+    result = result_of(3, cash=0.0015)["curves"]
+    interest = pd.Series(0.0015, index=DAYS)
+    with_cash = screen_chance(db, result["equity"], result["benchmark_equity"], interest)
+    assert with_cash["edge"] == pytest.approx(screen_chance(db, *curves(3))["edge"], abs=0.02)
+
+
+def test_unmeasurable_test_is_not_stored(db):
+    flat = weekly_points(pd.Series(np.linspace(1, 2, len(DAYS)), index=DAYS))
+    assert screen_chance(db, flat, flat) == {"p": None, "edge": None, "trials": 0}  # al-tut'un aynısı: ölçülecek fark yok
+    assert screen_timings(db) == []
+
+
+def test_busy_results_file_gives_no_probability_instead_of_an_error(db, monkeypatch):
+    def locked(*_):
+        raise sqlite3.OperationalError("database is locked")
+    monkeypatch.setattr("vela.research.chance.save_screen_timing", locked)
+    assert screen_chance(db, *curves(2)) is None
+
+
+def test_search_page_counts_the_screen_tests(db):
+    session = new_session(db)
+    store.add_candidate(db, session, "A", "kod", result=result_of(1))
+    screen_chance(db, *curves(2))
+    assert session_summary(db, session)["trials"] == 2
+
+
+def test_single_test_writes_its_probability_and_the_number_of_trials(make):
+    client, _, path = make()
+    first = single(client)["chance"]
+    assert 0 < first["p"] <= 1 and first["trials"] == 1
+    assert single(client)["chance"] == first
+    assert single(client, MA_LONG)["chance"]["trials"] == 2
+    assert len(screen_timings(str(path))) == 2 and count_trials(str(path), "gelistirme") == 3
+
+
+def test_benchmark_choice_does_not_change_the_probability(make):
+    client, _, _ = make()
+    assert single(client, benchmark="cash")["chance"] == single(client)["chance"]  # hep sembolün al-tut'una göre
+
+
+def test_final_test_is_neither_stored_nor_measured(make):
+    client, _, path = make()
+    assert single(client, period="final")["chance"] is None
+    assert screen_timings(str(path)) == []
+
+
+def test_position_today_is_not_a_trial(make):
+    client, _, path = make()
+    response = client.post("/api/strategy/today", headers=OWN, json={
+        "symbol": "GARAN.IS", "timeframe": "1d", "code": MA, "cost_bps": 10, "period": "gelistirme"})
+    assert response.status_code == 200, response.text
+    assert screen_timings(str(path)) == []
+
+
+@pytest.mark.parametrize("cross", [False, True])
+def test_list_test_is_one_trial_in_the_family(make, cross):
+    client, _, path = make()
+    response = client.post("/api/strategy/batch", headers=OWN, json={"code": MA, "universe": "Bankalar", "cross": cross})
+    assert response.status_code == 200, response.text
+    chance = response.json()["chance"]
+    assert 0 < chance["p"] <= 1 and chance["trials"] == 1 == len(screen_timings(str(path)))
+    assert count_trials(str(path), "gelistirme") == len(SYMBOLS)  # deneme sayacı eskisi gibi sembol başına
+
+
+def test_mix_adds_the_account_and_each_strategy(make):
+    client, _, path = make()
+    sleeves = [{"code": MA, "universe": "Bankalar"}, {"code": MA_LONG, "symbol": "GARAN.IS"}]
+    response = client.post("/api/strategy/portfolio", headers=OWN, json={"sleeves": sleeves, "cost_bps": 10})
+    assert response.status_code == 200, response.text
+    chance = response.json()["chance"]
+    assert 0 < chance["p"] <= 1 and chance["trials"] == 3 == len(screen_timings(str(path)))
+
+
+def test_factor_test_is_in_the_family(make_factor):
+    client, path = make_factor()
+    response = post_factor(client)
+    assert response.status_code == 200, response.text
+    chance = response.json()["chance"]
+    assert 0 < chance["p"] <= 1 and chance["trials"] == 1 == len(screen_timings(str(path)))

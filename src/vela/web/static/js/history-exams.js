@@ -1,10 +1,10 @@
 // G-1262: bir sonucun geçtiği, kaldığı ve ölçülmeyen sınavlar. Saf işlevler (DOM yok). Yeni hesap yapılmaz: her sınav
 // sunucunun zaten ölçtüğü sayıdan okunur; sınırlar atölye raporundakilerle aynıdır.
 import { bestTradesNote } from './best-trades.js';
+import { CHANCE_LIMIT } from './chance-note.js';
 import { VERDICTS } from './cross-verdicts.js';
 import { beats, decimal, isMissing, isoDay, percent, windowsSummary } from './format.js';
 
-const CHANCE_LIMIT = 0.05; // sunucudaki vela.validation.luck.ALPHA
 const DSR_GOOD = 0.95;
 const MIN_TRADES = 3; // sunucudaki store.MIN_BEST_TRADES
 

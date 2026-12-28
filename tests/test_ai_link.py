@@ -232,6 +232,7 @@ def test_several_symbols_and_settings_in_one_call(assistant):
     assert [(row["symbol"], row["params"]["n"]) for row in rows] == [(s, n) for s in ("^NDX", "YOK", "^GSPC") for n in (50, 100)]
     assert [bool(row["error"]) for row in rows] == [False, False, True, True, False, False]
     assert len(history(assistant.client)) == 4 == answer["trials"]  # her birleşim ayrı deneme
+    assert all(0 < row["luck_p"] <= 1 for row in rows if not row["error"])  # G-960
     assert "at most" in assistant.refused("run_test", code=PLAIN, symbols=["^NDX"] * 5, variants=[{"n": n} for n in range(10, 15)])
 
 
