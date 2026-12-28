@@ -87,6 +87,7 @@ def test_headline_names_the_institution(title, language, expected):
     ("Güney Afrika Merkez Bankası faizi indirdi", "tr"),
     ("Rusya'da yıllık enflasyon yüzde 8", "tr"),
     ("Swiss National Bank Has $69.23 Million Stock Position in Expand Energy $EXE", "en"),
+    ("İtalya Rekabet Kurumu Apple'a soruşturma başlattı", "tr"),
     ("Findeks kredi notu nasıl yükseltilir?", "tr"),
     ("They tell us inflation is over", "en"),
     ("Local bakery wins award", "en"),

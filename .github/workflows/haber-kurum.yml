@@ -47,7 +47,7 @@ jobs:
           from vela.causal import institution_news
           from vela.data.institution_names import INSTITUTIONS
           for key, institution in INSTITUTIONS.items():
-              print(f"### {institution.name}")
+              print(f"### {institution.title}")
               for row in institution_news.read("paket", key)[:5]:
                   print("-", row["sites"], row["title"])
           EOF

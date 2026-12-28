@@ -108,7 +108,7 @@ INSTITUTIONS = {
                         never=rf"\b(?:{_FOREIGN})\b"),
     "bddk": Institution("BDDK", r"Bankacılık Düzenleme ve Denetleme", r"\bBDDK\b"),
     "spk": Institution("SPK", r"Sermaye Piyasası Kurulu", r"\bSPK\b", language="tr"),
-    "rekabet": Institution("Rekabet Kurumu", loose=r"\b(?i:Rekabet Kur(?:umu|ulu))", never="KKTC", language="tr"),
+    "rekabet": Institution("Rekabet Kurumu", loose=r"\b(?i:Rekabet Kur(?:umu|ulu))", never=rf"\b(?:{_FOREIGN}) Rekabet", language="tr"),
     "epdk": Institution("EPDK", r"Enerji Piyasası Düzenleme Kurumu", r"\bEPDK\b"),
 }
 
