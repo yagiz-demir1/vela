@@ -31,9 +31,24 @@ function text(key, step, exam) {
   return step.error ? 'Ölçülemedi' : finished[key](step);
 }
 
-/** Dört adım sırayla: `{key, name, status, text, step}`. */
-export const stepRows = (exam) => Object.entries(STEPS)
-  .map(([key, name]) => ({ key, name, step: exam.steps[key], status: exam.steps[key].status, text: text(key, exam.steps[key], exam) }));
+const pointsText = (part) => (part ? `${part.points} / ${part.max}` : '');
+
+/** Dört adım sırayla: `{key, name, status, text, points, step}`; `points` test bitince dolar. */
+export const stepRows = (exam) => Object.entries(STEPS).map(([key, name]) => ({
+  key, name, step: exam.steps[key], status: exam.steps[key].status, text: text(key, exam.steps[key], exam),
+  points: pointsText(exam.score?.parts.find((part) => part.key === key)),
+}));
+
+const CUTS = {
+  sans: (raw, limit) => `Toplam ${raw}; şans testini geçemediği için puan en çok ${limit}.`,
+  capraz: (raw, limit) => `Toplam ${raw}; çapraz testi geçemediği için puan en çok ${limit}.`,
+};
+
+/** Puanın dökümü (G-2022): `{rows: [{name, text, share}], cut}`; `cut`: puan tavanda kaldıysa nedeni, yoksa ''. */
+export const scoreRows = ({ raw, cap, parts }) => ({
+  rows: parts.map((part) => ({ name: STEPS[part.key] ?? 'Risk ve maliyet', text: pointsText(part), share: part.points / part.max })),
+  cut: cap ? CUTS[cap.step](raw, cap.limit) : '',
+});
 
 /** Düğme: `action` ask (listeleri sor) | start (sormadan sürdür) | stop | show (kayıtlı sonuç). */
 export function buttonState(exam) {

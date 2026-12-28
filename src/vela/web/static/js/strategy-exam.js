@@ -4,7 +4,7 @@
 import { fetchStrategyExam, fetchUniverses, startStrategyExam, stopStrategyExam, strategyExamOf } from './api.js';
 import { VERDICTS } from './cross-verdicts.js';
 import { element, tipMark } from './dom.js';
-import { MAX_LISTS, STEPS, buttonState, neighbourGrid, recommendedLists, stepRows } from './exam-steps.js';
+import { MAX_LISTS, STEPS, buttonState, neighbourGrid, recommendedLists, scoreRows, stepRows } from './exam-steps.js';
 import { decimal, isMissing, isoDay, percent } from './format.js';
 import { examSummary, exams, otherExams } from './history-exams.js';
 import { originOf } from './history-lists.js';
@@ -115,6 +115,35 @@ function detail({ key, status, step }) {
   return box;
 }
 
+/** Raporun başındaki puan (G-2022): test bitince görünür. */
+function scoreSection() {
+  const box = element('div', 'puan-kutusu');
+  const node = section('Strateji puanı', box);
+  node.classList.add('strateji-puani', 'genis');
+  node.firstChild.append(' ', tipMark('Risk ve maliyet: iki kat maliyette de al-tut\'tan iyi 4, düşüşü daha küçük 3, en iyi 5 işlem olmadan kârlı 3 puan.'));
+  node.hidden = true;
+
+  function draw(score) {
+    node.hidden = !score;
+    if (!score) return;
+    const { rows, cut } = scoreRows(score);
+    const total = element('p', 'puan-toplami');
+    total.append(element('b', '', String(score.total)), element('small', '', ' / 100'));
+    const list = element('div', 'puan-dokumu');
+    list.append(...rows.map(({ name, text, share }) => {
+      const item = element('div', 'puan-satiri');
+      const bar = element('span', 'puan-cubugu');
+      bar.style.setProperty('--pay', String(share));
+      item.append(element('span', '', name), bar, element('span', '', text));
+      return item;
+    }));
+    box.replaceChildren(total, list, ...(cut ? [line(cut, 'puan-tavani')] : []),
+      ...(score.provisional ? [line('Geçici puan: ölçülemeyen adım 0 sayıldı, ölçülünce değişir.', 'puan-tavani')] : []),
+      line('Puan geçmişi ölçer, geleceği garanti etmez.', 'soluk-not'));
+  }
+  return { node, draw };
+}
+
 /** "Sınavlar" bölümü: test başladıysa üstte dört adım, altında testin ölçmediği sınavlar; başlamadıysa bütün sınavlar. */
 function examSection(view) {
   const summary = line('', 'soluk-not');
@@ -125,7 +154,7 @@ function examSection(view) {
   let open = null;
 
   function stepNode(item, progress) {
-    const { key, name, status, text } = item;
+    const { key, name, status, text, points } = item;
     const box = element('div', `sinav-adimi sinav-${status}`);
     box.dataset.adim = key;
     box.dataset.sinav = status;
@@ -140,7 +169,7 @@ function examSection(view) {
       bar.max = progress.total;
       said.append(bar);
     }
-    head.append(mark(status), element('span', 'sinav-adi', name), said, element('span', 'adim-oku', ready ? '›' : ''));
+    head.append(mark(status), element('span', 'sinav-adi', name), said, element('span', 'adim-puani', points), element('span', 'adim-oku', ready ? '›' : ''));
     if (ready) head.setAttribute('aria-expanded', String(open === key));
     head.addEventListener('click', () => {
       const before = open;
@@ -222,8 +251,8 @@ async function question(own, asked, measured, { onStart, onCancel }) {
   return box;
 }
 
-/** Raporun strateji testi: `{action, place, section, dispose}`. `action`: rakamların yanındaki düğme; `place`: altındaki
- * soru ve not; `section`: "Sınavlar". `first`: `readExam`in cevabı. */
+/** Raporun strateji testi: `{action, place, score, section, dispose}`. `action`: rakamların yanındaki düğme; `place`: altındaki
+ * soru ve not; `score`: puan; `section`: "Sınavlar". `first`: `readExam`in cevabı. */
 export function strategyExam(item, view, first) {
   let { exam } = first;
   let timer = null;
@@ -231,6 +260,7 @@ export function strategyExam(item, view, first) {
   let lost = false; // son ilerleme okunamadı
   let stopping = false; // istendi ama süren çalıştırma bitmedi
   const part = examSection(view);
+  const score = scoreSection();
   const place = element('div', 'sinav-yeri');
   const note = line(first.refused ?? '', 'soluk-not');
   note.setAttribute('role', 'status');
@@ -240,6 +270,7 @@ export function strategyExam(item, view, first) {
 
   const say = (text) => { note.textContent = text; };
   const showSteps = () => part.node.scrollIntoView({ block: 'nearest' });
+  const showResult = () => score.node.scrollIntoView({ block: 'nearest' });
   const closeQuestion = () => place.querySelector('.sinav-sorusu')?.remove();
 
   function show(next) {
@@ -250,6 +281,7 @@ export function strategyExam(item, view, first) {
     action.dataset.durum = exam?.status ?? 'yok';
     action.disabled = stopping || (Boolean(first.refused) && !exam);
     part.draw(exam);
+    score.draw(exam?.score);
     clearTimeout(timer);
     if (exam?.status === 'calisiyor') timer = setTimeout(poll, POLL_MS);
     else if (exam) say(exam.message);
@@ -312,8 +344,8 @@ export function strategyExam(item, view, first) {
     }
   }
 
-  const press = () => ({ ask, stop, show: showSteps, start: () => start(exam.lists, true) })[buttonState(exam).action]();
+  const press = () => ({ ask, stop, show: showResult, start: () => start(exam.lists, true) })[buttonState(exam).action]();
 
   show(exam);
-  return { action, place, section: part.node, dispose() { gone = true; clearTimeout(timer); } };
+  return { action, place, score: score.node, section: part.node, dispose() { gone = true; clearTimeout(timer); } };
 }

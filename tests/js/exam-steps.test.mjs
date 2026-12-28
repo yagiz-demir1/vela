@@ -1,7 +1,7 @@
 // G-2021: strateji testinin düğmesi, adım yazıları, hazır liste önerisi ve komşu ayar tablosu.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buttonState, neighbourGrid, recommendedLists, stepRows } from '../../src/vela/web/static/js/exam-steps.js';
+import { buttonState, neighbourGrid, recommendedLists, scoreRows, stepRows } from '../../src/vela/web/static/js/exam-steps.js';
 
 const WAIT = { status: 'bekliyor' };
 const exam = (status, steps = {}, more = {}) => ({ status, steps: { sans: WAIT, parametre: WAIT, capraz: WAIT, final: WAIT, ...steps }, ...more });
@@ -49,4 +49,13 @@ test('neighbours become a grid for up to two changing parameters', () => {
   const one = neighbourGrid({ params: { n: 10 }, sharpe: 0.8, neighbours: [near({ n: 8 }, 0.5)] });
   assert.deepEqual([one.columns, one.rows.length], [[8, 10], 1]);
   assert.equal(neighbourGrid({ params: { a: 1, b: 2, c: 3 }, sharpe: 1, neighbours: [near({ a: 2, b: 2, c: 3 }, 1), near({ a: 1, b: 3, c: 3 }, 1), near({ a: 1, b: 2, c: 4 }, 1)] }), null);
+});
+
+test('score rows carry the points and why the score was cut', () => {
+  const parts = [{ key: 'sans', points: 8, max: 30 }, { key: 'risk', points: 7, max: 10 }];
+  assert.deepEqual(scoreRows({ raw: 58, cap: { limit: 40, step: 'sans' }, parts }), {
+    rows: [{ name: 'Şans', text: '8 / 30', share: 8 / 30 }, { name: 'Risk ve maliyet', text: '7 / 10', share: 0.7 }],
+    cut: 'Toplam 58; şans testini geçemediği için puan en çok 40.',
+  });
+  assert.equal(scoreRows({ raw: 15, cap: null, parts }).cut, '');
 });
