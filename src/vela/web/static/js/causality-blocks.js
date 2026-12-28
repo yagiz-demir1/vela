@@ -118,8 +118,12 @@ export function sourceText(source, { country }, records, title) {
   return said(source.title, siteName(source.url), true);
 }
 
+const WIDE = { market: ['Borsa geneli yükseliş', 'Borsa geneli düşüş'], sector: ['Sektör geneli yükseliş', 'Sektör geneli düşüş'] };
+
 /** Etkiler'deki olayın adı, sayfanın dilinde: basının başlığı, elle yazılan ad ya da şirketin bilançosu ve bildirimi. */
-export function eventTitle({ kind, code, title, eps_actual: actual, eps_estimate: estimate }) {
+export function eventTitle({ kind, code, title, layer, up, eps_actual: actual, eps_estimate: estimate }) {
+  if (kind === 'unknown') return t('Şirkete özel sebep bulunamadı');
+  if (kind === 'wide') return t(WIDE[layer][up ? 0 : 1]);
   if (kind === 'earnings') {
     if (isMissing(actual) || isMissing(estimate) || actual === estimate) return t('Bilanço açıklandı');
     return t(actual > estimate ? 'Bilanço beklentiyi aştı' : 'Bilanço beklentinin altında');

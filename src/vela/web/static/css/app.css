@@ -2023,6 +2023,7 @@ button.takvim-satir[aria-expanded="true"] { background: var(--kontrol); }
 #nedensellik .nedensel-isaret.company { fill: var(--sirket); }
 #nedensellik .nedensel-isaret.sector { fill: var(--sektor); }
 #nedensellik .nedensel-isaret.market { fill: var(--disari); }
+#nedensellik .nedensel-isaret.sebepsiz { opacity: 0.55; }
 #nedensellik .nedensel-isaret.secili { stroke: var(--parlak); stroke-width: 2; }
 :is(#nedensel-kim, #nedensel-olaylar, #nedensel-olay) .nedensel-isaret { stroke: none; }
 #nedensel-olaylar .nedensel-yil:first-child { margin-top: 12px; }

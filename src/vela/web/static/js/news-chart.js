@@ -74,6 +74,7 @@ export function newsChart(box, { days, close }, { events, onRange, onHover, onPi
     let left = width < NARROW ? 3 : 10;
     for (const mark of [...marks].sort((a, b) => (b.event === lit) - (a.event === lit))) {
       if (!left) break;
+      if (mark.event.kind === 'unknown' && mark.event !== lit) continue;
       const most = Math.floor(widest / LETTER);
       const title = eventTitle(mark.event);
       const text = title.length > most ? `${title.slice(0, most - 1).trimEnd()}…` : title;
@@ -93,7 +94,7 @@ export function newsChart(box, { days, close }, { events, onRange, onHover, onPi
         break;
       }
     }
-    marks.forEach(({ event, x, y }) => { if (event !== lit) svg.append(shape(event.layer, x, y, 6.5)); });
+    marks.forEach(({ event, x, y }) => { if (event !== lit) svg.append(shape(event.layer, x, y, event.kind === 'unknown' ? 4 : 6.5, event.kind === 'unknown' ? 'sebepsiz' : '')); });
     marks.filter(({ event }) => event === lit).forEach(({ event, x, y }) => svg.append(shape(event.layer, x, y, 9, 'secili')));
   }
 

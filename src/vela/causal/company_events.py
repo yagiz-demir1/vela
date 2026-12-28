@@ -46,6 +46,11 @@ def _weight(row: dict) -> int | None:
     return next((place for place, name in enumerate(KAP) if row["title"].startswith(name)), None)
 
 
+def tells(event: dict) -> bool:
+    """Olay sert hareketi açıklayabilecek türden mi: okunmuş haber, bilanço ya da hisseyi sık oynatan bildirim."""
+    return "kind" not in event or (event["kind"] != "unknown" and _weight({"codes": [event.get("code")], **event}) is not None)
+
+
 def choose(rows: Iterable[dict], measured: pd.DataFrame) -> list[dict]:
     """`rows`: `block_sources.earnings` ve `filings` satırları; `measured`: `influence.Influence.days`. Günde bir olay, eskiden yeniye."""
     days, sharp, own = measured.index, alone(measured), measured["own"].abs()

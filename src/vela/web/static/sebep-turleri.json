@@ -1,0 +1,593 @@
+{
+ "rb": [
+  {
+   "tr": "Beklentiyi aşan bilanço",
+   "en": "Results beat expectations",
+   "de": "Zahlen über den Erwartungen"
+  }
+ ],
+ "rm": [
+  {
+   "tr": "Zayıf bilanço",
+   "en": "Weak results",
+   "de": "Schwache Zahlen"
+  }
+ ],
+ "gk": [
+  {
+   "tr": "Kârı arttı",
+   "en": "Higher profit",
+   "de": "Gewinn gestiegen"
+  }
+ ],
+ "dk": [
+  {
+   "tr": "Kârı düştü",
+   "en": "Lower profit",
+   "de": "Gewinn gesunken"
+  }
+ ],
+ "sg": [
+  {
+   "tr": "Güçlü bilanço",
+   "en": "Strong results",
+   "de": "Starke Zahlen"
+  }
+ ],
+ "rr": [
+  {
+   "tr": "Bilanço açıklandı",
+   "en": "Results published",
+   "de": "Zahlen veröffentlicht"
+  }
+ ],
+ "ou": [
+  {
+   "tr": "Hedefler yükseltildi",
+   "en": "Outlook raised",
+   "de": "Prognose angehoben"
+  }
+ ],
+ "od": [
+  {
+   "tr": "Hedefler düşürüldü",
+   "en": "Outlook cut",
+   "de": "Prognose gesenkt"
+  }
+ ],
+ "ow": [
+  {
+   "tr": "Zayıf beklenti",
+   "en": "Weak outlook",
+   "de": "Schwacher Ausblick"
+  }
+ ],
+ "og": [
+  {
+   "tr": "Güçlü beklenti",
+   "en": "Strong outlook",
+   "de": "Starker Ausblick"
+  }
+ ],
+ "au": [
+  {
+   "tr": "Analist notu yükseltildi",
+   "en": "Analyst upgrade",
+   "de": "Analysten stufen hoch"
+  },
+  {
+   "tr": "{x} notu yükseltti",
+   "en": "{x} upgrade",
+   "de": "{x} stuft hoch"
+  }
+ ],
+ "ad": [
+  {
+   "tr": "Analist notu düşürüldü",
+   "en": "Analyst downgrade",
+   "de": "Analysten stufen ab"
+  },
+  {
+   "tr": "{x} notu düşürdü",
+   "en": "{x} downgrade",
+   "de": "{x} stuft ab"
+  }
+ ],
+ "tb": [
+  {
+   "tr": "Satın alma teklifi",
+   "en": "Takeover bid",
+   "de": "Übernahmeangebot"
+  },
+  {
+   "tr": "Satın alma teklifi: {x}",
+   "en": "Takeover bid: {x}",
+   "de": "Übernahmeangebot: {x}"
+  }
+ ],
+ "tr": [
+  {
+   "tr": "Devralma söylentisi",
+   "en": "Takeover talk",
+   "de": "Übernahmespekulation"
+  },
+  {
+   "tr": "Devralma söylentisi: {x}",
+   "en": "Takeover talk: {x}",
+   "de": "Übernahmespekulation: {x}"
+  }
+ ],
+ "ta": [
+  {
+   "tr": "Şirket satın alıyor",
+   "en": "Company makes an acquisition",
+   "de": "Unternehmen kauft zu"
+  },
+  {
+   "tr": "{x} satın alınıyor",
+   "en": "Buying {x}",
+   "de": "Kauf von {x}"
+  }
+ ],
+ "tm": [
+  {
+   "tr": "Birleşme haberi",
+   "en": "Merger news",
+   "de": "Fusionsmeldung"
+  },
+  {
+   "tr": "Birleşme: {x}",
+   "en": "Merger: {x}",
+   "de": "Fusion: {x}"
+  }
+ ],
+ "tf": [
+  {
+   "tr": "Satın alma suya düştü",
+   "en": "Deal falls through",
+   "de": "Übernahme geplatzt"
+  },
+  {
+   "tr": "Anlaşma suya düştü: {x}",
+   "en": "Deal falls through: {x}",
+   "de": "Deal geplatzt: {x}"
+  }
+ ],
+ "ts": [
+  {
+   "tr": "Bir bölümünü satıyor",
+   "en": "Selling a business",
+   "de": "Verkauf eines Geschäfts"
+  },
+  {
+   "tr": "{x} satılıyor",
+   "en": "Selling {x}",
+   "de": "Verkauf von {x}"
+  }
+ ],
+ "du": [
+  {
+   "tr": "Olumlu ilaç çalışması",
+   "en": "Positive drug trial",
+   "de": "Positive Medikamentenstudie"
+  },
+  {
+   "tr": "{x}: olumlu çalışma sonucu",
+   "en": "{x}: positive trial",
+   "de": "{x}: positive Studie"
+  }
+ ],
+ "dn": [
+  {
+   "tr": "Olumsuz ilaç çalışması",
+   "en": "Failed drug trial",
+   "de": "Enttäuschende Medikamentenstudie"
+  },
+  {
+   "tr": "{x}: olumsuz çalışma sonucu",
+   "en": "{x}: disappointing trial",
+   "de": "{x}: enttäuschende Studie"
+  }
+ ],
+ "da": [
+  {
+   "tr": "İlaç onayı",
+   "en": "Drug approval",
+   "de": "Medikament zugelassen"
+  },
+  {
+   "tr": "{x} onaylandı",
+   "en": "{x} approved",
+   "de": "{x} zugelassen"
+  }
+ ],
+ "dr": [
+  {
+   "tr": "İlaç onayı reddedildi",
+   "en": "Drug approval rejected",
+   "de": "Zulassung abgelehnt"
+  },
+  {
+   "tr": "{x} onay almadı",
+   "en": "{x} not approved",
+   "de": "{x} nicht zugelassen"
+  }
+ ],
+ "co": [
+  {
+   "tr": "Yeni hisse satışı",
+   "en": "New share sale",
+   "de": "Ausgabe neuer Aktien"
+  }
+ ],
+ "cr": [
+  {
+   "tr": "Bedelli sermaye artırımı",
+   "en": "Rights issue",
+   "de": "Kapitalerhöhung mit Bezugsrecht"
+  }
+ ],
+ "cb": [
+  {
+   "tr": "Bedelsiz sermaye artırımı",
+   "en": "Bonus share issue",
+   "de": "Ausgabe von Gratisaktien"
+  }
+ ],
+ "cd": [
+  {
+   "tr": "Borçlanma haberi",
+   "en": "Debt financing",
+   "de": "Neue Schulden"
+  }
+ ],
+ "cx": [
+  {
+   "tr": "Finansal sıkıntı",
+   "en": "Financial distress",
+   "de": "Finanzielle Schieflage"
+  }
+ ],
+ "sr": [
+  {
+   "tr": "Açığa satış raporu",
+   "en": "Short-seller report",
+   "de": "Bericht eines Leerverkäufers"
+  },
+  {
+   "tr": "Açığa satış raporu: {x}",
+   "en": "Short-seller report: {x}",
+   "de": "Leerverkäufer-Bericht: {x}"
+  }
+ ],
+ "lw": [
+  {
+   "tr": "Davada olumlu karar",
+   "en": "Legal win",
+   "de": "Erfolg vor Gericht"
+  }
+ ],
+ "ll": [
+  {
+   "tr": "Dava ya da soruşturma",
+   "en": "Lawsuit or investigation",
+   "de": "Klage oder Ermittlung"
+  }
+ ],
+ "gp": [
+  {
+   "tr": "Olumlu devlet kararı",
+   "en": "Favourable policy decision",
+   "de": "Günstige politische Entscheidung"
+  }
+ ],
+ "gn": [
+  {
+   "tr": "Olumsuz devlet kararı",
+   "en": "Adverse policy decision",
+   "de": "Ungünstige politische Entscheidung"
+  }
+ ],
+ "gt": [
+  {
+   "tr": "Gümrük vergisi haberi",
+   "en": "Tariff news",
+   "de": "Zollmeldung"
+  }
+ ],
+ "ct": [
+  {
+   "tr": "Yeni anlaşma",
+   "en": "New contract",
+   "de": "Neuer Auftrag"
+  },
+  {
+   "tr": "{x} ile anlaşma",
+   "en": "Deal with {x}",
+   "de": "Vereinbarung mit {x}"
+  }
+ ],
+ "cl": [
+  {
+   "tr": "Sözleşme kaybı",
+   "en": "Contract lost",
+   "de": "Auftrag verloren"
+  },
+  {
+   "tr": "{x} sözleşmesi kaybedildi",
+   "en": "Contract lost: {x}",
+   "de": "Auftrag verloren: {x}"
+  }
+ ],
+ "mc": [
+  {
+   "tr": "Yönetim değişikliği",
+   "en": "Change at the top",
+   "de": "Wechsel an der Spitze"
+  }
+ ],
+ "pd": [
+  {
+   "tr": "Temettü haberi",
+   "en": "Dividend news",
+   "de": "Dividendenmeldung"
+  }
+ ],
+ "pc": [
+  {
+   "tr": "Temettü kesintisi",
+   "en": "Dividend cut",
+   "de": "Dividende gekürzt"
+  }
+ ],
+ "pb": [
+  {
+   "tr": "Hisse geri alımı",
+   "en": "Share buyback",
+   "de": "Aktienrückkauf"
+  }
+ ],
+ "sk": [
+  {
+   "tr": "Büyük ortak pay alıyor",
+   "en": "Investor builds a stake",
+   "de": "Investor steigt ein"
+  },
+  {
+   "tr": "{x} pay alıyor",
+   "en": "{x} takes a stake",
+   "de": "{x} steigt ein"
+  }
+ ],
+ "ss": [
+  {
+   "tr": "Büyük ortak pay satıyor",
+   "en": "Large holder sells",
+   "de": "Großaktionär verkauft"
+  },
+  {
+   "tr": "{x} pay satıyor",
+   "en": "{x} sells shares",
+   "de": "{x} verkauft Aktien"
+  }
+ ],
+ "in": [
+  {
+   "tr": "Kaza, arıza ya da üretim sorunu",
+   "en": "Accident, outage or production problem",
+   "de": "Unfall, Ausfall oder Produktionsproblem"
+  }
+ ],
+ "hk": [
+  {
+   "tr": "Siber saldırı",
+   "en": "Cyber attack",
+   "de": "Cyberangriff"
+  }
+ ],
+ "st": [
+  {
+   "tr": "Grev",
+   "en": "Strike",
+   "de": "Streik"
+  }
+ ],
+ "ix": [
+  {
+   "tr": "Endekse giriyor",
+   "en": "Joining an index",
+   "de": "Aufnahme in einen Index"
+  },
+  {
+   "tr": "{x} endeksine giriyor",
+   "en": "Joining the {x}",
+   "de": "Aufnahme in den {x}"
+  }
+ ],
+ "xo": [
+  {
+   "tr": "Endeksten çıkıyor",
+   "en": "Leaving an index",
+   "de": "Ausscheiden aus einem Index"
+  },
+  {
+   "tr": "{x} endeksinden çıkıyor",
+   "en": "Leaving the {x}",
+   "de": "Ausscheiden aus dem {x}"
+  }
+ ],
+ "sp": [
+  {
+   "tr": "Hisse bölünmesi",
+   "en": "Stock split",
+   "de": "Aktiensplit"
+  }
+ ],
+ "so": [
+  {
+   "tr": "Bölümünü ayırıyor",
+   "en": "Spin-off",
+   "de": "Abspaltung"
+  },
+  {
+   "tr": "{x} ayrılıyor",
+   "en": "{x} spin-off",
+   "de": "Abspaltung von {x}"
+  }
+ ],
+ "pn": [
+  {
+   "tr": "Yeni ürün ya da teknoloji",
+   "en": "New product or technology",
+   "de": "Neues Produkt oder neue Technik"
+  },
+  {
+   "tr": "Yeni ürün: {x}",
+   "en": "New product: {x}",
+   "de": "Neues Produkt: {x}"
+  }
+ ],
+ "dg": [
+  {
+   "tr": "Güçlü satış ya da talep",
+   "en": "Strong sales or demand",
+   "de": "Starker Absatz oder Nachfrage"
+  }
+ ],
+ "dw": [
+  {
+   "tr": "Zayıf satış ya da talep",
+   "en": "Weak sales or demand",
+   "de": "Schwacher Absatz oder Nachfrage"
+  }
+ ],
+ "pl": [
+  {
+   "tr": "Strateji ve tasarruf planı",
+   "en": "Strategy and cost plan",
+   "de": "Strategie- und Sparplan"
+  }
+ ],
+ "mr": [
+  {
+   "tr": "Faiz beklentisi",
+   "en": "Interest rate expectations",
+   "de": "Zinserwartungen"
+  }
+ ],
+ "mw": [
+  {
+   "tr": "Savaş ve jeopolitik",
+   "en": "War and geopolitics",
+   "de": "Krieg und Geopolitik"
+  }
+ ],
+ "mo": [
+  {
+   "tr": "Emtia fiyatı",
+   "en": "Commodity prices",
+   "de": "Rohstoffpreise"
+  },
+  {
+   "tr": "{x} fiyatı",
+   "en": "{x} price",
+   "de": "{x}-Preis"
+  }
+ ],
+ "me": [
+  {
+   "tr": "Ekonomi kaygısı",
+   "en": "Economic worries",
+   "de": "Konjunktursorgen"
+  }
+ ],
+ "mb": [
+  {
+   "tr": "Banka krizi kaygısı",
+   "en": "Bank crisis fears",
+   "de": "Angst vor einer Bankenkrise"
+  }
+ ],
+ "mv": [
+  {
+   "tr": "Salgın haberi",
+   "en": "Pandemic news",
+   "de": "Pandemie-Meldung"
+  }
+ ],
+ "mp": [
+  {
+   "tr": "Siyaset ve seçim",
+   "en": "Politics and elections",
+   "de": "Politik und Wahlen"
+  }
+ ],
+ "pr": [
+  {
+   "tr": "Sektörden başka bir şirketin haberi",
+   "en": "News from another company in the sector",
+   "de": "Nachricht eines anderen Unternehmens der Branche"
+  },
+  {
+   "tr": "{x} haberi sektörü oynattı",
+   "en": "{x} news moves the sector",
+   "de": "{x} bewegt die Branche"
+  }
+ ],
+ "se": [
+  {
+   "tr": "Sektör genelinde hareket",
+   "en": "Sector-wide move",
+   "de": "Bewegung in der ganzen Branche"
+  }
+ ],
+ "ai": [
+  {
+   "tr": "Yapay zekâ rekabeti kaygısı",
+   "en": "Fear of AI competition",
+   "de": "Angst vor KI-Konkurrenz"
+  }
+ ],
+ "ag": [
+  {
+   "tr": "Yapay zekâ iyimserliği",
+   "en": "AI optimism",
+   "de": "KI-Optimismus"
+  }
+ ],
+ "mm": [
+  {
+   "tr": "Küçük yatırımcı akını",
+   "en": "Retail buying wave",
+   "de": "Ansturm von Kleinanlegern"
+  }
+ ],
+ "bc": [
+  {
+   "tr": "Kripto fiyatları",
+   "en": "Crypto prices",
+   "de": "Kryptokurse"
+  }
+ ],
+ "pt": [
+  {
+   "tr": "Kâr satışı",
+   "en": "Profit-taking",
+   "de": "Gewinnmitnahmen"
+  }
+ ],
+ "lo": [
+  {
+   "tr": "Toplu işten çıkarma",
+   "en": "Layoffs",
+   "de": "Stellenabbau"
+  }
+ ],
+ "ot": [
+  {
+   "tr": "Şirket haberi",
+   "en": "Company news",
+   "de": "Unternehmensmeldung"
+  }
+ ]
+}

@@ -55,7 +55,7 @@ def test_history_is_read_from_the_private_pack_folder(folder, monkeypatch):
 
 
 def test_new_pack_file_replaces_the_one_in_memory(folder):
-    assert len(company_filings.read("THYAO.IS", [], folder=folder)) == 1
+    assert company_filings.complete("THYAO.IS", folder=folder) and len(company_filings.read("THYAO.IS", [], folder=folder)) == 1
     kap_history.write(folder, kap_history.rows([*ROWS, disclosure(6, "06.03.2024 10:00:00")], SYMBOLS), "2026-12-28")
     assert len(company_filings.read("THYAO.IS", [], folder=folder)) == 2
 
@@ -64,6 +64,7 @@ def test_missing_or_broken_history_leaves_the_archive(tmp_path):
     assert company_filings.read("THYAO.IS", [], folder=tmp_path) == []
     (tmp_path / kap_history.FILE).write_bytes(b"bozuk")
     assert company_filings.read("THYAO.IS", [], folder=tmp_path) == []
+    assert not company_filings.complete("THYAO.IS", folder=tmp_path) and company_filings.complete("AAPL", folder=tmp_path)
 
 
 def test_program_downloads_the_history_with_the_pack(folder, tmp_path):
