@@ -358,6 +358,7 @@ export const fetchWorldEventType = (kind) => getJson(`/api/world-events/types/${
 // 11.12: Haberler → Başlıklar; grafikte şirket bildirimi işaretleri (aynı arşiv)
 export const fetchNews = (params = {}) => getJson(`/api/news?${new URLSearchParams(
   Object.entries(params).filter(([, value]) => value !== '' && value !== undefined && value !== null))}`);
+export const fetchNewsSources = () => getJson('/api/news/sources'); // G-1990
 export const refreshNews = () => sendJson('POST', '/api/news/refresh');
 export const fetchNewsArchive = (params = {}) => getJson(`/api/news/archive?${new URLSearchParams(
   Object.entries(params).filter(([, value]) => value !== '' && value !== undefined && value !== null && value !== false))}`);

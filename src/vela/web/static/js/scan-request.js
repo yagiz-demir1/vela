@@ -37,7 +37,7 @@ async function giveRequest() {
   }
   if ($('tarama-durum').dataset.durum === 'hata') setBoxStatus('tarama-durum', '');
   await giveAiRequest($('tarama-yz-not'), requestText(wish),
-    'İstek kopyalandı. Yapay zeka programına yapıştır; verdiği formülü yukarıdaki kutuya koyup "Tara"ya bas.');
+    'İstek kopyalandı. Yapay zeka programına yapıştır; verdiği formülü "Formül"e koyup "Tara"ya bas.');
 }
 
 export function setupScanRequest() {

@@ -266,6 +266,8 @@ def test_scheduled_archive_writes_the_scan_status_of_the_log_folder(tmp_path):
     assert headline_log.archive(kayit, arsiv)
     status = headline_archive.read_manifest(arsiv)["status"]
     assert [row["code"] for row in status["feeds"]] == ["bozuk"] and status["gaps"][0]["kind"] == "eksik"
+    assert len(status["sources"]) == len(FEEDS) and status["runs"][-1]["time"].startswith("2026-12-")  # G-1990
+    assert status["runs"][-1]["scanned"] > 0
 
 
 # --- G-819: önem kuralının alanı. Arşiv, modelin işaretinin (`important`) yanında olayı yazan kuruluş sayısını tutar. ---

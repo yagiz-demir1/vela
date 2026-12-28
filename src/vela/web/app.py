@@ -95,6 +95,7 @@ from vela.web.indicator_api import register_indicator_routes
 from vela.web.market_api import country_of, register_market_routes
 from vela.web.news_api import register_news_routes
 from vela.web.news_candidates_api import register_news_candidate_routes
+from vela.web.news_sources_api import register_news_source_routes
 from vela.web.paper_api import register_paper_routes
 from vela.web.portfolio_api import register_portfolio_routes
 from vela.web.questions_api import register_question_routes
@@ -609,6 +610,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_scorecard_routes(app)  # G-171: ileri test karnesi
     # 11.12: Haberler → Başlıklar ve grafikte şirket bildirimi işaretleri (aynı başlık arşivi)
     register_news_routes(app, check_own_page=check_own_page, news_fetch=news_fetch, news_refresh=news_refresh)
+    register_news_source_routes(app)  # G-1990: haber kaynaklarının durumu
     ai_link.install(app, check_own_page=check_own_page, own_hosts=OWN_HOSTS)  # G-1550: yapay zekâ bağlantısı (MCP)
     if STATIC_DIR.is_dir():
         app.mount("/static", CheckedStaticFiles(directory=STATIC_DIR), name="static")

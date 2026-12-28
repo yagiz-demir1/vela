@@ -1,127 +1,139 @@
-// Tarayıcı sayfası (G-101): formül koşuluyla bir evrendeki bütün sembolleri tarar (G-065 formül dili, G-068).
-// Satıra tıklayınca o sembolün grafiği açılır.
+// Tarayıcı sayfası (G-101; ekran G-1992): seçilen koşullarla (G-065 formül dili, G-068) bir evrendeki bütün sembolleri
+// tarar. Sonuç aynı yerde teknik ya da ucuzluk tablosu olarak görünür; satıra basınca o sembolün grafiği açılır.
 
 import { fetchUniverses, runScan } from './api.js';
 import { bindPageButton, showPage } from './pages.js';
-import { isMissing, percent, tone } from './format.js';
-import { $, element, setBoxStats, setBoxStatus, statBox } from './dom.js';
+import { isMissing, isoDay, percent, tone } from './format.js';
+import { $, element, messageRow, setBoxStats, setBoxStatus, statBox } from './dom.js';
+import { ownText } from './event-parts.js';
 import { locale } from './i18n.js';
-import { loadScanPresets, setupScanPresets } from './scan-presets.js';
+import { dayText } from './news-days.js';
+import { commitFormula, conditionText, hasConditions, loadScanPresets, openScanPanel, setConditions, setupScanPresets } from './scan-presets.js';
 import { setValuationSymbols, setupValuation } from './scan-valuation.js';
 import { loadScanSectors, setupScanRequest } from './scan-request.js';
-import { SCAN_COLUMNS, sortScanResults } from './scan-sort.js';
+import { sortableTable } from './sort-table.js';
+import { trackBar } from './track-bar.js';
 
-const EXAMPLES = [
-  ['200 günlük ortalamanın üstünde', 'close > sma(close, 200)'],
-  ['RSI 30\'un altında', 'rsi(close, 14) < 30'],
-  ['Altın kesişim bugün', 'crosses_above(sma(close, 50), sma(close, 200))'],
-  ['Trendde ama geri çekilmiş', 'close > sma(close, 200) and rsi(close, 14) < 40'],
-  ['Hacim ortalamanın 2 katı', 'volume > 2 * sma(volume, 20)'],
-  ['20 günün zirvesi', 'close >= highest(high, 20)'],
+const EXAMPLES = [ // hazır koşulun kimliği ve sayıları (vela.scan.presets)
+  ['200 günlük ortalamanın üstünde', [['fiyat_sma_ustu', [200]]]],
+  ['RSI 30\'un altında', [['rsi_alti', [14, 30]]]],
+  ['Altın kesişim bugün', [['sma_kesisim_yukari', [50, 200]]]],
+  ['Trendde ama geri çekilmiş', [['fiyat_sma_ustu', [200]], ['rsi_alti', [14, 40]]]],
+  ['Hacim ortalamanın 2 katı', [['hacim_kat', [2, 20]]]],
+  ['20 günün zirvesi', [['zirve', [20]]]],
 ];
+const MAX_SCORE = 69; // G-603: puandaki koşul sayısı
+const COLUMNS = ['symbol', 'name', 'close', 'degisim', 'rsi14', 'sma200_uzaklik', 'puan'];
 
 const priceFormat = new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const decimalFormat = new Intl.NumberFormat(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const dateFormat = new Intl.DateTimeFormat(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
-
 
 let openSymbol = () => {};
-let universesLoaded = false;
-let shown = null; // son tarama yanıtı (sütuna göre yeniden sıralamak için)
-let sorted = { key: null, descending: false };
+let universes = null; // evren listesinin sözü; okunamazsa yeniden denenir
+let results = []; // son taramanın satırları
+let lastDay = ''; // en yeni satırın günü
+let marketDays = new Map(); // pazar → o pazarın en yeni günü; kendi pazarının gerisinde kalan satır işaretlenir
+let sorting = null;
+let request = 0; // geç gelen eski tarama yenisini ezmesin
 
 function setStatus(text, kind) {
   setBoxStatus('tarama-durum', text, kind);
 }
 
-async function loadUniverses() {
-  if (universesLoaded) return;
+// Borsaların tatili farklıdır, kripto hafta sonu da işlem görür: gün, sembolün ekine göre ("THYAO.IS" → ".IS") karşılaştırılır.
+const marketOf = (symbol) => /(?:\.[A-Z]+|-[A-Z]+|=[A-Z])$/.exec(symbol)?.[0] ?? '';
+
+function setDays() {
+  marketDays = new Map();
+  for (const { symbol, date } of results) {
+    const market = marketOf(symbol);
+    if (date > (marketDays.get(market) ?? '')) marketDays.set(market, date);
+  }
+  lastDay = [...marketDays.values()].sort().at(-1) ?? '';
+}
+
+async function fillUniverses() {
   const select = $('tarama-evren');
-  const universes = await fetchUniverses().catch(() => []);
-  for (const universe of universes) {
+  const lists = await fetchUniverses().catch(() => []);
+  for (const universe of lists) {
     const option = element('option', '', `${universe.name} (${universe.count})`);
     option.value = universe.name;
     select.append(option);
   }
-  if (universes.some((u) => u.name === 'BIST30')) select.value = 'BIST30';
-  universesLoaded = universes.length > 0;
+  if (lists.some((u) => u.name === 'BIST30')) select.value = 'BIST30';
+  if (!lists.length) universes = null;
 }
 
-/** Başlığa tıklanınca o sütuna göre sıralar; aynı başlığa ikinci tıklama yönü çevirir (G-1173). */
-function sortBy(key) {
-  if (!shown?.results.length) return;
-  sorted = { key, descending: sorted.key === key ? !sorted.descending : !['symbol', 'name'].includes(key) };
-  const results = sortScanResults(shown.results, key, sorted.descending);
-  renderResults({ ...shown, results }, false);  // ucuzluk analizi aynı sembollerle sürer: sıralama onu sıfırlamaz
-}
+const loadUniverses = () => (universes ??= fillUniverses());
 
-function markSorted() {
-  $('tarama-sonuclari').querySelectorAll('thead th').forEach((head, index) => {
-    const active = SCAN_COLUMNS[index] === sorted.key;
-    if (active) head.setAttribute('aria-sort', sorted.descending ? 'descending' : 'ascending');
-    else head.removeAttribute('aria-sort');
-  });
-}
-
-function renderResults(data, fresh = true) {
-  if (fresh) [shown, sorted] = [data, { key: null, descending: false }];
-  markSorted();
-  const body = $('tarama-sonuclari').querySelector('tbody');
-  const rows = data.results.map((result) => {
-    const row = element('tr');
-    row.dataset.sembol = result.symbol;
-    row.title = `${result.symbol} grafiğini aç`;
-    row.append(
-      element('td', 'sembol-hucresi', result.symbol),
-      element('td', 'ad-hucresi', result.name),
-      element('td', '', result.date ? dateFormat.format(new Date(`${result.date}T00:00:00Z`)) : '–'),
-      element('td', '', isMissing(result.close) ? '–' : priceFormat.format(result.close)),
-      element('td', tone(result.degisim), percent(result.degisim, true)),
-      element('td', '', isMissing(result.rsi14) ? '–' : decimalFormat.format(result.rsi14)),
-      element('td', tone(result.sma200_uzaklik), percent(result.sma200_uzaklik, true)),
-      element('td', '', isMissing(result.puan) ? '–' : String(Math.round(result.puan))), // G-603
-    );
-    row.addEventListener('click', () => {
-      showPage(null);
-      openSymbol(result.symbol);
-    });
-    return row;
-  });
-  if (rows.length === 0) {
-    const row = element('tr');
-    const cell = element('td', 'soluk-not', 'Son mumda sağlayan sembol yok.');
-    cell.colSpan = 8;
-    row.append(cell);
-    rows.push(row);
+function resultRow(result) {
+  const row = element('tr');
+  row.dataset.sembol = result.symbol;
+  row.title = `${result.symbol} grafiğini aç`;
+  const name = ownText('td', 'ad-hucresi', result.name);
+  if (result.date && result.date < lastDay) {
+    const old = result.date < marketDays.get(marketOf(result.symbol));
+    const day = element('small', `satir-gunu${old ? ' eski' : ''}`, isoDay(result.date));
+    if (old) day.title = `Son verisi ${isoDay(result.date)} tarihinde: güncel değil.`;
+    name.append(day);
   }
-  body.replaceChildren(...rows);
+  const rsi = element('td');
+  if (isMissing(result.rsi14)) rsi.textContent = '–';
+  else rsi.append(trackBar(result.rsi14, String(Math.round(result.rsi14)), result.rsi14 <= 30 ? 'yukari' : result.rsi14 >= 70 ? 'asagi' : ''));
+  const score = element('td', 'sag deger', isMissing(result.puan) ? '–' : String(Math.round(result.puan))); // G-603
+  if (!isMissing(result.puan)) score.append(element('small', '', ` / ${MAX_SCORE}`));
+  row.append(ownText('td', 'sembol-hucresi', result.symbol), name,
+    element('td', 'sag deger', isMissing(result.close) ? '–' : priceFormat.format(result.close)),
+    element('td', `sag ${tone(result.degisim)}`, percent(result.degisim, true)), rsi,
+    element('td', `sag ${tone(result.sma200_uzaklik)}`, percent(result.sma200_uzaklik, true)), score);
+  row.addEventListener('click', () => openChart(result.symbol));
+  return row;
+}
+
+function renderRows() {
+  const rows = sorting.sort(results).map(resultRow);
+  $('tarama-sonuclari').tBodies[0].replaceChildren(...(rows.length ? rows : [messageRow('Son mumda sağlayan sembol yok.', COLUMNS.length)]));
+}
+
+function renderSummary(data) {
+  const parts = [`/ ${data.total}`, data.universe, data.sector, lastDay && `${dayText(lastDay, { day: 'numeric', month: 'long' })} kapanışı`];
+  $('tarama-ozet').replaceChildren(ownText('strong', '', String(data.count)), ...parts.filter(Boolean).map((part) => element('span', '', part)));
 }
 
 async function run() {
+  commitFormula();
   const condition = $('tarama-kosulu').value.trim();
   if (!condition) {
-    setStatus('Önce bir koşul yaz (ör. close > sma(close, 200)).', 'hata');
+    setStatus('Önce bir koşul seç ya da formül yaz.', 'hata');
     return;
   }
+  const mine = ++request;
+  $('tarama-baslat').disabled = true;
+  await loadUniverses(); // sayfa yeni açıldıysa liste henüz gelmemiş olabilir
+  if (mine !== request) return;
   const universe = $('tarama-evren').value;
-  const sector = $('tarama-sektor').value;
-  const button = $('tarama-baslat');
-  button.disabled = true;
   setStatus(`${universe} taranıyor… (ilk taramada eksik veriler indirilir)`, 'calisiyor');
   try {
-    const data = await runScan(condition, universe, sector);
-    renderResults(data);
-    setValuationSymbols(data.results);
-    const failed = Object.keys(data.errors).length;
-    const where = data.sector ? `${data.universe} · ${data.sector}` : data.universe;
-    setBoxStats('tarama-durum', [where, statBox('Son mumda sağlayan', `${data.count} / ${data.total}`, data.count ? 'tamam' : 'sifir'),
-      failed && statBox('Veri/hesap hatası', failed, 'uyari'), failed && `(${Object.keys(data.errors).join(', ')})`], 'tamam');
+    const data = await runScan(condition, universe, $('tarama-sektor').value);
+    if (mine !== request) return;
+    results = data.results;
+    setDays();
+    sorting.reset();
+    renderSummary(data);
+    renderRows();
+    $('tarama-sonuc').hidden = false;
+    $('tarama-gorunum').hidden = !results.length;
+    setValuationSymbols(results);
+    const failed = Object.keys(data.errors);
+    setBoxStats('tarama-durum', failed.length ? [statBox('Veri/hesap hatası', failed.length, 'uyari'), ownText('span', '', failed.join(', '))] : [], 'tamam');
   } catch (error) {
-    $('tarama-sonuclari').querySelector('tbody').replaceChildren(); // eski taramanın satırları hata satırının altında kalmasın (G-1204)
+    if (mine !== request) return;
+    $('tarama-sonuc').hidden = true; // eski taramanın satırları hata satırının altında kalmasın (G-1204)
+    results = [];
+    renderRows();
     setValuationSymbols([]);
     setStatus(error.message, 'hata');
   } finally {
-    button.disabled = false;
+    if (mine === request) $('tarama-baslat').disabled = false;
   }
 }
 
@@ -130,38 +142,40 @@ function clearError() {
 }
 
 function renderExamples() {
-  const box = $('tarama-ornekleri');
-  for (const [label, formula] of EXAMPLES) {
-    const button = element('button', 'ornek', label);
+  $('tarama-ornekleri').replaceChildren(...EXAMPLES.map(([label, conditions]) => {
+    const button = element('button', 'arsiv-dugme', label);
     button.type = 'button';
-    button.dataset.formul = formula;
-    button.title = formula;
-    button.addEventListener('click', () => {
-      $('tarama-kosulu').value = formula;
-      $('tarama-kosulu').focus();
-      clearError(); // önceki "önce bir koşul yaz" uyarısı yeni koşulla kalmasın
-    });
-    box.append(button);
+    button.title = conditionText(conditions);
+    button.addEventListener('click', () => { if (setConditions(conditions)) run(); });
+    return button;
+  }));
+}
+
+function openChart(symbol) {
+  showPage(null);
+  openSymbol(symbol);
+}
+
+async function loadPage() {
+  const ready = await loadScanPresets(); // G-520: kutucuklar evren listesinden önce gelir (sayfa hazır olduğunda geri yüklenmiş olsun)
+  if (ready && !$('tarama-ornekleri').children.length) {
+    renderExamples();
+    if (!hasConditions()) openScanPanel('ornek'); // ilk açılışta seçilecek bir şey görünsün
   }
+  await loadUniverses();
+  await loadScanSectors();
 }
 
 export function setupScannerPage({ onOpenSymbol } = {}) {
-  $('tarama-sonuclari').querySelectorAll('thead th').forEach((head, index) => {
-    head.classList.add('siralanir');
-    head.tabIndex = 0;
-    head.addEventListener('click', () => sortBy(SCAN_COLUMNS[index]));
-    head.addEventListener('keydown', (event) => { if (event.key === 'Enter') sortBy(SCAN_COLUMNS[index]); });
-  });
   openSymbol = onOpenSymbol ?? (() => {});
-  // G-520: kutucuklar evren listesinden önce gelir (sayfa hazır olduğunda geri yüklenmiş olsun)
-  bindPageButton('tarayici', () => loadScanPresets().then(loadUniverses).then(loadScanSectors));
+  sorting = sortableTable($('tarama-sonuclari'), COLUMNS, { ascending: [0, 1], onChange: renderRows });
+  bindPageButton('tarayici', loadPage);
   $('tarama-baslat').addEventListener('click', run);
   $('tarama-kosulu').addEventListener('input', clearError);
   $('tarama-kosulu').addEventListener('keydown', (event) => {
     if (event.key === 'Enter') run();
   });
-  renderExamples();
   setupScanPresets({ onConditionChange: clearError });
   setupScanRequest();
-  setupValuation({ onOpenSymbol: (symbol) => { showPage(null); openSymbol(symbol); } });
+  setupValuation({ onOpenSymbol: openChart });
 }

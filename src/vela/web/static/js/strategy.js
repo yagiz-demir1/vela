@@ -937,5 +937,5 @@ export function setupStrategyPanel({ getSymbol, onOpenSymbol }) {
     getPeriod: () => $('strateji-donem').value, showComparison,
   });
   setupPortfolioTab({ getCode: editorCode, getSymbol }); // 07.12; G-1430: atölye sayfası
-  setupFactorTab({ getCost: costBps }); // G-390
+  setupFactorTab({ getCost: costBps, onOpenSymbol }); // G-390
 }

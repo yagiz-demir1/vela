@@ -265,6 +265,7 @@ def test_current_ranking_uses_todays_ratio_and_is_not_a_backtest(make, tmp_path)
     rows = body["rows"]
     assert [row["symbol"] for row in rows] == ["GARAN.IS", "AKBNK.IS", "ISCTR.IS", "YKBNK.IS"]  # iyiden kötüye
     assert [row["rank"] for row in rows] == [1, 2, 3, 4]
+    assert rows[0]["name"] == "Garanti BBVA"
     assert rows[0]["value"] == pytest.approx(16.0) and rows[0]["day"] == "2025-12-31"  # verinin son günü
     assert rows[0]["close"] > 0 and body["day"] == "2025-12-31" and body["direction"] == "yuksek"
     assert rows[0]["period"] == "2023-12-31"  # sahte tabloların son çeyreği (açıklanmış)

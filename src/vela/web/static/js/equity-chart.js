@@ -1,25 +1,12 @@
-// Sermaye eğrisi grafiği: rapor, satır özeti (G-1262) ve Strateji karması (G-1854) aynısını çizer.
-import { createChart, LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
+// Sermaye eğrisi grafiği: rapor, satır özeti (G-1262), Strateji karması (G-1854) ve Portföy testi (G-1993) aynısını çizer.
+import { createChart, LineSeries, PriceScaleMode } from '../vendor/lightweight-charts.standalone.production.mjs';
 import { decimal } from './format.js';
 import { locale } from './i18n.js';
 import { chartTheme, cssVar, fitCurve, themedChart } from './theme.js';
 
-/** Faktör testinin boş eğri grafiği (G-1533): sayılar öteki eğrilerdeki gibi seçili dilde. */
-export function panelCurveChart(container) {
-  const theme = () => {
-    const base = chartTheme({ background: '--panel' });
-    return { ...base, layout: { ...base.layout, attributionLogo: false } };
-  };
-  return themedChart(createChart(container, {
-    ...theme(),
-    autoSize: true,
-    localization: { locale: locale(), priceFormatter: (value) => decimal(value) },
-  }), theme);
-}
-
-/** Sermaye eğrileri: `lines` = [{points, color: tema değişkeni, width}]; sonuncusu en üstte. Dönen grafik kaldırılırken
- * `remove()` çağrılır. */
-export function linesChart(container, lines) {
+/** Sermaye eğrileri: `lines` = [{points, color: tema değişkeni, width}]; sonuncusu en üstte. `log`: uzun
+ * dönemde oranlar karşılaştırılsın. Dönen grafik kaldırılırken `remove()` çağrılır. */
+export function linesChart(container, lines, { log = false } = {}) {
   const drawn = [];
   const theme = () => { // 10.12: renkler temadan; tema değişince çizgiler de yeniden boyanır (12.12)
     const base = chartTheme();
@@ -30,7 +17,7 @@ export function linesChart(container, lines) {
     autoSize: true,
     layout: { ...theme().layout, attributionLogo: false },
     grid: { vertLines: { visible: false }, horzLines: theme().grid.horzLines },
-    rightPriceScale: { borderVisible: false },
+    rightPriceScale: { borderVisible: false, mode: log ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal },
     timeScale: { borderVisible: false },
     localization: { locale: locale(), priceFormatter: (value) => decimal(value) },
     handleScroll: false,

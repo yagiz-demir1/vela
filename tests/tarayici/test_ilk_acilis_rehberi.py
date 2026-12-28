@@ -35,7 +35,7 @@ def test_guide_shows_once_walks_all_steps_and_highlights_the_targets(fresh_app):
         (["izleme"], ""),
         (["hazir-stratejiler"], ""),
         (["strateji-test-et"], ""),
-        (["tarama-kosulu"], "tarayici"),
+        (["tarama-kosul-ekle"], "tarayici"),
         (["sayfa-gecmis"], "gecmis"),
         (["sayfa-arastirma"], "arastirma"),
         (["parametre-araliklar"], "parametre"),  # G-844: grafik altındaki Tarama yerine atölyedeki Parametre arama

@@ -24,7 +24,8 @@ Bu modül üç küçük dosyayı kayıt klasöründe (gizli deponun `kayit/haber
   istatistik bu günleri ayırmalı ya da işaretlemelidir. 15-18.12.2026 kesintisi (`KNOWN_GAPS`) dosyaya elle yazılır.
 - `haber-tarama-gunlugu.csv`: tarama başına bir satır (`log_run`); hata veren tarama da iz bırakır.
 
-Programın gösterebileceği özet `status`: sorunlu kaynaklar ve boşluklar. `headline_log.archive` bunu arşivin içerik
+Programın gösterebileceği özet `status`: sorunlu kaynaklar, boşluklar, bütün kaynakların okuma geçmişi ve son taramaların
+sayıları (G-1990, Başlıklar → Kaynaklar). `headline_log.archive` bunu arşivin içerik
 listesine (`haber-olaylari-icerik.json`, `status` anahtarı) yazar; program listeyi veri paketiyle zaten indirir.
 """
 
@@ -44,6 +45,7 @@ from vela.data.atomic import atomic_write_text
 FILE = "haber-kaynak-sagligi.json"
 GAP_FILE = "haber-bosluklar.csv"
 RUN_FILE = "haber-tarama-gunlugu.csv"
+RUNS_SHOWN = 60  # programa giden son tarama sayısı (4 saatte bir: 10 gün)
 HISTORY = 30  # kaynak başına saklanan son okuma sonucu (4 saatte bir tarama: 5 gün)
 DOWN_HOURS = 24
 FLAKY_READS = 12  # bundan az okumada hata oranı söylenmez
@@ -224,6 +226,33 @@ def log_run(folder: str | os.PathLike, summary: dict) -> None:
     _write_rows(path, RUN_COLUMNS, [*({column: old.get(column) or "" for column in RUN_COLUMNS} for old in rows), row])
 
 
+def feeds(state: dict) -> list[dict]:
+    """Bütün kaynaklar, listedeki sırayla: {code, title, status, reads, last_ok, fresh, since, detail}. `reads`: son
+    `HISTORY` okuma, eskiden yeniye ("1" okundu, "0" hatalı); `since` ve `detail` `problems` ile aynıdır."""
+    trouble = {row["code"]: row for row in problems(state)}
+    return [{"code": code, **{key: entry[key] for key in ("title", "status", "reads", "last_ok", "fresh")},
+             **{key: trouble.get(code, {}).get(key, "") for key in ("since", "detail")}}
+            for code, entry in (state.get("feeds") or {}).items()]
+
+
+def runs(folder: str | os.PathLike, state: dict) -> list[dict]:
+    """Tamamlanan son `RUNS_SHOWN` tarama, eskiden yeniye: {time, scanned, new}. Süren tarama günlüğe en sonda yazıldığı
+    için durum dosyasındaki sayısı (`last`) eklenir."""
+    try:
+        rows = list(csv.DictReader(io.StringIO((Path(folder) / RUN_FILE).read_text(encoding="utf-8"))))
+    except OSError:
+        rows = []
+    done = [{"time": row["time"], **{key: int(row.get(key) or 0) for key in ("scanned", "new")}}
+            for row in rows if row.get("time") and row.get("status") != "hata"]
+    last = state.get("last")
+    if last and all(row["time"] != last["time"] for row in done):
+        done.append(last)
+    return done[-RUNS_SHOWN:]
+
+
 def status(folder: str | os.PathLike) -> dict:
-    """Programın gösterebileceği özet: {"feeds": sorunlu kaynaklar (`problems`), "gaps": boşluklar}."""
-    return {"feeds": problems(load(folder)), "gaps": gaps(folder)}
+    """Programın gösterebileceği özet: {"feeds": sorunlu kaynaklar (`problems`), "gaps": boşluklar}; tarama sağlığı
+    yazılmışsa ayrıca "sources" (`feeds`) ve "runs" (`runs`)."""
+    state = load(folder)
+    out = {"feeds": problems(state), "gaps": gaps(folder)}
+    return {**out, "sources": feeds(state), "runs": runs(folder, state)} if state.get("feeds") else out

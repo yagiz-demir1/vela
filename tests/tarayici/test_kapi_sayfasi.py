@@ -129,9 +129,10 @@ def test_background_request_during_logout_does_not_leave_settings_behind(site, m
     sign_in(page, site.url, "ayse@example.com")
     site.open()
     page.evaluate("() => localStorage.setItem('vela.tema', 'acik')")
-    with page.expect_response(lambda answer: answer.url.endswith("/api/surum")) as during:
+    # "?cikis": sayfanın açılışta kendi istediği sürüm cevabı geç gelirse onunla karışmasın
+    with page.expect_response(lambda answer: answer.url.endswith("/api/surum?cikis")) as during:
         page.evaluate("""() => { document.getElementById('siteden-cikis').requestSubmit();
-                         setTimeout(() => fetch('/api/surum').catch(() => {}), 300); }""")
+                         setTimeout(() => fetch('/api/surum?cikis').catch(() => {}), 300); }""")
     assert during.value.status == 401
     page.wait_for_url("**/kapi/giris")
     assert page.evaluate("() => localStorage.getItem('vela.tema')") is None
