@@ -646,6 +646,15 @@ def test_older_headlines_are_added_below_without_a_second_day_header(app, monkey
     app.page.wait_for_function(count, arg=600)
     assert app.page.locator("#basliklar-tablosu tr[data-gun]").count() == 1
     assert not app.page.is_visible("#basliklar-daha")
+    # Süzgeç değişince yeni liste gelene kadar düğme yok: iki süzgecin satırları karışmasın
+    app.page.click('#basliklar-tur [data-kod=""]')
+    app.page.wait_for_function(count, arg=500)
+    held = []
+    app.page.route("**/api/news?**", lambda route: held.append(route))
+    app.page.click('#basliklar-tur [data-kod="sirket"]')
+    app.page.wait_for_selector("#basliklar-daha", state="hidden")
+    held[0].continue_()
+    app.page.wait_for_selector("#basliklar-daha", state="visible")
     assert app.problems == []
 
 

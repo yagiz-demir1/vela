@@ -45,7 +45,7 @@ def _headline_source(code: str, scan: dict | None, health: dict, reads: dict) ->
     own = reads["sources"].get(code) or {}
     row = scan or {"status": "yok" if health["status"] == "kayıt yok" else "tamam", "reads": "", "since": "", "detail": "",
                    "last_ok": max(reads["archive"], str(own.get("time") or "") if own.get("ok") else ""), "fresh": ""}
-    if not scan and own and not own.get("ok") and not reads["archive"]:
+    if not scan and own and not own.get("ok") and reads["archive"] < str(own.get("time") or ""):  # sonradan inen arşiv o okumanın yerini tutar
         row["status"] = "hata"
     elif row["status"] == "tamam" and health["status"] == "sessiz":
         row = {**row, "status": "sessiz", "since": health["newest_utc"] or ""}

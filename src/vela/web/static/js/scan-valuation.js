@@ -27,6 +27,7 @@ let only = ''; // yalnız ucuzlar ya da pahalılar
 let shown = false; // "Ucuzluk" seçili mi
 let sorting = null;
 let request = 0; // eski taramanın geç gelen cevabı yeni tabloyu ezmesin
+let waiting = false; // hesap sürerken "Ucuzluk"a yeniden basmak ikinci hesabı başlatmasın
 let openSymbol = () => {};
 let rules = { cheap_percentile: 25, expensive_percentile: 75, cheap_relative: 0.8, expensive_relative: 1.25,
   min_peers: 3 };
@@ -39,6 +40,7 @@ function status(text) {
 export function setValuationSymbols(results) {
   symbols = results.map((row) => row.symbol);
   request += 1;
+  waiting = false;
   last = null;
   only = '';
   sorting.reset();
@@ -141,6 +143,7 @@ function drawPeriodNote() {
 async function run() {
   status('Analiz ediliyor… (sektördeki şirketlerin finansalları da indirilir; ilk seferde birkaç dakika sürebilir)');
   const mine = ++request;
+  waiting = true;
   try {
     const data = await fetchValuation(symbols.slice(0, MAX_SYMBOLS));
     if (mine !== request) return;
@@ -154,6 +157,8 @@ async function run() {
       failed.length && `Analiz edilemeyen: ${failed.join(', ')}`].filter(Boolean).join(' · '));
   } catch (error) {
     if (mine === request) status(error.message);
+  } finally {
+    if (mine === request) waiting = false;
   }
 }
 
@@ -163,6 +168,6 @@ export function setupValuation({ onOpenSymbol } = {}) {
   $('tarama-teknik').addEventListener('click', () => show(false));
   $('tarama-degerleme-baslat').addEventListener('click', () => {
     show(true);
-    if (!last) run();
+    if (!last && !waiting) run();
   });
 }

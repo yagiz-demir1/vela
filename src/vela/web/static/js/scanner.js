@@ -28,9 +28,10 @@ const COLUMNS = ['symbol', 'name', 'close', 'degisim', 'rsi14', 'sma200_uzaklik'
 const priceFormat = new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 let openSymbol = () => {};
-let universesLoaded = false;
+let universes = null; // evren listesinin sözü; okunamazsa yeniden denenir
 let results = []; // son taramanın satırları
-let lastDay = ''; // en yeni satırın günü; eskide kalan satır işaretlenir
+let lastDay = ''; // en yeni satırın günü
+let marketDays = new Map(); // pazar → o pazarın en yeni günü; kendi pazarının gerisinde kalan satır işaretlenir
 let sorting = null;
 let request = 0; // geç gelen eski tarama yenisini ezmesin
 
@@ -38,27 +39,41 @@ function setStatus(text, kind) {
   setBoxStatus('tarama-durum', text, kind);
 }
 
-async function loadUniverses() {
-  if (universesLoaded) return;
+// Borsaların tatili farklıdır, kripto hafta sonu da işlem görür: gün, sembolün ekine göre ("THYAO.IS" → ".IS") karşılaştırılır.
+const marketOf = (symbol) => /(?:\.[A-Z]+|-[A-Z]+|=[A-Z])$/.exec(symbol)?.[0] ?? '';
+
+function setDays() {
+  marketDays = new Map();
+  for (const { symbol, date } of results) {
+    const market = marketOf(symbol);
+    if (date > (marketDays.get(market) ?? '')) marketDays.set(market, date);
+  }
+  lastDay = [...marketDays.values()].sort().at(-1) ?? '';
+}
+
+async function fillUniverses() {
   const select = $('tarama-evren');
-  const universes = await fetchUniverses().catch(() => []);
-  for (const universe of universes) {
+  const lists = await fetchUniverses().catch(() => []);
+  for (const universe of lists) {
     const option = element('option', '', `${universe.name} (${universe.count})`);
     option.value = universe.name;
     select.append(option);
   }
-  if (universes.some((u) => u.name === 'BIST30')) select.value = 'BIST30';
-  universesLoaded = universes.length > 0;
+  if (lists.some((u) => u.name === 'BIST30')) select.value = 'BIST30';
+  if (!lists.length) universes = null;
 }
+
+const loadUniverses = () => (universes ??= fillUniverses());
 
 function resultRow(result) {
   const row = element('tr');
   row.dataset.sembol = result.symbol;
   row.title = `${result.symbol} grafiğini aç`;
   const name = ownText('td', 'ad-hucresi', result.name);
-  if (result.date && result.date < lastDay) { // hissenin son mumu ötekilerden eski
-    const day = element('small', 'eski-gun', isoDay(result.date));
-    day.title = `Son verisi ${isoDay(result.date)} tarihinde: güncel değil.`;
+  if (result.date && result.date < lastDay) {
+    const old = result.date < marketDays.get(marketOf(result.symbol));
+    const day = element('small', `satir-gunu${old ? ' eski' : ''}`, isoDay(result.date));
+    if (old) day.title = `Son verisi ${isoDay(result.date)} tarihinde: güncel değil.`;
     name.append(day);
   }
   const rsi = element('td');
@@ -92,14 +107,16 @@ async function run() {
     return;
   }
   const mine = ++request;
-  const universe = $('tarama-evren').value;
   $('tarama-baslat').disabled = true;
+  await loadUniverses(); // sayfa yeni açıldıysa liste henüz gelmemiş olabilir
+  if (mine !== request) return;
+  const universe = $('tarama-evren').value;
   setStatus(`${universe} taranıyor… (ilk taramada eksik veriler indirilir)`, 'calisiyor');
   try {
     const data = await runScan(condition, universe, $('tarama-sektor').value);
     if (mine !== request) return;
     results = data.results;
-    lastDay = results.reduce((last, row) => (row.date > last ? row.date : last), '');
+    setDays();
     sorting.reset();
     renderSummary(data);
     renderRows();

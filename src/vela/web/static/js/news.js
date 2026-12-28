@@ -119,6 +119,7 @@ function setUpdated(text = '') {
 async function load({ more = false } = {}) {
   const mine = ++page.request;
   const { own, ...filters } = page.filters;
+  if (!more) $('basliklar-daha').hidden = true; // yeni liste gelmeden basılırsa iki süzgecin satırları karışırdı
   try {
     const data = await fetchNews({ ...filters, symbol: own ? page.getSymbol() : '', zone: shownZone(), limit: LIMIT, offset: more ? page.shown : 0 });
     if (mine !== page.request) return null;

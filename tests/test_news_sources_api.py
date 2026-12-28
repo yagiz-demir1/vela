@@ -95,3 +95,13 @@ def test_refresh_remembers_which_source_was_read(tmp_path, monkeypatch):
     reads = news_sync.last_reads(path)
     assert reads["archive"] == reads["list"] == "2026-12-20T10:05:00Z"
     assert reads["sources"]["kap"] == {"time": "2026-12-20T10:00:00Z", "ok": True}  # 30 dakika dolmadan yeniden okunmaz
+
+
+def test_an_old_archive_download_does_not_hide_a_failed_read(client):
+    """G-1990: arşiv bir kez inmiş olsa da sonradan okunamayan kaynak hatalıdır; hatadan sonra inen arşiv yerini tutar."""
+    path = Path(os.environ["VELA_NEDENSELLIK_DIR"]) / news_sync.STATE_FILE
+    state = json.loads(path.read_text(encoding="utf-8"))
+    state["reads"]["kap"]["ok"] = False
+    for archive, expected in (("2026-12-19T10:00:00Z", "hata"), ("2026-12-20T10:00:00Z", "tamam")):
+        path.write_text(json.dumps({**state, "archive_read_utc": archive}), encoding="utf-8")
+        assert _read(client)[1]["kap"]["status"] == expected

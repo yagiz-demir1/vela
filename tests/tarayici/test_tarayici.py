@@ -1,5 +1,7 @@
 """G-101: Tarayıcı sayfası tarayıcı testleri (sahte veri: tests/tarayici/sunucu.py)."""
 
+import json
+
 from test_arastirma import link_ai
 
 
@@ -193,7 +195,6 @@ VALUATION = {
 
 
 def test_valuation_table_shows_history_sector_and_verdict(app):
-    import json
     open_scanner(app)
     assert not app.page.is_visible("#tarama-degerleme-baslat")  # tarama yapılmadan yok
     run_scan(app, "close > 0", universe="BIST30")
@@ -239,6 +240,21 @@ def test_valuation_table_shows_history_sector_and_verdict(app):
     rows.nth(0).click()
     assert app.page.is_visible("#grafik")
     app.wait_for_legend("ASELS.IS")
+    assert app.problems == []
+
+
+def test_opening_valuation_again_does_not_start_a_second_analysis(app):
+    """G-1992: hesap dakikalar sürebilir; Teknik'e dönüp yeniden "Ucuzluk"a basmak aynı hesabı bir daha istemez."""
+    asked, held = [], []
+    app.page.route("**/api/scan/valuation", lambda route: (asked.append(1), held.append(route)))
+    open_scanner(app)
+    run_scan(app, "close > 0", universe="BIST30")
+    for button in ("#tarama-degerleme-baslat", "#tarama-teknik", "#tarama-degerleme-baslat"):
+        app.page.click(button)
+    app.page.wait_for_timeout(300)
+    assert len(asked) == 1
+    held[0].fulfill(status=200, content_type="application/json", body=json.dumps(VALUATION))
+    app.page.wait_for_selector("#tarama-degerleme-tablosu tbody tr[data-sembol]")
     assert app.problems == []
 
 
@@ -389,7 +405,38 @@ def test_a_row_whose_last_candle_is_older_is_marked(app):
     open_scanner(app)
     run_scan(app, "close > 0", universe="BIST30")
     rows = app.page.locator("#tarama-sonuclari tr[data-sembol]")
-    assert rows.nth(0).locator(".eski-gun").count() == 1 and rows.nth(1).locator(".eski-gun").count() == 0
+    assert rows.nth(0).locator(".satir-gunu.eski").count() == 1 and rows.nth(1).locator(".satir-gunu").count() == 0
     assert "23 Aralık kapanışı" in app.page.inner_text("#tarama-ozet")
     assert "ABC.IS" in app.page.inner_text("#tarama-durum")
+    assert app.problems == []
+
+
+def test_markets_with_other_trading_days_are_not_called_old(app):
+    """G-1992: kripto hafta sonu da işlem görür; cuma kapanışı olan hissenin günü yazar ama "güncel değil" denmez."""
+    row = {"name": "Ad", "close": 10.0, "degisim": 0.01, "rsi14": 44.4, "sma200_uzaklik": None, "puan": 12}
+    days = {"THYAO.IS": "2026-12-25", "ASELS.IS": "2026-12-18", "BTC-USD": "2026-12-27"}
+    answer = {"universe": "BIST30", "sector": None, "total": 3, "count": 3, "errors": {},
+              "results": [{**row, "symbol": symbol, "date": day} for symbol, day in days.items()]}
+    app.page.route("**/api/scan?**", lambda route: route.fulfill(status=200, json=answer))
+    open_scanner(app)
+    run_scan(app, "close > 0", universe="BIST30")
+    marks = app.page.locator("#tarama-sonuclari tr[data-sembol]").evaluate_all(
+        "rows => rows.map(r => r.querySelector('.satir-gunu')?.className ?? '')")
+    assert marks == ["satir-gunu", "satir-gunu eski", ""]
+
+
+def test_an_example_clicked_before_the_lists_arrive_waits_for_them(app):
+    """G-1992: örnekler evren listesinden önce görünür; hemen basılırsa tarama listeyi bekler."""
+    held, asked = [], []
+    app.open()
+    app.page.route("**/api/research/universes", lambda route: held.append(route))
+    app.page.route("**/api/scan?**", lambda route: (asked.append(route.request.url), route.continue_()))
+    app.open_market("tarayici")
+    app.page.click("#tarama-ornekleri button >> nth=0")
+    app.page.wait_for_timeout(200)
+    assert held and not asked
+    for route in held:
+        route.continue_()
+    app._wait("() => document.getElementById('tarama-durum').dataset.durum === 'tamam'", None, 60_000, "Tarama bitmedi")
+    assert len(asked) == 1 and "universe=BIST30" in asked[0]
     assert app.problems == []
