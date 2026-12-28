@@ -1,5 +1,6 @@
 """G-2020: "Stratejiyi test et" adımları: Şans → Parametre → Çapraz → Final (sentetik fiyat; ağa çıkılmaz)."""
 
+import sqlite3
 import threading
 import time
 
@@ -11,10 +12,14 @@ from fastapi.testclient import TestClient
 from test_research_api import BASE, MA, OWN, in_process
 
 from vela.research import exam, exam_store, store
+from vela.research.evaluate import NO_INTEREST_NOTE
 from vela.results.db import count_trials
 from vela.ui import watchlists
+from vela.ui.saved_strategies import uses_layers
 from vela.validation.robustness import kept_score
 from vela.web.app import create_app
+from vela.web.assumptions import Assumptions
+from vela.web.exam_api import candidate_assumptions, final_chance, read_subject
 
 OTHERS = ["THYAO.IS", "ASELS.IS", "KCHOL.IS", "SAHOL.IS", "TUPRS.IS", "BIMAS.IS", "EREGL.IS", "SISE.IS"]
 CUTOFF = "2024-01-01"
@@ -386,3 +391,88 @@ def test_requests_are_checked(bench):
     assert b.start("12; drop").status_code == 422
     assert b.client.get("/api/strategy-exam/99").status_code == 404
     assert b.client.post("/api/strategy-exam/99/stop", headers=OWN).status_code == 404
+
+
+# --- inceleme bulguları ---
+
+def test_positional_name_is_not_part_of_the_candidate():
+    settings = {"symbols": ["A"], "timeframe": None, "cost_bps": 10.0, "assumptions": None, "former": None, "list": "x"}
+    named = MA.replace('ad="Ortalama üstü"', '"Bir"')
+    assert exam.fingerprint(named, settings) == exam.fingerprint(named.replace("Bir", "İki"), settings)
+
+
+def test_stopped_test_continues_from_another_record_of_the_same_rules(bench):
+    b = bench()
+    record, other = b.candidate(), b.candidate("# not\n" + MA.replace("Ortalama üstü", "Yeni ad"))
+    number = b.run(record)["id"]
+    # yarım kalmış hâl: stratejinin kendisi ve ilk komşusu ölçülmüş
+    stored = exam_store.get(b.db, number)
+    with sqlite3.connect(b.db) as conn:
+        conn.execute("DELETE FROM research_candidates WHERE id = (SELECT MAX(id) FROM research_candidates WHERE session_id = ?)",
+                     (stored["session_id"],))
+        conn.execute("UPDATE research_candidates SET final = NULL")
+    waiting = {step: {"status": "bekliyor"} for step in ("parametre", "capraz", "final")}
+    exam_store.update(b.db, number, status="durduruldu", steps={**stored["steps"], **waiting})
+    result = b.run(other)
+    assert result["id"] == number and result["status"] == "bitti", result["message"]
+    assert len(result["steps"]["parametre"]["neighbours"]) == 2
+
+
+def test_daily_choice_over_a_weekly_code_holds_in_the_cross_step(bench):
+    b = bench()
+    result = b.run(b.candidate("# Mum: 1w\n" + MA, timeframe="1d"))
+    row = b.client.get(f"/api/history/{result['steps']['capraz']['lists'][0]['history_id']}").json()
+    assert "timeframe" not in row["assumptions"]
+
+
+def test_a_list_that_was_measured_stays_in_the_cross_step(bench):
+    """Bitmiş listenin sonucu görülüp test durdurularak kolay listeye geçilemez."""
+    b = bench(flat=OTHERS)
+    watchlists.save_watchlist("Kolay", ["GARAN.IS", "AKBNK.IS", "ISCTR.IS", "YKBNK.IS", "HALKB.IS", "VAKBN.IS", "ARCLK.IS"])
+    record = b.candidate()
+    b.fail = {"ARCLK.IS"}
+    first = b.run(record, lists=("Diğer", "Kolay"))
+    assert first["steps"]["capraz"]["error"] and first["steps"]["capraz"]["measured"] == ["Diğer"]
+    b.fail = set()
+    second = b.run(record, lists=("Kolay",))
+    assert second["lists"] == ["Diğer", "Kolay"] and {row["list"] for row in second["steps"]["capraz"]["lists"]} == {"Diğer", "Kolay"}
+
+
+def test_list_record_keeps_the_symbols_it_was_tested_with(bench):
+    b = bench()
+    watchlists.save_watchlist("Bankalar", ["GARAN.IS", "AKBNK.IS"])
+    batch = b.client.post("/api/strategy/batch", headers=OWN, json={"code": MA, "universe": "Bankalar", "cost_bps": 10})
+    record = str(batch.json()["history_id"])
+    before = read_subject(b.db, record)
+    watchlists.save_watchlist("Bankalar", ["GARAN.IS", "AKBNK.IS", "ISCTR.IS"])
+    after = read_subject(b.db, record)
+    assert after.symbols == before.symbols and after.fingerprint == before.fingerprint
+    watchlists.delete_watchlist("Bankalar")
+    assert read_subject(b.db, record).fingerprint == before.fingerprint
+
+
+def test_layered_strategy_is_one_candidate_in_both_record_kinds():
+    layered = Assumptions(cash="rate", limits="none").model_dump()
+    code = '@strateji(ad="K")\ndef k(f, g, p):\n    return [spot(1.0)]\n'
+    assert uses_layers(code)
+    assert candidate_assumptions(code, ["GARAN.IS"], Assumptions().model_dump()) == candidate_assumptions(code, ["GARAN.IS"], layered)
+    assert candidate_assumptions(MA, ["GARAN.IS"], None) == Assumptions().model_dump()
+
+
+def test_old_final_without_the_idle_cash_curve_has_no_probability():
+    curve = [{"time": 604800 * week, "value": 1 + 0.001 * week + 0.01 * (week % 3)} for week in range(100)]
+    hold = [{"time": 604800 * week, "value": 1 + 0.01 * (week % 5)} for week in range(100)]
+    result = {"curves": {"equity": curve, "benchmark_equity": hold}}
+    assert final_chance(result, "none") is not None
+    assert final_chance(result, "rate") is None
+    assert final_chance({**result, "notes": [NO_INTEREST_NOTE]}, "rate") is not None
+    assert final_chance({"curves": None}, "none") is None
+
+
+def test_a_failed_read_does_not_block_later_searches(bench, monkeypatch):
+    b = bench()
+    record = b.candidate()
+    monkeypatch.setattr("vela.web.research_api.session_universe", lambda session: 1 / 0)
+    assert b.run(record)["status"] == "hata"
+    monkeypatch.undo()
+    b.candidate(PLAIN)  # 409 dönmez

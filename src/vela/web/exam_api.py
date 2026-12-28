@@ -19,18 +19,21 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from vela.data.history import default_test_start
+from vela.data.membership import INDEX_TAGS
 from vela.research import bars, exam, exam_store, store
+from vela.research.evaluate import NO_INTEREST_NOTE
 from vela.research.param_grid import code_params
 from vela.research.param_map import MIN_TRADES
 from vela.results import history
 from vela.results.db import count_finalists
-from vela.ui.saved_strategies import strategy_name
+from vela.ui.saved_strategies import strategy_name, uses_layers
 from vela.validation.cross_symbol import summarize
 from vela.validation.luck import ALPHA, chance_p_values, timing_returns
 from vela.validation.robustness import kept_score, label
 from vela.web.assumptions import Assumptions, native_currency
 from vela.web.batch_api import StrategyBatch
 from vela.web.history_api import ORIGIN_PATTERN, code_as_tested
+from vela.web.layered_measure import layered_assumptions
 from vela.web.research_api import ResearchEngine
 from vela.web.universe import universe
 
@@ -73,19 +76,23 @@ class Subject:
             "cost_bps": self.cost_bps, "assumptions": self.assumptions})
 
 
-def _assumptions(stored: dict | None) -> dict:
-    """Kayıttaki varsayımlar; geçmişin ek alanları (risk, mum, vergi…) hariç. Varsayımsız eski oturum varsayılandır."""
-    return Assumptions(**{key: value for key, value in (stored or {}).items() if key in Assumptions.model_fields}).model_dump()
+def candidate_assumptions(code: str, symbols: list[str], stored: dict | None) -> dict:
+    """Kayıttaki varsayımlar; geçmişin ek alanları (risk, mum, vergi…) hariç. Varsayımsız eski oturum varsayılandır.
+    Katmanlı stratejide hesapta geçerli olanlar: atölye isteneni, tek test geçerli olanı saklar."""
+    own = Assumptions(**{key: value for key, value in (stored or {}).items() if key in Assumptions.model_fields})
+    return (layered_assumptions(own, symbols)[0] if uses_layers(code) else own).model_dump()
 
 
 def _from_session(record: str, code: str, session: dict) -> Subject:
     if session["timeframe"] in bars.HOURLY:
         raise Refused("Saatlik stratejide strateji testi kapalı: çapraz test ve final o mumda çalışmıyor.")
     return Subject(record, code, strategy_name(code), session["universe"], session["former"], session["universe_name"],
-                   session["timeframe"], session["cost_bps"], _assumptions(session["assumptions"]), session["start_date"])
+                   session["timeframe"], session["cost_bps"],
+                   candidate_assumptions(code, session["universe"], session["assumptions"]), session["start_date"])
 
 
-def _from_history(record: str, row: dict) -> Subject:
+def _from_history(record: str, row: dict, tested: list[str]) -> Subject:
+    """`tested`: liste testinde sonucu olan semboller; liste sonradan değişse ya da silinse de aday aynıdır."""
     stored = row["assumptions"]
     if not row["code"]:
         raise Refused("Bu kaydın kodu saklanmamış: stratejiyi yeniden test et.")
@@ -97,6 +104,8 @@ def _from_history(record: str, row: dict) -> Subject:
         raise Refused("Final sınırı değiştirilmiş sonuçta strateji testi kapalı: sabit sınırla yeniden test et.")
     if row["kind"] in ("tek", "tarama"):
         symbols, former = [row["target"]], None
+    elif tested and row["target"] not in INDEX_TAGS:
+        symbols, former = tested, None
     else:
         try:
             members = universe(row["target"])
@@ -104,10 +113,10 @@ def _from_history(record: str, row: dict) -> Subject:
             raise Refused("Bu sonucun listesi artık yok: stratejiyi yeniden test et.") from None
         symbols = [symbol for symbol in members.symbols if symbol not in members.former]
         former = members.former if members.index else None
-    assumptions = _assumptions(stored)
+    code = code_as_tested(row)
+    assumptions = candidate_assumptions(code, symbols, stored)
     start = row["start"] if row["period"] == "gelistirme" else default_test_start(
         symbols + (former or []), native_currency(symbols, assumptions["currency"]))
-    code = code_as_tested(row)
     return Subject(record, code, strategy_name(code), symbols, former, row["target"], stored.get("timeframe"), row["cost_bps"],
                    assumptions, start)
 
@@ -116,7 +125,8 @@ def read_subject(results_db: str, record: str) -> Subject:
     """Kaydın adayı. Kayıt yoksa KeyError, test edilemiyorsa Refused."""
     kind, _, number = record.partition("-")
     if not number:
-        return _from_history(record, history.get_result(results_db, int(kind)))
+        rows = (history.result_detail(results_db, int(kind)) or {}).get("rows") or []
+        return _from_history(record, history.get_result(results_db, int(kind)), [row["symbol"] for row in rows])
     candidate = store.get_candidate(results_db, int(number.rpartition(".")[2]))
     if candidate["result"] is None:
         raise Refused("Bu deneme hata vermiş: önce kodu düzelt.")
@@ -127,6 +137,19 @@ def _short(values: dict) -> dict:
     return {key: values.get(key) for key in KEPT}
 
 
+def final_chance(result: dict, cash: str) -> float | None:
+    """Final sonucunun tek başına şans olasılığı. Boştaki paranın eğrisi saklanmamış eski finalde (G-885'ten önce) None:
+    faiz beceri sayılırdı."""
+    curves = result.get("curves")
+    if not curves:
+        return None
+    idle = curves.get("cash_equity")
+    if cash == "rate" and not idle and not any(note.startswith(NO_INTEREST_NOTE) for note in result.get("notes") or []):
+        return None
+    timing = timing_returns(curves["equity"], curves["benchmark_equity"], idle)
+    return None if timing is None else float(chance_p_values([timing])[0])
+
+
 class ExamRun:
     """Bir testin koşusu (arka plan iş parçacığında). Her adımın sonucu bitince yazılır; hüküm bir kez verilir."""
 
@@ -135,13 +158,15 @@ class ExamRun:
         self.engine, self.batch, self.request = engine, batch, request
         self.stop = threading.Event()
         self.record = exam_store.get(results_db, number)
+        # Sürdürülen test ölçülmüş kodla sürer: aynı aday başka bir kayıttan, başka ad ya da yorumla gelmiş olabilir.
+        self.code = subject.code if self.record["candidate_id"] is None else self._own()["code"]
 
     def run(self, todo: list[str]) -> None:
         try:
             for step in todo:
                 if self.stop.is_set():
                     raise Stopped
-                self._save(step, {"status": "calisiyor"})
+                self._save(step, {**self.steps[step], "status": "calisiyor"})
                 self._save(step, self._measure(step))
                 if step == "sans" and self.steps["sans"].get("error"):  # kod ölçülemedi: öteki adımların dayanağı yok
                     exam_store.update(self.db, self.number, status="hata", message=self.steps["sans"]["error"])
@@ -165,7 +190,7 @@ class ExamRun:
     def _leave(self, status: str, message: str) -> None:
         for step, result in self.steps.items():
             if result["status"] == "calisiyor":
-                self.steps[step] = {"status": "bekliyor"}
+                self.steps[step] = {**result, "status": "bekliyor"}
         exam_store.update(self.db, self.number, status=status, message=message, steps=self.steps)
 
     def _measure(self, step: str) -> dict:
@@ -173,9 +198,9 @@ class ExamRun:
             return {"sans": self._chance_step, "parametre": self._param_step, "capraz": self._cross_step,
                     "final": self._final_step}[step]()
         except HTTPException as exc:
-            return {"status": "yok", "error": str(exc.detail)}
+            return {**self.steps[step], "status": "yok", "error": str(exc.detail)}
         except ValueError as exc:
-            return {"status": "yok", "error": str(exc)}
+            return {**self.steps[step], "status": "yok", "error": str(exc)}
 
     # --- Şans ---
 
@@ -193,7 +218,7 @@ class ExamRun:
     def _new_session(self) -> None:
         own = self.subject
         session_id = store.create_session(
-            self.db, f"Strateji testi: {own.name}", own.symbols, own.list_name, 1 + len(exam.neighbours(own.code)), own.cost_bps,
+            self.db, f"Strateji testi: {own.name}", own.symbols, own.list_name, 1 + len(exam.neighbours(self.code)), own.cost_bps,
             assumptions=own.assumptions, source="sinav", former=own.former, start_date=own.start, origin=own.record,
             timeframe=own.timeframe)
         self.record.update(session_id=session_id, candidate_id=None)
@@ -202,7 +227,7 @@ class ExamRun:
     def _chance_step(self) -> dict:
         if self.record["candidate_id"] is None:
             self._new_session()
-            own = self._run_codes([self.subject.code])[0]
+            own = self._run_codes([self.code])[0]
             if own["error"]:
                 raise ValueError(own["error"])
             self.record["candidate_id"] = own["id"]
@@ -222,7 +247,7 @@ class ExamRun:
     # --- Parametre ---
 
     def _param_step(self) -> dict:
-        codes = exam.neighbours(self.subject.code)
+        codes = exam.neighbours(self.code)
         if not codes:
             return {"status": "yok", "score": None, "neighbours": []}
         rows = {row["code"]: row for row in self._run_codes(codes)}
@@ -234,7 +259,7 @@ class ExamRun:
 
         around = [rows[code] for code in codes]
         score = kept_score(measured(self._own()) or 0.0, [measured(row) for row in around])
-        return {"status": exam.ROBUST_STATUS[label(score)], "score": score, "params": code_params(self.subject.code),
+        return {"status": exam.ROBUST_STATUS[label(score)], "score": score, "params": code_params(self.code),
                 "sharpe": measured(self._own()),
                 "neighbours": [{"params": code_params(row["code"]), "sharpe": measured(row), "error": row["error"]} for row in around]}
 
@@ -247,8 +272,9 @@ class ExamRun:
         for name in self.record["lists"]:
             if self.stop.is_set():
                 raise Stopped
-            body = StrategyBatch(code=own.code, universe=name, cost_bps=own.cost_bps, assumptions=Assumptions(**own.assumptions),
-                                 cross=True, discovery=sorted(discovery), origin=own.record, timeframe=own.timeframe)
+            body = StrategyBatch(code=self.code, universe=name, cost_bps=own.cost_bps, assumptions=Assumptions(**own.assumptions),
+                                 cross=True, discovery=sorted(discovery), origin=own.record,
+                                 timeframe=own.timeframe or bars.DAILY)  # boş kalırsa kodun kendi mumu kullanılırdı
             body._excess = {}
             answer = self.batch(self.request, body)
             discovery.update(answer["discovery"])
@@ -257,8 +283,11 @@ class ExamRun:
                     rows[row["symbol"]], excess[row["symbol"]] = row, body._excess[row["symbol"]]
             lists.append({"list": name, "history_id": answer["history_id"], **{
                 key: answer["cross"][key] for key in ("tested", "beat", "median_excess_return", "verdict")}})
+            measured = exam.cross_lists(self.steps["capraz"], [name])
+            self._save("capraz", {**self.steps["capraz"], "measured": measured})
         summary = summarize(list(rows.values()), pd.DataFrame(excess), discovery)
-        return {"status": exam.CROSS_STATUS[summary["verdict"]], "summary": summary, "lists": lists}
+        return {"status": exam.CROSS_STATUS[summary["verdict"]], "summary": summary, "lists": lists,
+                "measured": self.steps["capraz"]["measured"]}
 
     # --- Final ---
 
@@ -274,9 +303,7 @@ class ExamRun:
             self.engine.open_final(self.record["candidate_id"])
             opened = self._own()
         result, finalists = opened["final"], max(1, count_finalists(self.db))
-        curves = result.get("curves") or {}
-        timing = timing_returns(curves["equity"], curves["benchmark_equity"], curves.get("cash_equity")) if curves else None
-        p = None if timing is None else float(chance_p_values([timing])[0])
+        p = final_chance(result, self.subject.assumptions["cash"])
         status, adjusted = exam.final_verdict(result, p, finalists)
         return {"status": status, "p": p, "adjusted_p": adjusted, "finalists": finalists, "cutoff": result["cutoff"],
                 "opened_at": opened["final_at"], "first_date": result["first_date"], "last_date": result["last_date"],
@@ -298,7 +325,7 @@ def opened_final(results_db: str, fingerprint: str) -> dict | None:
 def register_exam_routes(app: FastAPI, *, results_db: str, engine: ResearchEngine, batch: Callable,
                          check_own_page: Callable[[Request], None]) -> None:
     """`batch`: toplu testin işlevi (`register_batch_routes`)."""
-    guard = threading.Lock()
+    guard = threading.RLock()
     live: dict[str, ExamRun | None] = {"run": None}
 
     def subject_of(record: str) -> Subject:
@@ -307,9 +334,10 @@ def register_exam_routes(app: FastAPI, *, results_db: str, engine: ResearchEngin
         except KeyError:
             raise HTTPException(404, f"Kayıt bulunamadı: {record}") from None
 
-    def shown(stored: dict) -> dict:
+    def shown(number: int) -> dict:
         """Sayfaya giden biçim. Program kapanınca yarım kalan test durdurulmuş görünür."""
-        run = live["run"]
+        with guard:  # kayıt ile koşu aynı andan: biten test bir an "durduruldu" görünmesin
+            stored, run = exam_store.get(results_db, number), live["run"]
         running = stored["status"] == "calisiyor"
         here = running and run is not None and run.number == stored["id"]
         answer = {key: stored[key] for key in ("id", "record", "name", "lists", "candidate_id", "created_at", "message", "steps")}
@@ -340,17 +368,20 @@ def register_exam_routes(app: FastAPI, *, results_db: str, engine: ResearchEngin
             stored = exam_store.find(results_db, subject.fingerprint)
             if live["run"] is not None:
                 if stored is not None and live["run"].number == stored["id"]:
-                    return shown(stored)
+                    return shown(stored["id"])
                 raise HTTPException(409, "Başka bir strateji testi çalışıyor; bitmesini bekle ya da durdur.")
             stored = stored or exam_store.create(results_db, subject.fingerprint, subject.record, subject.name, lists)
-            todo = exam.pending(stored["steps"], lists != stored["lists"])
+            lists = exam.cross_lists(stored["steps"]["capraz"], lists)
+            todo = exam.pending(stored["steps"], set(lists) != set(stored["lists"]))
             if not todo:
-                return shown(stored)
+                return shown(stored["id"])
             steps = {name: {"status": "bekliyor"} if name in todo else step for name, step in stored["steps"].items()}
+            if measured := stored["steps"]["capraz"].get("measured"):
+                steps["capraz"]["measured"] = measured
             kept = lists if "capraz" in todo else stored["lists"]
             exam_store.update(results_db, stored["id"], status="calisiyor", message="", lists=kept, steps=steps)
             run = live["run"] = ExamRun(results_db, stored["id"], subject, engine, batch, request)
-            answer = shown(run.record)
+            answer = shown(stored["id"])
             threading.Thread(target=work, args=(run, todo), daemon=True).start()
         return answer
 
@@ -360,12 +391,12 @@ def register_exam_routes(app: FastAPI, *, results_db: str, engine: ResearchEngin
             stored = exam_store.find(results_db, subject_of(record).fingerprint)
         except Refused as exc:
             return {"exam": None, "refused": str(exc)}
-        return {"exam": shown(stored) if stored else None, "refused": None}
+        return {"exam": shown(stored["id"]) if stored else None, "refused": None}
 
     @app.get("/api/strategy-exam/{number}")
     def exam_read(number: int) -> dict:
         try:
-            return shown(exam_store.get(results_db, number))
+            return shown(number)
         except KeyError as exc:
             raise HTTPException(404, exc.args[0]) from None
 

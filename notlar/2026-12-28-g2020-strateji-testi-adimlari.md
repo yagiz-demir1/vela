@@ -22,8 +22,8 @@ Her sayı ayarının %20 altı ve üstü (tam sayıda en az 1). 3 ayara kadar b�
 kullanıcının ayarı durur. Hata veren ya da 3'ten az işlem yapan komşu 0 sayılır.
 
 ## Karar: çapraz test
-Birden çok liste tek hüküm alır, iki listedeki sembol bir kez sayılır. Hükmü olan adım başka listeyle yinelenmez; yalnız
-sembolü yetmeyen test yeni listeyle koşar.
+Birden çok liste tek hüküm alır, iki listedeki sembol bir kez sayılır. Hükmü olan adım başka listeyle yinelenmez.
+Sembolü yetmeyen ya da yarım kalan teste liste eklenir; ölçülmüş liste çıkarılamaz, çünkü sonucu görülmüştür.
 
 ## Kalan
 - Finalin öteki kapıları (tek testte "Final", adaydaki düğme) ekranla birlikte G-2021'de kapanır. O zamana kadar oradan

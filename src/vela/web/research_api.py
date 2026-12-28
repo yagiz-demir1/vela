@@ -301,6 +301,7 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
 
     def measure(session_id: int, codes: list[str], stop: threading.Event) -> None:
         """G-2020: kodları çağıranın iş parçacığında ölçer; süren bir arama varsa bitmesini bekler."""
+        symbols = session_universe(store.get_session(results_db, session_id)).symbols  # sıra alınmadan: hata sırayı kilitlemesin
         while True:
             with guard:
                 if active["session"] is None:
@@ -309,8 +310,7 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             if stop.wait(0.5):
                 store.update_session(results_db, session_id, "durduruldu", "Kullanıcı durdurdu.")
                 return
-        session = store.get_session(results_db, session_id)
-        background(session_id, session_universe(session).symbols, ExamProposer(codes), stop, codes)
+        background(session_id, symbols, ExamProposer(codes), stop, codes)
 
     def chance(candidate_id: int) -> dict:
         found = chances(results_db, old_cash).get(candidate_id, {"p": None, "edge": None})

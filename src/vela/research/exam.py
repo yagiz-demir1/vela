@@ -72,6 +72,7 @@ def _rules(code: str) -> str:
         if isinstance(node, ast.FunctionDef):
             for decorator in node.decorator_list:
                 if isinstance(decorator, ast.Call):
+                    decorator.args = decorator.args[1:]  # `@strateji("Ad")`
                     decorator.keywords = [item for item in decorator.keywords if item.arg != "ad"]
         if isinstance(node, (ast.FunctionDef, ast.Module)) and node.body and ast.get_docstring(node) is not None:
             node.body = node.body[1:]
@@ -96,10 +97,15 @@ def fingerprint(code: str, settings: dict) -> str:
 
 def pending(steps: dict[str, dict], new_lists: bool) -> list[str]:
     """Düğmeye basınca koşacak adımlar. Hükmü olan adım yinelenmez: kalan çapraz test başka listeyle denenemez, yalnız
-    sembolü yetmeyen (hükümsüz) test yeni listeyle yeniden koşar."""
+    sembolü yetmeyen (hükümsüz) test yeni liste eklenince yeniden koşar."""
     waiting = [name for name in STEPS if steps[name]["status"] in ("bekliyor", "calisiyor") or steps[name].get("error")]
     if new_lists and steps["capraz"]["status"] == "yok" and "capraz" not in waiting:
         waiting.append("capraz")
     if waiting and steps["final"]["status"] == "acilmadi":
         waiting.append("final")
     return [name for name in STEPS if name in waiting]
+
+
+def cross_lists(step: dict, chosen: list[str]) -> list[str]:
+    """Çapraz testin listeleri: ölçülmüş liste çıkarılamaz (sonucu görülmüştür), yenileri eklenir."""
+    return list(dict.fromkeys([*step.get("measured", []), *chosen]))
