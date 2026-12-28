@@ -76,10 +76,10 @@ def test_escape_closes_only_the_list_and_not_the_menu_around_it(app):
     app.open()
     app.page.click("#sekme-sonuc")
     app.page.click("#test-ayarlari")
-    app.page.click("#strateji-donem")
-    app.page.wait_for_function("() => document.getElementById('strateji-donem').matches(':open')")
+    app.page.click("#strateji-mum")
+    app.page.wait_for_function("() => document.getElementById('strateji-mum').matches(':open')")
     app.page.keyboard.press("Escape")  # ilk Esc yalnız listeyi kapatır
-    app.page.wait_for_function("() => !document.getElementById('strateji-donem').matches(':open')")
+    app.page.wait_for_function("() => !document.getElementById('strateji-mum').matches(':open')")
     assert app.page.is_visible("#test-ayar-menusu")
     app.page.keyboard.press("Escape")
     assert app.page.is_hidden("#test-ayar-menusu")

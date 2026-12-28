@@ -1,6 +1,6 @@
 // Strateji testi paneli (G-095): Python kodu, "Test et", özet kartları, notlar, metrik tablosu, sermaye eğrileri
 // ve işlem listesi. Grafikte al/sat işareti yok (29.11); işlemler "İşlem listesi" sekmesinde.
-// Test sabit final sınırına uyar (G-045): varsayılan geliştirme dönemi; final uyarıyla seçilir.
+// Test sabit final sınırına uyar (G-045): geliştirme dönemi ölçülür; final dönemi yalnız strateji testinde açılır (G-2021).
 // G-103: Kaydet ve "Kayıtlı stratejilerim" sekmesi (aç, sil).
 // G-108: "Toplu test" sekmesi ayrı modülde (strategy-batch.js); buradan sadece bağlanır.
 
@@ -9,7 +9,7 @@ import { BEST_TRADES_LABEL, bestTradesNote } from './best-trades.js';
 import { createChart, LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
 import {
   postStrategyTest, fetchStrategyPeriods, fetchSavedStrategies, fetchSavedStrategy, saveStrategy, deleteSavedStrategy,
-  fetchFinalLooks, postStrategyToday,
+  postStrategyToday,
 } from './api.js';
 import { setupBatchTest, showBatchTab } from './strategy-batch.js';
 import { setupStrategyBuilder } from './strategy-builder.js';
@@ -158,14 +158,13 @@ const TABS = {
 // Üstteki ayarlardan hangisi hangi sekmede işe yarar (06.12): kullanılmayan ayar o sekmede gösterilmez.
 // Toplu test ve tarama hep geliştirme dönemindedir; Kayıtlılar test yapmaz.
 const TAB_SETTINGS = {
-  kod: ['donem', 'mum', 'maliyet', 'varsayim', 'karsilastir'], sonuc: ['donem', 'mum', 'maliyet', 'varsayim', 'karsilastir'],
+  kod: ['mum', 'maliyet', 'varsayim', 'karsilastir'], sonuc: ['mum', 'maliyet', 'varsayim', 'karsilastir'],
   toplu: ['maliyet', 'varsayim'],
   kayitli: [], alarm: [],
 };
 
 function showTabSettings(name) {
   const used = TAB_SETTINGS[name] ?? [];
-  $('strateji-donem').closest('label').hidden = !used.includes('donem');
   $('strateji-mum').closest('label').hidden = !used.includes('mum');
   $('strateji-maliyet').closest('label').hidden = !used.includes('maliyet');
   $('varsayimlar').hidden = !used.includes('varsayim');
@@ -174,7 +173,7 @@ function showTabSettings(name) {
 }
 
 // --- Açılır menüler (10.12: çubuk sadeleştirildi) ----------------------------
-// "⚙ Test ayarları ▾": dönem, maliyet, varsayımlar, risk. G-897: "Diğer ▾" kalktı, sekmeleri doğrudan görünür.
+// "⚙ Test ayarları ▾": mum, tarih aralığı, maliyet, varsayımlar, risk. G-897: "Diğer ▾" kalktı, sekmeleri doğrudan görünür.
 const MENUS = [['test-ayarlari', 'test-ayar-menusu']];
 
 function closeMenus(except = null) {
@@ -216,7 +215,7 @@ function setupMenus() {
   window.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeMenus(); });
   // Menüden pencere açan ya da sekme seçen düğmeler menüyü kapatır (Dönem/Maliyet değiştirirken açık kalır).
   for (const id of ['varsayimlar', 'risk-ayarlari', 'strateji-karsilastir']) $(id).addEventListener('click', () => closeMenus());
-  for (const id of ['strateji-donem', 'strateji-mum', 'strateji-maliyet', 'test-baslangic', 'test-bitis', 'test-siniri']) {
+  for (const id of ['strateji-mum', 'strateji-maliyet', 'test-baslangic', 'test-bitis', 'test-siniri']) {
     $(id).addEventListener('change', showTestSummary);
   }
   $('test-ayarlari').addEventListener('click', showDefaultPeriods);
@@ -233,14 +232,13 @@ function setupMenus() {
 
 // Düğmenin üstünde seçili test ayarlarının özeti: "Geliştirme · 10 bps · risk".
 function showTestSummary() {
-  const period = $('strateji-donem').selectedOptions[0]?.textContent ?? '';
   const risk = riskLabel() ? ' · risk' : '';
   const cost = $('strateji-maliyet').disabled ? 'piyasa maliyeti' : `${costBps()} bps`; // Varsayımlar: piyasaya göre
   const range = $('test-baslangic').value || $('test-bitis').value ? ' · tarih aralığı' : '';
   const boundary = $('test-siniri').value ? ' · final sınırı değişti' : '';
   const bar = $('strateji-mum').value;
   const barText = bar === '1d' ? '' : ` · ${barLabel(bar)}`; // G-1472
-  $('test-ayar-ozet').textContent = `${period}${barText}${range}${boundary} · ${cost}${risk}`;
+  $('test-ayar-ozet').textContent = `Geliştirme${barText}${range}${boundary} · ${cost}${risk}`;
 }
 
 // G-395: Test ayarları açılınca seçili sembolün varsayılan dönemleri tarih alanlarının altına yazılır.
@@ -690,7 +688,6 @@ function showComparison(result) {
   $('strateji-katmanlar').hidden = true;
   showTab('sonuc');
   renderEquityChart();
-  showFinalLooks(); // G-912: finalde karşılaştırılan her strateji bir bakış
 }
 
 // --- Test et -------------------------------------------------------------------
@@ -710,7 +707,6 @@ async function runTest() {
     code: editorCode(),
     symbol: panel.getSymbol(),
     timeframe: $('strateji-mum').value, // G-1472, G-1771: saatlik sadece kriptoda
-    period: $('strateji-donem').value,
     cost_bps: costBps(),
     assumptions: getAssumptions(),
     benchmark: getBenchmark(), // G-341
@@ -739,7 +735,6 @@ async function runTest() {
     renderEquityChart();
     $('rapor-indir').disabled = false;
     setStatus('', 'tamam');
-    if (result.period === 'final') showFinalLooks(); // G-912: sayı arttı
   } catch (error) {
     setStatus(error.message, 'hata');
   } finally {
@@ -887,42 +882,11 @@ export async function loadSaved() {
   body.replaceChildren(...rows);
 }
 
-// G-912: final seçiliyken şimdiye kadar kaç kez bakıldığı (ekran, toplu test, araştırma); sınır aşılınca uyarı güçlenir.
-let finalLooksRun = 0; // her çağrıda artar: geç gelen eski cevap yeni sayının üstüne yazmaz
-async function showFinalLooks() {
-  const run = ++finalLooksRun;
-  const box = $('final-bakis');
-  if ($('strateji-donem').value !== 'final') {
-    box.hidden = true;
-    return;
-  }
-  let looks;
-  try {
-    looks = await fetchFinalLooks();
-  } catch {
-    if (run === finalLooksRun) box.hidden = true; // sayı okunamadı: üstteki genel uyarı yine görünür
-    return;
-  }
-  if (run !== finalLooksRun) return; // bu arada dönem değişti ya da sayı yeniden soruldu
-  let text = `Final dönemine şimdiye kadar ${looks.count} kez bakıldı (ekran, toplu test ve araştırma birlikte).`;
-  if (looks.count >= looks.limit) {
-    text += ` Bu, ${looks.limit} bakışlık sınıra ulaştı: aynı veriye her bakış onu biraz daha "görülmüş" yapar, `
-      + 'final sonucu da iyimser çıkabilir. Asıl kontrol, yeni gelen veriyle ileri test.';
-  }
-  box.textContent = text;
-  box.hidden = false;
-}
-
 function setupControls() {
   $('strateji-test-et').addEventListener('click', runTest);
   $('rapor-indir').addEventListener('click', downloadReport);
   $('islem-csv').addEventListener('click', downloadTrades);
   $('strateji-kaydet').addEventListener('click', saveCurrent);
-  const period = $('strateji-donem');
-  period.addEventListener('change', () => {
-    $('final-uyarisi').hidden = period.value !== 'final';
-    showFinalLooks();
-  });
 }
 
 export function setupStrategyPanel({ getSymbol, onOpenSymbol }) {
@@ -938,7 +902,7 @@ export function setupStrategyPanel({ getSymbol, onOpenSymbol }) {
   setupStrategyBuilder({ writeCode, runTest }); // G-129, G-200
   setupStrategyCompare({ // G-131 (toplu) ve 07.12 (seçili sembolde)
     getCode: editorCode, getCost: costBps, onOpenSymbol, getSymbol,
-    getPeriod: () => $('strateji-donem').value, showComparison,
+    showComparison,
   });
   setupPortfolioTab({ getCode: editorCode, getSymbol }); // 07.12; G-1430: atölye sayfası
   setupFactorTab({ getCost: costBps, onOpenSymbol }); // G-390

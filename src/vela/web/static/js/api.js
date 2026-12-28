@@ -96,11 +96,6 @@ export function fetchStrategyPeriods(symbol) {
   return getJson(`/api/strategy/periods?${new URLSearchParams({ symbol })}`);
 }
 
-export function fetchFinalLooks() {
-  // G-912: final dönemine şimdiye kadar kaç kez bakıldığı ve uyarı sınırı
-  return getJson('/api/strategy/final-looks');
-}
-
 export async function postStrategyTest(payload) {
   // G-095: kod çalıştıran istek JSON olmalı (G-094 güvenlik kuralı); hata mesajı sunucunun Türkçe metnidir.
   const response = await request('/api/strategy/test', {
@@ -178,8 +173,11 @@ export const fetchParamLimits = () => getJson('/api/research/param-limits'); // 
 export const fetchActiveResearch = () => getJson('/api/research/active'); // G-906: süren oturumun ilerlemesi
 export const startResearch = (payload) => sendJson('POST', '/api/research/start', payload);
 export const stopResearch = (id) => sendJson('POST', `/api/research/${encodeURIComponent(id)}/stop`);
-export const runFinalTest = (candidateId) => sendJson('POST', `/api/research/candidates/${encodeURIComponent(candidateId)}/final`);
-
+// G-2021: strateji testi (Şans → Parametre → Çapraz → Final). `record`: Sonuç geçmişi anahtarı (`originOf`).
+export const strategyExamOf = (record) => getJson(`/api/strategy-exam?${new URLSearchParams({ record })}`);
+export const fetchStrategyExam = (id) => getJson(`/api/strategy-exam/${encodeURIComponent(id)}`);
+export const startStrategyExam = (record, lists) => sendJson('POST', '/api/strategy-exam', { record, lists });
+export const stopStrategyExam = (id) => sendJson('POST', `/api/strategy-exam/${encodeURIComponent(id)}/stop`);
 
 export const fetchScanPresets = () => getJson('/api/scan/presets'); // G-520: hazır koşul menüsü
 

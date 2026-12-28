@@ -48,7 +48,7 @@ const STEPS = [
       '1. "Test et"e bas: kural seçili sembolün geliştirme döneminde, işlem maliyetleriyle test edilir.',
       '2. Sonuç sekmesi açılır: getiri, en büyük düşüş ve al-tut farkı. Fark eksiyse kural bu dönemde sadece '
         + 'beklemekten geride kalmıştır.',
-      '3. Kuralı "Kaydet" ile sakla. "Final" dönemi (Test ayarları) ayrılmış veridir; en sonda bir kez bak.',
+      '3. Kuralı "Kaydet" ile sakla. Raporda "Stratejiyi test et"e bas: ayrılmış final dönemi yalnız orada, bir kez açılır.',
     ],
     target: () => $('strateji-test-et'),
   },

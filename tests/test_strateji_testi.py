@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from final_period import open_final
 from test_research_api import BASE, MA, OWN, in_process
 
 from vela.research import exam, exam_store, store
@@ -216,8 +217,8 @@ def test_strategy_that_fails_elsewhere_does_not_reach_the_final(bench):
     result = b.run(b.candidate())
     assert result["steps"]["sans"]["status"] == "gecti" and result["steps"]["capraz"]["status"] == "kaldi"
     assert result["steps"]["final"]["status"] == "acilmadi" and result["steps"]["final"]["reason"] == ["capraz"]
-    # testin kendi adayı eski düğmenin yolundan da açılamaz
-    assert b.client.post(f"/api/research/candidates/{result['candidate_id']}/final", headers=OWN).status_code == 400
+    # G-2021: finali açan başka adres yok
+    assert b.client.post(f"/api/research/candidates/{result['candidate_id']}/final", headers=OWN).status_code in (404, 405)
     assert not b.saw_final() and count_trials(b.db, "final") == 0
 
 
@@ -262,7 +263,7 @@ def test_candidate_that_already_opened_the_final_does_not_open_it_again(bench):
     b = bench()
     record = b.candidate()
     number = record.partition("-")[2]
-    old = b.client.post(f"/api/research/candidates/{number}/final", headers=OWN)
+    old = open_final(b.client, number)
     assert old.status_code == 200
     seen = sum(day >= pd.Timestamp(CUTOFF) for day in b.last_dates)
     result = b.run(record)

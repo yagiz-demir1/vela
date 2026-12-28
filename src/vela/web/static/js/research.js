@@ -12,7 +12,7 @@ import { beats, percent, decimal, isoDay, tone } from './format.js';
 import { $, element, messageRow, splitDataWarning, statusItem, tipMark, warningSign } from './dom.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { EXAMPLE_GROUPS, OWN_CODE_EXAMPLES } from './own-code-examples.js';
-import { historySummary, showReport } from './history-detail.js';
+import { historySummary } from './history-detail.js';
 import { sentFields, showSent } from './sent-test.js';
 import { giveAiRequest } from './ai-request.js';
 import { t } from './i18n.js';
@@ -21,7 +21,6 @@ import { BAR_NAMES, borrowBar, choose as chooseBar, chosenBar, setupBars } from 
 import { buildsOwnRules, chosenMode, modeButtons, openRules, rulesTest, setupRules } from './research-rules.js';
 import { chooseUniverse, loadUniverses, setupSymbolPicker, universeRequest } from './research-symbols.js';
 import { runItem } from './report-source.js';
-import { reportIsOpen } from './report-window.js';
 import { candidateActions } from './research-candidate.js';
 import { loadSavedList, loadTrackings, loadTrackLists, setupSavedList } from './research-saved.js';
 import { setupTabs, showCount, showTab } from './research-tabs.js';
@@ -501,7 +500,7 @@ const summaries = rowSummaries({
 
 /** Özetin ve raporun sayfadan istedikleri (history-detail.js). */
 const tools = {
-  actions: (source) => candidateActions(source, { openInEditor, onFinal: finalOpened }),
+  actions: (source) => candidateActions(source, { openInEditor }),
   fail: (error) => renderError(error.message),
   source: ({ candidate_id: id }) => {
     const row = $('aday-tablosu').querySelector(`tr[data-aday="${id}"]`); // arama sürerken tablo yeniden çizilir
@@ -544,19 +543,6 @@ function openWanted({ session, candidates }) {
     page.settled = session.id;
     if (candidates.length === 1 && summaries.key() === null) summaries.show(String(candidates[0].id), { sliding: false, scroll: false });
   }
-}
-
-/** Final sonucu kaydedildi: tablo, açık özet ve açıksa rapor yeni sonuçla çizilir. */
-async function finalOpened(id) {
-  await refresh();
-  const candidate = page.data?.candidates.find((item) => item.id === id);
-  if (!candidate) return;
-  if (summaries.key() === String(id)) {
-    summaries.close(false);
-    summaries.show(String(id), { sliding: false, scroll: false });
-  }
-  const item = runItem(page.data.session, candidate);
-  if (reportIsOpen(item.id)) await showReport(item, tools).catch(tools.fail); // bu arada açılan başka rapor yerinde kalır
 }
 
 function render() {
@@ -722,7 +708,7 @@ function openInEditor(code) {
   showPage(null);
 }
 
-/** G-830: başka sayfadan: oturumu açar, adayın özetini gösterir (kaydet, final). */
+/** G-830: başka sayfadan: oturumu açar, adayın özetini gösterir (kaydet). */
 export function openResearchCandidate(sessionId, candidateId) {
   stopPolling();
   ++page.refreshToken;

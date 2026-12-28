@@ -6,6 +6,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from final_period import open_final
 from test_research_api import wait_done
 from test_saatlik_test import FAST, PEEK, hourly_candles
 from test_saatlik_test import run as chart_run
@@ -181,7 +182,7 @@ def test_hourly_peeking_is_caught_and_the_final_period_stays_closed(client):
     _, candidate = measure(client, PEEK, ["BTCUSDT"], timeframe="1h")
     assert candidate["decision"] == "geleceğe bakıyor"
     _, candidate = measure(client, FAST, ["BTCUSDT"], timeframe="1h")
-    answer = client.post(f"/api/research/candidates/{candidate['id']}/final", headers=OWN)
+    answer = open_final(client, candidate['id'])
     assert answer.status_code == 400 and "final dönemi kapalı" in answer.json()["detail"]
 
 

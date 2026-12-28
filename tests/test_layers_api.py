@@ -9,6 +9,8 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from final_period import open_final
+
 from vela.data.rates import _REPO_RATES_DIR
 from vela.ui import saved_strategies
 from vela.web.app import create_app
@@ -158,7 +160,7 @@ def test_research_report_final_and_chance_curve(client):
     assert result["layers"]["rows"][1]["short"] and "alt" not in result
     assert candidate["chance_p"] is not None
     assert result["without_best"]["total_return"] < result["metrics"]["total_return"]
-    final = client.post(f"/api/research/candidates/{candidate['id']}/final", headers=OWN)
+    final = open_final(client, candidate['id'])
     assert final.status_code == 200, final.text
     assert final.json()["first_date"] >= "2022-01-01" and final.json()["layers"]["rows"]
 
