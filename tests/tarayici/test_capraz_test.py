@@ -24,7 +24,7 @@ def run(app):
 def test_cross_test_tab_sits_right_of_strategy_ideas(app):
     app.open()
     app.page.click("#sayfa-atolye")
-    names = app.page.locator("#atolye-sekmeleri button").all_text_contents()
+    names = app.page.locator("#test-sekmeleri button").all_text_contents()
     # G-830 (Yağız 19.12): Parametre arama, Strateji fikirleri ile Çapraz test arasında
     assert names.index("Çapraz test") == names.index("Parametre arama") + 1 == names.index("Geriye dönük test") + 2
     app.open_workshop("capraz")

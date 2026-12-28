@@ -1073,6 +1073,9 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 /* G-1040: alt başlıkta yalnız seçili sayfa dolu; ötekiler sade, üzerine gelince zemin belirir. */
 .alt-baslik .dugme[aria-pressed="false"] { color: var(--ikincil); background: transparent; border-color: transparent; }
 .alt-baslik .dugme[aria-pressed="false"]:hover { color: var(--parlak); background: var(--kontrol-ust); }
+/* G-2025: atölyenin içindeki ikinci şerit üsttekinden sade: seçili test dolu beyaz değil, zemini belirgin. */
+#test-sekmeleri { border-bottom: 0; background: transparent; padding-bottom: 0; }
+#test-sekmeleri .dugme[aria-pressed="true"] { color: var(--parlak); background: var(--kontrol-ust); border-color: transparent; }
 
 /* Temettü, bilanço ve bölünme işaretleri (07.12, events.js) */
 .olay-katmani { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
@@ -2038,8 +2041,8 @@ button.takvim-satir[aria-expanded="true"] { background: var(--kontrol); }
   .nedensel-sebep.nedensel-soluk { display: none; }
   .nedensel-sebep > :nth-child(3) { text-align: right; }
   .nedensel-sebep > :nth-child(4) { grid-column: 2; }
-  #atolye-sekmeleri { overflow-x: auto; scrollbar-width: none; } /* sığmayan sekmeler bütün sayfayı yana kaydırmasın */
-  #atolye-sekmeleri .dugme { flex: none; }
+  :is(#atolye-sekmeleri, #test-sekmeleri) { overflow-x: auto; scrollbar-width: none; } /* sığmayan sekmeler bütün sayfayı yana kaydırmasın */
+  :is(#atolye-sekmeleri, #test-sekmeleri) .dugme { flex: none; }
   #nedensel-sekmeler { overflow-x: auto; scrollbar-width: none; }
   #nedensel-mcp .genis { display: none; }
   #nedensel-mcp .dar { display: inline; }

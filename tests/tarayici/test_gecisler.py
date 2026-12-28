@@ -15,6 +15,8 @@ def open_group_page(app, group, name):
     button = {"atolye": "#sayfa-atolye", "market": "#sayfa-piyasa-bakisi", "tarama": "#sayfa-tarama-sistemleri",
               "haberler": "#sayfa-haberler"}[group]
     app.page.click(button)
+    if not app.page.is_visible(f"#sayfa-{name}"):  # G-2025: testler atölyenin içinde ikinci başlıkta
+        app.page.click("#sayfa-strateji-testi")
     app.page.click(f"#sayfa-{name}")
     app.page.wait_for_selector(f"#{name}", state="visible")
 
@@ -38,7 +40,8 @@ def test_sub_heading_bar_and_bottom_tab_content_animate(app):
     app.open()
     app.page.click("#sayfa-atolye")
     assert app.page.eval_on_selector("#atolye-sekmeleri", ANIMATION) == "adiBarAc"
-    app.page.click("#sayfa-arastirma")
+    app.page.click("#sayfa-strateji-testi")
+    assert app.page.eval_on_selector("#test-sekmeleri", ANIMATION) == "adiBarAc"
     app.page.click("#sayfa-anasayfa")
     app.strategy_tab("sonuc")
     assert app.page.eval_on_selector("#alt-sonuc", ANIMATION) == "adiGorunurAc"
