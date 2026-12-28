@@ -24,7 +24,7 @@ from typing import Any, Callable
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 
-from vela.causal import block_sources, five_years, influence, linked, market_reasons, news_pack, news_times, news_verdicts, similar_days, weekly
+from vela.causal import block_sources, company_reasons, five_years, influence, linked, market_reasons, news_pack, news_times, news_verdicts, similar_days, weekly
 from vela.data import calendar, company_filings, daily_series, event_effect, market_names, news, news_files, pack_sync, rates
 from vela.data.corporate_actions import get_corporate_actions
 from vela.data.symbols import get_symbol
@@ -128,7 +128,8 @@ def register_causality_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         layers, no_pack = _layers(symbol, sector)
         own, unread = ([], []) if sector else filed(symbol, closes[symbol].index)
         try:
-            found = five_years.answer(symbol, closes, sector=sector, layers=layers, filed=own,
+            found = five_years.answer(symbol, closes, sector=sector, layers=layers, filed=own, read=None if sector else company_reasons.of(symbol),
+                                      unfiled=bool(unread) or not company_filings.complete(symbol),
                                       reasons=market_reasons.of(market_names.market(get_symbol(symbol)["exchange"])))
         except five_years.TooShort as error:
             raise short(error) from error

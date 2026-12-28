@@ -69,15 +69,25 @@ def _kap_rows(folder: Path, stamp: int) -> dict[str, list[dict]]:
     return kap_history.read(folder)
 
 
-def _kap(symbol: str, folder: str | os.PathLike | None) -> list[dict]:
-    """KAP geçmişi; paket inmediyse ya da dosya bozuksa boş (arşiv yine okunur)."""
+def _kap_table(folder: str | os.PathLike | None) -> dict[str, list[dict]] | None:
+    """KAP geçmişi; paket inmediyse ya da dosya bozuksa None."""
     from vela.data import pack_sync
 
     folder = Path(folder or pack_sync.default_dir())
     try:
-        rows = _kap_rows(folder, (folder / kap_history.FILE).stat().st_mtime_ns).get(symbol, [])
+        return _kap_rows(folder, (folder / kap_history.FILE).stat().st_mtime_ns)
     except (OSError, EOFError, ValueError, KeyError, zlib.error):
-        return []
+        return None
+
+
+def complete(symbol: str, folder: str | os.PathLike | None = None) -> bool:
+    """BIST hissesinin geçmişi elde mi: paket inmediyse yalnız başlık arşivi vardır, eski bildirimler görünmez."""
+    return not symbol.endswith(".IS") or _kap_table(folder) is not None
+
+
+def _kap(symbol: str, folder: str | os.PathLike | None) -> list[dict]:
+    """Şirketin KAP geçmişi; geçmiş yoksa boş (arşiv yine okunur)."""
+    rows = (_kap_table(folder) or {}).get(symbol, [])
     # özet konunun aynısıysa ("Yeni İş İlişkisi: Yeni İş İlişkisi") bir kez yazılır
     return [{"at": row["at"], "codes": [], "title": kap.title("", row["subject"], "" if row["summary"] == row["subject"] else row["summary"]).strip(),
              "url": kap.DETAIL_URL.format(index=row["index"])} for row in rows]

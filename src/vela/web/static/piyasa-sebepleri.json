@@ -1,5 +1,24 @@
 [
  {
+  "day": "2026-12-17",
+  "markets": [
+   "US"
+  ],
+  "title": {
+   "tr": "Yapay zekâ hisselerinde toparlanma",
+   "en": "AI stocks rebound",
+   "de": "KI-Aktien erholen sich"
+  },
+  "why": {
+   "tr": "Yapay zekâ hisselerindeki yükseliş borsayı günler süren kayıptan çıkardı.",
+   "en": "A rally in AI stocks lifted the market after days of losses.",
+   "de": "Eine Rally bei KI-Aktien zog den Markt nach Tagen voller Verluste nach oben."
+  },
+  "sources": [
+   "https://www.clickorlando.com/business/2026/12/18/asian-benchmarks-mostly-rise-after-an-ai-stock-rally-sent-wall-street-higher/"
+  ]
+ },
+ {
   "day": "2026-11-23",
   "markets": [
    "US"
@@ -36,6 +55,83 @@
   },
   "sources": [
    "https://www.ig.com/uk/news-and-trade-ideas/what-held-up-when-wall-street-sold-off-261125"
+  ]
+ },
+ {
+  "day": "2026-11-20",
+  "markets": [
+   "JP"
+  ],
+  "title": {
+   "tr": "Yapay zekâ satışı Asya'ya yayıldı",
+   "en": "AI sell-off spreads to Asia",
+   "de": "KI-Ausverkauf erfasst Asien"
+  },
+  "why": {
+   "tr": "Wall Street'teki yapay zekâ satışı Asya'nın çip hisselerine ve SoftBank'a sıçradı.",
+   "en": "Wall Street's AI sell-off spread to Asian chipmakers and SoftBank.",
+   "de": "Der KI-Ausverkauf der Wall Street griff auf asiatische Chipwerte und SoftBank über."
+  },
+  "sources": [
+   "https://investinglive.com/stock-market-update/nikkei-slides-4-5-and-kospi-tumbles-as-wall-street-s-ai-reversal-hits-asian-chipmakers/"
+  ]
+ },
+ {
+  "day": "2026-11-17",
+  "markets": [
+   "UK"
+  ],
+  "title": {
+   "tr": "Yapay zekâ kaygısı",
+   "en": "AI uncertainty",
+   "de": "Unsicherheit um KI"
+  },
+  "why": {
+   "tr": "Yapay zekâ hisselerindeki belirsizlik ve karışık iş gücü verisi satış getirdi.",
+   "en": "Uncertainty over AI stocks and mixed labour data weighed on shares.",
+   "de": "Unsicherheit um KI-Aktien und gemischte Arbeitsmarktdaten belasteten die Kurse."
+  },
+  "sources": [
+   "https://www.rttnews.com/3715423/ftse-100-drops-0-8-on-ai-uncertainty-mixed-labor-data.aspx"
+  ]
+ },
+ {
+  "day": "2026-11-09",
+  "markets": [
+   "US"
+  ],
+  "title": {
+   "tr": "Petrol fiyatı geriledi",
+   "en": "Oil prices fall",
+   "de": "Ölpreise geben nach"
+  },
+  "why": {
+   "tr": "Petrol geriledi; borsa geçen haftaki kaybının bir bölümünü geri aldı.",
+   "en": "Oil fell and the market recovered part of last week's losses.",
+   "de": "Öl gab nach, und die Börse holte einen Teil der Verluste der Vorwoche auf."
+  },
+  "sources": [
+   "https://www.dailypress.com/2026/11/09/financial-markets-nvidia/"
+  ]
+ },
+ {
+  "day": "2026-11-06",
+  "markets": [
+   "JP"
+  ],
+  "title": {
+   "tr": "Yapay zekâya kısıtlama kaygısı",
+   "en": "Worries over AI regulation",
+   "de": "Sorge um KI-Regulierung"
+  },
+  "why": {
+   "tr": "Wall Street'teki düşüşün ardından yapay zekâ hisseleri satıldı.",
+   "en": "AI stocks were sold after the fall on Wall Street.",
+   "de": "Nach dem Kursrutsch an der Wall Street wurden KI-Aktien verkauft."
+  },
+  "sources": [
+   "https://english.news.cn/20261106/6d0f4f2c06af4398b23c617674e0c750/c.html",
+   "https://www.clickondetroit.com/business/2026/11/06/japans-stock-benchmark-nikkei-tumbles-more-than-6-after-trading-opens/"
   ]
  },
  {
@@ -78,6 +174,25 @@
   ]
  },
  {
+  "day": "2026-11-04",
+  "markets": [
+   "TR"
+  ],
+  "title": {
+   "tr": "Küresel olumlu hava",
+   "en": "Positive global mood",
+   "de": "Gute Stimmung weltweit"
+  },
+  "why": {
+   "tr": "Küresel piyasalardaki olumlu hava ve banka hisselerine artan talep endeksi yükseltti.",
+   "en": "A positive mood in global markets and demand for bank stocks lifted the index.",
+   "de": "Gute Stimmung an den Weltmärkten und Nachfrage nach Bankaktien hoben den Index."
+  },
+  "sources": [
+   "https://www.bursadabugun.com/haber/borsa-gunu-yukselisle-tamamladi-1961184.html"
+  ]
+ },
+ {
   "day": "2026-10-30",
   "markets": [
    "US"
@@ -94,6 +209,83 @@
   },
   "sources": [
    "https://www.dtnpf.com/agriculture/web/ag/news/world-policy/article/2026/10/30/wall-street-drops-worst-day-since"
+  ]
+ },
+ {
+  "day": "2026-09-16",
+  "markets": [
+   "TR"
+  ],
+  "title": {
+   "tr": "Yatırım fonlarında ödeme krizi",
+   "en": "Payment crisis at investment funds",
+   "de": "Zahlungskrise bei Investmentfonds"
+  },
+  "why": {
+   "tr": "Bazı yatırım fonları para çekme taleplerini zamanında ödeyemedi; kaygı bütün borsaya yayıldı.",
+   "en": "Some investment funds could not pay withdrawals on time; the worry spread across the market.",
+   "de": "Einige Investmentfonds konnten Auszahlungen nicht rechtzeitig leisten; die Sorge erfasste den ganzen Markt."
+  },
+  "sources": [
+   "https://gazeteoksijen.com/ekonomi/bist-100-yuzde-5in-uzerinde-geriledi-mayis-ayindan-bu-yana-gorulen-en-sert-gunluk-kayip-289600"
+  ]
+ },
+ {
+  "day": "2026-08-04",
+  "markets": [
+   "US"
+  ],
+  "title": {
+   "tr": "Güçlü kârlar ve ucuzlayan petrol",
+   "en": "Strong profits and cheaper oil",
+   "de": "Starke Gewinne und billigeres Öl"
+  },
+  "why": {
+   "tr": "Şirketler güçlü kâr açıkladı, petrol geriledi; endeks rekor kırdı.",
+   "en": "Companies kept reporting strong profits and oil eased; the market hit records.",
+   "de": "Unternehmen meldeten starke Gewinne, Öl gab nach; der Markt erreichte Rekorde."
+  },
+  "sources": [
+   "https://www.kshb.com/news/national-politics/wall-street-rallies-to-records-pushing-s-p-500-up-1-8-as-profits-pile-up-and-oil-prices-ease",
+   "https://www.eptrail.com/2026/08/04/oil-prices-wall-street-trading/"
+  ]
+ },
+ {
+  "day": "2026-06-26",
+  "markets": [
+   "JP"
+  ],
+  "title": {
+   "tr": "OpenAI halka arzının gecikeceği haberi",
+   "en": "Report of a delay to OpenAI's IPO",
+   "de": "Bericht über Verzögerung des OpenAI-Börsengangs"
+  },
+  "why": {
+   "tr": "Haber SoftBank'ı sert düşürdü; satış bütün teknoloji hisselerine yayıldı.",
+   "en": "The report hit SoftBank hard and the selling spread to all technology stocks.",
+   "de": "Der Bericht traf SoftBank hart, der Ausverkauf erfasste alle Technologieaktien."
+  },
+  "sources": [
+   "https://economictimes.indiatimes.com/markets/us-stocks/news/japans-nikkei-ends-4-lower-as-softbank-tanks-on-openai-ipo-delay-report/articleshow/132009950.cms"
+  ]
+ },
+ {
+  "day": "2026-06-25",
+  "markets": [
+   "JP"
+  ],
+  "title": {
+   "tr": "Micron tahmini yapay zekâ hisselerini yükseltti",
+   "en": "Micron's forecast lifts AI stocks",
+   "de": "Micron-Prognose hebt KI-Aktien"
+  },
+  "why": {
+   "tr": "Micron'un güçlü tahmini yapay zekâ hisselerinde alım getirdi; endeks rekor kırdı.",
+   "en": "Micron's strong forecast set off buying in AI stocks and the index hit a record.",
+   "de": "Microns starke Prognose löste Käufe bei KI-Aktien aus; der Index erreichte ein Rekordhoch."
+  },
+  "sources": [
+   "https://economictimes.indiatimes.com/markets/us-stocks/news/nikkei-marks-record-closing-high-as-ai-shares-rally-on-micron-forecast/articleshow/131986893.cms"
   ]
  },
  {
@@ -155,6 +347,84 @@
   ]
  },
  {
+  "day": "2026-05-15",
+  "markets": [
+   "UK"
+  ],
+  "title": {
+   "tr": "İngiliz siyaseti tahvilleri sarstı",
+   "en": "UK politics unsettle bonds",
+   "de": "Britische Politik belastet Anleihen"
+  },
+  "why": {
+   "tr": "Burnham'ın dönüş ihtimali devlet tahvillerini sarstı; İran'da ateşkes kuşkusu da arttı.",
+   "en": "The prospect of a Burnham comeback rattled government bonds, and doubts grew over the Iran ceasefire.",
+   "de": "Eine mögliche Rückkehr Burnhams setzte Staatsanleihen zu, zudem wuchsen Zweifel an der Waffenruhe mit Iran."
+  },
+  "sources": [
+   "https://www.marketscreener.com/news/ftse-falls-as-burnham-comeback-jitters-hit-gilts-ce7f5bd2dc88f322",
+   "https://www.foreignpolicyjournal.com/2026/05/15/mining-stocks-drag-ftse-100-lower-as-gold-slides-1-4-on-renewed-iran-ceasefire-doubts/"
+  ]
+ },
+ {
+  "day": "2026-05-07",
+  "markets": [
+   "JP"
+  ],
+  "title": {
+   "tr": "Hürmüz'ün açılacağı umudu",
+   "en": "Hopes for reopening Hormuz",
+   "de": "Hoffnung auf Öffnung von Hormus"
+  },
+  "why": {
+   "tr": "Hürmüz Boğazı'nın yeniden açılacağı umudu ve bilançolar alım getirdi.",
+   "en": "Hopes of reopening the Strait of Hormuz and company earnings drew buyers.",
+   "de": "Die Hoffnung auf eine Öffnung der Straße von Hormus und gute Bilanzen lockten Käufer an."
+  },
+  "sources": [
+   "https://finance.yahoo.com/markets/world-indices/articles/japans-nikkei-roars-past-62-013104621.html"
+  ]
+ },
+ {
+  "day": "2026-05-06",
+  "markets": [
+   "UK"
+  ],
+  "title": {
+   "tr": "Barış umudu canlandı",
+   "en": "Peace hopes return",
+   "de": "Neue Friedenshoffnung"
+  },
+  "why": {
+   "tr": "İran savaşının biteceği umudu canlandı, petrol geriledi.",
+   "en": "Hopes for an end to the Iran war returned and oil pulled back.",
+   "de": "Die Hoffnung auf ein Ende des Iran-Kriegs kehrte zurück, Öl gab nach."
+  },
+  "sources": [
+   "https://www.marketscreener.com/news/ftse-100-higher-on-renewed-peace-hopes-ce7f58dddd8dfe2c",
+   "https://www.cityam.com/oil-price-pulls-back-and-ftse-100-rebounds-after-taco-trump-post/"
+  ]
+ },
+ {
+  "day": "2026-04-30",
+  "markets": [
+   "UK"
+  ],
+  "title": {
+   "tr": "Petrol geriledi, faiz sabit kaldı",
+   "en": "Oil eases, rates on hold",
+   "de": "Öl gibt nach, Zinsen bleiben"
+  },
+  "why": {
+   "tr": "Petrol geriledi ve İngiltere Merkez Bankası faizi değiştirmedi.",
+   "en": "Oil eased and the Bank of England held rates.",
+   "de": "Öl gab nach, und die Bank of England ließ die Zinsen unverändert."
+  },
+  "sources": [
+   "https://www.aol.co.uk/articles/ftse-100-rallies-oil-eases-161619550.html"
+  ]
+ },
+ {
   "day": "2026-04-08",
   "markets": [
    "US",
@@ -173,6 +443,45 @@
   },
   "sources": [
    "https://globalnews.ca/news/11769238/wall-street-global-markets-soar/"
+  ]
+ },
+ {
+  "day": "2026-04-08",
+  "markets": [
+   "JP"
+  ],
+  "title": {
+   "tr": "ABD ve İran iki haftalık ateşkes ilan etti",
+   "en": "US and Iran agree on a two-week ceasefire",
+   "de": "USA und Iran vereinbaren zweiwöchige Waffenruhe"
+  },
+  "why": {
+   "tr": "Ateşkes jeopolitik kaygıyı azalttı.",
+   "en": "The ceasefire eased geopolitical concerns.",
+   "de": "Die Waffenruhe dämpfte die geopolitischen Sorgen."
+  },
+  "sources": [
+   "https://www.marketscreener.com/news/japanese-stocks-rally-at-open-as-us-iran-agree-to-two-week-ceasefire-ce7e50dadb8bf326",
+   "https://www.marketscreener.com/news/japan-stocks-rise-as-us-iran-ceasefire-eases-geopolitical-concerns-ce7e50dadc8df02c"
+  ]
+ },
+ {
+  "day": "2026-04-01",
+  "markets": [
+   "JP"
+  ],
+  "title": {
+   "tr": "Savaşın yatışacağı umudu",
+   "en": "Hopes that the war will ease",
+   "de": "Hoffnung auf Entspannung im Krieg"
+  },
+  "why": {
+   "tr": "Trump'ın sözleri Orta Doğu'da gerilimin azalacağı beklentisini artırdı.",
+   "en": "Trump's comments raised bets that the Middle East war would ease.",
+   "de": "Trumps Äußerungen nährten die Erwartung einer Entspannung im Nahen Osten."
+  },
+  "sources": [
+   "https://www.marketscreener.com/news/japan-s-nikkei-jumps-after-trump-s-comments-raise-bets-for-middle-east-war-de-escalation-ce7e51dfd88af123"
   ]
  },
  {
@@ -211,6 +520,26 @@
   },
   "sources": [
    "https://www.cash.ch/news/markte-dax-taucht-nach-angriff-auf-energieanlagen-in-nahost-ab-920283"
+  ]
+ },
+ {
+  "day": "2026-03-19",
+  "markets": [
+   "UK"
+  ],
+  "title": {
+   "tr": "İran savaşı petrolü sıçrattı",
+   "en": "Iran war sends oil soaring",
+   "de": "Iran-Krieg treibt den Ölpreis"
+  },
+  "why": {
+   "tr": "İran'ın karşı saldırıları petrolü sıçrattı; faiz kararı öncesi satış geldi.",
+   "en": "Iran's counterattacks sent oil soaring, and shares were sold ahead of the rate decision.",
+   "de": "Irans Gegenangriffe ließen den Ölpreis steigen; vor dem Zinsentscheid wurde verkauft."
+  },
+  "sources": [
+   "https://www.express.co.uk/finance/personalfinance/2183980/ftse-100-oil-prices-rocket-iran-war",
+   "https://www.marketscreener.com/news/ftse-sinks-as-oil-spikes-before-boe-rate-decision-ce7e5eded889f325"
   ]
  },
  {
@@ -271,6 +600,26 @@
   ]
  },
  {
+  "day": "2026-02-09",
+  "markets": [
+   "JP"
+  ],
+  "title": {
+   "tr": "Başbakan Takaichi seçimi büyük farkla kazandı",
+   "en": "PM Takaichi wins the election by a landslide",
+   "de": "Takaichi gewinnt die Wahl haushoch"
+  },
+  "why": {
+   "tr": "İktidar partisi mecliste üçte iki çoğunluğu aldı; siyasi belirsizlik azaldı.",
+   "en": "The ruling party won a supermajority in parliament; political uncertainty eased.",
+   "de": "Die Regierungspartei errang eine Zweidrittelmehrheit; die politische Unsicherheit nahm ab."
+  },
+  "sources": [
+   "https://finance.yahoo.com/news/tokyo-benchmark-nikkei-225-jumps-023215251.html",
+   "https://www.aol.co.uk/articles/japanese-stocks-soar-pm-takaichi-041646495.html"
+  ]
+ },
+ {
   "day": "2026-02-06",
   "markets": [
    "US"
@@ -287,6 +636,26 @@
   },
   "sources": [
    "https://fortune.com/2026/02/06/stock-market-today-dow-50000-chips-airlines-rebound-gold-silver-bitcoin/"
+  ]
+ },
+ {
+  "day": "2026-02-03",
+  "markets": [
+   "JP"
+  ],
+  "title": {
+   "tr": "Teknoloji hisseleri toparlandı",
+   "en": "Tech stocks rebound",
+   "de": "Tech-Aktien erholen sich"
+  },
+  "why": {
+   "tr": "Güçlü bilançolar ve teknoloji hisselerindeki toparlanma endeksi rekora taşıdı.",
+   "en": "Strong earnings and a rebound in technology stocks took the index to a record.",
+   "de": "Starke Bilanzen und die Erholung der Technologieaktien hoben den Index auf ein Rekordhoch."
+  },
+  "sources": [
+   "https://www.japantimes.co.jp/business/2026/02/03/markets/nikkei-close-high/",
+   "https://investinglive.com:443/stock-market-update/japanese-stocks-surge-as-tech-rebounds-banks-boost-risk-appetite-kospi-rockets-20260203/"
   ]
  },
  {
@@ -462,6 +831,45 @@
   ]
  },
  {
+  "day": "2025-04-23",
+  "markets": [
+   "DE"
+  ],
+  "title": {
+   "tr": "Vergi kavgasında yumuşama umudu, SAP",
+   "en": "Hopes in the tariff dispute, SAP",
+   "de": "Hoffnung im Zollstreit, SAP"
+  },
+  "why": {
+   "tr": "Gümrük vergisi kavgasının yumuşayacağı umudu ve SAP'deki yükseliş Dax'ı taşıdı.",
+   "en": "Hopes that the tariff dispute would ease and a rally in SAP lifted the Dax.",
+   "de": "Die Hoffnung auf Entspannung im Zollstreit und die SAP-Rally hoben den Dax."
+  },
+  "sources": [
+   "https://www.finanzen.ch/nachrichten/aktien/aktien-frankfurt-dax-zieht-an-sap-erholungsrally-und-zollstreit-hoffnung-1034612100"
+  ]
+ },
+ {
+  "day": "2025-04-14",
+  "markets": [
+   "DE"
+  ],
+  "title": {
+   "tr": "Elektronik gümrük vergisinden muaf",
+   "en": "Electronics exempt from tariffs",
+   "de": "Elektronik von Zöllen ausgenommen"
+  },
+  "why": {
+   "tr": "Trump elektronik ürünleri yeni gümrük vergilerinin dışında bıraktı; borsalar yükseldi.",
+   "en": "Trump exempted electronics from the new tariffs; markets rose.",
+   "de": "Trump nahm Elektronik von den neuen Zöllen aus; die Börsen stiegen."
+  },
+  "sources": [
+   "https://timesofindia.indiatimes.com/business/international-business/global-markets-rally-as-trump-exempts-electronics-from-tariffs-dax-ftse-100-lead-gains/articleshow/120279102.cms",
+   "https://www.rttnews.com/3528447/dax-rises-2-8-as-stocks-rise-on-some-tariff-exemptions.aspx"
+  ]
+ },
+ {
   "day": "2025-04-10",
   "markets": [
    "DE",
@@ -483,6 +891,26 @@
   ]
  },
  {
+  "day": "2025-04-10",
+  "markets": [
+   "US"
+  ],
+  "title": {
+   "tr": "ABD–Çin ticaret gerilimi tırmandı",
+   "en": "US-China trade tensions escalate",
+   "de": "Handelsstreit USA–China eskaliert"
+  },
+  "why": {
+   "tr": "Gümrük vergisi ertelemesinin sevinci söndü, Çin'le ticaret savaşı korkusu geri geldi.",
+   "en": "Euphoria over the tariff pause faded and fear of a trade war with China returned.",
+   "de": "Die Euphorie über die Zollpause verflog, die Angst vor einem Handelskrieg mit China kehrte zurück."
+  },
+  "sources": [
+   "https://www.eppingforestguardian.co.uk/news/national/25081224.us-stocks-dive-wall-streets-euphoria-reverts-fear-us-china-trade-war/",
+   "https://www.wmra.org/2025-04-10/u-s-stocks-slide-again-as-euphoria-over-trumps-tariff-pause-fades"
+  ]
+ },
+ {
   "day": "2025-04-09",
   "markets": [
    "US"
@@ -499,6 +927,26 @@
   },
   "sources": [
    "https://en.wikipedia.org/wiki/2025_stock_market_crash"
+  ]
+ },
+ {
+  "day": "2025-04-08",
+  "markets": [
+   "JP"
+  ],
+  "title": {
+   "tr": "Vergi şoku yatıştı",
+   "en": "Tariff shock eases",
+   "de": "Zollschock lässt nach"
+  },
+  "why": {
+   "tr": "Gümrük vergisi şokunun ardından piyasalar sakinleşti; teknoloji hisseleri öncülük etti.",
+   "en": "Markets calmed after the tariff shock, led by technology stocks.",
+   "de": "Nach dem Zollschock beruhigten sich die Märkte, angeführt von Technologieaktien."
+  },
+  "sources": [
+   "https://www.yahoo.com/news/japans-nikkei-225-stock-index-064355615.html",
+   "https://www.marketscreener.com/quote/stock/TOKYO-ELECTRON-LIMITED-6491071/news/Japan-s-Nikkei-jumps-6-rebounds-from-1-1-2-year-low-on-US-tech-boost-49553668/"
   ]
  },
  {
@@ -719,6 +1167,25 @@
   ]
  },
  {
+  "day": "2024-11-12",
+  "markets": [
+   "DE"
+  ],
+  "title": {
+   "tr": "Trump'ın zaferi Avrupa'dan para çıkardı",
+   "en": "Money leaves Europe after Trump's win",
+   "de": "Kapital verlässt Europa nach Trumps Sieg"
+  },
+  "why": {
+   "tr": "Trump'ın seçim zaferinin ardından sermaye Avrupa'dan çıktı; Dax ve euro geriledi.",
+   "en": "Capital left Europe after Trump's election win; the Dax and the euro fell.",
+   "de": "Nach Trumps Wahlsieg floss Kapital aus Europa ab; Dax und Euro gaben nach."
+  },
+  "sources": [
+   "https://de.investing.com/analysis/dax-euro-im-sinkflug--kapital-flieht-aus-europa-nach-trumpsieg-200494307"
+  ]
+ },
+ {
   "day": "2024-11-06",
   "markets": [
    "US"
@@ -738,6 +1205,66 @@
   ]
  },
  {
+  "day": "2024-09-30",
+  "markets": [
+   "JP"
+  ],
+  "title": {
+   "tr": "Ishiba başbakan oluyor",
+   "en": "Ishiba to become prime minister",
+   "de": "Ishiba wird Regierungschef"
+  },
+  "why": {
+   "tr": "İktidar partisi Ishiba'yı seçti; yatırımcılar vergi ve faiz artışından korktu.",
+   "en": "The ruling party chose Ishiba; investors feared higher taxes and interest rates.",
+   "de": "Die Regierungspartei wählte Ishiba; Anleger fürchteten höhere Steuern und Zinsen."
+  },
+  "sources": [
+   "https://accesswdun.com/article/2024/9/1264860",
+   "https://biztoc.com/x/a0bc50151bee1dd4"
+  ]
+ },
+ {
+  "day": "2024-09-04",
+  "markets": [
+   "JP"
+  ],
+  "title": {
+   "tr": "ABD ekonomisi kaygısı",
+   "en": "Worries about the US economy",
+   "de": "Sorge um die US-Wirtschaft"
+  },
+  "why": {
+   "tr": "ABD'den gelen zayıf veri ve teknoloji hisselerindeki satış Tokyo'yu aşağı çekti.",
+   "en": "Weak US data and a sell-off in technology shares pulled Tokyo down.",
+   "de": "Schwache US-Daten und der Ausverkauf bei Technologieaktien zogen Tokio nach unten."
+  },
+  "sources": [
+   "https://english.news.cn/asiapacific/20240904/8d9c281373e0424f810db73083db5104/c.html",
+   "https://biztoc.com/x/dc3997615c47663c"
+  ]
+ },
+ {
+  "day": "2024-09-03",
+  "markets": [
+   "US"
+  ],
+  "title": {
+   "tr": "ABD ekonomisi kaygısı",
+   "en": "Worries about the US economy",
+   "de": "Sorge um die US-Wirtschaft"
+  },
+  "why": {
+   "tr": "Zayıf veriler ekonomi kaygısını artırdı; Nvidia yaklaşık yüzde on düştü.",
+   "en": "Weak data fuelled worries about the economy; Nvidia fell by about ten percent.",
+   "de": "Schwache Daten schürten Konjunktursorgen; Nvidia verlor rund zehn Prozent."
+  },
+  "sources": [
+   "https://www.idahopress.com/ap_news/us/stock-market-today-wall-street-tumbles-on-worries-about-the-economy-and-dow-drops-more/article_740a53c0-f0c5-5a4a-b3a6-61a47c041038.html",
+   "https://www.theusnews.com/news/274554149/us-stock-tumble-amid-global-sell-off-nvidia-tumbles-10"
+  ]
+ },
+ {
   "day": "2024-08-08",
   "markets": [
    "US"
@@ -754,6 +1281,45 @@
   },
   "sources": [
    "https://news.wttw.com/2024/08/08/wall-street-rallies-its-best-day-2022-encouraging-unemployment-data"
+  ]
+ },
+ {
+  "day": "2024-08-07",
+  "markets": [
+   "UK"
+  ],
+  "title": {
+   "tr": "Ekonomi iyimserliği",
+   "en": "Economic optimism",
+   "de": "Konjunkturoptimismus"
+  },
+  "why": {
+   "tr": "Avrupa borsaları sert düşüşün ardından toparlandı, ekonomiye güven arttı.",
+   "en": "European markets bounced back after the slump as economic optimism returned.",
+   "de": "Europas Börsen erholten sich nach dem Einbruch, der Konjunkturoptimismus kehrte zurück."
+  },
+  "sources": [
+   "https://www.rttnews.com/story.aspx?Id=3466986",
+   "https://www.standard.co.uk/business/business-news/ftse-100-makes-strong-gains-as-european-markets-bounce-back-b1175270.html"
+  ]
+ },
+ {
+  "day": "2024-08-06",
+  "markets": [
+   "JP"
+  ],
+  "title": {
+   "tr": "Rekor düşüşün ardından tepki",
+   "en": "Rebound after a record fall",
+   "de": "Erholung nach dem Rekordsturz"
+  },
+  "why": {
+   "tr": "Bir önceki günün rekor düşüşünün ardından alım geldi.",
+   "en": "Buyers returned after the record fall of the day before.",
+   "de": "Nach dem Rekordsturz vom Vortag kehrten die Käufer zurück."
+  },
+  "sources": [
+   "https://www.crowrivermedia.com/national/news/tokyo-stocks-surge-after-previous-days-record-fall/article_b9a30141-4d1c-5337-b38b-e345933b3368.html"
   ]
  },
  {
@@ -834,6 +1400,26 @@
   ]
  },
  {
+  "day": "2024-06-14",
+  "markets": [
+   "DE"
+  ],
+  "title": {
+   "tr": "Avrupa'da siyasi belirsizlik",
+   "en": "Political uncertainty in Europe",
+   "de": "Politische Unsicherheit in Europa"
+  },
+  "why": {
+   "tr": "Avrupa'daki siyasi belirsizlik banka hisselerini düşürdü; Dax ağustostan beri en kötü haftasını yaşadı.",
+   "en": "Political uncertainty in Europe hit bank shares; the Dax had its worst week since August.",
+   "de": "Die politische Unsicherheit in Europa belastete Bankaktien; der Dax hatte die schwächste Woche seit August."
+  },
+  "sources": [
+   "https://www.finanznachrichten.de/nachrichten-2024-06/62493514-dax-drifts-lower-amid-eu-uncertainty-banks-lead-losses-020.htm",
+   "https://www.sueddeutsche.de/wirtschaft/boerse-in-frankfurt-dax-mit-groesstem-wochenverlust-seit-august-dpa.urn-newsml-dpa-com-20090101-240614-99-393735"
+  ]
+ },
+ {
   "day": "2024-02-22",
   "markets": [
    "US"
@@ -850,6 +1436,45 @@
   },
   "sources": [
    "https://fortune.com/2024/02/22/wall-street-stocks-nvidia-earnings-markets/"
+  ]
+ },
+ {
+  "day": "2024-02-13",
+  "markets": [
+   "JP"
+  ],
+  "title": {
+   "tr": "Çip hisseleri ve güçlü bilançolar",
+   "en": "Chip shares and strong earnings",
+   "de": "Chipaktien und starke Bilanzen"
+  },
+  "why": {
+   "tr": "Çip hisselerindeki yükseliş, güçlü bilançolar ve zayıf yen Nikkei'yi 34 yılın zirvesine taşıdı.",
+   "en": "A rally in chip shares, strong earnings and a weak yen took the Nikkei to a 34-year high.",
+   "de": "Steigende Chipaktien, starke Bilanzen und ein schwacher Yen hoben den Nikkei auf ein 34-Jahres-Hoch."
+  },
+  "sources": [
+   "https://www.marketscreener.com/quote/index/NIKKEI-225-4987/news/Japan-s-Nikkei-soars-to-34-year-high-on-chip-shares-earnings-45936423/",
+   "https://finance.yahoo.com/news/nikkei-225-gains-much-3-061828411.html"
+  ]
+ },
+ {
+  "day": "2024-01-09",
+  "markets": [
+   "JP"
+  ],
+  "title": {
+   "tr": "Teknoloji hisselerine alım",
+   "en": "Buying of tech shares",
+   "de": "Käufe bei Tech-Aktien"
+  },
+  "why": {
+   "tr": "Teknoloji hisselerine alım Nikkei'yi Mart 1990'dan beri en yüksek düzeye çıkardı.",
+   "en": "Buying of technology shares took the Nikkei to its highest level since March 1990.",
+   "de": "Käufe bei Technologieaktien hoben den Nikkei auf den höchsten Stand seit März 1990."
+  },
+  "sources": [
+   "https://www.bignewsnetwork.com/news/274089430/tokyos-nikkei-ends-at-highest-level-since-march-1990-as-tech-buying-soars"
   ]
  },
  {
@@ -888,6 +1513,25 @@
   },
   "sources": [
    "https://www.cash.ch/news/aktien-frankfurt-schluss-kursrutsch-us-arbeitsmarkt-schurt-zinsangst-617719"
+  ]
+ },
+ {
+  "day": "2023-07-06",
+  "markets": [
+   "UK"
+  ],
+  "title": {
+   "tr": "Faiz artışı korkusu",
+   "en": "Rate hike fears",
+   "de": "Angst vor Zinserhöhungen"
+  },
+  "why": {
+   "tr": "Faizin daha da artacağı korkusu endeksi üç ayın en düşüğüne indirdi.",
+   "en": "Fear of further rate rises took the index to a three-month low.",
+   "de": "Die Angst vor weiteren Zinserhöhungen drückte den Index auf ein Dreimonatstief."
+  },
+  "sources": [
+   "https://www.dailymail.co.uk/money/markets/article-12270367/FTSE-100-falls-three-month-low-rate-hike-fears.html"
   ]
  },
  {
@@ -948,6 +1592,25 @@
   ]
  },
  {
+  "day": "2023-03-15",
+  "markets": [
+   "UK"
+  ],
+  "title": {
+   "tr": "Banka hisselerinde satış",
+   "en": "Sell-off in bank shares",
+   "de": "Ausverkauf bei Bankaktien"
+  },
+  "why": {
+   "tr": "Banka krizi kaygısıyla banka hisselerindeki satış hızlandı; endeks yılın en düşüğüne indi.",
+   "en": "Fear of a banking crisis deepened the sell-off in bank shares; the index hit its low of the year.",
+   "de": "Aus Angst vor einer Bankenkrise verschärfte sich der Ausverkauf bei Bankaktien; der Index fiel auf ein Jahrestief."
+  },
+  "sources": [
+   "https://www.burytimes.co.uk/news/national/23387853.ftse-100-slumps-lowest-level-year-bank-stock-sell-off-worsens/"
+  ]
+ },
+ {
   "day": "2023-03-13",
   "markets": [
    "DE"
@@ -1005,6 +1668,44 @@
   ]
  },
  {
+  "day": "2023-02-03",
+  "markets": [
+   "TR"
+  ],
+  "title": {
+   "tr": "Borsa İstanbul ve SPK'dan önlem",
+   "en": "Measures by the exchange and regulator",
+   "de": "Maßnahmen von Börse und Aufsicht"
+  },
+  "why": {
+   "tr": "Sekiz günlük düşüşten sonra Borsa İstanbul ve SPK önlem aldı; endeks toparlandı.",
+   "en": "After eight days of losses the exchange and the regulator took measures; the index recovered.",
+   "de": "Nach acht Verlusttagen griffen Börse und Aufsicht ein; der Index erholte sich."
+  },
+  "sources": [
+   "https://paratic.com/borsa-kayiplarini-siliyor-piyasa-alinan-tedbirlerle-rahatladi/"
+  ]
+ },
+ {
+  "day": "2023-02-01",
+  "markets": [
+   "TR"
+  ],
+  "title": {
+   "tr": "Kredili işlem faizi yükseldi",
+   "en": "Margin loans become dearer",
+   "de": "Wertpapierkredite werden teurer"
+  },
+  "why": {
+   "tr": "Aracı kurumlar kredili işlem faizini sert artırdı, konsolosluklar kapandı; krediyle alınan hisseler satıldı.",
+   "en": "Brokers raised margin loan rates sharply and consulates closed; shares bought on credit were sold.",
+   "de": "Broker erhöhten die Zinsen für Wertpapierkredite stark, Konsulate schlossen; auf Kredit gekaufte Aktien wurden verkauft."
+  },
+  "sources": [
+   "https://haber.sol.org.tr/haber/borsa-istanbulda-yuzde-5-kayip-devre-kesici-calisti-364236"
+  ]
+ },
+ {
   "day": "2023-01-05",
   "markets": [
    "TR"
@@ -1041,6 +1742,63 @@
   },
   "sources": [
    "https://fortune.com/2022/11/10/stock-market-best-day-in-two-years-sp-dow-jones-nasdaq/"
+  ]
+ },
+ {
+  "day": "2022-10-14",
+  "markets": [
+   "JP"
+  ],
+  "title": {
+   "tr": "Wall Street'teki sert yükseliş",
+   "en": "Rally on Wall Street",
+   "de": "Rally an der Wall Street"
+  },
+  "why": {
+   "tr": "Wall Street'in bir gecelik sert yükselişi Tokyo'ya yansıdı; Nikkei marttan beri en çok yükseldi.",
+   "en": "The overnight rally on Wall Street spread to Tokyo; the Nikkei rose the most since March.",
+   "de": "Die Rally an der Wall Street griff auf Tokio über; der Nikkei stieg so stark wie seit März nicht."
+  },
+  "sources": [
+   "https://www.nbcphiladelphia.com/news/business/money-report/asia-pacific-markets-set-to-climb-after-wall-street-rallies-despite-hot-inflation-report/3391539/"
+  ]
+ },
+ {
+  "day": "2022-10-04",
+  "markets": [
+   "DE"
+  ],
+  "title": {
+   "tr": "Fed'in yavaşlayacağı umudu",
+   "en": "Hopes that the Fed will ease off",
+   "de": "Hoffnung auf ein Einlenken der Fed"
+  },
+  "why": {
+   "tr": "Yatırımcılar Fed'in faiz artışlarında geri adım atacağını umdu.",
+   "en": "Investors hoped the Fed would retreat from its rate rises.",
+   "de": "Anleger hofften, dass die Fed bei den Zinserhöhungen zurückrudert."
+  },
+  "sources": [
+   "https://www.finanznachrichten.de/nachrichten-2022-10/57213875-dax-extends-gains-on-hopes-for-a-fed-retreat-020.htm"
+  ]
+ },
+ {
+  "day": "2022-09-19",
+  "markets": [
+   "TR"
+  ],
+  "title": {
+   "tr": "Banka hisselerinde sert satış",
+   "en": "Sharp sell-off in bank shares",
+   "de": "Scharfer Ausverkauf bei Bankaktien"
+  },
+  "why": {
+   "tr": "İki aylık yükselişin ardından banka hisseleri bir günde yüzde dokuz düştü; durgunluk korkusu da satışı artırdı.",
+   "en": "After two months of gains bank shares fell nine percent in a day; fear of recession added to the selling.",
+   "de": "Nach zwei Monaten Anstieg fielen Bankaktien an einem Tag um neun Prozent; Rezessionsangst verstärkte die Verkäufe."
+  },
+  "sources": [
+   "https://www.turkiyegazetesi.com.tr/ekonomi/borsadaki-dususun-ardindan-kritik-toplanti-910674"
   ]
  },
  {
@@ -1101,6 +1859,45 @@
   ]
  },
  {
+  "day": "2022-07-05",
+  "markets": [
+   "UK"
+  ],
+  "title": {
+   "tr": "Resesyon korkusu",
+   "en": "Recession fears",
+   "de": "Rezessionsangst"
+  },
+  "why": {
+   "tr": "Resesyon korkusu petrol ve maden hisselerini vurdu.",
+   "en": "Recession worries hit oil and mining stocks.",
+   "de": "Rezessionssorgen trafen Öl- und Bergbauaktien."
+  },
+  "sources": [
+   "https://www.proactiveinvestors.co.uk/companies/news/986589/ftse-100-drops-more-than-2-on-recession-fears-with-mining-shares-leading-the-way-lower-986589.html",
+   "https://www.morningstar.com/news/dow-jones/202207055648/ftse-100-falls-29-as-recession-worries-hit-oil-miners"
+  ]
+ },
+ {
+  "day": "2022-06-24",
+  "markets": [
+   "UK"
+  ],
+  "title": {
+   "tr": "Dünya borsalarında yükseliş",
+   "en": "Global markets rise",
+   "de": "Weltweit steigende Börsen"
+  },
+  "why": {
+   "tr": "Dünya borsalarındaki yükseliş Londra'ya da yansıdı.",
+   "en": "Gains on markets around the world carried over to London.",
+   "de": "Die Gewinne an den Weltbörsen übertrugen sich auf London."
+  },
+  "sources": [
+   "https://www.morningstar.com/news/dow-jones/202206241285/ftse-100-to-rise-after-global-gains"
+  ]
+ },
+ {
   "day": "2022-06-16",
   "markets": [
    "DE"
@@ -1120,6 +1917,26 @@
   ]
  },
  {
+  "day": "2022-06-10",
+  "markets": [
+   "UK"
+  ],
+  "title": {
+   "tr": "Enflasyon korkusu",
+   "en": "Inflation fears",
+   "de": "Inflationsangst"
+  },
+  "why": {
+   "tr": "ABD enflasyonu öne çıktı; ardından İngiltere ekonomisinin küçüldüğü haberi geldi.",
+   "en": "US inflation came into focus, followed by news that the UK economy had shrunk.",
+   "de": "Die US-Inflation rückte in den Blick, dann folgte die Meldung vom Schrumpfen der britischen Wirtschaft."
+  },
+  "sources": [
+   "https://www.lse.co.uk/news/london-midday-ftse-slides-as-investors-eye-us-inflation-9314a7qebdbhd32.html",
+   "https://www.msn.com/en-gb/money/other/ftse-slides-on-gdp-fall-and-continued-inflation-fears/ar-AAYpxFi"
+  ]
+ },
+ {
   "day": "2022-05-18",
   "markets": [
    "US"
@@ -1136,6 +1953,224 @@
   },
   "sources": [
    "https://www.boston.com/news/business/2022/05/18/stocks-fall-sharply-as-targets-woes-renew-inflation-fears/"
+  ]
+ },
+ {
+  "day": "2022-05-13",
+  "markets": [
+   "UK"
+  ],
+  "title": {
+   "tr": "Wall Street'le birlikte toparlanma",
+   "en": "Rebound along with Wall Street",
+   "de": "Erholung mit der Wall Street"
+  },
+  "why": {
+   "tr": "Sert düşen haftanın sonunda Wall Street toparlandı; Londra da yükseldi.",
+   "en": "Wall Street rallied at the end of a rough week; London rose with it.",
+   "de": "Am Ende einer schwachen Woche erholte sich die Wall Street; London zog mit."
+  },
+  "sources": [
+   "https://ca.proactiveinvestors.com/companies/news/982170/ftse-100-ends-higher-on-friday-13th-after-roller-coaster-week-as-wall-street-rallies-following-falls-982170.html"
+  ]
+ },
+ {
+  "day": "2022-05-09",
+  "markets": [
+   "US"
+  ],
+  "title": {
+   "tr": "Faiz artışı ve ekonomi korkusu",
+   "en": "Fears over rates and the economy",
+   "de": "Angst um Zinsen und Konjunktur"
+  },
+  "why": {
+   "tr": "Yatırımcılar Fed'in hızlı faiz artışının ekonomiyi zayıflatmasından korktu; satış üç gün sürdü.",
+   "en": "Investors feared that rapid Fed rate rises would weaken the economy; the sell-off lasted three days.",
+   "de": "Anleger fürchteten, dass schnelle Zinserhöhungen der Fed die Wirtschaft schwächen; der Ausverkauf dauerte drei Tage."
+  },
+  "sources": [
+   "https://news.webindia123.com/news/Articles/Business/20220509/3939912.html"
+  ]
+ },
+ {
+  "day": "2022-05-09",
+  "markets": [
+   "UK"
+  ],
+  "title": {
+   "tr": "Çin verisi büyüme kaygısı yarattı",
+   "en": "China data stokes growth worries",
+   "de": "China-Daten schüren Wachstumssorgen"
+  },
+  "why": {
+   "tr": "Çin'den gelen zayıf veri dünya ekonomisi için kaygı yarattı; maden ve petrol hisseleri düştü.",
+   "en": "Weak figures from China raised worries about the world economy; miners and oil shares fell.",
+   "de": "Schwache Zahlen aus China schürten Sorgen um die Weltwirtschaft; Minen- und Ölaktien fielen."
+  },
+  "sources": [
+   "https://news.yahoo.com/ftse-100-live-china-figures-064356491.html",
+   "https://www.proactiveinvestors.com/companies/news/981711/ftse-100-dips-into-red-as-global-growth-concerns-dominate-with-mining-giants-the-biggest-fallers-981711.html"
+  ]
+ },
+ {
+  "day": "2022-04-29",
+  "markets": [
+   "US"
+  ],
+  "title": {
+   "tr": "Amazon'un zararı teknolojiyi vurdu",
+   "en": "Amazon's loss hits tech stocks",
+   "de": "Amazons Verlust trifft Tech-Aktien"
+  },
+  "why": {
+   "tr": "Amazon 2015'ten beri ilk kez zarar açıkladı; teknoloji hisselerinde satış hızlandı.",
+   "en": "Amazon posted its first loss since 2015; the sell-off in technology stocks sharpened.",
+   "de": "Amazon meldete den ersten Verlust seit 2015; der Ausverkauf bei Technologieaktien verschärfte sich."
+  },
+  "sources": [
+   "https://www.winnipegfreepress.com/business/tech-stocks-sink-again-nasdaq-having-worst-month-since-2008-576449322.html"
+  ]
+ },
+ {
+  "day": "2022-04-22",
+  "markets": [
+   "US"
+  ],
+  "title": {
+   "tr": "Faiz artışı korkusu",
+   "en": "Fear of a rate hike",
+   "de": "Angst vor einer Zinserhöhung"
+  },
+  "why": {
+   "tr": "Yatırımcılar Fed'in faizi hızlı artırmasından korktu; Dow 18 ayın en sert düşüşünü yaşadı.",
+   "en": "Investors feared rapid rate rises by the Fed; the Dow had its biggest drop in 18 months.",
+   "de": "Anleger fürchteten schnelle Zinserhöhungen der Fed; der Dow fiel so stark wie seit 18 Monaten nicht."
+  },
+  "sources": [
+   "https://www.kasu.org/2022-04-22/the-dow-had-its-biggest-drop-in-18-months-amid-fears-of-an-interest-rate-hike"
+  ]
+ },
+ {
+  "day": "2022-03-16",
+  "markets": [
+   "DE"
+  ],
+  "title": {
+   "tr": "Çin destek sözü verdi, Ukrayna umudu",
+   "en": "China pledges support, hopes for Ukraine",
+   "de": "China sagt Hilfe zu, Hoffnung für Ukraine"
+  },
+  "why": {
+   "tr": "Çin piyasalara destek sözü verdi, Ukrayna'da çözüm umudu arttı.",
+   "en": "China pledged support for markets and hopes for Ukraine rose.",
+   "de": "China sagte den Märkten Unterstützung zu, und die Hoffnung für die Ukraine wuchs."
+  },
+  "sources": [
+   "https://www.mittelbayerische.de/wirtschaft-nachrichten/dax-stark-erholt-china-und-ukraine-hoffnung-21840-art2099045.html",
+   "https://www.finanznachrichten.de/nachrichten-2022-03/55514739-dax-rallies-as-china-pledges-support-020.htm"
+  ]
+ },
+ {
+  "day": "2022-03-10",
+  "markets": [
+   "JP"
+  ],
+  "title": {
+   "tr": "Petrol geriledi, borsa toparlandı",
+   "en": "Oil falls, stocks rebound",
+   "de": "Öl fällt, Börse erholt sich"
+  },
+  "why": {
+   "tr": "Petrol fiyatı bir gecede sert düştü; Nikkei 21 ayın en büyük yükselişini yaptı.",
+   "en": "Oil fell sharply overnight; the Nikkei had its biggest rise in 21 months.",
+   "de": "Öl fiel über Nacht deutlich; der Nikkei stieg so stark wie seit 21 Monaten nicht."
+  },
+  "sources": [
+   "https://www.nbcconnecticut.com/news/business/money-report/shares-in-japan-set-to-rise-following-bounce-on-wall-street-oil-prices-drop-more-than-10/2737112/"
+  ]
+ },
+ {
+  "day": "2022-03-09",
+  "markets": [
+   "US",
+   "UK"
+  ],
+  "title": {
+   "tr": "Savaşta uzlaşma umudu, petrol düştü",
+   "en": "Hopes for diplomacy, oil falls",
+   "de": "Hoffnung auf Diplomatie, Öl fällt"
+  },
+  "why": {
+   "tr": "Ukrayna'da diplomatik çözüm umudu doğdu ve petrol geriledi; borsalar sert toparlandı.",
+   "en": "Hopes for a diplomatic solution in Ukraine rose and oil fell; markets rebounded sharply.",
+   "de": "Die Hoffnung auf eine diplomatische Lösung in der Ukraine stieg, Öl fiel; die Börsen erholten sich kräftig."
+  },
+  "sources": [
+   "https://www.goskagit.com/news/nation/wall-street-eyes-rebound-european-stocks-surge-on-diplomacy/article_bc8b8cea-c2db-5535-bb59-44c64abdd4b3.html",
+   "https://www.proactiveinvestors.com/companies/news/976197/ftse-100-rallies-strongly-with-russian-stocks-to-the-fore-976197.html"
+  ]
+ },
+ {
+  "day": "2022-03-09",
+  "markets": [
+   "DE"
+  ],
+  "title": {
+   "tr": "Savaşta uzlaşma umudu",
+   "en": "Hopes for an end to the war",
+   "de": "Hoffnung im Ukraine-Krieg"
+  },
+  "why": {
+   "tr": "Ukrayna savaşında uzlaşma umudu Dax'ı bir günde yüzde sekize yakın yükseltti.",
+   "en": "Hopes of a settlement in the Ukraine war lifted the Dax by almost eight percent in a day.",
+   "de": "Die Hoffnung auf eine Einigung im Ukraine-Krieg hob den Dax an einem Tag um fast acht Prozent."
+  },
+  "sources": [
+   "https://www.wallstreet-online.de/nachricht/15161429-aktien-frankfurt-schluss-dax-prozent-hoffnung-ukraine-krieg"
+  ]
+ },
+ {
+  "day": "2022-03-07",
+  "markets": [
+   "JP"
+  ],
+  "title": {
+   "tr": "Ukrayna savaşı kaygısı büyüdü",
+   "en": "Fears over the Ukraine war grow",
+   "de": "Sorge um den Ukraine-Krieg wächst"
+  },
+  "why": {
+   "tr": "Savaş kaygısı ve yakıt fiyatlarındaki sıçrama endeksi 16 ayın en düşüğüne indirdi.",
+   "en": "Fears over the war and surging fuel prices took the index to a 16-month low.",
+   "de": "Kriegssorgen und steigende Energiepreise drückten den Index auf ein 16-Monats-Tief."
+  },
+  "sources": [
+   "https://www.fxstreet.com/news/sp-500-futures-drops-150-nikkei-225-renews-16-month-low-as-ukraine-fears-intensify-202203070120",
+   "https://www.massachusettssun.com/news/272364851/nikkei-225-drops-769-points-as-asian-stocks-spiral-lower-on-oil-spike"
+  ]
+ },
+ {
+  "day": "2022-02-25",
+  "markets": [
+   "DE",
+   "UK",
+   "US"
+  ],
+  "title": {
+   "tr": "İlk savaş şoku atlatıldı",
+   "en": "First shock of the war fades",
+   "de": "Erster Kriegsschock überwunden"
+  },
+  "why": {
+   "tr": "Saldırının ilk şoku geçti, yaptırım kaygısı azaldı; borsalar toparlandı.",
+   "en": "The first shock of the invasion passed and worries over sanctions eased; markets recovered.",
+   "de": "Der erste Schock des Angriffs ließ nach, die Sorge um Sanktionen nahm ab; die Börsen erholten sich."
+  },
+  "sources": [
+   "https://www.finanznachrichten.de/nachrichten-2022-02/55341153-dax-flash-erholung-erster-schock-nach-russland-angriff-ueberwunden-016.htm",
+   "https://www.proactiveinvestors.co.uk/companies/news/975107/ftse-100-ends-sharply-higher-as-russia-sanction-concerns-ease-975107.html",
+   "https://www.msn.com/en-us/money/markets/stocks-up-fear-down-on-wall-street-despite-ukraine-invasion/ar-AAUhqbY"
   ]
  },
  {
@@ -1194,6 +2229,44 @@
   },
   "sources": [
    "https://www.boston.com/news/business/2022/02/24/us-markets-recover-after-ukraine-invasion-sends-them-reeling/"
+  ]
+ },
+ {
+  "day": "2022-01-24",
+  "markets": [
+   "TR"
+  ],
+  "title": {
+   "tr": "Elektrik kesintisi, Fed ve Ukrayna gerilimi",
+   "en": "Power cuts, the Fed and Ukraine tension",
+   "de": "Stromausfälle, Fed und Ukraine-Spannung"
+  },
+  "why": {
+   "tr": "Sanayideki elektrik kesintileri, Fed'in faiz hazırlığı ve Rusya-Ukrayna gerilimi satış getirdi.",
+   "en": "Power cuts in industry, the Fed preparing rate rises and Russia-Ukraine tension led to selling.",
+   "de": "Stromausfälle in der Industrie, die Zinspläne der Fed und die Spannung um die Ukraine führten zu Verkäufen."
+  },
+  "sources": [
+   "https://www.sozcu.com.tr/borsa-istanbul-capraz-ateste-kaldi-devreler-kesildi-wp6909183"
+  ]
+ },
+ {
+  "day": "2022-01-21",
+  "markets": [
+   "UK"
+  ],
+  "title": {
+   "tr": "Wall Street düşüşü ve zayıf satışlar",
+   "en": "Wall Street drop and weak retail sales",
+   "de": "Wall-Street-Rückgang, schwacher Handel"
+  },
+  "why": {
+   "tr": "Wall Street'teki düşüş ve İngiltere'nin zayıf perakende satışları borsayı aşağı çekti.",
+   "en": "The retreat on Wall Street and weak UK retail sales pulled the market down.",
+   "de": "Der Rückgang an der Wall Street und schwache britische Einzelhandelsdaten zogen den Markt nach unten."
+  },
+  "sources": [
+   "https://www.morningstar.com/news/dow-jones/202201214081/ftse-100-falls-after-wall-street-retreat-weak-retail-sales-data"
   ]
  }
 ]

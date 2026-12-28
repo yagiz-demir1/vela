@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from test_influence import DAYS, level, world
-from vela.causal import five_years, headline_archive, influence, market_reasons, news_times, news_verdicts
+from vela.causal import company_reasons, five_years, headline_archive, influence, market_reasons, news_times, news_verdicts
 from vela.data import company_filings, news_files
 from vela.web import causality_api
 from vela.web.app import create_app
@@ -91,6 +91,12 @@ def quiet_sources(monkeypatch):
     monkeypatch.setattr(news_verdicts, "UNTIL", "")
 
 
+@pytest.fixture(autouse=True)
+def unread(monkeypatch):
+    """Uydurma fiyatlara gerçek PLD'nin okunmuş sebepleri karışmasın."""
+    monkeypatch.setattr(company_reasons, "of", lambda symbol: None)
+
+
 def make_client(tmp_path, monkeypatch, closes, *, events=None, broken=()):
     def source(ticker, start, end):
         if ticker in broken or ticker not in closes:
@@ -132,18 +138,23 @@ def stormy(closes):
     return closes | {symbol: fall(symbol) for symbol in (influence.MARKET["us"], *influence.peers("PLD").members) if symbol in closes}
 
 
+def told(answer: dict) -> list[dict]:
+    """Haberi ya da bildirimi olan olaylar; yapay fiyatların habersiz sert günleri (`kind` "wide") dışarıda."""
+    return [event for event in answer["events"] if event.get("kind") != "wide"]
+
+
 def test_api_measures_the_news_of_market_sector_and_company(tmp_path, monkeypatch, closes):
     row = {"day": str(SHOCK.date()), "time": f"{SHOCK.date()}T14:00", "url": "https://example.com/a", "sites": 9}
     titles = {"alan/gayrimenkul.json.gz": "REIT stocks slide", "alan/us.json.gz": "Borsa", "sembol/PLD.json.gz": "Şirket"}
     monkeypatch.setattr(news_files, "read", lambda name: [row | {"title": titles[name]}])
     answer = make_client(tmp_path, monkeypatch, stormy(closes), events=earnings).get("/api/causality/PLD").json()
-    assert [(event["layer"], event.get("kind") or event["title"]) for event in answer["events"]] == [
+    assert [(event["layer"], event.get("kind") or event["title"]) for event in told(answer)] == [
         ("market", "Borsa"), ("sector", "REIT stocks slide"), ("company", "earnings")]
-    assert answer["events"][2]["more"] == [{"title": "Şirket", "url": "https://example.com/a"}]  # bilanço günündeki haber aynı olayda (G-2003)
-    assert answer["events"][2]["eps_actual"] == 0.5
-    assert answer["events"][0]["shares"]["company"] < -11
+    assert told(answer)[2]["more"] == [{"title": "Şirket", "url": "https://example.com/a"}]  # bilanço günündeki haber aynı olayda (G-2003)
+    assert told(answer)[2]["eps_actual"] == 0.5
+    assert told(answer)[0]["shares"]["company"] < -11
     sector = make_client(tmp_path / "2", monkeypatch, stormy(closes), events=earnings).get("/api/causality/PLD?sector=true").json()
-    assert [event["layer"] for event in sector["events"]] == ["market", "sector"] and set(sector["events"][0]["shares"]) == {"sector", "market"}
+    assert [event["layer"] for event in told(sector)] == ["market", "sector"] and set(told(sector)[0]["shares"]) == {"sector", "market"}
 
 
 def test_sector_news_must_name_the_shares_of_the_sector(tmp_path, monkeypatch, closes):
@@ -151,7 +162,7 @@ def test_sector_news_must_name_the_shares_of_the_sector(tmp_path, monkeypatch, c
     news = [row | {"title": title, "sites": sites} for sites, title in ((90, "Property tax explained"), (50, "Real estate firm opens an office"), (9, "Real estate stocks slump"))]
     monkeypatch.setattr(news_files, "read", lambda name: news if name.startswith("alan/gayrimenkul") else [])
     answer = make_client(tmp_path, monkeypatch, stormy(closes), events=earnings).get("/api/causality/PLD").json()
-    assert [event["title"] for event in answer["events"] if event["layer"] == "sector"] == ["Real estate stocks slump"]
+    assert [event["title"] for event in told(answer) if event["layer"] == "sector"] == ["Real estate stocks slump"]
 
 
 def test_only_the_news_that_was_read_and_explains_the_day_is_kept(tmp_path, monkeypatch, closes):
@@ -163,7 +174,7 @@ def test_only_the_news_that_was_read_and_explains_the_day_is_kept(tmp_path, monk
     monkeypatch.setattr(news_verdicts, "UNTIL", str(SHOCK.date()))
     monkeypatch.setattr(news_verdicts, "records", lambda: [record])
     answer = make_client(tmp_path, monkeypatch, stormy(closes), events=earnings).get("/api/causality/PLD").json()
-    [event] = [event for event in answer["events"] if event["layer"] == "market"]
+    [event] = [event for event in told(answer) if event["layer"] == "market"]
     assert (event["title"], event["headline"], event["why"], event["read"], event["why_url"]) == (record["name"], "Bank failure", record["why"], True, None)
 
 
@@ -173,7 +184,7 @@ def test_company_news_dated_a_day_early_moves_to_the_minute_it_was_seen(tmp_path
 
     def times(folder: str) -> list[str]:
         answer = make_client(tmp_path / folder, monkeypatch, stormy(closes), events=lambda symbol: {"history": None, "earnings": None}).get("/api/causality/PLD").json()
-        return [event["time"] for event in answer["events"] if event.get("title") == "Şirket"]
+        return [event["time"] for event in told(answer) if event.get("title") == "Şirket"]
 
     assert f"{SHOCK.date()}T14:00" not in times("1")
     monkeypatch.setattr(news_times, "table", lambda: {"PLD": [[row["day"], "Şirket", f"{SHOCK.date()}T14:00"]]})
@@ -186,7 +197,7 @@ def test_closed_news_pack_is_named(tmp_path, monkeypatch, closes):
 
     monkeypatch.setattr(news_files, "read", closed)
     answer = make_client(tmp_path, monkeypatch, closes, events=earnings).get("/api/causality/PLD").json()
-    assert answer["sources_missing"] == ["pack"] and [event["kind"] for event in answer["events"]] == ["earnings"] and answer["blocks"]
+    assert answer["sources_missing"] == ["pack"] and [event["kind"] for event in told(answer)] == ["earnings"] and answer["blocks"]
 
 
 def test_one_closed_news_file_does_not_hide_the_others(tmp_path, monkeypatch, closes):
@@ -199,7 +210,7 @@ def test_one_closed_news_file_does_not_hide_the_others(tmp_path, monkeypatch, cl
 
     monkeypatch.setattr(news_files, "read", read)
     answer = make_client(tmp_path, monkeypatch, stormy(closes), events=earnings).get("/api/causality/PLD").json()
-    assert answer["sources_missing"] == ["pack"] and [event["title"] for event in answer["events"] if event["layer"] == "market"] == ["Bank failure"]
+    assert answer["sources_missing"] == ["pack"] and [event["title"] for event in told(answer) if event["layer"] == "market"] == ["Bank failure"]
 
 
 def test_written_market_reasons_come_even_when_the_pack_is_closed(tmp_path, monkeypatch, closes):
@@ -210,8 +221,32 @@ def test_written_market_reasons_come_even_when_the_pack_is_closed(tmp_path, monk
     monkeypatch.setattr(news_files, "read", closed)
     monkeypatch.setattr(market_reasons, "records", lambda: [record | {"markets": ["US"]}, record | {"markets": ["TR"], "title": {"tr": "Öteki"}}])
     answer = make_client(tmp_path, monkeypatch, closes, events=earnings).get("/api/causality/PLD").json()
-    assert [(event["layer"], event["title"]) for event in answer["events"] if event["layer"] == "market"] == [("market", {"tr": "Olay"})]
+    assert [(event["layer"], event["title"]) for event in told(answer) if event["layer"] == "market"] == [("market", {"tr": "Olay"})]
     assert answer["sources_missing"] == ["pack"]
+
+
+def test_sharp_moves_carry_their_read_reason(tmp_path, monkeypatch, closes):
+    """G-2000: okunmuş hissenin her sert hareketi listededir; okunmamış hisseye "sebep bulunamadı" denmez."""
+    day = str(SHOCK.date())
+    reason = {"first": day, "last": day, "sign": -1, "type": "od", "name": None, "sure": True, "headline": "PLD cuts outlook", "url": "https://example.com/a",
+              "time": f"{day}T08:00", "title": {"tr": "Beklenti düştü"}}
+
+    def shock(folder: str, read, source=lambda symbol: {"history": None, "earnings": None}) -> list[tuple]:
+        monkeypatch.setattr(company_reasons, "of", lambda symbol: read)
+        client = make_client(tmp_path / folder, monkeypatch, closes, events=source)
+        return [(event["day"], event.get("kind") or event["title"]) for event in client.get("/api/causality/PLD").json()["events"]
+                if event["layer"] == "company" and event["from"] <= day <= event["until"]]
+
+    assert shock("1", [reason]) == [(day, {"tr": "Beklenti düştü"})]
+    assert shock("2", []) == [(day, "unknown")]
+    assert shock("3", None) == []
+
+    def closed(symbol):
+        raise OSError("bağlantı yok")
+
+    assert shock("5", [], closed) == [] and shock("6", [reason], closed) == [(day, {"tr": "Beklenti düştü"})]  # bilanço okunamadı: sebep onda olabilir
+    monkeypatch.setattr(company_reasons, "UNTIL", str(DAYS[1290].date()))  # bu günden sonrası okunmadı
+    assert shock("4", []) == []
 
 
 def test_blocks_come_when_a_source_is_closed(tmp_path, monkeypatch, closes):
