@@ -4826,6 +4826,7 @@
     "Sert hareketler": "Starke Bewegungen",
     "Kimi etkiledi": "Wen es betraf",
     "Haberlere göre": "Laut den Nachrichten",
+    "Yapay zekâ yorumu": "KI-Kommentar",
     "Haberlerde sebep yazmıyor": "Die Nachrichten nennen keinen Grund",
     "İlk gün": "Erster Tag",
     "Olağanı": "Üblich",
@@ -4834,6 +4835,7 @@
     "Başka sembol ara": "Anderes Symbol suchen",
     "Sembol arayıp seç. \"Etkiler\" haberden başlar: önce bütün borsayı, sonra sektörü, en son yalnız şirketi ilgilendiren olaylar.": "Suche und wähle ein Symbol. \"Einflüsse\" beginnt bei den Nachrichten: erst der ganze Markt, dann der Sektor, zuletzt nur die Firma.",
     "Adayları o gün en çok sitenin yazdığı haberler verir; borsa, sektör ya da şirket payı belirgin oynamadıysa haber gösterilmez.": "Kandidaten sind die Nachrichten, über die an dem Tag die meisten Seiten schrieben; sie erscheinen nur, wenn sich der Markt-, Branchen- oder Firmenanteil deutlich bewegte.",
+    "Son 5 yılın borsa ve sektör haberlerini bir yapay zekâ okudu: hareketi açıklamayan haber çıkarıldı, sebep kısa bir yorum olarak yazıldı.": "Eine KI hat die Markt- und Branchennachrichten der letzten 5 Jahre gelesen: Was die Bewegung nicht erklärt, wurde entfernt; der Grund steht als kurzer Kommentar.",
     "Şirkette bilanço, resmî bildirim ve haberlere bakılır; şirkete özel payı büyük olan önce gelir. Kutudaki barlar o günün hareketini üçe böler.": "Bei der Firma zählen Ergebnisse, amtliche Meldungen und Nachrichten; der größte firmeneigene Anteil steht zuerst. Die Balken teilen den Tag in drei.",
     "Grafiği tekerlekle yakınlaştır, sürükle ya da süre seç; kutular görünen döneme göre değişir. Kutuya basınca haberin yazdığı sebep açılır.": "Zoome mit dem Rad, ziehe oder wähle einen Zeitraum; die Kästen folgen dem Sichtbaren. Ein Klick öffnet den Grund, den die Nachricht nennt.",
     "Haber başlıkları The GDELT Project’ten gelir (gdeltproject.org).": "Die Schlagzeilen stammen vom The GDELT Project (gdeltproject.org)."

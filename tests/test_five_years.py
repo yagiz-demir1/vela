@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from test_influence import DAYS, level, world
-from vela.causal import five_years, headline_archive, influence, market_reasons
+from vela.causal import five_years, headline_archive, influence, market_reasons, news_verdicts
 from vela.data import company_filings, news_files
 from vela.web import causality_api
 from vela.web.app import create_app
@@ -88,6 +88,7 @@ def quiet_sources(monkeypatch):
     monkeypatch.setattr(causality_api.news_api, "archive_table", lambda folder: pd.DataFrame(columns=[*headline_archive.COLUMNS]))
     monkeypatch.setattr(news_files, "read", lambda name: [])
     monkeypatch.setattr(market_reasons, "records", lambda: [])
+    monkeypatch.setattr(news_verdicts, "UNTIL", "")
 
 
 def make_client(tmp_path, monkeypatch, closes, *, events=None, broken=()):
@@ -150,6 +151,18 @@ def test_sector_news_must_name_the_shares_of_the_sector(tmp_path, monkeypatch, c
     monkeypatch.setattr(news_files, "read", lambda name: news if name.startswith("alan/gayrimenkul") else [])
     answer = make_client(tmp_path, monkeypatch, stormy(closes), events=earnings).get("/api/causality/PLD").json()
     assert [event["title"] for event in answer["events"] if event["layer"] == "sector"] == ["Real estate stocks slump"]
+
+
+def test_only_the_news_that_was_read_and_explains_the_day_is_kept(tmp_path, monkeypatch, closes):
+    row = {"day": str(SHOCK.date()), "time": f"{SHOCK.date()}T14:00", "url": "https://example.com/a", "why": "Press sentence.", "why_url": "https://example.com/b"}
+    news = [row | {"title": "Weather", "sites": 90}, row | {"title": "Bank failure", "sites": 9}]
+    record = {"area": "US", "day": str(SHOCK.date()), "time": f"{SHOCK.date()}T14:00", "on": str(SHOCK.date()), "title": "Bank failure", "sign": -1, "why": {"tr": "Yorum.", "en": "Comment.", "de": "Kommentar."}}
+    monkeypatch.setattr(news_files, "read", lambda name: news if name.startswith("alan/us") else [])
+    monkeypatch.setattr(news_verdicts, "UNTIL", str(SHOCK.date()))
+    monkeypatch.setattr(news_verdicts, "records", lambda: [record])
+    answer = make_client(tmp_path, monkeypatch, stormy(closes), events=earnings).get("/api/causality/PLD").json()
+    [event] = [event for event in answer["events"] if event["layer"] == "market"]
+    assert (event["title"], event["why"], event["read"], event["why_url"]) == ("Bank failure", record["why"], True, None)
 
 
 def test_closed_news_pack_is_named(tmp_path, monkeypatch, closes):

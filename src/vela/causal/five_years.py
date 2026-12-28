@@ -89,7 +89,8 @@ def answer(symbol: str, closes: dict[str, pd.Series], *, sector: bool = False, l
             "sector": {"name": group.name, "shared": group.shared, "count": len(group.members)} if group else None,
             "move": move, "parts": parts, "years": [{"year": int(year), "move": float(value)} for year, value in yearly.items()],
             "events": [event for event in news_effects.events(level.index, symbol, days, layers or {}, company=not sector, reasons=reasons,
-                                                              own=company_events.choose(filed, days))
+                                                              own=company_events.choose(filed, days),
+                                                              market=closes[influence.MARKET[influence.country(symbol)]].pct_change())
                        if event["day"] >= since],
             "days": [str(day.date()) for day in recent.index], "change": change.tolist(),
             "close": [float(f"{value:.6g}") for value in level.loc[recent.index]],
