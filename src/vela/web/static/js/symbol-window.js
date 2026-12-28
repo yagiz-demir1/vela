@@ -13,6 +13,7 @@ const FUTURES_SUFFIX = / \(vadeli\)$/;
 const ALL = ['', 'Tümü'];
 const ICONS = {
   '': 'M3 4h12M3 9h12M3 14h12',
+  sektor: 'M9 2v7h7A7 7 0 109 2z',
   hisse: 'M3 16V9M7 16V4M11 16v-5M15 16V7',
   endeks: 'M2 14l5-5 3 3 6-8M11 4h5v5',
   emtia: 'M9 2c3 4 5 6 5 9a5 5 0 01-10 0c0-3 2-5 5-9z',
@@ -45,13 +46,15 @@ function shownItem(item) {
 }
 
 /**
- * `symbols`: /api/symbols satırları; `onPick(sembol)`: seçim. Kutunun kimlikleri `<name>-arama`, `<name>-ara`, `<name>-penceresi`dir.
+ * `symbols()`: /api/symbols satırları, her açılışta sorulur; dizi değiştiyse pencere yenilenir. `onPick(sembol, satır)`: seçim. Kutunun kimlikleri `<name>-arama`, `<name>-ara`, `<name>-penceresi`dir.
  * `top()`: pencerenin üst kenarı (px); `onClose()`: seçmeden kapandı. Döner: `open()`, pencereyi açar.
  */
 export function setupSymbolWindow(symbols, onPick, { name = 'sembol', top = null, onClose = () => {} } = {}) {
   const [slot, input, menu] = [$(`${name}-arama`), $(`${name}-ara`), $(`${name}-penceresi`)];
   if (!slot || !input || !menu) return null;
-  let items = null; // ilk açılışta kurulur: uygulamanın açılışı yavaşlamasın
+  let source = null;
+  let items = []; // açılışta kurulur: uygulamanın açılışı yavaşlamasın
+  let parts = []; // yalnız sembolü olan bölümler
   const side = element('nav', 'gm-yan');
   side.setAttribute('aria-label', 'Bölümler');
   const markets = element('div', 'sp-pazar');
@@ -82,11 +85,15 @@ export function setupSymbolWindow(symbols, onPick, { name = 'sembol', top = null
   }
 
   function open() {
-    if (isOpen()) return;
-    if (!items) {
-      items = symbols.map(shownItem);
+    const fresh = symbols() !== source;
+    if (isOpen() && !fresh) return;
+    if (fresh) {
+      source = symbols();
+      items = source.map(shownItem);
+      parts = PARTS.filter(([id]) => items.some((item) => item.asset_class === id));
       menu.replaceChildren(element('div', 'sp-ust'), body);
     }
+    if (isOpen()) { draw(); return; }
     menu.style.setProperty('--gm-ust', `${Math.round(top ? top() : slot.getBoundingClientRect().bottom + 4)}px`);
     slot.style.setProperty('--gm-ust', menu.style.getPropertyValue('--gm-ust'));
     menu.classList.add('acik');
@@ -99,7 +106,7 @@ export function setupSymbolWindow(symbols, onPick, { name = 'sembol', top = null
   function pick(item) {
     close(true);
     input.blur(); // G-1496
-    onPick(item.symbol);
+    onPick(item.symbol, item);
   }
 
   function row(item, wide) {
@@ -113,7 +120,7 @@ export function setupSymbolWindow(symbols, onPick, { name = 'sembol', top = null
     button.setAttribute('translate', 'no'); // ad zaten seçili dilde
     if (wide || item.asset_class !== 'hisse') button.append(...countriesOf(item).map(flag));
     button.append(span('sp-ad', item.name));
-    if (item.asset_class !== 'doviz') button.append(span('sp-kod', displayCode(item.symbol)));
+    if (item.symbol && item.asset_class !== 'doviz') button.append(span('sp-kod', displayCode(item.symbol)));
     if (wide) {
       const place = item.asset_class === 'hisse' ? [marketOf(item), item.sector] : [headingOf(item)];
       button.append(span('sp-yer', place.filter(Boolean).map((text) => t(text)).join(' · ')));
@@ -135,7 +142,7 @@ export function setupSymbolWindow(symbols, onPick, { name = 'sembol', top = null
 
   function drawSide(pool, searching) {
     const count = (id) => pool.filter((item) => !id || item.asset_class === id).length;
-    side.replaceChildren(...(searching ? [ALL, ...PARTS] : PARTS).map(([id, title]) => {
+    side.replaceChildren(...(searching ? [ALL, ...parts] : parts).map(([id, title]) => {
       const total = count(id);
       const button = pressButton('gm-kategori', id === (searching ? only : part), () => {
         if (searching && !total) return;

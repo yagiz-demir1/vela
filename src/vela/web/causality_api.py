@@ -4,6 +4,8 @@
   `causal.block_sources`). `sources_missing`: o an okunamayan kaynaklar; `prices_missing`: fiyatı alınamayan benzer şirketler.
   Nedenlerden birinin ya da hissenin kendi fiyatı yoksa 502, hissenin geçmişi kısaysa 422.
   `events`: hazır haber paketinin (`data.news_files`) borsa, sektör ve şirket olayları ve o günkü hareket; paket alınamazsa `sources_missing`de "pack".
+  Endeks ve emtiada (`causal.assets`) aynı cevap bloksuzdur; `asset` alanı vardır, `sector` okunmaz. Aşağıdaki yollar yalnız hisseler içindir.
+- `GET /api/causality/searchable`: hisseler dışında aranabilenler (G-2051). Sektörün `stock`u: `sector` ile sorulacak hisse.
 - `GET /api/causality/{symbol}/notes?sector=`: bağlı yapay zekânın bloklara yazdığı notlar (`ui.block_notes`); ilk yolun cevabında da vardır.
 - `GET /api/causality/{symbol}/linked?sector=`: bağlı olduğu veriler ve ne kadarının yansıdığı (`causal.linked`, G-1619); hatalar ilk yoldaki gibi.
   Fiyatı alınamayan veri `prices_missing`dedir.
@@ -17,14 +19,14 @@ from __future__ import annotations
 
 from contextlib import suppress
 from datetime import UTC, date, datetime
-from functools import partial
+from functools import lru_cache, partial
 from pathlib import Path
 from typing import Any, Callable
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 
-from vela.causal import area_reasons, block_sources, company_reasons, five_years, influence, institution_moves, linked, market_reasons, news_pack, news_times, news_verdicts, similar_days, weekly
+from vela.causal import area_reasons, assets, block_sources, company_reasons, five_years, influence, institution_moves, linked, market_reasons, news_pack, news_times, news_verdicts, similar_days, weekly
 from vela.data import calendar, company_filings, daily_series, event_effect, market_names, news, news_files, pack_sync, rates
 from vela.data.corporate_actions import get_corporate_actions
 from vela.data.symbols import get_symbol
@@ -57,7 +59,11 @@ def _layers(symbol: str, sector: bool) -> tuple[dict[str, list[dict]], list[str]
     """Hazır haber paketinden hissenin borsası, sektörü ve kendisi; paketten biri bile alınamadıysa ["pack"], alınanlar durur."""
     row = get_symbol(symbol)
     names = {"market": market_names.market(row["exchange"]), "sector": market_names.sector(symbol, row["exchange"], row["sector"])}
-    files = {layer: news_pack.area_name(area) for layer, area in names.items() if area} | ({} if sector else {"company": news_pack.name(symbol)})
+    return _read_layers(names, None if sector else symbol)
+
+
+def _read_layers(names: dict[str, str | None], symbol: str | None) -> tuple[dict[str, list[dict]], list[str]]:
+    files = {layer: news_pack.area_name(area) for layer, area in names.items() if area} | ({"company": news_pack.name(symbol)} if symbol else {})
     found = {}
     for layer, name in files.items():
         with suppress(OSError):
@@ -72,6 +78,18 @@ def _layers(symbol: str, sector: bool) -> tuple[dict[str, list[dict]], list[str]
         moves, complete = [], False
     found |= {layer: found.get(layer, []) + institution_moves.kept(area, moves) for layer, area in names.items()}
     return found, [] if complete else ["pack"]
+
+
+@lru_cache(maxsize=1)
+def _sectors() -> list[dict]:
+    """Sektör, adına ölçüldüğü hisseyle: haberi en çok üyesininki olan ilk hisse (sektörün haberi hissesinden okunur)."""
+    found = []
+    for (home, name), members in influence.sectors().items():
+        rows = [get_symbol(symbol) for symbol in members]
+        areas = [market_names.sector(row["symbol"], row["exchange"], row["sector"]) for row in rows]
+        most = max(areas, key=lambda area: (areas.count(area), area is not None))
+        found.append({"country": home, "name": name, "stock": members[areas.index(most)]})
+    return found
 
 
 def register_causality_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], events_source: Callable[[str], dict[str, Any]] | None = None,
@@ -125,11 +143,29 @@ def register_causality_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             "filings": lambda: block_sources.filings(days, symbol, company_filings.read(symbol, news.load(news_api.headlines_path()))),
         })
 
+    def asset(symbol: str) -> dict:
+        closes, missing = read(assets.symbols_needed(symbol))
+        refuse([name for name in missing if name in assets.required(symbol)])
+        market, area = assets.INDEXES.get(symbol, (None, None))
+        layers, no_pack = _read_layers({"market": market} if market else {}, None if market else symbol)
+        try:
+            found = assets.answer(symbol, closes, layers=layers, read=assets.reasons(symbol),
+                                  reasons=market_reasons.of(market), areas=area_reasons.of_index(market, area))
+        except five_years.TooShort as error:
+            raise short(error) from error
+        return {**found, "name": get_symbol(symbol)["name"], "sources_missing": no_pack, "prices_missing": missing, "notes": []}
+
     def short(error: Exception) -> HTTPException:
         return HTTPException(422, "Geçmişi 250 günden kısa, ölçülemez.")
 
+    @app.get("/api/causality/searchable")
+    def searchable() -> dict:
+        return {"sectors": _sectors(), "assets": assets.SYMBOLS}
+
     @app.get("/api/causality/{symbol}")
     def causality(symbol: str, sector: bool = False) -> dict:  # async değil: indirme diğer istekleri bekletmesin
+        if symbol in assets.SYMBOLS:
+            return asset(symbol)
         closes, missing = read_closes(symbol, sector)
         layers, no_pack = _layers(symbol, sector)
         own, unread = ([], []) if sector else filed(symbol, closes[symbol].index)

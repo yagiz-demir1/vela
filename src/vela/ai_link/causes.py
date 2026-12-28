@@ -56,6 +56,8 @@ async def _answer(context: Context, args: BlockArgs) -> dict:
 
 async def stock_blocks(context: Context, args: BlockArgs) -> dict:
     answer, before = await _answer(context, args), before_reserved()
+    if "asset" in answer:
+        raise ToolError("Blocks are for stocks and sectors. For an index or a commodity read its news and use measure_cause.")
     noted = [note["day"] for note in answer["notes"]]
     rows = []
     for block in answer["blocks"]:

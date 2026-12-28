@@ -48,7 +48,10 @@ def serve(app, *answers):
     asked, left = [], list(answers)
 
     def reply(route):
-        asked.append(route.request.url.split("/api/causality/")[1])
+        path = route.request.url.split("/api/causality/")[1]
+        if path == "searchable":  # aramanın sektör listesi
+            return route.fulfill(json={"sectors": [], "assets": []})
+        asked.append(path)
         found = left.pop(0) if len(left) > 1 else left[0]
         route.fulfill(status=found.get("status", 200), json=found)
 

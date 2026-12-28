@@ -343,6 +343,7 @@ export const fetchWorldEventEffects = () => getJson('/api/world-events/effects')
 export const fetchEventDetails = () => getJson('/static/olaylar-detay.json'); // Olaylar → Detaylı: küçük ama önemli olaylar (G-1960)
 export const fetchEventDetailEffects = () => getJson('/api/world-events/details/effects');
 export const fetchCausality = (symbol, sector) => getJson(`/api/causality/${encodeURIComponent(symbol)}${sector ? '?sector=true' : ''}`); // Nedensellik (G-1615)
+export const fetchSearchable = () => getJson('/api/causality/searchable'); // Nedensellik'te aranabilen sektör, endeks ve emtia (G-2051)
 export const fetchSimilarDays = (symbol, { day, sector, peers }) => getJson(
   `/api/causality/${encodeURIComponent(symbol)}/similar?day=${day}${sector ? '&sector=true' : ''}${peers ? '&peers=true' : ''}`); // benzer geçmiş günler
 export const fetchBlockNotes = (symbol, sector) => getJson(`/api/causality/${encodeURIComponent(symbol)}/notes${sector ? '?sector=true' : ''}`); // G-1618

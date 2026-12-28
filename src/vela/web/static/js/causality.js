@@ -1,7 +1,7 @@
-// Strateji atölyesi → Nedensellik (G-1791): bir hisseyi (ya da sektörünü) son beş yılda ne oynattı, blok blok.
+// Strateji atölyesi → Nedensellik (G-1791): bir hisseyi, sektörü, endeksi ya da emtiayı son beş yılda ne oynattı.
 // Solda arama ve türler, sağda grafik, beş yılın payları ve yıl yıl bloklar. Hesap sunucudadır (`/api/causality/{sembol}`).
 
-import { fetchCausality, fetchSimilarDays, fetchWorldEvents } from './api.js';
+import { fetchCausality, fetchSearchable, fetchSimilarDays, fetchWorldEvents } from './api.js';
 import { counts, groupOf, matches, measuredBy, partName, sourceLine, chartLabel, titleOf, typeName, typeOf } from './causality-blocks.js';
 import { drawCausalityChart } from './causality-chart.js';
 import { fillBlock, noteBox, noteOf } from './causality-file.js';
@@ -14,8 +14,10 @@ import { clearNews, fillNews, setupNews } from './news-events.js';
 import { $, element, span, svgNode, tipMark } from './dom.js';
 import { ownText } from './event-parts.js';
 import { percent } from './format.js';
+import { t } from './i18n.js';
 import { bindPageButton, currentPage } from './pages.js';
 import { state as main } from './state.js';
+import { headingOf } from './symbol-groups.js';
 import { attachSuggestions } from './symbol-suggest.js';
 import { setupSymbolWindow } from './symbol-window.js';
 import { openWorldEvent } from './world-events.js';
@@ -31,14 +33,25 @@ const GROUPS = {
 };
 const SOURCES = { earnings: 'bilanço tarihleri', filings: 'şirket bildirimleri', news: 'haberler', rates: 'faiz kararları', world: 'dünya olayları' };
 
-const state = { symbol: null, sector: false, answer: null, error: null, type: null, records: new Map(), loadedOn: '',
+const state = { symbol: null, sector: false, picked: null, answer: null, error: null, type: null, records: new Map(), loadedOn: '',
   open: null, scroll: 0, peers: false, similar: new Map(), year: null,
-  stale: false }; // stale: hisse başka bölümde değişti, blokları Etkiler açılınca yüklenir
+  stale: false }; // picked: aramadan seçilen sektör ({name, country}); stale: hisse başka bölümde değişti, blokları Etkiler açılınca yüklenir
 let look; // "MCP ile incele" paneli
 let request = 0; // geç gelen cevap, sonradan seçilen hissenin üstüne yazılmasın
 
 const stocks = () => main.symbols.filter((item) => item.asset_class === 'hisse' && !item.delisted); // borsadan çıkan ölçülmez
-const nameOf = (symbol) => main.bySymbol.get(symbol)?.name ?? symbol;
+const isStock = (symbol) => (main.bySymbol.get(symbol)?.asset_class ?? 'hisse') === 'hisse';
+/** Şirketin adı çevrilmez; endeksin ve emtianınki seçili dildedir. */
+function nameOf(symbol) {
+  const name = main.bySymbol.get(symbol)?.name ?? symbol;
+  return isStock(symbol) ? name : t(name.replace(/ \(vadeli\)$/, ''));
+}
+/** Ekrandaki ad, seçili dilde. */
+function title() {
+  const { symbol, sector, picked, answer } = state;
+  if (picked) return `${t(`${picked.name} sektörü`)} · ${t(headingOf({ ...picked, asset_class: 'sektor' }))}`;
+  return sector && answer ? t(`${answer.sector.name} sektörü`) : nameOf(symbol);
+}
 const today = () => new Date().toDateString();
 
 // --- Sol sütun ----------------------------------------------------------------------------------------------------
@@ -176,8 +189,7 @@ function partsBox() {
 function headingRow() {
   const { sector, move, since, until } = state.answer;
   const row = element('div', 'nedensel-baslik');
-  const name = state.sector ? element('h1', '', `${sector.name} sektörü`) : ownText('h1', '', nameOf(state.symbol));
-  row.append(name, numberText('b', move), ownText('span', '', rangeText('month', since, until)));
+  row.append(ownText('h1', '', title()), numberText('b', move), ownText('span', '', rangeText('month', since, until)));
   if (!sector) {
     const missing = span('', 'Sektörü ölçülemedi');
     missing.append(tipMark('Ülkesinde ölçülebilen en az 6 benzer şirket yok; hareket borsa ve şirket diye ayrıldı.'));
@@ -193,6 +205,8 @@ function legendKey(group, name) {
 }
 
 function fillAnswer() {
+  fillNews(state.answer, ownText('h1', '', title()));
+  if (state.answer.asset) return; // endeks ve emtianın bloğu yok
   const chart = svgNode('svg', { id: 'nedensel-grafik', role: 'img', 'aria-label': 'Beş yıllık değişim ve bloklar' });
   const key = element('div', 'nedensel-anahtar');
   const log = span('', 'Logaritmik ölçek');
@@ -209,7 +223,6 @@ function fillAnswer() {
   fillSources();
   fillYears();
   drawChart();
-  fillNews(state.answer, state.sector ? element('h1', '', `${state.answer.sector.name} sektörü`) : ownText('h1', '', nameOf(state.symbol)));
 }
 
 function fillWaiting() {
@@ -221,14 +234,14 @@ function fillWaiting() {
 
 function waitIn(box) {
   if (state.error) {
-    box.replaceChildren(ownText('h1', '', nameOf(state.symbol)), errorBox(state.error, load));
+    box.replaceChildren(ownText('h1', '', title()), errorBox(state.error, load));
     return;
   }
   const status = element('p', 'nedensel-soluk', 'Yükleniyor…');
   status.setAttribute('role', 'status');
   const shadows = element('div', 'nedensel-bloklar nedensel-golgeler');
   shadows.append(...Array.from({ length: 6 }, () => element('div', 'nedensel-blok')));
-  box.replaceChildren(ownText('h1', '', nameOf(state.symbol)), status, shadows);
+  box.replaceChildren(ownText('h1', '', title()), status, shadows);
 }
 
 // --- Açılan blok --------------------------------------------------------------------------------------------------
@@ -266,7 +279,7 @@ function openBlock(day) {
   Object.assign(state, { open: state.answer.blocks.find((block) => block.peak === day), peers: false });
   const file = $('nedensel-dosya');
   fillBlock(file, state.open, { answer: state.answer, records: state.records, inSector: state.sector,
-    name: state.sector ? `${state.answer.sector.name} sektörü` : nameOf(state.symbol) }, element('section', 'nedensel-kutu nedensel-benzer'));
+    name: title() }, element('section', 'nedensel-kutu nedensel-benzer'));
   showSimilar();
   $('nedensel-liste').hidden = true;
   file.hidden = false;
@@ -303,8 +316,9 @@ function closeBlock() {
 
 // --- Yapay zekânın notları ----------------------------------------------------------------------------------------
 
+const current = () => ({ symbol: state.symbol, name: title(), sector: state.sector, picked: Boolean(state.picked), asset: !isStock(state.symbol) });
 /** İsteğin konusu: ekrandaki hisse, sektör ve açık blok. */
-const subject = () => ({ symbol: state.symbol, name: nameOf(state.symbol), sector: state.sector, block: state.open,
+const subject = () => ({ ...current(), block: state.open,
   notes: state.answer?.notes ?? null });
 
 function showNotes(notes) {
@@ -338,8 +352,8 @@ function clear() {
   request += 1;
   Object.assign(state, { answer: null, error: null, type: null, similar: new Map(), stale: true });
   hideBlock();
-  $('nedensel-ara').value = nameOf(state.symbol);
-  $('nedensel-yeni').lastElementChild.textContent = nameOf(state.symbol);
+  $('nedensel-ara').value = title();
+  $('nedensel-yeni').lastElementChild.textContent = title();
   fillWaiting();
 }
 
@@ -362,12 +376,15 @@ async function load() {
 
 const showing = { 'nedensel-haber': openEffects, 'nedensel-sert': openEffects, 'nedensel-soru': openQuestions, 'nedensel-fiyat': openPriced };
 
-/** Hisse; Etkiler, Sert hareketler, Soru sor ve "Ne kadarı fiyatlandı"da ortaktır. `year`: yüklenince o yılın bloklarına gidilir (açık bloktan sektöre geçiş). */
-function choose(symbol, sector = false, year = null) {
-  Object.assign(state, { symbol, sector, year });
+/** Seçilen; Etkiler, Sert hareketler, Soru sor ve "Ne kadarı fiyatlandı"da ortaktır. `year`: yüklenince o yılın bloklarına gidilir (açık bloktan sektöre geçiş).
+    `picked`: aramadan seçilen sektör. */
+function choose(symbol, sector = false, year = null, picked = null) {
+  Object.assign(state, { symbol, sector, year, picked });
   $('nedensel-kaydirma').scrollTop = 0;
   clear();
-  showing[currentSection()]();
+  $('nedensel-sekmeler').querySelector('[data-bolum="nedensel-fiyat"]').hidden = !isStock(symbol); // yalnız hisse ve sektörde ölçülür
+  if (isStock(symbol) || currentSection() === 'nedensel-haber') showing[currentSection()]();
+  else openSection('nedensel-haber');
 }
 
 function openEffects() {
@@ -378,6 +395,7 @@ function openEffects() {
 // --- Açılış: yalnız arama kutusu (G-1942) ---------------------------------------------------------------------------
 
 let openWindow = null; // ilk açılışta kurulur: sembol listesi sonradan gelir
+let listed = null; // aranabilenler: hisseler, sonra sektörler, endeksler ve emtia
 
 /** `searching`: sayfada yalnız arama kutusu; değilse bölümler. */
 function showGate(searching) {
@@ -386,8 +404,25 @@ function showGate(searching) {
   $('nedensel-kaydirma').hidden = searching;
 }
 
+/** Alınamazsa yalnız hisseler aranır, sonraki açılışta yeniden sorulur. */
+async function addOthers() {
+  const { sectors, assets } = await fetchSearchable();
+  listed = [...stocks(), ...sectors.map((sector) => ({ ...sector, symbol: '', asset_class: 'sektor' })), ...assets.map((symbol) => main.bySymbol.get(symbol)).filter(Boolean)];
+  if (!$('nedensel-kapi').hidden && $('nedensel-sembol-penceresi').classList.contains('acik')) openWindow(); // açık pencere yenilenir
+}
+
+function pick(symbol, item) {
+  showGate(false);
+  if (item.asset_class === 'sektor') choose(item.stock, true, null, { name: item.alias, country: item.country });
+  else choose(symbol);
+}
+
 function search() {
-  openWindow ??= setupSymbolWindow(stocks(), (symbol) => { showGate(false); choose(symbol); }, { name: 'nedensel-sembol',
+  if (!listed || !listed.some(({ asset_class: kind }) => kind !== 'hisse')) {
+    listed = stocks();
+    addOthers().catch(() => {});
+  }
+  openWindow ??= setupSymbolWindow(() => listed, pick, { name: 'nedensel-sembol',
     top: () => $('nedensellik').getBoundingClientRect().top + 10, onClose: () => { if (state.symbol) showGate(false); } });
   $('nedensel-sembol-ara').value = '';
   showGate(true);
@@ -401,7 +436,7 @@ function onOpen() {
 function setupSearch(box, list) {
   attachSuggestions(box, list, stocks, (symbol) => { choose(symbol); box.blur(); });
   box.addEventListener('focus', () => box.select());
-  box.addEventListener('blur', () => { box.value = state.symbol ? nameOf(state.symbol) : ''; });
+  box.addEventListener('blur', () => { box.value = state.symbol ? title() : ''; });
   box.addEventListener('keydown', (event) => { // ok tuşuyla seçilmemişse Enter ilk öneriyi açar
     if (event.key === 'Enter') list.firstElementChild?.click();
     if (event.key === 'Escape') box.blur();
@@ -420,7 +455,6 @@ export function setupCausalityPage() {
   setupTogether();
   setupChain();
   look = setupLook(subject, showNotes);
-  const current = () => ({ symbol: state.symbol, name: nameOf(state.symbol), sector: state.sector });
   setupQuestions({ current, search: setupSearch });
   setupPriced({ current, search: setupSearch, choose,
     openEffects: () => openSection('nedensel-haber') });

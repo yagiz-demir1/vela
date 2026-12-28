@@ -581,6 +581,7 @@ export const TOPICS = [
     covers: ['sayfa:nedensellik', 'pencere:nedensel-olay'],
     text: [
       'Sembol arayıp seç. "Etkiler" haberden başlar: önce bütün borsayı, sonra sektörü, en son yalnız şirketi ilgilendiren olaylar.',
+      'Sektör, endeks ve emtia da aranır. Emtiada barlar kendi payını, öteki emtiayı ve doları; ABD endeksinde en çok oynayan üç sektörü gösterir.',
       'Adayları o gün en çok sitenin yazdığı haberler verir; borsa, sektör ya da şirket payı belirgin oynamadıysa haber gösterilmez.',
       'Son 5 yılın borsa ve sektör haberlerini bir yapay zekâ okudu: hareketi açıklamayan haber çıkarıldı, sebep kısa bir yorum olarak yazıldı.',
       'Şirkette bilanço, resmî bildirim ve haberlere bakılır; şirkete özel payı büyük olan önce gelir. Kutudaki barlar o günün hareketini üçe böler.',

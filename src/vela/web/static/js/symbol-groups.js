@@ -1,10 +1,11 @@
 // Sembol penceresinin bölümleri (G-1840): sembol hangi bölümde, hangi alt başlıkta durur, yanında hangi bayraklar çıkar.
 // Sayfaya dokunmaz; pencereyi symbol-window.js çizer.
 
-export const PARTS = [['hisse', 'Hisseler'], ['endeks', 'Endeksler'], ['emtia', 'Emtia'], ['doviz', 'Döviz'], ['tahvil', 'Faiz'],
+export const PARTS = [['hisse', 'Hisseler'], ['sektor', 'Sektörler'], ['endeks', 'Endeksler'], ['emtia', 'Emtia'], ['doviz', 'Döviz'], ['tahvil', 'Faiz'],
   ['kripto', 'Kripto'], ['fon', 'Fonlar']];
 export const MARKETS = [['BIST', 'tr'], ['ABD', 'us'], ['Almanya', 'de'], ['İngiltere', 'gb'], ['Japonya', 'jp']];
 
+const COUNTRY_NAMES = { tr: 'Türkiye', us: 'ABD', de: 'Almanya', uk: 'İngiltere', jp: 'Japonya' }; // sektörlerin başlıkları, bu sırayla
 const MARKET_OF_GROUP = { bist: 'BIST', nasdaq: 'ABD', nyse: 'ABD', dax: 'Almanya', ftse: 'İngiltere', nikkei: 'Japonya' };
 const OTHER = 'Diğer';
 // Pazarın endeksleri, önce gelen önce: iki endekste de olan hisse ilkinde görünür.
@@ -19,8 +20,8 @@ const VOLATILITY = new Set(['^VIX', '^VIX3M', '^MOVE', '^OVX', '^GVZ']);
 const AMERICAS = new Set(['us', 'ca', 'br', 'mx']);
 const ASIA_PACIFIC = new Set(['jp', 'hk', 'cn', 'kr', 'tw', 'in', 'sg', 'au', 'nz']);
 const FUTURES = 'Endeks vadelileri';
-const ORDER = [...Object.values(INDEX_HEADINGS).flat().map(([, title]) => title), OTHER,
-  'Türkiye', 'Avrupa', 'Amerika', 'Asya ve Pasifik', 'Oynaklık', FUTURES, 'TL', 'Dolar', 'Euro', 'Diğer çapraz kurlar'];
+const ORDER = [...Object.values(COUNTRY_NAMES), ...Object.values(INDEX_HEADINGS).flat().map(([, title]) => title), OTHER,
+  'Avrupa', 'Amerika', 'Asya ve Pasifik', 'Oynaklık', FUTURES, 'TL', 'Dolar', 'Euro', 'Diğer çapraz kurlar'];
 const COUNTRY_OF_CURRENCY = { EUR: 'eu', USD: 'us', TRY: 'tr', GBP: 'gb', JPY: 'jp', CHF: 'ch', AUD: 'au', CAD: 'ca', CNY: 'cn',
   HKD: 'hk', KRW: 'kr', TWD: 'tw', INR: 'in', BRL: 'br', NZD: 'nz', SEK: 'se', NOK: 'no', DKK: 'dk', MXN: 'mx', SGD: 'sg',
   ZAR: 'za', PLN: 'pl' };
@@ -47,6 +48,7 @@ export function headingOf(item) {
   switch (item.asset_class) {
     case 'hisse': return (INDEX_HEADINGS[marketOf(item)] ?? []).find(([tag]) => item.indices?.includes(tag))?.[1] ?? OTHER;
     case 'endeks': return indexHeading(item);
+    case 'sektor': return COUNTRY_NAMES[item.country];
     case 'doviz': return currencyHeading(item);
     case 'tahvil': return 'ABD';
     case 'emtia': case 'fon': return item.sector || OTHER;
@@ -58,7 +60,7 @@ export function headingOf(item) {
 export function countriesOf(item) {
   if (item.asset_class === 'doviz') return item.name.split('/').map((code) => COUNTRY_OF_CURRENCY[code]).filter(Boolean);
   if (item.asset_class === 'hisse') return MARKETS.filter(([name]) => name === marketOf(item)).map(([, country]) => country);
-  return item.country ? [item.country] : [];
+  return item.country ? [item.country === 'uk' ? 'gb' : item.country] : [];
 }
 
 /** Bölümün alt başlıkları ve satırları: `[başlık, semboller]`. Hissede yalnız `market` pazarı, ada göre sıralı. */

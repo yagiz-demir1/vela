@@ -30,6 +30,11 @@ def of(symbol: str, exchange: str, sector: str, rows: list[dict] | None = None) 
     return {"market": [row for row in home if not row["area"]], "sector": [row for row in home if row["area"] == area]}
 
 
+def of_index(market: str | None, area: str | None) -> dict[str, list[dict]]:
+    """Endeksin sebepleri: borsasının, sektör endeksinde sektörünün de; endeksin tek katmanı borsadır."""
+    return {"market": [row for row in records() if row["market"] == market and row["area"] in ("", area)]}
+
+
 def match(toward: pd.Series, sign: float, rows: list[dict]) -> dict | None:
     """Dönemin en az yarısını açıklayan sebep, en çok açıklayan; eşitlikte kısa olanı. `toward`: dönemin günleri, hareketin yönünde artı. Aynı
     sebep sektörün bütün hisselerinindir ve hissenin döneminden uzun sürebilir."""

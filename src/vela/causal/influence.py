@@ -105,6 +105,16 @@ def peers(symbol: str) -> Peers | None:
     return next((found for found in choices if len(found.others(symbol)) >= MIN_PEERS), None)
 
 
+@lru_cache(maxsize=1)
+def sectors() -> dict[tuple[str, str], tuple[str, ...]]:
+    """Ölçülebilen sektörler: (ülke, sektörün adı) → sektörü o olan hisseler."""
+    found: dict[tuple[str, str], list[str]] = {}
+    for symbol, home in _stocks()["country"].items():
+        if group := peers(symbol):
+            found.setdefault((home, group.name), []).append(symbol)
+    return {key: tuple(members) for key, members in found.items()}
+
+
 def symbols_needed(symbol: str) -> list[str]:
     home, group = country(symbol), peers(symbol)
     return list(dict.fromkeys((symbol, MARKET[home], RATE, OIL, GOLD, CURRENCY[home], *((*group.members, *group.stand_ins) if group else ()))))
@@ -219,7 +229,7 @@ def _until_close(table: pd.DataFrame, trades: pd.Series) -> pd.DataFrame:
 
 
 def _against_market(move: pd.Series, market: pd.Series) -> pd.DataFrame:
-    beta, strong = _beta(move, market)
+    beta, strong = sensitivity(move, market)
     table = pd.DataFrame({"move": move, "sector": beta * market, "own": move - beta * market, "beta": beta})
     return table.assign(**{name: table["sector"] if name == "market" else 0.0 for name in CAUSES}, rest=0.0,
                         **{f"{name}_known": strong if name == "market" else False for name in CAUSES}, by_sector=False)
@@ -227,7 +237,7 @@ def _against_market(move: pd.Series, market: pd.Series) -> pd.DataFrame:
 
 def _against_sector(move: pd.Series, field: pd.Series, factors: pd.DataFrame, day: pd.DataFrame) -> pd.DataFrame:
     """`day`: sektörün ve nedenlerin, hissenin kapanışları arasındaki hareketi (`_until_close`)."""
-    beta = _beta(move, day["field"])[0]
+    beta = sensitivity(move, day["field"])[0]
     table = pd.DataFrame({"move": move, "sector": beta * day["field"], "own": move - beta * day["field"], "beta": beta})
     shares, strength = split(field.to_numpy(), factors.to_numpy(), np.arange(len(table)), day[list(CAUSES)].to_numpy())
     table[list(CAUSES)] = shares * table["beta"].to_numpy()[:, None]
@@ -278,7 +288,7 @@ def measure_sector(symbol: str, closes: dict[str, pd.Series], since: str) -> Inf
     return Influence(days.assign(rest=field - days[list(CAUSES)].sum(axis=1, skipna=False)).loc[since:].dropna(), group, factors)
 
 
-def _beta(move: pd.Series, base: pd.Series) -> tuple[pd.Series, pd.Series]:
+def sensitivity(move: pd.Series, base: pd.Series) -> tuple[pd.Series, pd.Series]:
     """Önceki günlerden: (duyarlılık, bağ şanstan ayrılıyor mu)."""
     y, x = move.clip(-JUMP, JUMP), base.clip(-SECTOR_JUMP, SECTOR_JUMP)
     y, x = y.where(x.notna()), x.where(y.notna())

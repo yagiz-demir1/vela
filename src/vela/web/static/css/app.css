@@ -2077,7 +2077,7 @@ button.takvim-satir[aria-expanded="true"] { background: var(--kontrol); }
 .nedensel-ust-cizim text { fill: var(--yazi); font-size: 12px; font-weight: 500; paint-order: stroke; stroke: var(--zemin); stroke-width: 3px; stroke-linejoin: round; }
 .nedensel-ust-cizim line { stroke: var(--soluk); stroke-width: 1; }
 #nedensellik .nedensel-isaret { background: none; stroke: var(--zemin); stroke-width: 1.5; }
-#nedensellik .nedensel-isaret.company { fill: var(--sirket); }
+#nedensellik .nedensel-isaret:is(.company, .commodity) { fill: var(--sirket); }
 #nedensellik .nedensel-isaret.sector { fill: var(--sektor); }
 #nedensellik .nedensel-isaret.market { fill: var(--disari); }
 #nedensellik .nedensel-isaret.sebepsiz { opacity: 0.55; }

@@ -1,5 +1,5 @@
 // Nedensellik → Etkiler (G-1940): oynanabilen fiyat grafiği ve üstünde haber olayları. Şekil ve renk katmanı söyler:
-// daire şirket, kare sektör, baklava borsa. Yer varsa olayın başlığı da yazılır.
+// daire şirket ya da emtia, kare sektör, baklava borsa. Yer varsa olayın başlığı da yazılır.
 
 import { createChart, LineSeries, PriceScaleMode } from '../vendor/lightweight-charts.standalone.production.mjs';
 import { eventTitle } from './causality-blocks.js';
@@ -16,7 +16,7 @@ const NARROW = 600;
 /** Katmanın işareti; listede, kutuda ve grafikte aynıdır. */
 export function shape(layer, x, y, size, className = '') {
   const attributes = { class: `nedensel-isaret ${layer} ${className}`.trim() };
-  if (layer === 'company') return svgNode('circle', { ...attributes, cx: x, cy: y, r: size });
+  if (layer === 'company' || layer === 'commodity') return svgNode('circle', { ...attributes, cx: x, cy: y, r: size });
   if (layer === 'sector') return svgNode('rect', { ...attributes, x: x - size * 0.9, y: y - size * 0.9, width: size * 1.8, height: size * 1.8, rx: 1.5 });
   const wide = size * 1.25;
   return svgNode('path', { ...attributes, d: `M${x} ${y - wide}L${x + wide} ${y}L${x} ${y + wide}L${x - wide} ${y}Z` });
