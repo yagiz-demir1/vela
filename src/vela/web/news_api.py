@@ -113,6 +113,7 @@ def archive_table(folder: Path) -> pd.DataFrame | None:
         return frame
 
 
+DAY_AXIS = 90  # günlük çizimin en çok gün sayısı (G-1983); haftalık çizim bütün arşivdir
 SUMMARY_TYPES = 6  # özet grafikte ayrı renkli en çok tür; kalanı "Diğer türler"
 OTHER_TYPES = "_diger_turler"
 
@@ -144,7 +145,8 @@ def archive_summary(folder: Path, period: str = "day", *, kind: str = "", region
                     important: bool = True, wide: bool = False, q: str = "", zone: str = "") -> dict:
     """Dönem × olay türü sayıları. Ayrı renkli türler süzgeçten bağımsız sabittir (arşivin en çok görülen önemli türleri);
     `colored` onların sayısı. `kind` onların dışındaysa kendi serisi olur, satır elemez (sayfa seçili türü kendi çizer). Dönemler de öteki
-    süzgeçlerle azalmaz: çizimin ekseni yerinde kalır; kaydın eksik olduğu günler başlıksız da olsa eksendedir."""
+    süzgeçlerle azalmaz: çizimin ekseni yerinde kalır; kaydın eksik olduğu günler başlıksız da olsa eksendedir. Günlük çizim
+    arşivin son `DAY_AXIS` günüdür."""
     frame = archive_table(folder)
     empty = {"periods": [], "series": [], "totals": [], "colored": 0, "period": period}
     if frame is None:
@@ -155,6 +157,8 @@ def archive_summary(folder: Path, period: str = "day", *, kind: str = "", region
     days = pd.to_datetime(shown[base], errors="coerce").dropna()
     if days.empty:
         return {**empty, "missing": None}
+    if period == "day":
+        days = days[days > days.max() - pd.Timedelta(days=DAY_AXIS)]
     part = frame.loc[days.index]
 
     def period_of(moments: pd.Series) -> pd.Series:
@@ -210,7 +214,7 @@ def _archive_row(raw, types: dict[str, str]) -> dict:
     return {"time": raw.time, "date": raw.date, "type": raw.type, "type_title": types.get(raw.type, raw.type),
             "region": raw.region, "region_title": headline_log.REGIONS.get(raw.region, raw.region),
             "source": raw.source, "title": raw.title, "url": news.safe_url(raw.url), "important": raw.important == "1",
-            "orgs": int(raw.orgs_n)}
+            "orgs": int(raw.orgs_n), "day_only": raw.model == headline_archive.PAST}
 
 
 FEED_FIELDS = ("code", "title", "status", "since", "days", "error", "detail")  # `scan_health.problems`
