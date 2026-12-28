@@ -281,6 +281,27 @@ def test_half_day_at_the_source_is_filled_too(tmp_path):
     assert institution_news.fill_gaps(tmp_path, wiki_page) == len(institution_news.PARTIAL)
 
 
+def full_day(day, hours):
+    """Verilen saatlerin her birinde 10 başlığı olan gün."""
+    lines = [{"time": f"{day}T{hour:02d}:{number:02d}", "title": f"{hour} {number}", "url": "https://a.test", "language": "en", "sites": 3} for hour in hours for number in range(10)]
+    return {"day": f"{day}", "institutions": {"fed": {"titles": len(lines), "rows": lines}}}
+
+
+@pytest.mark.parametrize(("hours", "half"), [
+    ({1: [*range(5), *range(17, 24)]}, {1}),
+    ({1: [*range(13), *range(18, 24)]}, {1}),
+    ({1: range(4)}, {1}),  # en çok kesilen günde en az başlık kalır
+    ({1: range(19), 2: range(5, 24)}, {1, 2}),  # gece yarısını aşan kesinti
+    ({1: range(22), 2: range(18, 24)}, {1, 2}),
+    ({1: [*range(5), *range(7, 24)]}, set()),  # iki saatlik sessizlik kesinti sayılmaz
+])
+def test_day_with_silent_hours_is_found_and_filled(tmp_path, hours, half):
+    days = [DAY + timedelta(days=number) for number in range(30)]
+    institution_news.write(tmp_path, [full_day(when, hours.get(number, range(24))) for number, when in enumerate(days)])
+    assert institution_news.half_days(tmp_path) == {f"{days[number]}" for number in half}
+    assert institution_news.fill_gaps(tmp_path, wiki_page) == len(half)
+
+
 def test_same_content_gives_the_same_bytes(tmp_path):
     for folder in ("a", "b"):
         institution_news.write(tmp_path / folder, [record("2026-03-11", "one")])

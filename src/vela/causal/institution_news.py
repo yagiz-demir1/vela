@@ -8,7 +8,7 @@ anılmak ister. Kurumun kendi sitesinden, gizli depodan ve KAP'tan hiçbir şey 
 - Kurum başına günde en çok yazılan 30 başlık (`institution_names`: `a_day`) kalır; `titles` o günkü ayrı başlık sayısıdır: kesildiyse görünür.
 - Klasör: `<kurum>-<yıl>.json.gz` (günlük iş yalnız içinde bulunulan yılı yeniden yazar) ve `durum.json.gz` (okunan günler: listede
   olmayan günün haber dosyası yoktur, habersiz gün değildir).
-- GDELT'in dosyası olmayan ya da yarım olan günlerde (15.06–01.07.2025; 10–11.11.2022) `bosluk-wikipedia.json.gz`: Wikipedia'nın o günkü
+- GDELT'in dosyası olmayan ya da yarım olan günlerde (15.06–01.07.2025; 10–11.11.2022, 22.03.2023, 14.06.2025; `half_days` yenilerini kendisi bulur) `bosluk-wikipedia.json.gz`: Wikipedia'nın o günkü
   olayları (`vela.data.wiki_events`). Metni CC BY-SA 4.0'dır, ayrı dosyada durur ve kaynağıyla anılır; başlık değil, gönüllü özetidir.
 
 `python -m vela.causal.institution_news parca 2022-01-01 2022-03-31 parca.jsonl.gz`, `birlestir <klasör> <parça>…`, `guncelle <klasör>`, `bosluk <klasör>`.
@@ -25,7 +25,9 @@ from collections.abc import Callable, Collection, Iterable, Iterator
 from concurrent.futures import ProcessPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
+from itertools import pairwise
 from pathlib import Path
+from statistics import median
 
 from vela.causal import news_pack
 from vela.data import gdelt_titles, institution_names, wiki_events
@@ -37,6 +39,8 @@ WORKERS = 4
 STATE = "durum"
 GAPS = "bosluk-wikipedia"
 PARTIAL = (date(2022, 11, 10), date(2022, 11, 11))  # GDELT 10.11 22:00 – 11.11 18:00 UTC arasını yayımlamamış
+SILENT = 3  # saat: bu kadar aralıksız başlıksızlık kaynağın kesintisidir (beş yılda ölçüldü: sağlam günde 1 saati geçmez)
+BUSY = 100  # başlık: olağan günü bundan az satırlı arşivde sessiz saat bir şey söylemez
 _ENDING = re.compile(r"\s+[|–—-]\s+([^|–—]{2,45})$")  # başlığın sonuna eklenen site adı: "… - BNN Bloomberg"
 Get = Callable[[date], list[Headline]]
 
@@ -110,6 +114,16 @@ def written_days(folder: str | Path) -> list[str]:
     return _load(Path(folder), STATE)
 
 
+def half_days(folder: str | Path) -> set[str]:
+    """Haber dosyaları saatlerce kesilmiş günler; gece yarısını aşan kesinti dokunduğu her günü yarım bırakır."""
+    seen = [row["time"][:13] for key in institution_names.INSTITUTIONS for row in read(folder, key)]
+    if not seen or median(Counter(hour[:10] for hour in seen).values()) < BUSY:
+        return set()
+    known = sorted(map(datetime.fromisoformat, set(seen)))
+    hour = timedelta(hours=1)
+    return {f"{when}" for before, after in pairwise(known) if after - before > SILENT * hour for when in span((before + hour).date(), (after - hour).date())}
+
+
 def fill_gaps(folder: str | Path, text: Callable[[str], str] | None = None) -> int:
     """Haber dosyası olmayan ya da yarım kalan günlere Wikipedia'nın olaylarını yazar; eklenen gün sayısı. Geç yayımlanabilecek son günler beklenir."""
     folder = Path(folder)
@@ -118,7 +132,8 @@ def fill_gaps(folder: str | Path, text: Callable[[str], str] | None = None) -> i
         return 0
     last = date.fromisoformat(max(written)) - timedelta(days=RETRY)
     known = {row["day"] for row in filled}
-    asked = [when for when in span(date.fromisoformat(min(written)), last) if (f"{when}" not in written or when in PARTIAL) and f"{when}" not in known]
+    half = {*map(str, PARTIAL), *half_days(folder)}
+    asked = [when for when in span(date.fromisoformat(min(written)), last) if (f"{when}" not in written or f"{when}" in half) and f"{when}" not in known]
     pages = wiki_events.fetch_pages(asked, text) if asked else {}
     fresh = [{"day": f"{when}", **{key: item[key] for key in ("category", "topics", "text", "sources")}} for when, page in pages.items() for item in wiki_events.parse(page, when)]
     if fresh:
