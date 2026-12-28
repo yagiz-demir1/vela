@@ -209,6 +209,7 @@ class ExamArgs(Args):
 
 
 class ExamCommentArgs(ExamArgs):
+    version: str = Field(max_length=20, description="From strategy_exam")
     logic: str = Field(max_length=MAX_PART)
     periods: str = Field(max_length=MAX_PART)
     steps: str = Field(max_length=MAX_PART)

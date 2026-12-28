@@ -14,6 +14,7 @@
 - **Tavsiye:** Türkçe, İngilizce ve Almanca emir, gereklilik ve öneri kalıpları reddedilir; "kural alır", "al-tut" serbesttir. Kalıp
   listesi her dolaylı anlatımı yakalayamaz; rehber de aynı kuralı söyler.
 - Yorum adayın kaydındadır (`strategy_exams.comment`); bir adım yeniden ölçülürse silinir, çünkü eski sayıları anlatır.
+  Yapay zekâ okuduğu sonucun `version`ını geri yollar: arada değişen sonuca eski yorum yazılamaz.
 - Araç listesinin metin sınırı 19.800'den 20.700'e çıktı: iki yeni araç.
 
 ## Test

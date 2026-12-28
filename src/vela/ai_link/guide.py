@@ -156,15 +156,16 @@ _EXAM = """Strategy test ("Stratejiyi test et" in a report): four steps and a sc
 
 1. strategy_exam with the id from the user's request. Steps: chance (is the result more than luck, all trials counted), parameters (do the
    neighbouring settings work too), cross (does it work on other symbols), final (once, on the reserved period), and risk and cost.
+   tested_with: candle, list and costs; windows in the code count these candles (20 = 20 weeks on weekly candles).
    Of the final you see only the result and its points. All other numbers are from the development period, already in percent.
-2. save_exam_comment with four parts, each at most MAX_PART characters, plain sentences without Markdown, in the language of the request:
+2. save_exam_comment with the version you read and four parts, each at most MAX_PART characters, plain sentences without Markdown, in the language of the request:
    - logic: what the rule does and which market behaviour it lives on.
    - periods: when it won and when it lost against buy and hold (years, largest drawdowns) and what that says about the rule.
    - steps: what each step means for this strategy, above all the failed ones.
    - risks: what could make it fail from now on.
 
 The program refuses a part with
-- a number that is not in the answer of strategy_exam. Rounding is fine. Do not calculate new ones (differences, sums, averages): say
+- a number that is not in the answer of strategy_exam. Rounding is fine, and a share in the code may be written as percent. Do not calculate new ones (differences, sums, averages): say
   "about twice" in words. Dates: YYYY-MM-DD, YYYY-MM or a year.
 - buy or sell advice or a recommendation, also as a disclaimer. Write "the rule buys", never "buy".
 The comment does not change the score and does not repeat it as a verdict of yours. Call weak results weak. A guess about the reason of a

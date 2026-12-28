@@ -5186,7 +5186,8 @@
     "2. Sonucu strategy_exam aracıyla oku:": "2. Read the result with the strategy_exam tool:",
     "3. Mantığını, ne zaman kazanıp kaybettiğini, adımların yorumunu ve risklerini Türkçe yaz.": "3. Write in English: its logic, when it won and lost, what the steps mean, and the risks.",
     "4. Yalnız sonuçtaki sayıları kullan, al ya da sat tavsiyesi verme.": "4. Use only numbers from the result and give no buy or sell advice.",
-    "5. save_exam_comment aracıyla kaydet; reddedilen bölümü düzeltip yeniden gönder.": "5. Save it with the save_exam_comment tool; correct a refused part and send it again."
+    "5. save_exam_comment aracıyla kaydet; reddedilen bölümü düzeltip yeniden gönder.": "5. Save it with the save_exam_comment tool; correct a refused part and send it again.",
+    "Sonuç bu arada değişti: strategy_exam ile yeniden oku.": "The result has changed in the meantime: read it again with strategy_exam."
   },
   "scoped": {
     "#nedensellik": {

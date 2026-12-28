@@ -4,6 +4,8 @@ Yorum puanı ve programın raporunu değiştirmez, yanlarında durur. İki kural
 al/sat tavsiyesi veremez. Final döneminden yalnız hükmü ve puanı görür: strateji de arayabildiği için o dönemin sayılarını öğrenmez.
 """
 
+import hashlib
+import json
 import re
 import unicodedata
 
@@ -14,6 +16,8 @@ MAX_PART = 900
 MAX_SYMBOLS = 10
 RESULTS = {"gecti": "passed", "kaldi": "failed", "orta": "borderline", "yok": "not measured", "acilmadi": "not opened"}
 STEP_NAMES = {"sans": "chance", "parametre": "parameters", "capraz": "cross", "final": "final", "risk": "risk_and_cost"}
+CANDLES = {None: "daily", "1d": "daily", "1w": "weekly"}
+CONDITIONS = ("currency", "execution", "costs", "cash")
 RULE_NUMBERS = (100, 5)  # puanın üstü ve şans sınırı (%5)
 
 
@@ -67,18 +71,22 @@ def _checks(score: dict) -> dict:
     return _filled(**{names[key]: passed for key, passed in checks.items()})
 
 
-def given(code: str, steps: dict[str, dict], result: dict, score: dict) -> dict:
-    """Yapay zekânın okuduğu sonuç; yorumun sayıları da bununla denetlenir. Yüzdeler yüzde olarak yazılır."""
+def given(code: str, steps: dict[str, dict], result: dict, score: dict, session: dict) -> dict:
+    """Yapay zekânın okuduğu sonuç; yorumun sayıları da bununla denetlenir. Yüzdeler yüzde olarak yazılır. `session`: testin oturumu."""
     details, best, cap = result.get("details") or {}, result.get("without_best") or {}, score["cap"]
     symbols = details.get("symbols") or []
     years = [[row["year"], _percent(row["strategy"]), _percent(row["benchmark"])] for row in details.get("yearly") or []]
     falls = [[_percent(row["depth"]), row["peak"], row["trough"], row["recovered"]] for row in details.get("drawdowns") or []]
     return _filled(
-        code=code, development_period=[result.get("first_date"), result.get("last_date")],
+        code=code, tested_with=_filled(
+            candle=CANDLES.get(session["timeframe"], session["timeframe"]), list=session["universe_name"] or None, symbols=len(session["universe"]),
+            cost_bps=session["cost_bps"], **{name: (session["assumptions"] or {}).get(name) for name in CONDITIONS}),
+        development_period=[result.get("first_date"), result.get("last_date")],
         score=_filled(total=score["total"], out_of=100, provisional=score["provisional"] or None,
                       capped=cap and {"at": cap["limit"], "before": score["raw"], "because_of": STEP_NAMES[cap["step"]]}),
         steps=_steps(steps, score),
         program_report=[line["text"] for part in report(code, steps, result, score, with_final=False) for line in part["lines"]],
+        notes=result.get("notes") or None,
         strategy=_filled(**_measures(result["metrics"]), days_in_position_percent=_percent(details.get("exposure")),
                          winning_trades_percent=_percent(details.get("win_rate")), average_holding_days=_ratio(details.get("avg_hold_days"))),
         buy_and_hold=_measures(result.get("benchmark")),
@@ -138,6 +146,13 @@ def _known(value, numbers: set[float], dates: set[str]) -> None:
         numbers.add(abs(float(value)))
 
 
+def _shares(seen: dict) -> set[float]:
+    """Koddaki ve ayarlardaki oranların yüzde yazımı: 0.025 → 2,5."""
+    own, param = set(), seen["steps"]["parameters"]
+    _known([seen["code"], param.get("own_setting"), [row[0] for row in param.get("neighbours", {}).get("rows", [])]], own, set())
+    return {100 * number for number in own if 0 < number < 1}
+
+
 def _unknown_numbers(text: str, numbers: set[float], dates: set[str]) -> list[str]:
     """Metinde olup sonuçta olmayan sayılar. Yuvarlanmış yazım (24,8 yerine 25) kabul edilir."""
     found, rest = _dates(text)
@@ -150,10 +165,12 @@ def _unknown_numbers(text: str, numbers: set[float], dates: set[str]) -> list[st
 
 # --- Al/sat tavsiyesi ---
 
-_NOT_ADVICE = re.compile(r"\bal[- ]?(?:ve )?tut\w*|\bal-sat\b|\bbuy[- ](?:and|&)[- ]hold\b|\bkaufen und halten\b")
+_NOT_ADVICE = re.compile(r"\bal[- ]?(?:ve )?tut\w*|\bal-sat\b|\bbuy[- ](?:and|&)[- ]hold\b|\bkaufen und halten\b"
+                         r"|\b(?:al|sat) sinyal\w*|\b(?:buy|sell) signals?\b|\b(?:al|sat)man[ıi]n\b")
 _ADVICE = re.compile("|".join((
     # Türkçe: emir, gereklilik, öneri
-    r"\b(?:al|alın|alınız|satınız)\b", r"\bsat\b(?! (?:in|out|on|at|idle|still|through)\b)", r"\bsatın\b(?! al)", r"\b(?:al|sat|yatır)(?:malı|man[ıi])\w*",
+    r"\b(?:al|alın|alınız|satınız)\b", r"\bsat\b(?! (?:in|out|on|at|idle|still|through)\b)", r"\bsatın\b(?! al)", r"\b(?:al|alın|sat|satıl|yatır|yatırıl)(?:malı|man[ıi])\w*",
+    r"\b(?:alın|satıl)ması(?:nda (?:yarar|fayda)| gerek| lazım)", r"\byatırım yap(?:ın|ınız|ıl?malı\w*|malı\w*)?\b",
     r"\b(?:alım|satım|satış) (?:yap(?:ın|ınız|malı\w*)?\b|fırsat)", r"\btavsiye", r"\böneri",
     # İngilizce
     r"\b(?:you|investors?|one) (?:should|could|can|must|may|might)\b[^.!?]*\b(?:buy|sell|hold|invest|trade)\b", r"\bshould (?:buy|sell|invest)\b",
@@ -168,10 +185,16 @@ def _is_advice(text: str) -> bool:
     return any(_ADVICE.search(_NOT_ADVICE.sub("—", form)) for form in lowered)
 
 
+def version(seen: dict) -> str:
+    """Okunan sonucun kimliği: arada yeniden ölçülen teste eski sonucun yorumu yazılmasın."""
+    return hashlib.sha256(json.dumps(seen, sort_keys=True).encode()).hexdigest()[:12]
+
+
 def problem(parts: dict[str, str], seen: dict) -> str | None:
     """Yorumun kabul edilmeme nedeni (yapay zekâya İngilizce) ya da None. `seen`: `given`in cevabı."""
     numbers, dates = set(map(float, RULE_NUMBERS)), set()
     _known(seen, numbers, dates)
+    numbers |= _shares(seen)
     said = []
     for name in PARTS:
         text = unicodedata.normalize("NFKC", parts[name])

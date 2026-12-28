@@ -26,7 +26,7 @@ from vela.data.history import default_test_start
 from vela.data.membership import INDEX_TAGS
 from vela.research import bars, exam, exam_store, store
 from vela.research.evaluate import NO_INTEREST_NOTE
-from vela.research.exam_comment import MAX_PART, given, problem
+from vela.research.exam_comment import MAX_PART, PARTS, given, problem, version
 from vela.research.exam_report import report
 from vela.research.exam_score import score
 from vela.research.param_grid import code_params
@@ -60,6 +60,7 @@ class ExamComment(BaseModel):
     periods: str = Field(min_length=1, max_length=MAX_PART)
     steps: str = Field(min_length=1, max_length=MAX_PART)
     risks: str = Field(min_length=1, max_length=MAX_PART)
+    version: str = Field(max_length=20)  # okunan sonucun kimliği
 
 
 class Refused(Exception):
@@ -438,18 +439,22 @@ def register_exam_routes(app: FastAPI, *, results_db: str, engine: ResearchEngin
         if stored["status"] != "bitti":
             raise HTTPException(409, "Strateji testi bitmedi.")
         own = store.get_candidate(results_db, stored["candidate_id"])
-        return given(own["code"], stored["steps"], own["result"], score(stored["steps"], own["result"]))
+        return given(own["code"], stored["steps"], own["result"], score(stored["steps"], own["result"]), store.get_session(results_db, own["session_id"]))
 
     @app.get("/api/strategy-exam/{number}/comment")
     def exam_for_comment(number: int) -> dict:
-        return seen(number)
+        answer = seen(number)
+        return {"version": version(answer), **answer}
 
     @app.post("/api/strategy-exam/{number}/comment")
     def exam_comment(request: Request, number: int, body: ExamComment) -> dict:
         check_own_page(request)
-        parts = body.model_dump()
+        parts = {name: getattr(body, name) for name in PARTS}
         with guard:  # denetlenen sonuç ile yazılan kayıt aynı olsun: arada yeni ölçüm başlamasın
-            if refused := problem(parts, seen(number)):
+            now = seen(number)
+            if body.version != version(now):
+                raise HTTPException(409, "Sonuç bu arada değişti: strategy_exam ile yeniden oku.")
+            if refused := problem(parts, now):
                 raise HTTPException(400, refused)
             exam_store.update(results_db, number, comment={"date": date.today().isoformat(), "parts": parts})
         return {"status": "kaydedildi"}

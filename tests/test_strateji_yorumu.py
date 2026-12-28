@@ -31,7 +31,9 @@ SCORE = {"total": 80, "raw": 80, "cap": None, "provisional": False, "parts": [
     {"key": "sans", "points": 24, "max": 30}, {"key": "capraz", "points": 21, "max": 25}, {"key": "parametre", "points": 15, "max": 15},
     {"key": "final", "points": 11, "max": 20}, {"key": "risk", "points": 9, "max": 10, "checks": {"cost": True, "drawdown": True, "best": None}}]}
 CODE = '@strateji(ad="Ortalama", parametreler={"n": 200})\ndef o(f, g, p):\n    return f.close > g.sma(p.n), f.close < g.sma(p.n)\n'
-SEEN = given(CODE, STEPS, RESULT, SCORE)
+SESSION = {"timeframe": "1w", "universe_name": "SP100", "universe": ["AAPL", "MSFT"], "cost_bps": 12.0,
+           "assumptions": {"execution": "close", "currency": "USD", "costs": "fixed", "cash": "rate"}}
+SEEN = given(CODE, STEPS, {**RESULT, "notes": ["Eski veri 1998'de başlıyor."]}, SCORE, SESSION)
 GOOD = {"logic": "Fiyat 200 günlük ortalamanın üstündeyken içeride, altına inince nakitte: uzun yükselişleri yakalar.",
         "periods": "2012'de %32,4 kazandı, al-tut %30 kaybetti. En büyük düşüş %24,8: 31.07.2012 ile 2013-11-19 arasında.",
         "steps": "Şans olasılığı %3,1. 201 sembolün 131 tanesinde al-tut'u yendi. Final sınırda kaldı, 20 puanın 11 kadarını aldı.",
@@ -49,7 +51,7 @@ def test_final_is_seen_only_as_its_result_and_points():
 
 
 def test_closed_final_says_why():
-    seen = given(CODE, {**STEPS, "sans": SANS["kaldi"], "final": FINAL["acilmadi"]}, RESULT, SCORE)
+    seen = given(CODE, {**STEPS, "sans": SANS["kaldi"], "final": FINAL["acilmadi"]}, RESULT, SCORE, SESSION)
     assert seen["steps"]["final"]["result"] == "not opened" and seen["steps"]["final"]["because_of"] == ["chance"]
 
 
@@ -58,6 +60,13 @@ def test_numbers_are_given_as_they_are_read():
     assert SEEN["years"]["rows"][0] == [2012, 32.4, -30.2]
     assert SEEN["steps"]["chance"]["luck_percent"] == 3.1
     assert shape.compact(SEEN) == SEEN  # yolda kısalmaz: denetim aynı sayıları arar
+
+
+def test_conditions_of_the_test_are_given():
+    tested = SEEN["tested_with"]
+    assert (tested["candle"], tested["list"], tested["symbols"], tested["cost_bps"], tested["currency"]) == ("weekly", "SP100", 2, 12.0, "USD")
+    assert SEEN["notes"] == ["Eski veri 1998'de başlıyor."]
+    assert given(CODE, STEPS, RESULT, SCORE, {**SESSION, "timeframe": None})["tested_with"]["candle"] == "daily"
 
 
 # --- Denetim ---
@@ -72,6 +81,13 @@ def test_written_forms_of_the_same_number(text):
     assert problem({**GOOD, "periods": text}, SEEN) is None
 
 
+def test_shares_in_the_code_may_be_written_as_percent():
+    code = CODE.replace("f.close > g.sma(p.n)", "(f.close > g.sma(p.n) * 1.1) & (g.hv(20) < 0.025)").replace('"n": 200', '"n": 200, "pay": 0.15')
+    seen = given(code, STEPS, RESULT, SCORE, SESSION)
+    assert problem({**GOOD, "logic": "%15 pay ve %2,5 oynaklık sınırı."}, seen) is None
+    assert problem({**GOOD, "logic": "%17,5 sınırı."}, seen)
+
+
 @pytest.mark.parametrize("text, number", [("2012'de %37 kazandı.", "37"), ("Final döneminde %31,4 kazandı.", "31,4"), ("Sharpe 2,57.", "2,57"),
                                           ("2008 krizinde battı.", "2008"), ("Zirve 30.07.2012 günüydü.", "30.07.2012"), ("Dip 2013-10 ayında.", "2013-10"),
                                           ("Getiri 1.0012.000.", "1.0012.000"), ("Getiri ٣٧ oldu.", "٣٧"), ("Getiri ³⁷ oldu.", "37")])
@@ -82,7 +98,8 @@ def test_number_that_is_not_in_the_report_is_refused(text, number):
 
 @pytest.mark.parametrize("text", [
     "Bu hisseyi al.", "Şimdi satın alın.", "Elindekini sat!", "Yeni sinyalde almalısın.", "Güçlü bir alım fırsatı.", "Gerçek parayla kullanmanı öneririm.",
-    "Pozisyonu satmanı tavsiye ederim.", "Bu strateji tavsiye edilir.", "SATIN AL.", "Alım yapın.",
+    "Pozisyonu satmanı tavsiye ederim.", "Bu strateji tavsiye edilir.", "SATIN AL.", "Alım yapın.", "Bu hisse alınmalı.", "Pozisyon satılmalı.", "Alınması gerekir.", "Satılmasında yarar var.",
+    "Bu stratejiye yatırım yapın.", "Yatırım yapılmalı.",
     "You should buy this fund.", "It is a strong buy.", "Buy now.", "I recommend it.", "Sell it at once.", "Consider buying more.", "Worth investing in.",
     "Kaufen Sie jetzt.", "Man sollte verkaufen.", "Eine klare Kaufempfehlung.", "Ich empfehle diese Strategie."])
 def test_advice_is_refused(text):
@@ -94,7 +111,8 @@ def test_advice_is_refused(text):
     "Al-tut'u yendi, al ve tut daha çok düştü.", "Ortalamanın üstünde alır, altında satar.", "Alım sinyali seyrek gelir, satışlar geç kalır.",
     "Buy and hold lost more, and buy & hold fell deeper.", "The rule buys above the average and sells below it.", "It sat in cash for a year.",
     "The buy signal is late.", "Die Regel kauft über dem Durchschnitt und verkauft darunter.", "Kaufen und Halten fiel tiefer; Buy & Hold auch.",
-    "Satın aldığı günler azdır.", "Alt sınıra yakın."])
+    "Satın aldığı günler azdır.", "Buy signals come late.", "Sell signals are rare.", "Kural al sinyali üretir.", "Sat sinyali geç gelir.",
+    "Geç satmanın bedeli büyüktür.", "Pozisyonun alındığı gün önemlidir.", "Alt sınıra yakın."])
 def test_describing_the_rule_is_not_advice(text):
     assert problem({**GOOD, "risks": text}, SEEN) is None
 
@@ -130,7 +148,7 @@ def linked(bench):  # noqa: F811
 def safe(seen):
     """Bu sonuca uyan yorum."""
     return {**dict.fromkeys(PARTS, "Kural ortalamanın üstünde alır, altında satar; uzun yükselişlerde kazanır."),
-            "steps": f"Puanı {seen['score']['total']} / 100."}
+            "steps": f"Puanı {seen['score']['total']} / 100.", "version": seen.get("version", "")}
 
 
 def test_assistant_reads_the_result_and_writes_the_comment(linked):
@@ -146,7 +164,7 @@ def test_assistant_reads_the_result_and_writes_the_comment(linked):
     assert "98765" in refused and linked.read(exam["id"])["comment"] is None
     linked.assistant.use("save_exam_comment", id=exam["id"], **safe(seen))
     after = linked.read(exam["id"])
-    assert after["comment"]["parts"] == safe(seen) and after["comment"]["date"]
+    assert after["comment"]["parts"] == {name: safe(seen)[name] for name in PARTS} and after["comment"]["date"]
     assert {key: value for key, value in after.items() if key != "comment"} == before  # puan, rapor ve adımlar değişmez
     assert linked.start(exam["record"]).json()["comment"] == after["comment"]  # yeniden basınca kayıtlı sonuç, yorumuyla
 
@@ -154,7 +172,7 @@ def test_assistant_reads_the_result_and_writes_the_comment(linked):
 def test_only_a_finished_exam_can_be_read_or_commented(linked):
     exam = linked.run(linked.candidate())
     exam_store.update(linked.db, exam["id"], status="durduruldu")
-    parts = dict.fromkeys(PARTS, "Kural ortalamanın üstünde alır.")
+    parts = {**dict.fromkeys(PARTS, "Kural ortalamanın üstünde alır."), "version": "x"}
     for tool, more in (("strategy_exam", {}), ("save_exam_comment", parts)):
         assert "bitmedi" in linked.assistant.refused(tool, id=exam["id"], **more)
         assert "999" in linked.assistant.refused(tool, id=999, **more)
@@ -170,9 +188,12 @@ def test_a_new_measurement_drops_the_old_comment(linked):
     assert exam["status"] == "bitti" and exam["steps"]["capraz"]["status"] != "gecti"
     seen = linked.assistant.use("strategy_exam", id=exam["id"])
     linked.assistant.use("save_exam_comment", id=exam["id"], **safe(seen))
+    linked.assistant.use("save_exam_comment", id=exam["id"], **safe(seen))  # aynı sonuca yeniden yazılabilir
     linked.fail = set()
     again = linked.run(exam["record"])
     assert again["steps"]["capraz"] != exam["steps"]["capraz"] and again["comment"] is None
+    late = {**safe(again), "version": seen["version"]}  # eski sonucu okumuş yapay zekâ geç kaydediyor
+    assert "strategy_exam" in linked.assistant.refused("save_exam_comment", id=exam["id"], **late) and linked.read(exam["id"])["comment"] is None
 
 
 def test_guide_tells_how_to_write_it():
