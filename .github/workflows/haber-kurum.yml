@@ -1,6 +1,6 @@
 name: Kurum haberleri
 
-# Belirleyici kurumları (IEA, OPEC, EIA, merkez bankaları…) anan basın başlıkları, fiyat şartı olmadan, son beş yıl (G-1985).
+# Belirleyici kurumları (IEA, OPEC, EIA, merkez bankaları…) anan basın başlıkları, fiyat şartı olmadan, son beş yıl (G-1986).
 # python -m vela.causal.institution_news; sonuç kayit/haber-kurum dalında, kurum başına bir dosya.
 # HERKESE AÇIK: kaynak yalnız GDELT'tir (dağıtmaya izin verir, bağlantıyla anılmak ister). Gizli depodan, KAP'tan, hesaptan hiçbir şey girmez.
 # - Her gün 03:40 UTC: son yazılan günden düne kadar eklenir.
@@ -116,16 +116,17 @@ jobs:
           set -e
           git init -q -b haber-kurum /tmp/paket
           git -C /tmp/paket remote add origin "https://github.com/${{ github.repository }}"
+          # Eski kayıt burada durur: kısa bir yeniden okuma öteki yılları silmesin, değişmeyen dosyalar dala yeniden gönderilmesin.
+          if git ls-remote --exit-code --heads origin kayit/haber-kurum > /dev/null; then
+            git -C /tmp/paket fetch -q --depth 1 origin kayit/haber-kurum
+            git -C /tmp/paket checkout -q FETCH_HEAD -- .
+          elif [ "$YENI" != "true" ]; then
+            echo "Paket daha hazırlanmamış: işi elle, ilk günü vererek başlat." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           if [ "$YENI" = "true" ]; then
             python -u -m vela.causal.institution_news birlestir /tmp/paket parcalar/*.jsonl.gz
           else
-            if ! git ls-remote --exit-code --heads origin kayit/haber-kurum > /dev/null; then
-              echo "Paket daha hazırlanmamış: işi elle, ilk günü vererek başlat." >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-            # Eski kayıt burada durur ki dala yazarken değişmeyen yılların dosyaları yeniden gönderilmesin.
-            git -C /tmp/paket fetch -q --depth 1 origin kayit/haber-kurum
-            git -C /tmp/paket checkout -q FETCH_HEAD -- .
             python -u -m vela.causal.institution_news guncelle /tmp/paket
           fi
           echo "HAZIR=true" >> "$GITHUB_ENV"

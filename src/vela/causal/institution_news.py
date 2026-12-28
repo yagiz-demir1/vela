@@ -1,4 +1,4 @@
-"""Belirleyici kurumları anan basın başlıkları, fiyat şartı olmadan (G-1985).
+"""Belirleyici kurumları anan basın başlıkları, fiyat şartı olmadan (G-1986).
 
 `news_pack` emtia haberini ancak başlık fiyat hareketini de anlatıyorsa alır; "IEA rekor fazla bekliyor" bu yüzden dışarıda kalır. Burada
 kurumun adını (`institution_names`) taşıyan her başlık saklanır. Kaynak yalnız GDELT'tir (`gdelt_titles`); dağıtmaya izin verir, bağlantıyla
@@ -18,7 +18,7 @@ import gzip
 import json
 import re
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Collection, Iterable, Iterator
 from concurrent.futures import ProcessPoolExecutor
 from datetime import UTC, date, datetime, timedelta
@@ -31,10 +31,10 @@ from vela.data.atomic import atomic_write_with
 from vela.data.gdelt_titles import Headline
 
 A_DAY = 30
-SHORTEST = 25
+RETRY = 14  # gün: geç yayımlanan günün dosyası bu kadar süre yeniden aranır
 WORKERS = 4
 STATE = "durum"
-_SITE = re.compile(r"\s+[|–—-]\s+[^|–—]{2,45}$")  # başlığın sonuna eklenen site adı: "… - BNN Bloomberg"
+_ENDING = re.compile(r"\s+[|–—-]\s+([^|–—]{2,45})$")  # başlığın sonuna eklenen site adı: "… - BNN Bloomberg"
 Get = Callable[[date], list[Headline]]
 
 
@@ -49,10 +49,11 @@ def record(when: date, get: Get = gdelt_titles.day) -> dict | None:
 
 
 def rows(headlines: Collection[Headline]) -> dict[str, dict]:
+    endings = Counter((line.site, found[1]) for line in headlines if (found := _ENDING.search(line.title)))
     same: dict[str, dict[str, list[Headline]]] = defaultdict(lambda: defaultdict(list))
     for line in sorted(headlines):  # saat sırasıyla: grubun ilki ilk görülendir
         for key in institution_names.find(line.title, line.language):
-            same[key][_same(line, key)].append(line)
+            same[key][_same(line, endings)].append(line)
     out = {}
     for key, found in sorted(same.items()):
         kept = sorted(({"time": lines[0].time, "title": lines[0].title, "url": lines[0].url, "language": lines[0].language,
@@ -61,15 +62,22 @@ def rows(headlines: Collection[Headline]) -> dict[str, dict]:
     return out
 
 
-def _same(line: Headline, key: str) -> str:
-    """Aynı başlığın sitelerdeki ortak yazımı: sondaki site adı atılır. Kurumun adı yalnız sondaysa ("… - IEA") ya da geriye çok kısa bir
-    başlık kalıyorsa ("EZB - Zinsen steigen") atılan bölüm site adı değildir."""
-    short = _SITE.sub("", line.title)
-    return (short if len(short) >= SHORTEST and key in institution_names.find(short, line.language) else line.title).casefold()
+def _same(line: Headline, endings: Counter[tuple[str, str]]) -> str:
+    """Aynı başlığın sitelerdeki ortak yazımı: sondaki site adı atılır. Son bölüm, sitenin o gün başka başlığında da varsa ya da sitenin adresine
+    benziyorsa site adıdır; değilse başlığın kendi sözüdür ("Fed keeps rates - Dow falls")."""
+    found = _ENDING.search(line.title)
+    if found:
+        name = re.sub(r"\W", "", found[1]).casefold()
+        if endings[line.site, found[1]] > 1 or len(name) > 2 and name in re.sub(r"\W", "", line.site):
+            return line.title[:found.start()].casefold()
+    return line.title.casefold()
 
 
-def build(first: date, last: date, get: Get = gdelt_titles.day) -> Iterator[dict]:
-    days = [first + timedelta(days=number) for number in range((last - first).days + 1)]
+def span(first: date, last: date) -> list[date]:
+    return [first + timedelta(days=number) for number in range((last - first).days + 1)]
+
+
+def build(days: Iterable[date], get: Get = gdelt_titles.day) -> Iterator[dict]:
     with ProcessPoolExecutor(WORKERS) as pool:
         yield from filter(None, pool.map(partial(record, get=get), days))
 
@@ -114,16 +122,16 @@ def main(argv: list[str]) -> None:
     command, *rest = argv
     if command == "parca":
         with gzip.open(rest[2], "wt", encoding="utf-8") as file:
-            for found in build(date.fromisoformat(rest[0]), date.fromisoformat(rest[1])):
+            for found in build(span(date.fromisoformat(rest[0]), date.fromisoformat(rest[1]))):
                 print(f"{found['day']}: {sum(news['titles'] for news in found['institutions'].values())} başlık", flush=True)
                 file.write(json.dumps(found, ensure_ascii=False, separators=(",", ":")) + "\n")
     elif command == "birlestir":
         write(rest[0], news_pack.load_records(rest[1:]))
     elif command == "guncelle":
         yesterday = datetime.now(UTC).date() - timedelta(days=1)
-        first = date.fromisoformat(max(written_days(rest[0]))) + timedelta(days=1)
-        if first <= yesterday:
-            write(rest[0], build(first, yesterday))
+        written = written_days(rest[0])
+        first = date.fromisoformat(max(written)) - timedelta(days=RETRY)
+        write(rest[0], build([when for when in span(first, yesterday) if f"{when}" not in written]))
     else:
         raise SystemExit(f"bilinmeyen komut: {command}")
 

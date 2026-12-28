@@ -1,4 +1,4 @@
-"""G-1985: belirleyici kurumları anan başlıklar (`vela.data.institution_names`, `vela.causal.institution_news`)."""
+"""G-1986: belirleyici kurumları anan başlıklar (`vela.data.institution_names`, `vela.causal.institution_news`)."""
 
 import gzip
 import json
@@ -32,7 +32,30 @@ WORKFLOWS = Path(__file__).parents[1] / ".github" / "workflows"
     ("SNB senkt Leitzins", "de", ["snb"]),
     ("Moody's Türkiye'nin kredi notunu açıkladı", "tr", ["kredi_notu"]),
     ("Fed holds rates as IEA warns on oil", "en", ["fed", "iea"]),
+    ("ABD’de enflasyon beklentiyi aştı", "tr", ["abd_verileri"]),  # kıvrık kesme işareti
+    ("BoE’s Greene: risks are finely balanced", "en", ["boe"]),
+    ("Swiss National Bank posts record loss", "en", ["snb"]),
+    ("Japan’s central bank holds", "en", ["boj"]),
+    ("Japon Merkez Bankası faiz artırdı", "tr", ["boj"]),
+    ("MERKEZ BANKASI FAİZİ İNDİRDİ", "tr", ["tcmb"]),
+    ("U.S. TARIFFS ON CHINA", "en", ["gumruk"]),
+    ("TÜİK açıkladı: Almanya'ya ihracat arttı", "tr", ["tuik"]),
+    ("China's central bank cuts mortgage rates to fix property slump", "en", ["pboc"]),
+    ("Bank of England rate cut boosts school leavers", "en", ["boe"]),
+    ("Europäische Kommission genehmigt Fusion", "de", ["ab_komisyon"]),
+    ("EU approves 19th sanctions package against Russia", "en", ["ab_komisyon"]),
     # kurumun adı yok, işi haber
+    ("Trump imposes 10% energy tariffs on Canada", "en", ["gumruk"]),
+    ("Trump droht mit Importzöllen", "de", ["gumruk"]),
+    ("China tightens rare earth export controls", "en", ["ihracat_kisiti"]),
+    ("US unemployment rate rises to 4.6%", "en", ["abd_verileri"]),
+    ("US adds 200,000 jobs in May", "en", ["abd_verileri"]),
+    ("US-Arbeitslosenquote steigt", "de", ["abd_verileri"]),
+    ("New sanctions on Russia announced by US Treasury", "en", ["abd_yaptirim"]),
+    ("Neue Sanktionen der USA gegen Russland", "de", ["abd_yaptirim"]),
+    ("Kasım ayı enflasyonu açıklandı", "tr", ["tuik"]),
+    ("Enflasyon Kasım'da yüzde 2,2 arttı", "tr", ["tuik"]),
+    ("Inflation in Turkey falls to 31%", "en", ["tuik"]),
     ("US inflation hit a new 40-year high last month", "en", ["abd_verileri"]),
     ("Trump levies new sanctions on Rosneft and Lukoil", "en", ["abd_yaptirim"]),
     ("Yıllık enflasyon yüzde 32,61 oldu", "tr", ["tuik"]),
@@ -59,6 +82,13 @@ def test_headline_names_the_institution(title, language, expected):
     ("NEPRA raises power tariff", "en"),
     ("SPK Musterstadt eröffnet Filiale", "de"),
     ("Arjantin Merkez Bankası faizi artırdı", "tr"),
+    ("Rus Merkez Bankası faizi indirdi", "tr"),
+    ("Şili Merkez Bankası faizi sabit tuttu", "tr"),
+    ("Güney Afrika Merkez Bankası faizi indirdi", "tr"),
+    ("Rusya'da yıllık enflasyon yüzde 8", "tr"),
+    ("Swiss National Bank Has $69.23 Million Stock Position in Expand Energy $EXE", "en"),
+    ("Findeks kredi notu nasıl yükseltilir?", "tr"),
+    ("They tell us inflation is over", "en"),
     ("Local bakery wins award", "en"),
 ])
 def test_other_meanings_are_left_out(title, language):
@@ -76,7 +106,7 @@ def headline(title, site="a.test", minute="09:00", language="en", when=DAY):
 
 def test_same_title_is_one_row_with_first_minute_and_site_count():
     found = institution_news.rows([
-        headline("IEA sees record oil surplus next year - Big News", "b.test", "10:15"),
+        headline("IEA sees record oil surplus next year - Big News", "bignews.test", "10:15"),
         headline("IEA sees record oil surplus next year", "a.test", "08:30"),
         headline("IEA sees record oil surplus next year", "a.test", "11:00"),
         headline("Gold demand rises", "c.test")])
@@ -89,6 +119,14 @@ def test_text_after_a_dash_is_kept_when_it_is_not_a_site_name():
                                   headline("Global oil output to rise in 2026 - IEA")])
     assert {row["title"] for row in news["ecb"]["rows"]} == {"EZB - Zinsen steigen", "EZB - Kurs des Euro"}
     assert news["iea"]["rows"][0]["title"] == "Global oil output to rise in 2026 - IEA"
+
+
+def test_site_name_is_known_from_the_sites_other_titles():
+    lines = [headline("OPEC+ agrees to raise output - Morning Star", "ms.test"), headline("Local bakery wins award - Morning Star", "ms.test"),
+             headline("OPEC+ agrees to raise output")]
+    assert institution_news.rows(lines)["opec"]["rows"][0]["sites"] == 2
+    different = [headline("Fed keeps interest rates unchanged - Dow falls sharply", "a.test"), headline("Fed keeps interest rates unchanged - two cuts next", "b.test")]
+    assert institution_news.rows(different)["fed"]["titles"] == 2
 
 
 def test_most_written_titles_stay_and_the_cut_is_visible():
@@ -122,7 +160,7 @@ def test_day_without_a_file_is_not_a_quiet_day():
 
 
 def test_days_are_read_in_order_by_several_processes():
-    assert [found["day"] for found in institution_news.build(DAY, DAY + timedelta(days=2), quiet)] == ["2026-03-12", "2026-03-13", "2026-03-14"]
+    assert [found["day"] for found in institution_news.build(institution_news.span(DAY, DAY + timedelta(days=2)), quiet)] == ["2026-03-12", "2026-03-13", "2026-03-14"]
 
 
 def record(day, title, key="iea"):
@@ -154,7 +192,7 @@ def test_same_content_gives_the_same_bytes(tmp_path):
 
 
 def test_records_travel_as_lines_and_are_joined(tmp_path, monkeypatch):
-    monkeypatch.setattr(institution_news, "build", lambda first, last: iter([record(f"{first}", "one")]))
+    monkeypatch.setattr(institution_news, "build", lambda days: iter([record(f"{days[0]}", "one")]))
     part = tmp_path / "part.jsonl.gz"
     institution_news.main(["parca", "2026-03-11", "2026-03-11", str(part)])
     assert json.loads(gzip.decompress(part.read_bytes()))["day"] == "2026-03-11"
@@ -162,12 +200,13 @@ def test_records_travel_as_lines_and_are_joined(tmp_path, monkeypatch):
     assert institution_news.read(tmp_path / "pack", "iea")[0]["title"] == "one"
 
 
-def test_daily_update_starts_after_the_last_written_day(tmp_path, monkeypatch):
+def test_daily_update_reads_new_days_and_retries_a_recent_missing_day(tmp_path, monkeypatch):
     asked = []
-    monkeypatch.setattr(institution_news, "build", lambda first, last: asked.append((first, last)) or iter([]))
-    institution_news.write(tmp_path, [record("2026-03-11", "one")])
+    monkeypatch.setattr(institution_news, "build", lambda days: asked.extend(days) or iter([]))
+    known = [DAY - timedelta(days=number) for number in range(30) if number not in (2, 20)]
+    institution_news.write(tmp_path, [record(f"{when}", "one") for when in known])
     institution_news.main(["guncelle", str(tmp_path)])
-    assert asked[0][0] == DAY and asked[0][1] >= DAY
+    assert asked[:2] == [DAY - timedelta(days=2), DAY + timedelta(days=1)]
 
 
 def test_branch_rewritten_every_day_is_not_copied_to_the_backup():

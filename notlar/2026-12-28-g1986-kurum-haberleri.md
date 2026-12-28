@@ -1,4 +1,4 @@
-# G-1985 · Belirleyici kurumların haberleri, fiyat şartı olmadan
+# G-1986 · Belirleyici kurumların haberleri, fiyat şartı olmadan
 
 Beş yıllık haber paketi (`news_pack`) emtia haberini ancak başlık fiyat hareketini de anlatıyorsa alıyor; "IEA rekor fazla bekliyor"
 bu yüzden dışarıda kalıyordu. Ölçüm: 2022–2026'nın bilinen 123 kurum açıklamasından 82'si (%67) pakette bulunuyordu (Dünya Altın Konseyi
@@ -16,7 +16,7 @@ Altın Konseyi ve EIA haberlerinin çoğu GDELT'te tek sitede görünüyor; eşi
 en çok yazılan 30'u kalır, `titles` toplam sayıyı söyler: kesilen gün görünür.
 
 ## Karar: kısaltma tek başına yetmez
-EIA, WGC, BOE, SNB, USDA, LME başka anlamlara da geliyor; yalnız konu sözü de geçerse sayılır. "Tariffs", "US inflation", "yıllık enflasyon"
+EIA, WGC, BOE, SNB, USDA, LME başka anlamlara da geliyor; yalnız konu sözü de geçerse sayılır. Açık ad tek başına yeter. "Tariffs", "US inflation", "yıllık enflasyon"
 gibi kurumun işini anlatan başlıklar kurumun adı geçmese de alınır.
 
 ## Karar: yıl başına bir dosya
