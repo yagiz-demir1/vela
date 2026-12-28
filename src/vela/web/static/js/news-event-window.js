@@ -8,14 +8,15 @@ import { eventTitle, sourceText } from './causality-blocks.js';
 import { languageChoice } from './i18n.js';
 import { sign } from './news-chart.js';
 
-const AFTER = [['İlk gün', 1], ['1 hafta', 5], ['1 ay', 21]]; // işlem günü
+const AFTER = [['1 hafta', 5], ['1 ay', 21]]; // işlem günü, olayın ilk gününden
 
 const siteOf = (url) => (URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, '') : '');
 
 function after({ days, close }, event) {
   const row = element('div', 'nedensel-sayilar');
-  const i = days.indexOf(event.day);
-  for (const [name, length] of AFTER) {
+  const i = days.indexOf(event.from ?? event.day);
+  const lasted = event.from ? days.indexOf(event.until) - i + 1 : 1;
+  for (const [name, length] of [[lasted > 1 ? 'Dönem' : 'İlk gün', 1], ...AFTER.filter(([, length]) => length > lasted)]) {
     const cell = element('div');
     const value = length === 1 ? event.move : (close[i + length - 1] / close[i - 1] - 1) * 100;
     cell.append(element('small', '', name), Number.isFinite(value) ? numberText('b', value) : element('b', 'nedensel-soluk', '–'));
@@ -34,7 +35,7 @@ function links(event) {
   const row = element('p', 'nedensel-haber-kaynak');
   for (const url of new Set([event.url, event.why_url])) {
     if (!/^https?:\/\//.test(url ?? '')) continue;
-    const headline = url === event.url ? event.headline : null;
+    const headline = url === event.url && !('sure' in event) ? event.headline : null;
     const link = ownText('a', '', `${headline ? `${headline} · ` : ''}${siteOf(url)} ↗`);
     Object.assign(link, { href: url, target: '_blank', rel: 'noopener' });
     row.append(link);
@@ -42,9 +43,12 @@ function links(event) {
   return row;
 }
 
-/** Basının cümlesi tırnak içindedir; elle yazılan sebep alıntı değildir, "Haberlere göre", yapay zekânın okuyup yazdığı "Yapay zekâ yorumu" diye verilir. Bilançoda kâr ve beklenti yazar. */
+/** Basının cümlesi tırnak içindedir; elle yazılan sebep alıntı değildir, "Haberlere göre", yapay zekânın okuyup yazdığı "Yapay zekâ yorumu" diye verilir. Bilançoda kâr ve beklenti yazar.
+    Sert hareketin okunmuş sebebinde (`sure`) başlık çevrilidir, basının kendi başlığı altında tırnak içindedir. */
 function reason(event, answer) {
-  const { kind, why, read } = event;
+  const { kind, why, read, sure, headline } = event;
+  if (kind === 'unknown' || kind === 'wide') return [];
+  if (sure !== undefined) return [element('small', 'nedensel-soluk', sure ? 'Haberlere göre' : 'Yapay zekâ yorumu'), ownText('blockquote', '', headline)];
   if (kind === 'earnings') return [element('p', 'nedensel-gerekce', sourceText(event, answer).text)];
   if (kind) return [element('p', 'nedensel-soluk', 'Resmî bildirim')];
   if (!why) return [element('p', 'nedensel-soluk', 'Haberlerde sebep yazmıyor')];
@@ -89,7 +93,7 @@ export function openNewsEvent(event, { answer, layerName, shares, card, closed }
   const shut = element('button', 'nedensel-kapat', '×');
   shut.type = 'button';
   shut.setAttribute('aria-label', 'Kapat');
-  top.append(sign(event.layer), layerName, ownText('span', 'nedensel-soluk', rangeText('full', event.day, event.day)),
+  top.append(sign(event.layer), layerName, ownText('span', 'nedensel-soluk', rangeText('full', event.from ?? event.day, event.until ?? event.day)),
     ...(event.sites ? [span('nedensel-soluk', `${event.sites} sitede`)] : []), shut);
   const body = element('div', 'nedensel-olay-ic');
   body.append(...reason(event, answer), shares, after(answer, event), links(event), ...(event.more ?? []).map((row) => other(row, answer)));

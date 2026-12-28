@@ -7,6 +7,9 @@ spor ve tanıtımdır. Elle yazılan sebep ve şirketin bildirimi bu elemeye gir
 - Okunmuş haber (`news_verdicts`) yalnız borsa ya da sektör açıkladığı yönde (`sign`) gittiyse olaydır; `read`: sebebi yapay zekânın yorumudur.
 - Şirketin bilançosu ve resmî bildirimi (`company_events`) şirket katmanındadır: `kind` "earnings" ya da "filing"; adını ekran yazar.
 - Aynı gün aynı katmanda bir olay vardır (G-2003); günün öbür haberi onun `more`undadır (`MORE`).
+- Sert hareketin (`sharp_moves`) bütün günleri tek olaydır: `from`, `until`; `day` en sert günüdür, `move` ve `shares` dönemindir. Şirketinkinin
+  sebebi okunmuş haberdir (`company_reasons`), yoksa en sert gününün (ya da hareketin yarısının) bilançosu ya da önemli bildirimi, o da yoksa
+  `kind` "unknown". Borsanın ya da sektörün haberi olmayan hareketi `kind` "wide"dır; `up` borsanın ya da sektörün kendi yönüdür.
 - `title`: basının başlığı ya da dile göre sözlük; sözlükse basının kendi başlığı `headline`dadır (G-2002).
 - `day`: haberin yansıyabileceği ilk işlem günü (`block_sources.session`); okunmuş borsa haberinde açıkladığı gün (`on`).
 - `shares`: o günün hareketi, yüzde puan; toplamı `move`dur. Sektörü ölçülemeyen günde yalnız "company" ve "market" vardır.
@@ -22,24 +25,28 @@ from collections.abc import Iterable
 
 import pandas as pd
 
+from vela.causal import blocks, company_events, company_reasons
 from vela.causal.block_sources import session
 from vela.causal.influence import WINDOW
+from vela.causal.sharp_moves import SharpMove
 
 LAYERS = ("market", "sector", "company")
-FILED = ("kind", "code", "title", "url", "eps_estimate", "eps_actual", "surprise_pct")
+FILED = ("kind", "code", "codes", "again", "title", "url", "eps_estimate", "eps_actual", "surprise_pct")
 A_DAY = 2  # katman başına günde en çok
 MIN_DAYS = 60  # ekranda yazan olağan aralık için
 FEWEST = 20  # payın oynayıp oynamadığına bakmak için: yeni hissenin ilk aylarında da olay görünsün
-MORE = ("title", "headline", "url", "why", "why_url", "read")
+MORE = ("kind", "code", "title", "headline", "url", "why", "why_url", "read", "eps_estimate", "eps_actual", "surprise_pct")
 BY_SECTOR = ["rate", "oil", "gold", "currency", "rest"]
 KEPT = ("time", "title", "headline", "url", "sites", "named", "of", "said", "why", "why_url", "up", "down", "read")
 
 
 def events(days: pd.DatetimeIndex, symbol: str, measured: pd.DataFrame, layers: dict[str, list[dict]], *, company: bool = True,
-           reasons: dict[str, dict] | None = None, own: Iterable[dict] = (), market: pd.Series | None = None) -> list[dict]:
+           reasons: dict[str, dict] | None = None, own: Iterable[dict] = (), market: pd.Series | None = None,
+           sharp: Iterable[SharpMove] = (), read: list[dict] | None = None, unfiled: bool = False) -> list[dict]:
     """`days`: işlem günleri; `measured`: `influence.Influence.days`; `layers`: katman → `news_pack` satırları; `company=False`: sektörün
-    kendisi ölçülüyor, şirket payı yok; `reasons`: `market_reasons.of`; `own`: `company_events.choose`; `market`: borsanın kendi günlük hareketi.
-    Eskiden yeniye."""
+    kendisi ölçülüyor, şirket payı yok; `reasons`: `market_reasons.of`; `own`: `company_events.choose`; `market`: borsanın kendi günlük hareketi;
+    `sharp`: `sharp_moves.find`; `read`: `company_reasons.of`; `unfiled`: şirketin bilançosu ya da bildirimleri okunamadı, sebep yine de vardır
+    belki: "bulunamadı" denmez. Eskiden yeniye."""
     seen, taken, found = set(), defaultdict(int), []
     low, high = _usual(measured["move"])
     parts = {"market": measured["market"], "sector": measured[BY_SECTOR].sum(axis=1).where(measured["by_sector"]), "company": measured["own"]}
@@ -67,6 +74,8 @@ def events(days: pd.DatetimeIndex, symbol: str, measured: pd.DataFrame, layers: 
             headline = row.get("headline", row["title"])
             if day not in measured.index or (headline, day) in seen:
                 continue
+            if layer == "company" and read is not None and str(day.date()) <= company_reasons.UNTIL:
+                continue  # okunmuş gün: hareketi açıklayan haber `read`dedir
             if not moved[layer][day] or row.get("sign", 0) * went[layer][day] < 0:
                 continue  # `seen`e girmez: borsa sakin, şirket oynadıysa aynı haber şirket olayıdır
             seen.add((headline, day))  # günü dolu katmana sığmayan haber de: dar katmanda şirketin haberi gibi görünmesin
@@ -74,7 +83,44 @@ def events(days: pd.DatetimeIndex, symbol: str, measured: pd.DataFrame, layers: 
                 continue
             taken[layer, day] += 1
             add(layer, day, {name: row[name] for name in KEPT if name in row})
+    left = list(read or [])
+    for period in sharp:
+        if event := _sharp(found, measured, period, went, left, searched=read is not None and not unfiled, company=company):
+            found.insert(0, event)  # aynı günün öbür olayı bunun içine girer
     return _together(sorted(found, key=lambda event: (event["day"], LAYERS.index(event["layer"]), -event.get("sites", 10**6))))
+
+
+def _sharp(found: list[dict], measured: pd.DataFrame, period: SharpMove, went: dict[str, pd.Series], left: list[dict], *, searched: bool,
+           company: bool) -> dict | None:
+    """Sert dönemin yeni olayı. Dönemi anlatan bir olay varsa dönem onun olur, yenisi eklenmez. `left`: henüz kullanılmamış okunmuş sebepler;
+    `searched`: şirketin haberleri ve bildirimleri tam, yoksa sebep "bulunamadı" denmez."""
+    days = measured.loc[period.first:period.last]
+    share = {"company": days["own"], "market": days["market"], "sector": days[BY_SECTOR].sum(axis=1)}[period.layer]
+    whole = float(share.sum())
+    toward = share if whole > 0 else -share
+    parts = {"company": days["own"]} if company else {}
+    if days["by_sector"].any():
+        parts["sector"] = days[BY_SECTOR].sum(axis=1)
+    parts["market"] = days["market"]
+    move, points = blocks.together(days["move"].to_numpy(), pd.DataFrame(parts).to_numpy())
+    of_period = {"from": str(period.first.date()), "until": str(period.last.date()), "move": move,
+                 "shares": dict(zip(parts, points.tolist(), strict=True)), "usual": None, "beyond": True}
+    names = {str(day.date()): float(size) for day, size in toward.items()}  # günün hareketi, dönemin yönünde
+    sharpest = max(names, key=names.get)
+    telling = [event for event in found if event["layer"] == period.layer and names.get(event["day"], 0) > 0
+               and (period.layer != "company" or company_events.tells(event))]
+    if period.layer == "company" and (row := company_reasons.match(measured.index, period, whole, left)):
+        left.remove(row)
+        told = {name: row[name] for name in ("title", "headline", "url", "time", "sure")} | {"read": True}
+        return {"layer": period.layer, "day": telling[0]["day"] if telling else sharpest, **told, **of_period}
+    main = max(telling, key=lambda event: names[event["day"]], default=None)
+    if main and (main["day"] == sharpest or sum(names[day] for day in {event["day"] for event in telling}) >= abs(whole) / 2):
+        main |= of_period
+        return None
+    if period.layer == "company":
+        return {"layer": period.layer, "day": sharpest, "kind": "unknown", **of_period} if searched and of_period["until"] <= company_reasons.UNTIL else None
+    own = went[period.layer].reindex(days.index).sum()
+    return {"layer": period.layer, "day": sharpest, "kind": "wide", "up": bool(own > 0), **of_period}
 
 
 def _together(events: list[dict]) -> list[dict]:

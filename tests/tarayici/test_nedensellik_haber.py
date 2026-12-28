@@ -119,6 +119,56 @@ def test_title_is_in_the_language_of_the_page_and_the_original_is_the_source(app
     assert app.page.inner_text(f"{WINDOW} h2") == "Big event" and app.problems == []
 
 
+def sharp(layer, first, last, move, **more):
+    """Sert hareket: `from`–`until` arası tek olay."""
+    return {name: value for name, value in event(layer, last, None, None, move, (move, 0.2, 0.3)).items() if name not in ("title", "sites", "url", "time")} \
+        | {"from": first, "until": last, "usual": None, "beyond": True} | more
+
+
+SHARP = [
+    sharp("company", "2024-03-04", "2024-03-08", -14.0, read=True, sure=True, time="2024-03-04T08:00", url="https://www.example.de/a",
+          headline="Aktie fällt: Unicredit macht Tempo", title={"tr": "Devralma teklifi: UniCredit", "en": "Takeover bid: UniCredit", "de": "Übernahmeangebot: UniCredit"}),
+    sharp("company", "2024-06-03", "2024-06-03", 9.0, kind="unknown"),
+    sharp("market", "2024-08-05", "2024-08-06", 7.0, kind="wide", up=False),  # borsaya ters giden hisse: ad borsanın yönüdür
+]
+
+
+def open_sharp(app, events=SHARP):
+    serve(app, answer(events=events))
+    app.open("#AAPL/1d")
+    choose(app)
+    app.page.wait_for_selector("#nedensel-haber-grafik canvas")
+    app.page.click("#nedensel-sure >> nth=0 >> css=button:last-child")
+
+
+def test_sharp_move_is_one_box_with_its_days_and_reason(app):
+    """G-2000: birkaç güne yayılan düşüş tek kutudur; başlığı sayfanın dilinde, basınınki açılan kutuda tırnak içinde."""
+    open_sharp(app)
+    app.page.wait_for_function(f"document.querySelectorAll('{CARDS}').length === 3")
+    assert texts(app, f"{CARDS} h3") == ["Borsa geneli düşüş", "Şirkete özel sebep bulunamadı", "Devralma teklifi: UniCredit"]
+    assert "4–8 Mar 2024" in texts(app, CARDS)[2]
+    app.page.click(f"{CARDS} >> text=Devralma teklifi")
+    shown = app.page.inner_text(WINDOW)
+    assert "4–8 Mar 2024" in shown and "Haberlere göre" in shown and "Dönem" in shown and "1 ay" in shown and "1 hafta" not in shown
+    assert app.page.inner_text(f"{WINDOW} blockquote") == "Aktie fällt: Unicredit macht Tempo" and texts(app, f"{WINDOW} a") == ["example.de ↗"]
+    assert app.problems == []
+
+
+def test_sharp_move_without_a_reason_says_only_that(app):
+    open_sharp(app)
+    app.page.click(f"{CARDS} >> text=Şirkete özel sebep bulunamadı")
+    assert app.page.inner_text(f"{WINDOW} h2") == "Şirkete özel sebep bulunamadı"
+    assert app.page.locator(f"{WINDOW} :is(blockquote, a, small:text('Haberlere göre'), .nedensel-gerekce)").count() == 0
+    assert app.page.locator(".nedensel-ust-cizim .sebepsiz, .nedensel-ust-cizim .secili").count() == 1
+
+
+def test_every_sharp_move_is_listed(app):
+    """Öbür olaylar katman başına sınırlıdır, sert hareketler değil; sert hareketler onların yerini almaz."""
+    many = [sharp("company", f"2024-{month:02d}-{day:02d}", f"2024-{month:02d}-{day:02d}", 9.0, kind="unknown") for month in range(1, 11) for day in (5, 20)]
+    open_sharp(app, many + [event("company", "2024-11-05", "Small news", 3, 1.0, (0.9, 0.0, 0.1))])
+    app.page.wait_for_function(f"document.querySelectorAll('{CARDS}').length === 21")
+
+
 def test_going_back_closes_the_window(screen):
     screen.page.click(f"{CARDS} >> text=Apple beats estimates")
     screen.page.wait_for_selector(WINDOW)

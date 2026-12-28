@@ -16,6 +16,7 @@ const FILED_BY = { earnings: 'bilanço tarihleri', filings: 'şirket bildirimler
 const EACH = { company: 8, sector: 8, market: 12 }; // görünen dönemde en çok olay
 const SPANS = [['3 ay', 63], ['6 ay', 126], ['1 yıl', 252], ['5 yıl', undefined]]; // işlem günü
 const FIRST = 2;
+const NAMELESS = new Set(['unknown', 'wide']); // haberi olmayan sert hareketler
 
 const state = { answer: null, chart: null, range: [0, 0], hidden: new Set(), wait: 0 };
 
@@ -26,8 +27,9 @@ function moveOf(from, to) {
 }
 
 const layerName = (layer) => span('', LAYERS[layer]);
-/** [sıra, büyüklük]: borsayı sarsan yazılı gün borsanın payıyla, şirketin olayı şirketin payıyla, öbür haberler site sayısıyla. */
-function weight({ layer, title, read, shares, sites }) {
+/** [sıra, büyüklük]: borsayı sarsan yazılı gün borsanın payıyla, şirketin olayı şirketin payıyla, öbür haberler site sayısıyla, habersizler en son. */
+function weight({ kind, layer, title, read, move, shares, sites }) {
+  if (NAMELESS.has(kind)) return [-1, Math.abs(move)];
   if (title && typeof title === 'object' && !read) return [2, Math.abs(shares.market)];
   return layer === 'company' ? [1, Math.abs(shares.company)] : [0, sites];
 }
@@ -36,12 +38,15 @@ function byWeight(a, b) {
   return second - first || other - one || (a.day < b.day ? 1 : -1);
 }
 
-/** Görünen dönemin büyük olayları, katman katman. */
+/** Görünen dönemin büyük olayları, katman katman; sert hareketlerin (`from`) hepsi, öbürlerinden ayrıca `EACH`e kadar. */
 function major() {
   const { events, days } = state.answer;
   const [from, to] = [days[state.range[0]], days[state.range[1]]];
   const inside = events.filter(({ day }) => day >= from && day <= to);
-  return Object.keys(LAYERS).flatMap((layer) => inside.filter((event) => event.layer === layer).sort(byWeight).slice(0, EACH[layer]));
+  return Object.keys(LAYERS).flatMap((layer) => {
+    const own = inside.filter((event) => event.layer === layer).sort(byWeight);
+    return [...own.filter((event) => event.from), ...own.filter((event) => !event.from).slice(0, EACH[layer])];
+  });
 }
 
 const shown = () => major().filter(({ layer }) => !state.hidden.has(layer)).sort(byWeight);
@@ -66,7 +71,7 @@ function eventBox(event) {
   const node = element('article', 'nedensel-blok');
   node.newsEvent = event;
   const top = element('div', 'nedensel-ust');
-  const day = ownText('span', '', rangeText('full', event.day, event.day));
+  const day = ownText('span', '', rangeText('full', event.from ?? event.day, event.until ?? event.day));
   day.prepend(sign(event.layer));
   top.append(day, numberText('b', event.move));
   const title = element('h3');
