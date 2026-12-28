@@ -427,6 +427,7 @@ export const TOPICS = [
       'Sonunda 0–100 puan ve kısa bir rapor çıkar. Puan geçmişi ölçer, geleceği garanti etmez.',
       'Puan: Şans 30, Çapraz 25, Final 20, Parametre 15, Risk ve maliyet 10.',
       'Test durdurulabilir ve kaldığı yerden sürer. Saatlik test ve Risk penceresi kuralı olan sonuç test edilemez.',
+      'Masaüstünde "Yapay zekayla ayrıntılı yazdır" isteği kopyalar; bağlı yapay zeka sonucu yorumlar. Puan değişmez, al-sat tavsiyesi yazmaz.',
     ],
     target: () => $('sayfa-gecmis'),
     page: 'gecmis',

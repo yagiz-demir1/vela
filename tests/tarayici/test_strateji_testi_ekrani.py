@@ -2,7 +2,7 @@
 
 import pytest
 from test_arastirma import SUMMARY as CANDIDATE
-from test_arastirma import open_research, run_research, select_row
+from test_arastirma import link_ai, open_research, run_research, select_row
 from test_dil import open_in
 from test_gecmis_ayrintisi import CODE, DETAIL, TABLE, open_detail, open_history, settle
 from test_gecmis_sayfasi import clear_history, run_test
@@ -39,6 +39,10 @@ REPORT = [
     {"key": "guclu", "lines": [{"text": "Komşu ayarlarda da çalışıyor: sonuç tek bir sayıya bağlı değil."}]},
     {"key": "zayif", "lines": [{"text": "Final dönemindeki üstünlük şanstan ayırt edilemiyor."}]},
     {"key": "sonraki", "lines": [{"text": "Kodu değiştirmeden sanal takibe al ve yeni veriyi bekle."}]}]
+COMMENT = {"date": "2026-12-28", "parts": {
+    "logic": "Fiyat <b>50 günlük</b> ortalamanın üstündeyken içeride kalır.", "periods": "2020 yılında kazandı, 2022 yılında geride kaldı.",
+    "steps": "Şans testini geçti, finalde sınırda kaldı.", "risks": "Yatay piyasada sık işlem yapar."}}
+COMMENT_BOX, WRITE = f"{SCORE_BOX} .yz-yorumu", f"{SCORE_BOX} [data-islem=yorum-yazdir]"
 WAITING = {name: {"status": "bekliyor"} for name in PASSED}
 
 
@@ -246,7 +250,7 @@ def test_score_and_where_it_comes_from(app):
 
 def test_written_report_stands_beside_the_score(app):
     show_stored(app, stored())
-    parts = app.page.locator(f"{SCORE_BOX} .rapor-yazisi p").all_inner_texts()
+    parts = app.page.locator(f"{SCORE_BOX} .rapor-yazisi > p").all_inner_texts()
     assert [text.partition(":")[0] for text in parts] == ["Ne yapıyor", "Sonuç", "En güçlü yanı", "En zayıf yanı", "Sonraki adım"]
     assert "Fikrim: fiyat 50 günlük" in parts[0] and "#" not in parts[0] and "46 işlem" in parts[0]
     assert "içeride. Geliştirme" in parts[0] and "Çapraz. Final" in parts[1]  # noktasız cümle sonrakine yapışmaz
@@ -263,6 +267,44 @@ def test_report_opens_by_itself_when_the_test_ends(app):
     app.page.wait_for_selector(f"{SCORE_BOX} .rapor-yazisi")
     app.page.wait_for_function("""() => { const box = document.querySelector('.strateji-puani .puan-toplami').getBoundingClientRect();
         const body = document.querySelector('.rapor-govdesi').getBoundingClientRect(); return box.top >= body.top && box.bottom <= body.bottom; }""")
+
+
+def test_ai_comment_is_asked_for_and_appears_by_itself(app):
+    exam = stored(comment=None)
+    app.page.route("**/api/strategy-exam/900", lambda route: route.fulfill(json=exam))
+    link_ai(app, True)
+    show_stored(app, exam)
+    assert app.page.inner_text(WRITE) == "Yapay zekayla ayrıntılı yazdır" and app.page.locator(COMMENT_BOX).count() == 0
+    assert app.page.locator(f"{SCORE_BOX} .rapor-yazisi > p").count() == 5  # yapay zekâsız rapor eksiksiz
+    app.page.clock.install()
+    app.page.click(WRITE)
+    app.page.wait_for_function("() => document.querySelector('.strateji-puani [role=status]')?.textContent.includes('kopyalandı')")
+    text = app.page.evaluate("() => navigator.clipboard.readText()")
+    assert "strategy_exam" in text and "save_exam_comment" in text and "900" in text and '"exam"' in text and "Türkçe" in text
+    assert "35" not in text and "31,4" not in text  # finalin sayıları kopyalanmaz
+    app.page.clock.run_for(6_000)
+    assert app.page.locator(COMMENT_BOX).count() == 0
+    exam["comment"] = COMMENT
+    app.page.clock.run_for(6_000)
+    app.page.wait_for_selector(COMMENT_BOX)
+    assert app.page.locator(f"{COMMENT_BOX} h4").all_inner_texts() == ["Mantığı", "Ne zaman kazandı, ne zaman kaybetti", "Adımların yorumu", "Riskler"]
+    said = app.page.inner_text(COMMENT_BOX)
+    assert "Yapay zekânın yorumu · 28.12.2026 · puanı değiştirmez" in said and "<b>50 günlük</b>" in said  # metin olarak yazılır
+    assert app.page.inner_text(f"{SCORE_BOX} .puan-toplami") == "80 / 100" and app.problems == []
+
+
+def test_stored_ai_comment_is_shown_and_can_be_written_again(app):
+    show_stored(app, stored(comment=COMMENT))
+    assert "Yatay piyasada" in app.page.inner_text(COMMENT_BOX) and app.page.inner_text(WRITE) == "Yeniden yazdır"
+
+
+def test_without_a_linked_ai_the_report_is_complete_and_the_button_leads_to_the_settings(app):
+    link_ai(app, False)
+    show_stored(app, stored(comment=None))
+    assert app.page.locator(f"{SCORE_BOX} .rapor-yazisi > p").count() == 5
+    app.page.click(WRITE)
+    app.page.click(f"{SCORE_BOX} [role=status] button")
+    app.page.wait_for_selector("#ayarlar[open], #ayarlar:not([hidden])")
 
 
 def test_score_that_was_cut_says_why(app):
@@ -285,7 +327,7 @@ def test_unfinished_test_has_no_score(app):
 @pytest.mark.parametrize("language", ["en", "de"])
 def test_screen_is_translated(app, language):
     app.page.route(RECORD, lambda route: route.fulfill(json={
-        "exam": stored(score={**SCORE, "raw": 90, "total": 60, "provisional": True, "cap": {"limit": 60, "step": "capraz"}}), "refused": None}))
+        "exam": stored(comment=COMMENT, score={**SCORE, "raw": 90, "total": 60, "provisional": True, "cap": {"limit": 60, "step": "capraz"}}), "refused": None}))
     open_in(app, language)
     clear_history(app)
     run_test(app, CODE)
@@ -294,7 +336,7 @@ def test_screen_is_translated(app, language):
     open_detail(app, ROW)
     for name in PASSED:
         app.page.click(f"{STEPS}[data-adim={name}] > button")
-        left = [text.replace("Gönderilen kesişim", "") for text in app.page.locator(DETAIL).inner_text().splitlines() if "@strateji" not in text]
+        left = [text.replace("Gönderilen kesişim", "") for text in app.page.locator(DETAIL).inner_text().splitlines() if "@strateji" not in text and text not in COMMENT["parts"].values()]
         assert [text for text in left if set(text) & set("ışğİŞĞ")] == [], name
     assert app.problems == []
 
@@ -330,7 +372,7 @@ def test_final_opens_only_in_the_strategy_test(app):
 @pytest.mark.parametrize("font", ["inherit", "'DejaVu Sans', Verdana, sans-serif"], ids=["kendi", "genis"])
 def test_screen_fits_on_a_phone(app, font):
     """`font`: uygulamanın yazı tipi gelmeden önceki geniş yazı."""
-    show_stored(app, stored(score=SCORE))
+    show_stored(app, stored(score=SCORE, comment=COMMENT))
     app.page.add_style_tag(content=f".rapor-penceresi * {{ font-family: {font} !important; }}")
     app.page.set_viewport_size({"width": 390, "height": 844})
     for name in PASSED:

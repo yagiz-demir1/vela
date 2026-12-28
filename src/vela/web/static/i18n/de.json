@@ -5191,7 +5191,25 @@
     "Final: saklanan dönem yalnız burada ve ilk üç adım geçilirse açılır. Geçmeyen adım varsa final okunmaz.": "Final: der reservierte Zeitraum wird nur hier geöffnet und nur, wenn die ersten drei Schritte bestehen.",
     "Sonunda 0–100 puan ve kısa bir rapor çıkar. Puan geçmişi ölçer, geleceği garanti etmez.": "Am Ende stehen eine Note von 0 bis 100 und ein kurzer Bericht. Sie misst die Vergangenheit und garantiert nichts.",
     "Puan: Şans 30, Çapraz 25, Final 20, Parametre 15, Risk ve maliyet 10.": "Note: Zufall 30, Kreuz 25, Final 20, Parameter 15, Risiko und Kosten 10.",
-    "Test durdurulabilir ve kaldığı yerden sürer. Saatlik test ve Risk penceresi kuralı olan sonuç test edilemez.": "Der Test lässt sich anhalten und fortsetzen. Stundentests und Ergebnisse mit Risikoregeln sind nicht prüfbar."
+    "Test durdurulabilir ve kaldığı yerden sürer. Saatlik test ve Risk penceresi kuralı olan sonuç test edilemez.": "Der Test lässt sich anhalten und fortsetzen. Stundentests und Ergebnisse mit Risikoregeln sind nicht prüfbar.",
+    "Strateji testi bitmedi.": "Der Strategietest ist nicht abgeschlossen.",
+    "Yapay zekayla ayrıntılı yazdır": "Von deiner KI ausführlich schreiben lassen",
+    "Yeniden yazdır": "Neu schreiben lassen",
+    "Yapay zekânın yorumu": "Kommentar deiner KI",
+    "puanı değiştirmez": "ändert die Punktzahl nicht",
+    "Mantığı": "Die Logik",
+    "Ne zaman kazandı, ne zaman kaybetti": "Wann sie gewann, wann sie verlor",
+    "Adımların yorumu": "Was die Schritte bedeuten",
+    "Riskler": "Risiken",
+    "Metin kopyalandı. Bağlı yapay zekâ programına yapıştır; yazdığı yorum burada görünür.": "Text kopiert. Füge ihn in dein verbundenes KI-Programm ein; der Kommentar erscheint hier.",
+    "Velmast'ın MCP araçlarıyla strateji testimin raporunu ayrıntılı yaz.": "Schreibe mit den MCP-Werkzeugen von Velmast den ausführlichen Bericht zu meinem Strategietest.",
+    "1. Rehberin \"exam\" konusunu oku.": "1. Lies das Thema \"exam\" der Anleitung.",
+    "2. Sonucu strategy_exam aracıyla oku:": "2. Lies das Ergebnis mit dem Werkzeug strategy_exam:",
+    "3. Mantığını, ne zaman kazanıp kaybettiğini, adımların yorumunu ve risklerini Türkçe yaz.": "3. Schreibe auf Deutsch: die Logik, wann sie gewann und verlor, was die Schritte bedeuten, und die Risiken.",
+    "4. Yalnız sonuçtaki sayıları kullan, al ya da sat tavsiyesi verme.": "4. Nutze nur Zahlen aus dem Ergebnis und gib keine Kauf- oder Verkaufsempfehlung.",
+    "5. save_exam_comment aracıyla kaydet; reddedilen bölümü düzeltip yeniden gönder.": "5. Speichere ihn mit dem Werkzeug save_exam_comment; korrigiere abgelehnte Teile und sende sie erneut.",
+    "Sonuç bu arada değişti: strategy_exam ile yeniden oku.": "Das Ergebnis hat sich inzwischen geändert: Lies es mit strategy_exam neu.",
+    "Masaüstünde \"Yapay zekayla ayrıntılı yazdır\" isteği kopyalar; bağlı yapay zeka sonucu yorumlar. Puan değişmez, al-sat tavsiyesi yazmaz.": "Am Desktop kopiert \"Von deiner KI ausführlich schreiben lassen\" eine Anfrage; deine KI kommentiert. Die Note bleibt, ohne Anlagerat."
   },
   "scoped": {
     "#nedensellik": {

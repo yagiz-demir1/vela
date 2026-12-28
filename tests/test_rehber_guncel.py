@@ -9,6 +9,7 @@ NAMES = (
     "Stratejiyi test et", "Şans, Parametre, Çapraz, Final", "0–100 puan", "Üstüne sembol ekle", "Sembolü sil",
     '"Bugün" satırı', "İşlemleri indir (CSV)", "Kazanç vergisi", "Kendi koşulların", '"Mum"', "Haberlere göre",
     "Yapay zekâ yorumu", "Sebep bulunamadı", "VIX", "Buz mavisi", "doğum tarihi", "Hesabımı sil",
+    "Yapay zekayla ayrıntılı yazdır",
 )
 
 
