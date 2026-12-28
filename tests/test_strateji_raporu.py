@@ -1,6 +1,8 @@
 """G-2023: programın yazdığı strateji raporu: sonuca göre değişen kısa cümleler, yapay zekâsız."""
 
 import itertools
+import json
+import subprocess
 
 import pytest
 from test_ceviri import _untranslated
@@ -9,6 +11,7 @@ from vela.research.exam_report import report
 from vela.research.exam_score import score
 from vela.strategies.rule_code import rules_to_code
 from vela.strategies.templates import TEMPLATES, render_code
+from vela.web.app import STATIC_DIR
 
 OWN = '# Fikrim: dipten dönüş\n@strateji(ad="Dip", parametreler={"n": 9})\ndef dip(f, g, p):\n    return g.rsi(p.n) < 30, g.sma(p.n) < f.close\n'
 RESULT = {"metrics": {"max_drawdown": -0.2, "trades": 46}, "benchmark": {"max_drawdown": -0.4}, "cost": {"excess_at_double": 0.1},
@@ -17,7 +20,8 @@ SANS = {"gecti": {"status": "gecti", "p": 0.031, "trials": 640, "lookahead": []}
         "kaldi": {"status": "kaldi", "p": 0.38, "trials": 640, "lookahead": []},
         "ayni": {"status": "kaldi", "p": None, "trials": 640, "lookahead": []},
         "ileri": {"status": "kaldi", "p": 0.01, "trials": 640, "lookahead": ["2020-01-02"]}}
-PARAMETRE = {"gecti": {"status": "gecti", "score": 78}, "orta": {"status": "orta", "score": 55}, "kaldi": {"status": "kaldi", "score": 20},
+PARAMETRE = {"gecti": {"status": "gecti", "score": 78, "sharpe": 0.8}, "orta": {"status": "orta", "score": 55, "sharpe": 0.8}, "kaldi": {"status": "kaldi", "score": 20, "sharpe": 0.8},
+             "eksi": {"status": "kaldi", "score": 0, "sharpe": -0.2}, "seyrek": {"status": "kaldi", "score": 0, "sharpe": None},
              "yok": {"status": "yok", "score": None}, "hata": {"status": "yok", "error": "veri yok"}}
 CAPRAZ = {name: {"status": status, "summary": {"verdict": verdict, "beat": beat, "tested": tested, "share": beat / tested}}
           for name, status, verdict, beat, tested in (("gecti", "gecti", "yayiliyor", 131, 201), ("kaldi", "kaldi", "karisik", 95, 201),
@@ -27,6 +31,21 @@ SHARPE = {"metrics": {"sharpe": 1.12}, "benchmark": {"sharpe": 0.94}, "finalists
 FINAL = {"gecti": {"status": "gecti", "adjusted_p": 0.03, **SHARPE}, "orta": {"status": "orta", "adjusted_p": 0.35, **SHARPE},
          "olculmedi": {"status": "orta", "adjusted_p": None, **SHARPE}, "kaldi": {"status": "kaldi", "adjusted_p": 0.9, **SHARPE},
          "acilmadi": {"status": "acilmadi", "reason": ["sans"]}}
+
+
+def _translations(texts):
+    """Sayfadaki çevirmenin İngilizce ve Almanca karşılıkları."""
+    script = """
+import { readFileSync } from 'node:fs';
+const [language, root, texts] = process.argv.slice(1);
+globalThis.localStorage = { getItem: (key) => (key === 'vela.dil' ? language : null), setItem() {} };
+const { loadDictionary, t } = await import(`file://${root}/js/i18n.js`);
+loadDictionary(JSON.parse(readFileSync(`${root}/i18n/${language}.json`, 'utf8')));
+console.log(JSON.stringify(JSON.parse(texts).map((text) => t(text))));
+"""
+    return [new for language in ("en", "de") for new in json.loads(subprocess.run(
+        ["node", "--input-type=module", "-e", script, language, STATIC_DIR.as_posix(), json.dumps(texts)],
+        check=True, capture_output=True, text=True, encoding="utf-8").stdout)]
 
 
 def written(sans="gecti", parametre="gecti", capraz="gecti", final="gecti", result=RESULT, code=OWN):
@@ -87,11 +106,32 @@ def test_own_strategy_is_explained_by_its_note_or_its_indicators():
     bare = written(code=OWN.partition("\n")[2])["ne"]
     assert "rsi, sma" in bare
     price = written(code='@strateji(ad="x")\ndef x(f, g, p):\n    return f.close > f.open, f.close < f.open\n')["ne"]
-    assert "yalnız fiyata" in price
+    assert "hazır gösterge kullanmıyor" in price
+    other = written(code="@strateji(ad='x')\ndef x(f, gost, p):\n    return gost.haftalik.sma(20) > f.close, gost.vix < 20\n")["ne"]
+    assert "sma, vix" in other
+    assert "# Fikrim" in written(code="# Mum: 1w\n" + OWN)["ne"] and "Mum" not in written(code="# Mum: 1w\n" + OWN)["ne"]
     close, average = {"name": "close"}, {"name": "sma", "params": {"window": 20}}
     built = rules_to_code("Kural", [{"left": close, "op": ">", "right": average}], [{"left": close, "op": "<", "right": average}])
     ne = written(code=built)["ne"]
     assert "# Giriş (ve): close" in ne and "# Çıkış (veya): close" in ne and "Kural kurucu ile" not in ne
+
+
+def test_setting_that_fails_by_itself_is_not_blamed_on_its_neighbours():
+    for name, why in (("eksi", "Sharpe oranı sıfırın üstünde değil"), ("seyrek", "çok az işlem yaptı")):
+        text = written(parametre=name, final="acilmadi")
+        assert why in text["sonuc"] and "korunan sonuç" not in text["sonuc"]
+        assert "ayar biraz değişince" not in text["zayif"] and "Ayarlara daha az bağlı" not in text["sonraki"]
+
+
+def test_code_that_uses_future_data_is_not_praised():
+    assert "bütün adımların sonucu şişmiş" in written(sans="ileri", final="acilmadi")["guclu"]
+
+
+def test_measuring_error_keeps_its_own_translation():
+    errors = ["DAX40 listesinde geliştirme döneminde veri yok.", "Hiçbir sembol test edilemedi: AAPL: deneme"]
+    texts = [f"Çapraz adımı ölçülemedi: {error}" for error in errors]
+    assert _untranslated(texts) == []
+    assert all(new.startswith(("The Cross step could not", "Der Schritt Kreuz")) for new in _translations(texts))
 
 
 def test_every_sentence_is_translated():
@@ -103,6 +143,6 @@ def test_every_sentence_is_translated():
         for part in report(code, steps, result, score(steps, result)):
             texts |= {line["text"] for line in part["lines"] if not line.get("own")}
     texts = {text.replace("veri yok", "x1") for text in texts}  # hatanın kendi çevirisi var
-    texts.add("Özel bir kural; yalnız fiyata bakıyor.")
+    texts.add("Özel bir kural; hazır gösterge kullanmıyor.")
     assert _untranslated(sorted(texts)) == []
     assert max(map(len, texts)) <= 160

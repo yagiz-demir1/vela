@@ -11,6 +11,7 @@ sonraki adım. Yapay zekâ kullanılmaz. Metin test biterken pencere açıksa ke
 - En güçlü yanı: puanının en büyük payını alan bölüm (en az %60). Eşitlikte sıra: final, çapraz, şans, parametre, risk.
 - En zayıf yanı: en küçük payı alan ölçülmüş bölüm. Ölçülmeyen adım ve açılmayan final zayıf yan sayılmaz. 30'dan az
   işlem ayrıca yazar.
+- Geleceğe bakan kodda güçlü yan yazılmaz: bütün adımların sonucu şişmiş olabilir.
 - Sonraki adım: ilk engele göre tek öneri. Yatırım tavsiyesi vermez.
 
 ## Kararlar

@@ -5118,7 +5118,6 @@
     "Geçmiş dönemin getirisi (en son günler hariç) pozitifse içeride, değilse nakitte.": "Investiert, solange die Rendite des vergangenen Zeitraums (ohne die letzten Tage) positiv ist, sonst in Bargeld.",
     "Stokastik alt eşiğin altına inince pozisyon açılır, üst eşiğin üstüne çıkınca kapanır.": "Eröffnet, wenn die Stochastik unter die untere Schwelle fällt, und schließt, wenn sie über die obere steigt.",
     "Kapanış önceki günlerin en yükseğini aşınca pozisyon açılır, önceki günlerin en düşüğünün altına inince kapanır.": "Eröffnet, wenn der Schlusskurs das Hoch der Vortage übersteigt, und schließt, wenn er unter deren Tief fällt.",
-    "Özel bir kural; yalnız fiyata bakıyor.": "Eine eigene Regel, die nur den Kurs betrachtet.",
     "Şans testinden kaldı: kod ileriki veriyi kullanıyor.": "Zufallstest nicht bestanden: Der Code nutzt zukünftige Daten.",
     "Şans testinden kaldı: al-tut'tan ayrı bir getirisi yok.": "Zufallstest nicht bestanden: Die Rendite unterscheidet sich nicht von Buy & Hold.",
     "Parametre adımı ölçülmedi: kodda değiştirilecek sayı yok.": "Der Parameterschritt wurde nicht gemessen: Der Code enthält keine veränderbare Zahl.",
@@ -5128,7 +5127,6 @@
     "Geliştirmede görülmeyen dönemde de al-tut'u geçti.": "Auch im Zeitraum, der bei der Entwicklung nicht gesehen wurde, schlug sie Buy & Hold.",
     "Bütün denemeler sayılınca da sonucu şansla açıklamak zor.": "Auch wenn alle Versuche zählen, lässt sich das Ergebnis kaum mit Zufall erklären.",
     "Komşu ayarlarda da çalışıyor: sonuç tek bir sayıya bağlı değil.": "Sie funktioniert auch mit benachbarten Einstellungen: Das Ergebnis hängt nicht an einer einzigen Zahl.",
-    "Düşüşü al-tut'tan küçük; iki kat maliyette ve en iyi 5 işlem olmadan da üstünlüğü sürüyor.": "Kleinerer Drawdown als Buy & Hold; auch bei doppelten Kosten vorn und ohne die besten 5 Trades im Plus.",
     "İşlem maliyeti iki katına çıkınca al-tut'un gerisinde kalıyor.": "Bei doppelten Handelskosten fällt sie hinter Buy & Hold zurück.",
     "En büyük düşüşü al-tut'tan küçük değil.": "Ihr größter Drawdown ist nicht kleiner als der von Buy & Hold.",
     "En iyi 5 işlem çıkınca kârı kalmıyor.": "Ohne die besten 5 Trades bleibt kein Gewinn.",
@@ -5155,7 +5153,16 @@
     "Sonuç:": "Ergebnis:",
     "En güçlü yanı:": "Größte Stärke:",
     "En zayıf yanı:": "Größte Schwäche:",
-    "Sonraki adım:": "Nächster Schritt:"
+    "Sonraki adım:": "Nächster Schritt:",
+    "Düşüşü al-tut'tan küçük; iki kat maliyette de ondan iyi, en iyi 5 işlem olmadan da kârlı.": "Kleinerer Drawdown als Buy & Hold; auch bei doppelten Kosten vorn und ohne die besten 5 Trades im Plus.",
+    "Parametre adımından kaldı: kendi ayarın çok az işlem yaptı.": "Parameterschritt nicht bestanden: Deine eigene Einstellung machte zu wenige Trades.",
+    "Parametre adımından kaldı: kendi ayarının Sharpe oranı sıfırın üstünde değil.": "Parameterschritt nicht bestanden: Die Sharpe-Ratio deiner eigenen Einstellung liegt nicht über null.",
+    "Söylenemez: kod ileriki veriyi kullandığı için bütün adımların sonucu şişmiş olabilir.": "Nicht beurteilbar: Der Code nutzt zukünftige Daten, daher können alle Schritte überhöht sein.",
+    "Çok az işlem yapıyor: sonuç küçük bir örneğe dayanıyor.": "Sie handelt sehr selten: Das Ergebnis beruht auf einer kleinen Stichprobe.",
+    "Kendi ayarı riske göre kazandırmıyor.": "Selbst die eigene Einstellung bringt risikobereinigt keinen Gewinn.",
+    "Daha çok işlem veren bir listede ya da daha sık sinyal veren bir kuralla yeni aday dene.": "Einen neuen Kandidaten auf einer Liste mit mehr Trades oder mit häufigeren Signalen testen.",
+    "Ayar aramak yerine fikri değiştir; değişen kod yeni aday sayılır.": "Die Idee ändern statt Einstellungen zu suchen; geänderter Code zählt als neuer Kandidat.",
+    "Özel bir kural; hazır gösterge kullanmıyor.": "Eine eigene Regel ohne fertigen Indikator."
   },
   "scoped": {
     "#nedensellik": {

@@ -23,7 +23,7 @@ WITHOUT_NUMBERS = {
     "stokastik-donusu": "Stokastik alt eşiğin altına inince pozisyon açılır, üst eşiğin üstüne çıkınca kapanır.",
     "donchian-kirilimi": "Kapanış önceki günlerin en yükseğini aşınca pozisyon açılır, önceki günlerin en düşüğünün altına inince kapanır.",
 }
-STANDARD_NOTES = ("Kural kurucu ile oluşturuldu", "Keşif listesi:", "Keşifteki eski üyeler:", "!", "-*-")
+STANDARD_NOTES = ("Kural kurucu ile oluşturuldu", "Keşif listesi:", "Keşifteki eski üyeler:", "Mum:", "!", "-*-")
 PROXIES = ("haftalik", "aylik", "dun")  # `g.haftalik.sma`: gösterge değil, zaman
 
 
@@ -62,8 +62,11 @@ def _notes(code: str) -> list[str]:
 
 
 def _indicators(code: str) -> list[str]:
-    names = {node.func.attr for node in ast.walk(ast.parse(code)) if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-             and _root(node.func) == "g"}
+    """Kodun okuduğu göstergeler: strateji işlevinin ikinci girdisinin alanları (adı ne olursa olsun)."""
+    tree = ast.parse(code)
+    inputs = {node.args.args[1].arg for node in ast.walk(tree)
+              if isinstance(node, ast.FunctionDef) and node.decorator_list and len(node.args.args) > 1}
+    names = {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute) and _root(node) in inputs}
     return sorted(names - set(PROXIES))
 
 
@@ -81,7 +84,7 @@ def _what(code: str, result: dict) -> list[dict]:
     elif used := _indicators(code):
         lines = [{"text": f"Özel bir kural; kullandığı göstergeler: {', '.join(used)}"}]
     else:
-        lines = [{"text": "Özel bir kural; yalnız fiyata bakıyor."}]
+        lines = [{"text": "Özel bir kural; hazır gösterge kullanmıyor."}]
     exposure, trades = (result.get("details") or {}).get("exposure"), result["metrics"].get("trades")
     if exposure is not None and trades is not None:
         lines.append({"text": f"Geliştirme döneminde günlerin {_percent(exposure)} kadarında pozisyondaydı, {trades} işlem yaptı."})
@@ -100,10 +103,19 @@ def _chance(step: dict) -> str | None:
     return f"Şans testinden kaldı: bu sonucun şansla çıkma olasılığı {_percent(step['p'])}, en çok %5 olmalı."
 
 
+def _own_setting(step: dict, few: str, losing: str, sensitive: str) -> str:
+    """Parametre adımından kalmanın nedeni: kullanıcının kendi ayarı mı (Sharpe yok ya da artı değil), komşular mı."""
+    if step["sharpe"] is None:
+        return few
+    return sensitive if step["sharpe"] > 0 else losing
+
+
 def _param(step: dict) -> str | None:
-    kept = f"komşu ayarlarda korunan sonuç %{step.get('score')}."
-    return {"yok": "Parametre adımı ölçülmedi: kodda değiştirilecek sayı yok.", "orta": f"Parametre adımı sınırda: {kept}",
-            "kaldi": f"Parametre adımından kaldı: {kept}"}.get(step["status"])
+    if step["status"] == "kaldi":
+        return _own_setting(step, "Parametre adımından kaldı: kendi ayarın çok az işlem yaptı.",
+                            "Parametre adımından kaldı: kendi ayarının Sharpe oranı sıfırın üstünde değil.",
+                            f"Parametre adımından kaldı: komşu ayarlarda korunan sonuç %{step['score']}.")
+    return {"yok": "Parametre adımı ölçülmedi: kodda değiştirilecek sayı yok.", "orta": f"Parametre adımı sınırda: komşu ayarlarda korunan sonuç %{step.get('score')}."}.get(step["status"])
 
 
 def _cross(step: dict) -> str | None:
@@ -146,6 +158,8 @@ def _outcome(steps: dict[str, dict], score: dict) -> list[str]:
 # --- Güçlü ve zayıf yanı ---
 
 def _strongest(steps: dict[str, dict], parts: dict[str, dict]) -> str:
+    if steps["sans"].get("lookahead"):
+        return "Söylenemez: kod ileriki veriyi kullandığı için bütün adımların sonucu şişmiş olabilir."
     share = {key: part["points"] / part["max"] for key, part in parts.items()}
     # Eşitlikte kanıtı en güçlü olan: görülmemiş dönem, başka semboller, bütün denemeler, komşu ayarlar, risk.
     best = max(("final", "capraz", "sans", "parametre", "risk"), key=share.get)
@@ -157,9 +171,10 @@ def _strongest(steps: dict[str, dict], parts: dict[str, dict]) -> str:
     return {"final": "Geliştirmede görülmeyen dönemde de al-tut'u geçti.",
             "sans": "Bütün denemeler sayılınca da sonucu şansla açıklamak zor.",
             "parametre": "Komşu ayarlarda da çalışıyor: sonuç tek bir sayıya bağlı değil.",
-            "risk": "Düşüşü al-tut'tan küçük; iki kat maliyette ve en iyi 5 işlem olmadan da üstünlüğü sürüyor."}[best]
+            "risk": "Düşüşü al-tut'tan küçük; iki kat maliyette de ondan iyi, en iyi 5 işlem olmadan da kârlı."}[best]
 
 
+SENSITIVE = "Sonuç seçilen sayılara bağlı: ayar biraz değişince zayıflıyor."
 RISKS = {"cost": "İşlem maliyeti iki katına çıkınca al-tut'un gerisinde kalıyor.",
          "drawdown": "En büyük düşüşü al-tut'tan küçük değil.", "best": "En iyi 5 işlem çıkınca kârı kalmıyor."}
 
@@ -177,7 +192,8 @@ def _weakest(steps: dict[str, dict], parts: dict[str, dict], trades: int | None)
                      else "Üstünlüğü, denenen bütün stratejiler arasında şansla da çıkabilecek büyüklükte.")
     texts = {
         "sans": "Şans testini geçti ama sınıra yakın." if sans["status"] == "gecti" else failed_chance,
-        "parametre": "Sonuç seçilen sayılara bağlı: ayar biraz değişince zayıflıyor.",
+        "parametre": _own_setting(steps["parametre"], "Çok az işlem yapıyor: sonuç küçük bir örneğe dayanıyor.",
+                                  "Kendi ayarı riske göre kazandırmıyor.", SENSITIVE) if "parametre" in share else "",
         "capraz": ("Başka sembollerin bir kısmında al-tut'un gerisinde kalıyor." if steps["capraz"]["status"] == "gecti"
                    else "Üstünlüğü bulunduğu sembollere özgü görünüyor."),
         "final": ("Final dönemindeki üstünlük şanstan ayırt edilemiyor." if steps["final"]["status"] == "orta"
@@ -206,7 +222,9 @@ def _next(steps: dict[str, dict]) -> list[str]:
     if status["capraz"] == "kaldi":
         return ["Kuralı başka sembollerde de geçerli olacak bir nedene dayandır; değişen kod yeni aday sayılır."]
     if status["parametre"] == "kaldi":
-        return ["Ayarlara daha az bağlı, daha sade bir kural dene; değişen kod yeni aday sayılır."]
+        return [_own_setting(steps["parametre"], "Daha çok işlem veren bir listede ya da daha sık sinyal veren bir kuralla yeni aday dene.",
+                             "Ayar aramak yerine fikri değiştir; değişen kod yeni aday sayılır.",
+                             "Ayarlara daha az bağlı, daha sade bir kural dene; değişen kod yeni aday sayılır.")]
     if status["final"] == "kaldi":
         return ["Kodu final sonucuna göre değiştirme: o dönem artık görülmüş sayılır. Yeni bir fikirle başla."]
     return ["Kodu değiştirmeden sanal takibe al ve yeni veriyi bekle."]

@@ -5118,7 +5118,6 @@
     "Geçmiş dönemin getirisi (en son günler hariç) pozitifse içeride, değilse nakitte.": "In the market while the past period's return (leaving out the latest days) is positive, otherwise in cash.",
     "Stokastik alt eşiğin altına inince pozisyon açılır, üst eşiğin üstüne çıkınca kapanır.": "Opens a position when the stochastic falls below the lower threshold and closes it when it rises above the upper one.",
     "Kapanış önceki günlerin en yükseğini aşınca pozisyon açılır, önceki günlerin en düşüğünün altına inince kapanır.": "Opens when the close exceeds the highest price of the previous days, closes when it falls below their lowest.",
-    "Özel bir kural; yalnız fiyata bakıyor.": "A custom rule that looks only at the price.",
     "Şans testinden kaldı: kod ileriki veriyi kullanıyor.": "Failed the luck test: the code uses future data.",
     "Şans testinden kaldı: al-tut'tan ayrı bir getirisi yok.": "Failed the luck test: its return does not differ from buy and hold.",
     "Parametre adımı ölçülmedi: kodda değiştirilecek sayı yok.": "The parameter step was not measured: the code has no number to change.",
@@ -5128,7 +5127,6 @@
     "Geliştirmede görülmeyen dönemde de al-tut'u geçti.": "It also beat buy and hold in the period not seen during development.",
     "Bütün denemeler sayılınca da sonucu şansla açıklamak zor.": "Even with all trials counted, luck hardly explains the result.",
     "Komşu ayarlarda da çalışıyor: sonuç tek bir sayıya bağlı değil.": "It also works with neighbouring settings: the result does not hang on a single number.",
-    "Düşüşü al-tut'tan küçük; iki kat maliyette ve en iyi 5 işlem olmadan da üstünlüğü sürüyor.": "Smaller drawdown than buy and hold; it stays ahead at double cost and profitable without the best 5 trades.",
     "İşlem maliyeti iki katına çıkınca al-tut'un gerisinde kalıyor.": "When trading costs double it falls behind buy and hold.",
     "En büyük düşüşü al-tut'tan küçük değil.": "Its largest drawdown is not smaller than that of buy and hold.",
     "En iyi 5 işlem çıkınca kârı kalmıyor.": "Without the best 5 trades no profit is left.",
@@ -5155,7 +5153,16 @@
     "Sonuç:": "Result:",
     "En güçlü yanı:": "Greatest strength:",
     "En zayıf yanı:": "Greatest weakness:",
-    "Sonraki adım:": "Next step:"
+    "Sonraki adım:": "Next step:",
+    "Düşüşü al-tut'tan küçük; iki kat maliyette de ondan iyi, en iyi 5 işlem olmadan da kârlı.": "Smaller drawdown than buy and hold; it stays ahead at double cost and profitable without the best 5 trades.",
+    "Parametre adımından kaldı: kendi ayarın çok az işlem yaptı.": "Failed the parameter step: your own setting made too few trades.",
+    "Parametre adımından kaldı: kendi ayarının Sharpe oranı sıfırın üstünde değil.": "Failed the parameter step: the Sharpe ratio of your own setting is not above zero.",
+    "Söylenemez: kod ileriki veriyi kullandığı için bütün adımların sonucu şişmiş olabilir.": "Cannot be judged: the code uses future data, so the results of all steps may be inflated.",
+    "Çok az işlem yapıyor: sonuç küçük bir örneğe dayanıyor.": "It trades very rarely: the result rests on a small sample.",
+    "Kendi ayarı riske göre kazandırmıyor.": "Even its own setting earns nothing after adjusting for risk.",
+    "Daha çok işlem veren bir listede ya da daha sık sinyal veren bir kuralla yeni aday dene.": "Try a new candidate on a list with more trades or with a rule that signals more often.",
+    "Ayar aramak yerine fikri değiştir; değişen kod yeni aday sayılır.": "Change the idea instead of searching for settings; changed code counts as a new candidate.",
+    "Özel bir kural; hazır gösterge kullanmıyor.": "A custom rule that uses no ready-made indicator."
   },
   "scoped": {
     "#nedensellik": {
