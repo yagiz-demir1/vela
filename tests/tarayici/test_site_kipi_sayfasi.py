@@ -59,6 +59,8 @@ def test_site_has_no_ai_choices(site):
     assert site.page.is_hidden("#arastirma-kaynak [data-kaynak='yapay']") and site.page.is_hidden("#arastirma-istegi")
     assert site.page.get_attribute("#kosul-kip [data-kip='kosul']", "aria-pressed") == "true"
     site.open_market("tarayici")
+    site.page.click('#tarayici [data-panel="formul"]')
+    assert site.page.is_hidden('#tarayici [data-panel="yazi"]')
     assert site.page.is_visible("#tarama-kosulu") and site.page.is_hidden("#tarama-yazi") and site.page.is_hidden("#tarama-cevir")
     assert site.problems == []
 

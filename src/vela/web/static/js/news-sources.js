@@ -6,7 +6,7 @@ import { formatMoment } from './clock.js';
 import { dayKey } from './calendar.js';
 import { $, bigFigure, element, messageRow, setBoxStatus, svgNode, tipMark } from './dom.js';
 import { ownText } from './event-parts.js';
-import { dot } from './news-archive-panel.js';
+import { dot } from './panel-parts.js';
 import { dayText, numberText } from './news-days.js';
 
 const HOUR = 3600000;

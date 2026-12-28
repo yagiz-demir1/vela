@@ -716,68 +716,76 @@
   </div>
 </section>
 
-<section id="tarayici" class="arastirma" aria-label="Tarayıcı" hidden>
-  <div class="arastirma-ust">
-    <div class="arastirma-baslik-satiri">
-      <span class="kucuk-baslik">Tarama koşulu</span>
-    </div>
-    <div class="istek-satiri">
-      <input id="tarama-kosulu" class="istek-alani formul" maxlength="5000" autocomplete="off" spellcheck="false"
-             aria-label="Tarama koşulu" placeholder="ör. close > sma(close, 200) and rsi(close, 14) < 40">
-      <select id="tarama-evren" class="kucuk-kontrol" aria-label="Taranacak evren"></select>
-      <select id="tarama-sektor" class="kucuk-kontrol" aria-label="Sektör süzgeci" title="Sadece bu sektördeki hisseleri tara">
-        <option value="">Bütün sektörler</option>
-      </select>
-      <button type="button" id="tarama-baslat" class="dugme birincil">Tara</button>
-    </div>
-    <div class="istek-satiri yalniz-masaustu">
-      <input id="tarama-yazi" class="istek-alani" maxlength="1000" autocomplete="off"
-             aria-label="Taramayı yazıyla tarif et" placeholder="Yazıyla tarif et: ör. hacmi artan, RSI 30 altı bankalar">
-      <button type="button" id="tarama-cevir" class="dugme" title="Bağladığın yapay zeka programına yapıştıracağın isteği kopyalar; o program tarama formülünü yazar.">İsteği kopyala</button>
-    </div>
-    <p id="tarama-yz-not" class="soluk-not" role="status" hidden></p>
-    <div class="kosul-satiri">
-      <div class="menulu-dugme">
-        <button type="button" id="tarama-kosul-ekle" class="dugme kucuk-dugme" aria-haspopup="menu" aria-expanded="false" title="Hazır koşul seç: ortalamalar, göstergeler, temel rasyolar, fiyat ve hacim. Koşullar yan yana eklenir.">Koşul ekle ▾</button>
-        <div id="tarama-kosul-menusu" class="menu kosul-menusu" role="menu" aria-label="Hazır koşullar"></div>
+<section id="tarayici" class="arastirma duz-sayfa" aria-label="Tarayıcı" hidden>
+  <div class="duz-kaydirma">
+    <div class="takvim-ic">
+      <div class="duz-ust">
+        <div class="arsiv-sira">
+          <select id="tarama-evren" class="duz-secim" aria-label="Taranacak evren"></select>
+          <select id="tarama-sektor" class="duz-secim" aria-label="Sektör süzgeci" title="Sadece bu sektördeki hisseleri tara">
+            <option value="">Bütün sektörler</option>
+          </select>
+          <span class="arsiv-ayrac"></span>
+          <div id="tarama-kosullari" class="kosul-kutucuklari" aria-label="Seçilen koşullar"></div>
+          <button type="button" id="tarama-kosul-ekle" class="arsiv-dugme" data-panel="ekle" aria-expanded="false" aria-controls="tarayici-panel" title="Hazır koşul seç: ortalamalar, göstergeler, temel rasyolar, fiyat ve hacim. Koşullar yan yana eklenir.">+ Koşul</button>
+          <span class="bosluk"></span>
+          <button type="button" id="tarama-baslat" class="dugme birincil">Tara</button>
+        </div>
+        <div class="arsiv-sira">
+          <button type="button" class="arsiv-dugme" data-panel="ornek" aria-expanded="false" aria-controls="tarayici-panel"><span>Örnekler</span><svg class="arsiv-ok" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></button>
+          <button type="button" class="arsiv-dugme" data-panel="formul" aria-expanded="false" aria-controls="tarayici-panel"><span>Formül</span><svg class="arsiv-ok" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></button>
+          <button type="button" class="arsiv-dugme yalniz-masaustu" data-panel="yazi" aria-expanded="false" aria-controls="tarayici-panel"><span>Yazıyla tarif et</span><svg class="arsiv-ok" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></button>
+        </div>
+        <div id="tarayici-panel" class="arsiv-panel"><div><div class="arsiv-ic">
+          <div data-icerik="ekle" hidden>
+            <div id="tarama-kosul-gruplari" class="arsiv-haplar" role="group" aria-label="Hazır koşullar"></div>
+            <div id="tarama-kosul-menusu"></div>
+          </div>
+          <div id="tarama-ornekleri" class="arsiv-sira" data-icerik="ornek" aria-label="Örnek koşullar" hidden></div>
+          <div data-icerik="formul" hidden>
+            <input id="tarama-kosulu" class="duz-alan formul" maxlength="5000" autocomplete="off" spellcheck="false"
+                   aria-label="Tarama koşulu" placeholder="ör. close > sma(close, 200) and rsi(close, 14) < 40">
+          </div>
+          <div data-icerik="yazi" hidden>
+            <div class="arsiv-sira">
+              <input id="tarama-yazi" class="duz-alan" maxlength="1000" autocomplete="off"
+                     aria-label="Taramayı yazıyla tarif et" placeholder="ör. hacmi artan, RSI 30 altı bankalar">
+              <button type="button" id="tarama-cevir" class="dugme" title="Bağladığın yapay zeka programına yapıştıracağın isteği kopyalar; o program tarama formülünü yazar.">İsteği kopyala</button>
+            </div>
+            <p id="tarama-yz-not" class="soluk-not" role="status" hidden></p>
+          </div>
+        </div></div></div>
       </div>
-      <select id="tarama-baglac" class="kucuk-kontrol" aria-label="Koşulları birleştirme" title="Koşulların hepsi mi sağlansın, biri yeter mi" hidden>
-        <option value="and">Hepsi sağlansın (ve)</option>
-        <option value="or">Biri yeter (veya)</option>
-      </select>
-      <div id="tarama-kosullari" class="kosul-kutucuklari" aria-label="Seçilen koşullar" title="Formül kutusu elle değiştirildi: yeni koşul eklenince yazdığın metin de kutucuk olur"></div>
-    </div>
-    <div id="tarama-ornekleri" class="ornekler" aria-label="Örnek koşullar"></div>
-    <div id="tarama-durum" class="durum-satiri" role="status" data-durum="bos"></div>
-  </div>
-  <div class="aday-kolonu">
-    <div class="tablo-cercevesi">
-      <table id="tarama-sonuclari" class="veri-tablosu aday-tablosu">
-        <thead><tr><th>Sembol</th><th>Ad</th><th>Tarih</th><th>Kapanış</th><th>Günlük değişim</th><th>RSI 14</th><th>200 günlük ortalamaya uzaklık</th><th title="Kıvanç'ın puan sistemi: 69 koşuldan kaçı sağlanıyor (Topluluk taramaları)">Puan</th></tr></thead>
-        <tbody><tr><td class="soluk-not" colspan="8">Koşulu yazıp "Tara"ya bas.</td></tr></tbody>
-      </table>
-    </div>
-    <div class="degerleme-satiri">
-      <button type="button" id="tarama-degerleme-baslat" class="dugme" disabled title="Bulunan hisselerin F/K, PD/DD ve FD/FAVÖK'ünü kendi 10 yıllık geçmişiyle ve sektörüyle karşılaştır: ucuz mu pahalı mı">Ucuzluk / pahalılık analizi</button>
-      <select id="tarama-degerleme-sirala" class="kucuk-kontrol" aria-label="Analiz sonucunu sırala ya da süz">
-        <option value="ucuz">Önce ucuzlar</option>
-        <option value="pahali">Önce pahalılar</option>
-        <option value="sadece-ucuz">Sadece ucuzlar</option>
-        <option value="sadece-pahali">Sadece pahalılar</option>
-      </select>
-      <span id="tarama-degerleme-durum" class="soluk-not" role="status"></span>
-    </div>
-    <div id="tarama-degerleme" class="degerleme" hidden>
-      <div class="tablo-cercevesi">
-        <table id="tarama-degerleme-tablosu" class="veri-tablosu aday-tablosu">
-          <thead>
-            <tr><th rowspan="2">Sembol</th><th rowspan="2">Sektör</th><th colspan="3">F/K</th><th colspan="3">PD/DD</th><th colspan="3">FD/FAVÖK</th><th rowspan="2" title="Ucuz: en az 2 ucuz işaret, pahalı işaret yok. Pahalı: tersi. Karışık: ikisi de var.">Sonuç</th></tr>
-            <tr><th>Değer</th><th title="Bugünkü oran, şirketin son 10 yılındaki günlük oranların yüzde kaçından büyük ya da eşit (sadece o güne kadar bilinen bilançolarla)">Geçmişi</th><th title="Bugünkü oran / aynı pazar ve sektördeki hisselerin ortancası">Sektöre oran</th><th>Değer</th><th title="Bugünkü oran, şirketin son 10 yılındaki günlük oranların yüzde kaçından büyük ya da eşit (sadece o güne kadar bilinen bilançolarla)">Geçmişi</th><th title="Bugünkü oran / aynı pazar ve sektördeki hisselerin ortancası">Sektöre oran</th><th>Değer</th><th title="Bugünkü oran, şirketin son 10 yılındaki günlük oranların yüzde kaçından büyük ya da eşit (sadece o güne kadar bilinen bilançolarla)">Geçmişi</th><th title="Bugünkü oran / aynı pazar ve sektördeki hisselerin ortancası">Sektöre oran</th></tr>
-          </thead>
-          <tbody></tbody>
-        </table>
+      <div id="tarama-durum" class="durum-satiri duz-durum" role="status" data-durum="bos"></div>
+      <div id="tarama-sonuc" hidden>
+        <div class="arsiv-sira sonuc-ustu">
+          <p id="tarama-ozet" class="buyuk-ozet"></p>
+          <span class="bosluk"></span>
+          <div id="tarama-gorunum" class="arsiv-sira">
+            <div id="tarama-degerleme-suzgec" class="arsiv-haplar" role="group" aria-label="Analiz sonucunu süz" hidden></div>
+            <div class="arsiv-haplar" role="group" aria-label="Teknik ya da ucuzluk">
+              <button type="button" id="tarama-teknik" aria-pressed="true">Teknik</button>
+              <button type="button" id="tarama-degerleme-baslat" aria-pressed="false">Ucuzluk</button>
+            </div>
+            <span class="soru" tabindex="0">?<span id="tarama-degerleme-ipucu" class="soru-metin" role="tooltip"><span>Ucuzluk: F/K, PD/DD ve FD/FAVÖK hissenin kendi 10 yılında nerede, sektör ortancasının kaç katı. En az 2 ucuz işaret varsa ve pahalı işaret yoksa ucuz; tersi pahalı.</span><span>Ucuz görünmek yükseleceği, pahalı görünmek düşeceği anlamına gelmez.</span></span></span>
+          </div>
+        </div>
+        <div id="tarama-teknik-sonuc" class="tablo-cercevesi">
+          <table id="tarama-sonuclari" class="duz-tablo">
+            <thead><tr><th>Sembol</th><th>Ad</th><th class="sag">Kapanış</th><th class="sag">Günlük değişim</th><th>RSI 14</th><th class="sag" title="200 günlük ortalamaya uzaklık">200 gün ort.</th><th class="sag" title="Kıvanç'ın puan sistemi: 69 koşuldan kaçı sağlanıyor (Topluluk taramaları)">Puan</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div id="tarama-degerleme" hidden>
+          <p id="tarama-degerleme-durum" class="soluk-not" role="status"></p>
+          <div class="tablo-cercevesi">
+            <table id="tarama-degerleme-tablosu" class="duz-tablo">
+              <thead><tr><th>Sembol</th><th>Ad</th><th class="sag">F/K</th><th title="Bugünkü oran, şirketin son 10 yılındaki günlük oranların yüzde kaçından büyük ya da eşit (sadece o güne kadar bilinen bilançolarla)">10 yıldaki yeri</th><th class="sag" title="Bugünkü oran / aynı pazar ve sektördeki hisselerin ortancası">Sektöre oran</th><th class="sag">PD/DD</th><th title="Bugünkü oran, şirketin son 10 yılındaki günlük oranların yüzde kaçından büyük ya da eşit (sadece o güne kadar bilinen bilançolarla)">10 yıldaki yeri</th><th class="sag" title="Bugünkü oran / aynı pazar ve sektördeki hisselerin ortancası">Sektöre oran</th><th class="sag">FD/FAVÖK</th><th title="Bugünkü oran, şirketin son 10 yılındaki günlük oranların yüzde kaçından büyük ya da eşit (sadece o güne kadar bilinen bilançolarla)">10 yıldaki yeri</th><th class="sag" title="Bugünkü oran / aynı pazar ve sektördeki hisselerin ortancası">Sektöre oran</th><th title="Ucuz: en az 2 ucuz işaret, pahalı işaret yok. Pahalı: tersi. Karışık: ikisi de var.">Sonuç</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
       </div>
-      <p class="soluk-not">Ucuz görünmek yükseleceği, pahalı görünmek düşeceği anlamına gelmez.</p>
     </div>
   </div>
 </section>

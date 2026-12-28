@@ -56,11 +56,11 @@ const STEPS = [
     title: 'Tarayıcı',
     text: [
       '1. Üstte Tarama sistemleri → Tarayıcı (rehber şimdi açtı).',
-      '2. Kutuya bir koşul yaz ya da alttaki örneklerden birine bas (ör. close > sma(close, 200)).',
+      '2. Bir örneğe bas ya da "+ Koşul" ile hazır koşul ekle; sayıları kutucukta değişir.',
       '3. Listeyi seç ve "Tara"ya bas: koşulu son günde sağlayan semboller listelenir.',
       '4. Bir satıra basınca o sembolün grafiği açılır; oradan stratejiyi o sembolde test edebilirsin.',
     ],
-    target: () => $('tarama-kosulu'),
+    target: () => $('tarama-kosul-ekle'),
     page: 'tarayici',
   },
   {

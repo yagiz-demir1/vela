@@ -9,9 +9,18 @@ def open_scanner(app):
     assert app.page.is_visible("#tarayici") and not app.page.is_visible("#grafik")
     app._wait("() => document.querySelectorAll('#tarama-evren option').length > 0", None, 10_000,
               "Evren listesi gelmedi")
+    open_panel(app, "formul")
+
+
+def open_panel(app, name):
+    """Tarayıcının kayan satırı (G-1992): "ekle", "ornek", "formul" ya da "yazi" içeriğini açar."""
+    button = app.page.locator(f'#tarayici [data-panel="{name}"]')
+    if button.get_attribute("aria-expanded") != "true":
+        button.click()
 
 
 def run_scan(app, condition, universe="Emtia"):
+    open_panel(app, "formul")
     app.page.fill("#tarama-kosulu", condition)
     app.page.select_option("#tarama-evren", universe)
     app.page.click("#tarama-baslat")
@@ -23,7 +32,8 @@ def test_scan_lists_all_symbols_for_an_always_true_condition(app):
     open_scanner(app)
     run_scan(app, "close > 0")
     assert app.page.get_attribute("#tarama-durum", "data-durum") == "tamam"
-    assert "Son mumda sağlayan9 / 9" in app.page.text_content("#tarama-durum")
+    assert app.page.inner_text("#tarama-ozet").split("\n")[:3] == ["9", "/ 9", "Emtia"]
+    assert app.page.text_content("#tarama-durum") == ""  # hata yoksa durum satırı boş
     assert app.page.locator("#tarama-sonuclari tbody tr").count() == 9
     header = app.page.inner_text("#tarama-sonuclari thead")
     for text in ("Sembol", "Kapanış", "Günlük değişim", "RSI 14"):
@@ -33,13 +43,16 @@ def test_scan_lists_all_symbols_for_an_always_true_condition(app):
 
 def test_example_chip_fills_the_condition_and_enter_runs(app):
     open_scanner(app)
-    app.page.click('#tarama-ornekleri button:has-text("200 günlük ortalamanın üstünde")')
-    assert app.page.input_value("#tarama-kosulu") == "close > sma(close, 200)"
     app.page.select_option("#tarama-evren", "Emtia")
+    open_panel(app, "ornek")
+    app.page.click('#tarama-ornekleri button:has-text("200 günlük ortalamanın üstünde")')  # G-1992: örnek hemen taranır
+    assert app.page.input_value("#tarama-kosulu") == "close > sma(close, 200)"
+    app.page.wait_for_selector("#tarama-ozet strong")
+    open_panel(app, "formul")
     app.page.press("#tarama-kosulu", "Enter")
     app._wait("() => document.getElementById('tarama-durum').dataset.durum === 'tamam'", None, 60_000,
               "Tarama bitmedi")
-    assert "/ 9" in app.page.text_content("#tarama-durum")
+    assert "/ 9" in app.page.text_content("#tarama-ozet")
     assert app.problems == []
 
 
@@ -86,20 +99,18 @@ def test_only_one_page_is_open_at_a_time(app):
 
 def add_preset(app, group, label):
     app.page.click("#tarama-kosul-ekle")
-    menu = app.page.locator("#tarama-kosul-menusu")
-    assert menu.is_visible()
-    assert group in menu.text_content()  # başlıklar CSS ile büyük harf; metnin kendisine bakılır
-    menu.locator(f'button:has-text("{label}")').first.click()
-    assert not menu.is_visible()
+    app.page.click(f'#tarama-kosul-gruplari [data-grup="{group}"]')
+    app.page.locator(f'#tarama-kosul-menusu [data-grup="{group}"] button:has-text("{label}")').first.click()
+    app.page.wait_for_selector("#tarama-kosul-menusu", state="hidden")
 
 
 def test_menu_has_four_groups_and_adds_chips_side_by_side(app):
     open_scanner(app)
     app.page.click("#tarama-kosul-ekle")
-    headings = app.page.locator("#tarama-kosul-menusu .menu-grup-basligi").all_text_contents()
+    headings = app.page.locator("#tarama-kosul-gruplari span").all_text_contents()
     assert headings == ["Ortalamalar", "Göstergeler", "Temel rasyolar", "Fiyat ve hacim", "Topluluk taramaları"]
     app.page.keyboard.press("Escape")
-    assert not app.page.is_visible("#tarama-kosul-menusu")
+    app.page.wait_for_selector("#tarama-kosul-menusu", state="hidden")
     add_preset(app, "Ortalamalar", "Fiyat ortalamanın üstünde")
     add_preset(app, "Göstergeler", "RSI eşiğin altında")
     chips = app.page.locator("#tarama-kosullari .kosul-kutucugu")
@@ -109,7 +120,7 @@ def test_menu_has_four_groups_and_adds_chips_side_by_side(app):
     chips.nth(1).locator('input[data-param="1"]').fill("40")
     assert app.page.input_value("#tarama-kosulu") == "(close > sma(close, 200)) and (rsi(close, 14) < 40)"
     # veya ile birleşir
-    app.page.select_option("#tarama-baglac", "or")
+    app.page.click("#tarama-kosullari .kosul-baglaci")
     assert app.page.input_value("#tarama-kosulu") == "(close > sma(close, 200)) or (rsi(close, 14) < 40)"
     # × ile çıkarılır
     chips.nth(0).locator("button.kutucuk-sil").click()
@@ -184,9 +195,9 @@ VALUATION = {
 def test_valuation_table_shows_history_sector_and_verdict(app):
     import json
     open_scanner(app)
-    assert app.page.is_disabled("#tarama-degerleme-baslat")  # tarama yapılmadan kapalı
+    assert not app.page.is_visible("#tarama-degerleme-baslat")  # tarama yapılmadan yok
     run_scan(app, "close > 0", universe="BIST30")
-    assert not app.page.is_disabled("#tarama-degerleme-baslat")
+    app.page.wait_for_selector("#tarama-degerleme-baslat")
     asked = []
 
     def answer(route):
@@ -208,16 +219,23 @@ def test_valuation_table_shows_history_sector_and_verdict(app):
     second = rows.nth(1).locator("td")
     assert second.nth(4).inner_text() == "– (1)"  # sektörde yeterli şirket yok
     assert second.nth(11).inner_text() == "Pahalı"
-    assert "1 ucuz, 1 pahalı" in app.page.inner_text("#tarama-degerleme-durum")
-    # pahalılık: önce pahalılar, sadece pahalılar, sadece ucuzlar
-    app.page.select_option("#tarama-degerleme-sirala", "pahali")
+    # pahalılık: "Sonuç" başlığına ikinci basış pahalıları öne alır; haplar yalnız ucuzları ya da pahalıları bırakır
+    verdict = app.page.locator("#tarama-degerleme-tablosu thead th").nth(11)
+    verdict.click()
+    assert rows.nth(0).get_attribute("data-sembol") == "THYAO.IS"
+    verdict.click()
     assert rows.nth(0).get_attribute("data-sembol") == "ASELS.IS" and rows.count() == 2
-    app.page.select_option("#tarama-degerleme-sirala", "sadece-pahali")
+    pill = lambda key: app.page.locator(f'#tarama-degerleme-suzgec [data-sonuc="{key}"]')  # noqa: E731
+    pill("pahali").click()
     assert rows.count() == 1 and rows.nth(0).get_attribute("data-sembol") == "ASELS.IS"
-    app.page.select_option("#tarama-degerleme-sirala", "sadece-ucuz")
+    pill("ucuz").click()
     assert rows.count() == 1 and rows.nth(0).get_attribute("data-sembol") == "THYAO.IS"
-    assert "1 ucuz, 1 pahalı" in app.page.inner_text("#tarama-degerleme-durum")  # sayılar süzmeden bağımsız
-    app.page.select_option("#tarama-degerleme-sirala", "pahali")
+    assert [pill(key).locator("small").inner_text() for key in ("", "ucuz", "pahali")] == ["2", "1", "1"]  # süzmeden bağımsız
+    app.page.click("#tarama-teknik")
+    assert app.page.is_visible("#tarama-sonuclari") and not app.page.is_visible("#tarama-degerleme-tablosu")
+    app.page.click("#tarama-degerleme-baslat")
+    assert len(asked) == 1  # aynı sonuç için yeniden istenmez
+    pill("pahali").click()
     rows.nth(0).click()
     assert app.page.is_visible("#grafik")
     app.wait_for_legend("ASELS.IS")
@@ -228,7 +246,7 @@ def test_valuation_runs_on_the_real_server(app):
     open_scanner(app)
     run_scan(app, "close > 0", universe="BIST30")
     app.page.click("#tarama-degerleme-baslat")
-    app._wait("() => !document.getElementById('tarama-degerleme').hidden", None, 120_000, "Analiz bitmedi")
+    app._wait("() => document.querySelector('#tarama-degerleme-tablosu tr[data-sembol]')", None, 120_000, "Analiz bitmedi")
     assert app.page.locator("#tarama-degerleme-tablosu tbody tr[data-sembol]").count() > 0
     assert app.problems == []
 
@@ -237,6 +255,7 @@ def test_editing_the_box_then_removing_a_chip_does_not_repeat_conditions(app):
     open_scanner(app)
     add_preset(app, "Ortalamalar", "Fiyat ortalamanın üstünde")
     add_preset(app, "Göstergeler", "RSI eşiğin altında")
+    open_panel(app, "formul")
     app.page.fill("#tarama-kosulu", "(close > sma(close, 200)) and (rsi(close, 14) < 35)")
     app.page.locator("#tarama-kosullari .kosul-kutucugu").nth(1).locator("button.kutucuk-sil").click()
     chips = app.page.locator("#tarama-kosullari .kosul-kutucugu")
@@ -253,6 +272,7 @@ def test_editing_the_box_then_removing_a_chip_does_not_repeat_conditions(app):
 def test_community_scan_shows_source_and_runs_with_a_long_formula(app):
     open_scanner(app)
     app.page.click("#tarama-kosul-ekle")
+    app.page.click('#tarama-kosul-gruplari [data-grup="Topluluk taramaları"]')
     item = app.page.locator('#tarama-kosul-menusu button[data-kosul="tt_karma_duzenlenmis"]')
     assert "KARMA DUZENLENMIS COKLU TARAMA.mex" in item.get_attribute("title")
     assert "@fr3762 Kivanc" in item.get_attribute("title")
@@ -262,7 +282,7 @@ def test_community_scan_shows_source_and_runs_with_a_long_formula(app):
     app.page.click("#tarama-baslat")
     app._wait("() => document.getElementById('tarama-durum').dataset.durum === 'tamam'", None, 60_000,
               "Tarama bitmedi")
-    assert "/ 9" in app.page.text_content("#tarama-durum")
+    assert "/ 9" in app.page.text_content("#tarama-ozet")
     assert app.problems == []
 
 
@@ -272,6 +292,7 @@ def test_described_scan_is_given_to_the_connected_ai(app):
     open_scanner(app)
     app._wait("() => document.querySelectorAll('#tarama-sektor option').length > 1", None, 10_000, "Sektörler gelmedi")
     app.page.fill("#tarama-kosulu", "close > 0")
+    open_panel(app, "yazi")
     app.page.click("#tarama-cevir")
     assert "Önce taramayı yazıyla tarif et" in app.page.inner_text("#tarama-durum")
     app.page.fill("#tarama-yazi", "hacmi olan bankalar")
@@ -282,12 +303,12 @@ def test_described_scan_is_given_to_the_connected_ai(app):
     assert app.page.input_value("#tarama-kosulu") == "close > 0"  # yazılı formül korunur
     app.page.select_option("#tarama-evren", "BIST30")
     app.page.select_option("#tarama-sektor", "Banka")
+    open_panel(app, "formul")
     app.page.fill("#tarama-kosulu", "rsi(close, 14) > 0")
     app.page.click("#tarama-baslat")
     app._wait("() => ['tamam', 'hata'].includes(document.getElementById('tarama-durum').dataset.durum)", None,
               60_000, "Tarama bitmedi")
-    status = app.page.text_content("#tarama-durum")
-    assert "BIST30 · BankaSon mumda sağlayan" in status, status
+    assert app.page.locator("#tarama-ozet span").all_inner_texts()[1:3] == ["BIST30", "Banka"]
     assert 0 < app.page.locator("#tarama-sonuclari tbody tr").count() < 30
     assert app.problems == []
 
@@ -295,6 +316,7 @@ def test_described_scan_is_given_to_the_connected_ai(app):
 def test_described_scan_leads_to_the_connect_button_without_a_link(app):
     link_ai(app, on=False)
     open_scanner(app)
+    open_panel(app, "yazi")
     app.page.fill("#tarama-yazi", "RSI 30 altı")
     app.page.click("#tarama-cevir")
     app.page.locator("#tarama-yz-not").get_by_role("button", name="Yapay zekânı bağla").click()
@@ -329,11 +351,45 @@ def test_result_columns_sort_on_header_click(app):
     app.page.click("#tarama-sonuclari thead th:nth-child(1)")
     assert column(1) == symbols[::-1]
     assert app.page.get_attribute("#tarama-sonuclari thead th:nth-child(1)", "aria-sort") == "descending"
-    app.page.click("#tarama-sonuclari thead th:nth-child(6)")  # RSI: önce büyükten küçüğe
+    app.page.click("#tarama-sonuclari thead th:nth-child(5)")  # RSI: önce büyükten küçüğe
 
     def number(text):
         return float(text.replace(".", "").replace(",", "."))
 
-    rsi = [number(text) for text in column(6) if text != "–"]
+    rsi = [number(text) for text in column(5) if text != "–"]
     assert rsi == sorted(rsi, reverse=True) and len(rsi) >= 2
+    assert app.problems == []
+
+
+def test_first_visit_opens_the_examples_and_a_typed_formula_becomes_a_chip_when_scanned(app):
+    """G-1992: seçili koşul yokken örnekler açıktır; elle yazılan formül tarayınca kendi kutucuğu olur, kutu boşalınca kalkar."""
+    app.open()
+    app.open_market("tarayici")
+    app.page.wait_for_selector("#tarama-ornekleri button")
+    assert app.page.locator("#tarama-ornekleri button").count() == 6
+    assert app.page.locator("#tarama-ornekleri button").nth(3).get_attribute("title") == "close > sma(close, 200) and rsi(close, 14) < 40"
+    app._wait("() => document.querySelectorAll('#tarama-evren option').length > 0", None, 10_000, "Evren yok")
+    app.page.click("#tarama-baslat")
+    assert "Önce bir koşul seç" in app.page.inner_text("#tarama-durum")
+    run_scan(app, "close > 0")
+    app.page.wait_for_selector("#tarama-ozet strong")
+    assert app.page.locator("#tarama-kosullari .kosul-kutucugu").all_inner_texts()[0].startswith("close > 0")
+    app.page.fill("#tarama-kosulu", "")
+    app.page.keyboard.press("Escape")
+    assert app.page.locator("#tarama-kosullari .kosul-kutucugu").count() == 0
+    assert app.problems == []
+
+
+def test_a_row_whose_last_candle_is_older_is_marked(app):
+    """G-1992: tarih sütunu yok; son mumu ötekilerden eski olan hissenin günü adının yanında yazar."""
+    row = {"name": "Şirket", "close": 10.0, "degisim": 0.01, "rsi14": 44.4, "sma200_uzaklik": None, "puan": 12}
+    answer = {"universe": "BIST30", "sector": None, "total": 30, "count": 2, "errors": {"ABC.IS": "veri yok"},
+              "results": [{**row, "symbol": "THYAO.IS", "date": "2026-12-18"}, {**row, "symbol": "ASELS.IS", "date": "2026-12-23"}]}
+    app.page.route("**/api/scan?**", lambda route: route.fulfill(status=200, json=answer))
+    open_scanner(app)
+    run_scan(app, "close > 0", universe="BIST30")
+    rows = app.page.locator("#tarama-sonuclari tr[data-sembol]")
+    assert rows.nth(0).locator(".eski-gun").count() == 1 and rows.nth(1).locator(".eski-gun").count() == 0
+    assert "23 Aralık kapanışı" in app.page.inner_text("#tarama-ozet")
+    assert "ABC.IS" in app.page.inner_text("#tarama-durum")
     assert app.problems == []

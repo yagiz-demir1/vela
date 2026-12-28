@@ -1,9 +1,9 @@
-// Haber arşivinin kayarak açılan satırı (G-1901): olay türü, kaynak ve tarih seçenekleri, tarama sorunları (G-803). Seçenek
-// düğmeleri, noktalar ve kayan satır öteki sayfalarda da kullanılır (G-1991).
+// Haber arşivinin kayarak açılan satırı (G-1901): olay türü, kaynak ve tarih seçenekleri, tarama sorunları (G-803).
 
 import { formatMoment } from './clock.js';
-import { $, element } from './dom.js';
+import { element } from './dom.js';
 import { ownText } from './event-parts.js';
+import { pressButton } from './panel-parts.js';
 
 const FEED_STATUS = { hata: 'okunamıyor', aksak: 'aksıyor', sessiz: 'sessiz', tasma: 'taşıyor' };
 
@@ -11,36 +11,6 @@ const FEED_STATUS = { hata: 'okunamıyor', aksak: 'aksıyor', sessiz: 'sessiz', 
 function newsTime(value) {
   const moment = new Date(value);
   return Number.isNaN(moment.getTime()) ? String(value ?? '') : formatMoment(moment, { dateStyle: 'short', timeStyle: 'short' });
-}
-
-export function dot(color) {
-  const node = element('i', 'arsiv-nokta');
-  node.style.setProperty('--renk', color);
-  return node;
-}
-
-export function pressButton(pressed, onClick, ...content) {
-  const button = element('button');
-  button.type = 'button';
-  button.setAttribute('aria-pressed', String(pressed));
-  button.append(...content);
-  button.addEventListener('click', onClick);
-  return button;
-}
-
-/** Seçenek düğmeleri: `items` [{ code, title, n }], `color(code)` verilirse adın başında noktayla. */
-export function optionList(items, { chosen, onPick, numberText, color = null, translate = true }) {
-  const box = element('div', 'arsiv-secenekler');
-  box.append(...items.map((item) => {
-    const name = element('span', '', item.title);
-    name.title = item.title;
-    name.translate = translate; // kaynak adı veridir
-    const button = pressButton(item.code === chosen, () => onPick(item.code === chosen ? '' : item.code),
-      ...(color ? [dot(color(item.code))] : []), name, ownText('small', '', numberText(item.n)));
-    button.dataset.kod = item.code;
-    return button;
-  }));
-  return box;
 }
 
 function dateInput(id, name, value) {
@@ -102,17 +72,4 @@ export function problemList({ feeds, gaps }) {
   const box = element('div', 'arsiv-sorunlar');
   box.append(...feeds.map(feedItem), ...gaps.map(gapItem));
   return box;
-}
-
-/** `section` sayfasının kayan satırını (`<section>-panel`) `content` ile açar, null ile kapatır; `name` hangi düğmenin açtığıdır. */
-export function showPanel(section, name, content) {
-  for (const button of document.querySelectorAll(`#${section} [data-panel]`)) {
-    button.setAttribute('aria-expanded', String(button.dataset.panel === name));
-  }
-  const panel = $(`${section}-panel`);
-  panel.classList.toggle('acik', Boolean(content));
-  if (!content) return; // içerik kapanırken görünür kalsın
-  const inside = element('div', 'arsiv-ic');
-  inside.append(content);
-  panel.firstElementChild.replaceChildren(inside);
 }

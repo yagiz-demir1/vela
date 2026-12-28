@@ -4855,7 +4855,31 @@
     "Basın kaynakları: sınıflanıp Haber arşivi sayfasına gider.": "Pressequellen: werden klassifiziert und kommen auf die Seite Nachrichtenarchiv.",
     "Son 48 saatin başlıkları her taramada yeniden okunur.": "Jeder Scan liest die Schlagzeilen der letzten 48 Stunden erneut.",
     "Son taramalarda yeni başlık sayısı": "Zahl neuer Schlagzeilen in den letzten Scans",
-    "son 1 saat": "in der letzten Stunde"
+    "son 1 saat": "in der letzten Stunde",
+    "Örnekler": "Beispiele",
+    "Formül": "Formel",
+    "Yazıyla tarif et": "In Worten beschreiben",
+    "ör. hacmi artan, RSI 30 altı bankalar": "z. B. Banken mit steigendem Volumen und RSI unter 30",
+    "Analiz sonucunu süz": "Analyseergebnis filtern",
+    "Teknik ya da ucuzluk": "Technisch oder Bewertung",
+    "Teknik": "Technisch",
+    "Ucuzluk": "Bewertung",
+    "Ucuzluk: F/K, PD/DD ve FD/FAVÖK hissenin kendi 10 yılında nerede, sektör ortancasının kaç katı. En az 2 ucuz işaret varsa ve pahalı işaret yoksa ucuz; tersi pahalı.": "Bewertung: wo KGV, KBV und EV/EBITDA in den eigenen 10 Jahren der Aktie stehen und das Wievielfache des Branchenmedians sie sind. Günstig bei mindestens 2 günstigen und keinem teuren Zeichen; umgekehrt teuer.",
+    "200 gün ort.": "200-Tage-Ø",
+    "10 yıldaki yeri": "Platz in 10 Jahren",
+    "Önce bir koşul seç ya da formül yaz.": "Wähle zuerst eine Bedingung oder schreibe eine Formel.",
+    "Koşulların hepsi mi sağlansın (ve), biri yeter mi (veya)": "Müssen alle Bedingungen gelten (und) oder reicht eine (oder)",
+    "ve": "und",
+    "veya": "oder",
+    "İstek kopyalandı. Yapay zeka programına yapıştır; verdiği formülü \"Formül\"e koyup \"Tara\"ya bas.": "Anfrage kopiert. Füge sie in dein KI-Programm ein; setze die Formel, die es liefert, unter \"Formel\" ein und drücke \"Scannen\".",
+    "2. Bir örneğe bas ya da \"+ Koşul\" ile hazır koşul ekle; sayıları kutucukta değişir.": "2. Klicke auf ein Beispiel oder füge mit \"+ Bedingung\" eine fertige Bedingung hinzu; ihre Zahlen änderst du im Kästchen.",
+    "Koşulları seçersin; listedeki her sembolün son günlük mumunda denenir.": "Du wählst Bedingungen; sie werden an der letzten Tageskerze jedes Symbols der Liste geprüft.",
+    "\"+ Koşul\" hazır koşulları verir; aralarındaki \"ve\"ye basınca \"veya\" olur. \"Yazıyla tarif et\" düz cümleyi bağlı yapay zekana formüle çevirtir.": "\"+ Bedingung\" bietet fertige Bedingungen; ein Klick auf das \"und\" dazwischen macht daraus \"oder\". Mit \"In Worten beschreiben\" macht deine verbundene KI aus einem Satz eine Formel.",
+    "\"+ Koşul\" hazır koşulları verir; aralarındaki \"ve\"ye basınca \"veya\" olur.": "\"+ Bedingung\" bietet fertige Bedingungen; ein Klick auf das \"und\" dazwischen macht daraus \"oder\".",
+    "Sonuçta \"Ucuzluk\" bulunanları kendi 10 yıllık geçmişi ve sektörüyle karşılaştırır (ilk 30 hisse).": "Im Ergebnis vergleicht \"Bewertung\" die gefundenen Aktien mit ihrer eigenen 10-jährigen Geschichte und ihrer Branche (erste 30 Aktien).",
+    "\"Formül\"e fiyat, gösterge, makro ve finansal oran fonksiyonlarıyla kendi koşulunu yazabilirsin (ör. rsi(close, 14) < 30).": "Unter \"Formel\" kannst du mit Kurs-, Indikator-, Makro- und Kennzahlenfunktionen eine eigene Bedingung schreiben (z. B. rsi(close, 14) < 30).",
+    "Arşiv sağ üstteki güncelleme düğmesiyle büyür. Sosyal medya: veri yok.": "Das Archiv wächst mit der Aktualisieren-Schaltfläche oben rechts. Soziale Medien: keine Daten.",
+    "\"Kaynaklar\": her haber kaynağı çalışıyor mu, son okumaları, en yeni başlığı ve son taramalar.": "\"Quellen\": ob jede Nachrichtenquelle funktioniert, ihre letzten Abrufe, ihre neueste Schlagzeile und die letzten Scans."
   },
   "scoped": {
     "#nedensellik": {
@@ -5704,7 +5728,7 @@
     "{}: Test varsayılan olarak 01.01.2000'de başladı: sembollerin ya da kurların hepsinde daha eski veri yok; endekslerin önceki fiyatları sadece göstergeleri ısıttı.": "{1}: Der Test begann standardmäßig am 01.01.2000: nicht alle Symbole oder Wechselkurse haben ältere Daten; frühere Kurse der Indizes haben nur die Indikatoren aufgewärmt.",
     "Son {} yılın %{}'i bundan düşük ya da eşit. Enflasyon muhasebesi öncesi dönem sayılmaz ({} sonrası).": "{2} % der letzten {1} Jahre lagen auf oder unter diesem Wert. Der Zeitraum vor der Inflationsbilanzierung wird nicht berücksichtigt (nach {3}).",
     "Geçmiş yetersiz ({} yıl). Enflasyon muhasebesi öncesi dönem sayılmaz ({} sonrası).": "Zu wenig Historie ({1} Jahre). Der Zeitraum vor der Inflationsbilanzierung wird nicht berücksichtigt (nach {2}).",
-    "Enflasyon muhasebesi yapan BIST şirketlerinde \"Geçmişi\" yalnız {} sonrasıyla karşılaştırır (yaklaşık 2,5 yıl); öncesi nominal olduğu için sayılmaz.": "Bei BIST-Unternehmen mit Inflationsbilanzierung vergleicht „Historie“ nur mit dem Zeitraum nach {1} (etwa 2,5 Jahre); frühere Werte sind nominal und werden nicht berücksichtigt.",
+    "Enflasyon muhasebesi yapan BIST şirketlerinde \"10 yıldaki yeri\" yalnız {} sonrasıyla karşılaştırır (yaklaşık 2,5 yıl); öncesi nominal olduğu için sayılmaz.": "Bei BIST-Unternehmen mit Inflationsbilanzierung vergleicht „Platz in 10 Jahren“ nur mit dem Zeitraum nach {1} (etwa 2,5 Jahre); frühere Werte sind nominal und werden nicht berücksichtigt.",
     "Deflated Sharpe {} ({} deneme hesaba katıldı; en az {} olmalı)": "Deflated Sharpe {1} ({2} Versuche berücksichtigt; muss mindestens {3} sein)",
     "{}: {} sembolün {} tanesinde al-tut'u yendi (Sharpe)": "{1}: schlug Buy & Hold bei {3} von {2} Symbolen (Sharpe)",
     "Final dönemde getiri {}, al-tut {}": "Rendite in der Finalperiode {1}, Buy & Hold {2}",
@@ -5870,6 +5894,10 @@
     "{n} gün önce": "vor {1} Tagen",
     "{n} gündür yeni başlık yok": "seit {1} Tagen keine neue Schlagzeile",
     "Son {n} okuma": "Letzte {1} Abrufe",
-    "Kaynaklar okunamadı: {}": "Quellen konnten nicht gelesen werden: {1}"
+    "Kaynaklar okunamadı: {}": "Quellen konnten nicht gelesen werden: {1}",
+    "/ {n}": "/ {1}",
+    "{} kapanışı": "Schluss {1}",
+    "Analiz edilemeyen: {}": "Nicht analysierbar: {1}",
+    "İlk {n} sembol analiz edilir. · Analiz edilemeyen: {}": "Die ersten {1} Symbole werden analysiert. · Nicht analysierbar: {2}"
   }
 }

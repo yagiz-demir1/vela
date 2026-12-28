@@ -9,7 +9,7 @@ import { $, element, messageRow, setBoxStatus } from './dom.js';
 import { ownText } from './event-parts.js';
 import { headlineText } from './format.js';
 import { t } from './i18n.js';
-import { dot, optionList, pressButton, showPanel } from './news-archive-panel.js';
+import { dot, optionList, pressButton, showPanel } from './panel-parts.js';
 import { dayRow, numberText } from './news-days.js';
 import { loadSources, setupSources } from './news-sources.js';
 import { bindPageButton } from './pages.js';

@@ -4855,7 +4855,31 @@
     "Basın kaynakları: sınıflanıp Haber arşivi sayfasına gider.": "Press sources: classified and sent to the News archive page.",
     "Son 48 saatin başlıkları her taramada yeniden okunur.": "Every scan reads the headlines of the last 48 hours again.",
     "Son taramalarda yeni başlık sayısı": "Number of new headlines in the last scans",
-    "son 1 saat": "within 1 hour"
+    "son 1 saat": "within 1 hour",
+    "Örnekler": "Examples",
+    "Formül": "Formula",
+    "Yazıyla tarif et": "Describe in words",
+    "ör. hacmi artan, RSI 30 altı bankalar": "e.g. banks with rising volume and RSI below 30",
+    "Analiz sonucunu süz": "Filter the analysis result",
+    "Teknik ya da ucuzluk": "Technical or valuation",
+    "Teknik": "Technical",
+    "Ucuzluk": "Valuation",
+    "Ucuzluk: F/K, PD/DD ve FD/FAVÖK hissenin kendi 10 yılında nerede, sektör ortancasının kaç katı. En az 2 ucuz işaret varsa ve pahalı işaret yoksa ucuz; tersi pahalı.": "Valuation: where P/E, P/B and EV/EBITDA stand within the stock's own 10 years and how many times the sector median they are. Cheap with at least 2 cheap signs and no expensive sign; the opposite is expensive.",
+    "200 gün ort.": "200-day avg.",
+    "10 yıldaki yeri": "Place in 10 years",
+    "Önce bir koşul seç ya da formül yaz.": "Choose a condition or write a formula first.",
+    "Koşulların hepsi mi sağlansın (ve), biri yeter mi (veya)": "Must all conditions hold (and) or is one enough (or)",
+    "ve": "and",
+    "veya": "or",
+    "İstek kopyalandı. Yapay zeka programına yapıştır; verdiği formülü \"Formül\"e koyup \"Tara\"ya bas.": "Request copied. Paste it into your AI program; put the formula it gives you into \"Formula\" and press \"Scan\".",
+    "2. Bir örneğe bas ya da \"+ Koşul\" ile hazır koşul ekle; sayıları kutucukta değişir.": "2. Click an example or add a ready-made condition with \"+ Condition\"; its numbers can be changed in the chip.",
+    "Koşulları seçersin; listedeki her sembolün son günlük mumunda denenir.": "You choose conditions; they are checked on the last daily candle of every symbol in the list.",
+    "\"+ Koşul\" hazır koşulları verir; aralarındaki \"ve\"ye basınca \"veya\" olur. \"Yazıyla tarif et\" düz cümleyi bağlı yapay zekana formüle çevirtir.": "\"+ Condition\" offers ready-made conditions; click the \"and\" between them to make it \"or\". \"Describe in words\" lets your connected AI turn a plain sentence into a formula.",
+    "\"+ Koşul\" hazır koşulları verir; aralarındaki \"ve\"ye basınca \"veya\" olur.": "\"+ Condition\" offers ready-made conditions; click the \"and\" between them to make it \"or\".",
+    "Sonuçta \"Ucuzluk\" bulunanları kendi 10 yıllık geçmişi ve sektörüyle karşılaştırır (ilk 30 hisse).": "In the result, \"Valuation\" compares the stocks found with their own 10-year history and their sector (first 30 stocks).",
+    "\"Formül\"e fiyat, gösterge, makro ve finansal oran fonksiyonlarıyla kendi koşulunu yazabilirsin (ör. rsi(close, 14) < 30).": "In \"Formula\" you can write your own condition with price, indicator, macro and financial ratio functions (e.g. rsi(close, 14) < 30).",
+    "Arşiv sağ üstteki güncelleme düğmesiyle büyür. Sosyal medya: veri yok.": "The archive grows with the update button at the top right. Social media: no data.",
+    "\"Kaynaklar\": her haber kaynağı çalışıyor mu, son okumaları, en yeni başlığı ve son taramalar.": "\"Sources\": whether each news source works, its recent reads, its newest headline and the last scans."
   },
   "scoped": {
     "#nedensellik": {
@@ -5704,7 +5728,7 @@
     "{}: Test varsayılan olarak 01.01.2000'de başladı: sembollerin ya da kurların hepsinde daha eski veri yok; endekslerin önceki fiyatları sadece göstergeleri ısıttı.": "{1}: By default the test started on 01.01.2000: not all of the symbols or exchange rates have older data; earlier prices of the indexes only warmed up the indicators.",
     "Son {} yılın %{}'i bundan düşük ya da eşit. Enflasyon muhasebesi öncesi dönem sayılmaz ({} sonrası).": "{2}% of the last {1} years were at or below this. The period before inflation accounting is not counted (after {3}).",
     "Geçmiş yetersiz ({} yıl). Enflasyon muhasebesi öncesi dönem sayılmaz ({} sonrası).": "Not enough history ({1} years). The period before inflation accounting is not counted (after {2}).",
-    "Enflasyon muhasebesi yapan BIST şirketlerinde \"Geçmişi\" yalnız {} sonrasıyla karşılaştırır (yaklaşık 2,5 yıl); öncesi nominal olduğu için sayılmaz.": "For BIST companies using inflation accounting, \"History\" compares only with the period after {1} (about 2.5 years); earlier figures are nominal and are not counted.",
+    "Enflasyon muhasebesi yapan BIST şirketlerinde \"10 yıldaki yeri\" yalnız {} sonrasıyla karşılaştırır (yaklaşık 2,5 yıl); öncesi nominal olduğu için sayılmaz.": "For BIST companies using inflation accounting, \"Place in 10 years\" compares only with the period after {1} (about 2.5 years); earlier figures are nominal and are not counted.",
     "Deflated Sharpe {} ({} deneme hesaba katıldı; en az {} olmalı)": "Deflated Sharpe {1} ({2} trials accounted for; must be at least {3})",
     "{}: {} sembolün {} tanesinde al-tut'u yendi (Sharpe)": "{1}: beat buy & hold in {3} of {2} symbols (Sharpe)",
     "Final dönemde getiri {}, al-tut {}": "Return in the final period {1}, buy & hold {2}",
@@ -5870,6 +5894,10 @@
     "{n} gün önce": "{1} days ago",
     "{n} gündür yeni başlık yok": "no new headline for {1} days",
     "Son {n} okuma": "Last {1} reads",
-    "Kaynaklar okunamadı: {}": "Could not read sources: {1}"
+    "Kaynaklar okunamadı: {}": "Could not read sources: {1}",
+    "/ {n}": "/ {1}",
+    "{} kapanışı": "close of {1}",
+    "Analiz edilemeyen: {}": "Could not be analysed: {1}",
+    "İlk {n} sembol analiz edilir. · Analiz edilemeyen: {}": "The first {1} symbols are analysed. · Could not be analysed: {2}"
   }
 }

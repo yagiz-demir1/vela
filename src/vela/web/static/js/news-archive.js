@@ -11,9 +11,10 @@ import { $, element, setBoxStatus } from './dom.js';
 import { ownText } from './event-parts.js';
 import { t } from './i18n.js';
 import { bindArchiveChart, drawArchiveChart } from './news-archive-chart.js';
-import { datePanel, dot, optionList, pressButton, problemList, showPanel } from './news-archive-panel.js';
+import { datePanel, problemList } from './news-archive-panel.js';
 import { dayRow, dayText, longDay, numberText, yearOf } from './news-days.js';
 import { bindPageButton } from './pages.js';
+import { dot, optionList, pressButton, showPanel } from './panel-parts.js';
 import { ARCHIVE_MISSING, signInButton } from './sign-in.js';
 
 const STEP = 500;

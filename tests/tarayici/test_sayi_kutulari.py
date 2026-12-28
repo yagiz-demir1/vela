@@ -30,20 +30,24 @@ def test_scanner_result_count_is_a_box_and_boxes_fit_a_narrow_window(app):
     app.open()
     app.open_market("tarayici")
     app._wait("() => document.querySelectorAll('#tarama-evren option').length > 0", None, 10_000, "Evren yok")
+    app.page.click('#tarayici [data-panel="formul"]')
     app.page.fill("#tarama-kosulu", "close > 0")
     app.page.select_option("#tarama-evren", "Emtia")
     app.page.click("#tarama-baslat")
-    app.page.wait_for_selector("#tarama-durum .sayi-kutusu", timeout=60_000)
-    assert boxes(app, "#tarama-durum")["Son mumda sağlayan"][0] == "9 / 9"
+    app.page.wait_for_selector("#tarama-ozet strong", timeout=60_000)
+    assert app.page.inner_text("#tarama-ozet").split("\n")[:2] == ["9", "/ 9"]  # G-1992: bulunan sayı büyük rakam
     assert "Veri/hesap hatası" not in boxes(app, "#tarama-durum")  # hata yoksa kutusu da yok
-    assert app.page.evaluate("() => { const e = document.getElementById('tarama-durum'); return e.scrollWidth <= e.clientWidth; }")
+    assert app.page.evaluate("() => [...document.querySelectorAll('#tarama-ozet, #tarayici .arsiv-sira')].every((e) => e.scrollWidth <= e.clientWidth)")
     assert app.problems == []
 
 
 def test_stats_are_small_borderless_pills(app):
     app.open()
     app.open_market("tarayici")
+    app.page.route("**/api/scan?**", lambda route: route.fulfill(status=200, json={
+        "universe": "Emtia", "sector": None, "total": 9, "count": 0, "results": [], "errors": {"GC=F": "veri yok"}}))
     app._wait("() => document.querySelectorAll('#tarama-evren option').length > 0", None, 10_000, "Evren yok")
+    app.page.click('#tarayici [data-panel="formul"]')
     app.page.fill("#tarama-kosulu", "close > 0")
     app.page.select_option("#tarama-evren", "Emtia")
     app.page.click("#tarama-baslat")

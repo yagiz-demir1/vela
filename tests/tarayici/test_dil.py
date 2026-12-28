@@ -245,11 +245,11 @@ def test_english_market_overview_and_scanner(app):
     assert heads[0:8] == ["Name", "Last", "1D", "1W", "1M", "3M", "YTD", "1Y"]
     assert app.page.locator(".faiz-karti .ad", has_text="Policy rate · Turkey (CBRT)").count() == 1
     app.open_market("tarayici")
-    app.page.click('#tarama-ornekleri button:has-text("Above the 200-day average")')
+    app._wait("() => document.querySelectorAll('#tarama-evren option').length > 0", None, 10_000, "Evren yok")
     app.page.select_option("#tarama-evren", "Emtia")
-    app.page.click("#tarama-baslat")
+    app.page.click('#tarama-ornekleri button:has-text("Above the 200-day average")')
     app.page.wait_for_function("() => document.getElementById('tarama-durum').dataset.durum === 'tamam'", timeout=60_000)
-    assert "Meet condition on last bar" in app.page.text_content("#tarama-durum")
+    assert "close of" in app.page.inner_text("#tarama-ozet")
     assert turkish_leftovers(app) == []
     assert app.problems == []
 
