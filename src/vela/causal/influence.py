@@ -48,16 +48,21 @@ SIBLINGS = (*SHARE_CLASSES, ("UA", "UAA"), ("VOW3.DE", "VOW.DE"))  # aynı şirk
 _SUBSETS = [subset for size in range(len(CAUSES) + 1) for subset in combinations(range(len(CAUSES)), size)]
 
 
+def _without(symbol: str, members: tuple[str, ...]) -> tuple[str, ...]:
+    same = {symbol, *(other for pair in SIBLINGS if symbol in pair for other in pair)}
+    return tuple(member for member in members if member not in same)
+
+
 @dataclass(frozen=True)
 class Peers:
     name: str
     members: tuple[str, ...]
     shared: bool  # üyeler iki ülkeden
+    stand_ins: tuple[str, ...] = ()  # öbür ülkenin tatilinde sayılan, kendi ülkesinin geniş grubu
 
     def others(self, symbol: str) -> tuple[str, ...]:
         """Ölçülen hisse ve aynı şirketin öbür payı olmadan."""
-        same = {symbol, *(other for pair in SIBLINGS if symbol in pair for other in pair)}
-        return tuple(member for member in self.members if member not in same)
+        return _without(symbol, self.members)
 
 
 @dataclass(frozen=True)
@@ -94,14 +99,15 @@ def peers(symbol: str) -> Peers | None:
     choices = [own]
     if home in SHARED:
         abroad = stocks[stocks["country"].isin(SHARED)]
-        fine, both = (Peers(row[column], tuple(abroad.index[abroad[column] == row[column]]), True) for column in ("sector", "group"))
+        near = tuple(stocks.index[(stocks["country"] == home) & (stocks["group"] == row["group"])])
+        fine, both = (Peers(row[column], tuple(abroad.index[abroad[column] == row[column]]), True, near) for column in ("sector", "group"))
         choices = [own, fine, both] if level == "sector" else [fine, own, both]
     return next((found for found in choices if len(found.others(symbol)) >= MIN_PEERS), None)
 
 
 def symbols_needed(symbol: str) -> list[str]:
     home, group = country(symbol), peers(symbol)
-    return list(dict.fromkeys((symbol, MARKET[home], RATE, OIL, GOLD, CURRENCY[home], *(group.members if group else ()))))
+    return list(dict.fromkeys((symbol, MARKET[home], RATE, OIL, GOLD, CURRENCY[home], *((*group.members, *group.stand_ins) if group else ()))))
 
 
 def real_closes(close: pd.Series) -> pd.Series:
@@ -149,7 +155,7 @@ def basket(calendar: pd.DatetimeIndex, closes: dict[str, pd.Series], members: tu
     table = pd.DataFrame(table, index=calendar)
     if table.empty:
         return pd.Series(np.nan, calendar)
-    usual = table.rolling(WINDOW, min_periods=60).std().shift(1)
+    usual = table.clip(-JUMP, JUMP).rolling(WINDOW, min_periods=60).std().shift(1)  # tek bir bilanço sıçraması üyeyi bir yıl dışarıda bırakmasın
     table = table.mask(usual.gt(WILD * usual.median(axis=1), axis=0))
     ordered = np.sort(table.to_numpy(), axis=1)  # pandas'ın satır satır `quantile`ı bir ekranı 14 sn bekletiyordu
     clipped = table.clip(_quantile(ordered, 0.1), _quantile(ordered, 0.9), axis=0)
@@ -239,7 +245,9 @@ def measure(symbol: str, closes: dict[str, pd.Series], since: str) -> Influence:
     factors = causes(home, closes)
     calendar = factors.index
     move = moves(calendar, closes[symbol]) if symbol in closes else pd.Series(np.nan, calendar)
-    field = basket(calendar, closes, group.others(symbol)) if group else pd.Series(np.nan, calendar)
+    field = pd.Series(np.nan, calendar)
+    if group:
+        field = basket(calendar, closes, group.others(symbol)).fillna(basket(calendar, closes, _without(symbol, group.stand_ins)))
     day = _until_close(factors.assign(field=field), move.notna() | (_first(calendar, closes.get(symbol)) == calendar))
     days = _against_market(move, day["market"])[day[list(CAUSES)].notna().all(axis=1)]
     last = field.last_valid_index()
@@ -264,7 +272,7 @@ def measure_sector(symbol: str, closes: dict[str, pd.Series], since: str) -> Inf
     if group is None:
         raise ValueError(f"Sektörü ölçülemiyor: {symbol}")
     factors = causes(country(symbol), closes)
-    field = basket(factors.index, closes, group.members)
+    field = basket(factors.index, closes, group.members).fillna(basket(factors.index, closes, group.stand_ins))
     days = _against_sector(field, field, factors, factors.assign(field=field)).assign(sector=field, own=0.0)
     days[["beta", *CAUSES]] = days[["beta", *CAUSES]].div(days["beta"], axis=0)
     return Influence(days.assign(rest=field - days[list(CAUSES)].sum(axis=1, skipna=False)).loc[since:].dropna(), group, factors)

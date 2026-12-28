@@ -2,7 +2,7 @@
 
 - **G-2001 sektör payı.** Commerzbank 20.11.2026'da sektör +%2,2 görünüyordu; Deutsche Bank o gün %3,2 düşmüştü. İki neden:
   (1) iflas etmiş Wirecard (`WDI.HM`, kuruşluk pay) o gün %70 oynadı ve 11 üyeli sepeti artıya çekti. Olağan oynaklığı üyelerin
-  ortancasının 3 katını (`WILD`) aşan üye artık o gün sektöre girmez. (2) Almanya'da iki banka var; Commerzbank sigortacı ve aracı
+  ortancasının 3 katını (`WILD`) aşan üye (tek bir sıçrama sayılmaz) artık o gün sektöre girmez. (2) Almanya'da iki banka var; Commerzbank sigortacı ve aracı
   kurumlarla ölçülüyordu. Şimdi sektör −%0,9, şirket +%1,0; 26–27 Kasım'daki UniCredit düşüşü şirkete yazılıyor (−%8,5).
 - **G-2002 başlığın dili.** Okunmuş 223 borsa ve sektör haberinin üç dilde kısa adı var (`name`). Kutuda ve grafikte o yazar; basının
   kendi başlığı (`headline`) açılan kutuda, kaynağın bağlantısındadır.
@@ -11,7 +11,7 @@
 
 ## Karar: Alman ve İngiliz hissesi önce ince sektörün ortak sepetiyle ölçülür
 Sıra: ülkenin ince sektörü (en az 8 şirket), iki ülkenin ince sektörü (en az 6 benzer), ülkenin geniş grubu, iki ülkenin geniş grubu.
-Eskiden ikincisi yoktu. 2022–2026'da böyle bir ince sepeti olan 76 hissede sektörün açıkladığı oynaklık %36,3'ten %39,1'e çıktı;
+Eskiden ikincisi yoktu. Öbür ülkenin tatilinde o gün ve ertesi gün kendi ülkesinin geniş grubuyla ölçülür (`stand_ins`). 2022–2026'da böyle bir ince sepeti olan 76 hissede sektörün açıkladığı oynaklık %36,3'ten %39,1'e çıktı;
 Commerzbank'ta %30'dan %43'e, Deutsche Bank'ta %43'ten %59'a. Bir kısmında (ör. BAE Systems) geniş grup daha iyiydi; hisse başına en iyi
 sepeti seçmek geçmişe uydurma olacağı için yapılmadı.
 

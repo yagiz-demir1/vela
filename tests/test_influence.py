@@ -217,6 +217,29 @@ def test_a_bankrupt_member_does_not_move_the_sector():
     assert influence.basket(calendar, closes, tuple("ABCDEFGHX")).iloc[-1] == pytest.approx(daily.iloc[-1])
 
 
+def test_one_real_jump_does_not_remove_a_healthy_member():
+    calendar = pd.bdate_range("2024-01-01", periods=300)
+    daily = pd.Series(np.where(np.arange(300) % 2, 1.2, -1.2), calendar)
+    closes = {name: 100 * (1 + daily / 100).cumprod() for name in "ABCDEFGH"}
+    jumped = daily.copy()
+    jumped.iloc[200], jumped.iloc[-1] = 65.0, 2.2
+    closes["X"] = 100 * (1 + jumped / 100).cumprod()
+    assert influence.basket(calendar, closes, tuple("ABCDEFGHX")).iloc[-1] > daily.iloc[-1] + 0.01
+
+
+def test_foreign_holiday_is_measured_with_the_home_group():
+    """İngiltere tatilinde ortak sepetten yalnız Deutsche Bank işlem görür: o gün ve ertesi gün Alman finans şirketleri sayılır."""
+    group = influence.peers("CBK.DE")
+    assert {"ALV.DE", "DBK.DE"} <= set(group.stand_ins) and set(group.stand_ins) <= set(influence.symbols_needed("CBK.DE"))
+    g = np.random.default_rng(3)
+    field = pd.Series(g.normal(0, 1, len(DAYS)), DAYS)
+    closes = {name: 100 * (1 + (field + pd.Series(g.normal(0, 1, len(DAYS)), DAYS)) / 100).cumprod() for name in influence.symbols_needed("CBK.DE")}
+    holiday = DAYS[1100]
+    closes = {name: close.drop(holiday) if name.endswith(".L") else close for name, close in closes.items()}
+    days = influence.measure("CBK.DE", closes, SINCE).days
+    assert days.loc[DAYS[1099]:DAYS[1102], "by_sector"].all()
+
+
 def test_banks_are_compared_with_banks_of_both_countries():
     """Almanya'da iki banka var: Commerzbank'ın hareketini İngiliz bankaları, Alman sigortacılarından iyi açıklıyor (%43'e karşı %30)."""
     banks = influence.peers("CBK.DE")

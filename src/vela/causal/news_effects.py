@@ -30,7 +30,7 @@ FILED = ("kind", "code", "title", "url", "eps_estimate", "eps_actual", "surprise
 A_DAY = 2  # katman başına günde en çok
 MIN_DAYS = 60  # ekranda yazan olağan aralık için
 FEWEST = 20  # payın oynayıp oynamadığına bakmak için: yeni hissenin ilk aylarında da olay görünsün
-MORE = ("title", "headline", "url")
+MORE = ("title", "headline", "url", "why", "why_url", "read")
 BY_SECTOR = ["rate", "oil", "gold", "currency", "rest"]
 KEPT = ("time", "title", "headline", "url", "sites", "named", "of", "said", "why", "why_url", "up", "down", "read")
 

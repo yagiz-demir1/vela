@@ -107,13 +107,15 @@ def test_box_grows_and_tells_the_reason_in_the_words_of_the_news(screen):
 def test_title_is_in_the_language_of_the_page_and_the_original_is_the_source(app):
     """G-2002, G-2003: okunmuş haberin başlığı çevrilidir; basının başlığı ve aynı günün öbür haberi açılan kutuda, bağlantısıyla."""
     read = WRITTEN | {"day": "2024-11-06", "read": True, "sites": 30, "headline": "Trump gewinnt", "url": "https://www.example.de/a",
-                      "more": [{"title": {"tr": "Öteki", "en": "Other", "de": "Anderes"}, "headline": "Dollar steigt", "url": "https://example.org/c"}]}
+                      "more": [{"title": {"tr": "Öteki", "en": "Other", "de": "Anderes"}, "headline": "Dollar steigt", "url": "https://example.org/c",
+                                "read": True, "why": {"tr": "Sebep.", "en": "The dollar rose.", "de": "Grund."}}]}
     serve(app, answer(events=[read]))
     open_in(app, "en")
     choose(app)
     app.page.click(f"{CARDS} >> text=Big event")
     app.page.wait_for_selector(WINDOW)
     assert texts(app, f"{WINDOW} a") == ["Trump gewinnt · example.de ↗", "Dollar steigt · example.org ↗"]
+    assert app.page.inner_text(f"{WINDOW} .nedensel-ayni-gun h3") == "Other" and "The dollar rose." in app.page.inner_text(WINDOW)
     assert app.page.inner_text(f"{WINDOW} h2") == "Big event" and app.problems == []
 
 

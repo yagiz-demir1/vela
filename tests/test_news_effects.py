@@ -66,6 +66,12 @@ def test_ayni_gunun_ayni_katmandaki_haberleri_tek_olaydir():
     assert found[0]["more"] == [{"title": "Olay 20", "url": "https://example.com/a"}] and "more" not in found[1]
 
 
+def test_gunun_ikinci_haberinin_sebebi_kaybolmaz():
+    second = row(DAYS[290], "Sebebi yazan", 20) | {"why": "Basının cümlesi.", "why_url": "https://example.com/b"}
+    [event] = news_effects.events(DAYS, SYMBOL, measured(), {"market": [row(DAYS[290], "Çok yazılan", 50), second]})
+    assert "why" not in event and event["more"][0]["why"] == "Basının cümlesi."
+
+
 def test_bilanco_gunundeki_haber_bilancoyla_ayni_olaydadir():
     """Commerzbank 6 Ağustos 2026: "Bilanço beklentinin altında" ve "Mit Rekordgewinn in Gespräche mit der Unicredit" iki ayrı kutuydu."""
     table = measured()
