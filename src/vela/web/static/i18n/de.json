@@ -4838,7 +4838,24 @@
     "Son 5 yılın borsa ve sektör haberlerini bir yapay zekâ okudu: hareketi açıklamayan haber çıkarıldı, sebep kısa bir yorum olarak yazıldı.": "Eine KI hat die Markt- und Branchennachrichten der letzten 5 Jahre gelesen: Was die Bewegung nicht erklärt, wurde entfernt; der Grund steht als kurzer Kommentar.",
     "Şirkette bilanço, resmî bildirim ve haberlere bakılır; şirkete özel payı büyük olan önce gelir. Kutudaki barlar o günün hareketini üçe böler.": "Bei der Firma zählen Ergebnisse, amtliche Meldungen und Nachrichten; der größte firmeneigene Anteil steht zuerst. Die Balken teilen den Tag in drei.",
     "Grafiği tekerlekle yakınlaştır, sürükle ya da süre seç; kutular görünen döneme göre değişir. Kutuya basınca haberin yazdığı sebep açılır.": "Zoome mit dem Rad, ziehe oder wähle einen Zeitraum; die Kästen folgen dem Sichtbaren. Ein Klick öffnet den Grund, den die Nachricht nennt.",
-    "Haber başlıkları The GDELT Project’ten gelir (gdeltproject.org).": "Die Schlagzeilen stammen vom The GDELT Project (gdeltproject.org)."
+    "Haber başlıkları The GDELT Project’ten gelir (gdeltproject.org).": "Die Schlagzeilen stammen vom The GDELT Project (gdeltproject.org).",
+    "Kaynaklar": "Quellen",
+    "Başlıklar ya da kaynaklar": "Schlagzeilen oder Quellen",
+    "Grafikte açık olan şirketin bildirimleri.": "Meldungen des Unternehmens, das im Chart geöffnet ist.",
+    "Son okumalar": "Letzte Abrufe",
+    "Okundu": "Gelesen",
+    "henüz okunmadı": "noch nicht gelesen",
+    "Çalışan kaynak": "Funktionierende Quellen",
+    "Son tarama": "Letzter Scan",
+    "Taranan başlık": "Gescannte Schlagzeilen",
+    "Yeni başlık": "Neue Schlagzeilen",
+    "Arşivde başlık yok. Sağ üstteki düğmeyle güncelle.": "Keine Schlagzeilen im Archiv. Oben rechts aktualisieren.",
+    "Sorunlu kaynak yok.": "Keine Quellen mit Problemen.",
+    "Bu sayfadaki liste: resmî kurumlar ve şirket bildirimleri.": "Die Liste auf dieser Seite: offizielle Stellen und Unternehmensmeldungen.",
+    "Basın kaynakları: sınıflanıp Haber arşivi sayfasına gider.": "Pressequellen: werden klassifiziert und kommen auf die Seite Nachrichtenarchiv.",
+    "Son 48 saatin başlıkları her taramada yeniden okunur.": "Jeder Scan liest die Schlagzeilen der letzten 48 Stunden erneut.",
+    "Son taramalarda yeni başlık sayısı": "Zahl neuer Schlagzeilen in den letzten Scans",
+    "son 1 saat": "in der letzten Stunde"
   },
   "scoped": {
     "#nedensellik": {
@@ -5848,6 +5865,11 @@
     "{n} yılın ortancası": "{1}-Jahres-Median",
     "açıklandı {}": "veröffentlicht {1}",
     "{} geçmişi": "{1}: Verlauf",
-    "{n} sitede": "{1} Seiten"
+    "{n} sitede": "{1} Seiten",
+    "{n} saat önce": "vor {1} Stunden",
+    "{n} gün önce": "vor {1} Tagen",
+    "{n} gündür yeni başlık yok": "seit {1} Tagen keine neue Schlagzeile",
+    "Son {n} okuma": "Letzte {1} Abrufe",
+    "Kaynaklar okunamadı: {}": "Quellen konnten nicht gelesen werden: {1}"
   }
 }

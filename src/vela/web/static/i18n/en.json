@@ -4838,7 +4838,24 @@
     "Son 5 yılın borsa ve sektör haberlerini bir yapay zekâ okudu: hareketi açıklamayan haber çıkarıldı, sebep kısa bir yorum olarak yazıldı.": "An AI read the market and sector news of the last 5 years: news that does not explain the move was removed, and the reason was written as a short comment.",
     "Şirkette bilanço, resmî bildirim ve haberlere bakılır; şirkete özel payı büyük olan önce gelir. Kutudaki barlar o günün hareketini üçe böler.": "For the company it looks at earnings, official filings and news; the largest company-only share comes first. The bars split that day's move in three.",
     "Grafiği tekerlekle yakınlaştır, sürükle ya da süre seç; kutular görünen döneme göre değişir. Kutuya basınca haberin yazdığı sebep açılır.": "Zoom the chart with the wheel, drag it or pick a period; the boxes follow what is visible. Click a box for the reason the news gives.",
-    "Haber başlıkları The GDELT Project’ten gelir (gdeltproject.org).": "News headlines come from The GDELT Project (gdeltproject.org)."
+    "Haber başlıkları The GDELT Project’ten gelir (gdeltproject.org).": "News headlines come from The GDELT Project (gdeltproject.org).",
+    "Kaynaklar": "Sources",
+    "Başlıklar ya da kaynaklar": "Headlines or sources",
+    "Grafikte açık olan şirketin bildirimleri.": "Filings of the company open in the chart.",
+    "Son okumalar": "Recent reads",
+    "Okundu": "Last read",
+    "henüz okunmadı": "not read yet",
+    "Çalışan kaynak": "Working sources",
+    "Son tarama": "Last scan",
+    "Taranan başlık": "Headlines scanned",
+    "Yeni başlık": "New headlines",
+    "Arşivde başlık yok. Sağ üstteki düğmeyle güncelle.": "No headlines in the archive. Update with the button at the top right.",
+    "Sorunlu kaynak yok.": "No sources with problems.",
+    "Bu sayfadaki liste: resmî kurumlar ve şirket bildirimleri.": "The list on this page: official institutions and company filings.",
+    "Basın kaynakları: sınıflanıp Haber arşivi sayfasına gider.": "Press sources: classified and sent to the News archive page.",
+    "Son 48 saatin başlıkları her taramada yeniden okunur.": "Every scan reads the headlines of the last 48 hours again.",
+    "Son taramalarda yeni başlık sayısı": "Number of new headlines in the last scans",
+    "son 1 saat": "within 1 hour"
   },
   "scoped": {
     "#nedensellik": {
@@ -5848,6 +5865,11 @@
     "{n} yılın ortancası": "{1}-year median",
     "açıklandı {}": "published {1}",
     "{} geçmişi": "{1} history",
-    "{n} sitede": "{1} sites"
+    "{n} sitede": "{1} sites",
+    "{n} saat önce": "{1} hours ago",
+    "{n} gün önce": "{1} days ago",
+    "{n} gündür yeni başlık yok": "no new headline for {1} days",
+    "Son {n} okuma": "Last {1} reads",
+    "Kaynaklar okunamadı: {}": "Could not read sources: {1}"
   }
 }

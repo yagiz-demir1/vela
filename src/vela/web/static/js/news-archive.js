@@ -9,9 +9,10 @@ import { dayKey } from './calendar.js';
 import { dayStart, formatMoment, shownZone } from './clock.js';
 import { $, element, setBoxStatus } from './dom.js';
 import { ownText } from './event-parts.js';
-import { locale, t } from './i18n.js';
+import { t } from './i18n.js';
 import { bindArchiveChart, drawArchiveChart } from './news-archive-chart.js';
 import { datePanel, dot, optionList, pressButton, problemList, showPanel } from './news-archive-panel.js';
+import { dayRow, dayText, longDay, numberText, yearOf } from './news-days.js';
 import { bindPageButton } from './pages.js';
 import { ARCHIVE_MISSING, signInButton } from './sign-in.js';
 
@@ -34,11 +35,7 @@ function storeWide(on) {
   try { localStorage.setItem(WIDE_KEY, on ? '1' : '0'); } catch { /* saklanamazsa sadece bu açılışta geçerli */ }
 }
 
-const numberText = (value) => value.toLocaleString(locale());
-const dayText = (day, options) => new Intl.DateTimeFormat(locale(), { ...options, timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
-const yearOf = (day) => (day.slice(0, 4) === dayKey(new Date()).slice(0, 4) ? {} : { year: 'numeric' }); // başka yılın tarihi yılıyla (G-1983)
 const shortDay = (day) => dayText(day, { day: 'numeric', month: 'short', ...yearOf(day) });
-const longDay = (day) => dayText(day, { day: 'numeric', month: 'long', weekday: 'long', ...yearOf(day) });
 const axisDay = (day) => (page.summary.period === 'week' && yearOf(day).year ? dayText(day, { month: 'short', year: 'numeric' }) : dayText(day, { day: 'numeric', month: 'short' }));
 const rangeText = (first, last) => (first === last ? longDay(first) : `${shortDay(first)} – ${shortDay(last)}`);
 const addDays = (day, count) => new Date(Date.parse(`${day}T12:00:00Z`) + count * 86400000).toISOString().slice(0, 10);
@@ -184,7 +181,7 @@ const withChosen = (items, key, code = page.filters[key]) => (!code || items.som
 
 function drawPanel() {
   const { panel, filters, list } = page;
-  if (!panel || !list) { showPanel('', null); return; }
+  if (!panel || !list) { showPanel('haber-arsivi', '', null); return; }
   const pick = (key, id) => (code) => { page.panel = ''; change({ [key]: code }); $(id).focus(); };
   const today = dayKey(new Date());
   const content = {
@@ -202,7 +199,7 @@ function drawPanel() {
     }),
     sorun: () => problemList(list.status),
   }[panel];
-  showPanel(panel, content());
+  showPanel('haber-arsivi', panel, content());
 }
 
 function togglePanel(name) {
@@ -252,23 +249,13 @@ function archiveRow(row) {
   return tr;
 }
 
-function dayRow(day, count) {
-  const cell = ownText('th', '', longDay(day));
-  cell.colSpan = 7;
-  cell.append(ownText('small', '', numberText(count)));
-  const tr = element('tr', 'arsiv-gun-basligi');
-  tr.dataset.gun = day;
-  tr.append(cell);
-  return tr;
-}
-
 /** Başlık satırları, her yeni günden önce günün satırıyla; `page.lastDay` alta eklenen sayfada kaldığı yerden sürer. */
 function listRows(data) {
   return data.rows.flatMap((row) => {
     const day = dayKey(new Date(row.time));
     const fresh = day !== page.lastDay;
     page.lastDay = day;
-    return fresh ? [dayRow(day, data.days[day] ?? 0), archiveRow(row)] : [archiveRow(row)];
+    return fresh ? [dayRow(day, data.days[day] ?? 0, 7), archiveRow(row)] : [archiveRow(row)];
   });
 }
 

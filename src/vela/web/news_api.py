@@ -4,10 +4,12 @@ Başlık arşivi bu bilgisayarda: `veri/nedensellik/haberler.csv` (`VELA_NEDENSE
 `vela.data.news`). Kaynaklar: merkez bankaları ve resmi kurumlar
 (RSS), şirket bildirimleri (KAP, SEC EDGAR, FCA NSM). Sadece başlık, bağlantı ve zaman vardır; metin saklanmaz.
 
-- `GET /api/news?symbol=&kind=&source=&q=&limit=`: en yeni üstte. `symbol` sadece o şirketin bildirimleri (başlığın
+- `GET /api/news?symbol=&kind=&source=&q=&zone=&limit=&offset=`: en yeni üstte. `symbol` sadece o şirketin bildirimleri (başlığın
   ilk kelimesi şirket kodu: KAP "THYAO …", SEC "AAPL 8-K: …", NSM "AZN.L …"). `q` başlıkta arar (Türkçe harf ve
   büyük/küçük harf farkı yok). `total` süzgeçten geçen satır sayısı (limit'ten önce).
   `archive_key` (G-914): gizli arşive erişim (giriş ya da kayıtlı anahtar) var mı; yoksa saatlik gizli arşiv listeye eklenmez, sayfa bunu yazar.
+  G-1991: `kind_counts` ve `source_counts` (seçeneklerin sayısı) öteki süzgeçlere uyar; `days` gönderilen satırların günlerinde
+  süzgeçten geçen bütün başlıkların sayısı (`zone` saat diliminde), `updated` listenin son güncellendiği an.
   `stale` (G-1051): liste 4 saatten önce güncellenmiş; sayfa açılınca kendiliğinden güncellenir.
 - `POST /api/news/refresh`: gizli arşiv (anahtar varsa) + resmi akışlar + KAP/NSM (30 dakikada bir), `news_sync`.
 
@@ -34,6 +36,7 @@ gizli depoda 4 saatte bir büyür, `pack_sync` indirir).
 from __future__ import annotations
 
 import threading
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
@@ -310,26 +313,32 @@ def _row(raw: dict) -> dict:
             "time_is_first_seen": not news.published(raw)}  # G-1244: kaynak saat vermedi, ilk okuma anı
 
 
+def headline_list(path: Path, *, symbol: str, kind: str, source: str, q: str, zone: str, limit: int, offset: int) -> dict:
+    needle = fold(q).strip()
+    rows = [row for row in map(_row, news.load(path)) if (not symbol or matches_symbol(row["source"], row["title"], symbol))
+            and (not needle or needle in fold(row["title"]))]
+    kinds = Counter(row["kind"] for row in rows if not source or row["source"] == source)
+    sources = Counter(row["source"] for row in rows if not kind or row["kind"] == kind)
+    rows = sorted((row for row in rows if (not kind or row["kind"] == kind) and (not source or row["source"] == source)),
+                  key=lambda row: row["time"], reverse=True)
+    page = rows[offset:offset + limit]
+    days = _shown_days(pd.DataFrame({"time": [row["time"] for row in rows], "date": [row["time"][:10] for row in rows]}), zone)
+    counts = days.value_counts()
+    return {"rows": page, "total": len(rows),
+            "kinds": news.KINDS, "kind_counts": kinds,
+            "sources": [{"code": code, "title": item.title, "kind": item.kind} for code, item in news.SOURCES.items()],
+            "source_counts": sources,
+            "days": {day: int(counts[day]) for day in days.iloc[offset:offset + limit].unique()},
+            "updated": news_sync.last_reads(path)["list"],
+            "archive_key": bool(news_sync.token()), "stale": news_sync.stale(path)}
+
+
 def register_news_routes(app: FastAPI, *, check_own_page: Callable[[Request], None],
                          news_fetch=None, news_refresh: Callable[[Path], dict] | None = None) -> None:
     @app.get("/api/news")
-    def news_list(symbol: str = "", kind: str = "", source: str = "", q: str = "",
-                  limit: int = Query(300, ge=1, le=MAX_LIMIT)) -> dict:
-        rows = [_row(raw) for raw in news.load(headlines_path())]
-        if kind:
-            rows = [row for row in rows if row["kind"] == kind]
-        if source:
-            rows = [row for row in rows if row["source"] == source]
-        if symbol:
-            rows = [row for row in rows if matches_symbol(row["source"], row["title"], symbol)]
-        needle = fold(q).strip()
-        if needle:
-            rows = [row for row in rows if needle in fold(row["title"])]
-        rows.sort(key=lambda row: row["time"], reverse=True)
-        return {"rows": rows[:limit], "total": len(rows), "kinds": news.KINDS,
-                "sources": [{"code": code, "title": item.title, "kind": item.kind}
-                            for code, item in news.SOURCES.items()],
-                "archive_key": bool(news_sync.token()), "stale": news_sync.stale(headlines_path())}
+    def news_list(symbol: str = "", kind: str = "", source: str = "", q: str = "", zone: str = "",
+                  limit: int = Query(300, ge=1, le=MAX_LIMIT), offset: int = Query(0, ge=0)) -> dict:
+        return headline_list(headlines_path(), symbol=symbol, kind=kind, source=source, q=q, zone=zone, limit=limit, offset=offset)
 
     @app.post("/api/news/refresh")
     def news_refresh_route(request: Request) -> dict:

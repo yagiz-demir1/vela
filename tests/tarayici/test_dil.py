@@ -422,13 +422,16 @@ def test_english_headlines_source_names_are_translated(app):
     open_in(app, "en")
     app.page.click("#sayfa-haberler")
     app.page.click("#sayfa-basliklar")
-    app.page.wait_for_function(f"() => document.querySelector('#basliklar-kaynak').options.length === {len(news.SOURCES) + 1}")
     app.page.wait_for_function("() => document.querySelectorAll('#basliklar-tablosu tbody tr[data-kaynak]').length === 4")
-    names = app.page.eval_on_selector_all("#basliklar-kaynak option, #basliklar-tur option", "es => es.map(e => e.textContent)")
+    app.page.click("#basliklar-kaynak")
+    app.page.wait_for_function(f"() => document.querySelectorAll('#basliklar-panel [data-kod]').length === {len(news.SOURCES)}")
+    names = app.page.eval_on_selector_all("#basliklar-panel [data-kod] > span, #basliklar-tur span", "es => es.map(e => e.textContent)")
     assert [name for name in names if any(c in TURKISH_LETTERS for c in name)] == []
     assert "Fed press releases" in names
-    cells = app.page.eval_on_selector_all("#basliklar-tablosu tbody td.soluk-not", "es => es.map(e => e.textContent)")
-    assert [cell for cell in cells if any(c in TURKISH_LETTERS for c in cell)] == []
+    cells = app.page.eval_on_selector_all("#basliklar-tablosu tbody td.kaynak", "es => es.map(e => e.textContent)")
+    assert len(cells) == 4 and [cell for cell in cells if any(c in TURKISH_LETTERS for c in cell)] == []
+    app.page.click('[data-baslik-gorunumu="kaynaklar"]')  # G-1990
+    app.page.wait_for_selector("#kaynak-tablosu tr[data-kod]")
     assert turkish_leftovers(app) == []
     assert app.problems == []
 

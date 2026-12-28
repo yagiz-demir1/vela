@@ -1137,33 +1137,53 @@
   </div>
 </section>
 
-<section id="basliklar" class="arastirma" aria-label="Başlıklar" hidden>
-  <div class="arastirma-ust">
-    <div class="arastirma-baslik-satiri">
-      <span class="kucuk-baslik">Başlıklar</span>
-      <span id="basliklar-sayilar" class="soluk-not"></span>
-      <span class="bosluk"></span>
-      <input type="search" id="basliklar-ara" class="menu-arama" placeholder="Başlıkta ara…" autocomplete="off" aria-label="Başlıkta ara">
-      <label class="takvim-suzgec">Tür <select id="basliklar-tur"><option value="">Hepsi</option></select></label>
-      <label class="takvim-suzgec">Kaynak <select id="basliklar-kaynak"><option value="">Hepsi</option></select></label>
-      <label class="takvim-suzgec"><input type="checkbox" id="basliklar-sembol"> <span id="basliklar-sembol-adi">Sadece seçili sembol</span></label>
-      <button type="button" id="basliklar-guncelle" class="dugme" title="Gizli arşiv (giriş yapıldıysa), merkez bankaları ve KAP/NSM şirket bildirimleri (30 dakikada bir) okunur">Başlıkları güncelle</button>
-    </div>
-    <p id="basliklar-giris" class="soluk-not" hidden><span>Giriş yapılmadı: bu listede sadece bu bilgisayarın okuduğu başlıklar var, saatlik gizli arşiv eklenmez.</span> <button type="button" id="basliklar-giris-gir" class="dugme">Giriş yap</button></p>
-    <div id="basliklar-durum" class="durum-satiri" role="status" data-durum="bos"></div>
-  </div>
-  <div class="aday-kolonu">
-    <div class="tablo-cercevesi">
-      <table id="basliklar-tablosu" class="veri-tablosu aday-tablosu takvim-tablosu">
-        <thead><tr><th>Zaman</th><th>Tür</th><th>Kaynak</th><th>Başlık</th></tr></thead>
-        <tbody><tr><td class="soluk-not" colspan="4">Yükleniyor…</td></tr></tbody>
-      </table>
+<section id="basliklar" class="arastirma duz-sayfa" aria-label="Başlıklar" hidden>
+  <div class="duz-kaydirma">
+    <div class="takvim-ic">
+      <div class="arsiv-suzgec">
+        <div class="arsiv-sira">
+          <div class="arsiv-haplar" role="group" aria-label="Başlıklar ya da kaynaklar">
+            <button type="button" data-baslik-gorunumu="liste" aria-pressed="true">Başlıklar</button>
+            <button type="button" data-baslik-gorunumu="kaynaklar" aria-pressed="false"><span>Kaynaklar</span><small id="basliklar-kaynak-sayisi"></small></button>
+          </div>
+          <span class="arsiv-ayrac"></span>
+          <div class="arsiv-sira" data-gorunum="liste">
+            <div id="basliklar-tur" class="arsiv-haplar" role="group" aria-label="Tür"></div>
+            <button type="button" id="basliklar-kaynak" class="arsiv-dugme" data-panel="kaynak" aria-expanded="false" aria-controls="basliklar-panel"><span>Kaynak</span><svg class="arsiv-ok" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></button>
+            <button type="button" id="basliklar-sembol" class="arsiv-dugme" aria-pressed="false">Sadece seçili sembol</button>
+            <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">Grafikte açık olan şirketin bildirimleri.</span></span>
+            <button type="button" id="basliklar-temizle" class="arsiv-dugme" hidden>Temizle</button>
+          </div>
+          <div class="arsiv-sira" data-gorunum="kaynaklar" hidden><button type="button" id="kaynak-sorunlari" class="arsiv-dugme" aria-pressed="false" hidden></button></div>
+          <span class="bosluk"></span>
+          <input type="search" id="basliklar-ara" class="duz-ara" data-gorunum="liste" placeholder="Başlıkta ara…" autocomplete="off" aria-label="Başlıkta ara">
+          <button type="button" id="basliklar-guncelle" class="arsiv-dugme yenile" title="Başlıkları güncelle" aria-label="Başlıkları güncelle"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.7-4M13.6 1.6V4.4H10.8"/></svg><span id="basliklar-guncellendi"></span></button>
+        </div>
+        <div id="basliklar-panel" class="arsiv-panel" data-gorunum="liste"><div></div></div>
+      </div>
+      <div id="basliklar-durum" class="durum-satiri duz-durum" role="status" data-durum="bos"></div>
+      <div data-gorunum="liste">
+        <p id="basliklar-giris" class="soluk-not" hidden><span>Giriş yapılmadı: bu listede sadece bu bilgisayarın okuduğu başlıklar var, saatlik gizli arşiv eklenmez.</span> <button type="button" id="basliklar-giris-gir" class="dugme">Giriş yap</button></p>
+        <table id="basliklar-tablosu" class="gunlu-liste">
+          <thead><tr><th><span>Zaman</span></th><th></th><th class="kod"><span>Şirket</span></th><th><span>Başlık</span></th><th class="kaynak"><span>Kaynak</span></th></tr></thead>
+          <tbody><tr><td class="soluk-not" colspan="5">Yükleniyor…</td></tr></tbody>
+        </table>
+        <button type="button" id="basliklar-daha" class="dugme liste-devami" hidden>Daha eski başlıklar</button>
+      </div>
+      <div data-gorunum="kaynaklar" hidden>
+        <div id="kaynak-rakamlari" class="buyuk-rakamlar"></div>
+        <svg id="kaynak-taramalari" role="img" aria-label="Son taramalarda yeni başlık sayısı"></svg>
+        <table id="kaynak-tablosu" class="gunlu-liste">
+          <thead><tr><th></th><th>Kaynak</th><th class="kaynak-durumu">Durum</th><th class="okumalar">Son okumalar</th><th class="sag">Yeni başlık</th><th class="sag">Okundu</th></tr></thead>
+          <tbody><tr><td class="soluk-not" colspan="6">Yükleniyor…</td></tr></tbody>
+        </table>
+      </div>
     </div>
   </div>
 </section>
 
-<section id="haber-arsivi" class="arastirma" aria-label="Haber arşivi" hidden>
-  <div id="haber-arsivi-kaydirma">
+<section id="haber-arsivi" class="arastirma duz-sayfa" aria-label="Haber arşivi" hidden>
+  <div class="duz-kaydirma">
     <div class="takvim-ic">
       <div id="haber-arsivi-ozet" hidden>
         <div id="haber-arsivi-turler" role="group" aria-label="Olay türü"></div>
@@ -1193,19 +1213,19 @@
           <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">Aynı olayı en az bu kadar farklı kuruluş yazmış.</span></span>
           <button type="button" id="haber-arsivi-temizle" class="arsiv-dugme" hidden>Temizle</button>
           <span class="bosluk"></span>
-          <input type="search" id="haber-arsivi-ara" placeholder="Başlıkta ara…" autocomplete="off" aria-label="Başlıkta ara">
+          <input type="search" id="haber-arsivi-ara" class="duz-ara" placeholder="Başlıkta ara…" autocomplete="off" aria-label="Başlıkta ara">
           <button type="button" id="haber-arsivi-sorun" class="arsiv-dugme" data-panel="sorun" aria-expanded="false" aria-controls="haber-arsivi-panel" hidden></button>
-          <button type="button" id="haber-arsivi-guncelle" class="arsiv-dugme yalniz-masaustu" title="Arşivi güncelle" aria-label="Arşivi güncelle"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.7-4M13.6 1.6V4.4H10.8"/></svg><span id="haber-arsivi-guncellendi"></span></button>
+          <button type="button" id="haber-arsivi-guncelle" class="arsiv-dugme yenile yalniz-masaustu" title="Arşivi güncelle" aria-label="Arşivi güncelle"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.7-4M13.6 1.6V4.4H10.8"/></svg><span id="haber-arsivi-guncellendi"></span></button>
         </div>
         <div id="haber-arsivi-panel" class="arsiv-panel"><div></div></div>
         <div id="haber-arsivi-bolge" class="arsiv-haplar" role="group" aria-label="Bölge" hidden></div>
       </div>
-      <div id="haber-arsivi-durum" class="durum-satiri" role="status" data-durum="bos"></div>
-      <table id="haber-arsivi-tablosu">
+      <div id="haber-arsivi-durum" class="durum-satiri duz-durum" role="status" data-durum="bos"></div>
+      <table id="haber-arsivi-tablosu" class="gunlu-liste">
         <thead><tr><th><span>Zaman</span></th><th></th><th><span>Başlık</span></th><th class="tur"><span>Olay türü</span></th><th class="bolge"><span>Bölge</span></th><th class="kaynak"><span>Kaynak</span></th><th class="kurulus" title="Başlığın olayını yazan farklı kuruluş sayısı">Kuruluş</th></tr></thead>
         <tbody><tr><td class="soluk-not" colspan="7">Yükleniyor…</td></tr></tbody>
       </table>
-      <button type="button" id="haber-arsivi-daha" class="dugme" hidden>Daha eski başlıklar</button>
+      <button type="button" id="haber-arsivi-daha" class="dugme liste-devami" hidden>Daha eski başlıklar</button>
     </div>
   </div>
 </section>

@@ -138,3 +138,16 @@ def test_day_only_publication_uses_the_first_seen_moment():
     assert shown["time"] == "2026-12-21T12:34:52Z" and shown["time_is_first_seen"]
     timed = {**row, "published_utc": "2026-12-21T09:00:00Z"}
     assert news_api._row(timed)["time"] == "2026-12-21T09:00:00Z" and not news_api._row(timed)["time_is_first_seen"]
+
+
+def test_option_counts_follow_the_other_filters_and_days_count_every_match(client):
+    """G-1991: türün ve kaynağın sayısı kendi seçiminden etkilenmez; günün sayısı sayfaya sığmayanları da kapsar."""
+    body = client.get("/api/news", params={"kind": "sirket"}).json()
+    assert body["kind_counts"] == {"resmi": 2, "sirket": 3} and "fed" not in body["source_counts"]
+    assert client.get("/api/news", params={"source": "fed"}).json()["kind_counts"] == {"resmi": 1}
+    whole = client.get("/api/news").json()
+    assert sum(whole["days"].values()) == 5
+    second = client.get("/api/news", params={"limit": 2, "offset": 2}).json()
+    assert [row["id"] for row in second["rows"]] == ["1", "3"] and second["total"] == 5
+    late = client.get("/api/news", params={"limit": 1, "zone": "Pacific/Kiritimati"}).json()
+    assert list(late["days"]) == ["2026-11-23"]  # 22.11 11:00 UTC orada ertesi gündür

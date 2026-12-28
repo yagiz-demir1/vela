@@ -33,22 +33,33 @@ def test_headlines_page_lists_filters_and_refreshes(app):
     app.page.click("#sayfa-basliklar")
     rows = app.page.locator("#basliklar-tablosu tbody tr")
     app.page.wait_for_function("() => document.querySelectorAll('#basliklar-tablosu tbody tr[data-kaynak]').length === 4")
-    assert "ASELS" in rows.nth(0).inner_text()  # en yeni üstte
+    assert "ASELS" in rows.nth(1).inner_text()  # en yeni üstte
     assert not app.page.is_visible("#grafik")  # sayfa grafiğin yerine açılır
-    assert "Başlık4" in app.page.text_content("#basliklar-sayilar")
+    days = app.page.locator("#basliklar-tablosu tr[data-gun]")  # G-1991: güne göre bölümlü, yanında o günün sayısı
+    assert days.locator("small").all_inner_texts() == ["1", "2", "1"]
+    assert rows.nth(1).locator("td.kod").inner_text() == "ASELS"
     link = app.page.locator("#basliklar-tablosu a", has_text="FOMC")
     assert link.get_attribute("href") == "https://www.federalreserve.gov/a.htm"
     assert link.get_attribute("target") == "_blank"
 
-    app.page.check("#basliklar-sembol")
-    app.page.wait_for_function("() => document.getElementById('basliklar-sayilar').querySelector('b')?.textContent === '2'")
-    assert "THYAO.IS" in app.page.inner_text("#basliklar-sembol-adi")
-    app.page.uncheck("#basliklar-sembol")
-    app.page.select_option("#basliklar-tur", "resmi")
-    app.page.wait_for_function("() => document.getElementById('basliklar-sayilar').querySelector('b')?.textContent === '1'")
-    app.page.select_option("#basliklar-tur", "")
+    total = lambda count: app.page.wait_for_function(  # noqa: E731
+        "(n) => document.getElementById('basliklar-tablosu').dataset.toplam === n", arg=str(count))
+    assert "THYAO.IS" in app.page.inner_text("#basliklar-sembol")
+    app.page.click("#basliklar-sembol")
+    total(2)
+    app.page.click("#basliklar-sembol")
+    total(4)
+    app.page.click('#basliklar-tur [data-kod="resmi"]')
+    total(1)
+    assert app.page.inner_text('#basliklar-tur [data-kod="sirket"] small') == "3"  # sayılar kendi seçiminden etkilenmez
+    app.page.click('#basliklar-tur [data-kod=""]')
+    app.page.click("#basliklar-kaynak")
+    app.page.click('#basliklar-panel [data-kod="fed"]')
+    total(1)
+    app.page.click("#basliklar-temizle")
+    total(4)
     app.page.fill("#basliklar-ara", "uçak")
-    app.page.wait_for_function("() => document.getElementById('basliklar-sayilar').querySelector('b')?.textContent === '1'")
+    total(1)
 
     app.page.click("#basliklar-guncelle")
     app.page.wait_for_function("() => document.getElementById('basliklar-durum').innerText.includes('yeni başlık')")
@@ -435,7 +446,7 @@ def test_sec_headline_labels_follow_the_language(app):
     app.page.click("#sayfa-basliklar")
     app.page.wait_for_function("() => document.querySelectorAll('#basliklar-tablosu tbody tr[data-kaynak]').length === 5")
     text = app.page.inner_text("#basliklar-tablosu tbody")
-    assert "CHD 8-K: Management change (5.02)" in text and "THYAO Pay Alım Satım Bildirimi" in text
+    assert "CHD\t8-K: Management change (5.02)" in text and "THYAO\tPay Alım Satım Bildirimi" in text
     assert app.problems == []
 
 
@@ -578,3 +589,72 @@ def test_news_archive_dates_of_past_years_carry_the_year(app):
     app.page.click("[data-ozet-donem=week]")
     app.page.wait_for_function("() => document.getElementById('haber-arsivi-grafik').textContent.includes('Şub 2022')")
     assert app.problems == []
+
+
+def test_sources_view_shows_every_source_its_reads_and_the_last_scans(app):
+    """G-1990: Başlıklar → Kaynaklar. Sorunlu kaynak grubunun üstünde; "sorun" düğmesi yalnız onları bırakır."""
+    import pandas as pd
+
+    from vela.causal import headline_archive
+    from vela.data import pack_sync
+
+    write_archive()
+    now = pd.Timestamp.now("UTC").floor("h")
+    stamp = lambda hours: (now - pd.Timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+    source = {"last_ok": stamp(1), "fresh": stamp(5), "since": "", "detail": ""}
+    status = {"feeds": [], "gaps": [],
+              "sources": [{"code": "abc", "title": "ABC News", "status": "tamam", "reads": "1111", **source},
+                          {"code": "mee", "title": "Middle East Eye", "status": "aksak", "reads": "0101", **source, "detail": "2/4"}],
+              "runs": [{"time": stamp(5), "scanned": 900, "new": 12}, {"time": stamp(1), "scanned": 1910, "new": 7}]}
+    headline_archive.add(pack_sync.default_dir(), pd.DataFrame([archive_item("2026-12-15", "siyaset:secim", "tr", "TR vote")]), status=status)
+    app.open("#THYAO.IS")
+    app.page.click("#sayfa-haberler")
+    app.page.click("#sayfa-basliklar")
+    app.page.click('[data-baslik-gorunumu="kaynaklar"]')
+    app.page.wait_for_selector('#kaynak-tablosu tr[data-kod="mee"]')
+    assert not app.page.is_visible("#basliklar-tablosu") and not app.page.is_visible("#basliklar-ara")
+    assert app.page.inner_text("#basliklar-kaynak-sayisi") == str(len(news.SOURCES) + 2)
+    assert app.page.locator("#kaynak-tablosu tr[data-kod]").count() == len(news.SOURCES) + 2
+    figures = app.page.inner_text("#kaynak-rakamlari")
+    assert "1.910" in figures and "7" in figures
+    row = app.page.locator('#kaynak-tablosu tr[data-kod="mee"]')
+    assert "aksıyor" in row.inner_text() and "2/4 okuma hatalı" in row.inner_text() and "5 saat önce" in row.inner_text()
+    assert row.locator(".okuma-seridi i.hatali").count() == 2
+    order = app.page.locator("#kaynak-tablosu tr[data-kod]").evaluate_all("rows => rows.map(r => r.dataset.kod)")
+    assert order[-2:] == ["mee", "abc"]
+    assert app.page.locator("#kaynak-taramalari g").count() == 2
+    app.page.click("#kaynak-sorunlari")
+    assert "abc" not in app.page.locator("#kaynak-tablosu tr[data-kod]").evaluate_all("rows => rows.map(r => r.dataset.kod)")
+    app.page.click('[data-baslik-gorunumu="liste"]')
+    assert app.page.is_visible("#basliklar-tablosu") and not app.page.is_visible("#kaynak-tablosu")
+    assert app.problems == []
+
+
+def test_older_headlines_are_added_below_without_a_second_day_header(app, monkeypatch):
+    """G-1991: 500 başlıktan sonrası "Daha eski başlıklar" ile eklenir; sayfa ortasında kalan günün satırı yinelenmez."""
+    folder = Path(os.environ["VELA_NEDENSELLIK_DIR"])
+    folder.mkdir(parents=True, exist_ok=True)
+    news.save([{"id": str(n), "source": "kap", "title": f"THYAO Bildirim {n}", "url": f"https://www.kap.org.tr/{n}",
+                "published_utc": f"2026-11-20T{n // 60:02d}:{n % 60:02d}:00Z", "first_seen_utc": "2026-11-20T23:00:00Z"}
+               for n in range(600)], folder / "haberler.csv")
+    app.open("#THYAO.IS")
+    app.page.click("#sayfa-haberler")
+    app.page.click("#sayfa-basliklar")
+    count = "(n) => document.querySelectorAll('#basliklar-tablosu tr[data-kaynak]').length === n"
+    app.page.wait_for_function(count, arg=500)
+    app.page.click("#basliklar-daha")
+    app.page.wait_for_function(count, arg=600)
+    assert app.page.locator("#basliklar-tablosu tr[data-gun]").count() == 1
+    assert not app.page.is_visible("#basliklar-daha")
+    assert app.problems == []
+
+
+def test_repeated_filing_title_is_written_once(app):
+    """G-1991: KAP'ın "Konu: Konu" yazdığı başlık bir kez yazılır; farklı açıklama durur."""
+    app.open("#THYAO.IS")
+    parts = app.page.evaluate("""async () => {
+      const { headlineParts } = await import('/static/js/news.js');
+      const row = (title, kind = 'sirket') => headlineParts({ title, kind, source: 'kap' });
+      return [row('THYAO Finansal Rapor: Finansal Rapor'), row('THYAO Özel Durum: Yeni sipariş'), row('ECB: ECB', 'resmi')];
+    }""")
+    assert parts == [["THYAO", "Finansal Rapor"], ["THYAO", "Özel Durum: Yeni sipariş"], ["", "ECB: ECB"]]

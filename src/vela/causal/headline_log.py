@@ -1120,6 +1120,7 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     state["drops"] = int(health.get("drops") or 0) + int(redone.get("dropped") or 0) + len(answered) + len(gone)
     if prices is not None:
         state["rule"] = rule
+    state["last"] = {"time": stamp, "scanned": len(rows), "new": len(fresh)}  # G-1990: arşiv günlük satırından önce yazılır
     scan_health.save(folder, state)
     gap = scan_health.note_gap(folder, since, moment, window=hours)
     return {"time": stamp, "window_hours": int(hours) if hours == int(hours) else round(hours, 1),

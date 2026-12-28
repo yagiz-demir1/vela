@@ -1,10 +1,17 @@
-// Haber arşivinin kayarak açılan satırı (G-1901): olay türü, kaynak ve tarih seçenekleri, tarama sorunları (G-803).
+// Haber arşivinin kayarak açılan satırı (G-1901): olay türü, kaynak ve tarih seçenekleri, tarama sorunları (G-803). Seçenek
+// düğmeleri, noktalar ve kayan satır öteki sayfalarda da kullanılır (G-1991).
 
+import { formatMoment } from './clock.js';
 import { $, element } from './dom.js';
 import { ownText } from './event-parts.js';
-import { newsTime } from './news.js';
 
 const FEED_STATUS = { hata: 'okunamıyor', aksak: 'aksıyor', sessiz: 'sessiz', tasma: 'taşıyor' };
+
+/** Satırın zamanı: "11.12.2026 09:15" (Ayarlar → Saat); bozuk zaman aynen yazılır. */
+function newsTime(value) {
+  const moment = new Date(value);
+  return Number.isNaN(moment.getTime()) ? String(value ?? '') : formatMoment(moment, { dateStyle: 'short', timeStyle: 'short' });
+}
 
 export function dot(color) {
   const node = element('i', 'arsiv-nokta');
@@ -97,14 +104,15 @@ export function problemList({ feeds, gaps }) {
   return box;
 }
 
-/** Satırı `content` ile açar, null ile kapatır; `name` hangi düğmenin açtığıdır. */
-export function showPanel(name, content) {
-  for (const button of document.querySelectorAll('#haber-arsivi [data-panel]')) {
+/** `section` sayfasının kayan satırını (`<section>-panel`) `content` ile açar, null ile kapatır; `name` hangi düğmenin açtığıdır. */
+export function showPanel(section, name, content) {
+  for (const button of document.querySelectorAll(`#${section} [data-panel]`)) {
     button.setAttribute('aria-expanded', String(button.dataset.panel === name));
   }
-  $('haber-arsivi-panel').classList.toggle('acik', Boolean(content));
+  const panel = $(`${section}-panel`);
+  panel.classList.toggle('acik', Boolean(content));
   if (!content) return; // içerik kapanırken görünür kalsın
   const inside = element('div', 'arsiv-ic');
   inside.append(content);
-  $('haber-arsivi-panel').firstElementChild.replaceChildren(inside);
+  panel.firstElementChild.replaceChildren(inside);
 }
