@@ -553,7 +553,9 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         if layered is not None:
             notes += layered.texts + layer_notes(done.book(None).accounts, portfolio["layers"], layered.assumptions)
         curves = portfolio["curves"]  # G-960: liste testi şans hesabında tek deneme
-        chance = screen_chance(results_db, curves["equity"], curves["benchmark_equity"], curves.get("cash_equity"))
+        identity = {"code": body.code, "params": result["params"], "symbols": sorted(members.symbols), "timeframe": timeframe,
+                    "cost_bps": body.cost_bps, "assumptions": stored, "risk": body.risk.model_dump()}
+        chance = screen_chance(results_db, identity, curves["equity"], curves["benchmark_equity"], curves.get("cash_equity"))
         portfolio_currency = portfolio_currencies(done.frames, body.assumptions)[1]
         portfolio_info, portfolio_real_note = inflation_between(portfolio["first_date"], portfolio["last_date"],
                                                                 portfolio_currency)

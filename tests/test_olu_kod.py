@@ -48,6 +48,7 @@ IZINLI_YOLLAR = {
     "/api/karne": "ileri test karnesi: ekranı G-540'ta kalktı (Yağız: veriyi sakla), biriken kayıtlar bununla ölçülür",
     "/api/forward": "ileri test günlüğünün özeti (G-540)",
     "/api/news/candidates": "günün kısa haber listesi: yapay zekâ bağlantısı okur (`news_today`, G-1611)",
+    "/api/strategy/chances": "önceki testlerin güncel şans olasılığı: yapay zekâ bağlantısı okur (`run_test`, G-960)",
 }
 JS = SRC / "vela" / "web" / "static" / "js"
 

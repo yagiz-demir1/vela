@@ -147,7 +147,7 @@ def single_test(answer: dict, trades: int) -> dict:
 
 def comparison(answer: dict) -> dict:
     rows = [{**row, **_test_row(row)} for row in answer["rows"]]
-    columns = ("name", "timeframe", "params", "history_id", *CORE, "p_value", "deflated_sharpe", "verdict", "halted", "looks_ahead", "error")
+    columns = ("name", "timeframe", "params", "history_id", *CORE, "p_value", "luck_p", "deflated_sharpe", "verdict", "halted", "looks_ahead", "error")
     return brief({key: value for key, value in answer.items() if key not in ("benchmark_equity", "rows")} | table(rows, columns))
 
 

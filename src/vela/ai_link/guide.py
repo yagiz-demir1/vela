@@ -17,7 +17,7 @@ Rules that keep results honest:
    user can open it, in the app. `scan` and `position_today` look at today, which lies inside it: never use them to find or judge a rule. Do not try to work around this, and do not choose strategies by what you remember of that period.
 3. A higher return alone proves nothing. Compare with buy and hold (`benchmark`): Sharpe, drawdown, `without_best`, costs.
 4. Before you call a strategy good, read `chance.p` (`luck_p` in tables): the probability that the best of all trials so far, by
-   test, list, mix and search, would look this good by luck alone. Above 0.05 is not proven. Then try it on other symbols (run_list_test).
+   test, list, mix and search, would look this good by luck alone. Above 0.05 is not proven. Hourly tests lack it: use start_search (mode "own") for them. Then try it on other symbols (run_list_test).
 5. Report weak results as weak. Past results do not guarantee future ones. Nothing here places real orders.
 
 Tests appear in the app under Backtest > Result history. These tools cannot delete or overwrite anything.

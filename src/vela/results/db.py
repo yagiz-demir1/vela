@@ -69,9 +69,10 @@ def _get_connection(db_path: str) -> sqlite3.Connection:
         )
         """
     )
-    # G-960: ekran testlerinin şans testine giren haftalık getirisi; aynı getiri bir kez durur (`mark`: özeti)
+    # G-960: ekran testlerinin şans testine giren haftalık getirisi. `identity`: testin (kod, ayar, sembol…) özeti, `mark`:
+    # getirinin özeti; ikisinden biri aynıysa yeni deneme değildir
     conn.execute("CREATE TABLE IF NOT EXISTS screen_timings (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT,"
-                 " mark TEXT UNIQUE, timing BLOB)")
+                 " identity TEXT, mark TEXT, timing BLOB)")
     # Eski veritabanlarında yeni sütunlar yoksa ekle (Migration)
     cursor = conn.cursor()
     cursor.execute("PRAGMA table_info(runs)")
@@ -259,16 +260,27 @@ def log_trials(db_path: str, trials: list[dict]) -> list[int]:
     return ids
 
 
-def save_screen_timing(db_path: str, timing: Timing) -> int:
-    """Ekran testinin haftalık getirisini şans testi için saklar; aynısı varsa onun numarasını döndürür (G-960)."""
+def _digest(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
+
+
+def save_screen_timing(db_path: str, identity: dict, timing: Timing) -> int:
+    """Ekran testinin haftalık getirisini şans testi için saklar ve numarasını döndürür (G-960).
+
+    Aynı getiri ikinci kez yazılmaz; aynı test (`identity`) düzeltilmiş fiyatla biraz farklı çıktıysa eskisinin yerine geçer."""
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
     packed = pack_timing(timing)
-    mark = hashlib.sha256(packed).hexdigest()
-    with closing(_get_connection(db_path)) as conn:
-        conn.execute("INSERT OR IGNORE INTO screen_timings (created_at, mark, timing) VALUES (?, ?, ?)",
-                     (datetime.now(timezone.utc).isoformat(), mark, packed))
-        conn.commit()
-        return conn.execute("SELECT id FROM screen_timings WHERE mark = ?", (mark,)).fetchone()[0]
+    own, mark = _digest(json.dumps(identity, sort_keys=True, default=str).encode()), _digest(packed)
+    now = datetime.now(timezone.utc).isoformat()
+    with closing(_get_connection(db_path)) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")  # aynı anda biten iki test aynı satırı iki kez yazmasın
+        if row := conn.execute("SELECT id FROM screen_timings WHERE mark = ?", (mark,)).fetchone():
+            return row[0]
+        if row := conn.execute("SELECT id FROM screen_timings WHERE identity = ?", (own,)).fetchone():
+            conn.execute("UPDATE screen_timings SET created_at = ?, mark = ?, timing = ? WHERE id = ?", (now, mark, packed, row[0]))
+            return row[0]
+        return conn.execute("INSERT INTO screen_timings (created_at, identity, mark, timing) VALUES (?, ?, ?, ?)",
+                            (now, own, mark, packed)).lastrowid
 
 
 def screen_timings(db_path: str) -> list[tuple[int, Timing]]:

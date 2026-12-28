@@ -13,7 +13,7 @@ from test_factor_api import post as post_factor
 from test_research_chance import DAYS, new_session, result_of
 
 from vela.research import store
-from vela.research.chance import chances, family_size, screen_chance
+from vela.research.chance import chances, family_size, latest_chances, screen_chance, use_old_cash
 from vela.research.evaluate import weekly_points
 from vela.results.db import count_trials, screen_timings
 from vela.research.session import session_summary
@@ -27,8 +27,9 @@ def db(tmp_path):
 
 
 def curves(seed, skill=0.0):
+    """`screen_chance`in kimliği ve eğrileri; her tohum ayrı test."""
     points = result_of(seed, skill)["curves"]
-    return points["equity"], points["benchmark_equity"]
+    return {"seed": seed, "skill": skill}, points["equity"], points["benchmark_equity"]
 
 
 def single(client, code=MA, **body):
@@ -69,13 +70,13 @@ def test_repeating_the_same_test_does_not_move_the_bar(db):
 def test_interest_on_idle_cash_is_not_skill(db):
     result = result_of(3, cash=0.0015)["curves"]
     interest = pd.Series(0.0015, index=DAYS)
-    with_cash = screen_chance(db, result["equity"], result["benchmark_equity"], interest)
+    with_cash = screen_chance(db, {"faiz": True}, result["equity"], result["benchmark_equity"], interest)
     assert with_cash["edge"] == pytest.approx(screen_chance(db, *curves(3))["edge"], abs=0.02)
 
 
 def test_unmeasurable_test_is_not_stored(db):
     flat = weekly_points(pd.Series(np.linspace(1, 2, len(DAYS)), index=DAYS))
-    assert screen_chance(db, flat, flat) == {"p": None, "edge": None, "trials": 0}  # al-tut'un aynısı: ölçülecek fark yok
+    assert screen_chance(db, {}, flat, flat) == {"id": None, "p": None, "edge": None, "trials": 0}  # al-tut'un aynısı: ölçülecek fark yok
     assert screen_timings(db) == []
 
 
@@ -83,6 +84,54 @@ def test_busy_results_file_gives_no_probability_instead_of_an_error(db, monkeypa
     def locked(*_):
         raise sqlite3.OperationalError("database is locked")
     monkeypatch.setattr("vela.research.chance.save_screen_timing", locked)
+    assert screen_chance(db, *curves(2)) is None
+
+
+def test_revised_prices_replace_the_same_test_instead_of_adding_one(db):
+    """Temettü ya da veri düzeltmesinden sonra aynı test biraz farklı getiri verir: yeni deneme değildir."""
+    identity, equity, benchmark = curves(2)
+    first = screen_chance(db, identity, equity, benchmark)
+    revised = [{**point, "value": point["value"] * (1 + 1e-5 * (index % 3))} for index, point in enumerate(equity)]
+    again = screen_chance(db, identity, revised, benchmark)
+    assert again["id"] == first["id"] and again["trials"] == 1 and again["edge"] != first["edge"]
+
+
+def test_earlier_tests_are_read_again_with_the_whole_family(db):
+    first = screen_chance(db, *curves(1, skill=0.0006))
+    for seed in range(20, 60):
+        last = screen_chance(db, *curves(seed))
+    now = latest_chances(db, [first["id"], last["id"], 999])
+    assert now[first["id"]]["p"] > first["p"] and now[first["id"]]["trials"] == 41
+    assert now[last["id"]] == last and 999 not in now
+
+
+def test_old_candidates_are_measured_before_the_screen_test(db):
+    """G-885'ten önceki adayların getirisi araştırma sayfası açılmadan da aileye girer."""
+    session = new_session(db)
+    for seed in range(20, 25):
+        store.add_candidate(db, session, "eski", "kod", result=result_of(seed))
+    with sqlite3.connect(db) as conn:
+        conn.execute("UPDATE research_candidates SET timing = NULL")
+    use_old_cash(db, lambda *_: None)
+    assert screen_chance(db, *curves(1))["trials"] == 6
+
+
+def test_old_candidates_without_rates_are_not_asked_again_at_every_test(db):
+    store.add_candidate(db, new_session(db), "eski", "kod", result=result_of(20))
+    with sqlite3.connect(db) as conn:
+        conn.execute("UPDATE research_candidates SET timing = NULL")
+    calls = []
+
+    def no_rates(*_):
+        calls.append(1)
+        raise ValueError("faiz verisi yok")
+
+    use_old_cash(db, no_rates)
+    assert [screen_chance(db, *curves(seed))["trials"] for seed in (1, 2)] == [1, 2] and len(calls) == 1
+
+
+def test_results_file_replaced_during_the_test_gives_no_probability(db, monkeypatch):
+    monkeypatch.setattr("vela.research.chance.save_screen_timing", lambda *_: 12)  # yedek geri yüklendi: satır yok
     assert screen_chance(db, *curves(2)) is None
 
 
@@ -111,6 +160,24 @@ def test_final_test_is_neither_stored_nor_measured(make):
     client, _, path = make()
     assert single(client, period="final")["chance"] is None
     assert screen_timings(str(path)) == []
+
+
+def test_final_boundary_moved_later_is_not_stored(make):
+    """Kullanıcı sınırı ileri alınca geliştirme dönemi saklanan veriyi içerir: ortak aileye girmez."""
+    client, _, path = make()
+    assert single(client, cutoff="2025-06-01")["chance"] is None and screen_timings(str(path)) == []
+    assert single(client, cutoff="2023-06-01")["chance"]["trials"] == 1
+
+
+def test_compared_strategies_are_all_measured_with_the_last_family(make):
+    client, _, _ = make()
+    response = client.post("/api/strategy/compare", headers=OWN, json={
+        "symbol": "GARAN.IS", "strategies": [{"code": MA}, {"code": MA_LONG}], "cost_bps": 10})
+    assert response.status_code == 200, response.text
+    found = [row["chance"] for row in response.json()["rows"]]
+    assert [chance["trials"] for chance in found] == [2, 2]
+    ids = [chance["id"] for chance in found]
+    assert client.get("/api/strategy/chances", params={"ids": ids}).json() == {str(chance["id"]): chance for chance in found}
 
 
 def test_position_today_is_not_a_trial(make):

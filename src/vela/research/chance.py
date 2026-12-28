@@ -24,6 +24,8 @@ from vela.validation.luck import annual_edge, chance_p_values, timing_returns
 OldCash = Callable[[dict, int, int], "list[dict] | None"]
 
 _lock = threading.Lock()
+_old_cash: dict[str, OldCash] = {}
+_unfilled: dict[str, list[int]] = {}  # ekran testinden önce denenip faizi bulunamayan eski adaylar
 _results: dict[str, tuple[tuple, dict[tuple[str, int], dict]]] = {}  # ("aday" ya da "ekran", numara) → sonuç
 
 
@@ -85,25 +87,49 @@ def cash_curve(returns: pd.Series | None) -> list[dict] | None:
     return None if returns is None else weekly_points((1.0 + returns).cumprod() / (1.0 + returns.iloc[0]))
 
 
-def screen_chance(db_path: str, equity: list[dict], benchmark: list[dict],
-                  cash: pd.Series | list[dict] | None = None, others: Iterable[tuple] = ()) -> dict | None:
-    """Ekrandan yapılan testi aileye ekler → `{p, edge, trials}`; `trials`: hesaba giren deneme sayısı.
+def use_old_cash(db_path: str, old_cash: OldCash) -> None:
+    """Eski adayların faizini bulan işlev: araştırma sayfası açılmadan yapılan ekran testinde de aile eksiksiz olsun."""
+    _old_cash[db_path] = old_cash
 
-    Eğriler haftalık (`weekly_points`), `benchmark` aynı varlıkların al-tut'u, `cash` boştaki paranın günlük getirisi ya da
-    haftalık eğrisi. `others`: aynı testte denenen öteki eğriler (karmanın kolları; aynı üçlü), yalnız aileye eklenir.
-    Ölçülecek fark yoksa ya da test kısaysa `p` None'dır ve test saklanmaz; sonuç dosyası yazılamıyorsa None."""
+
+def _complete(db_path: str) -> None:
+    """Ekran testinden önce eski adayları ölçer; faizi bulunamayanlar her testte yeniden aranmaz (sayfaları açılınca denenir)."""
+    missing = store.missing_timing(db_path)
+    if missing and db_path in _old_cash and _unfilled.get(db_path) != missing:
+        _fill_old(db_path, _old_cash[db_path])
+        _unfilled[db_path] = store.missing_timing(db_path)
+
+
+def latest_chances(db_path: str, numbers: Iterable[int]) -> dict[int, dict]:
+    """Ekran testlerinin bütün denemelerle şu anki şansı: numara (`screen_chance`in `id`si) → `{id, p, edge, trials}`."""
+    with _lock:
+        family = _family(db_path)
+    return {number: {"id": number, **family["ekran", number], "trials": len(family)}
+            for number in numbers if ("ekran", number) in family}
+
+
+def screen_chance(db_path: str, identity: dict, equity: list[dict], benchmark: list[dict],
+                  cash: pd.Series | list[dict] | None = None, others: Iterable[tuple] = ()) -> dict | None:
+    """Ekrandan yapılan testi aileye ekler → `{id, p, edge, trials}`; `trials`: hesaba giren deneme sayısı.
+
+    `identity`: testi tanımlayan her şey (kod, ayar, semboller, aralık, maliyet, varsayımlar). Eğriler haftalık
+    (`weekly_points`), `benchmark` aynı varlıkların al-tut'u, `cash` boştaki paranın günlük getirisi ya da haftalık eğrisi.
+    `others`: aynı testte denenen öteki eğriler (karmanın kolları; aynı dörtlü), yalnız aileye eklenir.
+    Ölçülecek fark yoksa ya da test kısaysa `p` None'dır ve test saklanmaz; sonuç dosyası okunamıyor ya da
+    yazılamıyorsa (ya da o arada yedekten değiştiyse) None."""
     def measured(own: list[dict], hold: list[dict], idle: pd.Series | list[dict] | None):
         return timing_returns(own, hold, cash_curve(idle) if isinstance(idle, pd.Series) else idle)
 
     timing = measured(equity, benchmark, cash)
     try:
-        for other in filter(None, (measured(*curves) for curves in others)):
-            save_screen_timing(db_path, other)
-        if timing is None:
-            return {"p": None, "edge": None, "trials": family_size(db_path)}
-        number = save_screen_timing(db_path, timing)
         with _lock:
-            family = _family(db_path)
-            return {**family["ekran", number], "trials": len(family)}
+            _complete(db_path)
+        for key, *curves in others:
+            if (other := measured(*curves)) is not None:
+                save_screen_timing(db_path, key, other)
+        if timing is None:
+            return {"id": None, "p": None, "edge": None, "trials": family_size(db_path)}
+        number = save_screen_timing(db_path, identity, timing)
+        return latest_chances(db_path, [number]).get(number)
     except (sqlite3.Error, OSError):
         return None

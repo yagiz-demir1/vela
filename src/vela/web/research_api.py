@@ -37,6 +37,7 @@ from vela.data.membership import ESTIMATED_UNTIL, HISTORY_START, load_events
 from vela.data.symbols import ADDED_INDEXES, NOT_STOCK_INDEX, load_symbols
 from vela.engine.sessions import TIMINGS
 from vela.research import bars, param_grid, store
+from vela.research.chance import use_old_cash
 from vela.research.own_code import AiIdeasProposer, OwnCodeProposer, checked_code, checked_ideas
 from vela.research.param_grid import ParamGridProposer, code_params, describe, grid_codes, oner_adim
 from vela.research.param_map import average_settings, mark_few_trades, param_map
@@ -259,6 +260,8 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         if cash is None:
             raise ValueError("; ".join(notes))
         return weekly_points((1.0 + cash).cumprod())
+
+    use_old_cash(results_db, old_cash)  # G-960
 
     def background(session_id: int, symbols: list[str], proposer, stop: threading.Event, codes: list[str]) -> None:
         try:

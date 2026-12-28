@@ -386,7 +386,11 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                     equal_weight(counted).reindex(columns=closes.columns, fill_value=0.0), chosen)
 
         weights, slots, held_in, benchmarks, sleeves_out, returns = {}, {}, {}, {}, [], {}
-        tried = []  # G-960: şans testine giren denemeler (her kol tek başına): eğri, al-tut'u, boştaki paranın getirisi
+        # G-960: şans testine giren denemeler (her kol tek başına): kimlik, eğri, al-tut'u, boştaki paranın getirisi
+        tried = []
+        common = {"cost_bps": body.cost_bps, "assumptions": body.assumptions.model_dump(), "risk": body.risk.model_dump()}
+        sleeve_ids = [{"code": sleeve.code, "symbols": sorted(target["symbols"]), **common}
+                      for sleeve, target in zip(body.sleeves, targets)]
         for index in range(len(sleeve_positions)):
             own = [symbol for symbol in closes.columns if symbol in daily_positions[index]]
             member = targets[index]["member"]
@@ -410,7 +414,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                 "benchmark": summary_metrics(bench["equity"], sleeve_base),
                 "curve": weekly_points(alone["equity"]),
             })
-            tried.append((sleeves_out[index]["curve"], weekly_points(bench["equity"]),
+            tried.append((sleeve_ids[index], sleeves_out[index]["curve"], weekly_points(bench["equity"]),
                           earned(with_slots(cash_returns, benchmarks[index]))))
 
         shared, held = combine_weights(slots, allocation), combine_weights(benchmarks, allocation)
@@ -457,7 +461,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
              "start": first_day, "end": last_day, "period": "gelistirme", "source": "ekran"}
             for name, sleeve in zip(names, body.sleeves)])
 
-        chance = screen_chance(results_db, weekly_points(account["equity"]), weekly_points(account_bench["equity"]),
+        chance = screen_chance(results_db, {"sleeves": sleeve_ids, "weights": allocation}, weekly_points(account["equity"]), weekly_points(account_bench["equity"]),
                                earned(with_slots(cash_returns, held)), others=tried)
         return {
             "sleeves": sleeves_out,

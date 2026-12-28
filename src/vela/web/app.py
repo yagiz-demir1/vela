@@ -542,7 +542,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
                                                   results_db=results_db, check_own_page=check_own_page)
     register_strategy_routes(app, check_own_page=check_own_page)
     register_support_routes(app)
-    register_compare_routes(app, check_own_page=check_own_page,  # 07.12: tek sembolde strateji karşılaştırması
+    register_compare_routes(app, check_own_page=check_own_page, results_db=results_db,  # 07.12: tek sembolde strateji karşılaştırması
                             run_single=lambda request, payload: strategy_test(request, StrategyTest(**payload)))
     register_batch_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
                           runner=research_runner, prefetch=prefetch_daily)

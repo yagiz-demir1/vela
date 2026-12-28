@@ -27,7 +27,7 @@ from vela.indicators.coverage import flat_notes, late_notes, roll_notes
 from vela.metrics import equity_metrics, finite_or_none, hit_rate, sharpe, sortino, trade_count
 from vela.metrics.trades import best_trades_report
 from vela.research import bars
-from vela.research.chance import screen_chance
+from vela.research.chance import latest_chances, screen_chance
 from vela.research.layered import LayeredBook
 from vela.research.evaluate import weekly_points, yearly_returns
 from vela.research.report_parts import equity_parts, listed_trades
@@ -527,9 +527,13 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             raise HTTPException(503, "Final dönemi sonucu gösterilmedi: bakış sayılamadı, sonuç dosyası meşgul ya da "
                                      "yazılamıyor. Biraz sonra yeniden dene.") from None
         chance = None
-        if body.period == "gelistirme":  # G-960: araştırma adaylarıyla aynı şans testi; hep sembolün kendi al-tut'una göre
+        # G-960: araştırma adaylarıyla aynı şans testi; hep sembolün kendi al-tut'una göre. Sınırı ileri alınmış test girmez.
+        if body.period == "gelistirme" and not boundary_note:
             hold = benchmark if benchmark_label == HOLD_LABEL else run_buy_and_hold(close, cost_bps=cost_bps, **options)["equity"]
-            chance = screen_chance(results_db, weekly_points(equity), weekly_points(hold), options.get("cash_returns"))
+            identity = {"code": body.code, "params": result["params"], "symbol": body.symbol, "timeframe": timeframe,
+                        "start": body.start, "end": body.end, "cutoff": body.cutoff, "cost_bps": body.cost_bps,
+                        "assumptions": chosen_assumptions.model_dump(), "risk": body.risk.model_dump()}
+            chance = screen_chance(results_db, identity, weekly_points(equity), weekly_points(hold), options.get("cash_returns"))
         # G-118: reel getiri, ölçüm para biriminin enflasyonuyla (USD ölçümünde ABD TÜFE, yoksa varlığın parası).
         real, real_note = real_summary(equity, benchmark, measure_currency(body.symbol, body.assumptions))
         if real_note:
@@ -612,6 +616,11 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
     def strategy_test(request: Request, body: StrategyTest) -> dict:  # async değil: test sunucuyu bekletmesin
         """Python stratejisini seçili sembolün günlük verisinde test eder; her test bir deneme sayılır (G-094)."""
         return run_test(request, body)
+
+    @app.get("/api/strategy/chances")
+    def strategy_chances(ids: list[int] = Query()) -> dict[int, dict]:
+        """G-960: önceki testlerin şans olasılığı, bugüne kadarki bütün denemelerle; `ids`: `chance.id` değerleri."""
+        return latest_chances(results_db, ids)
 
     @app.post("/api/strategy/today")
     def strategy_today(request: Request, body: StrategyTest) -> dict:
