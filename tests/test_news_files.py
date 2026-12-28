@@ -90,3 +90,17 @@ def test_kapali_kaynak_bir_sure_yeniden_beklenmez(tmp_path, remote, monkeypatch)
     remote.down = False
     monkeypatch.setattr(news_files, "PAUSE", 0)
     assert news_files.read("sembol/THYAO.IS.json.gz", folder=tmp_path, fetch=remote) == ROWS
+
+
+def test_institution_moves_come_from_their_own_branch(tmp_path):
+    """G-2041: kurum haberleri başka daldadır; dosyası daha yazılmamışsa boştur, dala ulaşılamıyorsa söylenir."""
+    asked = []
+
+    def fetch(url):
+        asked.append(url.removeprefix("https://raw.githubusercontent.com/yagiz-demir1/vela/kayit/haber-kurum/"))
+        return packed(ROWS)
+
+    assert news_files.read_moves(folder=tmp_path, fetch=fetch) == ROWS and asked == ["durum.json.gz", "alan-hareketi.json.gz"]
+    assert news_files.read_moves(folder=tmp_path / "yeni", fetch=lambda url: Remote({"https": b""})(url) if "alan" in url else packed([])) == []
+    with pytest.raises(OSError):
+        news_files.read_moves(folder=tmp_path / "bos", fetch=Remote({}))

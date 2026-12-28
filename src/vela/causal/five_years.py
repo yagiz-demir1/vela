@@ -75,9 +75,10 @@ def _block(measured: Influence, block: dict) -> dict:
 
 
 def answer(symbol: str, closes: dict[str, pd.Series], *, sector: bool = False, layers: dict[str, list[dict]] | None = None,
-           reasons: dict[str, dict] | None = None, filed: Iterable[dict] = (), read: list[dict] | None = None, unfiled: bool = False) -> dict:
+           reasons: dict[str, dict] | None = None, filed: Iterable[dict] = (), read: list[dict] | None = None, unfiled: bool = False,
+           areas: dict[str, list[dict]] | None = None) -> dict:
     """`closes`: `influence.symbols_needed` serileri; `layers` ve `reasons`: `news_effects.events`; `filed`: `company_events.choose`;
-    `read`: `company_reasons.of`; `unfiled`: bilanço ya da bildirim okunamadı. Kısa geçmişte `TooShort`."""
+    `read`: `company_reasons.of`; `areas`: `area_reasons.of`; `unfiled`: bilanço ya da bildirim okunamadı. Kısa geçmişte `TooShort`."""
     measured, level = measure(symbol, closes, sector=sector)
     days = measured.days
     since = begins(days.index[-1])
@@ -90,7 +91,7 @@ def answer(symbol: str, closes: dict[str, pd.Series], *, sector: bool = False, l
             "sector": {"name": group.name, "shared": group.shared, "count": len(group.members)} if group else None,
             "move": move, "parts": parts, "years": [{"year": int(year), "move": float(value)} for year, value in yearly.items()],
             "events": [event for event in news_effects.events(level.index, symbol, days, layers or {}, company=not sector, reasons=reasons,
-                                                              own=company_events.choose(filed, days), sharp=sharp_moves.find(days, since), read=read, unfiled=unfiled,
+                                                              own=company_events.choose(filed, days), sharp=sharp_moves.find(days, since), read=read, unfiled=unfiled, areas=areas,
                                                               market=closes[influence.MARKET[influence.country(symbol)]].pct_change())
                        if event["day"] >= since],
             "days": [str(day.date()) for day in recent.index], "change": change.tolist(),

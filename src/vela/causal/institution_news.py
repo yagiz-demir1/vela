@@ -100,18 +100,18 @@ def write(folder: str | Path, records: Iterable[dict]) -> None:
             fresh[key, found["day"][:4]] += [{"day": found["day"], "titles": news["titles"], **row} for row in news["rows"]]
     for key in institution_names.INSTITUTIONS:
         for year in sorted({day[:4] for day in days}):
-            kept = [row for row in _load(folder, f"{key}-{year}") if row["day"] not in days] + fresh[key, year]
-            _save(folder, f"{key}-{year}", sorted(kept, key=lambda row: (row["day"], -row["sites"], row["time"], row["title"])))
-    _save(folder, STATE, sorted(days.union(written_days(folder))))
+            kept = [row for row in load(folder, f"{key}-{year}") if row["day"] not in days] + fresh[key, year]
+            save(folder, f"{key}-{year}", sorted(kept, key=lambda row: (row["day"], -row["sites"], row["time"], row["title"])))
+    save(folder, STATE, sorted(days.union(written_days(folder))))
 
 
 def read(folder: str | Path, key: str) -> list[dict]:
     """Kurumun bütün yılları, gün sırasıyla."""
-    return [row for path in sorted(Path(folder).glob(f"{key}-*.json.gz")) for row in _load(Path(folder), path.name.removesuffix(".json.gz"))]
+    return [row for path in sorted(Path(folder).glob(f"{key}-*.json.gz")) for row in load(Path(folder), path.name.removesuffix(".json.gz"))]
 
 
 def written_days(folder: str | Path) -> list[str]:
-    return _load(Path(folder), STATE)
+    return load(Path(folder), STATE)
 
 
 def half_days(folder: str | Path) -> set[str]:
@@ -127,7 +127,7 @@ def half_days(folder: str | Path) -> set[str]:
 def fill_gaps(folder: str | Path, text: Callable[[str], str] | None = None) -> int:
     """Haber dosyası olmayan ya da yarım kalan günlere Wikipedia'nın olaylarını yazar; eklenen gün sayısı. Geç yayımlanabilecek son günler beklenir."""
     folder = Path(folder)
-    written, filled = written_days(folder), _load(folder, GAPS)
+    written, filled = written_days(folder), load(folder, GAPS)
     if not written:
         return 0
     last = date.fromisoformat(max(written)) - timedelta(days=RETRY)
@@ -137,22 +137,24 @@ def fill_gaps(folder: str | Path, text: Callable[[str], str] | None = None) -> i
     pages = wiki_events.fetch_pages(asked, text) if asked else {}
     fresh = [{"day": f"{when}", **{key: item[key] for key in ("category", "topics", "text", "sources")}} for when, page in pages.items() for item in wiki_events.parse(page, when)]
     if fresh:
-        _save(folder, GAPS, sorted([*filled, *fresh], key=lambda row: row["day"]))
+        save(folder, GAPS, sorted([*filled, *fresh], key=lambda row: row["day"]))
     return len(pages)
 
 
-def _load(folder: Path, name: str) -> list:
+def load(folder: Path, name: str) -> list:
     path = folder / f"{name}.json.gz"
     return json.loads(gzip.decompress(path.read_bytes())) if path.is_file() else []
 
 
-def _save(folder: Path, name: str, content: list) -> None:
+def save(folder: Path, name: str, content: list) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     body = gzip.compress(json.dumps(content, ensure_ascii=False, separators=(",", ":")).encode(), mtime=0)
     atomic_write_with(folder / f"{name}.json.gz", lambda temp: Path(temp).write_bytes(body))
 
 
 def main(argv: list[str]) -> None:
+    from vela.causal import institution_moves  # o da bu modülü okur
+
     command, *rest = argv
     if command == "parca":
         with gzip.open(rest[2], "wt", encoding="utf-8") as file:
@@ -161,11 +163,13 @@ def main(argv: list[str]) -> None:
                 file.write(json.dumps(found, ensure_ascii=False, separators=(",", ":")) + "\n")
     elif command == "birlestir":
         write(rest[0], news_pack.load_records(rest[1:]))
+        institution_moves.write(rest[0])
     elif command == "guncelle":
         yesterday = datetime.now(UTC).date() - timedelta(days=1)
         written = written_days(rest[0])
         first = date.fromisoformat(max(written)) - timedelta(days=RETRY)
         write(rest[0], build([when for when in span(first, yesterday) if f"{when}" not in written]))
+        institution_moves.write(rest[0])
     elif command == "bosluk":
         print(f"Wikipedia'dan doldurulan gün: {fill_gaps(rest[0])}")
     else:

@@ -201,3 +201,18 @@ def test_minute_without_a_file_is_known_even_after_a_network_error(monkeypatch):
     monkeypatch.setattr(gdelt_titles.urllib.request, "urlopen", open_)
     monkeypatch.setattr(gdelt_titles.time, "sleep", lambda _: None)
     assert gdelt_titles.fetch("https://a.test") is None and answers == []
+
+
+def test_one_unreachable_minute_is_waited_for(monkeypatch):
+    """28.12.2026: ilk günlük koşu, tek dakikanın dosyasına 15 saniye ulaşılamadığı için düştü; bütün gün okunmadan kaldı."""
+    asked, waits = [], []
+
+    def open_(*_, **__):
+        asked.append(1)
+        raise ConnectionResetError("koptu")
+
+    monkeypatch.setattr(gdelt_titles.urllib.request, "urlopen", open_)
+    monkeypatch.setattr(gdelt_titles.time, "sleep", waits.append)
+    with pytest.raises(OSError, match="5 deneme"):
+        gdelt_titles.fetch("https://a.test")
+    assert len(asked) == 5 and waits == [5, 10, 20, 40]
