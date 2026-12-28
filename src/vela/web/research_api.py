@@ -20,6 +20,7 @@ Döngü sadece geliştirme verisini görür (sabit final sınırı; yoksa evreni
 """
 
 import threading
+from dataclasses import dataclass
 from functools import partial
 from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Callable, Literal
@@ -37,8 +38,8 @@ from vela.data.membership import ESTIMATED_UNTIL, HISTORY_START, load_events
 from vela.data.symbols import ADDED_INDEXES, NOT_STOCK_INDEX, load_symbols
 from vela.engine.sessions import TIMINGS
 from vela.research import bars, param_grid, store
-from vela.research.chance import use_old_cash
-from vela.research.own_code import AiIdeasProposer, OwnCodeProposer, checked_code, checked_ideas
+from vela.research.chance import chances, family_size, use_old_cash
+from vela.research.own_code import AiIdeasProposer, ExamProposer, OwnCodeProposer, checked_code, checked_ideas
 from vela.research.param_grid import ParamGridProposer, code_params, describe, grid_codes, oner_adim
 from vela.research.param_map import average_settings, mark_few_trades, param_map
 from vela.research.template_scan import TemplateProposer
@@ -144,12 +145,20 @@ def refuse_hours(symbols: list[str], codes: list[str], assumptions: Assumptions)
         raise HTTPException(400, str(exc)) from None
 
 
+@dataclass
+class ResearchEngine:
+    """Strateji testinin (G-2020, `exam_api`) kullandığı ölçüm; atölye aramasıyla aynı hesap ve aynı sıra."""
+    measure: Callable[[int, list[str], threading.Event], None]  # (oturum, kodlar, durdur): biten kod yeniden çalışmaz
+    chance: Callable[[int], dict]  # aday → {p, edge, trials}, bütün denemelerle
+    open_final: Callable[[int], dict]  # aday → final sonucu; aday başına bir kez
+
+
 def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], results_db: str,
                              check_own_page: Callable[[Request], None],
                              runner: Callable | None = None,
                              read_hours: Callable[[str, str], pd.DataFrame] | None = None,
-                             prefetch: Callable[[list[str]], None] = lambda symbols: None) -> None:
-    """Araştırma yollarını uygulamaya ekler.
+                             prefetch: Callable[[list[str]], None] = lambda symbols: None) -> ResearchEngine:
+    """Araştırma yollarını uygulamaya ekler ve strateji testinin kullandığı ölçümü döndürür.
 
     read_daily(sembol): grafiğin gördüğü günlük mumlar (saat dilimsiz tarih indeksi); hata → istisna.
     read_hours(sembol, mum): saatlik mumlar (UTC). runner: kodu evrende çalıştıran fonksiyon.
@@ -160,7 +169,7 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
     run_own_code = runner or partial(run_strategy_code_many, timings=TIMINGS, read_daily=read_daily, layers=True, orders=True)
 
     def runner_for(session: dict, hours: dict[str, pd.DataFrame] | None = None) -> Callable:
-        run = run_own_code if session.get("source") in ("kendi", "parametre", "yapay") else run_code
+        run = run_own_code if session.get("source") in ("kendi", "parametre", "yapay", "sinav") else run_code
         timeframe = session.get("timeframe") or bars.DAILY
         if timeframe == bars.WEEKLY:
             return bars.weekly_runner(run)
@@ -289,6 +298,23 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             with guard:
                 if active["session"] == session_id:
                     active.update(session=None, stop=None, thread=None)
+
+    def measure(session_id: int, codes: list[str], stop: threading.Event) -> None:
+        """G-2020: kodları çağıranın iş parçacığında ölçer; süren bir arama varsa bitmesini bekler."""
+        symbols = session_universe(store.get_session(results_db, session_id)).symbols  # sıra alınmadan: hata sırayı kilitlemesin
+        while True:
+            with guard:
+                if active["session"] is None:
+                    active.update(session=session_id, stop=stop, thread=threading.current_thread())
+                    break
+            if stop.wait(0.5):
+                store.update_session(results_db, session_id, "durduruldu", "Kullanıcı durdurdu.")
+                return
+        background(session_id, symbols, ExamProposer(codes), stop, codes)
+
+    def chance(candidate_id: int) -> dict:
+        found = chances(results_db, old_cash).get(candidate_id, {"p": None, "edge": None})
+        return {**found, "trials": family_size(results_db)}
 
     def close_abandoned(session_id: int) -> None:
         """G-906: uygulama arama sürerken kapandıysa kayıt "çalışıyor" kalır; "durduruldu" yazılır. Aynı veritabanını
@@ -500,14 +526,10 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             raise HTTPException(404, f"Araştırma oturumu yok: {session_id}") from None
         return {"status": "calismiyor"}
 
-    @app.post("/api/research/candidates/{candidate_id}/final")
-    def research_final(request: Request, candidate_id: int) -> dict:
-        check_own_page(request)
-        try:
-            candidate = store.get_candidate(results_db, candidate_id)
-            session = store.get_session(results_db, candidate["session_id"])
-        except KeyError as exc:
-            raise HTTPException(404, str(exc)) from None
+    def open_final(candidate_id: int) -> dict:
+        """Adayın final sonucu; açılmışsa, saatlikse ya da ölçülemiyorsa HTTPException."""
+        candidate = store.get_candidate(results_db, candidate_id)
+        session = store.get_session(results_db, candidate["session_id"])
         if candidate["final"] is not None:
             raise HTTPException(400, "Final dönemi bu aday için zaten açıldı; her aday için bir kez açılır.")
         if session["timeframe"] in bars.HOURLY:
@@ -524,3 +546,16 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
                               evaluator=evaluator_for(session))
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
+
+    @app.post("/api/research/candidates/{candidate_id}/final")
+    def research_final(request: Request, candidate_id: int) -> dict:
+        check_own_page(request)
+        try:
+            candidate = store.get_candidate(results_db, candidate_id)
+            if store.get_session(results_db, candidate["session_id"])["source"] == "sinav":  # G-2020: kapısı strateji testi
+                raise HTTPException(400, "Final dönemi bu aday için yalnız strateji testinde açılır.")
+            return open_final(candidate_id)
+        except KeyError as exc:
+            raise HTTPException(404, str(exc)) from None
+
+    return ResearchEngine(measure, chance, open_final)

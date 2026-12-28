@@ -260,6 +260,16 @@ def log_trials(db_path: str, trials: list[dict]) -> list[int]:
     return ids
 
 
+def count_finalists(db_path: str) -> int:
+    """Final dönemine giren strateji sayısı (G-2020): strateji testinde her aday bir kez girer; eski ekranların aynı sembol,
+    ad ve ayarla yinelenen bakışları tek stratejidir."""
+    if not Path(db_path).exists():
+        return 0
+    with closing(_get_connection(db_path)) as conn:
+        return conn.execute("SELECT COUNT(DISTINCT CASE WHEN source = 'sinav' THEN CAST(id AS TEXT)"
+                            " ELSE json_array(ticker, strategy, params) END) FROM trials WHERE period = 'final'").fetchone()[0]
+
+
 def _digest(content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()
 

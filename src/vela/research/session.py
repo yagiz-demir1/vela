@@ -98,9 +98,9 @@ def _record_usage(db_path: str, session_id: int, proposer) -> None:
         store.set_usage(db_path, session_id, summary())
 
 
-# Deneme kaydında kendi adıyla sayılan aday kaynakları (G-809 şablon, G-828 kendi kodu, G-829 parametre arama);
+# Deneme kaydında kendi adıyla sayılan aday kaynakları (G-809 şablon, G-828 kendi kodu, G-829 parametre arama, G-2020 strateji testi);
 # bağlı yapay zekânın fikirleri (G-1781) ve eski Gemini oturumları "arastirma" sayılır.
-OWN_TRIAL_SOURCES = ("sablon", "kendi", "parametre")
+OWN_TRIAL_SOURCES = ("sablon", "kendi", "parametre", "sinav")
 
 
 def final_source(session_source: str | None) -> str:

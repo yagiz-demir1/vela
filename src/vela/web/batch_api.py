@@ -18,7 +18,7 @@ from typing import Callable, Literal
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, PrivateAttr
 
 from vela.data.symbols import display_name
 from vela.engine.backtest import run_backtest, run_buy_and_hold
@@ -72,6 +72,7 @@ class StrategyBatch(BaseModel):
     discovery: list[str] = Field(default_factory=list, max_length=5000)  # G-540: fikrin bulunduğu semboller
     origin: str | None = Field(default=None, pattern=ORIGIN_PATTERN)  # G-1262: gönderildiği geçmiş kaydı
     timeframe: Literal["1h", "2h", "4h", "1d", "1w"] | None = None  # G-1772: boşsa kodun kendi mumu; saatlik reddedilir
+    _excess: dict[str, pd.Series] | None = PrivateAttr(default=None)  # G-2020: sunucu içi; çapraz testin günlük farkları buraya
 
 
 
@@ -484,8 +485,8 @@ def list_chance(results_db: str, body: StrategyBatch, params: dict, symbols: lis
 
 def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], results_db: str,
                           prefetch: Callable[[list[str]], None] = lambda symbols: None,
-                          check_own_page: Callable[[Request], None], runner: Callable | None = None) -> None:
-    """Toplu test yolunu ekler. read_daily(sembol): günlük mumlar; runner: kodu evrende çalıştıran fonksiyon."""
+                          check_own_page: Callable[[Request], None], runner: Callable | None = None) -> Callable:
+    """Toplu test yolunu ekler ve döndürür. read_daily(sembol): günlük mumlar; runner: kodu evrende çalıştıran fonksiyon."""
     run_code = runner or partial(run_strategy_code_many, read_daily=read_daily, orders=True, layers=True)
 
     @app.post("/api/strategy/batch")
@@ -534,7 +535,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         history = development
         development = measured_days  # risk kuralları yukarıda bütün geçmişi gördü (oynaklık ısınsın)
         errors = dict(result.get("errors") or {})
-        excess: dict[str, pd.Series] | None = {} if body.cross else None  # G-540
+        excess = body._excess if body._excess is not None else {} if body.cross else None  # G-540, G-2020
         done = measure_symbols(body, development, positions, raw_positions, errors, read_daily, excess, members.member,
                                ordered, layered)
         rows = done.rows
@@ -619,3 +620,5 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             "cross": cross,
             "discovery": discovery,
         }
+
+    return strategy_batch

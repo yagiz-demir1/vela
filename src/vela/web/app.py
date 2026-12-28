@@ -89,6 +89,7 @@ from vela.web.account_api import register_account_routes
 from vela.web.guide_api import register_guide_routes
 from vela.web.health_api import register_health_routes
 from vela.web.heatmap_api import register_heatmap_routes
+from vela.web.exam_api import register_exam_routes
 from vela.web.history_api import register_history_routes
 from vela.web.index_api import register_index_routes
 from vela.web.indicator_api import register_indicator_routes
@@ -529,9 +530,9 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
         prices.attrs["veri_uyarilari"] = list(df.attrs.get("veri_uyarilari", []))
         return prices
 
-    register_research_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
-                             runner=research_runner, prefetch=prefetch_daily,
-                             read_hours=lambda symbol, timeframe: clean_candles(read_or_download(symbol, timeframe)[0]))
+    engine = register_research_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
+                                      runner=research_runner, prefetch=prefetch_daily,
+                                      read_hours=lambda symbol, timeframe: clean_candles(read_or_download(symbol, timeframe)[0]))
     refresh_stored = partial(read_or_download, timeframe="1d", read=False)  # sadece depo tazelenir
     register_scan_routes(app, refresh_daily=refresh_stored,
                          store_root=store_root,
@@ -544,8 +545,9 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_support_routes(app)
     register_compare_routes(app, check_own_page=check_own_page, results_db=results_db,  # 07.12: tek sembolde strateji karşılaştırması
                             run_single=lambda request, payload: strategy_test(request, StrategyTest(**payload)))
-    register_batch_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
-                          runner=research_runner, prefetch=prefetch_daily)
+    batch_test = register_batch_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
+                                       runner=research_runner, prefetch=prefetch_daily)
+    register_exam_routes(app, results_db=results_db, engine=engine, batch=batch_test, check_own_page=check_own_page)  # G-2020
     register_portfolio_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
                               runner=research_runner, prefetch=prefetch_daily)  # 07.12: portföy testi ve korelasyon
     register_factor_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,

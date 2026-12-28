@@ -49,6 +49,9 @@ IZINLI_YOLLAR = {
     "/api/forward": "ileri test günlüğünün özeti (G-540)",
     "/api/news/candidates": "günün kısa haber listesi: yapay zekâ bağlantısı okur (`news_today`, G-1611)",
     "/api/strategy/chances": "önceki testlerin güncel şans olasılığı: yapay zekâ bağlantısı okur (`run_test`, G-960)",
+    "/api/strategy-exam": "strateji testinin sunucusu (G-2020); düğmesi ve ekranı G-2021'de gelir",
+    "/api/strategy-exam/{number}": "G-2020: ekranı G-2021'de gelir",
+    "/api/strategy-exam/{number}/stop": "G-2020: ekranı G-2021'de gelir",
 }
 JS = SRC / "vela" / "web" / "static" / "js"
 
