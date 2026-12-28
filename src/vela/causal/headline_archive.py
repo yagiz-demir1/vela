@@ -41,6 +41,7 @@ from vela.causal import headline_log, headlines
 from vela.data import parquet_file
 from vela.data.atomic import atomic_write_text, atomic_write_with
 
+PAST = "gecmis"  # `model` sütunu (G-1983): geriye dönük eklenen haber; yalnız günü bilinir, saati değil
 MANIFEST = "haber-olaylari-icerik.json"  # `-icerik.json` ile biter: `pack_sync.sync` kendiliğinden eşitler
 PREFIX = "haber-olaylari-"
 VERSION = 1

@@ -381,3 +381,18 @@ def test_summary_axis_keeps_days_without_records(client):
     assert counts["siyaset:secim"] == [1, 0, 0, 1]
     assert _summary(client, zone="Asia/Tokyo")[0] == [f"2026-12-{day}" for day in (15, 16, 17, 18, 19)]
     assert _summary(client, period="week")[0] == ["2026-12-14"]
+
+
+def test_news_from_past_years_does_not_squeeze_the_daily_axis(client):
+    """G-1983: 5 yıllık haberler günlük çizimi ezmesin; haftalık çizim ve liste bütün arşivdir."""
+    write_archive([*ROWS, archive_row("2022-02-24T12:00:00Z", "", "jeopolitik:catisma", "rusya_ukrayna", "Russia invades Ukraine")])
+    assert _summary(client)[0][0] >= "2026-09-18"
+    assert _summary(client, period="week")[0][0] == "2022-02-21"
+    assert client.get("/api/news/archive").json()["first"] == "2022-02-24"
+
+
+def test_news_without_a_known_hour_says_so(client):
+    """G-1983: eski haberin yalnız günü bilinir; sayfa uydurma saat yazmasın."""
+    past = archive_row("2022-02-24T12:00:00Z", "", "jeopolitik:catisma", "rusya_ukrayna", "Russia invades Ukraine")
+    write_archive([ROWS[0], past | {"model": headline_archive.PAST}])
+    assert [row["day_only"] for row in client.get("/api/news/archive").json()["rows"]] == [False, True]

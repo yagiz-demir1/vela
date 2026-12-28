@@ -220,6 +220,7 @@
     "Her başlık bir kez sınıflanır: olay türü, bölge, önem.": "Jede Schlagzeile wird einmal eingeordnet: Ereignisart, Region, Wichtigkeit.",
     "Piyasayı oynatan ya da en az 3 kuruluşun yazdığı ekonomi ve şirket haberi kalır; öbürleri iki kapanış sonra çıkar.": "Nachrichten, die den Markt bewegt haben, bleiben, ebenso Wirtschafts- und Unternehmensnachrichten von mindestens 3 Organisationen; der Rest wird nach zwei Handelsschlüssen entfernt.",
     "Kalan olaydan tek başlık durur; satır içi açılmaz.": "Von jedem verbleibenden Ereignis bleibt eine Schlagzeile; Zeilen lassen sich nicht aufklappen.",
+    "Günlük çizim son 90 gündür, haftalık çizim bütün arşiv. 2022'den Kasım 2026'ya kadar olan haberler sonradan seçildi; saatleri yoktur.": "Das Tagesdiagramm zeigt die letzten 90 Tage, das Wochendiagramm das ganze Archiv. Nachrichten von 2022 bis November 2026 wurden nachträglich ausgewählt und haben keine Uhrzeit.",
     "Koşul soldan sağa okunur: zaman dilimi → gösterge → ayar → karşılaştırma.": "Bedingung von links lesen: Zeitrahmen → Indikator → Einstellung → Vergleich.",
     "Karşılaştırma bir sayıyla ya da başka göstergeyle yapılır.": "Verglichen wird mit einer Zahl oder einem anderen Indikator.",
     "Zaman dilimi: grafiğin mumları ya da biten hafta/ayın değeri.": "Zeitrahmen: Kerzen des Diagramms oder die letzte volle Woche/der Monat.",

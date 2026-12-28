@@ -656,6 +656,7 @@ export const TOPICS = [
       'Her başlık bir kez sınıflanır: olay türü, bölge, önem.',
       'Piyasayı oynatan ya da en az 3 kuruluşun yazdığı ekonomi ve şirket haberi kalır; öbürleri iki kapanış sonra çıkar.',
       'Kalan olaydan tek başlık durur; satır içi açılmaz.',
+      'Günlük çizim son 90 gündür, haftalık çizim bütün arşiv. 2022\'den Kasım 2026\'ya kadar olan haberler sonradan seçildi; saatleri yoktur.',
     ],
     target: () => $('sayfa-haber-arsivi'),
     page: 'haber-arsivi',

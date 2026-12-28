@@ -549,3 +549,32 @@ def test_archive_total_stays_when_the_chart_cannot_be_read(app):
     wait_for_total(app, 1)
     assert app.page.is_visible("#haber-arsivi-sayilar") and not app.page.is_visible("#haber-arsivi-grafik")
     assert app.problems == []
+
+
+def test_news_archive_dates_of_past_years_carry_the_year(app):
+    """G-1983: arşivde 5 yıllık haber var; başka yılın tarihi yılıyla, saati bilinmeyen haber saatsiz yazılır."""
+    import pandas as pd
+
+    from vela.causal import headline_archive, headline_log
+    from vela.data import pack_sync
+
+    this_year = pd.Timestamp.now("UTC").year
+
+    def row(seen, title, model="m"):
+        return dict.fromkeys(headline_log.ALL_COLUMNS, "") | {"seen_utc": seen, "date": seen[:10], "source": "Reuters", "region": "avrupa",
+                                                             "type": "siyaset:secim", "title": title, "important": "1", "model": model}
+
+    headline_archive.add(pack_sync.default_dir(), pd.DataFrame([
+        row(f"{this_year}-01-01T12:00:00Z", "Election this year"),
+        row("2022-02-24T12:00:00Z", "Election in the past", headline_archive.PAST)]))
+    app.open("#THYAO.IS")
+    open_news_archive(app)
+    wait_for_total(app, 2)
+    days = app.page.locator("#haber-arsivi .arsiv-gun-basligi th")
+    assert str(this_year) not in days.nth(0).inner_text() and "24 Şubat 2022" in days.nth(1).inner_text()
+    hours = app.page.locator("#haber-arsivi tr[data-tur] td:first-child")
+    assert ":" in hours.nth(0).inner_text() and hours.nth(1).inner_text() == ""
+    assert "2022" in app.page.text_content("#haber-arsivi-donem")
+    app.page.click("[data-ozet-donem=week]")
+    app.page.wait_for_function("() => document.getElementById('haber-arsivi-grafik').textContent.includes('Şub 2022')")
+    assert app.problems == []

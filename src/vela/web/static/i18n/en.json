@@ -220,6 +220,7 @@
     "Her başlık bir kez sınıflanır: olay türü, bölge, önem.": "Each headline is classified once: event type, region, importance.",
     "Piyasayı oynatan ya da en az 3 kuruluşun yazdığı ekonomi ve şirket haberi kalır; öbürleri iki kapanış sonra çıkar.": "News that moved the market stays, and so does economic or company news reported by at least 3 organisations; the rest is removed after two closes.",
     "Kalan olaydan tek başlık durur; satır içi açılmaz.": "Each event that stays keeps one headline; rows do not open in place.",
+    "Günlük çizim son 90 gündür, haftalık çizim bütün arşiv. 2022'den Kasım 2026'ya kadar olan haberler sonradan seçildi; saatleri yoktur.": "The daily chart covers the last 90 days, the weekly chart the whole archive. News from 2022 to November 2026 was picked afterwards and has no time of day.",
     "Koşul soldan sağa okunur: zaman dilimi → gösterge → ayar → karşılaştırma.": "Read a condition left to right: timeframe → indicator → setting → comparison.",
     "Karşılaştırma bir sayıyla ya da başka göstergeyle yapılır.": "Compare with a number or with another indicator.",
     "Zaman dilimi: grafiğin mumları ya da biten hafta/ayın değeri.": "Timeframe: the chart candles, or the last finished week/month.",

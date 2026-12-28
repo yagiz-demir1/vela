@@ -36,8 +36,10 @@ function storeWide(on) {
 
 const numberText = (value) => value.toLocaleString(locale());
 const dayText = (day, options) => new Intl.DateTimeFormat(locale(), { ...options, timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
-const shortDay = (day) => dayText(day, { day: 'numeric', month: 'short' });
-const longDay = (day) => dayText(day, { day: 'numeric', month: 'long', weekday: 'long' });
+const yearOf = (day) => (day.slice(0, 4) === dayKey(new Date()).slice(0, 4) ? {} : { year: 'numeric' }); // başka yılın tarihi yılıyla (G-1983)
+const shortDay = (day) => dayText(day, { day: 'numeric', month: 'short', ...yearOf(day) });
+const longDay = (day) => dayText(day, { day: 'numeric', month: 'long', weekday: 'long', ...yearOf(day) });
+const axisDay = (day) => (page.summary.period === 'week' && yearOf(day).year ? dayText(day, { month: 'short', year: 'numeric' }) : dayText(day, { day: 'numeric', month: 'short' }));
 const rangeText = (first, last) => (first === last ? longDay(first) : `${shortDay(first)} – ${shortDay(last)}`);
 const addDays = (day, count) => new Date(Date.parse(`${day}T12:00:00Z`) + count * 86400000).toISOString().slice(0, 10);
 
@@ -108,7 +110,7 @@ function drawChart() {
   if (!summary?.periods.length || !$('haber-arsivi-grafik').clientWidth) return; // gizli sayfada eni yok
   const gaps = summary.period === 'day' ? list?.status?.gaps ?? [] : [];
   drawArchiveChart({
-    periods: summary.periods, series: chartSeries(), dayText: shortDay, numberText,
+    periods: summary.periods, series: chartSeries(), dayText: axisDay, numberText,
     gaps: gaps.filter((gap) => gap.start_utc).map((gap) => [dayKey(new Date(gap.start_utc)), dayKey(gap.end_utc ? new Date(gap.end_utc) : new Date())]),
     inRange: (i) => (!filters.since || periodEnd(summary.periods[i]) >= filters.since) && (!filters.until || summary.periods[i] <= filters.until),
   });
@@ -244,7 +246,7 @@ function archiveRow(row) {
   mark.firstElementChild.dataset.renk = row.type;
   const title = element('td', 'olay');
   title.append(link);
-  tr.append(ownText('td', '', formatMoment(new Date(row.time), { hour: '2-digit', minute: '2-digit' })), mark, title,
+  tr.append(ownText('td', '', row.day_only ? '' : formatMoment(new Date(row.time), { hour: '2-digit', minute: '2-digit' })), mark, title,
     element('td', 'tur', row.type_title), element('td', 'bolge', row.region_title), ownText('td', 'kaynak', t(row.source)),
     ownText('td', 'kurulus', row.orgs ? String(row.orgs) : ''));
   return tr;
