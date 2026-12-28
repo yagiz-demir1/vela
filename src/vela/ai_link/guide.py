@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from vela.research.exam_comment import MAX_PART
 from vela.strategies.sandbox import ALLOWED_IMPORTS
 
 RULES = """Velmast is a backtesting program on the user's own computer. These tools run the same tests as its screens.
@@ -13,7 +14,7 @@ RULES = """Velmast is a backtesting program on the user's own computer. These to
 Rules that keep results honest:
 1. Every test counts as a trial and makes the luck test stricter, for the user too. Write the idea and its reason first, then
    test it. Do not fish through many small variations.
-2. Data from {cutoff} onwards (the "final period") is reserved. No tool runs a test on it or shows test results from it. Only the
+2. Data from {cutoff} onwards (the "final period") is reserved. No tool runs a test on it or shows returns from it (`strategy_exam` only says passed or failed). Only the
    user can open it, in the app. `scan` and `position_today` look at today, which lies inside it: never use them to find or judge a rule. Do not try to work around this, and do not choose strategies by what you remember of that period.
 3. A higher return alone proves nothing. Compare with buy and hold (`benchmark`): Sharpe, drawdown, `without_best`, costs.
 4. Before you call a strategy good, read `chance.p` (`luck_p` in tables): the probability that the best of all trials so far, by
@@ -151,6 +152,24 @@ _CAUSES = """Causality screen: what moved a stock (or its sector) in the last 5 
   bonds without the rate part), oil (Brent), copper, gold, usdtry, emerging (stocks), bist (BIST 100). Sectors: reit (US real estate), builders
   (US homebuilders), energy (US), banks and gyo (Turkish banks, real estate). reit_rel and gyo_rel: minus their own market."""
 
+_EXAM = """Strategy test ("Stratejiyi test et" in a report): four steps and a score from 0 to 100. Only the user can start it.
+
+1. strategy_exam with the id from the user's request. Steps: chance (is the result more than luck, all trials counted), parameters (do the
+   neighbouring settings work too), cross (does it work on other symbols), final (once, on the reserved period), and risk and cost.
+   Of the final you see only the result and its points. All other numbers are from the development period, already in percent.
+2. save_exam_comment with four parts, each at most MAX_PART characters, plain sentences without Markdown, in the language of the request:
+   - logic: what the rule does and which market behaviour it lives on.
+   - periods: when it won and when it lost against buy and hold (years, largest drawdowns) and what that says about the rule.
+   - steps: what each step means for this strategy, above all the failed ones.
+   - risks: what could make it fail from now on.
+
+The program refuses a part with
+- a number that is not in the answer of strategy_exam. Rounding is fine. Do not calculate new ones (differences, sums, averages): say
+  "about twice" in words. Dates: YYYY-MM-DD, YYYY-MM or a year.
+- buy or sell advice or a recommendation, also as a disclaimer. Write "the rule buys", never "buy".
+The comment does not change the score and does not repeat it as a verdict of yours. Call weak results weak. A guess about the reason of a
+move is a guess: say so. A new comment replaces the old one."""
+
 _SCAN = """Scan formulas: which symbols of a list meet a condition on their last daily candle. A formula looks like a Python expression.
 
 - Prices: open, high, low, close, volume. Operators: + - * / **, < <= > >= (no == or !=), and, or, not, parentheses.
@@ -195,7 +214,7 @@ INDICATOR_HEAD = ("Indicators are called on g, e.g. g.rsi(14). seri = one Series
                   "valuation ratios known on that day, e.g. g.fk() (P/E), g.pddd() (P/B), g.roe().\n")
 
 
-TOPICS = ("code", "timing", "orders", "futures_options", "settings", "results", "indicators", "examples", "conditions", "scan", "context", "causes")
+TOPICS = ("code", "timing", "orders", "futures_options", "settings", "results", "indicators", "examples", "conditions", "scan", "context", "causes", "exam")
 
 
 def _found(parts: list[str], find: str, names: list[str], what: str) -> str:
@@ -219,5 +238,5 @@ def topic_text(topic: str, defaults: dict, find: str = "") -> str:
         return _found([f"# {name}\n{code}" for name, code in examples], find, [name for name, _ in examples], "Examples")
     texts = {"code": _CODE.replace("IMPORTS", ", ".join(ALLOWED_IMPORTS)), "timing": _TIMING, "orders": _ORDERS, "futures_options": _LAYERS,
              "settings": _SETTINGS.replace("DEFAULTS", ", ".join(f"{key}={value}" for key, value in defaults.items())),
-             "results": _RESULTS, "conditions": _CONDITIONS, "scan": _SCAN, "context": _CONTEXT, "causes": _CAUSES}
+             "results": _RESULTS, "conditions": _CONDITIONS, "scan": _SCAN, "context": _CONTEXT, "causes": _CAUSES, "exam": _EXAM.replace("MAX_PART", str(MAX_PART))}
     return texts[topic]

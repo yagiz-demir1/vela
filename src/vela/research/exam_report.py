@@ -144,12 +144,14 @@ def _final(step: dict) -> str:
 REASONS = {"sans": _chance, "parametre": _param, "capraz": _cross, "final": _final}
 
 
-def _outcome(steps: dict[str, dict], score: dict) -> list[str]:
+def _outcome(steps: dict[str, dict], score: dict, with_final: bool) -> list[str]:
     passed = [NAMES[key] for key in NAMES if steps[key]["status"] == "gecti"]
     lines = [f"Puanı {score['total']} / 100."]
     if passed:
         lines.append(f"Geçtiği adımlar: {' · '.join(passed)}")
     for key, reason in REASONS.items():
+        if key == "final" and not with_final:
+            continue
         step = steps[key]
         lines.append(f"{NAMES[key]} adımı ölçülemedi: {step['error']}" if step.get("error") else reason(step))
     return [line for line in lines if line]
@@ -230,10 +232,11 @@ def _next(steps: dict[str, dict]) -> list[str]:
     return ["Kodu değiştirmeden sanal takibe al ve yeni veriyi bekle."]
 
 
-def report(code: str, steps: dict[str, dict], result: dict, score: dict) -> list[dict]:
-    """`[{key: ne | sonuc | guclu | zayif | sonraki, lines: [{text, own?}]}]`. `score`: `exam_score.score`un cevabı."""
+def report(code: str, steps: dict[str, dict], result: dict, score: dict, with_final: bool = True) -> list[dict]:
+    """`[{key: ne | sonuc | guclu | zayif | sonraki, lines: [{text, own?}]}]`. `score`: `exam_score.score`un cevabı.
+    `with_final`: finalin sayılı cümlesi; yapay zekâya verilmez."""
     parts = {part["key"]: part for part in score["parts"]}
-    texts = {"sonuc": _outcome(steps, score), "guclu": [_strongest(steps, parts)],
+    texts = {"sonuc": _outcome(steps, score, with_final), "guclu": [_strongest(steps, parts)],
              "zayif": _weakest(steps, parts, result["metrics"].get("trades")), "sonraki": _next(steps)}
     return [{"key": "ne", "lines": _what(code, result)},
             *({"key": key, "lines": [{"text": text} for text in lines]} for key, lines in texts.items())]

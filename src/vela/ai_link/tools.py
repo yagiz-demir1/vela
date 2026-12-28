@@ -1,6 +1,7 @@
 """Yardımcının araçları (G-1553). Her araç programın var olan bir yolunu çağırır; kendi hesabı yoktur.
 
-Bilerek olmayanlar: final dönemi (hiçbir aracın dönem ya da sınır alanı yok, yazılırsa istek reddedilir), silme, üstüne yazma,
+Bilerek olmayanlar: final dönemi (hiçbir aracın dönem ya da sınır alanı yok, yazılırsa istek reddedilir; `strategy_exam` biten
+strateji testinin finalinden yalnız hükmü ve puanı verir), silme, üstüne yazma,
 kâğıt işlem, alarm, yedek ve hesap işleri. Mumlar da verilmez: veriye elle bakıp
 kural seçmek deneme sayılmadan veriyi tüketirdi.
 """
@@ -19,6 +20,7 @@ from pydantic import ConfigDict, Field, model_validator
 from vela.ai_link import access, causes, guide, pages, shape
 from vela.ai_link.calls import WAIT, Api, Args, Jobs, ToolError
 from vela.indicators.formula import SERIES_FUNCTIONS, _number, parse_formula
+from vela.research.exam_comment import MAX_PART
 from vela.scan import presets
 from vela.scan.check import check_formula
 from vela.ui.saved_strategies import MAX_CODE
@@ -200,6 +202,17 @@ class ResultArgs(Args):
     with_code: bool = True
     detail: bool = Field(default=False, description="Full notes, regimes, Monte Carlo, yearly returns (some only for tests run since the app started)")
     rows: int = Field(default=15, ge=0, le=200, description="For a list test: how many symbols to list")
+
+
+class ExamArgs(Args):
+    id: int = Field(ge=1, description="Number in the user's request")
+
+
+class ExamCommentArgs(ExamArgs):
+    logic: str = Field(max_length=MAX_PART)
+    periods: str = Field(max_length=MAX_PART)
+    steps: str = Field(max_length=MAX_PART)
+    risks: str = Field(max_length=MAX_PART)
 
 
 class CompareResultsArgs(Args):
@@ -434,6 +447,15 @@ async def _compare_results(context: Context, args: CompareResultsArgs) -> dict:
     return shape.saved_tests(await context.api.post("/api/history/compare", {"ids": args.ids}))
 
 
+async def _strategy_exam(context: Context, args: ExamArgs) -> dict:
+    return await context.api.get(f"/api/strategy-exam/{args.id}/comment")
+
+
+async def _save_exam_comment(context: Context, args: ExamCommentArgs) -> dict:
+    await context.api.post(f"/api/strategy-exam/{args.id}/comment", args.model_dump(exclude={"id"}))
+    return {"saved": args.id, "note": "Shown in the app's report of this strategy, next to the score, which it does not change."}
+
+
 async def _list_favorites(context: Context, args: NoArgs) -> dict:
     rows = await _rows(context)
     names = [entry["name"] or "Favoriler" for entry in favorite_lists()]
@@ -630,6 +652,8 @@ TOOLS = {tool.name: tool for tool in (
     Tool("list_results", "The app's Result history, including the user's own tests. Check it before testing an idea again.", ResultsArgs, _list_results),
     Tool("get_result", "One saved result with its code, notes and details.", ResultArgs, _get_result),
     Tool("compare_results", "Saved tests side by side, with deflated Sharpe.", CompareResultsArgs, _compare_results),
+    Tool("strategy_exam", "Finished strategy test: score, steps, years. Read guide 'exam' first.", ExamArgs, _strategy_exam),
+    Tool("save_exam_comment", "Write your comment on it into the app's report.", ExamCommentArgs, _save_exam_comment, writes=True),
     Tool("list_favorites", "The user's favorites lists and their results.", NoArgs, _list_favorites),
     Tool("add_favorite", "Add a saved result to a favorites list. Only for results worth the user's time.", FavoriteArgs, _add_favorite, writes=True),
     Tool("list_strategies", "Strategies saved in the app.", NoArgs, _list_strategies),
