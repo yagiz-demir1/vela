@@ -10,7 +10,10 @@ testin kayıtlı adımlarından ve adayın sonucundan okunur.
 | Risk ve maliyet | 10 | iki kat maliyette de al-tut'tan iyi 4, düşüşü daha küçük 3, en iyi 5 işlem olmadan kârlı 3 |
 
 Koşmayan ya da ölçülemeyen adım 0 puandır. Şans testinden kalan en çok 40, çapraz testten kalan en çok 60 alır.
+Hatayla ölçülemeyen adım yeniden denenebilir, az sembollü çapraz teste liste eklenebilir: o zamana kadar puan geçicidir.
 """
+
+from vela.validation.cross_symbol import beats
 
 CHANCE = ((0.01, 30), (0.05, 24), (0.2, 8))
 PARAM = {"gecti": 15, "orta": 8}
@@ -41,16 +44,13 @@ def _cross(step: dict) -> int:
 
 
 def _checks(result: dict) -> dict[str, bool]:
-    def above(value: float | None, limit: float | None) -> bool:
-        return value is not None and limit is not None and value > limit
-
-    return {"cost": above((result.get("cost") or {}).get("excess_at_double"), 0),
-            "drawdown": above(result["metrics"].get("max_drawdown"), result["benchmark"].get("max_drawdown")),  # ikisi de eksi
-            "best": above((result.get("without_best") or {}).get("total_return"), 0)}
+    return {"cost": beats((result.get("cost") or {}).get("excess_at_double"), 0),
+            "drawdown": beats(result["metrics"].get("max_drawdown"), result["benchmark"].get("max_drawdown")),  # ikisi de eksi
+            "best": beats((result.get("without_best") or {}).get("total_return"), 0)}
 
 
 def score(steps: dict[str, dict], result: dict) -> dict:
-    """`{total, raw, cap, parts}`. `result`: adayın geliştirme sonucu. `cap`: puanı gerçekten indiren tavan `{limit, step}`."""
+    """`{total, raw, cap, provisional, parts}`. `result`: adayın geliştirme sonucu. `cap`: puanı gerçekten indiren tavan `{limit, step}`."""
     checks = _checks(result)
     points = {"sans": _chance(steps["sans"]), "capraz": _cross(steps["capraz"]),
               "parametre": PARAM.get(steps["parametre"]["status"], 0), "final": FINAL.get(steps["final"]["status"], 0),
@@ -60,4 +60,5 @@ def score(steps: dict[str, dict], result: dict) -> dict:
                 if steps[step]["status"] != "gecti" and raw > limit), None)
     parts = [{"key": key, "points": points[key], "max": most} for key, most in MAXIMUM.items()]
     parts[-1]["checks"] = checks
-    return {"total": cap["limit"] if cap else raw, "raw": raw, "cap": cap, "parts": parts}
+    provisional = steps["capraz"]["status"] == "yok" or any(step.get("error") for step in steps.values())
+    return {"total": cap["limit"] if cap else raw, "raw": raw, "cap": cap, "provisional": provisional, "parts": parts}

@@ -28,7 +28,7 @@ PASSED = {
               "metrics": {"total_return": 0.314, "sharpe": 1.12, "max_drawdown": -0.1},
               "benchmark": {"total_return": 0.279, "sharpe": 0.94, "max_drawdown": -0.2}},
 }
-SCORE = {"total": 80, "raw": 80, "cap": None, "parts": [
+SCORE = {"total": 80, "raw": 80, "cap": None, "provisional": False, "parts": [
     {"key": "sans", "points": 24, "max": 30}, {"key": "capraz", "points": 21, "max": 25}, {"key": "parametre", "points": 15, "max": 15},
     {"key": "final", "points": 10, "max": 20}, {"key": "risk", "points": 10, "max": 10, "checks": {"cost": True, "drawdown": True, "best": True}}]}
 WAITING = {name: {"status": "bekliyor"} for name in PASSED}
@@ -241,6 +241,12 @@ def test_score_that_was_cut_says_why(app):
     assert "Toplam 58; şans testini geçemediği için puan en çok 40." in app.page.inner_text(SCORE_BOX)
 
 
+def test_score_with_an_unmeasured_step_is_provisional(app):
+    steps = {**PASSED, "capraz": {"status": "yok", "error": "Liste yok"}}
+    show_stored(app, stored(steps=steps, score={**SCORE, "provisional": True}))
+    assert "Geçici puan: ölçülemeyen adım 0 sayıldı, ölçülünce değişir." in app.page.inner_text(SCORE_BOX)
+
+
 def test_unfinished_test_has_no_score(app):
     show_stored(app, stored("durduruldu", {**WAITING, "sans": PASSED["sans"]}))
     assert app.page.locator(STEPS).count() == 4 and not app.page.is_visible(SCORE_BOX)
@@ -250,7 +256,7 @@ def test_unfinished_test_has_no_score(app):
 @pytest.mark.parametrize("language", ["en", "de"])
 def test_screen_is_translated(app, language):
     app.page.route(RECORD, lambda route: route.fulfill(json={
-        "exam": stored(score={**SCORE, "raw": 90, "total": 60, "cap": {"limit": 60, "step": "capraz"}}), "refused": None}))
+        "exam": stored(score={**SCORE, "raw": 90, "total": 60, "provisional": True, "cap": {"limit": 60, "step": "capraz"}}), "refused": None}))
     open_in(app, language)
     clear_history(app)
     run_test(app, CODE)

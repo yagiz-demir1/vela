@@ -10,6 +10,7 @@ satırında da aldığı puan yazar. "Sonucu göster" düğmesi puana iner. Yar�
 - Final 20: geçti 20, sınırda 10, kaldı ya da açılmadı 0.
 - Risk ve maliyet 10: iki kat maliyette de al-tut'tan iyi 4, en büyük düşüşü daha küçük 3, en iyi 5 işlem olmadan kârlı 3.
 - Şans testini geçemeyen en çok 40, çapraz testi geçemeyen en çok 60 alır; ikisini de geçemeyen 40'ta kalır.
+- Hatayla ölçülemeyen adım ya da az sembollü çapraz test 0 sayılır; yeniden ölçülebildiği için "Geçici puan" yazar.
 
 ## Karar: puan saklanmaz, kayıttan hesaplanır
 - Girdisi testin kayıtlı adımları ve adayın kayıtlı sonucudur; ikisi de test bitince değişmez. Aynı sonuç hep aynı puanı

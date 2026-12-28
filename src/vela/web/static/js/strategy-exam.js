@@ -137,7 +137,9 @@ function scoreSection() {
       item.append(element('span', '', name), bar, element('span', '', text));
       return item;
     }));
-    box.replaceChildren(total, list, ...(cut ? [line(cut, 'puan-tavani')] : []), line('Puan geçmişi ölçer, geleceği garanti etmez.', 'soluk-not'));
+    box.replaceChildren(total, list, ...(cut ? [line(cut, 'puan-tavani')] : []),
+      ...(score.provisional ? [line('Geçici puan: ölçülemeyen adım 0 sayıldı, ölçülünce değişir.', 'puan-tavani')] : []),
+      line('Puan geçmişi ölçer, geleceği garanti etmez.', 'soluk-not'));
   }
   return { node, draw };
 }

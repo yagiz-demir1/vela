@@ -5114,7 +5114,8 @@
     "Strateji puanı": "Strategy score",
     "Risk ve maliyet": "Risk and cost",
     "Puan geçmişi ölçer, geleceği garanti etmez.": "The score measures the past; it does not guarantee the future.",
-    "Risk ve maliyet: iki kat maliyette de al-tut'tan iyi 4, düşüşü daha küçük 3, en iyi 5 işlem olmadan kârlı 3 puan.": "Risk and cost: beats buy and hold at double cost 4, smaller drawdown 3, profitable without the best 5 trades 3 points."
+    "Risk ve maliyet: iki kat maliyette de al-tut'tan iyi 4, düşüşü daha küçük 3, en iyi 5 işlem olmadan kârlı 3 puan.": "Risk and cost: beats buy and hold at double cost 4, smaller drawdown 3, profitable without the best 5 trades 3 points.",
+    "Geçici puan: ölçülemeyen adım 0 sayıldı, ölçülünce değişir.": "Provisional score: the unmeasured step counts as 0 and the score changes once it is measured."
   },
   "scoped": {
     "#nedensellik": {

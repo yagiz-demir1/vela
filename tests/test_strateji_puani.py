@@ -48,6 +48,19 @@ def test_half_points_and_steps_that_did_not_run():
     assert points(score(failed, RESULT))["capraz"] == 0
 
 
+def test_score_is_provisional_while_a_step_can_still_be_measured():
+    assert score(steps(final="kaldi"), RESULT)["provisional"] is False
+    assert score(steps(param="yok"), RESULT)["provisional"] is False  # sayı ayarı yok: hiç ölçülmeyecek
+    assert score(steps(cross="az", final="acilmadi"), RESULT)["provisional"] is True  # liste eklenebilir
+    assert score({**steps(), "parametre": {"status": "yok", "error": "veri yok"}}, RESULT)["provisional"] is True
+
+
+def test_rounding_noise_is_a_tie_not_an_advantage():
+    tie = {"metrics": {"max_drawdown": -0.2 + 1e-16}, "benchmark": {"max_drawdown": -0.2}, "cost": {"excess_at_double": 2e-16},
+           "without_best": {"total_return": 2e-16}}
+    assert points(score(steps(), tie))["risk"] == 0
+
+
 def test_strategy_that_fails_the_chance_test_gets_at_most_forty():
     """Getirisi ne kadar yüksek olursa olsun; geleceğe bakan kod da şans testinden kalır."""
     for bad in (steps(p=0.06, final="acilmadi"), steps(p=0.001, lookahead=["2020-01-02"], final="acilmadi")):

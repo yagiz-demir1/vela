@@ -5114,7 +5114,8 @@
     "Strateji puanı": "Strategiepunkte",
     "Risk ve maliyet": "Risiko und Kosten",
     "Puan geçmişi ölçer, geleceği garanti etmez.": "Die Punktzahl misst die Vergangenheit und garantiert nicht die Zukunft.",
-    "Risk ve maliyet: iki kat maliyette de al-tut'tan iyi 4, düşüşü daha küçük 3, en iyi 5 işlem olmadan kârlı 3 puan.": "Risiko und Kosten: auch bei doppelten Kosten besser als Buy & Hold 4, kleinerer Drawdown 3, ohne die besten 5 Trades im Plus 3 Punkte."
+    "Risk ve maliyet: iki kat maliyette de al-tut'tan iyi 4, düşüşü daha küçük 3, en iyi 5 işlem olmadan kârlı 3 puan.": "Risiko und Kosten: auch bei doppelten Kosten besser als Buy & Hold 4, kleinerer Drawdown 3, ohne die besten 5 Trades im Plus 3 Punkte.",
+    "Geçici puan: ölçülemeyen adım 0 sayıldı, ölçülünce değişir.": "Vorläufige Punkte: Der nicht gemessene Schritt zählt 0; nach der Messung ändert sich die Punktzahl."
   },
   "scoped": {
     "#nedensellik": {
