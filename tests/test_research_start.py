@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from final_period import open_final
 from test_research_api import ALWAYS, BASE, MA, OWN, in_process, start, wait_done
 from vela.research import store
 from vela.web.app import create_app
@@ -119,6 +120,6 @@ def test_param_search_and_final_test_use_the_same_history(client):
     assert {c["result"]["first_date"] for c in data["candidates"]} == {"2005-01-03"}
     brief = store.brief_candidates(client.db, data["session"]["id"])  # çok adaylı oturumun kısa cevabı
     assert {c["result"]["warm_from"] for c in brief} == {"1987-12-30"}
-    answer = client.post(f"/api/research/candidates/{data['candidates'][0]['id']}/final", headers=OWN)
+    answer = open_final(client, data['candidates'][0]['id'])
     assert answer.status_code == 200 and answer.json()["first_date"] == "2024-01-01"
     assert client.seen[-1] == "1987-12-30"  # göstergeler geliştirmedekiyle aynı geçmişten

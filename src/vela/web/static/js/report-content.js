@@ -3,7 +3,6 @@
 import { localCode } from './code-notes.js';
 import { element, tipMark } from './dom.js';
 import { beats, decimal, isMissing, isoDay, percent, tone } from './format.js';
-import { examSummary, exams } from './history-exams.js';
 import { originRow, recordKey } from './history-lists.js';
 import { layerReport } from './layer-report.js';
 import { paramsText, renderParamMap, renderSearchFigures } from './param-map.js';
@@ -15,7 +14,6 @@ import { WORST_BEST_LABEL, profitFactorText, worstBestText } from './trade-measu
 
 const FIRST_SYMBOLS = 10;
 const FIRST_TRADES = 20;
-const MARKS = { gecti: ['✓', 'Geçti'], kaldi: ['✗', 'Kaldı'], orta: ['!', 'Sınırda'], yok: ['–', 'Ölçülmedi'] };
 
 export function button(text, action, onClick, title = '') {
   const node = element('button', 'dugme', text);
@@ -63,23 +61,6 @@ function explained(node, text) {
 }
 
 const wide = (node) => { node.classList.add('genis'); return node; };
-
-function examSection(view) {
-  const found = exams(view);
-  const { passed, failed, missing } = examSummary(found);
-  const list = element('ul', 'rapor-sinavlari');
-  list.append(...found.map(({ name, status, text }) => {
-    const row = element('li', `sinav-${status}`);
-    row.dataset.sinav = status;
-    const [sign, word] = MARKS[status];
-    const mark = element('span', 'isaret', sign);
-    mark.setAttribute('role', 'img');
-    mark.setAttribute('aria-label', word);
-    row.append(mark, element('span', 'sinav-adi', name), tipMark(text));
-    return row;
-  }));
-  return section('Sınavlar', element('p', 'soluk-not', `${passed} sınavı geçti, ${failed} sınavdan kaldı, ${missing} sınav ölçülmedi.`), list);
-}
 
 function barSection(title, rows, benchmarkName, summary, tip = '') {
   return explained(section(title, element('p', 'soluk-not', summary), pairBars(rows, benchmarkName)), tip);
@@ -204,8 +185,8 @@ function codeSection(code) {
   return section('Kod', text);
 }
 
-/** `{nodes, draw}`: sırayla bütün bölümler; `draw()` eğriyi çizer (kutu ekrandayken). */
-export function reportBody(item, source, view, rows, { describe, open, switchTo }) {
+/** `examPart`: "Sınavlar" bölümü (strategy-exam.js). `{nodes, draw}`: sırayla bütün bölümler; `draw()` eğriyi çizer (kutu ekrandayken). */
+export function reportBody(item, source, examPart, rows, { describe, open, switchTo }) {
   const { candidate, record } = source;
   const result = candidate?.result;
   const parts = [];
@@ -221,7 +202,7 @@ export function reportBody(item, source, view, rows, { describe, open, switchTo 
   const first = section('Sermaye eğrisi', curve.node);
   first.classList.add('rapor-egrisi');
   for (const text of first.querySelectorAll('.rapor-basligi, .egri-aciklamasi')) text.dataset.sonra = ''; // eğri yerine varınca
-  parts.push(first, examSection(view));
+  parts.push(first, examPart);
   parts.push(wide(measureColumns(candidate ?? { result: { metrics: item.metrics, benchmark: item.benchmark, without_best: saved.without_best } }, versus)));
   if (result?.layers) parts.push(wide(section('Katmanlar', ...layerReport(result.layers)))); // G-1222
   if (saved.yearly?.length) parts.push(yearSection(saved.yearly, versus));

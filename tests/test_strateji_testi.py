@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from final_period import open_final
 from test_research_api import BASE, MA, OWN, in_process
 
 from vela.research import exam, exam_store, store
@@ -216,8 +217,8 @@ def test_strategy_that_fails_elsewhere_does_not_reach_the_final(bench):
     result = b.run(b.candidate())
     assert result["steps"]["sans"]["status"] == "gecti" and result["steps"]["capraz"]["status"] == "kaldi"
     assert result["steps"]["final"]["status"] == "acilmadi" and result["steps"]["final"]["reason"] == ["capraz"]
-    # testin kendi adayı eski düğmenin yolundan da açılamaz
-    assert b.client.post(f"/api/research/candidates/{result['candidate_id']}/final", headers=OWN).status_code == 400
+    # G-2021: finali açan başka adres yok
+    assert b.client.post(f"/api/research/candidates/{result['candidate_id']}/final", headers=OWN).status_code in (404, 405)
     assert not b.saw_final() and count_trials(b.db, "final") == 0
 
 
@@ -262,13 +263,23 @@ def test_candidate_that_already_opened_the_final_does_not_open_it_again(bench):
     b = bench()
     record = b.candidate()
     number = record.partition("-")[2]
-    old = b.client.post(f"/api/research/candidates/{number}/final", headers=OWN)
+    old = open_final(b.client, number)
     assert old.status_code == 200
     seen = sum(day >= pd.Timestamp(CUTOFF) for day in b.last_dates)
     result = b.run(record)
     assert result["steps"]["final"]["metrics"]["sharpe"] == old.json()["metrics"]["sharpe"]
     assert sum(day >= pd.Timestamp(CUTOFF) for day in b.last_dates) == seen
     assert result["steps"]["final"]["finalists"] == 1 and count_trials(b.db, "final") == 1
+
+
+def test_failed_strategy_says_when_its_final_was_opened_before(bench):
+    b = bench(flat=OTHERS)
+    record = b.candidate()
+    assert open_final(b.client, record.partition("-")[2]).status_code == 200
+    final = b.run(record)["steps"]["final"]
+    assert final["status"] == "acilmadi" and final["reason"] == ["capraz"]
+    assert final["opened_at"] == store.get_candidate(b.db, int(record.partition("-")[2]))["final_at"]
+    assert "opened_at" not in b.run(b.candidate(MA.replace("20", "25")))["steps"]["final"]
 
 
 def test_history_record_can_be_tested_with_the_parameters_it_was_run_with(bench):

@@ -294,11 +294,11 @@ class ExamRun:
     def _final_step(self) -> dict:
         # Komşu ayarlar ve çapraz test de denemedir: hüküm hepsi sayıldıktan sonraki olasılıkla verilir.
         self._save("sans", self._chance())
+        opened = opened_final(self.db, self.subject.fingerprint)
         if closed := exam.blocking(self.steps):
-            return {"status": "acilmadi", "reason": closed}
+            return {"status": "acilmadi", "reason": closed, **({"opened_at": opened["final_at"]} if opened else {})}
         if self.stop.is_set():
             raise Stopped
-        opened = opened_final(self.db, self.subject.fingerprint)
         if opened is None:
             self.engine.open_final(self.record["candidate_id"])
             opened = self._own()

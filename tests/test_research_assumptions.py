@@ -11,6 +11,8 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from final_period import open_final
+
 from vela.research import store
 from vela.research.session import DECISIONS, session_summary
 from vela.results.db import count_trials
@@ -156,13 +158,13 @@ def test_final_test_uses_the_session_assumptions(client):
     write_rates(TRY=40.0)
     data = research(client, assumptions=REALISTIC)
     candidate = {c["name"]: c for c in data["candidates"]}["Ortalama üstü"]
-    response = client.post(f"/api/research/candidates/{candidate['id']}/final", headers=OWN)
+    response = open_final(client, candidate['id'])
     assert response.status_code == 200, response.text
     final = response.json()
     assert final["assumptions"] == REALISTIC and final["alt"]["cash"] == "none"
     assert final["metrics"]["total_return"] > final["alt"]["metrics"]["total_return"]
     assert final["first_date"] >= "2024-01-01"
-    assert client.post(f"/api/research/candidates/{candidate['id']}/final", headers=OWN).status_code == 400
+    assert open_final(client, candidate['id']).status_code == 400
 
 
 def test_invalid_assumptions_are_rejected(client):

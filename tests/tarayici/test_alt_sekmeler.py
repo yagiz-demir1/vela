@@ -39,4 +39,4 @@ def test_narrow_bar_scrolls_sideways_on_one_row(app):
     assert seen
     app.page.click("#sekme-kod")
     app.page.click("#test-ayarlari")  # şerit kayarken ayar menüsü kesilmez
-    assert app.page.is_visible("#strateji-donem")
+    assert app.page.is_visible("#strateji-mum")

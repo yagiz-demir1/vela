@@ -74,17 +74,6 @@ def test_lookahead_is_warned(app):
     assert app.problems == []
 
 
-def test_final_period_warns_before_and_reports_after(app):
-    app.open()
-    assert not app.page.is_visible("#final-uyarisi")
-    app.reveal("#strateji-donem")
-    app.page.select_option("#strateji-donem", "final")
-    assert app.page.is_visible("#final-uyarisi") and "Final" in app.page.inner_text("#final-uyarisi")
-    run_test(app)
-    assert "final" in app.page.inner_text("#strateji-ozet").lower()
-    assert app.problems == []
-
-
 def test_date_range_setting_shows_defaults_and_limits_the_test(app):
     """G-395: Test ayarlarında tarih aralığı; altında sembolün varsayılan dönemleri ve aşırı uyum uyarısı."""
     app.open()
@@ -551,48 +540,6 @@ def test_trades_download_as_csv_and_measures_agree_with_it(app):
     assert measures["Kâr faktörü"] == expected
     assert measures["Sortino"] != "–"
     assert app.problems == []
-
-
-def test_final_look_count_is_shown_and_grows_after_a_final_run(app):
-    """G-912: final seçilince şimdiye kadar kaç kez bakıldığı yazar; final testinden sonra sayı artar."""
-    app.open()
-    app.reveal("#strateji-donem")
-    app.page.select_option("#strateji-donem", "final")
-    app._wait("() => /\\d+ kez bakıldı/.test(document.getElementById('final-bakis').textContent)",
-              None, 20_000, "Final bakış sayısı gelmedi")
-    before = int(app.page.inner_text("#final-bakis").split("şimdiye kadar ")[1].split(" kez")[0])
-    run_test(app)
-    app._wait(f"() => document.getElementById('final-bakis').textContent.includes('şimdiye kadar {before + 1} kez')",
-              None, 20_000, "Final testinden sonra sayı artmadı")
-    assert app.problems == []
-
-
-def test_final_look_warning_gets_stronger_at_the_limit(app):
-    app.open()
-    app.page.route("**/api/strategy/final-looks", lambda route: route.fulfill(json={"count": 10, "limit": 10}))
-    app.reveal("#strateji-donem")
-    app.page.select_option("#strateji-donem", "final")
-    app.page.wait_for_selector("#final-bakis", state="visible")
-    assert "sınıra ulaştı" in app.page.inner_text("#final-bakis")
-    app.page.select_option("#strateji-donem", "gelistirme")
-    assert not app.page.is_visible("#final-bakis")
-
-
-def test_late_final_look_answer_does_not_overwrite_the_newer_count(app):
-    app.open()
-    waiting = []
-    app.page.route("**/api/strategy/final-looks", lambda route: waiting.append(route))
-    app.reveal("#strateji-donem")
-    for period in ("final", "gelistirme", "final"):  # iki istek: eski ve yeni
-        app.page.select_option("#strateji-donem", period)
-    app.page.wait_for_timeout(300)
-    old, new = waiting
-    new.fulfill(json={"count": 12, "limit": 10})
-    app.page.wait_for_selector("#final-bakis", state="visible")
-    with app.page.expect_response("**/api/strategy/final-looks"):
-        old.fulfill(json={"count": 3, "limit": 10})
-    app.page.wait_for_timeout(200)
-    assert "şimdiye kadar 12 kez" in app.page.inner_text("#final-bakis")
 
 
 def test_best_trades_note_says_what_the_result_depends_on(app):

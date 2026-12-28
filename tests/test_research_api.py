@@ -8,6 +8,8 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from final_period import open_final
+
 from vela.indicators.coverage import roll_notes
 from vela.research.store import list_candidates
 from vela.results.db import count_trials
@@ -125,11 +127,9 @@ def test_final_test_once_and_counted(make, tmp_path):
     session_id = start(client).json()["session_id"]
     wait_done(client, session_id)
     candidate = list_candidates(str(tmp_path / "sonuc.sqlite"), session_id)[0]["id"]
-    url = f"/api/research/candidates/{candidate}/final"
-    assert client.post(url, headers={"Origin": "https://kotu.example"}).status_code == 403
-    response = client.post(url, headers=OWN)
+    response = open_final(client, candidate)
     assert response.status_code == 200 and response.json()["first_date"] >= "2024-01-01"
-    again = client.post(url, headers=OWN)
+    again = open_final(client, candidate)
     assert again.status_code == 400 and "bir kez" in again.json()["detail"]
     assert count_trials(str(tmp_path / "sonuc.sqlite"), "final", source="arastirma") == 1
     summary = client.get(f"/api/research/{session_id}").json()
@@ -269,7 +269,7 @@ def test_own_code_source_tests_the_written_strategy_once(tmp_path):
     assert data["session"]["usage"]["usd"] == 0
     assert count_trials(str(tmp_path / "s.sqlite"), "gelistirme", source="kendi") == 1
     candidate = data["candidates"][0]["id"]
-    final = real.post(f"/api/research/candidates/{candidate}/final", headers=OWN)
+    final = open_final(real, candidate)
     assert final.status_code == 200, final.text
     assert count_trials(str(tmp_path / "s.sqlite"), "final", source="kendi") == 1
 
@@ -510,7 +510,7 @@ def test_final_test_of_an_older_index_candidate_keeps_its_own_history(tmp_path, 
         session = store.create_session(db, "x", ["^GDAXI"], "DAX40 endeksi (^GDAXI)", 1, 0.0, assumptions={}, source="kendi")
         candidate = store.add_candidate(db, session, "Hep içeride", ALWAYS, result={"first_date": first, "metrics": {}})
         store.update_session(db, session, "bitti", "")
-        assert client.post(f"/api/research/candidates/{candidate}/final", headers=OWN).status_code == 200
+        assert open_final(client, candidate).status_code == 200
         assert seen[-1] == year
 
 

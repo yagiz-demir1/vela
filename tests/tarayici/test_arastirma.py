@@ -110,26 +110,29 @@ def test_research_runs_and_shows_candidates_and_details(app):
     assert app.problems == []
 
 
-def test_lookahead_candidate_cannot_go_to_final(app):
+def test_lookahead_candidate_says_so_in_its_report(app):
     open_research(app)
     run_research(app)
     assert "Geleceğe bakıyor" in app.page.inner_text('#aday-tablosu tbody tr:has-text("Yarını bilen")')
     select_row(app, "Yarını bilen")
-    assert app.page.is_disabled(f"{SUMMARY} [data-islem=final]")
     assert "Geleceğe bakıyor" in candidate_report(app)
     assert app.problems == []
 
 
-def test_final_test_needs_two_presses_and_runs_once(app):
+def test_final_opened_with_the_old_button_is_still_shown(app):
+    """G-2021: final artık yalnız strateji testinde açılır; eskiden açılmış sonuç adayın altında yazar."""
+    def opened(route):
+        data = route.fetch().json()
+        for row in data["candidates"]:
+            row["final"] = {"first_date": "2024-11-29", "last_date": "2026-11-27", "metrics": {"total_return": 0.2, "sharpe": 1.1},
+                            "benchmark": {"total_return": 0.1, "sharpe": 0.7}}
+        route.fulfill(json=data)
+
+    app.page.route(re.compile(r"/api/research/\d+$"), opened)
     open_research(app)
     run_research(app)
     select_row(app, "RSI dönüşü")
-    app.page.click(f"{SUMMARY} [data-islem=final]")
-    assert app.page.get_attribute(f"{SUMMARY} [data-islem=final]", "data-onay") == "bekliyor"
-    app.page.click(f"{SUMMARY} [data-islem=final]")
-    app._wait("() => document.querySelector('#aday-tablosu .aday-notlari')?.innerText.includes('Final dönem (')", None, 60_000,
-              "Final sonucu görünmedi")
-    assert app.page.is_disabled(f"{SUMMARY} [data-islem=final]")
+    assert "Final dönem (29.11.2024 – 27.11.2026)" in app.page.inner_text("#aday-tablosu .aday-notlari")
     assert app.problems == []
 
 
@@ -260,7 +263,6 @@ def test_old_candidate_with_a_smoothed_series_says_why_it_is_invalid(app):
     open_research(app)
     run_research(app)
     select_row(app, "eski_guven")
-    assert app.page.is_disabled(f"{SUMMARY} [data-islem=final]")
     detail = candidate_report(app)
     assert "tuketici_guveni_de serisinin geçmiş değerleri sonradan değişiyor" in detail
     assert "Geleceğe bakma testi geçti" not in detail

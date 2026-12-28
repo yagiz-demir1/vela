@@ -13,6 +13,7 @@ import { button, figures, originLine, reportBody, subtitle } from './report-cont
 import { examView, isWorkshop, readSource, runItem } from './report-source.js';
 import { closeCount, closeReport, openReport } from './report-window.js';
 import { openResearchCandidate, sendToBacktest } from './research.js';
+import { readExam, strategyExam } from './strategy-exam.js';
 
 export const KINDS = { tek: 'Tek sembol', toplu: 'Toplu test', tarama: 'Tarama (en iyi)', capraz: 'Çapraz test', atolye: 'Atölye', parametre: 'Parametre arama (en iyi)' };
 const isHourly = (item) => HOURLY_BARS.includes(item.assumptions?.timeframe);
@@ -58,7 +59,7 @@ function actionRow(item, source, { openCode }) {
   row.append(...sendButtons(item, source, (text) => { note.textContent = text; }));
   if (isWorkshop(item)) {
     row.append(button('Atölyede aç', 'atolyede-ac', () => openResearchCandidate(item.session_id, item.candidate_id),
-      'Kaydet, final dönemi ve öteki adaylar orada'));
+      'Kaydet, takibe al ve öteki adaylar orada'));
   } else if (openCode) row.append(button('Kodu aç', 'ac', () => openCode(item)));
   return { row, note };
 }
@@ -108,7 +109,7 @@ let asked = 0; // son istenen rapor: geç gelen eski cevap üstüne yazmasın
 export async function showReport(item, tools) {
   const turn = ++asked;
   const closings = closeCount();
-  const [source, rows] = await Promise.all([readSource(item), tools.rows ? tools.rows() : fetchHistory()]);
+  const [source, rows, tested] = await Promise.all([readSource(item), tools.rows ? tools.rows() : fetchHistory(), readExam(item)]);
   const view = await examView(item, source, rows);
   if (turn !== asked || closings !== closeCount()) return;
   const inside = {
@@ -133,17 +134,20 @@ export async function showReport(item, tools) {
       line.append(name, about, close);
       const { row, note } = actions(item, source, tools);
       const origin = originLine(item, rows, inside);
-      for (const part of [about, row, note, ...origin, close]) part.dataset.sonra = '';
-      head.append(line, row, note, ...origin, figures(item));
+      const exam = strategyExam(item, view, tested);
+      const measures = element('div', 'rapor-olcu-satiri');
+      measures.append(figures(item), exam.action);
+      for (const part of [about, row, note, ...origin, close, exam.action, exam.place]) part.dataset.sonra = '';
+      head.append(line, row, note, ...origin, measures, exam.place);
       const body = element('div', 'rapor-govdesi');
-      const { nodes, draw } = reportBody(item, source, view, rows, inside);
+      const { nodes, draw } = reportBody(item, source, exam.section, rows, inside);
       for (const part of nodes.slice(1)) part.dataset.sonra = '';
       body.append(...nodes);
       const remove = removeRow(item, tools);
       for (const part of remove) part.dataset.sonra = '';
       report.append(head, body, ...remove);
       const chart = draw?.() ?? null;
-      return () => chart?.remove();
+      return () => { exam.dispose(); chart?.remove(); };
     },
   });
 }

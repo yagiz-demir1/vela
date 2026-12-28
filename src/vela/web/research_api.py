@@ -547,15 +547,4 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
 
-    @app.post("/api/research/candidates/{candidate_id}/final")
-    def research_final(request: Request, candidate_id: int) -> dict:
-        check_own_page(request)
-        try:
-            candidate = store.get_candidate(results_db, candidate_id)
-            if store.get_session(results_db, candidate["session_id"])["source"] == "sinav":  # G-2020: kapısı strateji testi
-                raise HTTPException(400, "Final dönemi bu aday için yalnız strateji testinde açılır.")
-            return open_final(candidate_id)
-        except KeyError as exc:
-            raise HTTPException(404, str(exc)) from None
-
     return ResearchEngine(measure, chance, open_final)

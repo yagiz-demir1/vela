@@ -2,7 +2,7 @@
 // ideal sayıları bulalım"; Strateji fikirleri ile Çapraz test arasında). Kayıtlı strateji (ya da editördeki kod)
 // seçilir, koddaki sayı parametreleri için başlangıç/bitiş/adım yazılır; her kombinasyon araştırma oturumunda bir aday
 // olarak (`source: "parametre"`, G-829) seçilen sembollerde test edilir. Sonuçlar parametre sütunlarıyla, Sharpe'a
-// göre sıralı; satır özetini açar (G-1852), "Raporu aç" ayarın raporunu büyüyen pencerede (G-1823); kaydet ve final
+// göre sıralı; satır özetini açar (G-1852), "Raporu aç" ayarın raporunu büyüyen pencerede (G-1823); kaydetme
 // "Atölyede aç"la.
 // G-844: grafik altındaki Tarama sekmesi kaldırıldı; sağlamlık haritası ve sağlam bölge burada (param-map.js).
 // G-1011: ayarların altında en iyi ayar, bütün ayarların ortalaması ve al-tut yan yana.

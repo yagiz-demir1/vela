@@ -190,23 +190,6 @@ def test_overwrite_is_asked_on_the_button_that_does_it(backtest):
     assert all("409" in problem for problem in backtest.problems), backtest.problems
 
 
-def test_finished_final_test_leaves_another_open_report_alone(app):
-    held = []
-    app.page.route("**/final", lambda route: held.append(route))
-    open_research(app)
-    run_research(app)
-    select_row(app, "RSI dönüşü")
-    app.page.click(f"{SUMMARY} [data-islem=final]")
-    app.page.click(f"{SUMMARY} [data-islem=final]")
-    select_row(app, "Ortalama üstü")
-    candidate_report(app)
-    with app.page.expect_response("**/final", timeout=60_000):
-        held[0].continue_()
-    app.page.wait_for_timeout(1_500)  # rapor değişseydi bu sürede değişirdi
-    assert app.page.inner_text(f"{REPORT} h2") == "Ortalama üstü"
-    assert app.problems == []
-
-
 def test_evidence_tip_is_not_cut_by_the_tracking_table(app):
     app.open()
     app.open_workshop("arastirma")

@@ -280,14 +280,8 @@
         </div>
         <span class="bosluk"></span>
         <div class="menulu-dugme">
-          <button type="button" id="test-ayarlari" class="dugme" aria-haspopup="true" aria-expanded="false" title="Test dönemi, işlem maliyeti, varsayımlar ve risk kuralları">⚙ <span id="test-ayar-ozet">Test ayarları</span> ▾</button>
+          <button type="button" id="test-ayarlari" class="dugme" aria-haspopup="true" aria-expanded="false" title="Mum boyu, tarih aralığı, işlem maliyeti, varsayımlar ve risk kuralları">⚙ <span id="test-ayar-ozet">Test ayarları</span> ▾</button>
           <div id="test-ayar-menusu" class="menu test-ayar-menusu">
-            <label class="alan-etiketi">Dönem
-              <select id="strateji-donem" class="kucuk-kontrol" aria-label="Test dönemi">
-                <option value="gelistirme" selected>Geliştirme</option>
-                <option value="final">Final</option>
-              </select>
-            </label>
             <label class="alan-etiketi" title="Saatlik: karar mumun kapanışında, işlem sonraki mumun açılışında; sadece kripto çiftlerinde ve geliştirme döneminde. Haftalık: karar haftanın son işlem gününün kapanışında.">Mum
               <select id="strateji-mum" class="kucuk-kontrol" aria-label="Testin mum boyu">
                 <option value="1d" selected>Günlük</option>
@@ -313,7 +307,7 @@
                 </ul>
               </div>
               <button type="button" id="test-araligi-temizle" class="dugme" title="Tarihleri sil: varsayılan dönem test edilir">Tarihleri temizle</button>
-              <p id="test-araligi-varsayilan" class="soluk-not test-araligi-notu">Boş bırakılırsa seçili dönemin tamamı test edilir; 1995 öncesi sadece göstergeleri ısıtır.</p>
+              <p id="test-araligi-varsayilan" class="soluk-not test-araligi-notu">Boş bırakılırsa geliştirme döneminin tamamı test edilir; 1995 öncesi sadece göstergeleri ısıtır.</p>
               <p id="test-araligi-eski" class="soluk-not test-araligi-notu" hidden></p>
             </div>
             <label class="alan-etiketi">Maliyet
@@ -359,8 +353,6 @@
           <div id="strateji-ozet" class="strateji-ozet">
             <p class="soluk-not">Kodu yazıp <strong>Test et</strong>'e bas: seçili sembolün günlük verisinde test edilir, sonuç burada görünür.</p>
           </div>
-          <div id="final-uyarisi" class="uyari-kutusu" hidden>Final dönemi seçili: bu, ayrılmış veridir. Sadece en sonda, bir kez kontrol için bak; her test "final" denemesi olarak kaydedilir.</div>
-          <div id="final-bakis" class="uyari-kutusu" role="status" hidden></div>
           <div id="strateji-notlar" class="strateji-notlar"></div>
           <div id="strateji-durum" class="strateji-durum" role="status" data-durum="bos"></div>
         </div>

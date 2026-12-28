@@ -19,7 +19,7 @@ import { comparisonTable } from './compare-table.js';
 const MAX_STRATEGIES = 8;
 const PERIOD_NAMES = { gelistirme: 'Geliştirme', final: 'Final' };
 const compare = {
-  getCode: () => '', getCost: () => 10, onOpenSymbol: () => {}, getSymbol: () => '', getPeriod: () => 'gelistirme',
+  getCode: () => '', getCost: () => 10, onOpenSymbol: () => {}, getSymbol: () => '',
   showComparison: () => {}, running: false, mode: 'toplu',
 };
 
@@ -198,7 +198,7 @@ async function runSingle(values) {
     const strategies = [];
     for (const value of values) strategies.push({ code: await codeFor(value) });
     const result = await postStrategyCompare({
-      symbol, strategies, period: compare.getPeriod(), cost_bps: compare.getCost(), assumptions: getAssumptions(),
+      symbol, strategies, cost_bps: compare.getCost(), assumptions: getAssumptions(),
       risk: getRisk(),
     });
     renderSingle(result);
@@ -270,8 +270,8 @@ async function run(event) {
   }
 }
 
-export function setupStrategyCompare({ getCode, getCost, onOpenSymbol, getSymbol, getPeriod, showComparison }) {
-  Object.assign(compare, { getCode, getCost, onOpenSymbol, getSymbol, getPeriod, showComparison });
+export function setupStrategyCompare({ getCode, getCost, onOpenSymbol, getSymbol, showComparison }) {
+  Object.assign(compare, { getCode, getCost, onOpenSymbol, getSymbol, showComparison });
   $('toplu-karsilastir').addEventListener('click', () => openDialog('toplu'));
   $('strateji-karsilastir').addEventListener('click', () => {
     if (HOURLY_BARS.includes($('strateji-mum').value)) setSingleStatus('Karşılaştırma saatlik mumla çalışmaz; Test ayarlarında mumu Günlük ya da Haftalık seç.', 'hata');

@@ -116,6 +116,10 @@ export function exams(view) {
   ];
 }
 
+const IN_STRATEGY_TEST = ['Şans testi', 'Komşu ayarlar', 'Başka semboller', 'Final dönem'];
+/** Strateji testinin dört adımının karşılığı olmayan sınavlar. */
+export const otherExams = (view) => exams(view).filter(({ name }) => !IN_STRATEGY_TEST.includes(name));
+
 /** Kaç sınav geçti, kaldı, ölçülmedi ("orta" kalmış sayılmaz, ayrıca sayılmaz). */
 export function examSummary(list) {
   const count = (status) => list.filter((item) => item.status === status).length;

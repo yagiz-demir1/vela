@@ -11,6 +11,8 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from final_period import open_final
+
 from vela.engine.orders import emir, prepared_orders
 from vela.strategies.sandbox import run_strategy_code
 from vela.ui import saved_strategies, watchlists
@@ -145,7 +147,7 @@ def test_workshop_equals_the_single_test_and_opens_its_final(client):
     held = found["details"]["symbols"][0]
     assert 0 < held["exposure"] < 1 and held["days_held"] <= len(frame("AAPL").loc[:"2021-12-31"])
     assert any("Emirler gün içinde" in note for note in found["notes"])
-    final = client.post(f"/api/research/candidates/{candidate['id']}/final", headers=OWN)
+    final = open_final(client, candidate['id'])
     assert final.status_code == 200, final.text
     assert final.json()["first_date"] >= "2022-01-01" and final.json()["orders"]
 
