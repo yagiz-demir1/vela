@@ -8,20 +8,12 @@ import { $, element, messageRow, setBoxStats, setBoxStatus, statBox } from './do
 import { ownText } from './event-parts.js';
 import { locale } from './i18n.js';
 import { dayText } from './news-days.js';
-import { commitFormula, conditionText, hasConditions, loadScanPresets, openScanPanel, setConditions, setupScanPresets } from './scan-presets.js';
+import { commitFormula, hasConditions, loadScanPresets, openScanPanel, setupScanPresets } from './scan-presets.js';
 import { setValuationSymbols, setupValuation } from './scan-valuation.js';
 import { loadScanSectors, setupScanRequest } from './scan-request.js';
 import { sortableTable } from './sort-table.js';
 import { trackBar } from './track-bar.js';
 
-const EXAMPLES = [ // hazır koşulun kimliği ve sayıları (vela.scan.presets)
-  ['200 günlük ortalamanın üstünde', [['fiyat_sma_ustu', [200]]]],
-  ['RSI 30\'un altında', [['rsi_alti', [14, 30]]]],
-  ['Altın kesişim bugün', [['sma_kesisim_yukari', [50, 200]]]],
-  ['Trendde ama geri çekilmiş', [['fiyat_sma_ustu', [200]], ['rsi_alti', [14, 40]]]],
-  ['Hacim ortalamanın 2 katı', [['hacim_kat', [2, 20]]]],
-  ['20 günün zirvesi', [['zirve', [20]]]],
-];
 const MAX_SCORE = 69; // G-603: puandaki koşul sayısı
 const COLUMNS = ['symbol', 'name', 'close', 'degisim', 'rsi14', 'sma200_uzaklik', 'puan'];
 
@@ -33,6 +25,7 @@ let results = []; // son taramanın satırları
 let lastDay = ''; // en yeni satırın günü
 let marketDays = new Map(); // pazar → o pazarın en yeni günü; kendi pazarının gerisinde kalan satır işaretlenir
 let sorting = null;
+let offered = false; // hazır taramalar ilk açılışta bir kez kendiliğinden açılır
 let request = 0; // geç gelen eski tarama yenisini ezmesin
 
 function setStatus(text, kind) {
@@ -141,16 +134,6 @@ function clearError() {
   if ($('tarama-durum').dataset.durum === 'hata') setStatus('', 'bos');
 }
 
-function renderExamples() {
-  $('tarama-ornekleri').replaceChildren(...EXAMPLES.map(([label, conditions]) => {
-    const button = element('button', 'arsiv-dugme', label);
-    button.type = 'button';
-    button.title = conditionText(conditions);
-    button.addEventListener('click', () => { if (setConditions(conditions)) run(); });
-    return button;
-  }));
-}
-
 function openChart(symbol) {
   showPage(null);
   openSymbol(symbol);
@@ -158,9 +141,9 @@ function openChart(symbol) {
 
 async function loadPage() {
   const ready = await loadScanPresets(); // G-520: kutucuklar evren listesinden önce gelir (sayfa hazır olduğunda geri yüklenmiş olsun)
-  if (ready && !$('tarama-ornekleri').children.length) {
-    renderExamples();
-    if (!hasConditions()) openScanPanel('ornek'); // ilk açılışta seçilecek bir şey görünsün
+  if (ready && !offered) {
+    offered = true;
+    if (!hasConditions()) openScanPanel('hazir'); // ilk açılışta seçilecek bir şey görünsün
   }
   await loadUniverses();
   await loadScanSectors();
@@ -175,7 +158,7 @@ export function setupScannerPage({ onOpenSymbol } = {}) {
   $('tarama-kosulu').addEventListener('keydown', (event) => {
     if (event.key === 'Enter') run();
   });
-  setupScanPresets({ onConditionChange: clearError });
+  setupScanPresets({ onConditionChange: clearError, onRunScan: run });
   setupScanRequest();
   setupValuation({ onOpenSymbol: openChart });
 }

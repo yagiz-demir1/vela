@@ -267,6 +267,7 @@ export const TOPICS = [
     covers: ['sayfa:tarayici'],
     text: [
       'Koşulları seçersin; listedeki her sembolün son günlük mumunda denenir.',
+      '"Hazır taramalar"da birine basınca seçili listede hemen taranır; "Düzenle" önce sayıları değiştirtir. Teknik olanlar "Gelişmiş" altındadır.',
       '"+ Koşul" hazır koşulları verir; aralarındaki "ve"ye basınca "veya" olur. "Yazıyla tarif et" düz cümleyi bağlı yapay zekana formüle çevirtir.',
       'Sonuçta "Ucuzluk" bulunanları kendi 10 yıllık geçmişi ve sektörüyle karşılaştırır (ilk 30 hisse).',
       '"Formül"e fiyat, gösterge, makro ve finansal oran fonksiyonlarıyla kendi koşulunu yazabilirsin (ör. rsi(close, 14) < 30).',
@@ -288,6 +289,7 @@ export const TOPICS = [
     ],
     siteText: [
       'Koşulları seçersin; listedeki her sembolün son günlük mumunda denenir.',
+      '"Hazır taramalar"da birine basınca seçili listede hemen taranır; "Düzenle" önce sayıları değiştirtir. Teknik olanlar "Gelişmiş" altındadır.',
       '"+ Koşul" hazır koşulları verir; aralarındaki "ve"ye basınca "veya" olur.',
       'Sonuçta "Ucuzluk" bulunanları kendi 10 yıllık geçmişi ve sektörüyle karşılaştırır (ilk 30 hisse).',
       '"Formül"e fiyat, gösterge, makro ve finansal oran fonksiyonlarıyla kendi koşulunu yazabilirsin (ör. rsi(close, 14) < 30).',

@@ -555,5 +555,8 @@ def test_overview_and_symbols(assistant):
     listed = assistant.use("scan_presets")["names"]
     first = next(iter(listed.values()))[0]
     assert "formula" in assistant.use("scan_presets", find=first)["columns"]
+    # G-2010: ekrandaki sade ad ve eski teknik ad aynı koşulu bulur
+    for words in ("çok düşmüş", "RSI eşiğin altında"):
+        assert "rsi_alti" in str(assistant.use("scan_presets", find=words))
     coverage = rows_of(assistant.use("data_coverage", symbols=["^NDX", "YOK"]))
     assert coverage[0]["test_to"] == "2021-12-31" and coverage[1]["error"]

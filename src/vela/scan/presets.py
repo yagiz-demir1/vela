@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import math
 
+from vela.scan.preset_names import NAMES, PURPOSES
+
 
 def _p(name: str, default: float, low: float, high: float, step: float = 1) -> dict:
     return {"name": name, "default": default, "min": low, "max": high, "step": step}
@@ -33,7 +35,7 @@ UNUSUAL_MOVE = f"highest(abs({RETURN}) / max(shift(stdev({RETURN}, 60), 1), 0.00
 OPPORTUNITY = ("(fk_yuzdelik() < {0} or pddd_yuzdelik() < {0}) and sma(volume, 5) > {1} * sma(volume, 50) and "
                + UNUSUAL_MOVE.replace("{0}", "{2}") + " and sektor_rsi_fark(14) < -{3}")
 
-# (grup, [(kimlik, başlık, kalıp, [sayılar])])
+# (teknik grup, [(kimlik, teknik ad, kalıp, [sayılar], kaynak notu)]). Ekrandaki ad ve amaç grubu: `preset_names` (G-2010).
 GROUPS: list[tuple[str, list[tuple[str, str, str, list[dict]]]]] = [
     ("Ortalamalar", [
         ("fiyat_sma_ustu", "Fiyat ortalamanın üstünde", "close > sma(close, {0})", [DAYS(200)]),
@@ -297,12 +299,18 @@ GROUPS.append(COMMUNITY)
 _BY_ID = {item[0]: item for _, items in GROUPS for item in items}
 
 
+def _entry(item: tuple) -> dict:
+    name, hint = NAMES[item[0]]
+    return {"id": item[0], "label": name, "hint": hint, "term": item[1], "formula": item[2],
+            "params": [dict(p) for p in item[3]], "note": item[4] if len(item) > 4 else ""}
+
+
 def catalog() -> list[dict]:
-    """Menü için gruplar: [{"name", "items": [{"id", "label", "formula", "params"}]}]."""
-    return [{"name": name, "items": [{"id": item[0], "label": item[1], "formula": item[2],
-                                      "params": [dict(p) for p in item[3]], "note": item[4] if len(item) > 4 else ""}
-                                     for item in items]}
-            for name, items in GROUPS]
+    """Taramalar: önce ilk ekranın amaç grupları, sonra kalanlar teknik gruplarıyla (`advanced`); her koşul bir kez."""
+    first = {key for _, keys in PURPOSES for key in keys}
+    return ([{"name": name, "advanced": False, "items": [_entry(_BY_ID[key]) for key in keys]} for name, keys in PURPOSES]
+            + [{"name": name, "advanced": True, "items": [_entry(item) for item in items if item[0] not in first]}
+               for name, items in GROUPS])
 
 
 def _number_text(value: float) -> str:
@@ -313,7 +321,8 @@ def render(key: str, values: list) -> str:
     """Hazır koşulu verilen sayılarla formül metnine çevirir; sayı eksik ya da aralık dışıysa ValueError."""
     if key not in _BY_ID:
         raise ValueError(f"Bilinmeyen hazır koşul: {key}")
-    _, label, formula, params = _BY_ID[key][:4]
+    _, _, formula, params = _BY_ID[key][:4]
+    label = NAMES[key][0]
     if len(values) != len(params):
         raise ValueError(f"{label}: {len(params)} sayı gerekir")
     texts = []
