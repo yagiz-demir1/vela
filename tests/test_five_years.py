@@ -138,7 +138,8 @@ def test_api_measures_the_news_of_market_sector_and_company(tmp_path, monkeypatc
     monkeypatch.setattr(news_files, "read", lambda name: [row | {"title": titles[name]}])
     answer = make_client(tmp_path, monkeypatch, stormy(closes), events=earnings).get("/api/causality/PLD").json()
     assert [(event["layer"], event.get("kind") or event["title"]) for event in answer["events"]] == [
-        ("market", "Borsa"), ("sector", "REIT stocks slide"), ("company", "earnings"), ("company", "Şirket")]
+        ("market", "Borsa"), ("sector", "REIT stocks slide"), ("company", "earnings")]
+    assert answer["events"][2]["more"] == [{"title": "Şirket", "url": "https://example.com/a"}]  # bilanço günündeki haber aynı olayda (G-2003)
     assert answer["events"][2]["eps_actual"] == 0.5
     assert answer["events"][0]["shares"]["company"] < -11
     sector = make_client(tmp_path / "2", monkeypatch, stormy(closes), events=earnings).get("/api/causality/PLD?sector=true").json()
@@ -156,13 +157,14 @@ def test_sector_news_must_name_the_shares_of_the_sector(tmp_path, monkeypatch, c
 def test_only_the_news_that_was_read_and_explains_the_day_is_kept(tmp_path, monkeypatch, closes):
     row = {"day": str(SHOCK.date()), "time": f"{SHOCK.date()}T14:00", "url": "https://example.com/a", "why": "Press sentence.", "why_url": "https://example.com/b"}
     news = [row | {"title": "Weather", "sites": 90}, row | {"title": "Bank failure", "sites": 9}]
-    record = {"area": "US", "day": str(SHOCK.date()), "time": f"{SHOCK.date()}T14:00", "on": str(SHOCK.date()), "title": "Bank failure", "sign": -1, "why": {"tr": "Yorum.", "en": "Comment.", "de": "Kommentar."}}
+    record = {"area": "US", "day": str(SHOCK.date()), "time": f"{SHOCK.date()}T14:00", "on": str(SHOCK.date()), "title": "Bank failure", "sign": -1,
+              "name": {"tr": "Banka battı", "en": "Bank fails", "de": "Bankpleite"}, "why": {"tr": "Yorum.", "en": "Comment.", "de": "Kommentar."}}
     monkeypatch.setattr(news_files, "read", lambda name: news if name.startswith("alan/us") else [])
     monkeypatch.setattr(news_verdicts, "UNTIL", str(SHOCK.date()))
     monkeypatch.setattr(news_verdicts, "records", lambda: [record])
     answer = make_client(tmp_path, monkeypatch, stormy(closes), events=earnings).get("/api/causality/PLD").json()
     [event] = [event for event in answer["events"] if event["layer"] == "market"]
-    assert (event["title"], event["why"], event["read"], event["why_url"]) == ("Bank failure", record["why"], True, None)
+    assert (event["title"], event["headline"], event["why"], event["read"], event["why_url"]) == (record["name"], "Bank failure", record["why"], True, None)
 
 
 def test_company_news_dated_a_day_early_moves_to_the_minute_it_was_seen(tmp_path, monkeypatch, closes):
@@ -170,7 +172,7 @@ def test_company_news_dated_a_day_early_moves_to_the_minute_it_was_seen(tmp_path
     monkeypatch.setattr(news_files, "read", lambda name: [row] if name.startswith("sembol/") else [])
 
     def times(folder: str) -> list[str]:
-        answer = make_client(tmp_path / folder, monkeypatch, stormy(closes), events=earnings).get("/api/causality/PLD").json()
+        answer = make_client(tmp_path / folder, monkeypatch, stormy(closes), events=lambda symbol: {"history": None, "earnings": None}).get("/api/causality/PLD").json()
         return [event["time"] for event in answer["events"] if event.get("title") == "Şirket"]
 
     assert f"{SHOCK.date()}T14:00" not in times("1")

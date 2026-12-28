@@ -29,11 +29,13 @@ function after({ days, close }, event) {
   return row;
 }
 
+/** Kaynaklar: başlığı çevrilmiş olayda basının kendi başlığı bağlantıda yazar. */
 function links(event) {
   const row = element('p', 'nedensel-haber-kaynak');
   for (const url of new Set([event.url, event.why_url])) {
     if (!/^https?:\/\//.test(url ?? '')) continue;
-    const link = ownText('a', '', `${siteOf(url)} ↗`);
+    const headline = url === event.url ? event.headline : null;
+    const link = ownText('a', '', `${headline ? `${headline} · ` : ''}${siteOf(url)} ↗`);
     Object.assign(link, { href: url, target: '_blank', rel: 'noopener' });
     row.append(link);
   }
@@ -48,6 +50,13 @@ function reason(event, answer) {
   if (!why) return [element('p', 'nedensel-soluk', 'Haberlerde sebep yazmıyor')];
   if (typeof why === 'string') return [ownText('blockquote', '', why)];
   return [element('small', 'nedensel-soluk', read ? 'Yapay zekâ yorumu' : 'Haberlere göre'), ownText('p', 'nedensel-gerekce', why[languageChoice()])];
+}
+
+/** Aynı günün öbür haberi: başlığı, varsa sebebi ve kaynağı. */
+function other(event, answer) {
+  const box = element('section', 'nedensel-ayni-gun');
+  box.append(ownText('h3', '', eventTitle(event)), ...(event.why ? reason(event, answer) : []), links(event));
+  return box;
 }
 
 /** Kutunun yerinden pencerenin yerine kırpma: içerik ezilmeden büyür. */
@@ -83,7 +92,7 @@ export function openNewsEvent(event, { answer, layerName, shares, card, closed }
   top.append(sign(event.layer), layerName, ownText('span', 'nedensel-soluk', rangeText('full', event.day, event.day)),
     ...(event.sites ? [span('nedensel-soluk', `${event.sites} sitede`)] : []), shut);
   const body = element('div', 'nedensel-olay-ic');
-  body.append(...reason(event, answer), shares, after(answer, event), links(event));
+  body.append(...reason(event, answer), shares, after(answer, event), links(event), ...(event.more ?? []).map((row) => other(row, answer)));
   const heading = ownText('h2', '', eventTitle(event));
   heading.id = 'nedensel-olay-adi';
   dialog.setAttribute('aria-labelledby', heading.id);

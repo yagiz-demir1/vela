@@ -115,9 +115,9 @@ def test_gunde_tek_sirket_kaydi_kalir_onemli_olan():
     assert [name for *_, name in names(rows)] == ["İhale Süreci / Sonucu: Kazanıldı"]
 
 
-def test_olay_listesinde_haberin_yaninda_durur():
+def test_gunun_haberi_sirket_kaydinin_kutusundadir():
     press = {"day": str(SHARP.date()), "time": f"{SHARP.date()}T08:00", "title": "Haber", "url": "https://example.com/h", "sites": 4}
     own = company_events.choose([report(SHARP, eps_estimate=1.0, eps_actual=0.5)], measured())
-    first, second = news_effects.events(DAYS, "THYAO.IS", measured(), {"company": [press]}, own=own)
+    [first] = news_effects.events(DAYS, "THYAO.IS", measured(), {"company": [press]}, own=own)
     assert (first["layer"], first["kind"], first["eps_actual"], first["day"], first["move"]) == ("company", "earnings", 0.5, str(SHARP.date()), -6.0)
-    assert second["title"] == "Haber" and "session" not in first
+    assert [row["title"] for row in first["more"]] == ["Haber"] and "session" not in first
