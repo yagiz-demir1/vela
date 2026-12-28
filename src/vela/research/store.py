@@ -132,9 +132,9 @@ def get_session(db_path: str, session_id: int) -> dict:
 
 
 def list_sessions(db_path: str, limit: int = 20) -> list[dict]:
-    """En yeni oturumlar önce."""
+    """En yeni oturumlar önce; strateji testinin ("sinav", G-2020) kendi ölçümleri listede yer almaz."""
     with closing(_connect(db_path)) as conn:
-        rows = conn.execute("SELECT * FROM research_sessions ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        rows = conn.execute("SELECT * FROM research_sessions WHERE source IS NOT 'sinav' ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
     return [_session_row(row) for row in rows]
 
 
@@ -300,7 +300,7 @@ def history_rows(db_path: str, limit: int = 5000) -> list[dict]:
             " json_extract(c.result, '$.metrics.trades') AS trades,"
             " json_extract(c.result, '$.benchmark.sharpe') AS hold, json_extract(c.result, '$.lookahead') AS lookahead"
             " FROM research_candidates c JOIN research_sessions s ON s.id = c.session_id"
-            " WHERE c.result IS NOT NULL AND s.source != 'parametre' ORDER BY c.id DESC").fetchall()
+            " WHERE c.result IS NOT NULL AND s.source NOT IN ('parametre', 'sinav') ORDER BY c.id DESC").fetchall()
         good = [row["id"] for row in light if promising({"sharpe": row["sharpe"], "trades": row["trades"]},
                                                           {"sharpe": row["hold"]}, row["lookahead"])]
         weak = sorted(set(row["id"] for row in light) - set(good), reverse=True)
@@ -485,6 +485,13 @@ def get_candidate(db_path: str, candidate_id: int) -> dict:
     if row is None:
         raise KeyError(f"Aday yok: {candidate_id}")
     return _candidate_row(row)
+
+
+def final_candidates(db_path: str) -> list[dict]:
+    """Final dönemi açılmış adaylar: `{id, code, session_id}` (G-2020: aynı strateji ikinci kez açmasın)."""
+    with closing(_connect(db_path)) as conn:
+        return [dict(row) for row in conn.execute(
+            "SELECT id, code, session_id FROM research_candidates WHERE final IS NOT NULL ORDER BY id")]
 
 
 def set_final(db_path: str, candidate_id: int, final: dict) -> None:

@@ -36,10 +36,21 @@ def _axis_values(values: list[Any]) -> list[Any]:
     return unique  # sayı olmayan değerler yazıldığı sırada
 
 
-def _label(score: int | None) -> str | None:
+def label(score: int | None) -> str | None:
     if score is None:
         return None
     return "sağlam" if score >= ROBUST else ("orta" if score >= MEDIUM else "kırılgan")
+
+
+def kept_score(center: float, around: list[float | None]) -> int | None:
+    """Ortadaki ayarın Sharpe'ını komşularının ortalama ne kadar koruduğu (0–100). None: hata veren komşu, 0 sayılır.
+    Ortadaki ayar en iyisi olmak zorunda değildir (G-2020: kullanıcının kendi ayarı). Komşu yoksa None."""
+    if not around:
+        return None
+    if center <= 0:
+        return 0
+    kept = [0.0 if value is None else min(max(value / center, 0.0), 1.0) for value in around]
+    return math.floor(100 * sum(kept) / len(kept) + 1e-9)  # aşağı: 69,5 "sağlam" sayılmasın
 
 
 def robustness_map(combos: list[dict[str, Any]], grid: dict[str, list[Any]],
@@ -87,13 +98,7 @@ def robustness_map(combos: list[dict[str, Any]], grid: dict[str, list[Any]],
     best_sharpe = working[best_at]
     around_best = neighbors(best_at)
     values_around = [cells[w] for w in around_best]
-    if not around_best:
-        score = None
-    elif best_sharpe <= 0:
-        score = 0
-    else:
-        kept = [0.0 if v is None else min(max(v / best_sharpe, 0.0), 1.0) for v in values_around]
-        score = math.floor(100 * sum(kept) / len(kept) + 1e-9)  # aşağı: 69,5 "sağlam" sayılmasın
+    score = kept_score(best_sharpe, values_around)
     present = [v for v in values_around if v is not None]
     best = {
         "params": params_at[best_at],
@@ -145,7 +150,7 @@ def robustness_map(combos: list[dict[str, Any]], grid: dict[str, list[Any]],
     counted = list(working.values())
     return {
         "score": score,
-        "label": _label(score),
+        "label": label(score),
         "best": best,
         "plateau": plateau,
         "positive_share": sum(v > 0 for v in counted) / len(counted),

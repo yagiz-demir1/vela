@@ -61,3 +61,10 @@ class AiIdeasProposer(OwnCodeProposer):
     source = "arastirma"
     model = "yapay zekân"
     empty_message = "Bazı fikirler çalışmadı: hatalar aday satırlarında."
+
+
+class ExamProposer(OwnCodeProposer):
+    """Strateji testinin (G-2020) ölçtüğü kodlar: stratejinin kendisi ve komşu ayarları."""
+
+    source = "sinav"
+    model = "strateji testi"
