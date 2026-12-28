@@ -13,7 +13,8 @@ test('the button asks once, then stops, resumes, retries or shows', () => {
   assert.equal(buttonState(exam('durduruldu', { sans: PASS })).action, 'start');
   assert.equal(buttonState(exam('hata', { sans: { status: 'yok', error: 'x' } })).text, 'Yeniden dene');
   const failed = { sans: PASS, parametre: PASS, capraz: { status: 'yok', error: 'veri yok' }, final: { status: 'acilmadi', reason: ['capraz'] } };
-  assert.equal(buttonState(exam('bitti', failed)).text, 'Yeniden dene');
+  assert.deepEqual(buttonState(exam('bitti', failed)), { action: 'ask', text: 'Yeniden dene' }); // liste değiştirilebilsin
+  assert.equal(buttonState(exam('bitti', { ...failed, parametre: { status: 'yok', error: 'x' }, capraz: PASS })).action, 'start');
   assert.equal(buttonState(exam('bitti', { ...failed, capraz: { status: 'yok' } })).action, 'ask'); // az sembol: yeni liste eklenebilir
   assert.equal(buttonState(exam('bitti', { ...failed, capraz: PASS })).action, 'show');
 });

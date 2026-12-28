@@ -5793,7 +5793,7 @@
     "Gezgin yüklenemedi: {}": "Explorer konnte nicht geladen werden: {1}",
     "karşılaştırma: {}": "Vergleich: {1}",
     "Varsayılan ({}): geliştirme {} – {}; final (ayrılmış) {} – {}. Boş bırakılan tarih bu varsayılanı kullanır.": "Standard ({1}): Entwicklung {2} – {3}; final (zurückgehalten) {4} – {5}. Ein leeres Datum verwendet diesen Standard.",
-    "Bitiş tarihi ayrılmış dönemin içindeydi; test {} öncesinde bitti. Sonrası için dönemi Final seç.": "Das Enddatum lag im zurückgehaltenen Zeitraum; der Test endete vor {1}. Für spätere Daten wähle den Zeitraum Final.",
+    "Bitiş tarihi ayrılmış dönemin içindeydi; test {} öncesinde bitti. Sonrası yalnız rapordaki strateji testinde açılır.": "Das Enddatum lag im zurückgehaltenen Zeitraum; der Test endete vor {1}. Spätere Daten öffnen sich nur im Strategietest des Berichts.",
     "Başlangıç tarihi ayrılmış dönemden önceydi; test {} gününden başladı.": "Das Startdatum lag vor dem zurückgehaltenen Zeitraum; der Test begann am {1}.",
     "Final sınırı varsayılandan ({}) sonraya alındı: geliştirme dönemi saklanan verinin {} öncesine kadarki kısmını içeriyor. Bu veriye göre ayar yapmak aşırı uyum riskini artırır; sonucu ileride tutacak diye okuma.": "Die Final-Grenze wurde später als der Standard ({1}) gesetzt: Der Entwicklungszeitraum enthält die zurückgehaltenen Daten bis {2}. Abstimmen auf diesen Daten erhöht das Overfitting-Risiko; lies das Ergebnis nicht als wahrscheinlich haltbar.",
     "final sınırı: {}": "Final-Grenze: {1}",
@@ -6143,6 +6143,10 @@
     "{} günü açıldı. Aynı kod ve liste için yeniden koşmaz.": "Geöffnet am {1}. Für denselben Code und dieselbe Liste läuft es nicht erneut.",
     "Final verisi okunmadı. Geçilemeyen adım: {}, {}, {}.": "Die finalen Daten wurden nicht gelesen. Nicht bestandene Schritte: {1}, {2}, {3}.",
     "Final verisi okunmadı. Geçilemeyen adım: {}, {}.": "Die finalen Daten wurden nicht gelesen. Nicht bestandene Schritte: {1}, {2}.",
-    "Final verisi okunmadı. Geçilemeyen adım: {}.": "Die finalen Daten wurden nicht gelesen. Nicht bestandener Schritt: {1}."
+    "Final verisi okunmadı. Geçilemeyen adım: {}.": "Die finalen Daten wurden nicht gelesen. Nicht bestandener Schritt: {1}.",
+    "Bu testte final açılmadı. Geçilemeyen adım: {}.": "Das Finale wurde in diesem Test nicht geöffnet. Nicht bestandene Schritte: {1}.",
+    "Bu adayın finali {} günü açılmıştı.": "Das Finale dieses Kandidaten wurde am {1} geöffnet.",
+    "Bu testte final açılmadı. Geçilemeyen adım: {}, {}.": "Das Finale wurde in diesem Test nicht geöffnet. Nicht bestandene Schritte: {1}, {2}.",
+    "Bu testte final açılmadı. Geçilemeyen adım: {}, {}, {}.": "Das Finale wurde in diesem Test nicht geöffnet. Nicht bestandene Schritte: {1}, {2}, {3}."
   }
 }

@@ -272,6 +272,16 @@ def test_candidate_that_already_opened_the_final_does_not_open_it_again(bench):
     assert result["steps"]["final"]["finalists"] == 1 and count_trials(b.db, "final") == 1
 
 
+def test_failed_strategy_says_when_its_final_was_opened_before(bench):
+    b = bench(flat=OTHERS)
+    record = b.candidate()
+    assert open_final(b.client, record.partition("-")[2]).status_code == 200
+    final = b.run(record)["steps"]["final"]
+    assert final["status"] == "acilmadi" and final["reason"] == ["capraz"]
+    assert final["opened_at"] == store.get_candidate(b.db, int(record.partition("-")[2]))["final_at"]
+    assert "opened_at" not in b.run(b.candidate(MA.replace("20", "25")))["steps"]["final"]
+
+
 def test_history_record_can_be_tested_with_the_parameters_it_was_run_with(bench):
     b = bench()
     single = b.client.post("/api/strategy/test", headers=OWN, json={

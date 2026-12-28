@@ -104,8 +104,13 @@ function detail({ key, status, step }) {
   const box = element('div', 'adim-ayrintisi');
   if (step.error) box.append(line(step.error));
   else if (status === 'acilmadi') {
-    box.append(line(`Final verisi okunmadı. Geçilemeyen adım: ${step.reason.map((name) => STEPS[name]).join(', ')}.`),
-      line('Final hakkı harcanmadı, finale giren aday sayısı artmadı.', 'soluk-not'));
+    const failed = step.reason.map((name) => STEPS[name]).join(', ');
+    if (step.opened_at) { // finali G-2021'den önceki düğmeyle açılmış aday
+      box.append(line(`Bu testte final açılmadı. Geçilemeyen adım: ${failed}.`), line(`Bu adayın finali ${isoDay(step.opened_at.slice(0, 10))} günü açılmıştı.`, 'soluk-not'));
+    } else {
+      box.append(line(`Final verisi okunmadı. Geçilemeyen adım: ${failed}.`),
+        line('Final hakkı harcanmadı, finale giren aday sayısı artmadı.', 'soluk-not'));
+    }
   } else box.append(...details[key](step));
   return box;
 }
@@ -169,6 +174,7 @@ function examSection(view) {
       if (old) old.node.replaceWith(fresh); else steps.append(fresh);
       drawn.set(item.key, { text, node: fresh, item });
     }
+    if (list.childElementCount === found.length) return; // aynı sınavlar: açık "?" ve odak yerinde kalır
     list.replaceChildren(...found.map(({ name, status, text }) => {
       const box = element('li', `sinav-${status}`);
       box.dataset.sinav = status;
@@ -179,10 +185,12 @@ function examSection(view) {
   return { node, draw };
 }
 
-/** Başlamadan sorulan tek soru: çapraz testin listeleri. `onStart(listeler)`, `onCancel()`. */
-async function question(own, measured, { onStart, onCancel }) {
+/** Başlamadan sorulan tek soru: çapraz testin listeleri. `asked`: önceki seçim, `measured`: ölçülmüş, çıkarılamayan listeler. */
+async function question(own, asked, measured, { onStart, onCancel }) {
   const universes = (await fetchUniverses()).filter(({ count }) => count > 0);
-  const recommended = recommendedLists(universes.map(({ name }) => name), own);
+  const names = universes.map(({ name }) => name);
+  const recommended = recommendedLists(names, own);
+  const before = asked.filter((name) => names.includes(name));
   const box = element('section', 'sinav-sorusu');
   const choices = element('div', 'sinav-listeleri');
   const start = button('Testi başlat', 'testi-baslat', () => onStart(chosen()));
@@ -192,7 +200,7 @@ async function question(own, measured, { onStart, onCancel }) {
     const input = element('input');
     input.type = 'checkbox';
     input.value = name;
-    input.checked = measured.length ? measured.includes(name) : recommended.includes(name);
+    input.checked = (before.length ? before : recommended).includes(name);
     input.addEventListener('change', limit);
     const text = element('span', '', name);
     text.translate = false;
@@ -220,6 +228,7 @@ export function strategyExam(item, view, first) {
   let { exam } = first;
   let timer = null;
   let gone = false;
+  let lost = false; // son ilerleme okunamadı
   let stopping = false; // istendi ama süren çalıştırma bitmedi
   const part = examSection(view);
   const place = element('div', 'sinav-yeri');
@@ -249,15 +258,18 @@ export function strategyExam(item, view, first) {
   async function poll() {
     try {
       const next = await fetchStrategyExam(exam.id);
-      if (!gone) say('');
+      if (lost && !gone) say('');
+      lost = false;
       show(next);
     } catch (error) { // sunucuya ulaşılamadı: test orada sürüyor olabilir
+      lost = true;
       say(error.message);
       if (!gone) timer = setTimeout(poll, 5 * POLL_MS);
     }
   }
 
-  async function start(lists) {
+  /** `again`: sormadan sürdürme; reddedilirse (ör. listesi silinmiş) listeler sorulur. */
+  async function start(lists, again = false) {
     action.disabled = true;
     closeQuestion();
     say('');
@@ -267,6 +279,7 @@ export function strategyExam(item, view, first) {
     } catch (error) {
       say(error.message);
       action.disabled = false;
+      if (again && !gone) await ask();
     }
   }
 
@@ -277,7 +290,7 @@ export function strategyExam(item, view, first) {
     }
     action.disabled = true;
     try {
-      const box = await question(item.target, exam?.steps.capraz.measured ?? [],
+      const box = await question(item.target, exam?.lists ?? [], exam?.steps.capraz.measured ?? [],
         { onStart: start, onCancel: () => { closeQuestion(); action.focus(); } });
       place.append(box);
       box.querySelector('input:enabled')?.focus({ preventScroll: true });
@@ -299,7 +312,7 @@ export function strategyExam(item, view, first) {
     }
   }
 
-  const press = () => ({ ask, stop, show: showSteps, start: () => start(exam.lists) })[buttonState(exam).action]();
+  const press = () => ({ ask, stop, show: showSteps, start: () => start(exam.lists, true) })[buttonState(exam).action]();
 
   show(exam);
   return { action, place, section: part.node, dispose() { gone = true; clearTimeout(timer); } };

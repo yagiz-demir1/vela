@@ -159,6 +159,46 @@ def test_stop_button_waits_until_the_test_really_stops(app):
     assert app.page.is_enabled(BUTTON) and app.page.inner_text(BUTTON) == "Kaldığı yerden sürdür"
 
 
+def test_failed_stop_says_so_and_other_exams_stay_still(app):
+    """İlerleme yenilenirken durdurma hatası silinmez, öteki sınavların açık açıklaması kapanmaz."""
+    steps = {**WAITING, "sans": PASSED["sans"], "parametre": PASSED["parametre"], "capraz": {"status": "calisiyor"}}
+    app.page.route("**/api/strategy-exam/900", lambda route: route.fulfill(json=stored("calisiyor", steps)))
+    app.page.route("**/api/strategy-exam/900/stop", lambda route: route.fulfill(status=500, json={"detail": "Durdurulamadı (deneme)"}))
+    show_stored(app, stored("calisiyor", steps))
+    app.page.click(BUTTON)
+    app.page.wait_for_function("() => document.querySelector('.sinav-yeri').textContent.includes('Durdurulamadı (deneme)')")
+    app.page.focus(f"{DETAIL} .rapor-sinavlari li:last-child .soru")
+    for _ in range(2):
+        with app.page.expect_response("**/api/strategy-exam/900"):
+            pass
+    app.page.wait_for_timeout(100)
+    assert "Durdurulamadı (deneme)" in app.page.inner_text(f"{DETAIL} .sinav-yeri")
+    assert app.page.evaluate("() => document.activeElement.className") == "soru"
+
+
+@pytest.mark.parametrize("state", ["durduruldu", "bitti"])
+def test_lists_can_be_changed_when_one_no_longer_works(app, state):
+    """Silinen liste: sürdürme reddedilince ya da çapraz test ölçülemeyince listeler yeniden sorulur."""
+    cross = {"status": "bekliyor"} if state == "durduruldu" else {"status": "yok", "error": "Bilinmeyen ya da boş liste: Benim"}
+    exam = stored(state, {**WAITING, "sans": PASSED["sans"], "parametre": PASSED["parametre"], "capraz": cross}, lists=["Benim", "Emtia"])
+    show_stored(app, exam)
+    app.page.route("**/api/strategy-exam", lambda route: route.fulfill(status=400, json={"detail": "Bilinmeyen ya da boş liste: Benim"}))
+    app.page.click(BUTTON)
+    app.page.wait_for_selector(QUESTION)
+    assert app.page.eval_on_selector_all(f"{QUESTION} input:checked", "boxes => boxes.map((box) => box.value)") == ["Emtia"]
+    if state == "durduruldu":
+        assert "Bilinmeyen ya da boş liste" in app.page.inner_text(f"{DETAIL} .sinav-yeri")
+
+
+def test_final_opened_earlier_is_not_called_unread(app):
+    """Finali eski düğmeyle açılmış aday üç adımdan birinde kalırsa: "okunmadı" denmez, ne zaman açıldığı yazar."""
+    closed = {"status": "acilmadi", "reason": ["sans"], "opened_at": "2026-12-20T09:00:00+00:00"}
+    show_stored(app, stored(steps={**PASSED, "sans": {**PASSED["sans"], "status": "kaldi"}, "final": closed}))
+    app.page.click(f"{STEPS}[data-adim=final] > button")
+    text = app.page.inner_text(f"{STEPS}[data-adim=final] .adim-ayrintisi")
+    assert "20.12.2026" in text and "harcanmadı" not in text and "okunmadı" not in text
+
+
 def test_details_of_a_test_that_reached_the_final(app):
     show_stored(app, stored())
     texts = {}

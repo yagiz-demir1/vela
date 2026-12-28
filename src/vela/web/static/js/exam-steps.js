@@ -44,6 +44,7 @@ export function buttonState(exam) {
     return { action: 'stop', text: `Durdur · ${at < 0 ? steps.length : at + 1} / ${steps.length}` };
   }
   if (exam.status === 'durduruldu') return { action: 'start', text: 'Kaldığı yerden sürdür' };
+  if (exam.steps.capraz.error) return { action: 'ask', text: 'Yeniden dene' }; // listesi silinmiş olabilir: yeniden sorulur
   if (exam.status === 'hata' || steps.some(({ error }) => error)) return { action: 'start', text: 'Yeniden dene' };
   if (exam.steps.capraz.status === 'yok') return { action: 'ask', text: 'Çapraz teste liste ekle' }; // 5'ten az sembol: hüküm yok
   return { action: 'show', text: 'Sonucu göster' };

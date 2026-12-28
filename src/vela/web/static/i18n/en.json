@@ -5793,7 +5793,7 @@
     "Gezgin yüklenemedi: {}": "Explorer could not be loaded: {1}",
     "karşılaştırma: {}": "comparison: {1}",
     "Varsayılan ({}): geliştirme {} – {}; final (ayrılmış) {} – {}. Boş bırakılan tarih bu varsayılanı kullanır.": "Default ({1}): development {2} – {3}; final (held-out) {4} – {5}. A date left empty uses this default.",
-    "Bitiş tarihi ayrılmış dönemin içindeydi; test {} öncesinde bitti. Sonrası için dönemi Final seç.": "The end date was inside the held-out period; the test ended before {1}. For later dates, choose the Final period.",
+    "Bitiş tarihi ayrılmış dönemin içindeydi; test {} öncesinde bitti. Sonrası yalnız rapordaki strateji testinde açılır.": "The end date was inside the held-out period; the test ended before {1}. Later data opens only in the strategy test in the report.",
     "Başlangıç tarihi ayrılmış dönemden önceydi; test {} gününden başladı.": "The start date was before the held-out period; the test started on {1}.",
     "Final sınırı varsayılandan ({}) sonraya alındı: geliştirme dönemi saklanan verinin {} öncesine kadarki kısmını içeriyor. Bu veriye göre ayar yapmak aşırı uyum riskini artırır; sonucu ileride tutacak diye okuma.": "The final boundary was moved later than the default ({1}): the development period includes the held-out data up to {2}. Tuning on this data raises the risk of overfitting; don't read the result as likely to hold up.",
     "final sınırı: {}": "final boundary: {1}",
@@ -6143,6 +6143,10 @@
     "{} günü açıldı. Aynı kod ve liste için yeniden koşmaz.": "Opened on {1}. It does not run again for the same code and list.",
     "Final verisi okunmadı. Geçilemeyen adım: {}, {}, {}.": "The final data was not read. Steps not passed: {1}, {2}, {3}.",
     "Final verisi okunmadı. Geçilemeyen adım: {}, {}.": "The final data was not read. Steps not passed: {1}, {2}.",
-    "Final verisi okunmadı. Geçilemeyen adım: {}.": "The final data was not read. Step not passed: {1}."
+    "Final verisi okunmadı. Geçilemeyen adım: {}.": "The final data was not read. Step not passed: {1}.",
+    "Bu testte final açılmadı. Geçilemeyen adım: {}.": "The final was not opened in this test. Steps not passed: {1}.",
+    "Bu adayın finali {} günü açılmıştı.": "The final of this candidate had been opened on {1}.",
+    "Bu testte final açılmadı. Geçilemeyen adım: {}, {}.": "The final was not opened in this test. Steps not passed: {1}, {2}.",
+    "Bu testte final açılmadı. Geçilemeyen adım: {}, {}, {}.": "The final was not opened in this test. Steps not passed: {1}, {2}, {3}."
   }
 }

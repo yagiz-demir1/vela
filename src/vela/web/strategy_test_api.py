@@ -159,7 +159,7 @@ def chosen_range(period_prices: pd.DataFrame, period: str, cutoff: str | None, f
     if boundary is not None:
         if period == "gelistirme" and end is not None and end >= date.fromisoformat(boundary):
             note = (f"Bitiş tarihi ayrılmış dönemin içindeydi; test {boundary} öncesinde bitti. "
-                    "Sonrası için dönemi Final seç.")
+                    "Sonrası yalnız rapordaki strateji testinde açılır.")
         if period == "final" and start is not None and start < date.fromisoformat(boundary):
             note = f"Başlangıç tarihi ayrılmış dönemden önceydi; test {boundary} gününden başladı."
     selected = period_prices
