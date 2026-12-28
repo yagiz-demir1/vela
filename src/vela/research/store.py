@@ -49,7 +49,7 @@ PACE_SAMPLE = 50  # hız son bu kadar kombinasyondan ölçülür
 MIN_PACE_SAMPLE = 5  # önceki aramanın hızı en az bu kadar kombinasyonla kullanılır
 
 
-def _add_column(conn: sqlite3.Connection, name: str, kind: str, table: str = "research_sessions") -> None:
+def add_column(conn: sqlite3.Connection, name: str, kind: str, table: str = "research_sessions") -> None:
     """Sütunu ekler. Aynı anda açılan iki bağlantı ikisi de eksik görüp eklemeye çalışabilir (19.12, GitHub'da
     "duplicate column name" ile 500): öteki eklediyse hata yok sayılır."""
     try:
@@ -74,7 +74,7 @@ def _connect(db_path: str) -> sqlite3.Connection:
         columns = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
         for name, kind in wanted:
             if name not in columns:
-                _add_column(conn, name, kind, table)
+                add_column(conn, name, kind, table)
     return conn
 
 

@@ -6,6 +6,8 @@
 - `GET /api/strategy-exam/{id}`: test; sürerken adımın ilerlemesi `progress`te, bitince puanı `score`da (`research.exam_score`),
   programın yazdığı rapor `report`tadır (`research.exam_report`).
 - `POST /api/strategy-exam/{id}/stop`: durdurur; süren çalıştırma bitince durur.
+- `GET /api/strategy-exam/{id}/comment`: bağlı yapay zekânın gördüğü sonuç; `POST` aynı yola yorumunu yazar (`research.exam_comment`).
+  Yorum testle birlikte `comment`te gelir; adım yeniden ölçülünce silinir.
 
 Final dönemi yalnız ilk üç adımın hükmüyle ve aday başına bir kez okunur.
 """
@@ -13,16 +15,18 @@ Final dönemi yalnız ilk üç adımın hükmüyle ve aday başına bir kez okun
 import logging
 import threading
 from dataclasses import dataclass
+from datetime import date
 from typing import Callable
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from vela.data.history import default_test_start
 from vela.data.membership import INDEX_TAGS
 from vela.research import bars, exam, exam_store, store
 from vela.research.evaluate import NO_INTEREST_NOTE
+from vela.research.exam_comment import MAX_PART, PARTS, given, problem, version
 from vela.research.exam_report import report
 from vela.research.exam_score import score
 from vela.research.param_grid import code_params
@@ -48,6 +52,15 @@ log = logging.getLogger(__name__)
 class ExamStart(BaseModel):
     record: str = Field(pattern=ORIGIN_PATTERN)
     lists: list[str] = Field(min_length=1, max_length=MAX_LISTS)
+
+
+class ExamComment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    logic: str = Field(min_length=1, max_length=MAX_PART)
+    periods: str = Field(min_length=1, max_length=MAX_PART)
+    steps: str = Field(min_length=1, max_length=MAX_PART)
+    risks: str = Field(min_length=1, max_length=MAX_PART)
+    version: str = Field(max_length=20)  # okunan sonucun kimliği
 
 
 class Refused(Exception):
@@ -343,7 +356,7 @@ def register_exam_routes(app: FastAPI, *, results_db: str, engine: ResearchEngin
             stored, run = exam_store.get(results_db, number), live["run"]
         running = stored["status"] == "calisiyor"
         here = running and run is not None and run.number == stored["id"]
-        answer = {key: stored[key] for key in ("id", "record", "name", "lists", "candidate_id", "created_at", "message", "steps")}
+        answer = {key: stored[key] for key in ("id", "record", "name", "lists", "candidate_id", "created_at", "message", "steps", "comment")}
         answer["status"] = "durduruldu" if running and not here else stored["status"]
         if stored["status"] == "bitti":
             own = store.get_candidate(results_db, stored["candidate_id"])
@@ -386,7 +399,7 @@ def register_exam_routes(app: FastAPI, *, results_db: str, engine: ResearchEngin
             if measured := stored["steps"]["capraz"].get("measured"):
                 steps["capraz"]["measured"] = measured
             kept = lists if "capraz" in todo else stored["lists"]
-            exam_store.update(results_db, stored["id"], status="calisiyor", message="", lists=kept, steps=steps)
+            exam_store.update(results_db, stored["id"], status="calisiyor", message="", lists=kept, steps=steps, comment=None)
             run = live["run"] = ExamRun(results_db, stored["id"], subject, engine, batch, request)
             answer = shown(stored["id"])
             threading.Thread(target=work, args=(run, todo), daemon=True).start()
@@ -416,3 +429,32 @@ def register_exam_routes(app: FastAPI, *, results_db: str, engine: ResearchEngin
             return {"status": "calismiyor"}
         run.stop.set()
         return {"status": "durduruluyor"}
+
+    def seen(number: int) -> dict:
+        """Yapay zekânın gördüğü sonuç; test bitmediyse 409."""
+        try:
+            stored = exam_store.get(results_db, number)
+        except KeyError as exc:
+            raise HTTPException(404, exc.args[0]) from None
+        if stored["status"] != "bitti":
+            raise HTTPException(409, "Strateji testi bitmedi.")
+        own = store.get_candidate(results_db, stored["candidate_id"])
+        return given(own["code"], stored["steps"], own["result"], score(stored["steps"], own["result"]), store.get_session(results_db, own["session_id"]))
+
+    @app.get("/api/strategy-exam/{number}/comment")
+    def exam_for_comment(number: int) -> dict:
+        answer = seen(number)
+        return {"version": version(answer), **answer}
+
+    @app.post("/api/strategy-exam/{number}/comment")
+    def exam_comment(request: Request, number: int, body: ExamComment) -> dict:
+        check_own_page(request)
+        parts = {name: getattr(body, name) for name in PARTS}
+        with guard:  # denetlenen sonuç ile yazılan kayıt aynı olsun: arada yeni ölçüm başlamasın
+            now = seen(number)
+            if body.version != version(now):
+                raise HTTPException(409, "Sonuç bu arada değişti: strategy_exam ile yeniden oku.")
+            if refused := problem(parts, now):
+                raise HTTPException(400, refused)
+            exam_store.update(results_db, number, comment={"date": date.today().isoformat(), "parts": parts})
+        return {"status": "kaydedildi"}

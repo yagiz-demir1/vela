@@ -823,6 +823,10 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .rapor-yazisi { max-width: 74ch; line-height: 1.55; }
 .rapor-govdesi .rapor-yazisi p { margin: 0 0 12px; }
 .rapor-yazisi b { color: var(--parlak); font-weight: 600; }
+.yz-yorumu { margin: 4px 0 14px; padding-top: 14px; border-top: 1px solid var(--kenar); }
+.yz-yorumu h4 { margin: 0 0 3px; color: var(--parlak); font-size: inherit; font-weight: 600; }
+.yz-yorumu p { overflow-wrap: anywhere; }
+.rapor-govdesi .yz-bolumu [role="status"] { margin: 12px 0 0; }
 .rapor-govdesi .puan-toplami { margin: 0 0 14px; color: var(--parlak); line-height: 1; }
 .puan-toplami b { font-size: 56px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .puan-toplami small { color: var(--soluk); font-size: 18px; }

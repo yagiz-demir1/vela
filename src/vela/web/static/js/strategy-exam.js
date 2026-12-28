@@ -5,6 +5,7 @@ import { fetchStrategyExam, fetchUniverses, startStrategyExam, stopStrategyExam,
 import { localCode } from './code-notes.js';
 import { VERDICTS } from './cross-verdicts.js';
 import { element, tipMark } from './dom.js';
+import { examComment } from './exam-comment.js';
 import { MAX_LISTS, STEPS, buttonState, neighbourGrid, recommendedLists, scoreRows, stepRows } from './exam-steps.js';
 import { decimal, isMissing, isoDay, percent } from './format.js';
 import { examSummary, exams, otherExams } from './history-exams.js';
@@ -134,16 +135,18 @@ function writtenReport(parts) {
   return box;
 }
 
-/** Raporun başındaki puan (G-2022) ve programın yazdığı rapor: test bitince görünür. */
+/** Raporun başındaki puan (G-2022), programın yazdığı rapor ve yapay zekâ yorumu (G-2024): test bitince görünür. */
 function scoreSection() {
   const box = element('div', 'puan-kutusu');
+  const comment = examComment();
   const frame = element('div', 'strateji-raporu');
   const node = section('Strateji raporu', frame);
   node.classList.add('strateji-puani', 'genis');
   node.firstChild.append(' ', tipMark('Risk ve maliyet: iki kat maliyette de al-tut\'tan iyi 4, düşüşü daha küçük 3, en iyi 5 işlem olmadan kârlı 3 puan.'));
   node.hidden = true;
 
-  function draw({ score, report } = {}) {
+  function draw(exam = {}) {
+    const { score, report } = exam;
     node.hidden = !score;
     if (!score) return;
     const { rows, cut } = scoreRows(score);
@@ -160,9 +163,12 @@ function scoreSection() {
     box.replaceChildren(total, list, ...(cut ? [line(cut, 'puan-tavani')] : []),
       ...(score.provisional ? [line('Geçici puan: ölçülemeyen adım 0 sayıldı, ölçülünce değişir.', 'puan-tavani')] : []),
       line('Puan geçmişi ölçer, geleceği garanti etmez.', 'soluk-not'));
-    frame.replaceChildren(box, writtenReport(report));
+    const text = writtenReport(report);
+    comment.draw(exam);
+    text.append(comment.node);
+    frame.replaceChildren(box, text);
   }
-  return { node, draw };
+  return { node, draw, dispose: comment.dispose };
 }
 
 /** "Sınavlar" bölümü: test başladıysa üstte dört adım, altında testin ölçmediği sınavlar; başlamadıysa bütün sınavlar. */
@@ -372,5 +378,5 @@ export function strategyExam(item, view, first) {
   const press = () => ({ ask, stop, show: showResult, start: () => start(exam.lists, true) })[buttonState(exam).action]();
 
   show(exam);
-  return { action, place, score: score.node, section: part.node, dispose() { gone = true; clearTimeout(timer); } };
+  return { action, place, score: score.node, section: part.node, dispose() { gone = true; clearTimeout(timer); score.dispose(); } };
 }

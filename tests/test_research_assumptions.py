@@ -219,12 +219,12 @@ def test_column_added_by_another_connection_at_the_same_time_is_not_an_error(tmp
     with sqlite3.connect(db) as conn:
         conn.executescript(store.SCHEMA)
     with sqlite3.connect(db) as first, sqlite3.connect(db) as second:
-        store._add_column(first, "assumptions", "TEXT")
-        store._add_column(second, "assumptions", "TEXT")  # ikinci bağlantı da eksik görmüştü
+        store.add_column(first, "assumptions", "TEXT")
+        store.add_column(second, "assumptions", "TEXT")  # ikinci bağlantı da eksik görmüştü
         names = [row[1] for row in second.execute("PRAGMA table_info(research_sessions)")]
         assert names.count("assumptions") == 1
         with pytest.raises(sqlite3.OperationalError):
-            store._add_column(second, "bozuk", "TEXT )(")
+            store.add_column(second, "bozuk", "TEXT )(")
     store.create_session(str(db), "istek", ["A"], "liste", 1, 10.0)  # bütün sütunlar tamamlanır
 
 

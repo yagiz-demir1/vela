@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from vela.research.exam import STEPS
+from vela.research.store import add_column
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS strategy_exams (
@@ -17,11 +18,11 @@ CREATE TABLE IF NOT EXISTS strategy_exams (
     created_at TEXT, updated_at TEXT,
     fingerprint TEXT UNIQUE, record TEXT, name TEXT, lists TEXT,
     session_id INTEGER, candidate_id INTEGER,
-    status TEXT, message TEXT, steps TEXT
+    status TEXT, message TEXT, steps TEXT, comment TEXT
 );
 """
-FIELDS = ("record", "lists", "session_id", "candidate_id", "status", "message", "steps")
-JSON_FIELDS = ("lists", "steps")
+FIELDS = ("record", "lists", "session_id", "candidate_id", "status", "message", "steps", "comment")
+JSON_FIELDS = ("lists", "steps", "comment")  # comment: yapay zekânın yorumu `{date, parts}` ya da boş (G-2024)
 
 
 def _connect(db_path: str) -> sqlite3.Connection:
@@ -29,11 +30,13 @@ def _connect(db_path: str) -> sqlite3.Connection:
     conn = sqlite3.connect(db_path, timeout=30)
     conn.row_factory = sqlite3.Row
     conn.execute(SCHEMA)
+    if "comment" not in {row["name"] for row in conn.execute("PRAGMA table_info(strategy_exams)")}:
+        add_column(conn, "comment", "TEXT", "strategy_exams")
     return conn
 
 
 def _row(row: sqlite3.Row) -> dict:
-    return {**dict(row), **{name: json.loads(row[name]) for name in JSON_FIELDS}}
+    return {**dict(row), **{name: json.loads(row[name] or "null") for name in JSON_FIELDS}}
 
 
 def _now() -> str:

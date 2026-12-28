@@ -5170,7 +5170,24 @@
     "Kendi ayarı riske göre kazandırmıyor.": "Even its own setting earns nothing after adjusting for risk.",
     "Daha çok işlem veren bir listede ya da daha sık sinyal veren bir kuralla yeni aday dene.": "Try a new candidate on a list with more trades or with a rule that signals more often.",
     "Ayar aramak yerine fikri değiştir; değişen kod yeni aday sayılır.": "Change the idea instead of searching for settings; changed code counts as a new candidate.",
-    "Özel bir kural; hazır gösterge kullanmıyor.": "A custom rule that uses no ready-made indicator."
+    "Özel bir kural; hazır gösterge kullanmıyor.": "A custom rule that uses no ready-made indicator.",
+    "Strateji testi bitmedi.": "The strategy test is not finished.",
+    "Yapay zekayla ayrıntılı yazdır": "Have your AI write the details",
+    "Yeniden yazdır": "Write again",
+    "Yapay zekânın yorumu": "Your AI's comment",
+    "puanı değiştirmez": "does not change the score",
+    "Mantığı": "Its logic",
+    "Ne zaman kazandı, ne zaman kaybetti": "When it won, when it lost",
+    "Adımların yorumu": "What the steps mean",
+    "Riskler": "Risks",
+    "Metin kopyalandı. Bağlı yapay zekâ programına yapıştır; yazdığı yorum burada görünür.": "Text copied. Paste it into your connected AI program; its comment appears here.",
+    "Velmast'ın MCP araçlarıyla strateji testimin raporunu ayrıntılı yaz.": "Use Velmast's MCP tools to write the detailed report of my strategy test.",
+    "1. Rehberin \"exam\" konusunu oku.": "1. Read the guide topic \"exam\".",
+    "2. Sonucu strategy_exam aracıyla oku:": "2. Read the result with the strategy_exam tool:",
+    "3. Mantığını, ne zaman kazanıp kaybettiğini, adımların yorumunu ve risklerini Türkçe yaz.": "3. Write in English: its logic, when it won and lost, what the steps mean, and the risks.",
+    "4. Yalnız sonuçtaki sayıları kullan, al ya da sat tavsiyesi verme.": "4. Use only numbers from the result and give no buy or sell advice.",
+    "5. save_exam_comment aracıyla kaydet; reddedilen bölümü düzeltip yeniden gönder.": "5. Save it with the save_exam_comment tool; correct a refused part and send it again.",
+    "Sonuç bu arada değişti: strategy_exam ile yeniden oku.": "The result has changed in the meantime: read it again with strategy_exam."
   },
   "scoped": {
     "#nedensellik": {

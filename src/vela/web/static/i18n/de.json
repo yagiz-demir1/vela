@@ -5170,7 +5170,24 @@
     "Kendi ayarı riske göre kazandırmıyor.": "Selbst die eigene Einstellung bringt risikobereinigt keinen Gewinn.",
     "Daha çok işlem veren bir listede ya da daha sık sinyal veren bir kuralla yeni aday dene.": "Einen neuen Kandidaten auf einer Liste mit mehr Trades oder mit häufigeren Signalen testen.",
     "Ayar aramak yerine fikri değiştir; değişen kod yeni aday sayılır.": "Die Idee ändern statt Einstellungen zu suchen; geänderter Code zählt als neuer Kandidat.",
-    "Özel bir kural; hazır gösterge kullanmıyor.": "Eine eigene Regel ohne fertigen Indikator."
+    "Özel bir kural; hazır gösterge kullanmıyor.": "Eine eigene Regel ohne fertigen Indikator.",
+    "Strateji testi bitmedi.": "Der Strategietest ist nicht abgeschlossen.",
+    "Yapay zekayla ayrıntılı yazdır": "Von deiner KI ausführlich schreiben lassen",
+    "Yeniden yazdır": "Neu schreiben lassen",
+    "Yapay zekânın yorumu": "Kommentar deiner KI",
+    "puanı değiştirmez": "ändert die Punktzahl nicht",
+    "Mantığı": "Die Logik",
+    "Ne zaman kazandı, ne zaman kaybetti": "Wann sie gewann, wann sie verlor",
+    "Adımların yorumu": "Was die Schritte bedeuten",
+    "Riskler": "Risiken",
+    "Metin kopyalandı. Bağlı yapay zekâ programına yapıştır; yazdığı yorum burada görünür.": "Text kopiert. Füge ihn in dein verbundenes KI-Programm ein; der Kommentar erscheint hier.",
+    "Velmast'ın MCP araçlarıyla strateji testimin raporunu ayrıntılı yaz.": "Schreibe mit den MCP-Werkzeugen von Velmast den ausführlichen Bericht zu meinem Strategietest.",
+    "1. Rehberin \"exam\" konusunu oku.": "1. Lies das Thema \"exam\" der Anleitung.",
+    "2. Sonucu strategy_exam aracıyla oku:": "2. Lies das Ergebnis mit dem Werkzeug strategy_exam:",
+    "3. Mantığını, ne zaman kazanıp kaybettiğini, adımların yorumunu ve risklerini Türkçe yaz.": "3. Schreibe auf Deutsch: die Logik, wann sie gewann und verlor, was die Schritte bedeuten, und die Risiken.",
+    "4. Yalnız sonuçtaki sayıları kullan, al ya da sat tavsiyesi verme.": "4. Nutze nur Zahlen aus dem Ergebnis und gib keine Kauf- oder Verkaufsempfehlung.",
+    "5. save_exam_comment aracıyla kaydet; reddedilen bölümü düzeltip yeniden gönder.": "5. Speichere ihn mit dem Werkzeug save_exam_comment; korrigiere abgelehnte Teile und sende sie erneut.",
+    "Sonuç bu arada değişti: strategy_exam ile yeniden oku.": "Das Ergebnis hat sich inzwischen geändert: Lies es mit strategy_exam neu."
   },
   "scoped": {
     "#nedensellik": {
