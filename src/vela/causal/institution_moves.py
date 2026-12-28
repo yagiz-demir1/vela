@@ -19,9 +19,11 @@ from vela.data import institution_names
 FILE = "alan-hareketi"
 _UP = r"(?:jump|surg|soar|ris(?:e|es|ing)\b|rose\b|rall(?:y|ies|ied)\b|gain|climb|higher\b|rebound|recover|steig|erhol|yüksel|ralli)\w*"
 _DOWN = r"(?:fall|fell\b|drop|slid|slump|plung|tumbl|sink|sank\b|crash|lower\b|sell-?off|rout\b|slip|retreat|fäll|brech|rutsch|düş|geril|kayb)\w*"
-# adla yön arasındaki bu sözler: henüz olmamış, olumsuz ya da fiyatın değil miktarın hareketi
-_NOT = (r"(?!(?:could|may|might|would|won|if|set|head|likely|before|spill|output|production|exports?|imports?|demand|supply|supplies|drilling|inventor\w+|stock(?:pile)?s"
-        r"|tankers?|companies|reserves)\b)")
+# adla yön arasındaki bu sözler: henüz olmamış, olumsuz, yönü tersine çeviren, başka bir adın yönü ya da fiyatın değil miktarın hareketi
+_NOT = (r"(?!(?:could|may|might|will|would|should|won|if|to|set|seen|expected|poised|head|likely|before|steady|flat|unchanged|as|while|when|despite"
+        r"|(?:pare|erase|trim|halt|snap|stem|limit)(?:s|d|ed|ing)?|end(?:s|ed)?(?! (?:\w+ )?(?:higher|lower))|paring|erasing|trimm\w+|snapp\w+"
+        r"|spill|output|production|exports?|imports?|demand|supply|supplies|drilling|inventor\w+|stock(?:pile)?s|tankers?|companies|reserves)\b)")
+_OVER = r"\b(?! (?:fad|fizzl|evaporat|stall|paus|halt|end|snap|hope|fear|revers))"  # yönden sonra: "rally fades"
 _STOCKS = r"(?:stocks|shares|markets|equities)"
 _YIELDS = r"(?:treasury|bond) yields|\b10-year yield|\byields"
 _PLAIN = ("fed", "abd_verileri", "abd_yaptirim", "gumruk")  # ülkesini yazmayan "Stocks fall" yalnız bu konularda ABD borsasıdır
@@ -41,8 +43,8 @@ _NAMES = {  # alan → (fiyatın adı, fiyatla sektör ters mi)
 
 
 def _rules(name: str) -> tuple[re.Pattern[str], ...]:
-    between = rf"(?:\W+{_NOT}[\w%.’']+){{0,3}}?\W+{_NOT}"
-    return tuple(re.compile(rf"(?:{name}){between}{way}", re.I) for way in (_UP, _DOWN))
+    gap = rf"[^\w,;:]+{_NOT}"  # virgülden sonrası başka bir adın cümlesidir
+    return tuple(re.compile(rf"(?:{name})(?:{gap}[\w%.’']+){{0,3}}?{gap}{way}{_OVER}", re.I) for way in (_UP, _DOWN))
 
 
 _RULES = {area: _rules(name) for area, (name, _) in _NAMES.items()}

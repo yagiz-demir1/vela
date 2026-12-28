@@ -69,6 +69,8 @@ def test_the_shipped_file_is_complete():
         assert "2022-01-01" <= row["first"] <= row["last"] <= "2026-12-26" and (date.fromisoformat(row["last"]) - date.fromisoformat(row["first"])).days <= 31
         assert set(row["title"]) == LANGUAGES and all(row["title"].values()) and row["headline"] and row["url"].startswith("http")
         assert "kap.org" not in row["url"]
+        told, first, last = (date.fromisoformat(day) for day in (row["time"][:10], row["first"], row["last"]))
+        assert max((first - told).days, (told - last).days) <= 1, row  # haber dönemin içinde ya da en çok bir gün yanında
 
 
 def test_rows_are_found_by_exchange_and_sector():

@@ -20,6 +20,8 @@ from vela.causal import institution_moves, institution_news
     ("DE", "fed", "Dax fällt nach Fed-Entscheidung nur leicht", -1),
     ("UK", "gumruk", "FTSE 100 surges and global markets rise after Trump's tech tariff reprieve", 1),
     ("TR", "tcmb", "Merkez Bankası kararı sonrası borsa sert düştü", -1),
+    ("JP", "abd_verileri", "Tokyo stocks end higher as cooling U.S. CPI eases rate hike concerns", 1),
+    ("Gayrimenkul", "fed", "Bond yields hold near highs; 10-year yield falls after Fed", 1),  # ikinci söz kendi adından sonra
 ])
 def test_the_headline_itself_tells_the_move(area, key, title, sign):
     assert institution_moves.sign(area, key, title) == sign
@@ -37,6 +39,14 @@ def test_the_headline_itself_tells_the_move(area, key, title, sign):
     ("Banka", "kredi_notu", "Yes Bank soars after Moody's revises outlook to positive"),  # tek şirket
     ("Banka", "fed", "First Republic Bank shares climb ahead of Fed decision"),
     ("UK", "ecb", "European shares recover after rout; focus on ECB policy meeting"),  # iki yön
+    ("Enerji", "eia", "Crude Oil Prices Erase Early Gains on a Bearish EIA Inventory Report"),  # yönü tersine çeviren söz
+    ("US", "savas", "Wall Street halts a global sell-off after oil prices drop"),
+    ("Enerji", "opec", "Oil rally fades as OPEC+ weighs output"),
+    ("Enerji", "savas", "Trump says Iran war will end soon, oil prices will drop fast"),  # olmuş değil
+    ("UK", "fed", "FTSE 100 seen higher ahead of Fed"),
+    ("Madencilik", "fed", "Gold steady as dollar gains ahead of Fed"),  # yön başka bir adın
+    ("Gayrimenkul", "fed", "Treasury yields steady, gold rises after Fed"),
+    ("Enerji", "savas", "Oil tops $100, stocks fall on Iran war"),
     ("Otomotiv", "gumruk", "Trump tariffs hit carmakers"),  # kuralı olmayan sektör
 ])
 def test_other_headlines_tell_nothing(area, key, title):
