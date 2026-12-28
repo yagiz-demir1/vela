@@ -61,7 +61,7 @@ def test_former_members_are_those_whose_last_change_is_exit(tmp_path):
 def test_note_mentions_bias_before_recording_start(tmp_path):
     path = write_events(tmp_path / "e.csv", [])
     note = membership.survivorship_note("MDAX", pd.Timestamp("2015-01-01"), path=path)
-    assert "hayatta kalma" in note and membership.RECORDING_START in note
+    assert "hayatta kalma" in note and f"{pd.Timestamp(membership.RECORDING_START):%d.%m.%Y}" in note
     # G-360: uyarı ölçülen sapmayı söyler (S&P 500, 2006–2025: bugünkü üyeler yılda ~5–7 puan fazla gösterdi)
     assert "S&P 500" in note and "5–7 puan" in note and "Sharpe" in note
     assert membership.survivorship_note("Benim listem", pd.Timestamp("2015-01-01"), path=path) is None
@@ -327,8 +327,8 @@ def test_lists_with_loaded_history_need_no_bias_note_after_history_start(tmp_pat
     assert membership.survivorship_note("SP500", pd.Timestamp("2005-01-03"), path=path) is None
     assert membership.survivorship_note("DAX40", pd.Timestamp("2005-01-03"), path=path) is None
     note = membership.survivorship_note("DAX40", pd.Timestamp("1995-01-02"), path=path)
-    assert "2000-01-01" in note and "hayatta kalma" in note  # geçmişten önce başlayan test yine uyarılır
-    assert "2026-12-07" in membership.survivorship_note("MDAX", pd.Timestamp("2005-01-03"), path=path)
+    assert "01.01.2000" in note and "hayatta kalma" in note  # geçmişten önce başlayan test yine uyarılır
+    assert "07.12.2026" in membership.survivorship_note("MDAX", pd.Timestamp("2005-01-03"), path=path)
 
 
 def test_former_members_since_and_missing_note(tmp_path):
@@ -446,9 +446,9 @@ def test_note_says_that_early_bist_membership_is_an_estimate(tmp_path):
     path = write_events(tmp_path / "e.csv", [])
     for index in ("BIST30", "BIST100"):
         assert membership.survivorship_note(index, pd.Timestamp("2005-01-03"), path=path) is None
-        assert "2000-01-01" in membership.survivorship_note(index, pd.Timestamp("1999-12-30"), path=path)
+        assert "01.01.2000" in membership.survivorship_note(index, pd.Timestamp("1999-12-30"), path=path)
         note = membership.estimate_note(index, pd.Timestamp("2017-06-30", tz="Europe/Istanbul"))
-        assert "tahmin" in note and "2017-07-01" in note
+        assert "tahmin" in note and "01.07.2017" in note
         assert membership.estimate_note(index, pd.Timestamp("2017-07-01")) is None
     assert membership.estimate_note("DAX40", pd.Timestamp("2001-01-02")) is None
     assert "tahmin" in membership.estimate_note("BIST100", pd.Timestamp("2000-01-04"))  # fiyatların ilk günü

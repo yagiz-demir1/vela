@@ -232,7 +232,8 @@ def test_valuation_table_shows_history_sector_and_verdict(app):
     assert cells.nth(4).inner_text() == "0,53×" and "3 şirket" in cells.nth(4).get_attribute("title")
     assert cells.nth(11).inner_text() == "Ucuz"
     second = rows.nth(1).locator("td")
-    assert second.nth(4).inner_text() == "– (1)"  # sektörde yeterli şirket yok
+    assert second.nth(4).inner_text() == "–"  # sektörde yeterli şirket yok; kaç şirket olduğu ipucunda
+    assert "1 şirketin oranı var" in second.nth(4).get_attribute("title")
     assert second.nth(11).inner_text() == "Pahalı"
     # pahalılık: "Sonuç" başlığına ikinci basış pahalıları öne alır; haplar yalnız ucuzları ya da pahalıları bırakır
     verdict = app.page.locator("#tarama-degerleme-tablosu thead th").nth(11)

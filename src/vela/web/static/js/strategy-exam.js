@@ -13,6 +13,7 @@ import { originOf } from './history-lists.js';
 import { paramsText } from './param-map.js';
 import { button } from './report-content.js';
 import { section, table } from './research-report.js';
+import { state } from './state.js';
 
 const POLL_MS = 700;
 const MARKS = {
@@ -247,7 +248,8 @@ function examSection(view) {
 async function question(own, asked, measured, { onStart, onCancel }) {
   const universes = (await fetchUniverses()).filter(({ count }) => count > 0);
   const names = universes.map(({ name }) => name);
-  const recommended = recommendedLists(names, own);
+  const kind = state.bySymbol.get(own)?.asset_class ?? (universes.find(({ name }) => name === own)?.stocks === false ? 'karma' : 'hisse');
+  const recommended = recommendedLists(names, own, kind);
   const before = asked.filter((name) => names.includes(name));
   const box = element('section', 'sinav-sorusu');
   const choices = element('div', 'sinav-listeleri');
@@ -276,6 +278,7 @@ async function question(own, asked, measured, { onStart, onCancel }) {
   const buttons = element('div', 'sinav-baslat');
   buttons.append(start, button('Vazgeç', 'vazgec', onCancel));
   box.append(element('h3', 'rapor-basligi', 'Çapraz test hangi listelerde yapılsın?'), choices,
+    ...(recommended.length ? [] : [line('Bu varlığa uygun hazır liste yok; en az 5 benzer sembolden kendi listeni kurabilirsin.')]),
     line('İlk üç adımı geçerse final dönemi de açılır; bu kod ve liste için yalnız bir kez.'), buttons);
   return box;
 }
@@ -300,6 +303,7 @@ export function strategyExam(item, view, first) {
   const say = (text) => { note.textContent = text; };
   const showSteps = () => part.node.scrollIntoView({ block: 'nearest' });
   const showResult = () => score.node.scrollIntoView({ block: 'nearest' });
+  const goToResult = () => { score.node.tabIndex = -1; score.node.focus({ preventScroll: true }); score.node.scrollIntoView({ block: 'start' }); };
   const closeQuestion = () => place.querySelector('.sinav-sorusu')?.remove();
 
   function show(next) {
@@ -375,7 +379,7 @@ export function strategyExam(item, view, first) {
     }
   }
 
-  const press = () => ({ ask, stop, show: showResult, start: () => start(exam.lists, true) })[buttonState(exam).action]();
+  const press = () => ({ ask, stop, show: goToResult, start: () => start(exam.lists, true) })[buttonState(exam).action]();
 
   show(exam);
   return { action, place, score: score.node, section: part.node, dispose() { gone = true; clearTimeout(timer); score.dispose(); } };

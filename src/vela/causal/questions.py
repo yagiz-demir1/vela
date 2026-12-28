@@ -18,7 +18,7 @@ MEASURED = 20  # bundan az haftası olan dönem yazılmaz
 
 def period_numbers(index: pd.DatetimeIndex, until: str) -> np.ndarray:
     """Her haftanın dönemi: 0 = 2018'den önce, 1 = ayrılmış döneme kadar, 2 = sonrası."""
-    return np.searchsorted([pd.Timestamp(SPLIT), pd.Timestamp(until)], index.to_numpy(), side="right")
+    return (index >= SPLIT).astype(int) + (index >= until)
 
 
 def later(changes: pd.Series, weeks: int, unit: str) -> pd.Series:

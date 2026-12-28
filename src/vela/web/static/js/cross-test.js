@@ -450,7 +450,7 @@ function render() {
   $('capraz-rakamlar').hidden = !results.length;
   $('capraz-rakamlar').replaceChildren(...results.map(listFigure));
   $('capraz-ozet').tBodies[0].replaceChildren(...(results.length ? results.map(summaryRow)
-    : [messageRow(page.running ? 'Test ediliyor…' : 'Strateji ve en az bir liste seçip "Çapraz test et"e bas.', 6)]));
+    : [messageRow(page.running ? 'Test ediliyor…' : 'Strateji ve en az bir liste seçip testi başlat.', 6)]));
   const total = measured.reduce((sum, { data }) => sum + data.rows.length, 0);
   $('capraz-sekmeleri').replaceChildren(tabButton(ALL, 'Hepsi', total), ...measured.map(({ list, data }) => tabButton(list, list, data.rows.length)));
   const lines = notes();

@@ -109,7 +109,7 @@ def test_ai_settings_show_only_for_the_ai_source(app):
         source_button(app, source).click()
         assert app.page.is_visible("#arastirma-butce") == (source in ("tara", "yapay")), source  # tek aday: sayı sorulmaz
         assert app.page.is_visible("#arastirma-istegi") == (source == "yapay"), source
-        assert app.page.is_visible("#arastirma-maliyet"), source
+        assert app.page.is_visible("label:has(#arastirma-maliyet)"), source
     assert app.problems == []
 
 

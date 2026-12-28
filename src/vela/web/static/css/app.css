@@ -2723,6 +2723,7 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
 .duz-tablo .cubuk-hucresi { width: 24%; min-width: 120px; }
 .yigma-cubuk { display: flex; gap: 2px; height: 8px; }
 .yigma-cubuk i { width: var(--pay); border-radius: 2px; background: var(--renk); }
+#acik-takipler .durmus td { opacity: 0.6; }
 .duz-tablo .secilmeyen td { opacity: 0.6; }
 .duz-tablo tr:not(.secilmeyen) + .secilmeyen td { border-top: 1px solid var(--kenar-koyu); border-radius: 0; }
 #puan-tablosu tr[aria-expanded="true"] td { background: var(--panel); }

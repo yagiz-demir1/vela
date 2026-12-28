@@ -118,6 +118,11 @@ export function decimal(value, signed = false) {
   return signed && value > 0 ? `+${text}` : text;
 }
 
+const FED_HALF_RANGE = 0.125; // Fed faizi dosyada hedef aralığın ortasıdır; ekranda aralık yazılır
+const upToThree = (value) => value.toLocaleString(locale(), { maximumFractionDigits: 3 });
+/** 4.125 → "%4–4,25". */
+export const fedRange = (middle) => withPercent(`${upToThree(middle - FED_HALF_RANGE)}–${upToThree(middle + FED_HALF_RANGE)}`);
+
 /** Politika faizi: 4,125 gibi sekizlik adımlar yuvarlanmaz (G-1196: "%4,13" yazıyordu); en az 2, en çok 3 ondalık. */
 export function rateText(value) {
   return Number(value).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 3 });

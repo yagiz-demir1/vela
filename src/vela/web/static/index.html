@@ -314,7 +314,7 @@
               <p id="test-araligi-eski" class="soluk-not test-araligi-notu" hidden></p>
             </div>
             <label class="alan-etiketi">Maliyet
-              <input id="strateji-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"> bps
+              <input id="strateji-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"><span class="maliyet-birimi"> bps</span><span class="piyasa-maliyeti" hidden></span>
             </label>
             <button type="button" id="varsayimlar" class="dugme" title="Test varsayımları: işlem zamanı, ödünç maliyeti, ölçüm para birimi, nakit faizi">Varsayımlar</button>
             <button type="button" id="risk-ayarlari" class="dugme" title="Risk yönetimi: zarar kes, kâr al, limitli giriş, pozisyon boyutu (işlem başına risk, oynaklık hedefi), azami düşüş sınırı">🛡 Risk</button>
@@ -506,7 +506,7 @@
           <button type="button" data-mum="1w" aria-label="Haftalık">1H</button>
         </span>
         <label class="alan">Deneme sayısı <input id="arastirma-butce" class="kucuk-kontrol sayi" type="number" min="1" max="100" step="1" value="40" aria-label="Deneme sayısı"></label>
-        <label class="alan">Maliyet <small>bps</small> <input id="arastirma-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"></label>
+        <label class="alan">Maliyet <small class="maliyet-birimi">bps</small> <input id="arastirma-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"><span class="piyasa-maliyeti" hidden></span></label>
         <label class="alan" title="Al-tut, şans testi, kayan pencere ve maliyet bu günden ölçülür; önceki veri sadece göstergeleri ısıtır. Boşsa test 01.01.1995'te başlar; veri daha geç başlıyorsa verinin ilk gününde.">Başlangıç <input id="arastirma-baslangic" class="kucuk-kontrol" type="date" aria-label="Testin başlangıç günü"></label>
         <span class="alan">Varsayımlar <span class="soru" tabindex="0">?<span id="arastirma-varsayim-ozeti" class="soru-metin" role="tooltip" data-varsayim-ozeti></span></span> <button type="button" id="arastirma-varsayimlar" class="secenek" data-varsayim-ac title="Strateji panelindeki test varsayımlarıyla aynı seçim">Değiştir</button></span>
         <label class="alan" title="Her aday iki hesapla ölçülür: boştaki para faiz kazanırsa ve kazanmazsa. Karar, araştırmanın varsayımına göre verilir; öteki hesap karşılaştırma içindir.">Faizsiz hesabı da göster <input type="checkbox" id="arastirma-karsilastir" checked></label>
@@ -681,7 +681,7 @@
     </div>
     <div class="ayar-baslat">
       <div class="test-ayarlari">
-        <label class="alan">Maliyet <small>bps</small> <input id="karma-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"></label>
+        <label class="alan">Maliyet <small class="maliyet-birimi">bps</small> <input id="karma-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"><span class="piyasa-maliyeti" hidden></span></label>
         <span class="alan">Varsayımlar <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip" data-varsayim-ozeti></span></span> <button type="button" class="secenek" data-varsayim-ac title="Strateji panelindeki test varsayımlarıyla aynı seçim">Değiştir</button></span>
         <span class="alan">Risk <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip" data-risk-ozeti></span></span> <button type="button" class="secenek" data-risk-ac title="Strateji panelindeki risk kurallarıyla aynı seçim">Değiştir</button></span>
       </div>

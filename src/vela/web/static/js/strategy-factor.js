@@ -138,6 +138,8 @@ export async function showFactorTab() {
   if (saved.start) $('faktor-baslangic').value = saved.start;
   if (saved.end) $('faktor-bitis').value = saved.end;
   drawDates();
+  setCurrentStatus('Liste ve oran seçip "Sırala"ya bas.');
+  setTestStatus('Liste ve oran seçip "Test et"e bas.');
 }
 
 // --- Sonuç ---------------------------------------------------------------------
@@ -167,7 +169,8 @@ function renderSummary(result) {
   $('faktor-ozet').replaceChildren(
     measure('En iyi N kazandı', `${periods.best_wins} / ${periods.count} dönem`),
     measure('Şans olasılığı', isMissing(periods.chance) ? '–' : percent(periods.chance)),
-    measure('Listeye yıllık fark', periods.edge ? percent(periods.edge.annual, true) : '–', tone(periods.edge?.annual)),
+    measure('Listeye yıllık fark', periods.edge ? percent(periods.edge.annual, true) : 'en az 5 yıl gerekir', tone(periods.edge?.annual)),
+    measure('Test edilen', `${isoDay(result.start)} – ${isoDay(result.end)}`), // seçilen bitiş final sınırında kesilmiş olabilir (G-2112)
   );
 }
 
@@ -323,7 +326,7 @@ function currentHead(result, inputs) {
 function renderCurrent(result) {
   const { rows } = result;
   const missing = Object.keys(result.missing ?? {}).length;
-  const day = `${dayText(result.day, { day: 'numeric', month: 'long', ...yearOf(result.day) })} kapanışı`;
+  const day = `${dayText(result.day, { day: 'numeric', month: 'long', ...yearOf(result.day) })}${result.closed ? ' kapanışı' : ', kapanış kesinleşmedi'}`;
   $('faktor-guncel-ozet').replaceChildren(ownText('strong', '', String(rows.length)),
     ...[`/ ${rows.length + missing}`, result.universe, day].map((text) => element('span', '', text)));
   const inputs = [...new Map(rows.flatMap((row) => row.inputs).map((input) => [input.key, input.title]))];

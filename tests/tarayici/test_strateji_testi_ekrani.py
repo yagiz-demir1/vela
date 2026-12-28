@@ -123,8 +123,9 @@ def test_one_click_runs_the_four_steps_and_shows_the_stored_result_again(app):
     app.page.click(f"{TABLE} button[data-islem=rapor]")
     app.page.wait_for_selector(STEPS)
     settle(app)
-    assert results(app) == done and app.page.inner_text(BUTTON) == "Raporu göster"
+    assert results(app) == done and app.page.inner_text(BUTTON) == "Rapora git"
     app.page.click(BUTTON)
+    assert app.page.evaluate("document.activeElement.innerText").startswith(app.page.inner_text(SCORE_BOX)[:20])  # görünür bir şey olur
     assert posts == [] and app.page.locator(QUESTION).count() == 0
     assert app.problems == []
 

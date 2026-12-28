@@ -5,7 +5,7 @@ Fiyatlar ve finansal tablolar sahte (ağa çıkılmaz). Dört banka: ROE'si yük
 """
 
 import sqlite3
-from datetime import date
+from datetime import UTC, date, datetime
 
 import numpy as np
 import pandas as pd
@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from vela.data import fundamentals_pit as pit
 from vela.results.db import count_trials
 from vela.ui import watchlists
+from vela.web import factor_api
 from vela.web.app import create_app
 
 BASE = "http://127.0.0.1:8000"
@@ -254,6 +255,14 @@ def test_end_after_the_final_boundary_is_clipped_and_bad_ranges_are_refused(make
 def current(client, **body):
     payload = {"universe": "Bankalar", "factor": "roe", "n": 2, **body}
     return client.post("/api/factor/current", json=payload, headers=OWN)
+
+
+def test_day_is_a_close_only_after_the_market_closed():
+    """G-2114: New York seansı sürerken "28 Aralık kapanışı" yazıyordu."""
+    today, before = pd.Timestamp("2026-12-28"), pd.Timestamp("2026-12-24")
+    frames = {"AAPL": pd.DataFrame({"close": [1.0]}, index=[today]), "SAP.DE": pd.DataFrame({"close": [1.0]}, index=[before])}
+    assert not factor_api.day_closed(frames, today, datetime(2026, 12, 28, 16, 50, tzinfo=UTC))
+    assert factor_api.day_closed(frames, today, datetime(2026, 12, 28, 22, 0, tzinfo=UTC))
 
 
 def test_current_ranking_uses_todays_ratio_and_is_not_a_backtest(make, tmp_path):

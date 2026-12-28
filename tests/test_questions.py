@@ -34,6 +34,16 @@ def ask(cause, value, **more):
     return questions.ask(pd.DataFrame({"us10y": cause, "reit": value}), "us10y", "reit", **options)
 
 
+@pytest.mark.parametrize("unit", ["ns", "us", "ms", "s"])
+def test_periods_do_not_depend_on_the_precision_of_the_dates(unit):
+    """G-2101: gerçek fiyatların tarihi nanosaniyelidir; dönem bulunamıyor, her soru hatayla bitiyordu."""
+    days = pd.DatetimeIndex(["2017-12-29", "2018-01-01", "2024-11-28", "2024-11-29"]).as_unit(unit)
+    assert questions.period_numbers(days, UNTIL).tolist() == [0, 1, 1, 2]
+    cause, value = noise(1), noise(2)
+    cause.index = value.index = cause.index.as_unit(unit)
+    assert ask(cause, value)["n"] == ask(noise(1), noise(2))["n"]
+
+
 # --- Haftalık seriler ---------------------------------------------------------------------------------------------
 
 

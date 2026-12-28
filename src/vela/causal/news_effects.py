@@ -122,8 +122,18 @@ def _sharp(found: list[dict], measured: pd.DataFrame, period: SharpMove, went: d
         return {"layer": period.layer, "day": sharpest, "kind": "unknown", **of_period} if searched and of_period["until"] <= company_reasons.UNTIL else None
     own = went[period.layer].reindex(days.index).sum()
     if row := area_reasons.match(toward, own, areas.get(period.layer, [])):
+        if same := next((event for event in found if event.get("title") == row["title"] and event["layer"] != "company"
+                         and event.get("from", event["day"]) <= of_period["until"] and of_period["from"] <= event.get("until", event["day"])), None):
+            return _once(same, period, of_period)
         return {"layer": period.layer, "day": sharpest, **_told(row), **of_period}
     return {"layer": period.layer, "day": sharpest, "kind": "wide", "up": bool(own > 0), **of_period}
+
+
+def _once(event: dict, period: SharpMove, of_period: dict) -> None:
+    """Haberi listede olan dönem: olay geniş katmanında kalır, iki dönemin uzunu onun olur."""
+    if "from" not in event or period.last - period.first > pd.Timestamp(event["until"]) - pd.Timestamp(event["from"]):
+        event |= of_period
+    event["layer"] = min(event["layer"], period.layer, key=LAYERS.index)
 
 
 def _told(row: dict) -> dict:

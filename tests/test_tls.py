@@ -39,6 +39,7 @@ def chain(tmp_path_factory):
     _sign(folder, "kok", None, authority)
     _sign(folder, "ara", "kok", authority + "authorityKeyIdentifier=keyid\n")
     _sign(folder, "sunucu", "ara", leaf)
+    _sign(folder, "tam", "kok", leaf)
     _sign(folder, "sahte", None, authority)
     _sign(folder, "sahte_sunucu", "sahte", leaf)
     return folder
@@ -128,3 +129,18 @@ def test_other_hosts_keep_the_plain_error(serve, trust, monkeypatch):
     with pytest.raises(urllib.error.URLError, match="CERTIFICATE_VERIFY_FAILED"):
         news.default_fetch(serve("sunucu"))
     assert trust[1] == []
+
+
+def test_a_root_missing_on_this_computer_is_taken_from_the_bundled_list(chain, serve, trust, monkeypatch):
+    """G-2102: Windows'ta kök henüz inmemiş; sunucu zincirini tam gönderse de `ec.europa.eu` okunamıyordu."""
+    monkeypatch.setenv("SSL_CERT_FILE", str(chain / "sahte.pem"))
+    monkeypatch.setattr(urllib.request, "_opener", None)  # önceki testin kök listesini tutar
+    monkeypatch.setattr(tls, "HOSTS", frozenset())
+    with pytest.raises(urllib.error.URLError, match="CERTIFICATE_VERIFY_FAILED"):
+        news.default_fetch(serve("tam"))
+    monkeypatch.setattr("certifi.where", lambda: str(chain / "kok.pem"))
+    assert news.default_fetch(serve("tam")) == b"<rss/>"
+    monkeypatch.setenv("SSL_CERT_FILE", str(chain / "kok.pem"))
+    monkeypatch.setattr(urllib.request, "_opener", None)
+    with pytest.raises(urllib.error.URLError, match="CERTIFICATE_VERIFY_FAILED"):  # iki listede de olmayan kök yine reddedilir
+        news.default_fetch(serve("sahte_sunucu"))

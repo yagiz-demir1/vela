@@ -529,9 +529,9 @@
    "de": "Nachricht eines anderen Unternehmens der Branche"
   },
   {
-   "tr": "{x} haberi sektörü oynattı",
-   "en": "{x} news moves the sector",
-   "de": "{x} bewegt die Branche"
+   "tr": "Aynı sektörden {x} haberi",
+   "en": "News from sector peer {x}",
+   "de": "Nachricht vom Branchenkollegen {x}"
   }
  ],
  "se": [

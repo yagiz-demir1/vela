@@ -119,7 +119,7 @@ function render() {
 }
 
 function renderAround() {
-  $('puan-gunu').textContent = `${dayText(last.day, { day: 'numeric', month: 'long', ...yearOf(last.day) })} kapanışı`;
+  $('puan-gunu').textContent = `${dayText(last.day, { day: 'numeric', month: 'long', ...yearOf(last.day) })}${last.closed ? ' kapanışı' : ', kapanış kesinleşmedi'}`;
   const missing = Object.keys(last.missing).length;
   showMissing('faktor-puan', 'puan-eksik', 'puan-eksikler', `${missing} hisse puanlanmadı`, last.missing);
   $('puan-notlar').replaceChildren(...last.notes.map((text) => element('span', '', text)));

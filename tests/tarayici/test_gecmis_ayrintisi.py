@@ -233,3 +233,13 @@ def test_history_strategy_that_cross_test_cannot_measure_is_told_on_arrival(app)
     assert "burada ölçülemez" in app.page.inner_text("#capraz-durum")
     assert app.page.is_disabled("#capraz-baslat") and app.page.is_hidden("#capraz-ozet")
     assert app.problems == []
+
+
+def test_the_name_given_by_the_user_is_not_translated(app):
+    """G-2111: İngilizcede "U4 Sakin ve kârlı hisse" kaydı "U4 Sakin ve kârlı shares" görünüyordu."""
+    open_in(app, "en")
+    clear_history(app)
+    run_test(app, CODE.replace("Gönderilen kesişim", "U4 Sakin ve kârlı hisse"))
+    open_history(app)
+    assert app.page.locator(f"{TABLE} .satir-adi").first.inner_text() == "U4 Sakin ve kârlı hisse"
+    assert app.problems == []
