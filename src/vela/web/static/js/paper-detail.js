@@ -102,7 +102,7 @@ function tradeRow(item) {
 }
 
 function detailParts(detail) {
-  if (!detail.days) return [element('p', 'soluk-not', 'Henüz kayıt yok: ilk gün, piyasa takipten sonra kapanınca yazılır.')];
+  if (!detail.days) return [element('p', 'soluk-not', 'Henüz kayıt yok. İlk gün, takip başladıktan sonraki ilk kapanışta yazılır.')];
   const parts = [];
   const cards = element('div', 'kartlar');
   cards.append(

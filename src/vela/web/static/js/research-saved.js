@@ -200,6 +200,7 @@ function trackingRow(item, evidence) {
     if (!confirmFirst(button, 'Emin misin?')) return;
     try {
       await setPaperActive(item.id, false);
+      if (details.key() === String(item.id)) details.close();
       listStatus(`Takip durduruldu: ${item.name} (${item.source}). Kayıtlı günler saklanır.`);
     } catch (error) {
       listStatus(error.message);
@@ -208,7 +209,8 @@ function trackingRow(item, evidence) {
   });
   const actions = element('td', 'kayit-dugmeleri');
   actions.addEventListener('click', (event) => event.stopPropagation()); // "Durdur" ayrıntıyı açmaz
-  actions.append(stop);
+  actions.append(item.active ? stop : element('span', 'soluk-not', 'Durduruldu'));
+  row.classList.toggle('durmus', !item.active);
   row.append(name, list, started, days, returnCell(item.paper_return), returnCell(item.bench_return),
     returnCell(gap), neededCell(item, evidence), actions);
   return row;
@@ -230,17 +232,19 @@ export async function loadTrackings() {
   let evidence;
   try {
     const answer = await fetchPaper();
-    items = answer.trackings.filter((item) => item.active);
+    // Gün yazmış durdurulan takip de görünür: gereken süreye sayılır (G-2115)
+    items = answer.trackings.filter((item) => item.active || item.days).sort((a, b) => b.active - a.active);
     ({ evidence } = answer);
   } catch (error) {
     renderEvidence(null);
     details.draw([messageRow(error.message, 9)]);
     return;
   }
-  showCount('takip', items.length);
+  const open = items.filter((item) => item.active).length;
+  showCount('takip', open);
   details.draw((items.length ? items.map((item) => trackingRow(item, evidence))
     : [messageRow('Açık takip yok. Kayıtlı bir stratejide "Takibe al"a bas.', 9)]));
-  renderEvidence(items.length ? evidence : null);
+  renderEvidence(open ? evidence : null);
 }
 
 /** Üstüne yazma onayı `name` için bekler (null: beklemez); özetteki ve rapordaki düğme aynı şeyi söyler. */

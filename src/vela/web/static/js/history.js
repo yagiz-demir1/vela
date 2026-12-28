@@ -235,6 +235,7 @@ function strategyCell(item) {
   }
   const name = element('button', 'satir-adi', item.strategy);
   name.type = 'button';
+  name.translate = false; // kullanıcının verdiği ad (G-2111)
   name.dataset.uc = 'ad';
   name.title = 'Özeti aç ya da kapat';
   box.append(name);
@@ -360,7 +361,10 @@ function renderComparison(rows) {
   table.id = 'karsilastirma-tablosu';
   const head = element('tr');
   head.append(element('th'), ...rows.map((row) => {
-    const name = element('th', '', `${row.strategy} (${KINDS[row.kind] ?? row.kind})`);
+    const name = element('th');
+    const own = element('span', '', row.strategy);
+    own.translate = false;
+    name.append(own, ' ', element('span', '', `(${KINDS[row.kind] ?? row.kind})`));
     name.dataset.id = String(row.id);
     name.title = name.textContent; // uzun ad kısalır
     return name;

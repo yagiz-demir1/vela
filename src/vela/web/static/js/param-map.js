@@ -102,13 +102,16 @@ function averageFigures(summary) {
   ];
 }
 
-function robustFigures(robust) {
+/** Skorun açıklaması. Birbirine benzeyen zayıf ayarlar da "sağlam" çıkar (G-2113): hiçbiri al-tut'u geçmediyse o yazar. */
+export const scoreText = (label, average) => (average?.beat === 0 ? "ayarlar benziyor ama hiçbiri al-tut'u geçmedi" : `${label}, 100 üzerinden`);
+
+function robustFigures(robust, average) {
   const { best, plateau, score, label } = robust;
   const notes = ["En iyinin komşuları Sharpe'ının ne kadarını koruyor. 70 ve üstü sağlam, 40 altı kırılgan."];
   if (best.edge) notes.push('En iyi ayar aralığın kenarında: öte tarafı denenmedi; aralığı o yöne genişlet.');
   const figure = score === null
     ? bigFigure('Sağlamlık', '–', ['komşusu yok: bir parametreye en az 2 değer ver'], lines(notes))
-    : bigFigure('Sağlamlık', String(score), [`${label}, 100 üzerinden`, best.edge ? 'en iyi ayar aralığın kenarında'
+    : bigFigure('Sağlamlık', String(score), [scoreText(label, average), best.edge ? 'en iyi ayar aralığın kenarında'
       : `komşuların ortalaması ${decimal(best.neighbor_mean)}`], lines(notes));
   if (label === 'kırılgan') figure.classList.add('ciddi');
   const same = paramsText(plateau.params) === paramsText(best.params);
@@ -120,7 +123,7 @@ function robustFigures(robust) {
 /** Aramanın beş rakamı: en iyi ayar, bütün ayarların ortalaması, al-tut (G-1011), sağlamlık ve sağlam bölge (G-1852).
  * Ölçülen ayar 2'den azsa ilk üçü, harita yoksa son ikisi yoktur; hiçbiri yoksa kutu gizlenir. */
 export function renderSearchFigures(box, average, robust) {
-  const figures = [...(average ? averageFigures(average) : []), ...(robust?.heatmaps?.length ? robustFigures(robust) : [])];
+  const figures = [...(average ? averageFigures(average) : []), ...(robust?.heatmaps?.length ? robustFigures(robust, average) : [])];
   box.hidden = !figures.length;
   box.replaceChildren(...figures);
 }

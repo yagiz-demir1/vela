@@ -18,3 +18,10 @@ test('paramsText: adlar alfabetik, sıra fark etmez', () => {
   assert.equal(paramsText({ yavas: 50, hizli: 10 }), 'hizli=10, yavas=50');
   assert.equal(paramsText({ hizli: 10, yavas: 50 }), paramsText({ yavas: 50, hizli: 10 }));
 });
+
+test('G-2113: hiçbir ayar al-tut\'u geçmediyse skor "sağlam" diye övülmez', async () => {
+  const { scoreText } = await import('../../src/vela/web/static/js/param-map.js');
+  assert.equal(scoreText('sağlam', { beat: 0 }), "ayarlar benziyor ama hiçbiri al-tut'u geçmedi");
+  assert.equal(scoreText('sağlam', { beat: 3 }), 'sağlam, 100 üzerinden');
+  assert.equal(scoreText('kırılgan', null), 'kırılgan, 100 üzerinden');
+});

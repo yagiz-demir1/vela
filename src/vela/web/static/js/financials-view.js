@@ -65,8 +65,8 @@ export function marketNote(day) {
 }
 
 export const dollarNote = (bist) => (bist
-  ? "Tutarlar bilançonun KAP'ta açıklandığı günün dolar kuruyla çevrilir; büyüme dolar tutarlarından hesaplanır ve kur değişimini de içerir, piyasa değeri son kurladır."
-  : 'Tutarlar bilançonun açıklandığı günün dolar kuruyla çevrilir; büyüme dolar tutarlarından hesaplanır ve kur değişimini de içerir, piyasa değeri son kurladır.');
+  ? "Tutarlar bilançonun KAP'ta açıklandığı günün dolar kuruyla çevrilir; büyüme dolar tutarlarından (kur farkı içinde), piyasa değeri son kurla hesaplanır."
+  : 'Tutarlar bilançonun açıklandığı günün dolar kuruyla çevrilir; büyüme dolar tutarlarından (kur farkı içinde), piyasa değeri son kurla hesaplanır.');
 
 function renderHeader(data) {
   const info = state.bySymbol.get(data.symbol);

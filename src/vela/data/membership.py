@@ -138,7 +138,7 @@ def survivorship_note(index: str, start, path: str | Path | None = None) -> str 
     # G-360 (11.12): sapma ölçüldü (vela-veri `olcum/hayatta_kalma.py`, S&P 500 2006–2025 eşit ağırlık): bugünkü
     # üyelerle yıllık %16,5 / Sharpe 0,84; o gün üye olanlarla %11,6 / 0,62; gerçek eşit ağırlıklı fon (RSP) %9,7.
     # Trend stratejisinde 2,8 puan; strateji−al-tut farkında ~2 puan. Her 5 yıllık dilimde 4–6 puan.
-    return (f"{index} üyelik geçmişi {since}'den beri kayıtlı; öncesi için bugünkü üyeler kullanıldı "
+    return (f"{index} üyelik geçmişi {pd.Timestamp(since):%d.%m.%Y} gününden beri kayıtlı; öncesi için bugünkü üyeler kullanıldı "
             "(hayatta kalma yanılgısı: endeksten düşen ya da batan şirketler testte yok). Ölçüm: S&P 500'de "
             "2006–2025 testinde bugünkü üyeler, o gün endekste olanlara göre yılda ~5–7 puan fazla getiri ve ~0,2 "
             "fazla Sharpe gösterdi; strateji ile al-tut farkı da ~2 puan saptı. Bu sonuç büyük olasılıkla olduğundan iyi.")
@@ -152,7 +152,7 @@ def estimate_note(index: str, start) -> str | None:
     start = start.tz_localize(None) if start.tzinfo else start
     if until is None or not pd.Timestamp(HISTORY_START[index]) <= start < pd.Timestamp(until):
         return None
-    return (f"{index} üyeleri {until}'den beri resmî listeden; öncesi tahmin (şirketin halka açık değeri ve işlem hacmi "
+    return (f"{index} üyeleri {pd.Timestamp(until):%d.%m.%Y} gününden beri resmî listeden; öncesi tahmin (şirketin halka açık değeri ve işlem hacmi "
             f"sıralaması). Aynı tahmin sonraki yılların resmî listeleriyle ortalama %{ESTIMATE_OVERLAP[index]} örtüştü.")
 
 

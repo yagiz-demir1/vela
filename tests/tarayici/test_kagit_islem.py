@@ -136,6 +136,8 @@ def test_tracking_detail_warns_about_mismatched_days_and_closes_with_the_trackin
     stop.click()
     stop.click()
     app._wait("() => !document.querySelector('.takip-ayrinti')", None, 5_000, "Ayrıntı kapanmadı")
+    app.page.wait_for_selector("#acik-takipler tr.durmus")  # G-2115: kayıtlı günleri gereken süreye sayılır, görünür kalır
+    assert "Durduruldu" in app.page.inner_text("#acik-takipler tr.durmus") and stop.count() == 0
     assert app.problems == []
 
 

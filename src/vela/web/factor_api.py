@@ -28,7 +28,7 @@ kötü N hisseyi eşit ağırlıkla tut, dönem başında yeniden dengele; liste
 import hashlib
 import re
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Callable, Literal
 
 import numpy as np
@@ -38,7 +38,7 @@ from pydantic import BaseModel, Field
 
 import vela.data.fundamentals_pit as fundamentals_pit
 from vela import site_mode
-from vela.data import membership
+from vela.data import market_close, membership
 from vela.data.history import shared_history
 from vela.data.symbols import load_symbols
 from vela.data.turn import taking_turns
@@ -272,6 +272,12 @@ def load_current(symbols: list[str], read_daily: Callable[[str], pd.DataFrame], 
     return frames, missing, newest
 
 
+def day_closed(frames: dict[str, pd.DataFrame], newest: pd.Timestamp, now: datetime | None = None) -> bool:
+    """Listenin en yeni gününün kapanışı kesinleşti mi; seans sürerken gelen son fiyat kapanış değildir (G-2114)."""
+    now = now or datetime.now(UTC)
+    return all(market_close.is_final(symbol, newest, now) for symbol, frame in frames.items() if frame.index[-1] == newest)
+
+
 def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], results_db: str,
                            check_own_page: Callable[[Request], None],
                            prefetch: Callable[[list[str]], None] = lambda symbols: None,
@@ -322,7 +328,7 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         data = data_summary(warnings, frames.keys(), closes, values)
         return {"factor": body.factor, "title": fundamentals_pit.RATIOS[body.factor][0],
                 "unit": fundamentals_pit.RATIOS[body.factor][1], "direction": direction, "n": body.n,
-                "universe": body.universe, "day": _day(newest), "rows": rows,
+                "universe": body.universe, "day": _day(newest), "closed": day_closed(frames, newest), "rows": rows,
                 "best": names[:body.n], "worst": ranked(ratio, not lower_better, groups)[:body.n] if groups else names[::-1][:body.n],
                 "missing": dict(sorted(missing.items())), "veri": data, "notes": bank_note(groups, names) + data_notes(data)}
 
