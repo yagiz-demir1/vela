@@ -328,7 +328,7 @@ def test_lists_with_loaded_history_need_no_bias_note_after_history_start(tmp_pat
     assert membership.survivorship_note("DAX40", pd.Timestamp("2005-01-03"), path=path) is None
     note = membership.survivorship_note("DAX40", pd.Timestamp("1995-01-02"), path=path)
     assert "01.01.2000" in note and "hayatta kalma" in note  # geçmişten önce başlayan test yine uyarılır
-    assert "2026-12-07" in membership.survivorship_note("MDAX", pd.Timestamp("2005-01-03"), path=path)
+    assert "07.12.2026" in membership.survivorship_note("MDAX", pd.Timestamp("2005-01-03"), path=path)
 
 
 def test_former_members_since_and_missing_note(tmp_path):
