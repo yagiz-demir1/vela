@@ -6,6 +6,8 @@ spor ve tanıtımdır. Elle yazılan sebep ve şirketin bildirimi bu elemeye gir
 - Borsayı sarsan günün sebebi elle yazılmışsa (`market_reasons`) o gün borsa katmanında yalnız o durur; adı ve sebebi dile göre sözlüktür.
 - Okunmuş haber (`news_verdicts`) yalnız borsa ya da sektör açıkladığı yönde (`sign`) gittiyse olaydır; `read`: sebebi yapay zekânın yorumudur.
 - Şirketin bilançosu ve resmî bildirimi (`company_events`) şirket katmanındadır: `kind` "earnings" ya da "filing"; adını ekran yazar.
+- Aynı gün aynı katmanda bir olay vardır (G-2003); günün öbür haberi onun `more`undadır (`MORE`).
+- `title`: basının başlığı ya da dile göre sözlük; sözlükse basının kendi başlığı `headline`dadır (G-2002).
 - `day`: haberin yansıyabileceği ilk işlem günü (`block_sources.session`); okunmuş borsa haberinde açıkladığı gün (`on`).
 - `shares`: o günün hareketi, yüzde puan; toplamı `move`dur. Sektörü ölçülemeyen günde yalnız "company" ve "market" vardır.
 - `usual`: önceki `WINDOW` günün %5–%95 aralığı; `beyond`: hareket onun dışında mı.
@@ -28,8 +30,9 @@ FILED = ("kind", "code", "title", "url", "eps_estimate", "eps_actual", "surprise
 A_DAY = 2  # katman başına günde en çok
 MIN_DAYS = 60  # ekranda yazan olağan aralık için
 FEWEST = 20  # payın oynayıp oynamadığına bakmak için: yeni hissenin ilk aylarında da olay görünsün
+MORE = ("title", "headline", "url", "why", "why_url", "read")
 BY_SECTOR = ["rate", "oil", "gold", "currency", "rest"]
-KEPT = ("time", "title", "url", "sites", "named", "of", "said", "why", "why_url", "up", "down", "read")
+KEPT = ("time", "title", "headline", "url", "sites", "named", "of", "said", "why", "why_url", "up", "down", "read")
 
 
 def events(days: pd.DatetimeIndex, symbol: str, measured: pd.DataFrame, layers: dict[str, list[dict]], *, company: bool = True,
@@ -61,16 +64,27 @@ def events(days: pd.DatetimeIndex, symbol: str, measured: pd.DataFrame, layers: 
     for layer in LAYERS:
         for row in sorted(layers.get(layer, ()), key=lambda row: -row["sites"]):
             day = pd.Timestamp(row["on"]) if row.get("on") else session(days, symbol, f"{row['time']}+00:00")
-            if day not in measured.index or (row["title"], day) in seen:
+            headline = row.get("headline", row["title"])
+            if day not in measured.index or (headline, day) in seen:
                 continue
             if not moved[layer][day] or row.get("sign", 0) * went[layer][day] < 0:
                 continue  # `seen`e girmez: borsa sakin, şirket oynadıysa aynı haber şirket olayıdır
-            seen.add((row["title"], day))  # günü dolu katmana sığmayan haber de: dar katmanda şirketin haberi gibi görünmesin
+            seen.add((headline, day))  # günü dolu katmana sığmayan haber de: dar katmanda şirketin haberi gibi görünmesin
             if taken[layer, day] == A_DAY:
                 continue
             taken[layer, day] += 1
             add(layer, day, {name: row[name] for name in KEPT if name in row})
-    return sorted(found, key=lambda event: (event["day"], LAYERS.index(event["layer"]), -event.get("sites", 10**6)))
+    return _together(sorted(found, key=lambda event: (event["day"], LAYERS.index(event["layer"]), -event.get("sites", 10**6))))
+
+
+def _together(events: list[dict]) -> list[dict]:
+    """Aynı gün ve katmanın olayları tek olay: ilki kalır, ötekiler onun `more`una girer."""
+    kept: dict[tuple, dict] = {}
+    for event in events:
+        first = kept.setdefault((event["day"], event["layer"]), event)
+        if first is not event:
+            first.setdefault("more", []).append({name: event[name] for name in MORE if name in event})
+    return list(kept.values())
 
 
 def _usual(moves: pd.Series, least: int = MIN_DAYS) -> tuple[pd.Series, pd.Series]:

@@ -27,8 +27,8 @@ function moveOf(from, to) {
 
 const layerName = (layer) => span('', LAYERS[layer]);
 /** [sıra, büyüklük]: borsayı sarsan yazılı gün borsanın payıyla, şirketin olayı şirketin payıyla, öbür haberler site sayısıyla. */
-function weight({ layer, title, shares, sites }) {
-  if (title && typeof title === 'object') return [2, Math.abs(shares.market)];
+function weight({ layer, title, read, shares, sites }) {
+  if (title && typeof title === 'object' && !read) return [2, Math.abs(shares.market)];
   return layer === 'company' ? [1, Math.abs(shares.company)] : [0, sites];
 }
 function byWeight(a, b) {

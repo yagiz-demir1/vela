@@ -101,7 +101,7 @@ def register_causality_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         others = {influence.country(name) for name in group.members} - {influence.country(symbol)} if peers and group else ()
         abroad = [name for home in others for name in (influence.MARKET[home], influence.CURRENCY[home])]  # ortak sepetteki öbür ülke
         closes, missing = read([*influence.symbols_needed(symbol), *abroad])
-        refuse([name for name in missing if name == symbol or not (name in abroad or (group and name in group.members))])
+        refuse([name for name in missing if name == symbol or not (name in abroad or (group and name in (*group.members, *group.stand_ins)))])
         return closes, missing
 
     def sources(symbol: str, home: str, days: pd.DatetimeIndex, blocks: list[dict], sector: bool) -> tuple[list[dict], list[str]]:

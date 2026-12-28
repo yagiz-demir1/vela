@@ -11,7 +11,7 @@ from vela.data import market_names
 
 CLAIMS = re.compile(r"neden oldu|yüzünden düş|caused|verursacht", re.I)
 AREAS = {*market_names.MARKETS, *market_names.SECTORS, *(f"TR/{name}" for name in market_names.SECTORS)}
-SAMPLE = {"area": "US", "day": "2024-08-02", "time": "2024-08-02T12:46", "on": "2024-08-02", "title": "Jobs report", "sign": -1, "why": {"tr": "Yorum.", "en": "Comment.", "de": "Kommentar."}}
+SAMPLE = {"area": "US", "day": "2024-08-02", "time": "2024-08-02T12:46", "on": "2024-08-02", "title": "Jobs report", "sign": -1, "name": {"tr": "Zayıf istihdam", "en": "Weak jobs", "de": "Schwache Jobs"}, "why": {"tr": "Yorum.", "en": "Comment.", "de": "Kommentar."}}
 
 
 def row(title: str, day: str = "2024-08-02") -> dict:
@@ -27,20 +27,23 @@ def test_her_yorum_kisa_ve_uc_dildedir():
     records = news_verdicts.records()
     assert len(records) >= 200
     for record in records:
-        assert set(record) == {"area", "day", "time", "on", "title", "sign", "why"} and record["area"] in AREAS and record["sign"] in (1, -1), record
+        assert set(record) == {"area", "day", "time", "on", "title", "sign", "name", "why"} and record["area"] in AREAS and record["sign"] in (1, -1), record
         assert (record["on"] is None) == (record["area"] not in market_names.MARKETS)
         assert record["on"] is None or 0 <= (date.fromisoformat(record["on"]) - date.fromisoformat(record["day"])).days <= 5, record
         assert (date.fromisoformat(record["day"]) - datetime.fromisoformat(record["time"]).date()).days in (0, 1), record  # önceki gün de yazılmış olabilir
         assert date.fromisoformat(record["day"]) <= date.fromisoformat(news_verdicts.UNTIL)
-        assert set(record["why"]) == {"tr", "en", "de"}
+        assert set(record["why"]) == set(record["name"]) == {"tr", "en", "de"}
+        assert all(0 < len(text) <= 60 and not CLAIMS.search(text) for text in record["name"].values()), record["title"]
         assert all(0 < len(text) <= 200 and not CLAIMS.search(text) for text in record["why"].values()), record["title"]
     assert [record["day"] for record in records] == sorted((record["day"] for record in records), reverse=True)
 
 
 def test_okunmus_donemde_yalniz_aciklayan_haber_kalir(sample):
+    """Başlık uygulamanın dilinde (G-2002); basının kendi başlığı `headline`da kalır."""
     [kept] = news_verdicts.kept("US", [row("Jobs report"), row("Thanksgiving weather"), row("Jobs report", "2024-09-06")])
     assert (kept["day"], kept["time"], kept["why"], kept["read"], kept["sign"]) == ("2024-08-02", "2024-08-02T12:46", SAMPLE["why"], True, -1)
-    assert [found["title"] for found in news_verdicts.kept("Banka", [row("Bank rules"), row("Bank stocks fall")])] == ["Bank rules"]
+    assert (kept["title"], kept["headline"]) == (SAMPLE["name"], "Jobs report")
+    assert [found["headline"] for found in news_verdicts.kept("Banka", [row("Bank rules"), row("Bank stocks fall")])] == ["Bank rules"]
 
 
 def test_okunmamis_gunun_haberi_kod_elemesiyle_gecer(sample):
