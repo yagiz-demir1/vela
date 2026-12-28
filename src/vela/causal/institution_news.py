@@ -1,15 +1,17 @@
-"""Belirleyici kurumları anan basın başlıkları, fiyat şartı olmadan (G-1986).
+"""Belirleyici kurumları anan basın başlıkları, fiyat şartı olmadan (G-1986); emtia arzı ve savaş konuları da (G-1987).
 
 `news_pack` emtia haberini ancak başlık fiyat hareketini de anlatıyorsa alır; "IEA rekor fazla bekliyor" bu yüzden dışarıda kalır. Burada
 kurumun adını (`institution_names`) taşıyan her başlık saklanır. Kaynak yalnız GDELT'tir (`gdelt_titles`); dağıtmaya izin verir, bağlantıyla
 anılmak ister. Kurumun kendi sitesinden, gizli depodan ve KAP'tan hiçbir şey girmez.
 
 - Aynı başlık bir satırdır; `sites` onu yazan ayrı site sayısı, `time` ilk görüldüğü dakikadır (UTC).
-- Kurum başına günde en çok yazılan `A_DAY` başlık kalır; `titles` o günkü ayrı başlık sayısıdır: kesildiyse görünür.
+- Kurum başına günde en çok yazılan 30 başlık (`institution_names`: `a_day`) kalır; `titles` o günkü ayrı başlık sayısıdır: kesildiyse görünür.
 - Klasör: `<kurum>-<yıl>.json.gz` (günlük iş yalnız içinde bulunulan yılı yeniden yazar) ve `durum.json.gz` (okunan günler: listede
   olmayan günün haber dosyası yoktur, habersiz gün değildir).
+- GDELT'in dosyası olmayan ya da yarım olan günlerde (15.06–01.07.2025; 10–11.11.2022) `bosluk-wikipedia.json.gz`: Wikipedia'nın o günkü
+  olayları (`vela.data.wiki_events`). Metni CC BY-SA 4.0'dır, ayrı dosyada durur ve kaynağıyla anılır; başlık değil, gönüllü özetidir.
 
-`python -m vela.causal.institution_news parca 2022-01-01 2022-03-31 parca.jsonl.gz`, `birlestir <klasör> <parça>…`, `guncelle <klasör>`.
+`python -m vela.causal.institution_news parca 2022-01-01 2022-03-31 parca.jsonl.gz`, `birlestir <klasör> <parça>…`, `guncelle <klasör>`, `bosluk <klasör>`.
 """
 
 from __future__ import annotations
@@ -26,14 +28,15 @@ from functools import partial
 from pathlib import Path
 
 from vela.causal import news_pack
-from vela.data import gdelt_titles, institution_names
+from vela.data import gdelt_titles, institution_names, wiki_events
 from vela.data.atomic import atomic_write_with
 from vela.data.gdelt_titles import Headline
 
-A_DAY = 30
 RETRY = 14  # gün: geç yayımlanan günün dosyası bu kadar süre yeniden aranır
 WORKERS = 4
 STATE = "durum"
+GAPS = "bosluk-wikipedia"
+PARTIAL = (date(2022, 11, 10), date(2022, 11, 11))  # GDELT 10.11 22:00 – 11.11 18:00 UTC arasını yayımlamamış
 _ENDING = re.compile(r"\s+[|–—-]\s+([^|–—]{2,45})$")  # başlığın sonuna eklenen site adı: "… - BNN Bloomberg"
 Get = Callable[[date], list[Headline]]
 
@@ -58,7 +61,7 @@ def rows(headlines: Collection[Headline]) -> dict[str, dict]:
     for key, found in sorted(same.items()):
         kept = sorted(({"time": lines[0].time, "title": lines[0].title, "url": lines[0].url, "language": lines[0].language,
                         "sites": len({line.site for line in lines})} for lines in found.values()), key=lambda row: (-row["sites"], row["time"], row["title"]))
-        out[key] = {"titles": len(kept), "rows": kept[:A_DAY]}
+        out[key] = {"titles": len(kept), "rows": kept[:institution_names.INSTITUTIONS[key].a_day]}
     return out
 
 
@@ -107,6 +110,22 @@ def written_days(folder: str | Path) -> list[str]:
     return _load(Path(folder), STATE)
 
 
+def fill_gaps(folder: str | Path, text: Callable[[str], str] | None = None) -> int:
+    """Haber dosyası olmayan ya da yarım kalan günlere Wikipedia'nın olaylarını yazar; eklenen gün sayısı. Geç yayımlanabilecek son günler beklenir."""
+    folder = Path(folder)
+    written, filled = written_days(folder), _load(folder, GAPS)
+    if not written:
+        return 0
+    last = date.fromisoformat(max(written)) - timedelta(days=RETRY)
+    known = {row["day"] for row in filled}
+    asked = [when for when in span(date.fromisoformat(min(written)), last) if (f"{when}" not in written or when in PARTIAL) and f"{when}" not in known]
+    pages = wiki_events.fetch_pages(asked, text) if asked else {}
+    fresh = [{"day": f"{when}", **{key: item[key] for key in ("category", "topics", "text", "sources")}} for when, page in pages.items() for item in wiki_events.parse(page, when)]
+    if fresh:
+        _save(folder, GAPS, sorted([*filled, *fresh], key=lambda row: row["day"]))
+    return len(pages)
+
+
 def _load(folder: Path, name: str) -> list:
     path = folder / f"{name}.json.gz"
     return json.loads(gzip.decompress(path.read_bytes())) if path.is_file() else []
@@ -132,6 +151,8 @@ def main(argv: list[str]) -> None:
         written = written_days(rest[0])
         first = date.fromisoformat(max(written)) - timedelta(days=RETRY)
         write(rest[0], build([when for when in span(first, yesterday) if f"{when}" not in written]))
+    elif command == "bosluk":
+        print(f"Wikipedia'dan doldurulan gün: {fill_gaps(rest[0])}")
     else:
         raise SystemExit(f"bilinmeyen komut: {command}")
 

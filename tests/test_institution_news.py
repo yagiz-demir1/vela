@@ -5,6 +5,7 @@ import json
 import re
 from datetime import date, timedelta
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -13,6 +14,7 @@ from vela.data import institution_names
 from vela.data.gdelt_titles import Headline
 
 DAY = date(2026, 3, 12)
+CAP = institution_names.INSTITUTIONS["opec"].a_day
 WORKFLOWS = Path(__file__).parents[1] / ".github" / "workflows"
 
 
@@ -25,7 +27,7 @@ WORKFLOWS = Path(__file__).parents[1] / ".github" / "workflows"
     ("EIA raises U.S. oil output forecast", "en", ["eia"]),
     ("Central banks bought the most gold since 1967, WGC says", "en", ["wgc"]),
     ("Soybeans slip as USDA raises acreage", "en", ["usda"]),
-    ("LME suspends nickel trading", "en", ["lme"]),
+    ("LME suspends nickel trading", "en", ["emtia_arzi", "lme"]),
     ("World food price index back at two-year low - FAO", "en", ["fao"]),
     ("Merkez Bankası faiz kararını açıkladı", "tr", ["tcmb"]),
     ("BOE cuts rates to 4%", "en", ["boe"]),
@@ -47,7 +49,7 @@ WORKFLOWS = Path(__file__).parents[1] / ".github" / "workflows"
     # kurumun adı yok, işi haber
     ("Trump imposes 10% energy tariffs on Canada", "en", ["gumruk"]),
     ("Trump droht mit Importzöllen", "de", ["gumruk"]),
-    ("China tightens rare earth export controls", "en", ["ihracat_kisiti"]),
+    ("China tightens rare earth export controls", "en", ["emtia_arzi", "ihracat_kisiti"]),
     ("US unemployment rate rises to 4.6%", "en", ["abd_verileri"]),
     ("US adds 200,000 jobs in May", "en", ["abd_verileri"]),
     ("US-Arbeitslosenquote steigt", "de", ["abd_verileri"]),
@@ -59,7 +61,7 @@ WORKFLOWS = Path(__file__).parents[1] / ".github" / "workflows"
     ("US inflation hit a new 40-year high last month", "en", ["abd_verileri"]),
     ("Trump levies new sanctions on Rosneft and Lukoil", "en", ["abd_yaptirim"]),
     ("Yıllık enflasyon yüzde 32,61 oldu", "tr", ["tuik"]),
-    ("EU bans imports of most Russian oil", "en", ["ab_komisyon"]),
+    ("EU bans imports of most Russian oil", "en", ["ab_komisyon", "emtia_arzi"]),
 ])
 def test_headline_names_the_institution(title, language, expected):
     assert sorted(institution_names.find(title, language)) == expected
@@ -94,6 +96,76 @@ def test_headline_names_the_institution(title, language, expected):
 ])
 def test_other_meanings_are_left_out(title, language):
     assert institution_names.find(title, language) == []
+
+
+@pytest.mark.parametrize(("title", "language", "expected"), [
+    ("Fire at Texas LNG terminal shuts export plant", "en", "emtia_arzi"),
+    ("China curbs exports of metals used in chips", "en", "emtia_arzi"),
+    ("Copper mine halts work after collapse", "en", "emtia_arzi"),
+    ("Dockworkers at ports from Maine to Texas go on strike", "en", "emtia_arzi"),
+    ("Libya'da petrol üretimi durdu", "tr", "emtia_arzi"),
+    ("Streik in norwegischer Raffinerie", "de", "emtia_arzi"),
+    ("Israeli strikes kill 20 in Gaza", "en", "savas"),
+    ("Russian drones hit Odesa", "en", "savas"),
+    ("Iran launches attack on Israel", "en", "savas"),
+    ("Iran war enters second week", "en", "savas"),
+    ("Trump's trade war and Ukraine ceasefire talks weigh on stocks", "en", "savas"),
+    ("Savaşta kanser hastanesi füzeyle vuruldu", "tr", "savas"),
+    ("İsrail İran'a saldırdı", "tr", "savas"),
+    ("Rusya Kiev'i bombaladı", "tr", "savas"),
+    ("Israel bombardiert Gaza", "de", "savas"),
+    ("Snow and ice halt Texas natural gas output", "en", "emtia_arzi"),
+    ("Russian attack on oil depot damages apartment block", "en", "emtia_arzi"),
+    ("Gazprom halts gas to Bulgaria and Poland", "en", "emtia_arzi"),
+    ("Russia shuts off gas to Europe", "en", "emtia_arzi"),
+    ("Norway gas output disrupted by outage", "en", "emtia_arzi"),
+    ("Russland stoppt Gas für Polen", "de", "emtia_arzi"),
+    ("Rusya doğal gazı kesti", "tr", "emtia_arzi"),
+    ("Rusya buğday ihracatını yasakladı", "tr", "emtia_arzi"),
+    ("Indonesien verbietet Export von Kupfer", "de", "emtia_arzi"),
+    ("Gold mine halts output after collapse", "en", "emtia_arzi"),
+    ("Kömür madeninde patlama", "tr", "emtia_arzi"),
+    ("White House weighs crude export ban", "en", "emtia_arzi"),
+    ("Israel strikes Iran", "en", "savas"),
+    ("Russland greift Ukraine an", "de", "savas"),
+    ("Savaş başladı", "tr", "savas"),
+    ("Football stadium hit by missile", "en", "savas"),
+    ("Troops cross the border as rebels seize airport", "en", "savas"),
+    ("Israel and Hezbollah agree ceasefire", "en", "savas"),
+    ("İki ülke ateşkes ilan etti", "tr", "savas"),
+    ("Waffenruhe in Kraft getreten", "de", "savas"),
+])
+def test_supply_and_war_need_no_institution(title, language, expected):
+    assert expected in institution_names.find(title, language)
+
+
+@pytest.mark.parametrize(("title", "language"), [
+    ("Ten die in petrol station explosion", "en"),
+    ("Closing prices for crude oil, gold and other commodities", "en"),
+    ("Oil prices steady", "en"),
+    ("World War II film wins award", "en"),
+    ("DJ sets platinum plaques on fire", "en"),
+    ("Silahlı saldırıda 3 kişi öldü", "tr"),
+    ("Petrol istasyonunda patlama", "tr"),
+    ("Wheat futures close lower", "en"),
+    ("Lithium miner closes private placement", "en"),
+    ("Ölpreis knapp unter 80 Dollar", "de"),
+    ("Teachers strike on Monday over pay", "en"),
+    ("Commuting by train gets costlier", "en"),
+    ("Hotel annex opens", "en"),
+    ("Heart attack risk linked to coffee, study finds", "en"),
+    ("Foods to avoid: sugar and coffee", "en"),
+    ("Trump's trade war begins to bite", "en"),
+    ("Ticaret savaşı büyüyor", "tr"),
+    ("Kanserle savaşı kazandı", "tr"),
+    ("Sokakta kadına saldırdı", "tr"),
+    ("Natural gas explosion near elementary school", "en"),
+    ("Diyarbakır'da silahlı saldırı", "tr"),
+    ("Ekonomiye büyük darbe", "tr"),
+    ("Er war seelisch völlig am Ende nach Angriff", "de"),
+])
+def test_everyday_accidents_are_not_supply_news(title, language):
+    assert not {"emtia_arzi", "savas"} & set(institution_names.find(title, language))
 
 
 def test_foreign_central_bank_is_not_the_turkish_one():
@@ -131,10 +203,10 @@ def test_site_name_is_known_from_the_sites_other_titles():
 
 
 def test_most_written_titles_stay_and_the_cut_is_visible():
-    lines = [headline(f"OPEC statement number {number}") for number in range(institution_news.A_DAY + 5)]
+    lines = [headline(f"OPEC statement number {number}") for number in range(CAP + 5)]
     news = institution_news.rows([*lines, headline("OPEC+ cuts output", "a.test"), headline("OPEC+ cuts output", "b.test")])["opec"]
     assert news["rows"][0]["title"] == "OPEC+ cuts output"
-    assert (len(news["rows"]), news["titles"]) == (institution_news.A_DAY, institution_news.A_DAY + 6)
+    assert (len(news["rows"]), news["titles"]) == (CAP, CAP + 6)
 
 
 def test_title_seen_on_one_site_only_is_kept():
@@ -184,6 +256,29 @@ def test_old_years_are_not_rewritten_by_a_new_day(tmp_path):
     institution_news.write(tmp_path, [record("2026-01-02", "next")])
     assert old.stat().st_mtime_ns == before
     assert [row["title"] for row in institution_news.read(tmp_path, "iea")] == ["old year", "new year", "next"]
+
+
+def wiki_page(url):
+    """Sorulan her güne tek olaylı sayfa döndüren sahte Wikipedia."""
+    titles = parse_qs(urlsplit(url).query)["titles"][0].split("|")
+    page = "* A dam collapses in Testland, flooding wheat fields. [https://a.test (Reuters)]"
+    return json.dumps({"query": {"pages": [{"title": title, "revisions": [{"slots": {"main": {"content": page}}}]} for title in titles]}})
+
+
+def test_days_missing_at_the_source_are_filled_from_wikipedia_once(tmp_path):
+    known = [DAY - timedelta(days=number) for number in range(40) if number not in (3, 30)]
+    institution_news.write(tmp_path, [record(f"{when}", "one") for when in known])
+    assert institution_news.fill_gaps(tmp_path, wiki_page) == 1  # 3 gün önceki gün daha gelebilir, beklenir
+    filled = institution_news.read(tmp_path, "bosluk")
+    assert [(f"{row['day']}", row["sources"]) for row in filled] == [(f"{DAY - timedelta(days=30)}", ["Reuters"])]
+    assert "dam collapses" in filled[0]["text"]
+    assert institution_news.fill_gaps(tmp_path, wiki_page) == 0
+
+
+def test_half_day_at_the_source_is_filled_too(tmp_path):
+    first = institution_news.PARTIAL[0]
+    institution_news.write(tmp_path, [record(f"{first + timedelta(days=number)}", "one") for number in range(30)])
+    assert institution_news.fill_gaps(tmp_path, wiki_page) == len(institution_news.PARTIAL)
 
 
 def test_same_content_gives_the_same_bytes(tmp_path):
