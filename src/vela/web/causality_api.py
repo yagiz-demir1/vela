@@ -24,7 +24,7 @@ from typing import Any, Callable
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 
-from vela.causal import block_sources, five_years, influence, linked, market_reasons, news_pack, news_verdicts, similar_days, weekly
+from vela.causal import block_sources, five_years, influence, linked, market_reasons, news_pack, news_times, news_verdicts, similar_days, weekly
 from vela.data import calendar, company_filings, daily_series, event_effect, market_names, news, news_files, pack_sync, rates
 from vela.data.corporate_actions import get_corporate_actions
 from vela.data.symbols import get_symbol
@@ -63,6 +63,8 @@ def _layers(symbol: str, sector: bool) -> tuple[dict[str, list[dict]], list[str]
         with suppress(OSError):
             found[layer] = news_files.read(name)
     found |= {layer: news_verdicts.kept(area, found[layer]) for layer, area in names.items() if layer in found}
+    if "company" in found:
+        found["company"] = news_times.corrected(symbol, found["company"])
     return found, ["pack"] if len(found) < len(files) else []
 
 

@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from test_influence import DAYS, level, world
-from vela.causal import five_years, headline_archive, influence, market_reasons, news_verdicts
+from vela.causal import five_years, headline_archive, influence, market_reasons, news_times, news_verdicts
 from vela.data import company_filings, news_files
 from vela.web import causality_api
 from vela.web.app import create_app
@@ -163,6 +163,19 @@ def test_only_the_news_that_was_read_and_explains_the_day_is_kept(tmp_path, monk
     answer = make_client(tmp_path, monkeypatch, stormy(closes), events=earnings).get("/api/causality/PLD").json()
     [event] = [event for event in answer["events"] if event["layer"] == "market"]
     assert (event["title"], event["why"], event["read"], event["why_url"]) == ("Bank failure", record["why"], True, None)
+
+
+def test_company_news_dated_a_day_early_moves_to_the_minute_it_was_seen(tmp_path, monkeypatch, closes):
+    row = {"day": str(SHOCK.date()), "time": f"{SHOCK.date() - pd.Timedelta(days=1)}T14:00", "url": "https://example.com/a", "sites": 9, "title": "Şirket"}
+    monkeypatch.setattr(news_files, "read", lambda name: [row] if name.startswith("sembol/") else [])
+
+    def times(folder: str) -> list[str]:
+        answer = make_client(tmp_path / folder, monkeypatch, stormy(closes), events=earnings).get("/api/causality/PLD").json()
+        return [event["time"] for event in answer["events"] if event.get("title") == "Şirket"]
+
+    assert f"{SHOCK.date()}T14:00" not in times("1")
+    monkeypatch.setattr(news_times, "table", lambda: {"PLD": [[row["day"], "Şirket", f"{SHOCK.date()}T14:00"]]})
+    assert times("2") == [f"{SHOCK.date()}T14:00"]
 
 
 def test_closed_news_pack_is_named(tmp_path, monkeypatch, closes):
