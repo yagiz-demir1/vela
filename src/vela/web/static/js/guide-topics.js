@@ -437,6 +437,7 @@ export const TOPICS = [
     title: 'Geriye dönük test',
     covers: ['sayfa:arastirma'],
     text: [
+      'Yeri: Strateji atölyesi → Strateji testi; Geriye dönük test, Parametre arama ve Çapraz test alttaki şerittedir.',
       'Aday dört yerden gelir: kendi kodun, kendi koşulların, 13 kalıbın parametre çeşitleri ya da bağladığın yapay zeka programı.',
       'Her aday aynı ölçümle test edilir: al-tut\'a fark, kayan pencere ve şans olasılığı.',
       '"Takibe al": kaydedilen strateji gerçek para olmadan bugünden ileriye izlenir.',
@@ -450,6 +451,7 @@ export const TOPICS = [
       '"Mum" test edilecek mum boyunu seçer: 1, 2, 4 saat (yalnız kripto), günlük ya da haftalık.',
     ],
     siteText: [
+      'Yeri: Strateji atölyesi → Strateji testi; Geriye dönük test, Parametre arama ve Çapraz test alttaki şerittedir.',
       'Aday üç yerden gelir: kendi kodun, kendi koşulların ya da 13 kalıbın parametre çeşitleri.',
       'Her aday aynı ölçümle test edilir: al-tut\'a fark, kayan pencere ve şans olasılığı.',
       '"Takibe al": kaydedilen strateji gerçek para olmadan bugünden ileriye izlenir.',
@@ -561,6 +563,7 @@ export const TOPICS = [
     title: 'Parametre arama',
     covers: ['sayfa:parametre', 'pencere:arama-onayi'],
     text: [
+      'Yeri: Strateji atölyesi → Strateji testi; Geriye dönük test, Parametre arama ve Çapraz test alttaki şerittedir.',
       'Stratejinin sayılarına aralık verirsin; bütün kombinasyonlar seçtiğin sembollerde test edilir.',
       'Uzun aramada önce tahmini süre sorulur; arama başka sayfadayken de sürer.',
       'Sadece en iyi ayara değil, komşularının da iyi olup olmadığına bak (sağlamlık haritası).',
@@ -578,6 +581,7 @@ export const TOPICS = [
     title: 'Çapraz test',
     covers: ['sayfa:capraz'],
     text: [
+      'Yeri: Strateji atölyesi → Strateji testi; Geriye dönük test, Parametre arama ve Çapraz test alttaki şerittedir.',
       'Aynı kural başka listelerin her sembolünde test edilir.',
       'Al-tut\'u yenme oranı yazı-turadan anlamlı biçimde yüksek değilse sonuç büyük olasılıkla şanstır.',
       'Yalnız geliştirme dönemi; final dönemi harcanmaz.',

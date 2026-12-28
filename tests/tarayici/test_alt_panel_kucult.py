@@ -71,6 +71,6 @@ def test_choice_is_remembered(wide):
 
 
 def test_group_name_is_not_repeated_under_the_top_menu(wide):
-    for nav in ("#piyasa-sekmeleri", "#tarama-sekmeleri", "#atolye-sekmeleri", "#haberler-sekmeleri"):
+    for nav in ("#piyasa-sekmeleri", "#tarama-sekmeleri", "#atolye-sekmeleri", "#test-sekmeleri", "#haberler-sekmeleri"):
         assert wide.page.locator(f"{nav} .kucuk-baslik").count() == 0
         assert wide.page.get_attribute(nav, "aria-label")

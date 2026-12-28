@@ -4000,7 +4000,6 @@
     "\"işlem yok\": 3'ten az işlem; Sharpe anlamlı değil, en iyi sayılmaz.": "\"no trades\": fewer than 3 trades; the Sharpe is not meaningful and is never ranked best.",
     "En iyi ayar aralığın kenarında: öte tarafı denenmedi; aralığı o yöne genişlet.": "The best setting is at the edge of the range: the other side was not tried; widen the range in that direction.",
     "Strateji atölyesi: parametre arama": "Strategy workshop: parameter search",
-    "1. Atölyede Parametre arama (rehber şimdi açtı). Kayıtlı stratejini seç; koddaki sayılar tabloya dolar.": "1. Parameter search in the workshop (the guide has just opened it). Pick your saved strategy; the numbers in the code fill the table.",
     "3. Sonuçlar en iyi Sharpe üstte sıralanır. 3'ten az işlemli kombinasyonlar \"İşlem yok\" yazar, en iyi sayılmaz.": "3. Results are sorted with the best Sharpe on top. Combinations with fewer than 3 trades show \"No trades\" and are never ranked best.",
     "4. İki parametrede sağlamlık haritası çıkar: komşular da iyiyse kural sağlamdır; ◆ sağlam bölgenin ortası. Her deneme sayılır.": "4. With two parameters you get a robustness map: good neighbours mean a sturdier rule; ◆ is the middle. Every trial counts.",
     "2. Her test (tek sembol, toplu test) buraya kendiliğinden kaydedilir.": "2. Every test (single symbol, batch test) is saved here automatically.",
@@ -5209,7 +5208,11 @@
     "4. Yalnız sonuçtaki sayıları kullan, al ya da sat tavsiyesi verme.": "4. Use only numbers from the result and give no buy or sell advice.",
     "5. save_exam_comment aracıyla kaydet; reddedilen bölümü düzeltip yeniden gönder.": "5. Save it with the save_exam_comment tool; correct a refused part and send it again.",
     "Sonuç bu arada değişti: strategy_exam ile yeniden oku.": "The result has changed in the meantime: read it again with strategy_exam.",
-    "Masaüstünde \"Yapay zekayla ayrıntılı yazdır\" isteği kopyalar; bağlı yapay zeka sonucu yorumlar. Puan değişmez, al-sat tavsiyesi yazmaz.": "On desktop, \"Have your AI write the details\" copies a request; your connected AI comments on the result. No score change, no advice."
+    "Masaüstünde \"Yapay zekayla ayrıntılı yazdır\" isteği kopyalar; bağlı yapay zeka sonucu yorumlar. Puan değişmez, al-sat tavsiyesi yazmaz.": "On desktop, \"Have your AI write the details\" copies a request; your connected AI comments on the result. No score change, no advice.",
+    "Strateji testi": "Strategy test",
+    "Stratejiyi geçmişte dene: tek test, parametre arama, çapraz test": "Try the strategy on the past: single test, parameter search, cross test",
+    "Yeri: Strateji atölyesi → Strateji testi; Geriye dönük test, Parametre arama ve Çapraz test alttaki şerittedir.": "Where: Strategy workshop → Strategy test; Backtest, Parameter search and Cross test are in the strip below.",
+    "1. Atölyede Strateji testi → Parametre arama (rehber şimdi açtı). Kayıtlı stratejini seç; koddaki sayılar tabloya dolar.": "1. Strategy test → Parameter search in the workshop (the guide has just opened it). Pick your saved strategy; the numbers in the code fill the table."
   },
   "scoped": {
     "#nedensellik": {
