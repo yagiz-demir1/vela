@@ -297,6 +297,7 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         if len(symbols) > MAX_SYMBOLS:
             raise HTTPException(400, f"Güncel sıralama en fazla {MAX_SYMBOLS} sembolle yapılır ({len(symbols)}).")
         frames, missing, newest = load_current(symbols, read_daily, prefetch)
+        titles = load_symbols().set_index("symbol")["name"]
         rows, warnings = [], {}
         for symbol, frame in frames.items():
             warnings[symbol] = list(frame.attrs.get("veri_uyarilari", []))
@@ -305,7 +306,7 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
             if not np.isfinite(value):
                 missing[symbol] = fundamentals_pit.why_missing(symbol, frame, body.factor)
                 continue
-            rows.append({"symbol": symbol, "value": float(value), "day": _day(last),
+            rows.append({"symbol": symbol, "name": str(titles.get(symbol, symbol)), "value": float(value), "day": _day(last),
                          "close": finite_or_none(frame["close"].iloc[-1]),
                          "period": last_period(symbol, last.date()),  # oranın dayandığı son bilanço dönemi
                          "inputs": ratio_inputs(symbol, frame, body.factor)})  # G-871: oranın girdileri

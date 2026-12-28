@@ -4,7 +4,7 @@
 import { fetchValuation } from './api.js';
 import { $, element, messageRow } from './dom.js';
 import { ownText } from './event-parts.js';
-import { decimal, isoDay } from './format.js';
+import { decimal, isoDay, withPercent } from './format.js';
 import { locale } from './i18n.js';
 import { dot, pressButton } from './panel-parts.js';
 import { sortableTable } from './sort-table.js';
@@ -91,7 +91,7 @@ function ratioCells(item) {
     if (item.value !== null && item.since) history.title += `. Enflasyon muhasebesi öncesi dönem sayılmaz (${isoDay(item.since)} sonrası).`;
   } else {
     const pct = Math.round(item.percentile);
-    history.append(trackBar(pct, `%${pct}`, TONES[signal(item.percentile, rules.cheap_percentile, rules.expensive_percentile)]));
+    history.append(trackBar(pct, withPercent(pct), TONES[signal(item.percentile, rules.cheap_percentile, rules.expensive_percentile)]));
     history.title = `Son ${oneDigit.format(item.years)} yılın %${pct}'i bundan düşük ya da eşit`;
     // G-1202: enflasyon muhasebesi yapan BIST şirketinde eski nominal dönem karşılaştırılmaz
     if (item.since) history.title += `. Enflasyon muhasebesi öncesi dönem sayılmaz (${isoDay(item.since)} sonrası).`;

@@ -1,42 +1,44 @@
-// Faktör testi sekmesi (G-390, 11.12): bir listenin hisseleri finansal orana göre (F/K, PD/DD, ROE …) sıralanır;
-// en iyi ve en kötü N hisse eşit ağırlıkla tutulur, dönem başında yeniden dengelenir (POST /api/strategy/factor).
-// Sonuç: en iyi N, en kötü N, listenin eşit ağırlıklısı ve piyasa endeksi; dönemlerin kaçında en iyi N kazandı,
-// son dengelemede seçilenler. Araştırma aracı: emir göndermez, pozisyon tutmaz.
-// G-930 (22.12): sayfa üç sekme: Bugünkü sıralama | Teknik temel puanlama | Portföy testi. Öğenin görüneceği
-// sekmeler HTML'de `data-faktor-gorunum`da yazar; liste, oran, yön ve N iki kenardaki sekmede ortaktır.
+// Faktör testleri (G-390, 11.12; ekran G-1993): bir listenin hisseleri finansal orana göre (F/K, PD/DD, ROE …) sıralanır.
+// Bugünkü sıralama test değildir (POST /api/factor/current). Portföy testinde en iyi ve en kötü N hisse eşit ağırlıkla
+// tutulur, dönem başında yeniden dengelenir (POST /api/strategy/factor); yanında listenin eşit ağırlıklısı ve endeks.
+// Araştırma aracı: emir göndermez, pozisyon tutmaz.
+// G-930 (22.12): üç sekme: Bugünkü sıralama | Puanlama | Portföy testi. Öğenin görüneceği sekmeler HTML'de
+// `data-faktor-gorunum`da yazar; liste, oran, yön ve N iki kenardaki sekmede ortaktır.
 
-import { LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
 import { fetchFactorRatios, fetchUniverses, postFactorCurrent, postStrategyFactor } from './api.js';
 import { decimal, formatVolume, isMissing, isoDay, percent, tone, withPercent } from './format.js';
-import { $, card, element, setBoxStatus } from './dom.js';
-import { fillScoreLists, setupScoreTab } from './factor-score.js';
-import { t } from './i18n.js';
-import { bindPageButton } from './pages.js';
+import { $, bigFigure, element, messageRow, setBoxStatus } from './dom.js';
+import { ownText } from './event-parts.js';
+import { colorKey, fillScoreLists, reasonItems, setupScoreTab, showMissing } from './factor-score.js';
+import { bindPageButton, showPage } from './pages.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
-import { panelCurveChart } from './equity-chart.js';
-import { fitCurve } from './theme.js';
+import { linesChart } from './equity-chart.js';
+import { dayText, yearOf } from './news-days.js';
+import { bindPanel, dot } from './panel-parts.js';
 
 const SETTINGS_KEY = 'vela.faktor.ayarlar';
 const TAB_KEY = 'vela.faktor.sekme';
 const TABS = ['bugun', 'puan', 'portfoy'];
 const LINES = [
-  ['best', 'En iyi N', '#26a69a', 2],
-  ['worst', 'En kötü N', '#ef5350', 1],
-  ['all', 'Listenin eşit ağırlıklısı', '#8f8f8f', 1],
-  ['index', 'Endeks', '#2962ff', 1],
+  ['best', 'En iyi N', '--ozet-1', 2],
+  ['worst', 'En kötü N', '--ozet-2', 1],
+  ['all', 'Listenin eşit ağırlıklısı', '--ozet-diger', 1],
+  ['index', 'Endeks', '--ozet-3', 1],
 ];
 const EVERY = { ay: 'aylık', ceyrek: 'çeyreklik', yil: 'yıllık' };
 
-const state = { getCost: () => 10, loaded: false, ratios: [], chart: null, waitingChart: null };
+const COMPANY_COLOR = 'var(--ozet-1)';
+const BANK_COLOR = 'var(--ozet-4)';
+const BAR_TOP = 0.85; // çubuğun ucu: oranların bu yüzdeliği (tek uç değer ötekileri ezmesin)
+
+const state = { getCost: () => 10, openSymbol: () => {}, loaded: false, ratios: [], direction: 'dusuk', chart: null, waitingChart: null };
 
 const setTestStatus = (text, kind) => setBoxStatus('faktor-durum', text, kind);
 const setCurrentStatus = (text, kind) => setBoxStatus('faktor-guncel-durum', text, kind);
 
 function openTab(name) {
   document.querySelectorAll('#faktor-sekmeleri [data-faktor-sekme]').forEach((button) => {
-    const open = button.dataset.faktorSekme === name;
-    button.classList.toggle('secili', open);
-    button.setAttribute('aria-pressed', String(open));
+    button.setAttribute('aria-pressed', String(button.dataset.faktorSekme === name));
   });
   document.querySelectorAll('#faktor [data-faktor-gorunum]').forEach((item) => {
     item.hidden = !item.dataset.faktorGorunum.split(' ').includes(name);
@@ -82,7 +84,7 @@ function readForm() {
   return {
     universe: $('faktor-liste').value,
     factor: $('faktor-oran').value,
-    direction: $('faktor-yon').value,
+    direction: state.direction,
     n: Number($('faktor-n').value),
     every: $('faktor-siklik').value,
     start: $('faktor-baslangic').value || null,  // G-841: boşsa verinin başı
@@ -90,10 +92,20 @@ function readForm() {
   };
 }
 
+function setDirection(value) {
+  state.direction = value;
+  for (const button of $('faktor-yon').children) button.setAttribute('aria-pressed', String(button.dataset.yon === value));
+}
+
+function drawDates() {
+  const { start, end } = readForm();
+  $('faktor-tarih-ozeti').textContent = start || end ? `${start ? isoDay(start) : '…'} – ${end ? isoDay(end) : '…'}` : 'bütün veri';
+}
+
 // Oran değişince yön oranın varsayılanına döner (F/K düşük iyi, ROE yüksek iyi).
 function defaultDirection() {
   const ratio = state.ratios.find((item) => item.key === $('faktor-oran').value);
-  if (ratio) $('faktor-yon').value = ratio.lower_better ? 'dusuk' : 'yuksek';
+  if (ratio) setDirection(ratio.lower_better ? 'dusuk' : 'yuksek');
 }
 
 /** Sekme açılınca çağrılır: oranlar ve listeler bir kez yüklenir. */
@@ -118,15 +130,24 @@ export async function showFactorTab() {
   if (saved.universe) $('faktor-liste').value = saved.universe;
   if (!$('faktor-liste').value && lists.length) $('faktor-liste').selectedIndex = 0;
   defaultDirection();
-  if (saved.direction) $('faktor-yon').value = saved.direction;
+  if (saved.direction) setDirection(saved.direction);
   if (saved.n) $('faktor-n').value = saved.n;
   if (saved.every) $('faktor-siklik').value = saved.every;
   hideTestOnlyRatios(storedTab());
   if (saved.start) $('faktor-baslangic').value = saved.start;
   if (saved.end) $('faktor-bitis').value = saved.end;
+  drawDates();
 }
 
 // --- Sonuç ---------------------------------------------------------------------
+
+const portfolioName = (key, label, result) => (key === 'index' ? `${label} (${result[key].symbol})` : label.replace('N', String(result.n)));
+
+function measure(label, value, kind = '') {
+  const item = element('span');
+  item.append(element('span', '', label), ' ', element('b', kind, value));
+  return item;
+}
 
 function renderSummary(result) {
   const direction = result.direction === 'dusuk' ? 'düşük olan iyi' : 'yüksek olan iyi';
@@ -134,36 +155,35 @@ function renderSummary(result) {
     + `${EVERY[result.every]} · Geliştirme dönemi ${isoDay(result.start)} – ${isoDay(result.end)} · `
     + `${['market', 'liquidity'].includes(result.assumptions?.costs) ? '' : `${result.cost_bps} bps · `}`
     + assumptionsLabel(result.assumptions);
-  const { best, worst, all, periods } = result;
-  const items = [
-    card(`En iyi ${result.n}`, percent(best.metrics.total_return, true), tone(best.metrics.total_return)),
-    card(`En kötü ${result.n}`, percent(worst.metrics.total_return, true), tone(worst.metrics.total_return)),
-    card('Eşit ağırlıklı liste', percent(all.metrics.total_return, true), tone(all.metrics.total_return)),
-    card('En iyi N kazandı', `${periods.best_wins} / ${periods.count} dönem`),
-    card('Şans olasılığı', isMissing(periods.chance) ? '–' : percent(periods.chance)),
-    card('Listeye yıllık fark', periods.edge ? percent(periods.edge.annual, true) : '–', tone(periods.edge?.annual)),
-  ];
-  $('faktor-ozet').replaceChildren(...items);
+  $('faktor-rakamlari').replaceChildren(...LINES.filter(([key]) => result[key]).map(([key, label, color]) => {
+    const yearly = result[key].metrics.annual_return;
+    const figure = bigFigure(portfolioName(key, label, result), percent(yearly, true), ['yıllık']);
+    figure.querySelector('.rakam-adi').prepend(dot(`var(${color})`));
+    figure.querySelector('strong').className = tone(yearly);
+    return figure;
+  }));
+  const { periods } = result;
+  $('faktor-ozet').replaceChildren(
+    measure('En iyi N kazandı', `${periods.best_wins} / ${periods.count} dönem`),
+    measure('Şans olasılığı', isMissing(periods.chance) ? '–' : percent(periods.chance)),
+    measure('Listeye yıllık fark', periods.edge ? percent(periods.edge.annual, true) : '–', tone(periods.edge?.annual)),
+  );
 }
 
 function renderTable(result) {
   const rows = LINES.filter(([key]) => result[key]).map(([key, label, color]) => {
-    const part = result[key];
-    const name = element('td', 'sol');
-    const dot = element('span', 'portfoy-renk');
-    dot.style.background = color;
-    const text = key === 'index' ? `${label} (${part.symbol})` : label.replace('N', String(result.n));
-    name.append(dot, document.createTextNode(text));
-    const metrics = part.metrics;
+    const { metrics, turnover } = result[key];
+    const name = element('td', 'sembol-hucresi portfoy-adi');
+    name.append(dot(`var(${color})`), element('span', '', portfolioName(key, label, result)));
     const tr = element('tr');
     tr.append(
       name,
-      element('td', tone(metrics.total_return), percent(metrics.total_return, true)),
-      element('td', tone(metrics.annual_return), percent(metrics.annual_return, true)),
-      element('td', '', decimal(metrics.sharpe)),
-      element('td', '', decimal(metrics.sortino)),
-      element('td', '', percent(metrics.max_drawdown, true)),
-      element('td', '', key === 'index' ? '–' : percent(part.turnover)),
+      element('td', `sag ${tone(metrics.total_return)}`, percent(metrics.total_return, true)),
+      element('td', `sag ${tone(metrics.annual_return)}`, percent(metrics.annual_return, true)),
+      element('td', 'sag deger', decimal(metrics.sharpe)),
+      element('td', 'sag', decimal(metrics.sortino)),
+      element('td', 'sag asagi', percent(metrics.max_drawdown, true)),
+      element('td', 'sag', key === 'index' ? '–' : percent(turnover)),
     );
     return tr;
   });
@@ -177,38 +197,41 @@ function renderLatest(result) {
     return isMissing(value) ? symbol : `${symbol} (${decimal(value)})`;
   };
   $('faktor-secilenler').replaceChildren(
-    element('h3', 'portfoy-alt-baslik', `Son dengeleme (${isoDay(latest.day)})`),
-    element('p', 'not', `En iyi: ${latest.best.map(format).join(', ')}`),
-    element('p', 'not', `En kötü: ${latest.worst.map(format).join(', ')}`),
+    element('b', '', `Son dengeleme (${isoDay(latest.day)})`),
+    element('p', '', `En iyi: ${latest.best.map(format).join(', ')}`),
+    element('p', '', `En kötü: ${latest.worst.map(format).join(', ')}`),
   );
 }
 
 function renderNotes(result) {
   const notes = [];
-  if (result.survivorship) notes.push(element('p', 'uyari-kutusu', result.survivorship));
+  const warnings = result.survivorship ? [result.survivorship] : [];
   const { periods } = result;
   if (!isMissing(periods.chance)) {
-    notes.push(element('p', 'not', periods.chance < 0.05
+    notes.push(periods.chance < 0.05
       ? `En iyi ${result.n}, ${periods.count} dönemin ${periods.best_wins}'inde eşit ağırlıklı listeyi geçti; `
         + `yazı-turayla bu kadar uç sonuç olasılığı ${percent(periods.chance)}.`
       : `En iyi ${result.n}, ${periods.count} dönemin ${periods.best_wins}'inde eşit ağırlıklı listeyi geçti; `
-        + `şansla ayırt edilemiyor (olasılık ${percent(periods.chance)}).`));
+        + `şansla ayırt edilemiyor (olasılık ${percent(periods.chance)}).`);
   }
   if (periods.edge) {
     const { annual, low, high } = periods.edge;
     const range = `${percent(low, true)} … ${percent(high, true)}`;
-    notes.push(element('p', 'not', low <= 0 && high >= 0
+    notes.push(low <= 0 && high >= 0
       ? `Listenin eşit ağırlıklısına yıllık fark ${percent(annual, true)}; %95 aralık ${range}. Aralık sıfırı içeriyor: fark şans olabilir.`
-      : `Listenin eşit ağırlıklısına yıllık fark ${percent(annual, true)}; %95 aralık ${range}. Aralık sıfırı içermiyor.`));
-  } else notes.push(element('p', 'not', 'Listeye yıllık fark ve şans aralığı 5 yıldan kısa testte hesaplanmaz.'));
-  const errors = Object.entries(result.errors ?? {});
-  if (errors.length) notes.push(element('p', 'uyari-kutusu', `Ölçülemeyen semboller: ${errors.map(([key, text]) => `${key} (${text})`).join('; ')}`));
+      : `Listenin eşit ağırlıklısına yıllık fark ${percent(annual, true)}; %95 aralık ${range}. Aralık sıfırı içermiyor.`);
+  } else notes.push('Listeye yıllık fark ve şans aralığı 5 yıldan kısa testte hesaplanmaz.');
+  const errors = result.errors ?? {};
+  const failures = element('ul', 'eksik-nedenleri');
+  failures.append(...reasonItems(errors));
+  if (failures.children.length) warnings.push(`${Object.keys(errors).length} hisse ölçülemedi`);
   const failed = Object.keys(result.failed ?? {});
-  if (failed.length) notes.push(element('p', 'not', `Verisi yüklenemeyen: ${failed.join(', ')}`));
-  notes.push(...result.notes.map((text) => element('p', 'not', text)));
-  notes.push(element('p', 'not', `Final dönemi (${isoDay(result.cutoff)} ve sonrası) kullanılmadı. `
-    + `Ekrandan yapılan geliştirme denemesi: ${result.trials ?? '?'}.`));
-  $('faktor-notlar').replaceChildren(...notes);
+  if (failed.length) notes.push(`Verisi yüklenemeyen: ${failed.join(', ')}`);
+  notes.push(...result.notes);
+  notes.push(`Final dönemi (${isoDay(result.cutoff)} ve sonrası) kullanılmadı. `
+    + `Ekrandan yapılan geliştirme denemesi: ${result.trials ?? '?'}.`);
+  $('faktor-uyarilar').replaceChildren(...warnings.map((text) => element('p', '', text)));
+  $('faktor-notlar').replaceChildren(...notes.map((text) => element('p', '', text)), failures);
 }
 
 function renderChart(result) {
@@ -217,17 +240,9 @@ function renderChart(result) {
   const hidden = container.closest('[data-faktor-gorunum]').hidden;
   state.waitingChart = hidden ? result : null;
   if (hidden) return;
-  container.hidden = false;
   if (state.chart) state.chart.remove();
-  state.chart = panelCurveChart(container);
-  for (const [key, label, color, width] of [...LINES].reverse()) {
-    if (!result[key]) continue;
-    state.chart.addSeries(LineSeries, {
-      color, lineWidth: width, title: t(label).replace('N', String(result.n)), priceLineVisible: false,
-      lastValueVisible: key === 'best',
-    }).setData(result[key].curve);
-  }
-  fitCurve(state.chart);
+  state.chart = linesChart(container, LINES.filter(([key]) => result[key]).reverse()
+    .map(([key,, color, width]) => ({ points: result[key].curve, color, width })), { log: true });
 }
 
 async function run() {
@@ -247,8 +262,9 @@ async function run() {
     renderTable(result);
     renderLatest(result);
     renderNotes(result);
+    $('faktor-sonuc').hidden = false;
     renderChart(result);
-    setTestStatus(`${result.symbols} hisse, ${result.rebalances} dengeleme test edildi.`, 'tamam');
+    setTestStatus('', 'tamam');
   } catch (problem) {
     setTestStatus(`Faktör testi yapılamadı: ${problem.message}`, 'hata');
   } finally {
@@ -258,69 +274,71 @@ async function run() {
 
 // --- Bugünkü sıralama (G-850, 19.12: "güncel olana göre sonuç, geriye dönük olmasın") -----------------
 
-// G-871 (19.12): oranın hesaplandığı kalemler (ör. PD/DD → piyasa değeri ve defter değeri). Başlık ayrı öğede
-// durur ki çeviri sözlüğü birebir eşleşsin; tutarlar kısa yazılır (12,4 Mr), büyüme yüzde olarak.
-function inputsCell(inputs) {
-  const cell = element('td', 'sol faktor-girdiler');
-  (inputs ?? []).forEach((input, index) => {
-    if (index) cell.append(' · ');
-    const value = input.key === 'kar_buyume' ? (isMissing(input.value) ? '–' : percent(input.value / 100))
-      : formatVolume(input.value);
-    const item = element('span', 'girdi');
-    item.dataset.girdi = input.key;
-    item.append(element('span', '', input.title), ': ', element('b', '', value));
-    cell.append(item);
+// G-871 (19.12): oranın hesaplandığı kalemler (ör. PD/DD → piyasa değeri ve defter değeri) sütunlarda; tutarlar kısa
+// yazılır (12,4 Mr), büyüme yüzde olarak.
+const inputText = (input) => {
+  if (isMissing(input?.value)) return '–';
+  return input.key === 'kar_buyume' ? percent(input.value / 100) : formatVolume(input.value);
+};
+
+function currentRow(row, result, inputs, top) {
+  const tr = element('tr');
+  tr.dataset.sembol = row.symbol;
+  tr.title = `${row.symbol} grafiğini aç`;
+  const bar = element('span', 'yigma-cubuk');
+  const fill = element('i');
+  fill.style.setProperty('--renk', row.group ? BANK_COLOR : COMPANY_COLOR);
+  fill.style.setProperty('--pay', `${Math.max(0, Math.min(100, (row.value / top) * 100))}%`);
+  bar.append(fill);
+  const barCell = element('td', 'cubuk-hucresi');
+  barCell.append(bar);
+  tr.append(
+    ownText('td', 'sira-no', String(row.rank)), ownText('td', 'sembol-hucresi', row.symbol), ownText('td', 'ad-hucresi', row.name),
+    element('td', 'sag sembol-hucresi', result.unit === '%' ? withPercent(decimal(row.value)) : decimal(row.value)), barCell,
+    element('td', 'sag', decimal(row.close)),
+    ...inputs.map(([key]) => {
+      const cell = element('td', 'sag', inputText(row.inputs.find((input) => input.key === key)));
+      cell.dataset.girdi = key;
+      return cell;
+    }),
+    element('td', 'sag', row.period ? dayText(row.period, { month: 'short', year: 'numeric' }) : '–'),
+  );
+  tr.addEventListener('click', () => {
+    showPage(null);
+    state.openSymbol(row.symbol);
   });
-  if (!(inputs ?? []).length) cell.textContent = '–';
-  return cell;
+  return tr;
 }
 
-/** Sıralanmayan hisseler, nedenine göre gruplu (G-1498). */
-export function missingNodes(missing) {
-  const reasons = new Map();
-  for (const [symbol, reason] of Object.entries(missing)) reasons.set(reason, [...(reasons.get(reason) ?? []), symbol]);
-  if (!reasons.size) return [];
-  const list = element('ul', 'eksik-nedenleri');
-  for (const [reason, symbols] of reasons) {
-    const item = element('li');
-    const names = element('span', 'eksik-hisseler', symbols.join(', '));
-    names.translate = false;
-    item.append(element('span', '', reason), ' ', names);
-    list.append(item);
-  }
-  return [element('span', '', `Sıralanmayan ${Object.keys(missing).length} hisse:`), list];
+function currentHead(result, inputs) {
+  const last = element('th', 'sag', 'Bilanço');
+  last.title = 'Oranın dayandığı son açıklanmış bilanço döneminin sonu';
+  return [element('th'), element('th', '', 'Hisse'), element('th', '', 'Ad'), element('th', 'sag', result.title), element('th'),
+    element('th', 'sag', 'Son fiyat'), ...inputs.map(([, title]) => element('th', 'sag', title)), last];
 }
 
 function renderCurrent(result) {
-  const best = new Set(result.best);
-  const worst = new Set(result.worst);
-  const direction = result.direction === 'dusuk' ? 'düşük olan iyi' : 'yüksek olan iyi';
-  $('faktor-guncel-baslik').textContent = `${result.title} · ${direction} · ${result.universe} · `
-    + `bugünkü sıralama (${isoDay(result.day)})`;
-  const rows = result.rows.map((row) => {
-    const group = best.has(row.symbol) ? `En iyi ${result.n}` : (worst.has(row.symbol) ? `En kötü ${result.n}` : '');
-    const tr = element('tr');
-    tr.dataset.sembol = row.symbol;
-    tr.append(
-      element('td', '', String(row.rank)),
-      element('td', 'sol', row.group ? `${row.symbol} (Banka)` : row.symbol),
-      element('td', '', result.unit === '%' ? withPercent(decimal(row.value)) : decimal(row.value)),
-      element('td', '', decimal(row.close)),
-      element('td', '', row.period ? isoDay(row.period) : '–'),
-      inputsCell(row.inputs),
-      element('td', best.has(row.symbol) ? 'yukari' : (worst.has(row.symbol) ? 'asagi' : ''), group),
-    );
-    return tr;
-  });
-  const empty = element('tr');
-  const cell = element('td', 'soluk-not', 'Bu oran listedeki hiçbir hissede bugün yok.');
-  cell.colSpan = 7;
-  empty.append(cell);
-  $('faktor-guncel-tablosu').tBodies[0].replaceChildren(...(rows.length ? rows : [empty]));
-  $('faktor-guncel-eksik').replaceChildren(...missingNodes(result.missing ?? {}));
+  const { rows } = result;
+  const missing = Object.keys(result.missing ?? {}).length;
+  const day = `${dayText(result.day, { day: 'numeric', month: 'long', ...yearOf(result.day) })} kapanışı`;
+  $('faktor-guncel-ozet').replaceChildren(ownText('strong', '', String(rows.length)),
+    ...[`/ ${rows.length + missing}`, result.universe, day].map((text) => element('span', '', text)));
+  const inputs = [...new Map(rows.flatMap((row) => row.inputs).map((input) => [input.key, input.title]))];
+  const known = rows.map((row) => row.value).sort((a, b) => a - b);
+  const top = Math.max(known[Math.floor(known.length * BAR_TOP)] ?? 0, Number.EPSILON);
+  const table = $('faktor-guncel-tablosu');
+  const head = currentHead(result, inputs);
+  table.tHead.rows[0].replaceChildren(...head);
+  table.tBodies[0].replaceChildren(...(rows.length ? rows.map((row) => currentRow(row, result, inputs, top))
+    : [messageRow('Bu oran listedeki hiçbir hissede bugün yok.', head.length)]));
+  // İlk N seçilenlerdir: altlarına ince çizgi, ötekiler soluk
+  const others = [...table.tBodies[0].rows].slice(result.n);
+  others.forEach((row) => row.classList.add('secilmeyen'));
+  showMissing('faktor-bugun', 'faktor-guncel-eksik', 'faktor-guncel-eksikler', `${missing} hisse sıralanmadı`, result.missing ?? {});
+  $('faktor-guncel-renkler').replaceChildren(...(rows.some((row) => row.group)
+    ? colorKey([['Şirket', COMPANY_COLOR], ['Banka', BANK_COLOR]]) : []));
+  $('faktor-guncel-notlar').replaceChildren(...result.notes.map((text) => element('span', '', text)));
   $('faktor-guncel').hidden = false;
-  $('faktor-guncel-bos').hidden = true;
-  $('faktor-guncel-notlar').replaceChildren(...result.notes.map((text) => element('p', 'not', text)));
 }
 
 async function runCurrent() {
@@ -338,9 +356,7 @@ async function runCurrent() {
     const result = await postFactorCurrent({ universe: form.universe, factor: form.factor,
       direction: form.direction, n: form.n });
     renderCurrent(result);
-    const skipped = Object.keys(result.missing ?? {}).length;
-    setCurrentStatus(`${result.rows.length} hisse bugünkü orana göre sıralandı.`
-      + (skipped ? ` ${skipped} hisse sıralanamadı: nedeni tablonun altında.` : ''), 'tamam');
+    setCurrentStatus('', 'tamam');
   } catch (problem) {
     setCurrentStatus(`Sıralama yapılamadı: ${problem.message}`, 'hata');
   } finally {
@@ -349,7 +365,7 @@ async function runCurrent() {
 }
 
 // Maliyet ve varsayımlar hâlâ strateji panelinin "Test ayarları"ndan okunur (geçmiş testi için).
-export function setupFactorTab({ getCost }) {
+export function setupFactorTab({ getCost, onOpenSymbol }) {
   bindPageButton('faktor', showFactorTab);
   document.querySelectorAll('#faktor-sekmeleri [data-faktor-sekme]').forEach((button) => {
     button.addEventListener('click', () => openTab(button.dataset.faktorSekme));
@@ -358,6 +374,10 @@ export function setupFactorTab({ getCost }) {
   setupScoreTab();
   $('faktor-guncel-et').addEventListener('click', runCurrent);
   state.getCost = getCost;
+  state.openSymbol = onOpenSymbol;
+  ['faktor-ayar', 'faktor-bugun', 'faktor-portfoy'].forEach(bindPanel);
+  for (const button of $('faktor-yon').children) button.addEventListener('click', () => setDirection(button.dataset.yon));
+  for (const id of ['faktor-baslangic', 'faktor-bitis']) $(id).addEventListener('change', drawDates);
   $('faktor-oran').addEventListener('change', defaultDirection);
   $('faktor-test-et').addEventListener('click', run);
 }

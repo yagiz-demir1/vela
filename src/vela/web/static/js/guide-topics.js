@@ -316,7 +316,8 @@ export const TOPICS = [
     covers: ['sayfa:faktor', 'faktor:bugun', 'faktor:puan', 'faktor:portfoy'],
     text: [
       'Bugünkü sıralama: hisseleri bir finansal orana göre bugün sıralar (test değil).',
-      'Teknik temel puanlama: her hisseye 69 üzerinden puan verir; puan getiri tahmini değildir.',
+      'Puanlama: her hisseye 69 üzerinden puan verir; puan getiri tahmini değildir.',
+      'Puanlamada satıra basınca hissenin ölçüleri açılır; sütun başlığı sıralar.',
       'Portföy testi: her dönem en iyi ve en kötü N hisseyi o gün bilinen verilerle seçip geçmişte dener.',
       'Listenin şu anki hisseleri, her birinin bilinen son bilançosu ve son fiyatıyla hesaplanan orana göre sıralanır; deneme sayılmaz.',
       'Her dönem başında en iyi ve en kötü N hisse alınır.',

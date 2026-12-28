@@ -1,18 +1,28 @@
-// Teknik temel puanlama (G-931, 22.12): Faktör testleri sayfasının orta sekmesi. Listenin bugünkü hisseleri 69
-// üzerinden puanlanır (46 temel, 23 teknik; hesap sunucuda, engine/score.py). Temel, teknik ve toplam ayrı sütunlarda
-// durur; sıralama hangi puana göre istenirse sunucuya gitmeden değişir. Test değildir, deneme sayılmaz.
+// Puanlama (G-931, 22.12; ekran G-1993): Faktör testleri sayfasının orta sekmesi. Listenin bugünkü hisseleri 69
+// üzerinden puanlanır (ucuzluk, kalite, teknik 23'er; hesap sunucuda, engine/score.py). Sütun başlığı sıralar, satıra
+// basınca hissenin ölçüleri açılır. Test değildir, deneme sayılmaz.
 
 import { postFactorScore } from './api.js';
-import { decimal, isMissing, isoDay, percent } from './format.js';
+import { decimal, isMissing, percent } from './format.js';
 import { $, element, setBoxStatus } from './dom.js';
+import { ownText } from './event-parts.js';
 import { locale } from './i18n.js';
+import { dayText, yearOf } from './news-days.js';
+import { bindPanel, dot, pickPanel } from './panel-parts.js';
+import { sortableTable } from './sort-table.js';
 
 const LIST_KEY = 'vela.puan.liste';
-const POINTS = ['toplam', 'temel', 'teknik', 'ucuzluk', 'kalite'];
+const MAX_SCORE = 69;
+const PARTS = [['ucuzluk', 'Ucuzluk', 'var(--ozet-1)'], ['kalite', 'Kalite', 'var(--ozet-3)'], ['teknik', 'Teknik', 'var(--ozet-4)']];
+const PART_SCORE = MAX_SCORE / PARTS.length;
+const POINTS = ['toplam', 'temel', 'ucuzluk', 'kalite', 'teknik'];
+const COLUMNS = [null, 'symbol', 'sector', null, ...POINTS];
 const PERCENT = new Set(['net_marj', 'brut_varlik', 'momentum']);
 const pointFormat = new Intl.NumberFormat(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 let last = null; // son cevap: sıralama değişince yeniden çizilir
+let opened = null; // ölçüleri açık olan hisse
+let sorting = null;
 
 const setStatus = (text, kind) => setBoxStatus('puan-durum', text, kind);
 
@@ -24,51 +34,96 @@ export function fillScoreLists(lists) {
   if (lists.some((item) => item.name === saved)) $('puan-liste').value = saved;
 }
 
+/** Hisse → neden sözlüğü, nedenine göre gruplu liste satırları (G-1498). */
+export function reasonItems(missing) {
+  const reasons = new Map();
+  for (const [symbol, reason] of Object.entries(missing)) reasons.set(reason, [...(reasons.get(reason) ?? []), symbol]);
+  return [...reasons].map(([reason, symbols]) => {
+    const item = element('li');
+    item.append(element('span', '', reason), ' ', ownText('span', 'eksik-hisseler', symbols.join(', ')));
+    return item;
+  });
+}
+
+/** Dışarıda kalan hisseler: sayıları düğmede, nedenleri `section` sayfasının kayan satırında. */
+export function showMissing(section, button, list, label, missing) {
+  const items = reasonItems(missing);
+  $(button).hidden = !items.length;
+  $(button).firstElementChild.textContent = label;
+  $(list).replaceChildren(...items);
+  pickPanel(section, '');
+}
+
 function comparison(share) {
   if (share === 1) return 'Sektör';
   return share === 0 ? 'Liste' : 'Karışık';
 }
 
-function measuresCell(measures) {
-  const cell = element('td', 'sol puan-olculeri');
-  measures.forEach((item, index) => {
-    if (index) cell.append(' · ');
-    const value = PERCENT.has(item.key) && !isMissing(item.value) ? percent(item.value / 100) : decimal(item.value);
-    const part = element('span', 'girdi');
-    part.dataset.olcu = item.key;
-    part.append(element('span', '', item.title), ': ', element('b', '', value));
-    cell.append(part);
-  });
-  return cell;
+function measure(key, title, value) {
+  const box = element('div');
+  box.dataset.olcu = key;
+  box.append(element('b', '', value), element('small', '', title));
+  return box;
+}
+
+function measuresRow(row) {
+  const list = element('div', 'puan-olculeri');
+  list.append(...row.measures.map((item) => measure(item.key, item.title,
+    PERCENT.has(item.key) && !isMissing(item.value) ? percent(item.value / 100) : decimal(item.value))));
+  const compared = measure('karsilastirma', 'Karşılaştırma', comparison(row.sektor_ici));
+  compared.title = 'Ölçüler sektör içinde mi, bütün listede mi sıralandı';
+  list.append(compared);
+  const cell = element('td', 'acilan');
+  cell.colSpan = COLUMNS.length;
+  cell.append(list);
+  const tr = element('tr');
+  tr.append(cell);
+  return tr;
+}
+
+function scoreRows(row, index) {
+  const tr = element('tr');
+  tr.dataset.sembol = row.symbol;
+  tr.tabIndex = 0;
+  const open = opened === row.symbol;
+  tr.setAttribute('aria-expanded', String(open));
+  const bar = element('span', 'yigma-cubuk');
+  bar.append(...PARTS.map(([key,, color]) => {
+    const part = element('i');
+    part.style.setProperty('--renk', color);
+    part.style.setProperty('--pay', `${(row[key] / MAX_SCORE) * 100}%`);
+    return part;
+  }));
+  const barCell = element('td', 'cubuk-hucresi');
+  barCell.append(bar);
+  tr.append(ownText('td', 'sira-no', String(index + 1)), ownText('td', 'sembol-hucresi', row.symbol),
+    element('td', 'ad-hucresi', row.sector ?? '–'), barCell,
+    ...POINTS.map((key) => {
+      const cell = ownText('td', key === 'toplam' ? 'sag sembol-hucresi' : 'sag', pointFormat.format(row[key]));
+      cell.dataset.puan = key;
+      return cell;
+    }));
+  const toggle = () => {
+    opened = open ? null : row.symbol;
+    render();
+    $('puan-tablosu').querySelector(`[data-sembol="${CSS.escape(row.symbol)}"]`).focus({ preventScroll: true });
+  };
+  tr.addEventListener('click', toggle);
+  tr.addEventListener('keydown', (event) => { if (event.key === 'Enter') toggle(); });
+  return open ? [tr, measuresRow(row)] : [tr];
 }
 
 function render() {
-  if (!last) return;
-  const order = $('puan-sira').value;
-  const rows = [...last.rows].sort((a, b) => b[order] - a[order] || a.symbol.localeCompare(b.symbol));
-  $('puan-baslik').textContent = `${last.universe} · bugünkü puanlar (${isoDay(last.day)})`;
-  $('puan-tablosu').tBodies[0].replaceChildren(...rows.map((row, index) => {
-    const tr = element('tr');
-    tr.dataset.sembol = row.symbol;
-    tr.append(
-      element('td', '', String(index + 1)),
-      element('td', 'sol', row.symbol),
-      element('td', 'sol', row.sector ?? '–'),
-      ...POINTS.map((key) => {
-        const cell = element('td', key === order ? 'secili-puan' : '', pointFormat.format(row[key]));
-        cell.dataset.puan = key;
-        return cell;
-      }),
-      element('td', 'sol', comparison(row.sektor_ici)),
-      measuresCell(row.measures),
-    );
-    return tr;
-  }));
-  const missing = Object.entries(last.missing);
-  $('puan-eksik').textContent = missing.length
-    ? `Puanlanmayan ${missing.length} hisse: ${missing.map(([symbol]) => symbol).join(', ')}` : '';
-  $('puan-eksik').title = missing.map(([symbol, reason]) => `${symbol}: ${reason}`).join('\n');
-  $('puan-notlar').replaceChildren(...last.notes.map((text) => element('p', 'not', text)));
+  const known = [...last.rows].sort((a, b) => b.toplam - a.toplam || a.symbol.localeCompare(b.symbol));
+  $('puan-tablosu').tBodies[0].replaceChildren(...sorting.sort(known).flatMap(scoreRows));
+}
+
+function renderAround() {
+  $('puan-gunu').textContent = `${dayText(last.day, { day: 'numeric', month: 'long', ...yearOf(last.day) })} kapanışı`;
+  const missing = Object.keys(last.missing).length;
+  showMissing('faktor-puan', 'puan-eksik', 'puan-eksikler', `${missing} hisse puanlanmadı`, last.missing);
+  $('puan-notlar').replaceChildren(...last.notes.map((text) => element('span', '', text)));
+  $('puan-sonuc').hidden = false;
 }
 
 async function run() {
@@ -82,8 +137,11 @@ async function run() {
   setStatus('Puanlar hesaplanıyor… (ilk seferde hisselerin verisi indirilir)', 'calisiyor');
   try {
     last = await postFactorScore({ universe });
+    opened = null;
+    sorting.reset();
     render();
-    setStatus(`${last.rows.length} hisse puanlandı.`, 'tamam');
+    renderAround();
+    setStatus('', 'tamam');
   } catch (problem) {
     setStatus(`Puanlama yapılamadı: ${problem.message}`, 'hata');
   } finally {
@@ -91,7 +149,18 @@ async function run() {
   }
 }
 
+/** Renk açıklaması: `items` [ad, renk, sayı]. */
+export function colorKey(items) {
+  return items.map(([name, color, count = '']) => {
+    const item = element('span');
+    item.append(dot(color), element('span', '', name), ownText('small', '', String(count)));
+    return item;
+  });
+}
+
 export function setupScoreTab() {
+  sorting = sortableTable($('puan-tablosu'), COLUMNS, { ascending: [1, 2], onChange: render });
+  $('puan-renkleri').replaceChildren(...colorKey(PARTS.map(([, name, color]) => [name, color, PART_SCORE])));
+  bindPanel('faktor-puan');
   $('puan-hesapla').addEventListener('click', run);
-  $('puan-sira').addEventListener('change', render);
 }

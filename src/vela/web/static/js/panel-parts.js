@@ -56,3 +56,10 @@ export function pickPanel(section, name) {
   if (!name) return; // içerik kapanırken görünür kalsın
   for (const part of panel.querySelectorAll('[data-icerik]')) part.hidden = part.dataset.icerik !== name;
 }
+
+/** `pickPanel` satırının düğmeleri: basınca içerik açılır, açıkken basınca kapanır. */
+export function bindPanel(section) {
+  for (const button of document.querySelectorAll(`#${section} [data-panel]`)) {
+    button.addEventListener('click', () => pickPanel(section, button.getAttribute('aria-expanded') === 'true' ? '' : button.dataset.panel));
+  }
+}

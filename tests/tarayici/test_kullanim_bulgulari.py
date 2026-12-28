@@ -175,9 +175,9 @@ def test_long_equity_curve_fits_from_first_to_last_day(app, width):
 
 def test_every_equity_curve_uses_the_shared_fit():
     """Sermaye eğrisi çizen her sayfa ortak sığdırmayı kullanır; doğrudan `fitContent` yalnız fiyat grafiğinde kalır."""
-    for name in ("equity-chart", "strategy", "strategy-factor"):
+    for name, call in (("equity-chart", "fitCurve("), ("strategy", "fitCurve("), ("strategy-factor", "linesChart(")):  # linesChart equity-chart'tadır
         text = (STATIC_DIR / "js" / f"{name}.js").read_text(encoding="utf-8")
-        assert "fitCurve(" in text and "fitContent" not in text, name
+        assert call in text and "fitContent" not in text, name
     for name, shared in (("strategy-portfolio", "linesBox("), ("research", "historySummary("), ("report-charts", "linesChart(")):
         text = (STATIC_DIR / "js" / f"{name}.js").read_text(encoding="utf-8")  # G-1851, G-1854: eğriyi equity-chart'a çizdirir
         assert shared in text and "createChart" not in text and "addSeries" not in text and "fitContent" not in text, name
@@ -242,7 +242,7 @@ def test_empty_and_very_large_panel_indicators_are_readable(app):
 def test_headers_stand_over_their_cells(app):
     app.open()
     aligned = app.page.evaluate("""() => ['#saglik-tablosu th:nth-child(2)', '#saglik-tablosu th:nth-child(5)',
-      '#faktor-guncel-tablosu th:nth-child(6)'].map((sel) => getComputedStyle(document.querySelector(sel)).textAlign)""")
+      '#puan-tablosu th:nth-child(3)'].map((sel) => getComputedStyle(document.querySelector(sel)).textAlign)""")
     assert aligned == ["left"] * 3
 
 
@@ -259,17 +259,6 @@ def test_same_alarm_is_refused_on_the_page(app):
     app.page.click("#alarm-ekle")
     app.page.wait_for_function("() => document.getElementById('alarm-durum').innerText.includes('zaten kurulu')")
     assert app.page.locator(row).count() == 1
-
-
-def test_missing_stocks_are_listed_with_their_reason(app):
-    app.open()
-    text = app.page.evaluate("""async () => {
-      const { missingNodes } = await import('/static/js/strategy-factor.js');
-      const box = document.createElement('div');
-      box.append(...missingNodes({ 'A.IS': 'Finansal veri yok.', 'B.IS': 'Finansal veri yok.', 'C.IS': 'Zarar açıkladı.' }));
-      return box.textContent;
-    }""")
-    assert "Sıralanmayan 3 hisse:" in text and "Finansal veri yok. A.IS, B.IS" in text and "Zarar açıkladı. C.IS" in text
 
 
 @pytest.mark.parametrize(("language", "month"), [("tr", "Mar 2027"), ("de", "März 2027"), ("en", "Mar 2027")])

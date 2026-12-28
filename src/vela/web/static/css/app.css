@@ -1064,21 +1064,6 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 #strateji-metrikler tr.sonuc-hata td:nth-child(2) { color: var(--asagi); }
 #strateji-metrikler tr.karsilastirma-altut td { font-weight: 600; border-top: 1px dashed var(--kenar-koyu); border-bottom: 1px dashed var(--kenar-koyu); }
 
-.faktor-formu { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; } /* G-390 */
-.faktor-bolum { display: flex; flex-direction: column; gap: 6px; } /* G-930 */
-/* G-931: teknik temel puanlama */
-#puan-tablosu th, #puan-tablosu td { padding: 4px 8px; }
-#puan-tablosu td.sol, #puan-tablosu th:is(:nth-child(2), :nth-child(3), :nth-child(9), :nth-child(10)) { text-align: left; }
-#puan-tablosu td.secili-puan { color: var(--parlak); font-weight: 600; }
-#puan-tablosu td.puan-olculeri { font-size: 12px; white-space: normal; }
-#puan-tablosu .girdi { white-space: nowrap; }
-#faktor-tablosu td.sol, #faktor-tablosu th:first-child { text-align: left; }
-#faktor-tablosu th, #faktor-tablosu td { padding: 5px 8px; }
-#faktor-guncel-tablosu td.sol, #faktor-guncel-tablosu th:nth-child(2) { text-align: left; } /* G-850 */
-#faktor-guncel-tablosu th, #faktor-guncel-tablosu td { padding: 4px 8px; }
-#faktor-guncel-tablosu td.faktor-girdiler { font-size: 12px; white-space: normal; } /* G-871 */
-#faktor-guncel-tablosu .girdi { white-space: nowrap; }
-#faktor-guncel { margin-bottom: 12px; }
 
 /* İzleme listesi (08.12): sütunlar arasında çizgi; üstteki endeks seçimi ile "+ Liste" düğmesi ayrı görünür */
 .liste-secimi { gap: 4px 3px; padding: 8px 10px; border-bottom: 1px solid var(--izgara); }
@@ -1156,8 +1141,8 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 #saglik-durum[data-durum="hata"]:not(:has(.sayi-kutusu)) { color: var(--hata-yazi); }
 #saglik-durum[data-durum="uyari"]:not(:has(.sayi-kutusu)) { color: var(--uyari-yazi); }
 .saglik-tablosu td { vertical-align: top; }
-#saglik-tablosu th:nth-child(2), #saglik-tablosu th:nth-child(5), #faktor-guncel-tablosu th:nth-child(6), .piyasa-tablosu th.sola { text-align: left; } /* G-1499: hücresi solda olan sütunun başlığı da solda */
-.eksik-nedenleri { margin: 4px 0 0; padding-left: 18px; }
+#saglik-tablosu th:nth-child(2), #saglik-tablosu th:nth-child(5), .piyasa-tablosu th.sola { text-align: left; } /* G-1499: hücresi solda olan sütunun başlığı da solda */
+.eksik-nedenleri { margin: 0; padding: 0 12px 0 30px; color: var(--soluk); }
 .eksik-hisseler { color: var(--ikincil); }
 .saglik-tablosu tbody tr[data-sembol] { cursor: pointer; }
 .saglik-tablosu td.ad { color: var(--ikincil); text-align: left; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2591,6 +2576,7 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
 .duz-tablo th[aria-sort="ascending"]::after { content: " ↑"; }
 .duz-tablo tbody tr[data-sembol] { cursor: pointer; }
 .duz-tablo tbody tr[data-sembol]:hover td { background: var(--panel); }
+.duz-tablo tbody tr:hover > :first-child { box-shadow: none; }
 .duz-tablo td:first-child { border-radius: 8px 0 0 8px; }
 .duz-tablo td:last-child { border-radius: 0 8px 8px 0; }
 .duz-tablo td.sembol-hucresi { color: var(--parlak); font-weight: 500; }
@@ -2629,6 +2615,45 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
 #tarama-degerleme-durum:empty { display: none; }
 #tarama-gorunum .soru-metin { left: auto; right: -4px; }
 #tarama-gorunum .soru-metin > span { display: block; }
+
+/* G-1993: Faktör testleri: sıralama, puanlama ve portföy testi */
+.duz-sayfa [data-faktor-gorunum][hidden] { display: none; }
+.ilk-hisse { display: flex; align-items: center; gap: 6px; padding-left: 8px; color: var(--soluk); }
+.ilk-hisse .kutucuk-sayi { background: var(--kontrol); }
+#faktor-tarih-ozeti { color: var(--soluk); }
+.sonuc-ustu .soru-metin > span, #puan-notlar > span { display: block; }
+.renk-aciklamasi { display: flex; flex-wrap: wrap; gap: 6px 18px; padding-left: 12px; color: var(--ikincil); }
+.renk-aciklamasi > span { display: inline-flex; align-items: center; gap: 8px; }
+.renk-aciklamasi small { color: var(--soluk); font-size: inherit; }
+#faktor-guncel-renkler { padding-top: 12px; }
+#faktor-guncel-tablosu thead th { max-width: 130px; height: 40px; padding-bottom: 6px; line-height: 1.3; vertical-align: bottom; white-space: normal; }
+#puan-gunu { padding-left: 12px; }
+.duz-tablo td.sira-no { width: 28px; padding-right: 0; color: var(--soluk); }
+.duz-tablo .cubuk-hucresi { width: 24%; min-width: 120px; }
+.yigma-cubuk { display: flex; gap: 2px; height: 8px; }
+.yigma-cubuk i { width: var(--pay); border-radius: 2px; background: var(--renk); }
+.duz-tablo .secilmeyen td { opacity: 0.6; }
+.duz-tablo tr:not(.secilmeyen) + .secilmeyen td { border-top: 1px solid var(--kenar-koyu); border-radius: 0; }
+#puan-tablosu tr[aria-expanded="true"] td { background: var(--panel); }
+#puan-tablosu tr:focus-visible { outline: 2px solid var(--suren); outline-offset: -2px; }
+.duz-tablo td.acilan { height: auto; padding: 0; }
+.puan-olculeri { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px 18px; padding: 14px 12px 18px 40px; }
+.puan-olculeri b { display: block; color: var(--parlak); font-weight: 500; }
+.puan-olculeri small { color: var(--soluk); font-size: 13px; }
+#faktor-rakamlari { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 4px 0 10px; }
+#faktor-rakamlari .yukari { color: var(--yukari); }
+#faktor-rakamlari .asagi { color: var(--asagi); }
+.sonuc-olculeri { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 0; padding-left: 12px; color: var(--soluk); }
+.sonuc-olculeri b { color: var(--parlak); font-weight: 500; }
+.sonuc-olculeri b.yukari { color: var(--yukari); }
+.sonuc-olculeri b.asagi { color: var(--asagi); }
+.faktor-ayrintilari { max-width: 900px; padding-inline: 12px; color: var(--ikincil); }
+.faktor-ayrintilari p { margin: 0 0 8px; }
+#faktor-uyarilar { max-width: 900px; padding: 8px 12px 0; color: var(--uyari-yazi); font-size: 13px; }
+#faktor-uyarilar p { margin: 0 0 4px; }
+#faktor-grafigi { height: 260px; margin: 14px 0 18px; }
+.portfoy-adi .arsiv-nokta { margin-right: 9px; }
+@media (max-width: 760px) { #faktor-rakamlari { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 @media (max-width: 900px) { :is(#tarayici, #faktor, #basliklar) .soru .soru-metin { position: fixed; inset: auto 12px 64px; z-index: 30; width: auto; max-width: none; } }
 
