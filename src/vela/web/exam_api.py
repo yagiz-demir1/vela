@@ -3,7 +3,8 @@
 - `POST /api/strategy-exam` `{record, lists}`: Sonuç geçmişindeki kaydı test eder; `lists` çapraz testin listeleri. Aynı
   aday için kayıtlı test varsa onu döndürür, yarım kaldıysa kaldığı adımdan sürdürür. Aynı anda bir test çalışır.
 - `GET /api/strategy-exam?record=…`: kaydın testi (yoksa null) ve test edilemiyorsa nedeni (`refused`).
-- `GET /api/strategy-exam/{id}`: test; sürerken adımın ilerlemesi `progress`tedir.
+- `GET /api/strategy-exam/{id}`: test; sürerken adımın ilerlemesi `progress`te, bitince puanı `score`dadır
+  (`research.exam_score`).
 - `POST /api/strategy-exam/{id}/stop`: durdurur; süren çalıştırma bitince durur.
 
 Final dönemi yalnız ilk üç adımın hükmüyle ve aday başına bir kez okunur.
@@ -22,6 +23,7 @@ from vela.data.history import default_test_start
 from vela.data.membership import INDEX_TAGS
 from vela.research import bars, exam, exam_store, store
 from vela.research.evaluate import NO_INTEREST_NOTE
+from vela.research.exam_score import score
 from vela.research.param_grid import code_params
 from vela.research.param_map import MIN_TRADES
 from vela.results import history
@@ -342,6 +344,8 @@ def register_exam_routes(app: FastAPI, *, results_db: str, engine: ResearchEngin
         here = running and run is not None and run.number == stored["id"]
         answer = {key: stored[key] for key in ("id", "record", "name", "lists", "candidate_id", "created_at", "message", "steps")}
         answer["status"] = "durduruldu" if running and not here else stored["status"]
+        if stored["status"] == "bitti":
+            answer["score"] = score(stored["steps"], store.get_candidate(results_db, stored["candidate_id"])["result"])
         if here and stored["session_id"] and stored["steps"]["parametre"]["status"] == "calisiyor":
             done = store.progress(results_db, stored["session_id"])
             answer["progress"] = {**done, "done": max(done["done"] - 1, 0), "total": done["total"] - 1}

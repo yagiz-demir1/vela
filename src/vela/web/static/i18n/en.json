@@ -5110,7 +5110,11 @@
     "3. Kuralı \"Kaydet\" ile sakla. Raporda \"Stratejiyi test et\"e bas: ayrılmış final dönemi yalnız orada, bir kez açılır.": "3. Keep the rule with \"Save\". Press \"Test the strategy\" in the report: the held-out final period opens only there, once.",
     "Test geliştirme döneminde yapılır; saklanan final dönemi yalnız rapordaki \"Stratejiyi test et\"le açılır.": "Tests run on the development period; the held-out final period opens only with \"Test the strategy\" in the report.",
     "\"Raporu aç\" bütün ölçüleri büyüyen pencerede gösterir; \"Stratejiyi test et\" oradadır.": "\"Open report\" shows every measure in a growing window; \"Test the strategy\" is there.",
-    "En iyisini raporda kaydet, sonra \"Stratejiyi test et\"e bas.": "Save the best one in the report, then press \"Test the strategy\"."
+    "En iyisini raporda kaydet, sonra \"Stratejiyi test et\"e bas.": "Save the best one in the report, then press \"Test the strategy\".",
+    "Strateji puanı": "Strategy score",
+    "Risk ve maliyet": "Risk and cost",
+    "Puan geçmişi ölçer, geleceği garanti etmez.": "The score measures the past; it does not guarantee the future.",
+    "Risk ve maliyet: iki kat maliyette de al-tut'tan iyi 4, düşüşü daha küçük 3, en iyi 5 işlem olmadan kârlı 3 puan.": "Risk and cost: beats buy and hold at double cost 4, smaller drawdown 3, profitable without the best 5 trades 3 points."
   },
   "scoped": {
     "#nedensellik": {
@@ -6147,6 +6151,8 @@
     "Bu testte final açılmadı. Geçilemeyen adım: {}.": "The final was not opened in this test. Steps not passed: {1}.",
     "Bu adayın finali {} günü açılmıştı.": "The final of this candidate had been opened on {1}.",
     "Bu testte final açılmadı. Geçilemeyen adım: {}, {}.": "The final was not opened in this test. Steps not passed: {1}, {2}.",
-    "Bu testte final açılmadı. Geçilemeyen adım: {}, {}, {}.": "The final was not opened in this test. Steps not passed: {1}, {2}, {3}."
+    "Bu testte final açılmadı. Geçilemeyen adım: {}, {}, {}.": "The final was not opened in this test. Steps not passed: {1}, {2}, {3}.",
+    "Toplam {}; şans testini geçemediği için puan en çok {}.": "Sum {1}; the score is capped at {2} because the luck test was not passed.",
+    "Toplam {}; çapraz testi geçemediği için puan en çok {}.": "Sum {1}; the score is capped at {2} because the cross test was not passed."
   }
 }

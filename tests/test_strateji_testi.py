@@ -282,6 +282,15 @@ def test_failed_strategy_says_when_its_final_was_opened_before(bench):
     assert "opened_at" not in b.run(b.candidate(MA.replace("20", "25")))["steps"]["final"]
 
 
+def test_finished_test_has_a_score_that_does_not_change(bench):
+    b = bench(flat=OTHERS)
+    result = b.run(b.candidate())
+    assert result["steps"]["capraz"]["status"] == "kaldi" and result["score"]["total"] <= 60
+    assert sum(part["points"] for part in result["score"]["parts"]) == result["score"]["raw"]
+    b.run(b.candidate(MA.replace("20", "25")))  # sonraki denemeler puanı değiştirmez
+    assert b.read(result["id"])["score"] == result["score"]
+
+
 def test_history_record_can_be_tested_with_the_parameters_it_was_run_with(bench):
     b = bench()
     single = b.client.post("/api/strategy/test", headers=OWN, json={

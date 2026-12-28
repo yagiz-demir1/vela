@@ -137,12 +137,12 @@ export async function showReport(item, tools) {
       const exam = strategyExam(item, view, tested);
       const measures = element('div', 'rapor-olcu-satiri');
       measures.append(figures(item), exam.action);
-      for (const part of [about, row, note, ...origin, close, exam.action, exam.place]) part.dataset.sonra = '';
+      for (const part of [about, row, note, ...origin, close, exam.action, exam.place, exam.score]) part.dataset.sonra = '';
       head.append(line, row, note, ...origin, measures, exam.place);
       const body = element('div', 'rapor-govdesi');
       const { nodes, draw } = reportBody(item, source, exam.section, rows, inside);
       for (const part of nodes.slice(1)) part.dataset.sonra = '';
-      body.append(...nodes);
+      body.append(exam.score, ...nodes);
       const remove = removeRow(item, tools);
       for (const part of remove) part.dataset.sonra = '';
       report.append(head, body, ...remove);

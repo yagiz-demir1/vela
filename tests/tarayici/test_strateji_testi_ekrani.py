@@ -11,6 +11,7 @@ ROW = f"{TABLE} tr[data-id]"
 BUTTON = f"{DETAIL} .sinav-dugmesi"
 QUESTION = f"{DETAIL} .sinav-sorusu"
 STEPS = f"{DETAIL} .sinav-adimi"
+SCORE_BOX = f"{DETAIL} .strateji-puani"
 RUN_TIMEOUT = 90_000
 RECORD = "**/api/strategy-exam?record=*"
 
@@ -27,6 +28,9 @@ PASSED = {
               "metrics": {"total_return": 0.314, "sharpe": 1.12, "max_drawdown": -0.1},
               "benchmark": {"total_return": 0.279, "sharpe": 0.94, "max_drawdown": -0.2}},
 }
+SCORE = {"total": 80, "raw": 80, "cap": None, "parts": [
+    {"key": "sans", "points": 24, "max": 30}, {"key": "capraz", "points": 21, "max": 25}, {"key": "parametre", "points": 15, "max": 15},
+    {"key": "final", "points": 10, "max": 20}, {"key": "risk", "points": 10, "max": 10, "checks": {"cost": True, "drawdown": True, "best": True}}]}
 WAITING = {name: {"status": "bekliyor"} for name in PASSED}
 
 
@@ -87,6 +91,9 @@ def test_one_click_runs_the_four_steps_and_shows_the_stored_result_again(app):
     failed = [name for name in ("sans", "parametre", "capraz") if done[name] in ("kaldi", "yok")]
     assert failed and done["final"] == "acilmadi"  # sahte fiyat rastgele yürür: kural şans testini geçemez
     assert "Açılmadı" in app.page.inner_text(f"{STEPS}[data-adim=final]")
+    total = int(app.page.inner_text(f"{SCORE_BOX} .puan-toplami b"))
+    assert 0 <= total <= (40 if "sans" in failed else 60)
+    assert "0 / 20" in app.page.inner_text(f"{STEPS}[data-adim=final]")  # açılmayan final 0 puan
     names = app.page.locator(f"{DETAIL} .rapor-sinavlari .sinav-adi").all_text_contents()
     assert "İki kat maliyet" in names and not {"Şans testi", "Komşu ayarlar", "Başka semboller", "Final dönem"} & set(names)
 
@@ -216,9 +223,34 @@ def test_details_of_a_test_that_reached_the_final(app):
     assert app.problems == []
 
 
+def test_score_and_where_it_comes_from(app):
+    show_stored(app, stored(score=SCORE))
+    text = app.page.inner_text(SCORE_BOX)
+    assert app.page.inner_text(f"{SCORE_BOX} .puan-toplami") == "80 / 100"
+    rows = app.page.eval_on_selector_all(f"{SCORE_BOX} .puan-satiri", "rows => rows.map((row) => row.innerText.split(/\\s*\\n\\s*/))")
+    assert [(row[0], row[-1]) for row in rows] == [("Şans", "24 / 30"), ("Çapraz", "21 / 25"), ("Parametre", "15 / 15"),
+                                                   ("Final", "10 / 20"), ("Risk ve maliyet", "10 / 10")]
+    assert "Puan geçmişi ölçer, geleceği garanti etmez." in text and "en çok" not in text
+    assert "24 / 30" in app.page.inner_text(f"{STEPS}[data-adim=sans]")
+    first = app.page.evaluate("() => document.querySelector('.rapor-govdesi').firstElementChild.className")
+    assert "strateji-puani" in first  # raporun başında
+
+
+def test_score_that_was_cut_says_why(app):
+    show_stored(app, stored(score={**SCORE, "raw": 58, "total": 40, "cap": {"limit": 40, "step": "sans"}}))
+    assert "Toplam 58; şans testini geçemediği için puan en çok 40." in app.page.inner_text(SCORE_BOX)
+
+
+def test_unfinished_test_has_no_score(app):
+    show_stored(app, stored("durduruldu", {**WAITING, "sans": PASSED["sans"]}))
+    assert app.page.locator(STEPS).count() == 4 and not app.page.is_visible(SCORE_BOX)
+    assert "/ 30" not in app.page.inner_text(f"{STEPS}[data-adim=sans]")
+
+
 @pytest.mark.parametrize("language", ["en", "de"])
 def test_screen_is_translated(app, language):
-    app.page.route(RECORD, lambda route: route.fulfill(json={"exam": stored(), "refused": None}))
+    app.page.route(RECORD, lambda route: route.fulfill(json={
+        "exam": stored(score={**SCORE, "raw": 90, "total": 60, "cap": {"limit": 60, "step": "capraz"}}), "refused": None}))
     open_in(app, language)
     clear_history(app)
     run_test(app, CODE)
@@ -261,7 +293,7 @@ def test_final_opens_only_in_the_strategy_test(app):
 
 
 def test_screen_fits_on_a_phone(app):
-    show_stored(app, stored())
+    show_stored(app, stored(score=SCORE))
     app.page.set_viewport_size({"width": 390, "height": 844})
     for name in PASSED:
         app.page.click(f"{STEPS}[data-adim={name}] > button")

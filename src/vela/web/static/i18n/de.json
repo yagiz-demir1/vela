@@ -5110,7 +5110,11 @@
     "3. Kuralı \"Kaydet\" ile sakla. Raporda \"Stratejiyi test et\"e bas: ayrılmış final dönemi yalnız orada, bir kez açılır.": "3. Bewahre die Regel mit „Speichern“ auf. Klicke im Bericht auf „Strategie testen“: Nur dort öffnet sich der zurückgehaltene finale Zeitraum, einmal.",
     "Test geliştirme döneminde yapılır; saklanan final dönemi yalnız rapordaki \"Stratejiyi test et\"le açılır.": "Getestet wird im Entwicklungszeitraum; der zurückgehaltene finale Zeitraum öffnet sich nur mit „Strategie testen“ im Bericht.",
     "\"Raporu aç\" bütün ölçüleri büyüyen pencerede gösterir; \"Stratejiyi test et\" oradadır.": "„Bericht öffnen“ zeigt alle Kennzahlen in einem wachsenden Fenster; dort ist auch „Strategie testen“.",
-    "En iyisini raporda kaydet, sonra \"Stratejiyi test et\"e bas.": "Speichere die beste im Bericht und klicke dann auf „Strategie testen“."
+    "En iyisini raporda kaydet, sonra \"Stratejiyi test et\"e bas.": "Speichere die beste im Bericht und klicke dann auf „Strategie testen“.",
+    "Strateji puanı": "Strategiepunkte",
+    "Risk ve maliyet": "Risiko und Kosten",
+    "Puan geçmişi ölçer, geleceği garanti etmez.": "Die Punktzahl misst die Vergangenheit und garantiert nicht die Zukunft.",
+    "Risk ve maliyet: iki kat maliyette de al-tut'tan iyi 4, düşüşü daha küçük 3, en iyi 5 işlem olmadan kârlı 3 puan.": "Risiko und Kosten: auch bei doppelten Kosten besser als Buy & Hold 4, kleinerer Drawdown 3, ohne die besten 5 Trades im Plus 3 Punkte."
   },
   "scoped": {
     "#nedensellik": {
@@ -6147,6 +6151,8 @@
     "Bu testte final açılmadı. Geçilemeyen adım: {}.": "Das Finale wurde in diesem Test nicht geöffnet. Nicht bestandene Schritte: {1}.",
     "Bu adayın finali {} günü açılmıştı.": "Das Finale dieses Kandidaten wurde am {1} geöffnet.",
     "Bu testte final açılmadı. Geçilemeyen adım: {}, {}.": "Das Finale wurde in diesem Test nicht geöffnet. Nicht bestandene Schritte: {1}, {2}.",
-    "Bu testte final açılmadı. Geçilemeyen adım: {}, {}, {}.": "Das Finale wurde in diesem Test nicht geöffnet. Nicht bestandene Schritte: {1}, {2}, {3}."
+    "Bu testte final açılmadı. Geçilemeyen adım: {}, {}, {}.": "Das Finale wurde in diesem Test nicht geöffnet. Nicht bestandene Schritte: {1}, {2}, {3}.",
+    "Toplam {}; şans testini geçemediği için puan en çok {}.": "Summe {1}; höchstens {2} Punkte, weil der Zufallstest nicht bestanden ist.",
+    "Toplam {}; çapraz testi geçemediği için puan en çok {}.": "Summe {1}; höchstens {2} Punkte, weil der Kreuztest nicht bestanden ist."
   }
 }
