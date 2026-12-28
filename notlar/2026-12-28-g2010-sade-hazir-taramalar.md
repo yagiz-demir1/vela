@@ -19,7 +19,8 @@ olanlardan: ilk ekranda kaldı.
 
 ## Karar: ad ve açıklama nerede durur
 `scan/preset_names.py`. Açıklama varsayılan sayıyı yazar: `presets.py`de varsayılan değişirse açıklama da elle değişir. Kutucukta
-sayı değişebildiği için açıklama değil, sade ad + sayısız teknik ad + sayı kutusu görünür. Yapay zekâ bağlantısındaki koşul araması
+açıklama yerine sade ad + sayısız teknik ad + sayı kutusu görünür; sayı varsayılandan ayrılınca sade ad kalkar, teknik ad kalır
+(ör. "Son 20 günün en yükseğinde", 100 güne çevrilince yanlış olurdu). Yapay zekâ bağlantısındaki koşul araması
 sade adı, açıklamayı ve teknik adı arar; eski sözcükler bulunmaya devam eder.
 
 "Örnekler" düğmesi kalktı: altı örneğin beşi zaten hazır koşuldu.

@@ -474,6 +474,8 @@ def test_edit_puts_the_scan_into_a_chip_without_running_it(app):
     assert "Son günlerde çok düşmüş" in chip.inner_text() and "RSI eşiğin altında" in chip.inner_text()
     assert app.page.evaluate("() => document.activeElement.dataset.param") == "0"
     chip.locator('input[data-param="1"]').fill("60")
+    assert "Son günlerde çok düşmüş" not in chip.inner_text()  # sade ad varsayılan sayılar içindir
+    assert "RSI eşiğin altında" in chip.inner_text()
     assert asked == []
     app.page.click("#tarama-baslat")
     app._wait("() => document.getElementById('tarama-durum').dataset.durum === 'tamam'", None, 60_000, "Tarama bitmedi")
@@ -510,3 +512,26 @@ def test_conditions_saved_before_the_new_names_still_open(app):
     formula = app.page.input_value("#tarama-kosulu")
     assert formula.startswith("(fk() > 0 and fk() < 12) or (") and formula.endswith(" or (close > 5)")
     assert app.problems == []
+
+
+def test_double_click_adds_one_condition_and_keeps_the_others(app):
+    """Liste kapanırken gelen ikinci basış ne koşulları siler ne taramayı başlatır."""
+    asked = []
+    app.page.route("**/api/scan?**", lambda route: (asked.append(route.request.url), route.continue_()))
+    open_scanner(app)
+    add_preset(app, "fiyat_sma_ustu")
+    app.page.click("#tarama-kosul-ekle")
+    app.page.eval_on_selector('#tarama-amaclar button[data-kosul="rsi_alti"]', "button => { button.click(); button.click(); }")
+    app.page.wait_for_selector("#tarama-hazir", state="hidden")
+    assert app.page.input_value("#tarama-kosulu") == "(close > sma(close, 200)) and (rsi(close, 14) < 30)"
+    assert asked == []
+
+
+def test_combined_scan_added_next_to_or_conditions_keeps_both_parts_together(app):
+    open_scanner(app)
+    add_preset(app, "fk_alti")
+    add_preset(app, "roe_ustu")
+    app.page.click("#tarama-kosullari .kosul-baglaci")
+    before = app.page.input_value("#tarama-kosulu")
+    add_preset(app, "trend_geri_cekilme", "Göstergeler")
+    assert app.page.input_value("#tarama-kosulu") == f"{before} or ((close > sma(close, 200)) and (rsi(close, 14) < 40))"

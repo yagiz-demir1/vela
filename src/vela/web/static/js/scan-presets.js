@@ -77,11 +77,18 @@ function chipElement(chip, index) {
   } else {
     const preset = presets.get(chip.id);
     box.dataset.kosul = chip.id;
-    box.title = formulaOf(chip);
+    const name = element('span', 'kutucuk-adi');
+    const term = element('span', 'kutucuk-param', preset.term); // sayıların neyin sayısı olduğu
+    const describe = () => { // sade ad varsayılan sayıları anlatır: sayı değişince yerini teknik ad alır
+      const edited = preset.params.some((spec, i) => chip.values[i] !== spec.default);
+      name.textContent = edited ? preset.term : preset.label;
+      term.hidden = edited || !preset.params.length;
+      box.title = formulaOf(chip);
+      box.setAttribute('aria-label', name.textContent);
+    };
     box.setAttribute('role', 'group');
-    box.setAttribute('aria-label', preset.label);
-    box.append(element('span', 'kutucuk-adi', preset.label));
-    if (preset.params.length) box.append(element('span', 'kutucuk-param', preset.term)); // sayıların neyin sayısı olduğu
+    describe();
+    box.append(name, term);
     preset.params.forEach((spec, i) => {
       box.append(element('span', 'kutucuk-param', spec.name));
       const input = element('input', 'kutucuk-sayi');
@@ -98,7 +105,7 @@ function chipElement(chip, index) {
         if (number === null) return; // geçersiz sayı formüle yazılmaz; son geçerli değer kalır
         if (keepTyped()) { write(); return; } // elle yazılan metin önce gelir; bu kutucuk artık yok
         chip.values[i] = number;
-        box.title = formulaOf(chip);
+        describe();
         write();
       });
       box.append(input);
@@ -160,7 +167,9 @@ function render() {
 
 function add(list) {
   keepTyped();
-  chips.push(...list.map(([id, values]) => ({ id, values: [...values] })));
+  // Birleşik tarama "veya" ile bağlı koşulların yanında dağılmasın: iki parçası tek kutucuk olur.
+  if (list.length > 1 && join === 'or') chips.push({ custom: list.map(([id, values]) => `(${formulaOf({ id, values })})`).join(' and ') });
+  else chips.push(...list.map(([id, values]) => ({ id, values: [...values] })));
   render();
   write();
 }
@@ -195,6 +204,7 @@ function showGroup(name) {
 const defaults = (id) => [id, presets.get(id).params.map((spec) => spec.default)];
 
 function pick(conditions) {
+  if (!open) return; // çift tık: liste kapanırken ikinci basış sayılmaz
   const adding = open === 'ekle';
   if (adding) add(conditions);
   else setConditions(conditions);
