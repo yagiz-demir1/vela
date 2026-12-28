@@ -5187,7 +5187,9 @@
     "3. Mantığını, ne zaman kazanıp kaybettiğini, adımların yorumunu ve risklerini Türkçe yaz.": "3. Schreibe auf Deutsch: die Logik, wann sie gewann und verlor, was die Schritte bedeuten, und die Risiken.",
     "4. Yalnız sonuçtaki sayıları kullan, al ya da sat tavsiyesi verme.": "4. Nutze nur Zahlen aus dem Ergebnis und gib keine Kauf- oder Verkaufsempfehlung.",
     "5. save_exam_comment aracıyla kaydet; reddedilen bölümü düzeltip yeniden gönder.": "5. Speichere ihn mit dem Werkzeug save_exam_comment; korrigiere abgelehnte Teile und sende sie erneut.",
-    "Sonuç bu arada değişti: strategy_exam ile yeniden oku.": "Das Ergebnis hat sich inzwischen geändert: Lies es mit strategy_exam neu."
+    "Sonuç bu arada değişti: strategy_exam ile yeniden oku.": "Das Ergebnis hat sich inzwischen geändert: Lies es mit strategy_exam neu.",
+    "Strateji testi": "Strategietest",
+    "Stratejiyi geçmişte dene: tek test, parametre arama, çapraz test": "Strategie an der Vergangenheit prüfen: Einzeltest, Parametersuche, Kreuztest"
   },
   "scoped": {
     "#nedensellik": {

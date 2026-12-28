@@ -42,6 +42,8 @@ def test_every_full_page_table_scrolls_to_its_last_row(browser, server):
     for parent, name in PAGES:
         if not app.page.is_visible(f"#sayfa-{name}"):
             app.page.click(f"#{parent}")
+        if not app.page.is_visible(f"#sayfa-{name}"):  # G-2025: atölyenin içindeki ikinci başlık
+            app.page.click("#sayfa-strateji-testi")
         if app.page.get_attribute(f"#sayfa-{name}", "aria-pressed") != "true":
             app.page.click(f"#sayfa-{name}")
         app.page.wait_for_selector(f"#{name}", state="visible")

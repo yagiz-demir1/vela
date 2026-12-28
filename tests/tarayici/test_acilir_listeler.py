@@ -66,8 +66,7 @@ def test_keyboard_and_mouse_still_choose(app):
 
 def test_long_names_stay_on_one_line(app):
     app.open()
-    app.page.click("#sayfa-atolye")
-    app.page.click("#sayfa-parametre")
+    app.open_workshop("parametre")
     heights = app.page.eval_on_selector_all(f"#parametre {LISTS}", "(all) => all.filter((s) => s.checkVisibility()).map((s) => s.offsetHeight)")
     assert heights and max(heights) < 48  # iki satır olsa 50'yi geçerdi
 
