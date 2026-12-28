@@ -43,10 +43,15 @@ def _cross(step: dict) -> int:
     return round(CROSS_LOW + (CROSS_HIGH - CROSS_LOW) * min(1.0, max(0.0, way)))
 
 
-def _checks(result: dict) -> dict[str, bool]:
-    return {"cost": beats((result.get("cost") or {}).get("excess_at_double"), 0),
-            "drawdown": beats(result["metrics"].get("max_drawdown"), result["benchmark"].get("max_drawdown")),  # ikisi de eksi
-            "best": beats((result.get("without_best") or {}).get("total_return"), 0)}
+def _better(value: float | None, limit: float | None) -> bool | None:
+    """Ölçülmemişse None."""
+    return None if value is None or limit is None else beats(value, limit)
+
+
+def _checks(result: dict) -> dict[str, bool | None]:
+    return {"cost": _better((result.get("cost") or {}).get("excess_at_double"), 0),
+            "drawdown": _better(result["metrics"].get("max_drawdown"), result["benchmark"].get("max_drawdown")),  # ikisi de eksi
+            "best": _better((result.get("without_best") or {}).get("total_return"), 0)}
 
 
 def score(steps: dict[str, dict], result: dict) -> dict:

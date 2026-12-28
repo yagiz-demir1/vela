@@ -65,7 +65,7 @@ def final_verdict(result: dict, p: float | None, finalists: int) -> tuple[str, f
     return "gecti" if adjusted is not None and adjusted <= ALPHA else "orta", adjusted
 
 
-def _rules(code: str) -> str:
+def rules(code: str) -> str:
     """Kodun yalnız kuralları: yorum, yazım, açıklama metni ve stratejinin adı yok."""
     tree = ast.parse(code)
     for node in ast.walk(tree):
@@ -86,7 +86,7 @@ def fingerprint(code: str, settings: dict) -> str:
     kimliğe girmez: günü değiştirmek finali yeniden açmaz."""
     assumptions = settings["assumptions"] or {}
     own = {
-        "code": _rules(code),
+        "code": rules(code),
         "symbols": sorted(set(settings["symbols"])) if settings["former"] is None else settings["list"],
         "timeframe": settings["timeframe"] or bars.DAILY,
         "cost_bps": float(settings["cost_bps"]) if assumptions.get("costs", "fixed") == "fixed" else None,
