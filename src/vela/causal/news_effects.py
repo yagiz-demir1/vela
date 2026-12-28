@@ -9,7 +9,8 @@ spor ve tanıtımdır. Elle yazılan sebep ve şirketin bildirimi bu elemeye gir
 - Aynı gün aynı katmanda bir olay vardır (G-2003); günün öbür haberi onun `more`undadır (`MORE`).
 - Sert hareketin (`sharp_moves`) bütün günleri tek olaydır: `from`, `until`; `day` en sert günüdür, `move` ve `shares` dönemindir. Şirketinkinin
   sebebi okunmuş haberdir (`company_reasons`), yoksa en sert gününün (ya da hareketin yarısının) bilançosu ya da önemli bildirimi, o da yoksa
-  `kind` "unknown". Borsanın ya da sektörün haberi olmayan hareketi `kind` "wide"dır; `up` borsanın ya da sektörün kendi yönüdür.
+  `kind` "unknown". Borsanın ya da sektörün haberi olmayan hareketinin sebebi de okunmuştur (`area_reasons`), o da yoksa `kind` "wide"dır;
+  `up` borsanın ya da sektörün kendi yönüdür.
 - `title`: basının başlığı ya da dile göre sözlük; sözlükse basının kendi başlığı `headline`dadır (G-2002).
 - `day`: haberin yansıyabileceği ilk işlem günü (`block_sources.session`); okunmuş borsa haberinde açıkladığı gün (`on`).
 - `shares`: o günün hareketi, yüzde puan; toplamı `move`dur. Sektörü ölçülemeyen günde yalnız "company" ve "market" vardır.
@@ -25,7 +26,7 @@ from collections.abc import Iterable
 
 import pandas as pd
 
-from vela.causal import blocks, company_events, company_reasons
+from vela.causal import area_reasons, blocks, company_events, company_reasons
 from vela.causal.block_sources import session
 from vela.causal.influence import WINDOW
 from vela.causal.sharp_moves import SharpMove
@@ -42,11 +43,12 @@ KEPT = ("time", "title", "headline", "url", "sites", "named", "of", "said", "why
 
 def events(days: pd.DatetimeIndex, symbol: str, measured: pd.DataFrame, layers: dict[str, list[dict]], *, company: bool = True,
            reasons: dict[str, dict] | None = None, own: Iterable[dict] = (), market: pd.Series | None = None,
-           sharp: Iterable[SharpMove] = (), read: list[dict] | None = None, unfiled: bool = False) -> list[dict]:
+           sharp: Iterable[SharpMove] = (), read: list[dict] | None = None, unfiled: bool = False,
+           areas: dict[str, list[dict]] | None = None) -> list[dict]:
     """`days`: işlem günleri; `measured`: `influence.Influence.days`; `layers`: katman → `news_pack` satırları; `company=False`: sektörün
     kendisi ölçülüyor, şirket payı yok; `reasons`: `market_reasons.of`; `own`: `company_events.choose`; `market`: borsanın kendi günlük hareketi;
     `sharp`: `sharp_moves.find`; `read`: `company_reasons.of`; `unfiled`: şirketin bilançosu ya da bildirimleri okunamadı, sebep yine de vardır
-    belki: "bulunamadı" denmez. Eskiden yeniye."""
+    belki: "bulunamadı" denmez; `areas`: `area_reasons.of`. Eskiden yeniye."""
     seen, taken, found = set(), defaultdict(int), []
     low, high = _usual(measured["move"])
     parts = {"market": measured["market"], "sector": measured[BY_SECTOR].sum(axis=1).where(measured["by_sector"]), "company": measured["own"]}
@@ -85,13 +87,13 @@ def events(days: pd.DatetimeIndex, symbol: str, measured: pd.DataFrame, layers: 
             add(layer, day, {name: row[name] for name in KEPT if name in row})
     left = list(read or [])
     for period in sharp:
-        if event := _sharp(found, measured, period, went, left, searched=read is not None and not unfiled, company=company):
+        if event := _sharp(found, measured, period, went, left, searched=read is not None and not unfiled, company=company, areas=areas or {}):
             found.insert(0, event)  # aynı günün öbür olayı bunun içine girer
     return _together(sorted(found, key=lambda event: (event["day"], LAYERS.index(event["layer"]), -event.get("sites", 10**6))))
 
 
 def _sharp(found: list[dict], measured: pd.DataFrame, period: SharpMove, went: dict[str, pd.Series], left: list[dict], *, searched: bool,
-           company: bool) -> dict | None:
+           company: bool, areas: dict[str, list[dict]]) -> dict | None:
     """Sert dönemin yeni olayı. Dönemi anlatan bir olay varsa dönem onun olur, yenisi eklenmez. `left`: henüz kullanılmamış okunmuş sebepler;
     `searched`: şirketin haberleri ve bildirimleri tam, yoksa sebep "bulunamadı" denmez."""
     days = measured.loc[period.first:period.last]
@@ -111,8 +113,7 @@ def _sharp(found: list[dict], measured: pd.DataFrame, period: SharpMove, went: d
                and (period.layer != "company" or company_events.tells(event))]
     if period.layer == "company" and (row := company_reasons.match(measured.index, period, whole, left)):
         left.remove(row)
-        told = {name: row[name] for name in ("title", "headline", "url", "time", "sure")} | {"read": True}
-        return {"layer": period.layer, "day": telling[0]["day"] if telling else sharpest, **told, **of_period}
+        return {"layer": period.layer, "day": telling[0]["day"] if telling else sharpest, **_told(row), **of_period}
     main = max(telling, key=lambda event: names[event["day"]], default=None)
     if main and (main["day"] == sharpest or sum(names[day] for day in {event["day"] for event in telling}) >= abs(whole) / 2):
         main |= of_period
@@ -120,7 +121,14 @@ def _sharp(found: list[dict], measured: pd.DataFrame, period: SharpMove, went: d
     if period.layer == "company":
         return {"layer": period.layer, "day": sharpest, "kind": "unknown", **of_period} if searched and of_period["until"] <= company_reasons.UNTIL else None
     own = went[period.layer].reindex(days.index).sum()
+    if row := area_reasons.match(toward, own, areas.get(period.layer, [])):
+        return {"layer": period.layer, "day": sharpest, **_told(row), **of_period}
     return {"layer": period.layer, "day": sharpest, "kind": "wide", "up": bool(own > 0), **of_period}
+
+
+def _told(row: dict) -> dict:
+    """Okunmuş sebebin ekrana giden alanları."""
+    return {name: row[name] for name in ("title", "headline", "url", "time", "sure")} | {"read": True}
 
 
 def _together(events: list[dict]) -> list[dict]:

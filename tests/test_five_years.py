@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from test_influence import DAYS, level, world
-from vela.causal import company_reasons, five_years, headline_archive, influence, market_reasons, news_times, news_verdicts
+from vela.causal import area_reasons, company_reasons, five_years, headline_archive, influence, market_reasons, news_times, news_verdicts
 from vela.data import company_filings, news_files
 from vela.web import causality_api
 from vela.web.app import create_app
@@ -87,6 +87,7 @@ def quiet_sources(monkeypatch):
     company_filings.save(company_filings.default_dir() / company_filings.FILE, [])
     monkeypatch.setattr(causality_api.news_api, "archive_table", lambda folder: pd.DataFrame(columns=[*headline_archive.COLUMNS]))
     monkeypatch.setattr(news_files, "read", lambda name: [])
+    monkeypatch.setattr(news_files, "read_moves", lambda: [])
     monkeypatch.setattr(market_reasons, "records", lambda: [])
     monkeypatch.setattr(news_verdicts, "UNTIL", "")
 
@@ -95,6 +96,7 @@ def quiet_sources(monkeypatch):
 def unread(monkeypatch):
     """Uydurma fiyatlara gerçek PLD'nin okunmuş sebepleri karışmasın."""
     monkeypatch.setattr(company_reasons, "of", lambda symbol: None)
+    monkeypatch.setattr(area_reasons, "records", lambda: [])
 
 
 def make_client(tmp_path, monkeypatch, closes, *, events=None, broken=()):
@@ -247,6 +249,45 @@ def test_sharp_moves_carry_their_read_reason(tmp_path, monkeypatch, closes):
     assert shock("5", [], closed) == [] and shock("6", [reason], closed) == [(day, {"tr": "Beklenti düştü"})]  # bilanço okunamadı: sebep onda olabilir
     monkeypatch.setattr(company_reasons, "UNTIL", str(DAYS[1290].date()))  # bu günden sonrası okunmadı
     assert shock("4", []) == []
+
+
+def test_a_sector_move_carries_its_read_reason(tmp_path, monkeypatch, closes):
+    """G-2040: haberi olmayan sektör hareketi okunmuş sebebiyle, yoksa "sektör geneli" diye çıkar; sektörün kendi ekranında da."""
+    group = influence.peers("PLD")
+    date = DAYS[1270]
+    moved = {name: close.where(close.index < date, close * 1.2) if name in ("PLD", *group.members, *group.stand_ins) else close for name, close in closes.items()}
+    day = str(date.date())
+    reason = {"market": "US", "area": "Gayrimenkul", "first": day, "last": day, "sign": 1, "sure": True, "headline": "REITs jump as yields sink",
+              "url": "https://example.com/a", "time": f"{day}T08:00", "title": {"tr": "Faiz düştü"}}
+
+    def told(folder: str, rows: list[dict], query: str = "") -> set:
+        monkeypatch.setattr(area_reasons, "records", lambda: rows)
+        found = make_client(tmp_path / folder, monkeypatch, moved).get(f"/api/causality/PLD{query}").json()["events"]
+        return {event.get("kind") or event["title"]["tr"] for event in found if event["layer"] == "sector" and event["from"] <= day <= event["until"]}
+
+    assert told("1", []) == {"wide"} and told("2", [reason]) == {"Faiz düştü"} and told("3", [reason], "?sector=true") == {"Faiz düştü"}
+    assert told("4", [reason | {"market": "DE"}, reason | {"area": "Banka"}]) == {"wide"}
+
+
+def test_institution_news_of_an_unread_day_is_the_event_of_its_layer(tmp_path, monkeypatch, closes):
+    """G-2041: başlığı yönü söyleyen kurum haberi, sektör o yönde oynadıysa olaydır; ters yönde ya da başka sektörde değildir."""
+    group, date = influence.peers("PLD"), DAYS[1270]
+    moved = {name: close.where(close.index < date, close * 1.2) if name in ("PLD", *group.members, *group.stand_ins) else close for name, close in closes.items()}
+    row = {"area": "Gayrimenkul", "day": str(date.date()), "time": f"{date.date()}T15:00", "title": "Treasury yields slide after Fed", "url": "https://example.com/a", "sites": 3, "sign": 1}
+
+    def told(folder: str, rows: list[dict]) -> list:
+        monkeypatch.setattr(news_files, "read_moves", lambda: rows)
+        found = make_client(tmp_path / folder, monkeypatch, moved).get("/api/causality/PLD").json()["events"]
+        return [event.get("kind") or event["title"] for event in found if event["layer"] == "sector" and event["day"] == row["day"]]
+
+    assert told("1", [row]) == ["Treasury yields slide after Fed"]
+    assert told("2", [row | {"sign": -1}, row | {"area": "Enerji"}]) == ["wide"]
+
+    def closed():
+        raise OSError("bağlantı yok")
+
+    monkeypatch.setattr(news_files, "read_moves", closed)
+    assert make_client(tmp_path / "3", monkeypatch, moved, events=earnings).get("/api/causality/PLD").json()["sources_missing"] == ["pack"]
 
 
 def test_blocks_come_when_a_source_is_closed(tmp_path, monkeypatch, closes):

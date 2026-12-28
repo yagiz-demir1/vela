@@ -21,6 +21,7 @@ from vela.data.atomic import atomic_write_with
 from vela.data.pack_sync import default_dir
 
 BASE_URL = "https://raw.githubusercontent.com/yagiz-demir1/vela/kayit/haber-konu/"
+MOVES_URL, MOVES = BASE_URL.replace("haber-konu", "haber-kurum"), "alan-hareketi.json.gz"  # `causal.institution_moves`
 STATE = "durum.json.gz"
 STALE_HOURS = 12
 PAUSE = 300
@@ -34,7 +35,12 @@ def _fetch(url: str) -> bytes:
         return response.read()
 
 
-def read(name: str, *, folder: str | Path | None = None, fetch: Callable[[str], bytes] = _fetch) -> list[dict]:
+def read_moves(*, folder: str | Path | None = None, fetch: Callable[[str], bytes] = _fetch) -> list[dict]:
+    """Borsayı ya da sektörü oynattığını söyleyen kurum haberleri; `haber-kurum.yml` her gün yazar."""
+    return read(MOVES, folder=folder or default_dir().parent / "haber-kurum", fetch=fetch, base=MOVES_URL)
+
+
+def read(name: str, *, folder: str | Path | None = None, fetch: Callable[[str], bytes] = _fetch, base: str = BASE_URL) -> list[dict]:
     """`name`: `news_pack.name` ya da `area_name`. Paketi olup dosyası olmayan sembolde boş liste."""
     folder = Path(folder or default_dir().parent / "haber-konu")
 
@@ -48,19 +54,19 @@ def read(name: str, *, folder: str | Path | None = None, fetch: Callable[[str], 
                 _down[folder] = time.monotonic()
             raise
 
-    _file(folder / STATE, STATE, ask, required=True)
-    return _file(folder / name, name, ask)
+    _file(folder / STATE, base + STATE, ask, required=True)
+    return _file(folder / name, base + name, ask)
 
 
 def _absent(error: Exception) -> bool:
     return isinstance(error, urllib.error.HTTPError) and error.code == 404
 
 
-def _file(path: Path, name: str, fetch: Callable[[str], bytes], required: bool = False) -> list[dict]:
+def _file(path: Path, url: str, fetch: Callable[[str], bytes], required: bool = False) -> list[dict]:
     if path.is_file() and time.time() - path.stat().st_mtime < STALE_HOURS * 3600:
         return _rows(path.read_bytes())
     try:
-        body = fetch(BASE_URL + name)
+        body = fetch(url)
         rows = _rows(body)
     except (OSError, http.client.HTTPException, ValueError, EOFError, zlib.error) as error:
         if path.is_file():

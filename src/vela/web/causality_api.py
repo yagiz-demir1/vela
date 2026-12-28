@@ -24,7 +24,7 @@ from typing import Any, Callable
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 
-from vela.causal import block_sources, company_reasons, five_years, influence, linked, market_reasons, news_pack, news_times, news_verdicts, similar_days, weekly
+from vela.causal import area_reasons, block_sources, company_reasons, five_years, influence, institution_moves, linked, market_reasons, news_pack, news_times, news_verdicts, similar_days, weekly
 from vela.data import calendar, company_filings, daily_series, event_effect, market_names, news, news_files, pack_sync, rates
 from vela.data.corporate_actions import get_corporate_actions
 from vela.data.symbols import get_symbol
@@ -65,7 +65,13 @@ def _layers(symbol: str, sector: bool) -> tuple[dict[str, list[dict]], list[str]
     found |= {layer: news_verdicts.kept(area, found[layer]) for layer, area in names.items() if layer in found}
     if "company" in found:
         found["company"] = news_times.corrected(symbol, found["company"])
-    return found, ["pack"] if len(found) < len(files) else []
+    complete = len(found) == len(files)
+    try:
+        moves = news_files.read_moves()
+    except OSError:
+        moves, complete = [], False
+    found |= {layer: found.get(layer, []) + institution_moves.kept(area, moves) for layer, area in names.items()}
+    return found, [] if complete else ["pack"]
 
 
 def register_causality_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], events_source: Callable[[str], dict[str, Any]] | None = None,
@@ -127,10 +133,12 @@ def register_causality_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         closes, missing = read_closes(symbol, sector)
         layers, no_pack = _layers(symbol, sector)
         own, unread = ([], []) if sector else filed(symbol, closes[symbol].index)
+        listed = get_symbol(symbol)
         try:
             found = five_years.answer(symbol, closes, sector=sector, layers=layers, filed=own, read=None if sector else company_reasons.of(symbol),
                                       unfiled=bool(unread) or not company_filings.complete(symbol),
-                                      reasons=market_reasons.of(market_names.market(get_symbol(symbol)["exchange"])))
+                                      areas=area_reasons.of(symbol, listed["exchange"], listed["sector"]),
+                                      reasons=market_reasons.of(market_names.market(listed["exchange"])))
         except five_years.TooShort as error:
             raise short(error) from error
         blocks = found["blocks"]
@@ -138,7 +146,7 @@ def register_causality_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         rows, closed = own + rows, unread + closed
         for block, attached in zip(blocks, block_sources.attach(closes[symbol].index, blocks, rows), strict=True):
             block["sources"] = attached
-        return {**found, "name": get_symbol(symbol)["name"], "sources_missing": closed + no_pack, "prices_missing": missing,
+        return {**found, "name": listed["name"], "sources_missing": closed + no_pack, "prices_missing": missing,
                 "notes": block_notes.notes(symbol, sector=sector)}
 
     @app.get("/api/causality/{symbol}/notes")

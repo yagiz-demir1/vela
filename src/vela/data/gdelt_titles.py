@@ -30,6 +30,7 @@ LANGUAGES = frozenset(("en", "de", "tr"))
 MAX_TITLE = 260
 MAX_SUMMARY = 700
 WORKERS = 24
+ATTEMPTS = 5  # beklemeler 5, 10, 20, 40 saniye: günün bir dakikası okunamazsa bütün gün okunmamış kalır
 _LATIN5 = str.maketrans("þýðÞÝÐ", "şığŞİĞ")  # yanlış kodlamayla yayımlanan Türkçe harfler
 
 
@@ -45,7 +46,7 @@ class Headline(NamedTuple):
 def fetch(url: str) -> bytes | None:
     """Dakikanın dosyası; o dakikada dosya yoksa `None`. Ağ hatasında birkaç kez dener, sonra OSError."""
     last_error: Exception | None = None
-    for attempt in range(download.ATTEMPTS):
+    for attempt in range(ATTEMPTS):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=HEADERS), timeout=download.TIMEOUT_SECONDS) as response:  # noqa: S310 (sabit https adresi)
                 return response.read()
@@ -53,9 +54,9 @@ def fetch(url: str) -> bytes | None:
             if isinstance(error, urllib.error.HTTPError) and error.code == 404:
                 return None
             last_error = error
-            if attempt + 1 < download.ATTEMPTS:
-                time.sleep(5 * (attempt + 1))
-    raise OSError(f"okunamadı ({download.ATTEMPTS} deneme): {url}: {last_error}")
+            if attempt + 1 < ATTEMPTS:
+                time.sleep(5 * 2 ** attempt)
+    raise OSError(f"okunamadı ({ATTEMPTS} deneme): {url}: {last_error}")
 
 
 def day(when: date, get: Callable[[str], bytes | None] = fetch) -> list[Headline]:
