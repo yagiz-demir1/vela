@@ -11,9 +11,11 @@ import { newsChart, sign } from './news-chart.js';
 import { leaveNewsEvent, openNewsEvent } from './news-event-window.js';
 import { onPageChange } from './pages.js';
 
-const LAYERS = { company: 'Şirket', sector: 'Sektör', market: 'Borsa' };
+const LAYERS = { company: 'Şirket', sector: 'Sektör', market: 'Borsa', commodity: 'Emtia' };
+// Endeks ve emtianın payları (G-2051): sunucu adıyla verir; ABD endeksinde sektör adlarıdır.
+const ASSET_SHARES = { 'Kendine özel': 'company', 'Ülkeye özel': 'company', 'Öteki emtia': 'market', Dolar: 'market', 'Dünya borsaları': 'market', Borsa: 'market' };
 const FILED_BY = { earnings: 'bilanço tarihleri', filings: 'şirket bildirimleri' };
-const EACH = { company: 8, sector: 8, market: 12 }; // görünen dönemde en çok olay
+const EACH = { company: 8, sector: 8, market: 12, commodity: 12 }; // görünen dönemde en çok olay
 const SPANS = [['3 ay', 63], ['6 ay', 126], ['1 yıl', 252], ['5 yıl', undefined]]; // işlem günü
 const FIRST = 2;
 const NAMELESS = new Set(['unknown', 'wide']); // haberi olmayan sert hareketler
@@ -30,7 +32,7 @@ const layerName = (layer) => span('', LAYERS[layer]);
 /** [sıra, büyüklük]: borsayı sarsan yazılı gün borsanın payıyla, şirketin olayı şirketin payıyla, öbür haberler site sayısıyla, habersizler en son. */
 function weight({ kind, layer, title, read, move, shares, sites }) {
   if (NAMELESS.has(kind)) return [-1, Math.abs(move)];
-  if (title && typeof title === 'object' && !read) return [2, Math.abs(shares.market)];
+  if (title && typeof title === 'object' && !read) return [2, Math.abs(shares.market ?? move)];
   return layer === 'company' ? [1, Math.abs(shares.company)] : [0, sites];
 }
 function byWeight(a, b) {
@@ -52,10 +54,11 @@ function major() {
 const shown = () => major().filter(({ layer }) => !state.hidden.has(layer)).sort(byWeight);
 
 function shareRows({ shares }) {
-  const rows = Object.keys(LAYERS).filter((layer) => layer in shares);
-  const most = Math.max(...rows.map((layer) => Math.abs(shares[layer])));
+  const rows = state.answer.asset ? Object.keys(shares).map((name) => [name, name, ASSET_SHARES[name] ?? 'sector'])
+    : Object.keys(LAYERS).filter((layer) => layer in shares).map((layer) => [LAYERS[layer], layer, layer]);
+  const most = Math.max(...rows.map(([, key]) => Math.abs(shares[key])));
   const box = element('div', 'nedensel-uc-pay');
-  box.append(...rows.map((layer) => shareRow(LAYERS[layer], shares[layer], most, layer)));
+  box.append(...rows.map(([name, key, group]) => shareRow(name, shares[key], most, group)));
   return box;
 }
 
@@ -103,6 +106,7 @@ function median(events) {
 }
 
 function fillLayers() {
+  if (state.answer.asset) return; // tek katman: seçilecek bir şey yok
   const events = major();
   const heading = element('h3');
   heading.append(span('', 'Kimi etkiledi'), span('', 'ortanca'));

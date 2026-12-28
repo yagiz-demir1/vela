@@ -24,7 +24,7 @@ const Z90 = 1.645;
 
 const state = { link: null, span: '1m' };
 let answers;
-let subject; // Etkiler'deki seçim: () => {symbol, name, sector}
+let subject; // Etkiler'deki seçim: () => {symbol, name, sector, picked}
 
 const isRate = (name) => name in YIELDS || name === 'tcmb';
 const nameOf = (name, country) => DATA[name] ?? (name === 'currency' ? CURRENCIES[country] : YIELDS[name][country === 'de' ? 1 : 0]);
@@ -153,7 +153,7 @@ function tryCard(answer, { name, beta, error }) {
 
 function result(answer) {
   const { links, country, unlinked } = answer;
-  $('nedensel-fiyat-kim').hidden = !answer.sector;
+  $('nedensel-fiyat-kim').hidden = !answer.sector || subject().picked;
   if (!links.length) {
     const card = element('section', 'nedensel-kutu');
     const words = element('h2', '', 'Ölçülebilen bir veri bağı yok');
@@ -171,8 +171,9 @@ function result(answer) {
 }
 
 const show = () => {
-  const { symbol, name, sector } = subject();
+  const { symbol, name, sector, picked } = subject();
   $('nedensel-fiyat-ara').value = name;
+  if (picked) $('nedensel-fiyat-kim').hidden = true; // cevabı beklemez: aranan sektörün tek hissesi yok
   press($('nedensel-fiyat-kim').children, (id) => (id === 'sector') === sector);
   return answers.show({ symbol, sector, day: new Date().toDateString() }); // açık kalan program ertesi gün yeniden sorar
 };

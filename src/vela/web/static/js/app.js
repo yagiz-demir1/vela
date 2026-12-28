@@ -479,7 +479,7 @@ async function start() {
     const symbols = await fetchSymbols().catch(() => []);
     state.symbols = symbols || [];
     state.bySymbol = new Map(state.symbols.map((s) => [s.symbol, s]));
-    setupSymbolWindow(state.symbols, selectSymbol); // G-1840: bölümlü sembol penceresi
+    setupSymbolWindow(() => state.symbols, selectSymbol); // G-1840: bölümlü sembol penceresi
     await setupListPanel({ onSelect: selectSymbol });
     await setupIndicatorPanel(chart);
     setupCustomIndicatorEditor(); // 06.12: kendi göstergesi

@@ -20,7 +20,8 @@ const sentence = (id) => [...$(id).childNodes].filter((node) => node.className !
 const chosen = (id, selector) => [...$(id).querySelectorAll(selector)].map((node) => (node.tagName === 'SELECT' ? node.selectedOptions[0] : node).textContent);
 
 const QUESTIONS = {
-  'nedensel-haber': () => t('Son 5 yılda hangi büyük olaylar etkiledi? Önce borsayı, sonra sektörü, en son yalnız şirketi ilgilendirenler.'),
+  'nedensel-haber': ({ asset }) => t(asset ? 'Son 5 yılda hangi büyük olaylar etkiledi?'
+    : 'Son 5 yılda hangi büyük olaylar etkiledi? Önce borsayı, sonra sektörü, en son yalnız şirketi ilgilendirenler.'),
   'nedensel-soru': () => sentence('nedensel-cumle'),
   'nedensel-birlikte': () => `${sentence('nedensel-varlik')} ${chosen('nedensel-sebepler', '[aria-pressed="true"]').join(', ')}`,
   'nedensel-fiyat': () => [t('{stock} neye bağlı?').replace('{stock}', $('nedensel-fiyat-ara').value),
@@ -28,13 +29,13 @@ const QUESTIONS = {
   'nedensel-zincir': () => chosen('nedensel-halkalar', 'select').join(' → '),
 };
 
-function requestText({ symbol, name, sector, block }) {
+function requestText({ symbol, name, sector, block, asset, picked }) {
   const section = currentSection();
   const ask = QUESTIONS[section];
   const wide = sector && section !== 'nedensel-soru'; // Soru sor sektörü değil hisseyi ölçer
-  const who = `${t(wide ? 'Hissenin sektörü' : 'Hisse')}: ${name} (${symbol}${wide ? ', sector: true' : ''})`;
+  const who = `${t(asset ? 'Sembol' : picked && wide ? 'Sektör' : wide ? 'Hissenin sektörü' : 'Hisse')}: ${name} (${symbol}${wide ? ', sector: true' : ''})`;
   const named = ['nedensel-haber', 'nedensel-fiyat'].includes(section) || (section === 'nedensel-soru' && !$('nedensel-soru-hisse').hidden);
-  if (ask) return [t("Velmast'ın MCP araçlarıyla şu soruyu incele:"), ask(), ...(named ? [who] : []), t(GUIDE), t(EXPLAIN)].join('\n');
+  if (ask) return [t("Velmast'ın MCP araçlarıyla şu soruyu incele:"), ask({ asset }), ...(named ? [who] : []), t(GUIDE), t(EXPLAIN)].join('\n');
   const days = block && (block.start === block.end ? block.start : `${block.start} – ${block.end}`);
   return [t("Velmast'ın MCP araçlarıyla son 5 yılın sert hareketlerini incele."),
     who,
@@ -46,7 +47,7 @@ function requestText({ symbol, name, sector, block }) {
 }
 
 /**
- * `subject()`: ekrandaki {symbol, name, sector (doğru/yanlış), block, notes}; `onNotes(notes)`: aynı hissenin notları değişti.
+ * `subject()`: ekrandaki {symbol, name, sector (doğru/yanlış), asset (endeks ya da emtia), picked (aranan sektör), block, notes}; `onNotes(notes)`: aynı hissenin notları değişti.
  * Döner: `close()`, paneli kapatır (ekrandaki konu değişince eski istek kalmasın).
  */
 export function setupLook(subject, onNotes) {

@@ -122,7 +122,7 @@ const WIDE = { market: ['Borsa geneli yükseliş', 'Borsa geneli düşüş'], se
 
 /** Etkiler'deki olayın adı, sayfanın dilinde: basının başlığı, elle yazılan ad ya da şirketin bilançosu ve bildirimi. */
 export function eventTitle({ kind, code, title, layer, up, eps_actual: actual, eps_estimate: estimate }) {
-  if (kind === 'unknown') return t('Şirkete özel sebep bulunamadı');
+  if (kind === 'unknown') return t(layer === 'company' ? 'Şirkete özel sebep bulunamadı' : 'Sebep bulunamadı');
   if (kind === 'wide') return t(WIDE[layer][up ? 0 : 1]);
   if (kind === 'earnings') {
     if (isMissing(actual) || isMissing(estimate) || actual === estimate) return t('Bilanço açıklandı');

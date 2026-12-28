@@ -37,6 +37,8 @@ def serve(app, reply=linked):
 
     def handle(route):
         path, _, query = unquote(route.request.url.split("/api/causality/")[1]).partition("?")
+        if path == "searchable":  # aramanın sektör listesi
+            return route.fulfill(json={"sectors": [], "assets": []})
         symbol, _, kind = path.partition("/")
         app.asked.append((symbol, kind, "sector=true" in query))
         found = reply() if kind == "linked" else answer(symbol=symbol)

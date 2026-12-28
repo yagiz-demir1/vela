@@ -43,6 +43,16 @@ def measure(symbol: str, closes: dict[str, pd.Series], *, sector: bool) -> tuple
     return found, (1 + found.days["move"] / 100).cumprod() * 100
 
 
+def history(moves: pd.Series, level: pd.Series) -> dict:
+    """Ekranın grafiği ve yılları: `moves` gösterilen günlerin hareketi, yüzde; `level` kapanışlar."""
+    growth = 1 + moves / 100
+    change = ((growth.cumprod() - 1) * 100).round(2)
+    yearly = (growth.groupby(moves.index.year).prod() - 1) * 100
+    return {"since": str(moves.index[0].date()), "until": str(moves.index[-1].date()), "move": float((growth.prod() - 1) * 100),
+            "years": [{"year": int(year), "move": float(value)} for year, value in yearly.items()],
+            "days": [str(day.date()) for day in moves.index], "change": change.tolist(), "close": [float(f"{value:.6g}") for value in level.loc[moves.index]]}
+
+
 def _parts(days: pd.DataFrame, *, own: bool) -> tuple[float, list[dict]]:
     move, points = blocks.together(days["move"].to_numpy(), days[list(blocks.PARTS)].to_numpy())
     shares = dict(zip(blocks.PARTS, points.tolist(), strict=True))
@@ -84,16 +94,12 @@ def answer(symbol: str, closes: dict[str, pd.Series], *, sector: bool = False, l
     since = begins(days.index[-1])
     recent = days.loc[since:]
     move, parts = _parts(recent, own=not sector)
-    change = (((1 + recent["move"] / 100).cumprod() - 1) * 100).round(2)
-    yearly = ((1 + recent["move"] / 100).groupby(recent.index.year).prod() - 1) * 100
     group = measured.peers
-    return {"symbol": symbol, "country": influence.country(symbol), "since": str(recent.index[0].date()), "until": str(recent.index[-1].date()),
+    return {"symbol": symbol, "country": influence.country(symbol), **history(recent["move"], level),
             "sector": {"name": group.name, "shared": group.shared, "count": len(group.members)} if group else None,
-            "move": move, "parts": parts, "years": [{"year": int(year), "move": float(value)} for year, value in yearly.items()],
+            "move": move, "parts": parts,
             "events": [event for event in news_effects.events(level.index, symbol, days, layers or {}, company=not sector, reasons=reasons,
                                                               own=company_events.choose(filed, days), sharp=sharp_moves.find(days, since), read=read, unfiled=unfiled, areas=areas,
                                                               market=closes[influence.MARKET[influence.country(symbol)]].pct_change())
                        if event["day"] >= since],
-            "days": [str(day.date()) for day in recent.index], "change": change.tolist(),
-            "close": [float(f"{value:.6g}") for value in level.loc[recent.index]],
             "blocks": [_block(measured, block) for block in blocks.find(measured, level, since)]}
