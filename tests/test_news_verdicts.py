@@ -30,7 +30,7 @@ def test_her_yorum_kisa_ve_uc_dildedir():
         assert set(record) == {"area", "day", "time", "on", "title", "sign", "why"} and record["area"] in AREAS and record["sign"] in (1, -1), record
         assert (record["on"] is None) == (record["area"] not in market_names.MARKETS)
         assert record["on"] is None or 0 <= (date.fromisoformat(record["on"]) - date.fromisoformat(record["day"])).days <= 5, record
-        assert record["time"][:10] == record["day"] and datetime.fromisoformat(record["time"])
+        assert (date.fromisoformat(record["day"]) - datetime.fromisoformat(record["time"]).date()).days in (0, 1), record  # önceki gün de yazılmış olabilir
         assert date.fromisoformat(record["day"]) <= date.fromisoformat(news_verdicts.UNTIL)
         assert set(record["why"]) == {"tr", "en", "de"}
         assert all(0 < len(text) <= 200 and not CLAIMS.search(text) for text in record["why"].values()), record["title"]
