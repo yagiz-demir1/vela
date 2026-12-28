@@ -4,6 +4,7 @@
   İkisi de tek başına yeter.
 - `loose`: başka anlama da gelen kısaltma ya da kurumun adını anmadan işini anlatan söz ("yıllık enflasyon"). `about` verildiyse ondan bir söz
   de geçmeli, `never` geçmemeli (EIA çevre raporu da olabilir, BOE ekran üreticisi, WGC başka bir kongre).
+- `a_day`: günde en çok kaç başlığı saklanır.
 - `language`: ad yalnız bu dilde o kurumdur (SPK Almancada tasarruf bankası).
 """
 
@@ -22,6 +23,7 @@ class Institution(NamedTuple):
     about: str = ""
     never: str = ""
     language: str = ""
+    a_day: int = 30
 
 
 # Türkçe başlıkta "Merkez Bankası"nın ya da enflasyonun Türkiye'nin olmadığını söyleyen ülke sözleri
@@ -36,7 +38,30 @@ _US = r"\b(?:US|U\.S\.|USA|United States)"
 _SANCTIONERS = r"(?:US|U\.S\.|USA|United States|Treasury|Washington|White House|Trump|Biden)"
 _MONTHS = "ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık"
 
+# G-1987: kurum anmadan emtia arzını ya da savaşı anlatan başlık. Tek tek olay ya da yer adı değil, her yıl yinelenen türler yazılır.
+_GOODS = (r"\boil\b|crude|natural gas|natgas|\blng\b|\bgas (?:suppl|export|import|pipeline|field|flow|plant|deliver|transit|hub)|diesel|gasoline|jet fuel|fuel (?:export|import|suppl)"
+          r"|pipeline|refiner(?:y|ies)|\btankers?\b|nuclear plant|uranium|\bcoal\b|copper|alumini?um|bauxite|alumina|nickel|\bzinc\b|cobalt|lithium|gallium|germanium|antimony|graphite"
+          r"|tungsten|rare.?earth|platinum|palladium|iron ore|fertili[sz]er|potash|wheat|\bcorn\b|soybean|\brice\b|\bsugar\b|cocoa|coffee|cotton|palm oil|\bgrains?\b|dockworker|port workers?"
+          r"|\bports? (?:strike|closure)|red sea|suez|panama canal|hormuz|\bmetals\b|\b(?:gold|silver|tin|coal|diamond) (?:mines?|miners?)\b|(?:altın|gümüş|kömür|kalay) (?:maden|ocağ|ihrac)|kohle(?:mine|bergwerk|grube)|goldmine|\b(?:erd|roh)öl|\böl(?:s|es|preis\w*|markt|förder\w*|export\w*|liefer\w*|feld\w*|tanker\w*|pipeline\w*|raffinerie\w*|embargo|konzern\w*)?\b|erdgas|\bgas(?:lieferung|pipeline|leitung|export|speicher)|raffinerie|kupfer|weizen|getreide|seltene erden"
+          r"|\bpetrol(?:ü|ün|e|de|den|cü\w*)?\b|pirinç|nikel|doğal ?gaz|boru hattı|rafineri|bakır|buğday|tahıl|nadir toprak|hürmüz|kızıldeniz|\bhormus")
+_SUPPLY = (r"\bhalt(?:s|ed|ing)?\b|shut ?down|\bshuts?\b|shutter|suspen|outage|disrupt|force majeure|\bstrikes?\b|walkout|explosion|\bblasts?\b|\bfire at|\bfire (?:cuts|hits|halts|shuts)|attack"
+           r"|sabotage|\bleaks?\b|spill|\bcollapse|flood|drought|\bfrost|hurricane|\bban(?:s|ned|ning)?\b|embargo|blockade|\bseiz|rerout|\bavoid|shortage"
+           r"|supply (?:cut|crunch|squeeze|risk|concern|fear|warn|threat)|(?:output|production) cut|cuts? (?:oil |gas )?(?:output|production|suppl)"
+           r"|\bclosures?\b|(?:mine|port|refinery|pipeline|plant|strait|field|terminal|canal|hormuz|red sea)s?\b.{0,30}\bclos(?:es?|ed|ing)\b|\bclos(?:es?|ed|ing)\b.{0,30}\b(?:mine|port|refinery|pipeline|plant|strait|field|terminal|canal|hormuz)"
+           r"|(?:curb|restrict|limit|block|control)\w* .{0,40}(?:export|trade)|export (?:curb|control|restrict|quota|limit|tax)|stopp|ausfall|streik|angriff|geschlossen|exportverbot|verbiet\w* .{0,40}export|knappheit|verknapp|engpass|wird knapp|wildfire|waldbr[aä]nd"
+           r"|durdu|kesinti|\bgrev|saldırı|patlama|ihracat\w* (?:yasa|kısıt|durdur)|orman yangın|kapat|kapandı")
+_STATES = (r"(?:the )?(?:israel|iran|iraq|syria|lebanon|yemen|gaza|qatar|saudi|ukrain|russia|kyiv|moscow|tehran|belarus|poland|taiwan|china|chinese|korea|india|pakistan|afghan|venezuel"
+           r"|sudan|ethiopia|eritrea|congo|rwanda|libya|egypt|turkey|türkiye|azerbaijan|armenia|georgia|serbia|kosovo|japan|cuba|panama|greenland|nato|u\.?s\.? (?:base|troops|forces|navy))")
+_WAR = (rf"\b(?:attacks?|strikes?|bombs?|bombed|bombards?|invades?|struck) {_STATES}|"
+        r"missiles?\b|air ?strikes?\b|(?<!lightning )\bstrikes? on (?!(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:january|february|march|april|may|june|july|august|september|october|november|december)\b|\d|pay\b|the horizon)|drone (?:strike|attack)|\binva(?:sion|de[sd]?)\b|\btroops\b|ceasefire|cease-fire|\btruce\b|\bpeace (?:deal|talks|plan|agreement)|\bmutin|\bcoup\b"
+        r"|martial law|mobili[sz]ation|\b(?:deadly|killed in|suicide) (?:blasts?|bombing)|naval blockade|warships?\b|shelling|state of emergency|declares? war|\bwar\b.{0,30}(?:\bends?\b|\bended\b|\bending\b|\bover\b|\bbegins?\b|\bstarts?\b|\bescalat)"
+        r"|nuclear (?:sites?|deal|test|weapons?|talks)|\bannex(?:es|ed|ation|ing)\b|separatist|raketen(?:angriff|beschuss)|\bkrieg(?:es|s)?\b|greift .{0,30}\ban\b|luftangriff|waffenruhe|waffenstillstand|einmarsch|putsch|mobilmachung|friedens(?:gespräch|abkommen|plan)"
+        r"|\bfüze|hava saldırısı|ateşkes|\bişgal|askeri darbe|darbe (?:girişimi|yap|teşebbüs)|\bsavaş(?:ı|a|ta|tan|ın)?\b|seferberlik|barış (?:görüşme|anlaşma|planı)|sıkıyönetim|nükleer (?:tesis|anlaşma|deneme|silah)")
+
 INSTITUTIONS = {
+    "emtia_arzi": Institution("Emtia arzı: kesinti, saldırı, grev, yasak, hava", loose=_GOODS, about=_SUPPLY, a_day=60,
+                              never=r"petrol station|gas station|gas leak at|closing prices?|house (?:fire|explosion|blast)|homes? evacuated|apartment|\bschool|recipe|rice (?:university|cooker)|\bhair\b|cooking oil|gas main|coffee shop|energy drink|\bsnow\b|(?:petrol|akaryakıt|benzin) istasyon|tankstelle"),
+    "savas": Institution("Savaş, ateşkes, darbe", loose=_WAR, a_day=40, never=r"world war (?:i|ii|1|2|one|two)\b|zweite[nr]? weltkrieg|war (?:film|movie|drama)|video game|star wars|\bnfl\b|\bnba\b|trade war|price war|handelskrieg|ticaret savaş|savaşı kazandı|kanser"),
     # enerji, emtia
     "iea": Institution("Uluslararası Enerji Ajansı (IEA)", r"International Energy Agency|Internationalen? Energie-?agentur|Uluslararası Enerji Ajansı",
                        loose=r"\bIEA\b", never=r"\bIPC\b|\bCrPC\b|Evidence Act"),
@@ -113,14 +138,17 @@ INSTITUTIONS = {
 }
 
 
+_SUBJECTS = ("emtia_arzi", "savas")  # kısaltma değil düz söz: büyük küçük harf ayırmaz
+
+
 @lru_cache(maxsize=1)
 def _patterns() -> tuple[re.Pattern[str], dict[str, tuple[re.Pattern[str] | None, ...]]]:
     each, every = {}, []
     for key, it in INSTITUTIONS.items():
         sure = [part for part in (it.name and f"(?i:{it.name})", it.code) if part]
-        every += [*sure, *filter(None, [it.loose])]
+        every += [*sure, *filter(None, [f"(?i:{it.loose})" if key in _SUBJECTS else it.loose])]
         each[key] = tuple(re.compile(part, flags) if part else None
-                          for part, flags in (("|".join(sure), 0), (it.loose, 0), (it.about, re.IGNORECASE), (it.never, re.IGNORECASE)))
+                          for part, flags in (("|".join(sure), 0), (it.loose, re.IGNORECASE if key in _SUBJECTS else 0), (it.about, re.IGNORECASE), (it.never, re.IGNORECASE)))
     return re.compile("|".join(f"(?:{part})" for part in every)), each
 
 

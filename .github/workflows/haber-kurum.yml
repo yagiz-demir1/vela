@@ -2,7 +2,7 @@ name: Kurum haberleri
 
 # Belirleyici kurumları (IEA, OPEC, EIA, merkez bankaları…) anan basın başlıkları, fiyat şartı olmadan, son beş yıl (G-1986).
 # python -m vela.causal.institution_news; sonuç kayit/haber-kurum dalında, kurum başına bir dosya.
-# HERKESE AÇIK: kaynak yalnız GDELT'tir (dağıtmaya izin verir, bağlantıyla anılmak ister). Gizli depodan, KAP'tan, hesaptan hiçbir şey girmez.
+# HERKESE AÇIK: kaynak GDELT'tir (dağıtmaya izin verir, bağlantıyla anılmak ister); onun olmayan günlerinde Wikipedia (CC BY-SA 4.0). Gizli depodan, KAP'tan, hesaptan hiçbir şey girmez.
 # - Her gün 03:40 UTC: son yazılan günden düne kadar eklenir.
 # - Elle başlatınca (`ilk` verilirse): o günden düne kadar bütün günler, çeyrek yıl başına ayrı makinede baştan hazırlanır.
 # - Önerilerde: yalnız bir günlük deneme; dala yazılmaz.
@@ -131,11 +131,15 @@ jobs:
           fi
           echo "HAZIR=true" >> "$GITHUB_ENV"
           echo "$(find /tmp/paket -name '*.json.gz' | wc -l) dosya, $(du -sh /tmp/paket | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+      - name: GDELT'in olmayan günleri (Wikipedia)
+        if: env.HAZIR == 'true'
+        continue-on-error: true # ek kaynak okunamazsa günün haberleri yine yazılır; sonraki çalışmada yeniden denenir
+        run: python -u -m vela.causal.institution_news bosluk /tmp/paket | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Dala yaz
         if: env.HAZIR == 'true'
         run: |
           set -e
-          printf '%s\n' "# Kurum haberleri" "" "Kaynak: [The GDELT Project](https://www.gdeltproject.org). Belirleyici kurumları (IEA, OPEC, EIA, merkez bankaları…) anan başlıklar: saat, site sayısı ve bağlantı; haber metni yoktur." "" "Dosyaları \`.github/workflows/haber-kurum.yml\` her gün yeniler; biçim: \`src/vela/causal/institution_news.py\`. Dalda tek kayıt tutulur." > /tmp/paket/README.md
+          printf '%s\n' "# Kurum haberleri" "" "Kaynak: [The GDELT Project](https://www.gdeltproject.org). Belirleyici kurumları (IEA, OPEC, EIA, merkez bankaları…), emtia arzını ve savaşları anan başlıklar: saat, site sayısı ve bağlantı; haber metni yoktur. \`bosluk-wikipedia.json.gz\`: Wikipedia katkıcıları, [Portal:Current events](https://en.wikipedia.org/wiki/Portal:Current_events), CC BY-SA 4.0." "" "Dosyaları \`.github/workflows/haber-kurum.yml\` her gün yeniler; biçim: \`src/vela/causal/institution_news.py\`. Dalda tek kayıt tutulur." > /tmp/paket/README.md
           cd /tmp/paket
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
