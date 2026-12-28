@@ -819,12 +819,15 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .strateji-puani .rapor-basligi { position: relative; }
 .strateji-puani .soru { position: static; }
 .strateji-puani .soru-metin { top: 24px; left: 0; } /* başlığa göre: uzun başlıkta telefonda taşmaz */
-.puan-kutusu { max-width: 420px; }
+.strateji-raporu { display: grid; grid-template-columns: minmax(230px, 330px) minmax(0, 1fr); gap: 20px 48px; }
+.rapor-yazisi { max-width: 74ch; line-height: 1.55; }
+.rapor-govdesi .rapor-yazisi p { margin: 0 0 12px; }
+.rapor-yazisi b { color: var(--parlak); font-weight: 600; }
 .rapor-govdesi .puan-toplami { margin: 0 0 14px; color: var(--parlak); line-height: 1; }
 .puan-toplami b { font-size: 56px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .puan-toplami small { color: var(--soluk); font-size: 18px; }
 .puan-dokumu { margin-bottom: 12px; }
-.puan-satiri { display: grid; grid-template-columns: minmax(0, 1fr) 96px 56px; gap: 12px; align-items: center; min-height: 26px; }
+.puan-satiri { display: grid; grid-template-columns: minmax(0, 1fr) 84px 52px; gap: 12px; align-items: center; min-height: 26px; }
 .puan-satiri > :last-child { text-align: right; font-variant-numeric: tabular-nums; }
 .puan-cubugu { height: 5px; background: linear-gradient(var(--parlak), var(--parlak)) no-repeat 0 / calc(var(--pay) * 100%) 100% var(--kenar); border-radius: 3px; }
 .puan-tavani { color: var(--uyari-yazi); }
@@ -841,6 +844,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 @media (max-width: 640px) {
   .sinav-sorusu { margin: 0 -14px; padding: 14px; }
   .dugme.sinav-dugmesi { width: 100%; }
+  .strateji-raporu { grid-template-columns: minmax(0, 1fr); }
 }
 .rapor-olcu-sutunlari { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 44px; align-items: start; }
 .cift-cubuklar { display: flex; }

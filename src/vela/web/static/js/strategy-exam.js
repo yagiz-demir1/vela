@@ -2,6 +2,7 @@
 // bölümündeki dört adım (Şans → Parametre → Çapraz → Final). Adımlar sunucuda koşar: rapor kapansa da sürer, yeniden
 // açılınca kaldığı yer görünür. Yazılar ve düğmenin hâli exam-steps.js'te.
 import { fetchStrategyExam, fetchUniverses, startStrategyExam, stopStrategyExam, strategyExamOf } from './api.js';
+import { localCode } from './code-notes.js';
 import { VERDICTS } from './cross-verdicts.js';
 import { element, tipMark } from './dom.js';
 import { MAX_LISTS, STEPS, buttonState, neighbourGrid, recommendedLists, scoreRows, stepRows } from './exam-steps.js';
@@ -115,15 +116,34 @@ function detail({ key, status, step }) {
   return box;
 }
 
-/** Raporun başındaki puan (G-2022): test bitince görünür. */
+const REPORT_TITLES = { ne: 'Ne yapıyor:', sonuc: 'Sonuç:', guclu: 'En güçlü yanı:', zayif: 'En zayıf yanı:', sonraki: 'Sonraki adım:' };
+
+/** Programın yazdığı rapor (G-2023, sunucuda `research.exam_report`): cümle cümle, çevirmen her birini ayrı çevirir. */
+function writtenReport(parts) {
+  const box = element('div', 'rapor-yazisi');
+  box.append(...parts.map(({ key, lines }) => {
+    const text = element('p');
+    text.append(element('b', '', REPORT_TITLES[key]));
+    for (const { text: sentence, own } of lines) {
+      const node = element('span', '', own ? localCode(sentence).replace(/^#\s*/, '') : sentence);
+      if (own) node.translate = false; // koddaki yorum
+      text.append(' ', node, /[.!?]$/.test(sentence) ? '' : '.');
+    }
+    return text;
+  }));
+  return box;
+}
+
+/** Raporun başındaki puan (G-2022) ve programın yazdığı rapor: test bitince görünür. */
 function scoreSection() {
   const box = element('div', 'puan-kutusu');
-  const node = section('Strateji puanı', box);
+  const frame = element('div', 'strateji-raporu');
+  const node = section('Strateji raporu', frame);
   node.classList.add('strateji-puani', 'genis');
   node.firstChild.append(' ', tipMark('Risk ve maliyet: iki kat maliyette de al-tut\'tan iyi 4, düşüşü daha küçük 3, en iyi 5 işlem olmadan kârlı 3 puan.'));
   node.hidden = true;
 
-  function draw(score) {
+  function draw({ score, report } = {}) {
     node.hidden = !score;
     if (!score) return;
     const { rows, cut } = scoreRows(score);
@@ -140,6 +160,7 @@ function scoreSection() {
     box.replaceChildren(total, list, ...(cut ? [line(cut, 'puan-tavani')] : []),
       ...(score.provisional ? [line('Geçici puan: ölçülemeyen adım 0 sayıldı, ölçülünce değişir.', 'puan-tavani')] : []),
       line('Puan geçmişi ölçer, geleceği garanti etmez.', 'soluk-not'));
+    frame.replaceChildren(box, writtenReport(report));
   }
   return { node, draw };
 }
@@ -200,7 +221,9 @@ function examSection(view) {
       const old = drawn.get(item.key);
       if (old?.text === text) continue;
       const fresh = stepNode(item, progress);
+      const focused = old?.node.contains(document.activeElement);
       if (old) old.node.replaceWith(fresh); else steps.append(fresh);
+      if (focused) fresh.firstChild.focus({ preventScroll: true });
       drawn.set(item.key, { text, node: fresh, item });
     }
     if (list.childElementCount === found.length) return; // aynı sınavlar: açık "?" ve odak yerinde kalır
@@ -252,7 +275,7 @@ async function question(own, asked, measured, { onStart, onCancel }) {
 }
 
 /** Raporun strateji testi: `{action, place, score, section, dispose}`. `action`: rakamların yanındaki düğme; `place`: altındaki
- * soru ve not; `score`: puan; `section`: "Sınavlar". `first`: `readExam`in cevabı. */
+ * soru ve not; `score`: puan ve yazılı rapor; `section`: "Sınavlar". `first`: `readExam`in cevabı. */
 export function strategyExam(item, view, first) {
   let { exam } = first;
   let timer = null;
@@ -275,13 +298,15 @@ export function strategyExam(item, view, first) {
 
   function show(next) {
     if (gone) return;
+    const ended = exam?.status === 'calisiyor' && next?.status === 'bitti';
     exam = next;
     stopping &&= exam?.status === 'calisiyor';
     action.textContent = stopping ? 'Durduruluyor…' : buttonState(exam).text;
     action.dataset.durum = exam?.status ?? 'yok';
     action.disabled = stopping || (Boolean(first.refused) && !exam);
     part.draw(exam);
-    score.draw(exam?.score);
+    score.draw(exam ?? undefined);
+    if (ended) showResult();
     clearTimeout(timer);
     if (exam?.status === 'calisiyor') timer = setTimeout(poll, POLL_MS);
     else if (exam) say(exam.message);

@@ -287,6 +287,7 @@ def test_finished_test_has_a_score_that_does_not_change(bench):
     result = b.run(b.candidate())
     assert result["steps"]["capraz"]["status"] == "kaldi" and result["score"]["total"] <= 60
     assert sum(part["points"] for part in result["score"]["parts"]) == result["score"]["raw"]
+    assert [part["key"] for part in result["report"]] == ["ne", "sonuc", "guclu", "zayif", "sonraki"]
     b.run(b.candidate(MA.replace("20", "25")))  # sonraki denemeler puanı değiştirmez
     assert b.read(result["id"])["score"] == result["score"]
 

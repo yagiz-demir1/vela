@@ -62,7 +62,7 @@ export function buttonState(exam) {
   if (exam.steps.capraz.error) return { action: 'ask', text: 'Yeniden dene' }; // listesi silinmiş olabilir: yeniden sorulur
   if (exam.status === 'hata' || steps.some(({ error }) => error)) return { action: 'start', text: 'Yeniden dene' };
   if (exam.steps.capraz.status === 'yok') return { action: 'ask', text: 'Çapraz teste liste ekle' }; // 5'ten az sembol: hüküm yok
-  return { action: 'show', text: 'Sonucu göster' };
+  return { action: 'show', text: 'Raporu göster' };
 }
 
 /** Hazır öneri: stratejinin denendiği liste kendisini sınayamaz. `names`: seçilebilen listeler. */

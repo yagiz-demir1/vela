@@ -31,12 +31,20 @@ PASSED = {
 SCORE = {"total": 80, "raw": 80, "cap": None, "provisional": False, "parts": [
     {"key": "sans", "points": 24, "max": 30}, {"key": "capraz", "points": 21, "max": 25}, {"key": "parametre", "points": 15, "max": 15},
     {"key": "final", "points": 10, "max": 20}, {"key": "risk", "points": 10, "max": 10, "checks": {"cost": True, "drawdown": True, "best": True}}]}
+REPORT = [
+    {"key": "ne", "lines": [{"text": "# Fikrim: fiyat 50 günlük ortalamanın üstündeyken içeride", "own": True},
+                            {"text": "Geliştirme döneminde günlerin %62 kadarında pozisyondaydı, 46 işlem yaptı."}]},
+    {"key": "sonuc", "lines": [{"text": "Puanı 80 / 100."}, {"text": "Geçtiği adımlar: Şans · Parametre · Çapraz"},
+                               {"text": "Final sınırda: al-tut'u geçti ama finale giren 7 aday sayılınca şansla çıkma olasılığı %35."}]},
+    {"key": "guclu", "lines": [{"text": "Komşu ayarlarda da çalışıyor: sonuç tek bir sayıya bağlı değil."}]},
+    {"key": "zayif", "lines": [{"text": "Final dönemindeki üstünlük şanstan ayırt edilemiyor."}]},
+    {"key": "sonraki", "lines": [{"text": "Kodu değiştirmeden sanal takibe al ve yeni veriyi bekle."}]}]
 WAITING = {name: {"status": "bekliyor"} for name in PASSED}
 
 
 def stored(status="bitti", steps=PASSED, **more):
     return {"id": 900, "record": "1", "name": "Örnek", "lists": ["SP100", "FTSE100"], "candidate_id": 1, "created_at": "2026-12-28T10:00:00+00:00",
-            "message": "", "steps": steps, "status": status, **more}
+            "message": "", "steps": steps, "status": status, **({"score": SCORE, "report": REPORT} if status == "bitti" else {}), **more}
 
 
 def own_test(app, days):
@@ -111,7 +119,7 @@ def test_one_click_runs_the_four_steps_and_shows_the_stored_result_again(app):
     app.page.click(f"{TABLE} button[data-islem=rapor]")
     app.page.wait_for_selector(STEPS)
     settle(app)
-    assert results(app) == done and app.page.inner_text(BUTTON) == "Sonucu göster"
+    assert results(app) == done and app.page.inner_text(BUTTON) == "Raporu göster"
     app.page.click(BUTTON)
     assert posts == [] and app.page.locator(QUESTION).count() == 0
     assert app.problems == []
@@ -234,6 +242,27 @@ def test_score_and_where_it_comes_from(app):
     assert "24 / 30" in app.page.inner_text(f"{STEPS}[data-adim=sans]")
     first = app.page.evaluate("() => document.querySelector('.rapor-govdesi').firstElementChild.className")
     assert "strateji-puani" in first  # raporun başında
+
+
+def test_written_report_stands_beside_the_score(app):
+    show_stored(app, stored())
+    parts = app.page.locator(f"{SCORE_BOX} .rapor-yazisi p").all_inner_texts()
+    assert [text.partition(":")[0] for text in parts] == ["Ne yapıyor", "Sonuç", "En güçlü yanı", "En zayıf yanı", "Sonraki adım"]
+    assert "Fikrim: fiyat 50 günlük" in parts[0] and "#" not in parts[0] and "46 işlem" in parts[0]
+    assert "içeride. Geliştirme" in parts[0] and "Çapraz. Final" in parts[1]  # noktasız cümle sonrakine yapışmaz
+    assert "finale giren 7 aday" in parts[1] and parts[4].endswith("yeni veriyi bekle.")
+
+
+def test_report_opens_by_itself_when_the_test_ends(app):
+    running = stored("calisiyor", {**PASSED, "final": {"status": "calisiyor"}})
+    answers = [running, running, stored()]
+    app.page.route("**/api/strategy-exam/900", lambda route: route.fulfill(json=answers.pop(0) if len(answers) > 1 else answers[0]))
+    show_stored(app, running)
+    assert not app.page.is_visible(SCORE_BOX)
+    app.page.eval_on_selector(".rapor-govdesi", "body => { body.scrollTop = body.scrollHeight; }")
+    app.page.wait_for_selector(f"{SCORE_BOX} .rapor-yazisi")
+    app.page.wait_for_function("""() => { const box = document.querySelector('.strateji-puani .puan-toplami').getBoundingClientRect();
+        const body = document.querySelector('.rapor-govdesi').getBoundingClientRect(); return box.top >= body.top && box.bottom <= body.bottom; }""")
 
 
 def test_score_that_was_cut_says_why(app):
