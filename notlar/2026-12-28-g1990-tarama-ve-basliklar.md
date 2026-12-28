@@ -17,4 +17,4 @@ Açıklama "?" ipucunda ve rehberdedir. Yalnız sonucu yanıltabilecek uyarı (h
 
 ## Kalan
 - Bugünkü sıralamada "En kötü N" etiketi yok: taslakta yalnız seçilen ilk N ayrıldı; en kötüler listenin sonunda.
-- Kaynaklar görünümündeki tarama çubukları, `durum.json` yeni biçimde yazıldıkça dolar (birleştirmeden sonraki taramalar).
+- Kaynaklar görünümündeki tarama çubukları, tarama durumu yeni biçimde yazıldıkça dolar (birleştirmeden sonraki taramalar).
