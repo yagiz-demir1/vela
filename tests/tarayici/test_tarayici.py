@@ -15,7 +15,7 @@ def open_scanner(app):
 
 
 def open_panel(app, name):
-    """Tarayıcının kayan satırı (G-1992): "ekle", "ornek", "formul" ya da "yazi" içeriğini açar."""
+    """Tarayıcının kayan satırı (G-1992): "hazir", "ekle", "formul" ya da "yazi" içeriğini açar."""
     button = app.page.locator(f'#tarayici [data-panel="{name}"]')
     if button.get_attribute("aria-expanded") != "true":
         button.click()
@@ -43,13 +43,17 @@ def test_scan_lists_all_symbols_for_an_always_true_condition(app):
     assert app.problems == []
 
 
-def test_example_chip_fills_the_condition_and_enter_runs(app):
+def test_one_tap_on_a_ready_scan_gives_the_result_table(app):
+    """G-2010: hazır tarama varsayılan sayılarla seçili listede hemen çalışır ve önceki koşulun yerini alır."""
     open_scanner(app)
     app.page.select_option("#tarama-evren", "Emtia")
-    open_panel(app, "ornek")
-    app.page.click('#tarama-ornekleri button:has-text("200 günlük ortalamanın üstünde")')  # G-1992: örnek hemen taranır
+    app.page.fill("#tarama-kosulu", "close > 0")
+    open_panel(app, "hazir")
+    app.page.click('#tarama-amaclar button[data-kosul="fiyat_sma_ustu"]')
+    app.page.wait_for_selector("#tarama-sonuclari tbody tr[data-sembol]")
+    assert app.page.is_hidden("#tarayici-panel")
     assert app.page.input_value("#tarama-kosulu") == "close > sma(close, 200)"
-    app.page.wait_for_selector("#tarama-ozet strong")
+    assert app.page.locator("#tarama-kosullari .kosul-kutucugu").count() == 1
     open_panel(app, "formul")
     app.page.press("#tarama-kosulu", "Enter")
     app._wait("() => document.getElementById('tarama-durum').dataset.durum === 'tamam'", None, 60_000,
@@ -99,22 +103,32 @@ def test_only_one_page_is_open_at_a_time(app):
 
 # --- G-520: hazır koşul menüsü ve yan yana koşul kutucukları -------------------------------------------------------
 
-def add_preset(app, group, label):
+def add_preset(app, key, group=None):
+    """"+ Koşul" ile ekler; `group` verilirse koşul "Gelişmiş" altındaki o gruptadır."""
     app.page.click("#tarama-kosul-ekle")
+    if group:
+        open_advanced(app, group)
+    app.page.click(f'#tarama-hazir button[data-kosul="{key}"]')
+    app.page.wait_for_selector("#tarama-hazir", state="hidden")
+
+
+def open_advanced(app, group):
+    if app.page.get_attribute("#tarama-gelismis-ac", "aria-expanded") != "true":
+        app.page.click("#tarama-gelismis-ac")
     app.page.click(f'#tarama-kosul-gruplari [data-grup="{group}"]')
-    app.page.locator(f'#tarama-kosul-menusu [data-grup="{group}"] button:has-text("{label}")').first.click()
-    app.page.wait_for_selector("#tarama-kosul-menusu", state="hidden")
 
 
 def test_menu_has_four_groups_and_adds_chips_side_by_side(app):
     open_scanner(app)
     app.page.click("#tarama-kosul-ekle")
+    assert app.page.locator("#tarama-amaclar .hazir-duzenle").first.is_hidden()  # eklemede sayı kutucukta değişir
+    app.page.click("#tarama-gelismis-ac")
     headings = app.page.locator("#tarama-kosul-gruplari span").all_text_contents()
     assert headings == ["Ortalamalar", "Göstergeler", "Temel rasyolar", "Fiyat ve hacim", "Topluluk taramaları"]
     app.page.keyboard.press("Escape")
-    app.page.wait_for_selector("#tarama-kosul-menusu", state="hidden")
-    add_preset(app, "Ortalamalar", "Fiyat ortalamanın üstünde")
-    add_preset(app, "Göstergeler", "RSI eşiğin altında")
+    app.page.wait_for_selector("#tarama-hazir", state="hidden")
+    add_preset(app, "fiyat_sma_ustu")
+    add_preset(app, "rsi_alti")
     chips = app.page.locator("#tarama-kosullari .kosul-kutucugu")
     assert chips.count() == 2
     assert app.page.input_value("#tarama-kosulu") == "(close > sma(close, 200)) and (rsi(close, 14) < 30)"
@@ -138,7 +152,7 @@ def test_menu_has_four_groups_and_adds_chips_side_by_side(app):
 def test_typed_condition_is_kept_as_its_own_chip(app):
     open_scanner(app)
     app.page.fill("#tarama-kosulu", "close > 0")
-    add_preset(app, "Fiyat ve hacim", "Son günlerin zirvesinde")
+    add_preset(app, "zirve", "Fiyat ve hacim")
     chips = app.page.locator("#tarama-kosullari .kosul-kutucugu")
     assert chips.count() == 2
     assert "close > 0" in chips.nth(0).inner_text()
@@ -148,7 +162,7 @@ def test_typed_condition_is_kept_as_its_own_chip(app):
 
 def test_bad_number_in_chip_is_marked_and_not_used(app):
     open_scanner(app)
-    add_preset(app, "Ortalamalar", "Fiyat ortalamanın üstünde")
+    add_preset(app, "fiyat_sma_ustu")
     field = app.page.locator('#tarama-kosullari input[data-param="0"]')
     field.fill("0")
     assert field.get_attribute("aria-invalid") == "true"
@@ -158,7 +172,7 @@ def test_bad_number_in_chip_is_marked_and_not_used(app):
 
 def test_chips_are_remembered_after_reload(app):
     open_scanner(app)
-    add_preset(app, "Temel rasyolar", "F/K eşiğin altında")
+    add_preset(app, "fk_alti")
     app.page.locator('#tarama-kosullari input[data-param="0"]').fill("12")
     app.page.reload()
     open_scanner(app)
@@ -269,15 +283,15 @@ def test_valuation_runs_on_the_real_server(app):
 
 def test_editing_the_box_then_removing_a_chip_does_not_repeat_conditions(app):
     open_scanner(app)
-    add_preset(app, "Ortalamalar", "Fiyat ortalamanın üstünde")
-    add_preset(app, "Göstergeler", "RSI eşiğin altında")
+    add_preset(app, "fiyat_sma_ustu")
+    add_preset(app, "rsi_alti")
     open_panel(app, "formul")
     app.page.fill("#tarama-kosulu", "(close > sma(close, 200)) and (rsi(close, 14) < 35)")
     app.page.locator("#tarama-kosullari .kosul-kutucugu").nth(1).locator("button.kutucuk-sil").click()
     chips = app.page.locator("#tarama-kosullari .kosul-kutucugu")
     assert chips.count() == 1  # elle yazılan metin eski kutucukların yerini alır
     assert app.page.input_value("#tarama-kosulu") == "(close > sma(close, 200)) and (rsi(close, 14) < 35)"
-    add_preset(app, "Fiyat ve hacim", "Son günlerin zirvesinde")
+    add_preset(app, "zirve", "Fiyat ve hacim")
     assert app.page.input_value("#tarama-kosulu") == (
         "((close > sma(close, 200)) and (rsi(close, 14) < 35)) and (close >= highest(high, 20))")
     assert app.problems == []
@@ -288,7 +302,7 @@ def test_editing_the_box_then_removing_a_chip_does_not_repeat_conditions(app):
 def test_community_scan_shows_source_and_runs_with_a_long_formula(app):
     open_scanner(app)
     app.page.click("#tarama-kosul-ekle")
-    app.page.click('#tarama-kosul-gruplari [data-grup="Topluluk taramaları"]')
+    open_advanced(app, "Topluluk taramaları")
     item = app.page.locator('#tarama-kosul-menusu button[data-kosul="tt_karma_duzenlenmis"]')
     assert "KARMA DUZENLENMIS COKLU TARAMA.mex" in item.get_attribute("title")
     assert "@fr3762 Kivanc" in item.get_attribute("title")
@@ -343,7 +357,7 @@ def test_described_scan_leads_to_the_connect_button_without_a_link(app):
 def test_combined_opportunity_preset_adds_one_chip_with_four_numbers(app):
     """G-630: ucuzlamış + hacmi artan + olağandışı hareketli + sektörüne göre aşırı satılmış: tek kutucuk, 4 sayı."""
     open_scanner(app)
-    add_preset(app, "Fiyat ve hacim", "Ucuzlamış, hacmi artan")
+    add_preset(app, "firsat_ucuz_satilmis", "Fiyat ve hacim")
     chip = app.page.locator("#tarama-kosullari .kosul-kutucugu")
     assert chip.count() == 1
     assert chip.locator("input[data-param]").count() == 4
@@ -377,13 +391,15 @@ def test_result_columns_sort_on_header_click(app):
     assert app.problems == []
 
 
-def test_first_visit_opens_the_examples_and_a_typed_formula_becomes_a_chip_when_scanned(app):
-    """G-1992: seçili koşul yokken örnekler açıktır; elle yazılan formül tarayınca kendi kutucuğu olur, kutu boşalınca kalkar."""
+def test_first_visit_opens_the_ready_scans_and_a_typed_formula_becomes_a_chip_when_scanned(app):
+    """G-1992: seçili koşul yokken hazır taramalar açıktır; elle yazılan formül tarayınca kendi kutucuğu olur, kutu boşalınca kalkar."""
     app.open()
     app.open_market("tarayici")
-    app.page.wait_for_selector("#tarama-ornekleri button")
-    assert app.page.locator("#tarama-ornekleri button").count() == 6
-    assert app.page.locator("#tarama-ornekleri button").nth(3).get_attribute("title") == "close > sma(close, 200) and rsi(close, 14) < 40"
+    app.page.wait_for_selector("#tarama-amaclar button[data-kosul]")
+    cards = app.page.locator("#tarama-amaclar button[data-kosul]")
+    assert cards.count() == 15 and all(cards.locator("small").all_inner_texts())
+    assert app.page.locator("#tarama-amaclar h3").count() == 6
+    assert app.page.is_hidden("#tarama-gelismis")  # teknik taramalar kapalı durur
     app._wait("() => document.querySelectorAll('#tarama-evren option').length > 0", None, 10_000, "Evren yok")
     app.page.click("#tarama-baslat")
     assert "Önce bir koşul seç" in app.page.inner_text("#tarama-durum")
@@ -425,14 +441,14 @@ def test_markets_with_other_trading_days_are_not_called_old(app):
     assert marks == ["satir-gunu", "satir-gunu eski", ""]
 
 
-def test_an_example_clicked_before_the_lists_arrive_waits_for_them(app):
-    """G-1992: örnekler evren listesinden önce görünür; hemen basılırsa tarama listeyi bekler."""
+def test_a_ready_scan_clicked_before_the_lists_arrive_waits_for_them(app):
+    """G-1992: hazır taramalar evren listesinden önce görünür; hemen basılırsa tarama listeyi bekler."""
     held, asked = [], []
     app.open()
     app.page.route("**/api/research/universes", lambda route: held.append(route))
     app.page.route("**/api/scan?**", lambda route: (asked.append(route.request.url), route.continue_()))
     app.open_market("tarayici")
-    app.page.click("#tarama-ornekleri button >> nth=0")
+    app.page.click("#tarama-amaclar button >> nth=0")
     app.page.wait_for_timeout(200)
     assert held and not asked
     for route in held:
@@ -440,3 +456,82 @@ def test_an_example_clicked_before_the_lists_arrive_waits_for_them(app):
     app._wait("() => document.getElementById('tarama-durum').dataset.durum === 'tamam'", None, 60_000, "Tarama bitmedi")
     assert len(asked) == 1 and "universe=BIST30" in asked[0]
     assert app.problems == []
+
+
+# --- G-2010: sade adlar, "Düzenle" ve "Gelişmiş" -------------------------------------------------------------------
+
+def test_edit_puts_the_scan_into_a_chip_without_running_it(app):
+    """"Düzenle" taramayı başlatmaz; sayı değişince "Tara" yeni sayıyla tarar."""
+    asked = []
+    app.page.route("**/api/scan?**", lambda route: (asked.append(route.request.url), route.continue_()))
+    open_scanner(app)
+    app.page.select_option("#tarama-evren", "Emtia")
+    open_panel(app, "hazir")
+    card = app.page.locator('#tarama-amaclar .hazir-tarama:has([data-kosul="rsi_alti"])')
+    card.hover()
+    card.locator(".hazir-duzenle").click()
+    chip = app.page.locator("#tarama-kosullari .kosul-kutucugu")
+    assert "Son günlerde çok düşmüş" in chip.inner_text() and "RSI eşiğin altında" in chip.inner_text()
+    assert app.page.evaluate("() => document.activeElement.dataset.param") == "0"
+    chip.locator('input[data-param="1"]').fill("60")
+    assert "Son günlerde çok düşmüş" not in chip.inner_text()  # sade ad varsayılan sayılar içindir
+    assert "RSI eşiğin altında" in chip.inner_text()
+    assert asked == []
+    app.page.click("#tarama-baslat")
+    app._wait("() => document.getElementById('tarama-durum').dataset.durum === 'tamam'", None, 60_000, "Tarama bitmedi")
+    assert len(asked) == 1 and app.page.input_value("#tarama-kosulu") == "rsi(close, 14) < 60"
+    assert app.problems == []
+
+
+def test_advanced_holds_every_other_scan_and_the_combined_one(app):
+    """Koşullar "+ Koşul" ve "Hazır taramalar"da aynıdır; "Gelişmiş" sayısı içindekilerin sayısıdır."""
+    open_scanner(app)
+    open_panel(app, "hazir")
+    known = app.page.evaluate("async () => (await (await fetch('/api/scan/presets')).json()).groups.flatMap((g) => g.items.map((i) => i.id))")
+    shown = app.page.eval_on_selector_all("#tarama-hazir [data-kosul]", "nodes => nodes.map((n) => n.dataset.kosul)")
+    assert sorted(shown) == sorted([*known, "trend_geri_cekilme"])
+    assert app.page.inner_text("#tarama-gelismis-ac small") == str(len(shown) - 15)
+    open_advanced(app, "Göstergeler")
+    app.page.select_option("#tarama-evren", "Emtia")
+    app.page.click('#tarama-hazir [data-kosul="trend_geri_cekilme"]')
+    app._wait("() => document.getElementById('tarama-durum').dataset.durum === 'tamam'", None, 60_000, "Tarama bitmedi")
+    assert app.page.input_value("#tarama-kosulu") == "(close > sma(close, 200)) and (rsi(close, 14) < 40)"
+    assert app.problems == []
+
+
+def test_conditions_saved_before_the_new_names_still_open(app):
+    """Kayıtlı koşullar kimlikle tutulur: eski kayıt aynı formülü ve sayıları verir."""
+    app.open()
+    app.page.evaluate("""() => localStorage.setItem('vela.tarama', JSON.stringify(
+      { join: 'or', chips: [{ id: 'fk_alti', values: [12] }, { id: 'tt_karma', values: [] }, { custom: 'close > 5' }] }))""")
+    app.page.reload()
+    app.wait_until_ready()
+    app.open_market("tarayici")
+    chips = app.page.locator("#tarama-kosullari .kosul-kutucugu")
+    chips.nth(2).wait_for()
+    formula = app.page.input_value("#tarama-kosulu")
+    assert formula.startswith("(fk() > 0 and fk() < 12) or (") and formula.endswith(" or (close > 5)")
+    assert app.problems == []
+
+
+def test_double_click_adds_one_condition_and_keeps_the_others(app):
+    """Liste kapanırken gelen ikinci basış ne koşulları siler ne taramayı başlatır."""
+    asked = []
+    app.page.route("**/api/scan?**", lambda route: (asked.append(route.request.url), route.continue_()))
+    open_scanner(app)
+    add_preset(app, "fiyat_sma_ustu")
+    app.page.click("#tarama-kosul-ekle")
+    app.page.eval_on_selector('#tarama-amaclar button[data-kosul="rsi_alti"]', "button => { button.click(); button.click(); }")
+    app.page.wait_for_selector("#tarama-hazir", state="hidden")
+    assert app.page.input_value("#tarama-kosulu") == "(close > sma(close, 200)) and (rsi(close, 14) < 30)"
+    assert asked == []
+
+
+def test_combined_scan_added_next_to_or_conditions_keeps_both_parts_together(app):
+    open_scanner(app)
+    add_preset(app, "fk_alti")
+    add_preset(app, "roe_ustu")
+    app.page.click("#tarama-kosullari .kosul-baglaci")
+    before = app.page.input_value("#tarama-kosulu")
+    add_preset(app, "trend_geri_cekilme", "Göstergeler")
+    assert app.page.input_value("#tarama-kosulu") == f"{before} or ((close > sma(close, 200)) and (rsi(close, 14) < 40))"

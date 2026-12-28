@@ -2599,6 +2599,23 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
 .olcek.yukari i::after { background: var(--yukari); }
 .olcek.asagi i::after { background: var(--asagi); }
 .olcek b { width: 34px; font-weight: 400; text-align: right; }
+/* Tarayıcı: hazır taramalar (G-2010); sayfa kaydığı için liste kendi içinde kaymaz */
+#tarayici-panel.acik > div { max-height: none; overflow: visible; }
+.hazir-amaclar { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 18px 28px; margin-bottom: 14px; }
+.hazir-amaclar h3 { margin: 0 0 4px; color: var(--soluk); font-size: 13px; font-weight: 500; }
+.hazir-liste { columns: 3 300px; column-gap: 28px; }
+.hazir-liste[hidden] { display: none; }
+.hazir-tarama { display: flex; align-items: center; margin-left: -10px; border-radius: 8px; break-inside: avoid; }
+.hazir-tarama:is(:hover, :focus-within) { background: var(--kontrol); }
+.hazir-tarama > button:first-child { flex: 1; min-width: 0; padding: 7px 10px; text-align: left; }
+.hazir-tarama span { display: block; color: var(--parlak); font-weight: 500; }
+.hazir-tarama small { display: block; margin-top: 1px; color: var(--soluk); font-size: 13px; }
+.duz-sayfa .hazir-duzenle { flex: none; margin-right: 6px; padding: 5px 9px; border-radius: 7px; color: var(--ikincil); font-size: 13px; opacity: 0; }
+.hazir-tarama:is(:hover, :focus-within) .hazir-duzenle { opacity: 1; }
+.hazir-duzenle:hover { color: var(--parlak); background: var(--kontrol-ust); }
+[data-icerik="ekle"] .hazir-duzenle { display: none; }
+@media (hover: none) { .duz-sayfa .hazir-duzenle { opacity: 1; } }
+#tarama-gelismis { margin-top: 8px; }
 /* Tarayıcı: koşul kutucukları ve ucuzluk sonucu */
 .kosul-kutucuklari { display: contents; }
 .kosul-kutucugu { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; max-width: 100%; padding: 5px 6px 5px 12px; border-radius: 9px; box-sizing: border-box; color: var(--parlak); background: var(--kontrol); }

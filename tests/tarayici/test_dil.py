@@ -247,7 +247,9 @@ def test_english_market_overview_and_scanner(app):
     app.open_market("tarayici")
     app._wait("() => document.querySelectorAll('#tarama-evren option').length > 0", None, 10_000, "Evren yok")
     app.page.select_option("#tarama-evren", "Emtia")
-    app.page.click('#tarama-ornekleri button:has-text("Above the 200-day average")')
+    app.page.click("#tarama-gelismis-ac")  # G-2010: adlar ve açıklamalar da İngilizce
+    assert turkish_leftovers(app) == []
+    app.page.click('#tarama-amaclar button:has-text("Rising over the long term")')
     app.page.wait_for_function("() => document.getElementById('tarama-durum').dataset.durum === 'tamam'", timeout=60_000)
     assert "close of" in app.page.inner_text("#tarama-ozet")
     assert turkish_leftovers(app) == []

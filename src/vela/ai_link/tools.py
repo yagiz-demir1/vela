@@ -583,9 +583,9 @@ async def _scan_presets(context: Context, args: PresetArgs) -> dict:
     words = args.find.casefold().split()
     if not words:
         return {"names": {group["name"]: [item["id"] for item in group["items"]] for group in groups}, "next": "Use `find` for the formulas."}
-    found = [item for group in groups for item in group["items"] if any(word in f"{item['id']} {item['label']}".casefold() for word in words)]
+    found = [item for group in groups for item in group["items"] if any(word in f"{item['id']} {item['label']} {item['hint']} {item['term']}".casefold() for word in words)]
     return shape.table([{**item, "formula": presets.render(item["id"], [spec["default"] for spec in item["params"]])} for item in found],
-                       ("id", "label", "formula", "note"))
+                       ("id", "label", "hint", "formula", "note"))
 
 
 @dataclass(frozen=True)
