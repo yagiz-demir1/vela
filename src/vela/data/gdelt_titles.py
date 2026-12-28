@@ -34,7 +34,7 @@ _LATIN5 = str.maketrans("þýðÞÝÐ", "şığŞİĞ")  # yanlış kodlamayla y
 
 
 class Headline(NamedTuple):
-    time: str  # "2026-12-16T09:01", UTC
+    time: str  # başlığın dosyada görüldüğü dakika, "2026-12-16T09:01", UTC
     language: str
     site: str
     title: str
@@ -60,16 +60,20 @@ def fetch(url: str) -> bytes | None:
 
 def day(when: date, get: Callable[[str], bytes | None] = fetch) -> list[Headline]:
     """Günün başlıkları, saat sırasıyla; aynı sitenin aynı başlığı bir kez. Hiç dosya yoksa ValueError: boş gün, habersiz gün sanılmasın."""
-    urls = [GAL.format(day=when, hour=hour, minute=minute) for hour in range(24) for minute in range(60)]
+    def read(minute: int) -> list[Headline] | None:
+        hour, minute = divmod(minute, 60)
+        return _read(get(GAL.format(day=when, hour=hour, minute=minute)), f"{when:%Y-%m-%d}T{hour:02d}:{minute:02d}")
+
     with ThreadPoolExecutor(WORKERS) as pool:
-        parts = list(pool.map(lambda url: _read(get(url)), urls))
+        parts = list(pool.map(read, range(24 * 60)))
     if all(part is None for part in parts):
         raise ValueError(f"{when:%Y-%m-%d}: haber dosyası yok")
     unique = {(row.site, row.title): row for part in reversed(parts) for row in reversed(part or [])}  # ilk görüldüğü saat kalır
     return sorted(unique.values())
 
 
-def _read(body: bytes | None) -> list[Headline] | None:
+def _read(body: bytes | None, seen: str) -> list[Headline] | None:
+    """`seen` dosyanın dakikasıdır. Satırdaki "date" okunmaz: site eski sayfasının başlığını değiştirince sayfanın ilk saatini verir (G-1948)."""
     if body is None:
         return None
     try:
@@ -84,7 +88,7 @@ def _read(body: bytes | None) -> list[Headline] | None:
             continue
         title, summary = _text(row, "title"), _text(row, "desc")
         if title and row.get("lang") in LANGUAGES:
-            out.append(Headline(row["date"][:16], row["lang"], row["domain"], title[:MAX_TITLE], row["url"], summary[:MAX_SUMMARY]))
+            out.append(Headline(seen, row["lang"], row["domain"], title[:MAX_TITLE], row["url"], summary[:MAX_SUMMARY]))
     return out
 
 

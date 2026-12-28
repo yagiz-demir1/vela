@@ -77,7 +77,7 @@ async def save_block_note(context: Context, args: NoteArgs) -> dict:
                                 text=args.text, other=args.other_cause, sources=[source.model_dump() for source in args.sources])
     except (ValueError, OSError) as error:
         raise ToolError(str(error)) from None
-    return {"saved": args.symbol, "block": [block["start"], block["end"]], "note": "The user sees it in this block now."}
+    return {"saved": args.symbol, "block": [block["start"], block["end"]], "note": "Kept with this block. No visible screen shows block notes now: tell the user what you found, with the links."}
 
 
 async def measure_cause(context: Context, args: CauseArgs) -> dict:

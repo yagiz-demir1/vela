@@ -6,7 +6,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 from test_dil import TURKISH_LETTERS, open_in
-from test_nedensellik_ekrani import LEFTOVER, answer, serve, texts
+from test_nedensellik_ekrani import LEFTOVER, answer, choose, open_hidden, serve, texts
 from test_tema_uyumu import set_theme, unreadable
 
 from vela.causal import weekly
@@ -49,9 +49,9 @@ def start(app, *reply):
 
 
 def ask_tab(app):
-    app.open_workshop("nedensellik")
-    app.page.wait_for_selector("#nedensel-grafik path", state="attached")
-    app.page.click('[data-bolum="nedensel-soru"]')
+    choose(app)
+    app.page.wait_for_selector("#nedensel-haber-grafik canvas", state="attached")
+    open_hidden(app, "nedensel-soru")
     app.page.wait_for_selector(f"{CARD} .nedensel-az, {CARD} .nedensel-hata")
 
 
@@ -65,7 +65,7 @@ def test_first_question_is_ready_when_the_section_opens(app):
     chosen = app.page.locator("#nedensel-cumle select").evaluate_all("list => list.map((one) => one.selectedOptions[0].text)")
     assert chosen == ["ABD 10 yıllık faizi", "belirgin", "artınca", "Hisse, borsadan farkı", "aynı hafta"]
     assert app.page.input_value("#nedensel-soru-ara") == "Apple"
-    assert app.page.is_hidden("#nedensel-etkiler")
+    assert app.page.is_hidden("#nedensel-sert")
     assert app.problems == []
 
 
@@ -110,7 +110,7 @@ def test_another_stock_can_be_picked_and_stays_picked(app):
     pick(app, "target", "gyo")
     app.page.wait_for_selector(f"{CARD} th >> text=BIST GYO hisseleri", state="attached")
     assert app.page.is_hidden("#nedensel-soru-ara") and "symbol" not in app.asked[-1]
-    app.page.click('[data-bolum="nedensel-etkiler"]')
+    open_hidden(app, "nedensel-sert")
     assert app.page.input_value("#nedensel-ara") == "Microsoft"
 
 
@@ -119,7 +119,7 @@ def test_stock_picked_elsewhere_is_asked_when_the_section_opens(app):
     app.page.click('[data-bolum="nedensel-fiyat"]')
     app.page.fill("#nedensel-fiyat-ara", "microsoft")
     app.page.press("#nedensel-fiyat-ara", "Enter")
-    app.page.click('[data-bolum="nedensel-soru"]')
+    open_hidden(app, "nedensel-soru")
     app.page.wait_for_function("document.querySelector('#nedensel-cevap th:last-child')?.textContent === 'Microsoft, borsadan farkı'")
     assert [one["symbol"] for one in app.asked] == ["AAPL", "MSFT"]
 
@@ -174,12 +174,12 @@ def test_failed_question_can_be_retried(app):
 
 def test_sections_keep_their_place(app):
     start(app)
-    app.page.click('[data-bolum="nedensel-etkiler"]')
+    open_hidden(app, "nedensel-sert")
     app.page.locator(".nedensel-blok h3 button").first.click()
     app.page.wait_for_selector("#nedensel-geri")
-    app.page.click('[data-bolum="nedensel-soru"]')
+    open_hidden(app, "nedensel-soru")
     assert app.page.is_visible(BADGE) and app.page.is_hidden("#nedensel-geri")
-    app.page.click('[data-bolum="nedensel-etkiler"]')
+    open_hidden(app, "nedensel-sert")
     assert app.page.is_visible("#nedensel-geri") and len(app.asked) == 1
 
 

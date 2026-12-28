@@ -69,7 +69,7 @@ def filings(days: pd.DatetimeIndex, symbol: str, found: Iterable[dict]) -> list[
             if len(plain) > ROUTINE_A_YEAR:
                 continue
         if code or row["title"]:
-            rows.append({"kind": "filing", "rank": 1 + (ITEMS.index(code) / 100 if code else 0), "date": row["at"][:10], "code": code,
+            rows.append({"kind": "filing", "rank": 1 + (ITEMS.index(code) / 100 if code else 0), "date": row["at"][:10], "code": code, "codes": row["codes"],
                          "title": row["title"], "url": safe_url(row["url"]), "session": session(days, symbol, row["at"]), "late": False})
     return _placed(rows)
 
@@ -146,5 +146,5 @@ def _of(days: pd.DatetimeIndex, block: dict, rows: list[dict]) -> list[dict]:
             if row["event"] in told or len(told) == HEADLINES:
                 continue
             told.add(row["event"])
-        kept.append({name: value for name, value in row.items() if name not in ("session", "late", "rank", "event")})
+        kept.append({name: value for name, value in row.items() if name not in ("session", "late", "rank", "event", "codes")})
     return kept[:MOST]

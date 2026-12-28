@@ -228,6 +228,38 @@ def test_paths_cover_two_years_and_end_together_with_the_weeks():
     assert len(found["weeks"]) == len(found["actual"]) == len(one(found, "oil")["path"]) == 104 and found["weeks"][-1] == "2026-12-18"
 
 
+# --- Etkinin süresi -----------------------------------------------------------------------------------------------
+
+
+def test_lasting_effect_is_shown_over_long_periods():
+    found = one(ask(prices(steps=DATA["^GSPC"] + 0.6 * DATA["BZ=F"] + walk(50, 0.004))), "oil")
+    assert list(found["spans"]) == ["1w", "1m", "3m", "6m"]
+
+
+def test_effect_that_is_taken_back_is_shown_only_over_short_periods():
+    """Hisse petrole o hafta uyuyor, izleyen üç haftada geri veriyor: haftalık bağ var, altı aylık etki yok."""
+    oil = 0.6 * DATA["BZ=F"]
+    back = sum(oil.shift(days, fill_value=0.0) for days in (5, 10, 15)) / 3
+    found = one(ask(prices(steps=DATA["^GSPC"] + oil - back + walk(50, 0.004))), "oil")
+    assert list(found["spans"]) == ["1w", "1m"]
+
+
+def test_unrelated_overlapping_months_do_not_look_lasting():
+    """Üst üste binen dönemler bağımsız sayılsaydı rastgele iki seri çoğu zaman bağlı görünürdü."""
+    index = pd.date_range("2022-01-07", periods=258, freq="W-FRI")
+    lasting = 0
+    for seed in range(200):
+        market, data, value = np.random.default_rng(seed).normal(0, 2, (3, len(index)))
+        weeks = pd.DataFrame({"market": market, "oil": data}, index)
+        lasting += linked.lasts(pd.Series(value, index), weeks, "oil", 1.0, 26)
+    assert lasting <= 10  # %5
+
+
+def test_sector_link_takes_its_duration_from_the_sector():
+    found = one(ask(prices(steps=DATA["^GSPC"] + 0.5 * DATA["BZ=F"] + walk(70, 0.05), **banks())), "oil")
+    assert found["from_sector"] and list(found["spans"]) == ["1w", "1m", "3m", "6m"]
+
+
 # --- Sunucu yolu --------------------------------------------------------------------------------------------------
 
 

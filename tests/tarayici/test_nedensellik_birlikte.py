@@ -4,7 +4,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 from test_dil import TURKISH_LETTERS, open_in
-from test_nedensellik_ekrani import LEFTOVER, answer, serve, texts
+from test_nedensellik_ekrani import LEFTOVER, answer, choose, open_hidden, serve, texts
 from test_tema_uyumu import set_theme, unreadable
 
 JOINT, PATH = "#nedensel-birlikte", "#nedensel-zincir"
@@ -46,9 +46,9 @@ def serve_linked(app, reply=None):
 
 
 def open_section(app, section):
-    app.open_workshop("nedensellik")
-    app.page.wait_for_selector("#nedensel-grafik path", state="attached")
-    app.page.click(f'[data-bolum="{section[1:]}"]')
+    choose(app)
+    app.page.wait_for_selector("#nedensel-haber-grafik canvas", state="attached")
+    open_hidden(app, section[1:])
     app.page.wait_for_selector(f"{section} .nedensel-az, {section} .nedensel-hata, {section} [role=status]")
     app.page.wait_for_function(LOADED)  # "Yükleniyor…" yazısı da [role=status]
 

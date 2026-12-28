@@ -2,7 +2,7 @@
 // Başlık yalnız ölçülen nedeni ya da aynı gün açıklanan şirket haberini söyler; "neden oldu" yazılmaz.
 
 import { decimal, isMissing } from './format.js';
-import { languageChoice } from './i18n.js';
+import { languageChoice, t } from './i18n.js';
 
 export const CAUSES = ['market', 'rate', 'oil', 'gold', 'currency'];
 
@@ -116,6 +116,17 @@ export function sourceText(source, { country }, records, title) {
   if (source.kind === 'rate') return said(rateText(source));
   if (source.kind === 'world') return said(recordTitle(source.id, records) ?? 'Dünya olayı', '', Boolean(recordTitle(source.id, records)));
   return said(source.title, siteName(source.url), true);
+}
+
+/** Etkiler'deki olayın adı, sayfanın dilinde: basının başlığı, elle yazılan ad ya da şirketin bilançosu ve bildirimi. */
+export function eventTitle({ kind, code, title, eps_actual: actual, eps_estimate: estimate }) {
+  if (kind === 'earnings') {
+    if (isMissing(actual) || isMissing(estimate) || actual === estimate) return t('Bilanço açıklandı');
+    return t(actual > estimate ? 'Bilanço beklentiyi aştı' : 'Bilanço beklentinin altında');
+  }
+  if (code === '2.02') return t('Ara rakamlar açıklandı'); // bilançonun kendisi `earnings`tir
+  if (code) return t(ITEMS[code] ?? 'Şirket duyurusu');
+  return typeof title === 'object' ? title[languageChoice()] : title;
 }
 
 /** Kartın son satırı: ilk kaynak ve kaç tane daha olduğu; kaynak yoksa null. */
