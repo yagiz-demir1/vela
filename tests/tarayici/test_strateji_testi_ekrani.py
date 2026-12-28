@@ -298,8 +298,11 @@ def test_final_opens_only_in_the_strategy_test(app):
     assert app.problems == []
 
 
-def test_screen_fits_on_a_phone(app):
+@pytest.mark.parametrize("font", ["inherit", "'DejaVu Sans', Verdana, sans-serif"], ids=["kendi", "genis"])
+def test_screen_fits_on_a_phone(app, font):
+    """`font`: uygulamanın yazı tipi gelmeden önceki geniş yazı."""
     show_stored(app, stored(score=SCORE))
+    app.page.add_style_tag(content=f".rapor-penceresi * {{ font-family: {font} !important; }}")
     app.page.set_viewport_size({"width": 390, "height": 844})
     for name in PASSED:
         app.page.click(f"{STEPS}[data-adim={name}] > button")

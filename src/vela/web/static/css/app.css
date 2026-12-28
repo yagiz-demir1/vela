@@ -816,6 +816,9 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .adim-sonucu progress::-moz-progress-bar { background: var(--vurgu); }
 .adim-puani { color: var(--soluk); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .strateji-puani[hidden] { display: none; }
+.strateji-puani .rapor-basligi { position: relative; }
+.strateji-puani .soru { position: static; }
+.strateji-puani .soru-metin { top: 24px; left: 0; } /* başlığa göre: uzun başlıkta telefonda taşmaz */
 .puan-kutusu { max-width: 420px; }
 .rapor-govdesi .puan-toplami { margin: 0 0 14px; color: var(--parlak); line-height: 1; }
 .puan-toplami b { font-size: 56px; font-weight: 600; font-variant-numeric: tabular-nums; }
