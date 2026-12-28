@@ -6,7 +6,7 @@ spor ve tanıtımdır. Elle yazılan sebep ve şirketin bildirimi bu elemeye gir
 - Borsayı sarsan günün sebebi elle yazılmışsa (`market_reasons`) o gün borsa katmanında yalnız o durur; adı ve sebebi dile göre sözlüktür.
 - Okunmuş haber (`news_verdicts`) yalnız borsa ya da sektör açıkladığı yönde (`sign`) gittiyse olaydır; `read`: sebebi yapay zekânın yorumudur.
 - Şirketin bilançosu ve resmî bildirimi (`company_events`) şirket katmanındadır: `kind` "earnings" ya da "filing"; adını ekran yazar.
-- `day`: haberin yansıyabileceği ilk işlem günü (`block_sources.session`).
+- `day`: haberin yansıyabileceği ilk işlem günü (`block_sources.session`); okunmuş borsa haberinde açıkladığı gün (`on`).
 - `shares`: o günün hareketi, yüzde puan; toplamı `move`dur. Sektörü ölçülemeyen günde yalnız "company" ve "market" vardır.
 - `usual`: önceki `WINDOW` günün %5–%95 aralığı; `beyond`: hareket onun dışında mı.
 
@@ -60,7 +60,7 @@ def events(days: pd.DatetimeIndex, symbol: str, measured: pd.DataFrame, layers: 
         add("company", row["session"], {name: row[name] for name in FILED if name in row})
     for layer in LAYERS:
         for row in sorted(layers.get(layer, ()), key=lambda row: -row["sites"]):
-            day = session(days, symbol, f"{row['time']}+00:00")
+            day = pd.Timestamp(row["on"]) if row.get("on") else session(days, symbol, f"{row['time']}+00:00")
             if day not in measured.index or (row["title"], day) in seen:
                 continue
             if not moved[layer][day] or row.get("sign", 0) * went[layer][day] < 0:

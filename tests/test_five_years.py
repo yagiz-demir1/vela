@@ -156,7 +156,7 @@ def test_sector_news_must_name_the_shares_of_the_sector(tmp_path, monkeypatch, c
 def test_only_the_news_that_was_read_and_explains_the_day_is_kept(tmp_path, monkeypatch, closes):
     row = {"day": str(SHOCK.date()), "time": f"{SHOCK.date()}T14:00", "url": "https://example.com/a", "why": "Press sentence.", "why_url": "https://example.com/b"}
     news = [row | {"title": "Weather", "sites": 90}, row | {"title": "Bank failure", "sites": 9}]
-    record = {"area": "US", "day": str(SHOCK.date()), "title": "Bank failure", "sign": -1, "why": {"tr": "Yorum.", "en": "Comment.", "de": "Kommentar."}}
+    record = {"area": "US", "day": str(SHOCK.date()), "time": f"{SHOCK.date()}T14:00", "on": str(SHOCK.date()), "title": "Bank failure", "sign": -1, "why": {"tr": "Yorum.", "en": "Comment.", "de": "Kommentar."}}
     monkeypatch.setattr(news_files, "read", lambda name: news if name.startswith("alan/us") else [])
     monkeypatch.setattr(news_verdicts, "UNTIL", str(SHOCK.date()))
     monkeypatch.setattr(news_verdicts, "records", lambda: [record])
