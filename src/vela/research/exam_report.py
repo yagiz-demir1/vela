@@ -11,7 +11,7 @@ from functools import cache
 from vela.research.exam import rules
 from vela.research.param_grid import code_params, with_params
 from vela.strategies.templates import TEMPLATES
-from vela.validation.cross_symbol import MIN_SYMBOLS
+from vela.validation.cross_symbol import MIN_SYMBOLS, beats
 
 NAMES = {"sans": "Şans", "parametre": "Parametre", "capraz": "Çapraz", "final": "Final"}
 FEW_TRADES = 30
@@ -87,7 +87,9 @@ def _what(code: str, result: dict) -> list[dict]:
         lines = [{"text": "Özel bir kural; hazır gösterge kullanmıyor."}]
     exposure, trades = (result.get("details") or {}).get("exposure"), result["metrics"].get("trades")
     if exposure is not None and trades is not None:
-        lines.append({"text": f"Geliştirme döneminde günlerin {_percent(exposure)} kadarında pozisyondaydı, {trades} işlem yaptı."})
+        # Listede bu, en az bir sembolde pozisyon olan günlerin payıdır (`evaluate`): tek sembolün oranı sanılmasın.
+        where = "en az bir sembolde " if len(result["details"].get("symbols") or ()) > 1 else ""
+        lines.append({"text": f"Geliştirme döneminde günlerin {_percent(exposure)} kadarında {where}pozisyondaydı, {trades} işlem yaptı."})
     return lines
 
 
@@ -159,7 +161,13 @@ def _outcome(steps: dict[str, dict], score: dict, with_final: bool) -> list[str]
 
 # --- Güçlü ve zayıf yanı ---
 
-def _strongest(steps: dict[str, dict], parts: dict[str, dict]) -> str:
+def _behind(result: dict) -> bool:
+    """Geliştirme döneminde riske göre al-tut'un gerisinde mi; ölçülmemişse hayır."""
+    own, hold = result["metrics"].get("sharpe"), result["benchmark"].get("sharpe")
+    return own is not None and hold is not None and not beats(own, hold)
+
+
+def _strongest(steps: dict[str, dict], parts: dict[str, dict], result: dict) -> str:
     if steps["sans"].get("lookahead"):
         return "Söylenemez: kod ileriki veriyi kullandığı için bütün adımların sonucu şişmiş olabilir."
     share = {key: part["points"] / part["max"] for key, part in parts.items()}
@@ -167,6 +175,8 @@ def _strongest(steps: dict[str, dict], parts: dict[str, dict]) -> str:
     best = max(("final", "capraz", "sans", "parametre", "risk"), key=share.get)
     if share[best] < STRONG or (best == "risk" and share[best] < 1):
         return "Belirgin bir güçlü yanı yok: hiçbir adım açık bir üstünlük göstermedi."
+    if best == "parametre" and _behind(result):
+        return "Belirgin bir güçlü yanı yok: komşu ayarlar da benzer sonuç veriyor ama strateji riske göre al-tut'un gerisinde."
     if best == "capraz":
         summary = steps["capraz"]["summary"]
         return f"Başka sembollerde de çalışıyor: {summary['tested']} sembolün {summary['beat']} tanesinde al-tut'u yendi."
@@ -210,15 +220,17 @@ def _weakest(steps: dict[str, dict], parts: dict[str, dict], trades: int | None)
 
 # --- Sonraki adım ---
 
-def _next(steps: dict[str, dict]) -> list[str]:
+def _next(steps: dict[str, dict], trades: int | None) -> list[str]:
     status = {key: step["status"] for key, step in steps.items()}
     if steps["sans"].get("lookahead"):
         return ["Kodu düzelt: ileriki veriyi kullanmayan hâli yeni aday olarak test edilir."]
     if any(step.get("error") for step in steps.values()):
         return ['Ölçülemeyen adımı "Yeniden dene" düğmesiyle tamamla.']
     if status["sans"] == "kaldi":
-        return ["Bu kodu ayarlamaya devam etme: her yeni deneme şans eşiğini yükseltir.",
-                "Aynı fikri daha çok işlem veren bir listede yeni aday olarak dene."]
+        lines = ["Bu kodu ayarlamaya devam etme: her yeni deneme şans eşiğini yükseltir."]
+        if trades is not None and trades < FEW_TRADES:
+            lines.append("Aynı fikri daha çok işlem veren bir listede yeni aday olarak dene.")
+        return lines
     if status["capraz"] == "yok":
         return [f"Çapraz teste liste ekle: hüküm için en az {MIN_SYMBOLS} yeni sembol gerekiyor."]
     if status["capraz"] == "kaldi":
@@ -236,7 +248,7 @@ def report(code: str, steps: dict[str, dict], result: dict, score: dict, with_fi
     """`[{key: ne | sonuc | guclu | zayif | sonraki, lines: [{text, own?}]}]`. `score`: `exam_score.score`un cevabı.
     `with_final`: finalin sayılı cümlesi; yapay zekâya verilmez."""
     parts = {part["key"]: part for part in score["parts"]}
-    texts = {"sonuc": _outcome(steps, score, with_final), "guclu": [_strongest(steps, parts)],
-             "zayif": _weakest(steps, parts, result["metrics"].get("trades")), "sonraki": _next(steps)}
+    texts = {"sonuc": _outcome(steps, score, with_final), "guclu": [_strongest(steps, parts, result)],
+             "zayif": _weakest(steps, parts, result["metrics"].get("trades")), "sonraki": _next(steps, result["metrics"].get("trades"))}
     return [{"key": "ne", "lines": _what(code, result)},
             *({"key": key, "lines": [{"text": text} for text in lines]} for key, lines in texts.items())]

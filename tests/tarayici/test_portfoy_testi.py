@@ -90,7 +90,8 @@ def test_cost_and_risk_rules_are_set_on_the_page(app):
     app.page.fill("#risk-oynaklik", "15")
     app.page.click("#risk-formu button[type=submit]")
     assert "15" in app.page.text_content("#karma [data-risk-ozeti]")
-    assert app.page.is_disabled("#karma-maliyet")  # maliyet piyasaya göre (varsayılan)
+    assert app.page.is_disabled("#karma-maliyet") and app.page.is_hidden("#karma-maliyet")  # maliyet piyasaya göre (varsayılan)
+    assert "piyasaya göre" in app.page.inner_text("label:has(#karma-maliyet)")  # G-2108: kullanılmayan "10 bps" görünmez
     app.page.click("#karma [data-varsayim-ac]")
     app.page.select_option("#varsayim-maliyet", "fixed")
     app.page.click("#varsayim-formu button[type=submit]")

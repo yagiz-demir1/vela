@@ -192,6 +192,15 @@ def test_day_without_a_close_is_not_measured():
     assert influence.measure("PLD", members, SINCE).days.index[-1] == DAYS[-4]
 
 
+@pytest.mark.parametrize("late_too", [["BZ=F"], ["^GSPC"], []])
+def test_todays_candle_may_come_before_the_other_prices(late_too):
+    """G-2100: Tokyo kapandı, sektörün ve nedenlerin bugünkü fiyatı gece gelecek: gün ölçülmez, hisse yine açılır."""
+    closes = world()[2]
+    for symbol in [*influence.peers("PLD").others("PLD"), *late_too]:
+        closes = drop(closes, symbol, DAYS[-1:])
+    assert influence.measure("PLD", closes, SINCE).days.index[-1] == DAYS[-2]
+
+
 def test_long_halt_puts_the_whole_move_on_the_reopening_day():
     closes = world()[2]
     halted = influence.measure("PLD", drop(closes, "PLD", DAYS[1100:1130]), SINCE).days

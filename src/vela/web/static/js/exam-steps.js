@@ -3,7 +3,7 @@
 import { isMissing, percent } from './format.js';
 
 export const STEPS = { sans: 'Şans', parametre: 'Parametre', capraz: 'Çapraz', final: 'Final' };
-const RECOMMENDED = ['SP100', 'FTSE100', 'NASDAQ100', 'BIST100'];
+const RECOMMENDED = { hisse: ['SP100', 'FTSE100', 'NASDAQ100', 'BIST100'], emtia: ['Emtia'] }; // varlık türü → listeler
 const RECOMMENDED_COUNT = 2;
 export const MAX_LISTS = 5; // sunucudaki exam_api.MAX_LISTS
 
@@ -62,11 +62,12 @@ export function buttonState(exam) {
   if (exam.steps.capraz.error) return { action: 'ask', text: 'Yeniden dene' }; // listesi silinmiş olabilir: yeniden sorulur
   if (exam.status === 'hata' || steps.some(({ error }) => error)) return { action: 'start', text: 'Yeniden dene' };
   if (exam.steps.capraz.status === 'yok') return { action: 'ask', text: 'Çapraz teste liste ekle' }; // 5'ten az sembol: hüküm yok
-  return { action: 'show', text: 'Raporu göster' };
+  return { action: 'show', text: 'Rapora git' };
 }
 
-/** Hazır öneri: stratejinin denendiği liste kendisini sınayamaz. `names`: seçilebilen listeler. */
-export const recommendedLists = (names, own) => RECOMMENDED.filter((name) => name !== own && names.includes(name)).slice(0, RECOMMENDED_COUNT);
+/** Hazır öneri: stratejinin denendiği liste kendisini sınayamaz. `names`: seçilebilen listeler; `kind`: varlık türü. Endeksin ya da
+ * dövizin stratejisi hisse listesinde sınanmaz (G-2105): önerisi yoktur. */
+export const recommendedLists = (names, own, kind = 'hisse') => (RECOMMENDED[kind] ?? []).filter((name) => name !== own && names.includes(name)).slice(0, RECOMMENDED_COUNT);
 
 /** Komşu ayarların tablosu: en çok iki ayarda `{names, columns, rows: [{value, cells}]}`, fazlasında null (liste çizilir). */
 export function neighbourGrid({ params, sharpe, neighbours }) {

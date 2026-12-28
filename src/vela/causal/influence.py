@@ -264,8 +264,8 @@ def measure(symbol: str, closes: dict[str, pd.Series], since: str) -> Influence:
     if last is not None:
         by_sector = _against_sector(move, field, factors, day).dropna()
         days = pd.concat([by_sector, days.drop(by_sector.index)]).sort_index()
-        fresh = calendar[calendar > last][:LATE]  # üyelerin fiyatı daha gelmedi: gün borsayla ölçülüp sonra değişmesin
-        days = days.drop(fresh) if len(calendar[calendar > last]) <= LATE else days
+        fresh = calendar[calendar > last][:LATE]  # üyelerin fiyatı daha gelmedi: gün borsayla ölçülüp sonra değişmesin; nedeni de eksikse zaten yoktur
+        days = days.drop(fresh, errors="ignore") if len(calendar[calendar > last]) <= LATE else days
     return Influence(days.loc[since:].dropna(), group, factors)
 
 

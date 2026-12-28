@@ -65,8 +65,8 @@ export function marketNote(day) {
 }
 
 export const dollarNote = (bist) => (bist
-  ? "Tutarlar bilançonun KAP'ta açıklandığı günün dolar kuruyla çevrilir; büyüme dolar tutarlarından, piyasa değeri son kurla hesaplanır."
-  : 'Tutarlar bilançonun açıklandığı günün dolar kuruyla çevrilir; büyüme dolar tutarlarından, piyasa değeri son kurla hesaplanır.');
+  ? "Tutarlar bilançonun KAP'ta açıklandığı günün dolar kuruyla çevrilir; büyüme dolar tutarlarından hesaplanır ve kur değişimini de içerir, piyasa değeri son kurladır."
+  : 'Tutarlar bilançonun açıklandığı günün dolar kuruyla çevrilir; büyüme dolar tutarlarından hesaplanır ve kur değişimini de içerir, piyasa değeri son kurladır.');
 
 function renderHeader(data) {
   const info = state.bySymbol.get(data.symbol);
@@ -116,7 +116,7 @@ function figure(name, key, value) {
 
 const FORMATS = { degisim: changePercent };
 
-function stripGroup([title, key, items], stats) {
+function stripGroup([title, key, items], stats, dollars) {
   const group = element('div');
   const heading = key ? element('button', 'bas') : span('bas');
   if (key) {
@@ -127,7 +127,7 @@ function stripGroup([title, key, items], stats) {
     icon.append(svgNode('path', { d: 'M1 9 5 5l3 2 5-6' }));
     heading.append(icon);
   }
-  heading.append(span('', title));
+  heading.append(span('', dollars && key === 'tutar' ? 'Büyüme ($)' : title)); // kur değişimi de içinde (G-2109)
   const list = element('div', 'oranlar');
   list.append(...items.map(([label, field, kind]) => {
     const item = element('div');
@@ -155,7 +155,7 @@ function renderSummary() {
     if (field) button.dataset.oran = field;
     return button;
   }));
-  $('finansal-serit').replaceChildren(...STRIP.map((group) => stripGroup(group, stats)));
+  $('finansal-serit').replaceChildren(...STRIP.map((group) => stripGroup(group, stats, data !== state.financialData)));
   if (focused) document.querySelector(`#finansal-ozet [data-grafik="${focused}"]`)?.focus({ preventScroll: true });
   const dollars = data !== state.financialData;
   $('finansal-dayanak').replaceChildren(tipMark(...[basisNote(data.stats_basis, data.period, data.ratios_from_tables),

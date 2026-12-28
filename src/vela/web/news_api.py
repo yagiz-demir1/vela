@@ -348,8 +348,9 @@ def register_news_routes(app: FastAPI, *, check_own_page: Callable[[Request], No
         except OSError as error:
             return {"note": "", "warning": f"Başlıklar güncellenemedi: {error}"}
         failed = {code: reason for code, reason in summary["failed"].items() if code not in news_sync.COMPANY_SOURCES}
-        warning = ("Okunamayan başlık kaynakları: " + "; ".join(f"{code} ({reason})" for code, reason in failed.items())
-                   if failed else None)
+        if summary["archive"]["status"] == "indirildi":
+            failed = {}  # o kaynakların başlıkları arşivle geldi; arşivin okuyamadığı Kaynaklar tablosunda yazar
+        warning = f"Okunamayan başlık kaynakları: {', '.join(news.SOURCES[code].title for code in failed)}" if failed else None
         return {"note": news_sync.note(summary), "warning": warning}
 
     @app.get("/api/news/archive")

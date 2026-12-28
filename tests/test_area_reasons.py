@@ -61,6 +61,30 @@ def test_news_already_telling_the_sharpest_day_stays():
     assert event["title"] == "Oil stocks fall"
 
 
+def test_the_same_news_is_told_once_in_its_widest_layer():
+    """G-2106: "BDDK bankaların hisse geri alımını kolaylaştırdı" hem borsa hem banka sektörü kutusundaydı, ikisinde aynı hareket."""
+    news = {"market": [{"time": f"{day(292)}T10:00", "title": reason(0, 0)["title"], "headline": "Oil", "url": "", "sites": 5, "on": day(292), "sign": -1}]}
+    table = measured()
+    table.loc[DAYS[292], ["market", "rest"]] = [-1.9, -2.1]
+    [event] = news_effects.events(DAYS, "XOM", table, news, sharp=[SharpMove(DAYS[290], DAYS[292], "sector", 5.0)], read=[], areas={"sector": [reason(290, 292)]})
+    assert (event["layer"], event["from"], event["until"], event["headline"]) == ("market", day(290), day(292), "Oil")
+    news["market"][0]["title"] = {"tr": "Başka"}
+    found = news_effects.events(DAYS, "XOM", table, news, sharp=[SharpMove(DAYS[290], DAYS[292], "sector", 5.0)], read=[], areas={"sector": [reason(290, 292)]})
+    assert [event["layer"] for event in found] == ["market", "sector"]
+
+
+def test_two_periods_of_the_same_news_are_one_event():
+    areas = {layer: [reason(280, 292)] for layer in ("market", "sector")}
+    table = measured()
+    table.loc[DAYS[280:283], ["move", "market", "own", "rest"]] = [-5.0, -5.0, 0.0, 0.0]
+    sharp = [SharpMove(DAYS[280], DAYS[282], "market", 5.0), SharpMove(DAYS[290], DAYS[292], "sector", 5.0)]
+    rows = {"market": [reason(280, 282)], "sector": [reason(290, 292)]}
+    assert len(news_effects.events(DAYS, "XOM", table, {}, sharp=sharp, read=[], areas=rows)) == 2  # ayrı günler: iki olay
+    sharp = [SharpMove(DAYS[290], DAYS[291], "market", 5.0), SharpMove(DAYS[290], DAYS[292], "sector", 5.0)]
+    [event] = news_effects.events(DAYS, "XOM", measured().assign(market=measured()["rest"]), {}, sharp=sharp, read=[], areas=areas)
+    assert (event["layer"], event["until"]) == ("market", day(292))
+
+
 def test_the_shipped_file_is_complete():
     rows = json.loads(area_reasons.FILE.read_text(encoding="utf-8"))
     assert rows and len({(row["market"], row["area"], row["first"], row["last"], row["sign"]) for row in rows}) == len(rows)

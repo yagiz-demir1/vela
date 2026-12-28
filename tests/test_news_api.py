@@ -107,6 +107,16 @@ def test_refresh_needs_own_page_and_returns_note(client):
     assert client.refreshed and client.refreshed[0].name == "haberler.csv"
 
 
+@pytest.mark.parametrize("archive, warning", [("anahtar yok", "Okunamayan başlık kaynakları: Avrupa Komisyonu duyuruları"), ("indirildi", None)])
+def test_unreadable_source_is_named_without_the_raw_error(tmp_path, archive, warning):
+    """G-2102: "ab_komisyon (URLError: <urlopen error [SSL: …" yazıyordu; tablo aynı kaynağa "çalışıyor" derken."""
+    summary = {"new": 0, "total": 8, "failed": {"ab_komisyon": "URLError: <urlopen error [SSL]>", "kap": "HTTPError"},
+               "archive": {"status": archive, "new": 0}, "company": {"status": "okundu"}}
+    app = create_app(source=lambda t, s, e: pd.DataFrame(), store_root=tmp_path / "depo", results_db=tmp_path / "s.sqlite",
+                     news_refresh=lambda path: summary)
+    assert TestClient(app, base_url=BASE).post("/api/news/refresh", headers=OWN).json()["warning"] == warning
+
+
 def test_list_and_archive_refresh_say_when_the_data_key_is_missing(client, monkeypatch, tmp_path):
     """G-914: anahtar yoksa sayfa neden eksik olduğunu yazabilsin diye cevapta yazar."""
     from vela.data import news_sync, pack_sync

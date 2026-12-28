@@ -138,6 +138,8 @@ export async function showFactorTab() {
   if (saved.start) $('faktor-baslangic').value = saved.start;
   if (saved.end) $('faktor-bitis').value = saved.end;
   drawDates();
+  setCurrentStatus('Liste ve oran seçip "Sırala"ya bas.');
+  setTestStatus('Liste ve oran seçip "Test et"e bas.');
 }
 
 // --- Sonuç ---------------------------------------------------------------------

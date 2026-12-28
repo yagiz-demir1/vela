@@ -74,6 +74,23 @@ def test_failed_strategy_says_why():
     assert "Çapraz testten kaldı: 201 sembolün 95 tanesinde al-tut'u yendi" in cross["sonuc"] and "sembollere özgü" in cross["zayif"]
 
 
+def test_weak_strategy_is_not_praised_for_equally_weak_neighbours():
+    """G-2103: BIST30'da Sharpe 0,10 (al-tut 0,24) olan kural için "Komşu ayarlarda da çalışıyor" ve 622 işleme "daha çok işlem" yazıyordu."""
+    weak = {**RESULT, "metrics": {"max_drawdown": -0.6, "trades": 622, "sharpe": 0.10}, "benchmark": {"max_drawdown": -0.4, "sharpe": 0.24},
+            "cost": {"excess_at_double": -0.1}}
+    text = written(sans="kaldi", capraz="geride", final="acilmadi", result=weak)
+    assert "Belirgin bir güçlü yanı yok" in text["guclu"] and "al-tut'un gerisinde" in text["guclu"] and "daha çok işlem" not in text["sonraki"]
+    assert _untranslated([text["guclu"]]) == []
+    good = {**weak, "metrics": {**weak["metrics"], "sharpe": 0.5, "trades": 12}}
+    text = written(sans="kaldi", capraz="geride", final="acilmadi", result=good)
+    assert "Komşu ayarlarda da" in text["guclu"] and "daha çok işlem" in text["sonraki"]
+
+
+def test_days_in_the_market_of_a_list_are_days_with_any_position():
+    listed = {**RESULT, "details": {"exposure": 0.961, "symbols": [{"symbol": "A"}, {"symbol": "B"}]}}
+    assert "%96,1 kadarında en az bir sembolde pozisyondaydı" in written(result=listed)["ne"] and "sembolde" not in written()["ne"]
+
+
 def test_unmeasured_steps_are_not_called_weak():
     text = written(parametre="yok")
     assert "değiştirilecek sayı yok" in text["sonuc"] and "seçilen sayılara" not in text["zayif"]

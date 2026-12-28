@@ -105,10 +105,11 @@ test('quoteChangeText: listedeki günlük değişim; tahvil getirisinde puan far
 });
 
 test('G-1196: politika faizi sekizlik adımı yuvarlamaz', async () => {
-  const { rateText } = await import('../../src/vela/web/static/js/format.js');
+  const { fedRange, rateText } = await import('../../src/vela/web/static/js/format.js');
   assert.strictEqual(rateText(4.125), '4,125');
   assert.strictEqual(rateText(3.875), '3,875');
   assert.strictEqual(rateText(36), '36,00');
+  assert.strictEqual(fedRange(4.125), '%4–4,25'); // G-2107: Piyasa bakışı da takvim gibi aralığı yazar
 });
 
 test('G-1472: isoDay saatli tarihte saati korur', async () => {

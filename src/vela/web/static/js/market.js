@@ -3,7 +3,7 @@
 // Hesaplar sunucuda (vela.data.market_summary, G-134). Her grup ayrı istenir: biri gecikirse ötekiler beklemez.
 
 import { fetchMarketGroup, fetchMarketRates } from './api.js';
-import { changeText, decimal, tone, isoDay, formatPrice, withPercent, rateText } from './format.js';
+import { changeText, decimal, tone, isoDay, formatPrice, withPercent, rateText, fedRange } from './format.js';
 import { $, element, setBoxStatus } from './dom.js';
 import { flag } from './flags.js';
 import { bindPageButton, showPage } from './pages.js';
@@ -223,9 +223,10 @@ function rateCard(item) {
     card.append(element('div', 'ayrinti', item.error ?? 'Veri yok.'));
     return card;
   }
-  card.append(element('div', 'oran', withPercent(rateText(item.rate))));
-  let detail = `${isoDay(item.since)} tarihinden beri`;
-  if (item.change) detail += ` · önceki ${withPercent(rateText(item.previous))} (${decimal(item.change, true)} puan)`;
+  const text = item.currency === 'USD' ? fedRange : (rate) => withPercent(rateText(rate)); // takvimle aynı yazım (G-2107)
+  card.append(element('div', 'oran', text(item.rate)));
+  let detail = `${isoDay(item.since)} tarihinden beri yürürlükte`; // karar günü değil: takvim karar gününü yazar
+  if (item.change) detail += ` · önceki ${text(item.previous)} (${decimal(item.change, true)} puan)`;
   card.append(element('div', 'ayrinti', detail));
   return card;
 }
@@ -274,6 +275,7 @@ async function load() {
   showTab(selectedTab());
   renderSummary();
   let failed = 0;
+  let done = 0;
   await Promise.all(GROUPS.map(async ([group]) => {
     const count = $('piyasa-grup-sekmeleri').querySelector(`[data-grup="${group}"] small`);
     count.textContent = '';
@@ -291,6 +293,8 @@ async function load() {
       failed += 1;
       slots.get(group).replaceChildren(element('p', 'soluk-not', `${group}: ${error.message}`));
     }
+    done += 1;
+    if (done < GROUPS.length) setStatus(`${done} / ${GROUPS.length} bölüm yüklendi…`, 'calisiyor');
   }));
   if (current !== request) return;
   setStatus(failed ? `${failed} satırın verisi alınamadı.` : '', failed ? 'hata' : 'tamam');

@@ -239,5 +239,6 @@ export function originLine(item, rows, { describe, open }) {
 /** Adın yanındaki satır: hedef ve ayarlar. */
 export function subtitle(item, source) {
   const params = Object.entries((isWorkshop(item) ? source.candidate.code_params : item.params) ?? {});
-  return [item.target, params.map(([name, value]) => `${name} = ${value}`).join(', ')].filter(Boolean).join(' · ');
+  const { currency = 'local' } = item.assumptions ?? {}; // seçilen ölçüm para birimi; yerelse yazılmaz
+  return [item.target, currency === 'local' ? '' : currency, params.map(([name, value]) => `${name} = ${value}`).join(', ')].filter(Boolean).join(' · ');
 }

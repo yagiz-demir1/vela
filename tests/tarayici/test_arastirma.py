@@ -558,8 +558,9 @@ def test_settings_are_open_in_the_row_and_send_their_values(app):
     ask_ai(app, "")
     settings = app.page.locator("#arastirma-ayarlar")
     assert settings.is_visible() and app.page.locator("#arastirma-ayarlar-dugmesi").count() == 0
-    for field in ("evren", "mum", "butce", "maliyet", "baslangic", "varsayimlar", "karsilastir"):
+    for field in ("evren", "mum", "butce", "baslangic", "varsayimlar", "karsilastir"):
         assert settings.locator(f"#arastirma-{field}").is_visible(), field
+    assert "piyasaya göre" in settings.locator("label:has(#arastirma-maliyet)").inner_text()  # G-2108
     app.page.fill("#arastirma-butce", "5")
 
     # Sabit maliyet seçilince bps kutusu açılır (piyasaya göre maliyette kapalıdır).

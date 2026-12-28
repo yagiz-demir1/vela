@@ -1,6 +1,20 @@
 """Piyasa özeti sayfası (06.12): gruplar, dönem değişimleri, küçük grafik, faiz kartları, satırdan grafiğe geçiş."""
 
 
+FED = {"currency": "USD", "title": "ABD (Fed)", "rate": 4.125, "since": "2026-12-10", "previous": 3.875, "change": 0.25}
+
+
+def test_fed_rate_is_the_same_range_as_in_the_calendar(app):
+    """G-2107: takvim "%4–4,25" (karar günü) derken burada "%4,125 · 10.12.2026 tarihinden beri" yazıyordu."""
+    app.page.route("**/api/market-summary/rates", lambda route: route.fulfill(json=[FED]))
+    app.open()
+    app.open_market("piyasa")
+    app.page.wait_for_selector("#piyasa-faizler .faiz-karti", state="attached")
+    assert app.page.text_content("#piyasa-faizler .oran") == "%4–4,25"
+    assert app.page.text_content("#piyasa-faizler .ayrinti") == "10.12.2026 tarihinden beri yürürlükte · önceki %3,75–4 (+0,25 puan)"
+    assert app.problems == []
+
+
 def test_market_page_shows_groups_and_opens_a_symbol(app):
     app.open()
     app.open_market("piyasa")

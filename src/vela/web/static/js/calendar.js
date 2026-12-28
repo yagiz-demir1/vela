@@ -10,7 +10,7 @@ import { flag } from './flags.js';
 import { bindPageButton } from './pages.js';
 import { clockOptions, dayStart, formatMoment } from './clock.js';
 import { locale, t } from './i18n.js';
-import { withPercent } from './format.js';
+import { fedRange, withPercent } from './format.js';
 
 const FLAGS = { US: 'us', EA: 'eu', TR: 'tr', GB: 'gb', JP: 'jp' };
 const BANKS = [['fed_faiz', 'Fed'], ['ecb_faiz', 'ECB'], ['tcmb_faiz', 'TCMB'], ['boe_faiz', 'BoE'], ['boj_faiz', 'BoJ']];
@@ -20,7 +20,6 @@ const NAMES = {
   us_istihdam: 'Tarım dışı istihdam, aylık', us_issizlik: 'İşsizlik oranı', ea_tufe: 'Öncü enflasyon, yıllık',
   uk_tufe: 'Enflasyon, yıllık', tr_tufe: 'Enflasyon, yıllık', jp_tufe: 'Enflasyon, yıllık',
 };
-const FED_HALF_RANGE = 0.125; // Fed faizi dosyada hedef aralığın ortasıdır; ekranda aralık yazılır
 const FIRST_MONTHS = 3;
 const MORE_MONTHS = 6;
 const state = { data: null, past: false, category: '', openId: null, month: '', day: '', months: FIRST_MONTHS };
@@ -71,7 +70,7 @@ export function valueText(value, unit, event = '') {
   if (value === '' || value === null || value === undefined) return '';
   const number = Number(value);
   if (Number.isNaN(number)) return String(value);
-  if (event === 'fed_faiz') return withPercent(`${numberText(number - FED_HALF_RANGE)}–${numberText(number + FED_HALF_RANGE)}`);
+  if (event === 'fed_faiz') return fedRange(number);
   const text = numberText(number);
   if (unit === '%') return withPercent(text);
   if (unit === 'bin kişi') return `${number > 0 ? '+' : ''}${text} bin`;

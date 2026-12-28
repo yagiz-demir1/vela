@@ -9,6 +9,8 @@ Denetim gevşemez:
 - İkinci istek de sertifikayı ve sunucu adını denetler; zincir yine bilgisayarın güvendiği bir kök sertifikada bitmelidir
   (`VERIFY_X509_PARTIAL_CHAIN` kapatılır: ara sertifika tek başına güven kaynağı olmaz).
 - İndirilen sertifika kendi kendini imzalamışsa (kök) kullanılmaz: araya giren biri kendi kökünü tanıtamaz.
+- Windows bir kökü ilk gerektiğinde indirir, Python bunu yapmaz: yeni bilgisayarda bilinen bir kök eksik görünebilir (G-2102,
+  Avrupa Komisyonu). O zaman istek, programla gelen kök listesiyle (certifi: Mozilla'nın listesi) bir kez daha denenir.
 - Ara sertifikanın düz http ile inmesi zararsızdır: imzası köke kadar denetlenir.
 """
 
@@ -82,14 +84,32 @@ def completed_context(host: str, port: int = 443, *, context: ssl.SSLContext | N
     return context if found else None
 
 
+def _known_roots() -> ssl.SSLContext:
+    """Programla gelen kök listesi; bilgisayarınki eklenmez."""
+    import certifi
+
+    return ssl.create_default_context(cafile=certifi.where())
+
+
+def _issuer_missing(error: urllib.error.URLError) -> bool:
+    return isinstance(error.reason, ssl.SSLCertVerificationError) and error.reason.verify_code in MISSING_ISSUER
+
+
 def open_url(request: urllib.request.Request, timeout: float):
-    """`urllib.request.urlopen`; `HOSTS`'taki sunucu ara sertifikasını göndermediyse halka tamamlanıp yeniden denenir."""
+    """`urllib.request.urlopen`; sertifikanın düzenleyeni bulunamadıysa önce programın kök listesiyle, `HOSTS`'taki sunucuda
+    sonra da göndermediği ara halka tamamlanıp yeniden denenir."""
     try:
         return urllib.request.urlopen(request, timeout=timeout)  # noqa: S310 (çağıran sabit adres verir)
     except urllib.error.URLError as error:
-        reason, address = error.reason, urllib.parse.urlsplit(request.full_url)
-        if (address.hostname not in HOSTS or not isinstance(reason, ssl.SSLCertVerificationError)
-                or reason.verify_code not in MISSING_ISSUER):
+        if not _issuer_missing(error):
+            raise
+        try:
+            return urllib.request.urlopen(request, timeout=timeout, context=_known_roots())  # noqa: S310
+        except (ImportError, OSError) as second:
+            if isinstance(second, urllib.error.HTTPError):  # bağlantı kuruldu, cevap hata
+                raise
+        address = urllib.parse.urlsplit(request.full_url)
+        if address.hostname not in HOSTS:
             raise
         try:
             context = completed_context(address.hostname, address.port or 443)

@@ -100,7 +100,7 @@ function ratioCells(item) {
   }
   const sector = element('td', `sag ${signal(item.relative, rules.cheap_relative, rules.expensive_relative)}`);
   if (item.relative === null) {
-    sector.textContent = item.value === null ? '–' : `– (${item.sector_n})`;
+    sector.textContent = '–'; // neden: ipucunda
     sector.title = `Sektörde en az ${rules.min_peers} şirket gerekir (${item.sector_n} şirketin oranı var)`;
   } else {
     sector.textContent = `${decimal(item.relative)}×`;

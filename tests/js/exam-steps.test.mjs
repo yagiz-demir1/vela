@@ -39,6 +39,13 @@ test('the list the strategy was found on is not recommended', () => {
   assert.deepEqual(recommendedLists(['Benim'], 'SP100'), []);
 });
 
+test('an index or commodity strategy is not sent to stock lists', () => {
+  const names = ['BIST100', 'SP100', 'FTSE100', 'Emtia'];
+  assert.deepEqual(recommendedLists(names, '^GDAXI', 'endeks'), []);
+  assert.deepEqual(recommendedLists(names, 'GC=F', 'emtia'), ['Emtia']);
+  assert.deepEqual(recommendedLists(names, 'Emtia', 'karma'), []);
+});
+
 test('neighbours become a grid for up to two changing parameters', () => {
   const near = (params, sharpe) => ({ params, sharpe, error: null });
   const two = neighbourGrid({ params: { n: 10, k: 2, sabit: 1 }, sharpe: 0.8, neighbours: [
