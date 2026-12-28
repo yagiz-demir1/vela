@@ -86,6 +86,9 @@ Kurallar:
   olay kimliği, kaynak ve gün `TRACE_FILE`'da tutulur (başlık ve bağlantı yok).
   Fren: yeni başlıkların `FLOOD_SHARE`'inden fazlası filtreye takılırsa (kural bozulmuş olabilir) o taramada elenenler
   eskisi gibi işaretli saklanır ve iş kırmızı biter (`filter_error`): akıştan düşen başlık geri gelmez.
+- Dar kayıt kuralı (G-1980…G-1982; `headline_rule`, `update(prices=...)`, gerçek taramada hep açık): ekonomi ya da şirketle ilgisi
+  görünmeyen başlık modele gitmez ve kaydedilmez; iki kapanış sonra piyasayı oynatmamış ve geniş yazılmamış olay kayıttan
+  çıkar, kalan olaydan tek satır durur. Fiyatı alınamayan olay bekler; fiyatların yarısından çoğu alınamazsa iş kırmızı biter.
 - Satırlar "YZ çıkarımı"dır: başlıktan türe çeviri yanlış olabilir.
 """
 
@@ -401,13 +404,18 @@ def _assign(rows: list[dict], open_events: dict[str, list[dict]], today: datetim
         row["event"] = event["id"]
 
 
+def names_commodity_body(row: dict) -> bool:
+    """G-1924: haber petrol ya da altını belirleyen bir kurumun mu (kendi akışı ya da adı başlıkta)?"""
+    folded = common.fold(row["title"])
+    return bool(row["source"] in {news.SOURCES[code].title for code in COMMODITY_SOURCES} or COMMODITY_CODES.search(row["title"])
+                or any(name in folded for name in COMMODITY_NAMES))
+
+
 def _useless(row: dict) -> bool:
     """G-1656: model bu başlığa geçerli bir cevapla önemsiz dedi mi (`parse` satırı)? Cevapsız kalan (tür boş), ikinci
     sorusu cevapsız kalan (`late`), önemli sayısı sınırına takılan (`over`) ya da iki cevabı uyuşmayan (`UNSURE`: cevaplardan
     biri önemli demiş olabilir) başlık ile emtiayı belirleyen kurumun haberi (G-1924) gereksiz sayılmaz."""
-    folded = common.fold(row["title"])
-    if (row["source"] in {news.SOURCES[code].title for code in COMMODITY_SOURCES} or COMMODITY_CODES.search(row["title"])
-            or any(name in folded for name in COMMODITY_NAMES)):
+    if names_commodity_body(row):
         return False
     return (row["type"] not in ("", events.UNSURE) and row["important"] == "0" and not row.get("over")
             and not row.get("late"))
@@ -911,7 +919,8 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
            feeds: tuple[news.Source, ...] | None = None, model: Callable[[], str] | str = "",
            unavailable: tuple[type[BaseException], ...] = (), window: float | None = None,
            batch=None, used: list | None = None, skip: Callable[[str, str], str] | None = None,
-           defer: bool = False, discard: bool = False) -> dict:
+           defer: bool = False, discard: bool = False,
+           prices: Callable[[list[str]], dict[str, pd.Series]] | None = None) -> dict:
     """Akışları okur, yeni başlıkları `BATCH`'lik çağrılarla sınıflar; hepsini genel kayda, önemlileri önemli kayda ekler.
     Dönen özet: {time, scanned, new, stored (genel kayda yazılan), added (önemli), unlabelled (modelin satır dönmediği),
     unsure (G-818: yeni başlıklardan iki cevabı uyuşmayıp `events.UNSURE` yazılan), rejected, split (kesilen cevap
@@ -940,7 +949,12 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     girer (özette `waiting`; model hatası değildir, iş kırmızı olmaz).
     `discard` (G-1655, G-1656): ön filtrenin elediği ve modelin önemsiz dediği yeni başlıklar kayda yazılmaz; sayıları
     özette `filtered` ve `unimportant`. Yeni başlıkların `FLOOD_SHARE`'inden fazlası elendiyse elenenler yine işaretli
-    saklanır ve özete `filter_error` yazılır."""
+    saklanır ve özete `filter_error` yazılır.
+    `prices` (G-1980…G-1982; sembol listesi → kapanışlar): verilirse dar kayıt kuralı (`headline_rule`) çalışır: ekonomi ya da şirketle
+    ilgisi görünmeyen başlık modele gitmez ve kaydedilmez (özette `not_asked`); iki kapanış sonra piyasayı oynatmamış ve geniş
+    yazılmamış olay kayıttan çıkar, kalandan tek satır durur (`rule`)."""
+    from vela.causal import headline_rule
+
     folder = Path(folder)
     moment = pd.Timestamp(today if today is not None else common.now()).tz_localize(None).floor("s")
     stamp = moment.strftime(common.STAMP)
@@ -958,8 +972,9 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
         hours = max(hours, (moment - since) / pd.Timedelta(hours=1) + READ_BACK_HOURS)
     hours = min(float(MAX_WINDOW_HOURS), max(hours, float(window or 0)))
     report: dict[str, dict] = {}
+    copies: dict[str, set[str]] = {}
     rows, failed = headlines.collect(fetch or news.default_fetch, moment, feeds, limit=COLLECT_LIMIT, per_feed=PER_FEED,
-                                     window_hours=hours, report=report)
+                                     window_hours=hours, report=report, copies=copies)
     files = _all_files(folder)
     # G-800: son iki ay yetmez; 28.11'de bekleyen başlık 02.01'de (35 gün sonra) üçüncü dosyadadır
     general = {path.name: load(path, ALL_COLUMNS) for path in files[-RECENT_FILES:]}
@@ -997,6 +1012,16 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
                         " kural bozulmuş olabilir, elenenler işaretli saklandı")
     elif discard:
         screened = []
+    not_asked = 0
+    # bu taramada akışlarda duran ve son günlerde görülen (başlık, kaynak) çiftleri
+    pool = sorted({(key, source) for key, found in copies.items() for source in found} | set(zip(seen["key"], seen["source"], strict=True)))
+    if prices is not None and asked:  # G-1980
+        wanted = headline_rule.worth_asking(asked, pool)
+        if len(asked) >= FLOOD_MIN and sum(wanted) < headline_rule.ASK_FLOOR * len(asked):
+            filter_error = "; ".join(filter(None, (filter_error, f"söz listesi {len(asked)} yeni başlığın yalnız {sum(wanted)} "
+                                                   "tanesini seçti; bozulmuş olabilir, hepsi modele gönderildi")))
+        else:
+            asked, not_asked = [row for row, yes in zip(asked, wanted, strict=True) if yes], len(wanted) - sum(wanted)
     deferred = defer and batch is not None
     if deferred:  # G-1050: hepsi beklemeye yazılır; aşağıda batch işine girer
         waiting = parse("[]", [{**row, "n": number} for number, row in enumerate(asked, start=1)], set())[0]
@@ -1032,20 +1057,38 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     added = stored[stored["important"] == "1"][list(COLUMNS)]
     backlog = _Backlog(folder, batch, used, unavailable) if batch is not None else None
     # G-1050: ertelenen yeni satırlar bu taramanın işine girsin diye eski satırlarla birlikte verilir
-    pool = {**general, NEW_ROWS: held} if deferred and len(held) else general
-    changed, touched, redone, answered = _reclassify(pool, ask, catalog, codes, moment, name, open_events,  # hata yükseltmez
+    old_rows = {**general, NEW_ROWS: held} if deferred and len(held) else general
+    changed, touched, redone, answered = _reclassify(old_rows, ask, catalog, codes, moment, name, open_events,  # hata yükseltmez
                                            whole=len(files) <= len(general), unavailable=unavailable,
                                            halted=bool(model_error), backlog=backlog, skip=skip,
                                            discard=discard)
     removed += answered
     changed.pop(NEW_ROWS, None)  # yeni satırlar aşağıda `held` ile eklenir
-    if pool is not general:
+    if old_rows is not general:
         redone["stale"] -= len(held)  # `stale`: önceden bekleyen ya da eski sürüm satır
     model_error = model_error or redone.pop("model_error", "")
     filtered += redone.pop("filtered", 0)
+    # G-1981: iki kapanışı geçen olaylar karara bağlanır
+    health = scan_health.load(folder)
+    rule, ruled, gone = health.get("rule") or {"since": stamp, "kept": {}}, {}, []
+    if prices is not None and general:
+        frame = pd.concat({**general, **changed}, names=["file", "row"])
+        labels = []
+        try:
+            _add_traces(folder, headline_rule.echoes(frame, pool, moment), moment)
+            labels, rule, ruled = headline_rule.settle(frame, breadth(frame, _traces(folder)), rule, moment, prices)
+        except Exception as error:  # noqa: BLE001 — karar sonraki taramaya kalır, bu taramanın başlıkları kaybolmaz; iş kırmızı biter
+            ruled = {"error": f"{type(error).__name__}: {error}"[:300]}
+        if labels:
+            gone = frame.loc[labels].to_dict("records")
+            touched |= set(_row_key(frame.loc[labels]))
+            files_hit = {label[0] for label in labels}
+            rest = frame.drop(index=labels)
+            changed |= {file: rest[rest.index.get_level_values("file") == file].reset_index(drop=True)[list(ALL_COLUMNS)]
+                        for file in files_hit}
     if first and len(log):  # önemli kaydın eski satırları genel kayıtta da bulunsun
         _append_all(folder, log.assign(important="1")[list(ALL_COLUMNS)])
-    _add_traces(folder, removed, moment)
+    _add_traces(folder, removed + gone, moment)
     for file, part in changed.items():
         _write(part, folder / file)
     if touched:  # önemli kayıt genel kayıtla aynı şeyi söylesin: dokunulan satırlar çıkar, şimdi önemli olanlar girer
@@ -1070,19 +1113,21 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
                                     "source": [r["source"] for r in rows]}), seen],
                      ignore_index=True).drop_duplicates("key")
     _write(seen, folder / SEEN_FILE)
-    health = scan_health.load(folder)
     state = scan_health.step(health, [
         (source.code, source.title, source.max_quiet_days if source.code in (*OFFICIAL, *headlines.TOPIC_FEEDS) else scan_health.PRESS_QUIET_DAYS)
         for source in feeds], report, moment, since)
     # kayıttan bilerek çıkarılan satırlar arşive işlenene kadar birikir (`main`): küçülme koruması onlara takılmasın
-    state["drops"] = int(health.get("drops") or 0) + int(redone.get("dropped") or 0) + len(answered)
+    state["drops"] = int(health.get("drops") or 0) + int(redone.get("dropped") or 0) + len(answered) + len(gone)
+    if prices is not None:
+        state["rule"] = rule
     scan_health.save(folder, state)
     gap = scan_health.note_gap(folder, since, moment, window=hours)
     return {"time": stamp, "window_hours": int(hours) if hours == int(hours) else round(hours, 1),
             **({"gap": gap} if gap else {}), "health": scan_health.problems(state), "gaps": scan_health.gaps(folder),
             "scanned": len(rows), "new": len(fresh), "baseline": baseline, "stored": len(stored),
             "added": len(added), "unlabelled": int((stored["type"] == "").sum()) - len(screened), "filtered": filtered,
-            "unimportant": len(removed), **({"filter_error": filter_error} if filter_error else {}),
+            "unimportant": len(removed), **({"not_asked": not_asked, "rule": ruled} if prices is not None else {}),
+            **({"filter_error": filter_error} if filter_error else {}),
             "unsure": unsure,
             "rejected": rejected, "split": split,
             "waiting": len(held), **({"model_error": model_error} if model_error else {}), **redone,
@@ -1159,6 +1204,7 @@ def main(argv: list[str] | None = None) -> int:
         measured = prefilter.measure(record) if args.filtre_olc else measure_breadth(record)
         print(json.dumps(measured, ensure_ascii=False, indent=1))
         return 0 if measured.get("ok", True) else 1
+    from vela.causal import headline_rule
     from vela.research import spend
     from vela.research.gemini import GeminiProposer, QuotaExhausted, Unreachable
     from vela.research.keys import load_keys
@@ -1192,10 +1238,15 @@ def main(argv: list[str] | None = None) -> int:
         prefilter.load()
     except (OSError, ValueError) as error:  # kural dosyası yok ya da bozuk: tarama filtresiz sürer, iş kırmızı biter
         skip, filter_error = None, f"{type(error).__name__}: {error}"[:300]
+    prices = headline_rule.read_prices
+    try:
+        headline_rule.load()
+    except (OSError, ValueError) as error:  # söz listesi yok ya da bozuk: tarama dar kural olmadan sürer, iş kırmızı biter
+        prices, filter_error = None, filter_error or f"{type(error).__name__}: {error}"[:300]
     try:
         summary = update(folder, proposer.ask if proposer else no_key, model=lambda: proposer.model if proposer else "",
                          unavailable=(QuotaExhausted, Unreachable), window=args.pencere, skip=skip,
-                         discard=True, **backlog)
+                         discard=True, prices=prices, **backlog)
         state = summary.get("batch") or {}  # reddedilen gönderim, ölen ya da okunamayan iş: veri yazıldı, sorun görünsün
         code = 1 if summary.get("model_error") or state.get("error") or state.get("dead") or state.get("unread") else 0
     except Exception as error:  # akış ya da model hatası: dosyalar değişmedi; özet yine yazılır
@@ -1208,6 +1259,8 @@ def main(argv: list[str] | None = None) -> int:
         summary["filter_error"] = filter_error
     if summary.get("filter_error"):  # kural dosyası okunamadı ya da yeni başlıkların çoğunu eledi (G-1655)
         code = 1
+    if (summary.get("rule") or {}).get("error"):  # G-1981: fiyat okunamadı ya da karar verilemedi; olaylar bekler
+        code = code or 1
     if args.arsiv:  # arşiv kayıttan türetilir: sınıflama düşse de önceki satırlar işlenir
         from vela.causal import headline_archive
 

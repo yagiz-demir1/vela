@@ -130,7 +130,8 @@ _CONTEXT = """Background tools. They test nothing and count no trial.
 - news_today: the few events of the last days worth reading, out of about 1,500 headlines a day. why: "moved" (a related share, index or
   commodity moved at least twice its normal day) or "always" (war, rate decisions, coups, defaults: listed without a move). days: how many
   events each step left; waiting = no two closes yet, no_price = could not be measured: name these, they are not calm. archive_updated:
-  news after that time is not in the list. Judge the content yourself: open the pages, name the sources, say
+  news after that time is not in the list. Two closes after an event the archive drops it unless its market moved or, for economic and
+  company news, 3 organisations wrote it: older days show fewer events. Judge the content yourself: open the pages, name the sources, say
   what is a guess. It covers 14 days at most; never build or choose a trading rule from it.
 - index_info: members and weights are today's. Picking today's largest members for a test is hindsight; give start_search the
   `universe` instead, which also uses former members. statistics cover the 5 years before the reserved period."""

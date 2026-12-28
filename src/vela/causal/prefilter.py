@@ -52,8 +52,8 @@ TOPICS = ("spor", "magazin", "hava", "yasam", "kultur")
 FIELDS = ("adres", "baslik", "koru", "wiki")
 LIMIT = 0.01  # modelin "önemli" dediği başlıklardan elenebilecek en büyük pay (Yağız 18.12)
 _WORD = re.compile(r"[a-z0-9]+")
-_PHRASE = re.compile(r"[a-z0-9]+\*?(?: [a-z0-9]+\*?)*")
-_SHAPES = {"adres": re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*"), "baslik": _PHRASE, "koru": _PHRASE,
+PHRASE = re.compile(r"[a-z0-9]+\*?(?: [a-z0-9]+\*?)*")
+_SHAPES = {"adres": re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*"), "baslik": PHRASE, "koru": PHRASE,
            "wiki": re.compile(r"[a-z0-9]+(?: [a-z0-9]+)*")}
 
 Rules = tuple[tuple[str, str, str], ...]
@@ -83,7 +83,7 @@ def _repo() -> Rules:
     return load()
 
 
-def _pattern(phrases: list[str]) -> re.Pattern:
+def matcher(phrases: list[str]) -> re.Pattern:
     """Kalıpların tek düzenli ifadesi: bütün kelimelerle eşleşir, `*` kelimenin devamını serbest bırakır."""
     return re.compile(rf"(?<![a-z0-9])(?:{'|'.join(phrases).replace('*', '[a-z0-9]*')})(?![a-z0-9])")
 
@@ -105,8 +105,8 @@ def _matchers(rules: Rules) -> tuple[dict[str, str], tuple[tuple[str, re.Pattern
             kept.append(pattern)
         else:
             phrases.setdefault(topic, []).append(pattern)
-    return (sections, tuple((topic, _pattern(found)) for topic, found in phrases.items()), headings,
-            _pattern(kept) if kept else None)
+    return (sections, tuple((topic, matcher(found)) for topic, found in phrases.items()), headings,
+            matcher(kept) if kept else None)
 
 
 def category(title: str, url: str = "", *, rules: Rules | None = None) -> str:
@@ -120,6 +120,12 @@ def category(title: str, url: str = "", *, rules: Rules | None = None) -> str:
         if part in sections:
             return sections[part]
     return next((topic for topic, pattern in phrases if pattern.search(folded)), "")
+
+
+def protected(title: str, *, rules: Rules | None = None) -> bool:
+    """Başlıkta bir koruma (`koru`) kalıbı geçiyor mu?"""
+    kept = _matchers(_repo() if rules is None else rules)[3]
+    return kept is not None and bool(kept.search(fold(title or "")))
 
 
 def heading(name: str, *, rules: Rules | None = None) -> str:
