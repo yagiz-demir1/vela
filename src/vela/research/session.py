@@ -15,7 +15,7 @@ from vela.indicators.external_series import refuse_smoothed, smoothed_series_in
 from vela.research import store
 from vela.research.chance import OldCash, chances
 from vela.research.evaluate import evaluate_candidate
-from vela.results.db import log_trial
+from vela.results.db import log_trial, screen_timing_mark
 from vela.strategies.sandbox import run_strategy_code_many
 from vela.validation.luck import ALPHA
 
@@ -201,7 +201,7 @@ def session_summary(db_path: str, session_id: int, old_cash: OldCash | None = No
         decision = decide(result, candidate["error"], chance["p"], running, candidate["id"] in waiting, bool(smoothed))
         candidates.append({**candidate, "chance_p": chance["p"], "edge": chance["edge"], "decision": decision,
                            "smoothed": smoothed})
-    return {"session": session, "candidates": candidates, "trials": store.trial_count(db_path),
+    return {"session": session, "candidates": candidates, "trials": store.trial_count(db_path) + screen_timing_mark(db_path)[0],
             "evaluated": sum(1 for c in candidates if c["result"])}
 
 

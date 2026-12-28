@@ -31,6 +31,7 @@ from vela.engine.risk import halt_on_drawdown
 from vela.engine.sessions import daily_result, spread_cash
 from vela.indicators.coverage import flat_notes, late_notes, roll_notes
 from vela.research import bars
+from vela.research.chance import screen_chance
 from vela.research.evaluate import SKIPPABLE, Member, evaluate_candidate, members_only, portfolio_weights
 from vela.research.layered import LayeredBook
 from vela.results.db import log_screen_trials, screen_trials
@@ -473,6 +474,14 @@ def portfolio_measures(portfolio: dict, inflation: float | None) -> tuple[dict, 
     return metrics, benchmark
 
 
+def list_chance(results_db: str, body: StrategyBatch, params: dict, symbols: list[str], timeframe: str, stored: dict,
+                curves: dict) -> dict | None:
+    """G-960: liste testi şans hesabında tek denemedir (eşit paylı portföy). `stored`: geçmişe yazılan varsayımlar."""
+    identity = {"code": body.code, "params": params, "symbols": sorted(symbols), "timeframe": timeframe,
+                "cost_bps": body.cost_bps, "assumptions": stored, "risk": body.risk.model_dump()}
+    return screen_chance(results_db, identity, curves["equity"], curves["benchmark_equity"], curves.get("cash_equity"))
+
+
 def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], results_db: str,
                           prefetch: Callable[[list[str]], None] = lambda symbols: None,
                           check_own_page: Callable[[Request], None], runner: Callable | None = None) -> None:
@@ -551,9 +560,8 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                                                        notes, members.member)
         if layered is not None:
             notes += layered.texts + layer_notes(done.book(None).accounts, portfolio["layers"], layered.assumptions)
-        portfolio_currency = portfolio_currencies(done.frames, body.assumptions)[1]
-        portfolio_info, portfolio_real_note = inflation_between(portfolio["first_date"], portfolio["last_date"],
-                                                                portfolio_currency)
+        currency = portfolio_currencies(done.frames, body.assumptions)[1]
+        portfolio_info, portfolio_real_note = inflation_between(portfolio["first_date"], portfolio["last_date"], currency)
         if portfolio_info is None and not done.real_missing:
             notes.append(portfolio_real_note)
         sharpes = [row["sharpe"] for row in rows if row["sharpe"] is not None]
@@ -607,6 +615,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             "data_warnings": loaded.warnings,  # sembol → veri uyarıları (düzeltilen birim kırılması, şüpheli günler …)
             "lookahead": lookahead_found(result),
             "trials": screen_trials(results_db, "gelistirme"),
+            "chance": list_chance(results_db, body, result["params"], members.symbols, timeframe, stored, portfolio["curves"]),
             "cross": cross,
             "discovery": discovery,
         }

@@ -321,6 +321,12 @@ async def _run_test(context: Context, args: TestArgs) -> dict:
             done.append({"symbol": symbol, "params": params, "answer": await one(symbol, params)})
         except ToolError as error:
             done.append({"symbol": symbol, "params": params, "error": str(error)})
+    ids = [row["answer"]["chance"]["id"] for row in done if (row.get("answer", {}).get("chance") or {}).get("id") is not None]
+    if ids:  # G-960: ilk satırlar da son denemeye kadarki aileyle ölçülsün
+        latest = await context.api.get("/api/strategy/chances", ids=ids)
+        for row in done:
+            if (chance := row.get("answer", {}).get("chance")) and str(chance["id"]) in latest:
+                chance.update(latest[str(chance["id"])])
     return shape.many_tests(done)
 
 

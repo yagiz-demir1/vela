@@ -139,7 +139,8 @@ function renderSingle(result) {
   const headRow = element('tr');
   const titles = { Reel: 'Enflasyondan arındırılmış getiri', Düşüş: 'En büyük düşüş',
     Sortino: SORTINO_HINT, 'Kâr faktörü': PROFIT_FACTOR_HINT, [WORST_BEST_LABEL]: WORST_BEST_HINT,
-    p: 'Al-tut\'a göre Sharpe farkının p değeri: 0,05\'ten küçükse fark şanstan ayırt edilebiliyor' };
+    p: 'Al-tut\'a göre Sharpe farkının p değeri: 0,05\'ten küçükse fark şanstan ayırt edilebiliyor',
+    'Şans olasılığı': 'Şans olasılığı %5\'in üstündeki aday zayıf sayılır.' };
   for (const column of columns) {
     const th = element('th', '', column);
     if (titles[column]) th.title = titles[column];

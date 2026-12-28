@@ -4,22 +4,6 @@ Yalnız açık görevler; yukarıdan aşağıya yapılır, her biri `GOREV_SABLO
 metni iş notuna taşınır (`notlar/README.md`); buraya `[x]` yazılmaz. Sohbetten gelen iş buraya yazılmaz, yalnız iş notu olur.
 Bağımlılıkta ("Önce G-0xx bitmeli") burada olmayan görev bitmiş sayılır. 25.12'ye kadar bitenler `arsiv/BACKLOG.md`'de.
 
-## [ ] G-960: Öteki strateji testleri de aynı şans testine girsin (G-885'in 2. parçası)
-
-**Durum:** Beklemede; proje sahibi isteyene kadar başlama.
-
-**Hedef:** Tek strateji testi, portföy testi, toplu test ve faktör testlerinde (Teknik temel puanlamanın geçmiş testi yazılınca onda da) yapılan denemeler de haftalık getirisiyle kaydedilir ve araştırma adaylarıyla aynı ailede ölçülür; bu ekranlar da şans olasılığını yazar.
-
-**Bitme şartı (test):**
-- Bu ekranlarda geliştirme döneminde yapılan test, haftalık kalan getirisini (`vela.validation.luck.timing_returns`) saklar; final testi saklamaz
-- Saklanan deneme `research.chance.chances` ailesine girer: 40 bağımsız tek test eklenince araştırma adayının p-değeri artar
-- Aynı test ikinci kez yapılınca çıta değişmez
-- Tek strateji testinin sonucunda şans olasılığı ve hesaba giren deneme sayısı yazar
-
-**Dokunulacak dosyalar:** `src/vela/results/db.py`, `src/vela/research/chance.py`, `src/vela/web/strategy_test_api.py`, `src/vela/web/portfolio_api.py`, `src/vela/web/batch_api.py`, `src/vela/web/factor_api.py`, `src/vela/web/static/js/strategy.js`, testler
-
-**Kapsam dışı:** Getirisi saklanmamış eski denemeleri yeniden çalıştırmak.
-
 ## [ ] G-1034: Yumuşatılmamış güven anketi (G-1030'un devamı)
 
 **Hedef:** Almanya için Avrupa Komisyonu'nun aylık tüketici ve sanayi güveni (süzgeçsiz anket) o gün bilinen değeriyle okunur; strateji testinde OECD serisinin yerine kullanılır.

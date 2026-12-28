@@ -5,7 +5,7 @@ import { decimal, percent } from './format.js';
 import { WORST_BEST_LABEL, profitFactorText, worstBestText } from './trade-measures.js';
 
 // Sonuç ikinci sütunda: dar pencerede de görünsün (tablo yatay kayar).
-export const COLUMNS = ['Strateji', 'Sonuç', 'Getiri', 'Sharpe', 'Sortino', 'Kâr faktörü', 'Düşüş', WORST_BEST_LABEL, 'İşlem', 'Reel', 'p'];
+export const COLUMNS = ['Strateji', 'Sonuç', 'Getiri', 'Sharpe', 'Sortino', 'Kâr faktörü', 'Düşüş', WORST_BEST_LABEL, 'İşlem', 'Reel', 'p', 'Şans olasılığı'];
 
 export const VERDICT_TEXT = {
   gecti: '✓ Geçti',
@@ -36,14 +36,15 @@ function strategyRow(row) {
   return {
     kind: 'strateji', bar: row.timeframe, verdict: row.verdict, tone: row.metrics.total_return,
     cells: [strategyLabel(row), VERDICT_TEXT[row.verdict] ?? row.verdict,
-      ...metricCells(row.metrics, trades === null ? '–' : String(trades)), decimal(row.sharpe_test?.p_value ?? null)],
+      ...metricCells(row.metrics, trades === null ? '–' : String(trades)), decimal(row.sharpe_test?.p_value ?? null),
+      percent(row.verdict === 'gecersiz' ? null : row.chance?.p)],
   };
 }
 
 /** {columns, rows}: her satır {kind: 'strateji' | 'altut' | 'hata', verdict, cells, title?, tone?}. */
 export function comparisonTable(result) {
   const benchmark = { kind: 'altut', verdict: 'olcut', tone: result.benchmark.total_return,
-    cells: ['Al-tut', 'Ölçüt', ...metricCells(result.benchmark, '–'), '–'] };
+    cells: ['Al-tut', 'Ölçüt', ...metricCells(result.benchmark, '–'), '–', '–'] };
   const rows = result.rows.map(strategyRow);
   // Sunucu satırları Sharpe'a göre sıraladı; al-tut, geçen son satırın hemen altına girer.
   const lastPassed = rows.reduce((index, row, at) => (row.verdict === 'gecti' ? at : index), -1);

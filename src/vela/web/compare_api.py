@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 
 from vela.strategies import sandbox
 from vela.research import bars
+from vela.research.chance import latest_chances
 from vela.ui.saved_strategies import MAX_CODE
 from vela.validation.cross_symbol import beats
 from vela.web.assumptions import Assumptions
@@ -27,7 +28,7 @@ MIN_STRATEGIES = 2
 MAX_STRATEGIES = 8
 # Tablo ve grafik için tek testin yanıtından alınan alanlar.
 ROW_KEYS = ("name", "params", "timeframe", "direction", "metrics", "equity", "sharpe_test", "lookahead", "history_id", "real",
-            "risk", "deflated_sharpe", "dsr_trials")
+            "risk", "deflated_sharpe", "dsr_trials", "chance")
 
 
 class CompareItem(BaseModel):
@@ -76,7 +77,7 @@ def rank_rows(rows: list[dict]) -> list[dict]:
     return sorted(rows, key=key)
 
 
-def register_compare_routes(app: FastAPI, *, run_single: Callable[[Request, dict], dict],
+def register_compare_routes(app: FastAPI, *, run_single: Callable[[Request, dict], dict], results_db: str,
                             check_own_page: Callable[[Request], None]) -> None:
     """`run_single(request, istek)`: tek test (`/api/strategy/test`'in kendisi); 400 hatası o satıra yazılır."""
 
@@ -115,6 +116,11 @@ def register_compare_routes(app: FastAPI, *, run_single: Callable[[Request, dict
             row = {key: result.get(key) for key in ROW_KEYS}
             row["verdict"] = verdict(result["metrics"], benchmark, result["lookahead"])
             rows.append(row)
+        measured = [row["chance"]["id"] for row in rows if (row.get("chance") or {}).get("id") is not None]
+        latest = latest_chances(results_db, measured) if measured else {}  # G-960: ilk satır da son denemeyle ölçülsün
+        for row in rows:
+            if row.get("chance"):
+                row["chance"] = latest.get(row["chance"]["id"], row["chance"])
         rows = rank_rows(rows)
         equity = first["benchmark_equity"]
         # İşlem zamanı koddan gelen strateji ötekilerle aynı anda işlem yapmıyorsa ortak başlığa onunki yazılmaz (G-1365)

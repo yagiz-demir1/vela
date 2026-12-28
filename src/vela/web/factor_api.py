@@ -48,6 +48,7 @@ from vela.engine.mixed_cash import earned, with_slots
 from vela.engine.portfolio import align_closes, equal_weight
 from vela.engine.score import measures_on, score_history
 from vela.metrics import finite_or_none
+from vela.research.chance import screen_chance
 from vela.research.evaluate import weekly_points
 from vela.results.db import log_screen_trials, screen_trials
 from vela.web.assumptions import Assumptions, cost_note, measured, native_currency, portfolio_cost
@@ -478,6 +479,8 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
             "ticker": body.universe, "strategy": f"faktor:{body.factor}",
             "params": {"yon": direction, "n": body.n, "siklik": body.every},
             "start": first_day, "end": last_day, "period": "gelistirme", "source": "ekran"}])
+        chance = screen_chance(results_db, {**body.model_dump(), "direction": direction, "symbols": sorted(symbols)}, parts["best"]["curve"],
+                               parts["all"]["curve"], cash_returns)  # G-960
         last = picks.index[-1]
         latest_names = sorted(set(picks.at[last, "best"]) | set(picks.at[last, "worst"]))
         history = [{"day": _day(day), "best": row["best"], "worst": row["worst"], "eligible": int(row["eligible"])}
@@ -495,6 +498,7 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
             "range": {"start": body.start and body.start.isoformat(), "end": body.end and body.end.isoformat()},
             "cost_bps": body.cost_bps, "assumptions": body.assumptions.model_dump(),
             "notes": notes, "errors": errors, "failed": loaded.failed, "veri": data,
+            "chance": chance,
             "trials": screen_trials(results_db, "gelistirme"),
         }
 

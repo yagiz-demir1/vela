@@ -31,7 +31,7 @@ RESULT_COLUMNS = ("id", "date", "kind", "strategy", "target", "timeframe", "para
 CANDIDATE_COLUMNS = ("candidate_id", "name", "params", "decision", "luck_p", "edge_per_year", *CORE, "bench_total_return", "bench_sharpe",
                      "bench_max_drawdown", "walk_forward_windows_beaten", "looks_ahead", "final_period_opened", "error")
 TEST_COLUMNS = ("symbol", "params", "history_id", "tested_from", "tested_to", *CORE, "bench_total_return", "bench_sharpe", "bench_max_drawdown",
-                "after_tax_annual_return", "bench_after_tax_annual_return", "p_value", "halted", "looks_ahead", "error")
+                "after_tax_annual_return", "bench_after_tax_annual_return", "p_value", "luck_p", "halted", "looks_ahead", "error")
 LIST_COLUMNS = ("symbol", "name", "total_return", "sharpe", "max_drawdown", "trades", "bench_total_return", "bench_sharpe", "beat", "error")
 SAVED_COLUMNS = ("id", "strategy", "target", "params", "start", "end", *CORE, "bench_total_return", "bench_sharpe", "deflated_sharpe",
                  "n_trials", "beat")
@@ -73,7 +73,7 @@ def _test_row(answer: dict) -> dict:
     """Bir testin tablo satırı: ölçüler, denenen günler, vergi sonrası, düşüş sınırında durma ve geleceğe bakma."""
     net = answer.get("after_costs") or {}
     return {**_measures(answer), "history_id": answer.get("history_id"), "p_value": (answer.get("sharpe_test") or {}).get("p_value"),
-            "looks_ahead": answer.get("lookahead"), "halted": (answer.get("risk") or {}).get("halted"),
+            "luck_p": (answer.get("chance") or {}).get("p"), "looks_ahead": answer.get("lookahead"), "halted": (answer.get("risk") or {}).get("halted"),
             "tested_from": answer.get("tested_from"), "tested_to": answer.get("tested_to"),
             "after_tax_annual_return": net.get("annual_return"), "bench_after_tax_annual_return": net.get("benchmark_annual_return")}
 
@@ -147,7 +147,7 @@ def single_test(answer: dict, trades: int) -> dict:
 
 def comparison(answer: dict) -> dict:
     rows = [{**row, **_test_row(row)} for row in answer["rows"]]
-    columns = ("name", "timeframe", "params", "history_id", *CORE, "p_value", "deflated_sharpe", "verdict", "halted", "looks_ahead", "error")
+    columns = ("name", "timeframe", "params", "history_id", *CORE, "p_value", "luck_p", "deflated_sharpe", "verdict", "halted", "looks_ahead", "error")
     return brief({key: value for key, value in answer.items() if key not in ("benchmark_equity", "rows")} | table(rows, columns))
 
 

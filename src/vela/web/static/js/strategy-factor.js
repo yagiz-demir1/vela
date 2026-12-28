@@ -6,6 +6,7 @@
 // `data-faktor-gorunum`da yazar; liste, oran, yön ve N iki kenardaki sekmede ortaktır.
 
 import { fetchFactorRatios, fetchUniverses, postFactorCurrent, postStrategyFactor } from './api.js';
+import { chanceNote } from './chance-note.js';
 import { decimal, formatVolume, isMissing, isoDay, percent, tone, withPercent } from './format.js';
 import { $, bigFigure, element, messageRow, setBoxStatus } from './dom.js';
 import { ownText } from './event-parts.js';
@@ -227,6 +228,8 @@ function renderNotes(result) {
   if (failures.children.length) warnings.push(`${Object.keys(errors).length} hisse ölçülemedi`);
   const failed = Object.keys(result.failed ?? {});
   if (failed.length) notes.push(`Verisi yüklenemeyen: ${failed.join(', ')}`);
+  const chance = chanceNote(result.chance); // G-960: bütün denemelerle; özetteki olasılık yalnız bu testin dönemleridir
+  if (chance) notes.push(chance.text);
   notes.push(...result.notes);
   notes.push(`Final dönemi (${isoDay(result.cutoff)} ve sonrası) kullanılmadı. `
     + `Ekrandan yapılan geliştirme denemesi: ${result.trials ?? '?'}.`);

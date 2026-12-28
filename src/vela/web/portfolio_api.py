@@ -34,6 +34,7 @@ from vela.indicators.coverage import flat_notes, late_notes, roll_notes
 from vela.metrics import finite_or_none, hit_rate, trade_count
 from vela.metrics.trades import net_trade_returns, profit_factor
 from vela.research import bars
+from vela.research.chance import screen_chance
 from vela.research.evaluate import members_only, weekly_points
 from vela.results.db import log_screen_trials, screen_trials
 from vela.strategies import sandbox
@@ -237,6 +238,25 @@ def pooled_ratios(closes: pd.DataFrame, weights: list[pd.DataFrame], sleeves: li
             "trades": int(sum(trade_count(series) for positions in sleeves for series in positions.values()))}
 
 
+def log_sleeves(results_db: str, names: list[str], sleeves: list[Sleeve], first_day: str, last_day: str) -> list[str]:
+    """Her kol bir deneme sayılır; yazılamazsa sonuca eklenecek not döner."""
+    return log_screen_trials(results_db, [
+        {"ticker": sleeve.target, "strategy": f"python:{name}", "params": {},
+         "start": first_day, "end": last_day, "period": "gelistirme", "source": "ekran"}
+        for name, sleeve in zip(names, sleeves)])
+
+
+def mix_chance(results_db: str, body: PortfolioTest, targets: list[dict], sleeves: list[dict], equity: pd.Series,
+               benchmark: pd.Series, idle: pd.Series | None) -> dict | None:
+    """G-960: karmanın şans olasılığı. Hesap ve tek başına her kol ayrı denemedir; kolların `hold`u (al-tut eğrisi, boştaki
+    paranın getirisi) burada alınır, cevaba girmez."""
+    common = {"cost_bps": body.cost_bps, "assumptions": body.assumptions.model_dump(), "risk": body.risk.model_dump()}
+    own = [{"code": sleeve.code, "symbols": sorted(target["symbols"]), **common} for sleeve, target in zip(body.sleeves, targets)]
+    account = {"sleeves": own, "weights": [sleeve["weight"] for sleeve in sleeves]}
+    return screen_chance(results_db, account, weekly_points(equity), weekly_points(benchmark), idle,
+                         others=[(key, sleeve["curve"], *sleeve.pop("hold")) for key, sleeve in zip(own, sleeves)])
+
+
 def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], results_db: str,
                               prefetch: Callable[[list[str]], None] = lambda symbols: None,
                               check_own_page: Callable[[Request], None], runner: Callable | None = None) -> None:
@@ -407,6 +427,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                             **pooled_ratios(prices, [own_weights[own]], [chosen], costs)},
                 "benchmark": summary_metrics(bench["equity"], sleeve_base),
                 "curve": weekly_points(alone["equity"]),
+                "hold": (weekly_points(bench["equity"]), earned(with_slots(cash_returns, benchmarks[index]))),  # `mix_chance` alır
             })
 
         shared, held = combine_weights(slots, allocation), combine_weights(benchmarks, allocation)
@@ -448,12 +469,11 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         if real_info is None:
             notes.append(real_note)
         first_day, last_day = closes.index[0].date().isoformat(), closes.index[-1].date().isoformat()
-        notes += log_screen_trials(results_db, [
-            {"ticker": sleeve.target, "strategy": f"python:{name}", "params": {},
-             "start": first_day, "end": last_day, "period": "gelistirme", "source": "ekran"}
-            for name, sleeve in zip(names, body.sleeves)])
+        notes += log_sleeves(results_db, names, body.sleeves, first_day, last_day)
 
         return {
+            "chance": mix_chance(results_db, body, targets, sleeves_out, account["equity"], account_bench["equity"],
+                                 earned(with_slots(cash_returns, held))),
             "sleeves": sleeves_out,
             "portfolio": portfolio,
             "benchmark": benchmark,

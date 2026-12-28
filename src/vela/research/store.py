@@ -9,17 +9,14 @@
 
 import json
 import sqlite3
-import struct
 import zlib
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
-import numpy as np
-
 from vela.validation.cross_symbol import beats
-from vela.validation.luck import Timing, timing_returns
+from vela.validation.luck import Timing, pack_timing, timing_returns, unpack_timing
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS research_sessions (
@@ -167,18 +164,13 @@ def tried_codes(db_path: str, universe: list[str], source: str, former: list[str
         row["cost_bps"], json.loads(row["assumptions"]) if row["assumptions"] else None)}
 
 
-def _pack(timing: Timing | None) -> bytes:
-    """Haftalık getiri → ikili kayıt (ilk hafta + float32 değerler); ölçülemeyen aday boş kayıttır."""
-    return b"" if timing is None else struct.pack("<i", timing[0]) + timing[1].astype("<f4").tobytes()
-
-
 def add_candidate(db_path: str, session_id: int, name: str | None, code: str, error: str | None = None,
                   result: dict | None = None) -> int:
     curves = timing = None
     if result and "curves" in result:
         cash = result["curves"].get("cash_equity")  # sadece şans testi için; saklanan eğrilere girmez
         result = {**result, "curves": {key: value for key, value in result["curves"].items() if key != "cash_equity"}}
-        timing = _pack(timing_returns(result["curves"]["equity"], result["curves"]["benchmark_equity"], cash))
+        timing = pack_timing(timing_returns(result["curves"]["equity"], result["curves"]["benchmark_equity"], cash))
         packed = result["curves"]
         if trades := (result.get("details") or {}).get("trade_list"):  # G-1820: en uzun bölüm eğrilerle sıkışık saklanır
             packed = {**packed, "trade_list": trades}
@@ -431,7 +423,7 @@ def missing_timing(db_path: str) -> list[int]:
 
 def set_timing(db_path: str, candidate_id: int, timing: Timing | None) -> None:
     with closing(_connect(db_path)) as conn:
-        conn.execute("UPDATE research_candidates SET timing = ? WHERE id = ?", (_pack(timing), candidate_id))
+        conn.execute("UPDATE research_candidates SET timing = ? WHERE id = ?", (pack_timing(timing), candidate_id))
         conn.commit()
 
 
@@ -446,8 +438,7 @@ def timings(db_path: str) -> list[tuple[int, Timing]]:
     """Ölçülebilen bütün adaylar: (id, haftalık getiri)."""
     with closing(_connect(db_path)) as conn:
         rows = conn.execute("SELECT id, timing FROM research_candidates WHERE LENGTH(timing) > 0 ORDER BY id").fetchall()
-    return [(row["id"], (struct.unpack_from("<i", row["timing"])[0], np.frombuffer(row["timing"], "<f4", offset=4)))
-            for row in rows]
+    return [(row["id"], unpack_timing(row["timing"])) for row in rows]
 
 
 def progress(db_path: str, session_id: int) -> dict:

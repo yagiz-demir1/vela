@@ -3,6 +3,7 @@
 // Sadece geliştirme dönemi (final testi tek sembolde yapılır); her sembol bir deneme sayılır.
 
 import { fetchUniverses, postStrategyBatch } from './api.js';
+import { chanceNote } from './chance-note.js';
 import { percent, decimal, tone, isoDay } from './format.js';
 import { $, element, card, statRow, setBoxStatus, fillUniverses, resultNote } from './dom.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
@@ -94,6 +95,8 @@ function renderNotes(result) {
     const listed = result.failed.map((symbol) => (reasons[symbol] ? `${symbol} (${reasons[symbol]})` : symbol));
     notes.push(element('p', 'not', `Test edilemeyen semboller: ${listed.join('; ')}`));
   }
+  const chance = chanceNote(result.chance, result.lookahead); // G-960: listenin portföyü tek deneme
+  if (chance) notes.push(element('p', chance.warning ? 'uyari-kutusu' : 'not', chance.text));
   notes.push(
     element('p', 'not', '"Al-tut\'tan iyi": Sharpe, alıp tutmaktan yüksek. Portföy: sembollere eşit pay, '
       + 'pozisyonda olmayan pay nakitte; al-tut: eşit pay.'),
