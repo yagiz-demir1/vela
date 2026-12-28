@@ -50,3 +50,23 @@ def test_sector_of_a_turkish_stock_is_read_from_the_turkish_press():
 def test_turkish_capital_i_is_read():
     assert market_names.find("tr", "BİST 100 güne yükselişle başladı") == ["TR"]
     assert market_names.find("tr", "BANKA HİSSELERİ yükseldi") == ["TR/Banka"]
+
+
+@pytest.mark.parametrize("area, title, named", [
+    ("Yarı iletken", "Chip stocks slide on export curbs", True),
+    ("Yarı iletken", "Chipmakers tumble on new export curbs", True),
+    ("Banka", "Banking sector sinks after SVB collapse", True),
+    ("Havayolu", "Airlines slump as fuel costs soar", True),
+    ("Yarı iletken", "Micron fuels chip stock rally", True),
+    ("Perakende", "Dyson offered at a lower price than most retailers", False),
+    ("İlaç", "Healthcare industry: surgeons and tankers on new routes", False),
+    ("TR/Banka", "Bankacılık sektörü sert düştü", True),
+    ("TR/Enerji", "Enerji hisseleri değer kazandı", True),
+    ("TR/Gayrimenkul", "GYO'lar günü yükselişle kapattı", True),
+    ("Yarı iletken", "Chipmaker opens a new office", False),
+    ("Yarı iletken", "Chipmaker shares roadmap for new plant", False),
+    ("Perakende", "Retailers share holiday hours", False),
+    ("Yarı iletken", "Airline stocks drop after airspace closure", False),
+])
+def test_sector_headline_must_tell_how_the_sector_moved(area, title, named):
+    assert market_names.tells_move(area, title) is named

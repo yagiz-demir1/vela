@@ -1,0 +1,1199 @@
+[
+ {
+  "day": "2026-11-23",
+  "markets": [
+   "US"
+  ],
+  "title": {
+   "tr": "Jensen Huang Nvidia'nın başına döndü",
+   "en": "Jensen Huang returns as Nvidia's CEO",
+   "de": "Jensen Huang kehrt an die Nvidia-Spitze zurück"
+  },
+  "why": {
+   "tr": "Dönüş haberi, bir haftada %23 düşen Nvidia'yı %31 yükseltti ve borsayı yukarı taşıdı.",
+   "en": "The return lifted Nvidia 31% after a week in which it had lost 23%, and carried the market higher.",
+   "de": "Die Rückkehr hob Nvidia um 31 %, nachdem die Aktie in einer Woche 23 % verloren hatte, und zog den Markt nach oben."
+  },
+  "sources": [
+   "https://www.bostonglobe.com/2026/11/23/business/us-stocks-markets-nvidia/"
+  ]
+ },
+ {
+  "day": "2026-11-20",
+  "markets": [
+   "US",
+   "DE"
+  ],
+  "title": {
+   "tr": "Nvidia'da muhasebe incelemesi haberi",
+   "en": "Report of an accounting probe at Nvidia",
+   "de": "Bericht über Bilanzprüfung bei Nvidia"
+  },
+  "why": {
+   "tr": "Habere faiz artışı korkusu ve yapay zekâ hisselerinin pahalı olduğu kaygısı eklendi. Nvidia %13 düştü, temel tüketim hisseleri dayandı.",
+   "en": "Fears of rate rises and worries about AI valuations added to the report. Nvidia fell 13%, while consumer staples held up.",
+   "de": "Zum Bericht kamen Angst vor Zinserhöhungen und Sorgen über die KI-Bewertungen. Nvidia fiel um 13 %, Basiskonsumwerte hielten sich."
+  },
+  "sources": [
+   "https://www.ig.com/uk/news-and-trade-ideas/what-held-up-when-wall-street-sold-off-261125"
+  ]
+ },
+ {
+  "day": "2026-11-05",
+  "markets": [
+   "US"
+  ],
+  "title": {
+   "tr": "Yapay zekâ hisselerinde sert satış",
+   "en": "Brutal selloff in AI stocks",
+   "de": "Heftiger Ausverkauf bei KI-Aktien"
+  },
+  "why": {
+   "tr": "Pahalı borçlanma yüzünden veri merkezi yapımının yavaşlamasından korkuldu; Demokratların kazanması da durdurma ihtimalini artırdı. AMD %17, Nvidia %9 düştü.",
+   "en": "Investors feared that costly borrowing slows data-centre building; the Democratic wins raised the chance of pauses. AMD fell 17%, Nvidia 9%.",
+   "de": "Anleger fürchteten, dass teure Kredite den Bau von Rechenzentren bremsen; der Sieg der Demokraten erhöhte die Chance auf Baustopps. AMD fiel um 17 %, Nvidia um 9 %."
+  },
+  "sources": [
+   "https://www.boston.com/news/national-news/2026/11/05/a-brutal-sell-off-for-ai-stocks-sends-wall-street-reeling-and-the-sp-500-tumbles-4-4/"
+  ]
+ },
+ {
+  "day": "2026-11-04",
+  "markets": [
+   "US",
+   "DE"
+  ],
+  "title": {
+   "tr": "ABD ara seçimi: Kongre Demokratlara geçti",
+   "en": "US midterms: Democrats take Congress",
+   "de": "US-Zwischenwahl: Kongress an die Demokraten"
+  },
+  "why": {
+   "tr": "Seçim belirsizliği kalktı; daha az vergi indirimi ve büyük harcama beklentisi 10 yıllık tahvil faizini düşürdü. Yapay zekâ veri merkezi şirketleri düştü.",
+   "en": "Election uncertainty was removed, and expectations of fewer tax cuts and big spending plans lowered the 10-year yield. AI data-centre firms fell.",
+   "de": "Die Unsicherheit der Wahl fiel weg; die Erwartung von weniger Steuersenkungen und Ausgaben drückte die 10-jährige Rendite. KI-Rechenzentrumsfirmen fielen."
+  },
+  "sources": [
+   "https://www.ii.co.uk/analysis-commentary/wall-street-rallies-hard-midterm-uncertainty-removed-ii540799"
+  ]
+ },
+ {
+  "day": "2026-10-30",
+  "markets": [
+   "US"
+  ],
+  "title": {
+   "tr": "Yapay zekâ hisselerinde satış derinleşti",
+   "en": "Selloff in AI stocks deepens",
+   "de": "Ausverkauf bei KI-Aktien weitet sich aus"
+  },
+  "why": {
+   "tr": "Yapay zekâ yatırımlarının fiyatları fazla şişirdiği kaygısı büyüdü. Intel zayıf kâr beklentisi sonrası %29 düştü.",
+   "en": "Worries grew that AI investment had pushed prices too high. Intel fell 29% after a weak profit forecast.",
+   "de": "Die Sorge wuchs, dass KI-Investitionen die Kurse zu hoch getrieben haben. Intel fiel nach schwacher Gewinnprognose um 29 %."
+  },
+  "sources": [
+   "https://www.dtnpf.com/agriculture/web/ag/news/world-policy/article/2026/10/30/wall-street-drops-worst-day-since"
+  ]
+ },
+ {
+  "day": "2026-06-05",
+  "markets": [
+   "US"
+  ],
+  "title": {
+   "tr": "Broadcom'un çip beklentisi zayıf kaldı",
+   "en": "Broadcom's chip outlook disappoints",
+   "de": "Broadcoms Chip-Ausblick enttäuscht"
+  },
+  "why": {
+   "tr": "Zayıf beklenti teknoloji hisselerini düşürdü; güçlü mayıs istihdamı da Fed'in faiz artırabileceği konuşmalarını büyüttü.",
+   "en": "The weak outlook hit technology stocks, and strong May jobs data fed talk of a Fed rate rise.",
+   "de": "Der schwache Ausblick traf Technologiewerte; starke Arbeitsmarktdaten nährten Spekulationen über eine Zinserhöhung der Fed."
+  },
+  "sources": [
+   "https://www.nasdaq.com/articles/stocks-tumble-tech-weakness-and-fed-rate-hike-speculation"
+  ]
+ },
+ {
+  "day": "2026-05-22",
+  "markets": [
+   "TR"
+  ],
+  "title": {
+   "tr": "Butlan satışlarının ardından tepki alımı",
+   "en": "Rebound after the court-ruling selloff",
+   "de": "Erholung nach dem Ausverkauf"
+  },
+  "why": {
+   "tr": "Tek bir sebep gösterilmedi: sabahki düşüşten sonra geniş alım geldi, ABD–İran görüşmelerine ilişkin iyimserlik destekledi.",
+   "en": "No single reason was given: broad buying followed an early dip, helped by optimism about US–Iran talks.",
+   "de": "Kein einzelner Grund wurde genannt: Nach frühem Minus kamen breite Käufe, gestützt von Optimismus zu den Gesprächen zwischen USA und Iran."
+  },
+  "sources": [
+   "https://uzmanpara.milliyet.com.tr/uzmanpara/son-dakika-borsa-istanbulda-rekor-kapanis-bist-100-endeksi-yuzde-4-89-yukseldi-7592850"
+  ]
+ },
+ {
+  "day": "2026-05-21",
+  "markets": [
+   "TR"
+  ],
+  "title": {
+   "tr": "CHP için mutlak butlan kararı",
+   "en": "Court voids CHP's congress",
+   "de": "Gericht erklärt CHP-Kongress für nichtig"
+  },
+  "why": {
+   "tr": "Karar siyasi belirsizliği büyüttü, işlemler devre kesiciyle durdu. Banka hisseleri %8,6 düştü.",
+   "en": "The ruling deepened political uncertainty, and circuit breakers halted trading. Bank stocks fell 8.6%.",
+   "de": "Das Urteil vergrößerte die politische Unsicherheit, der Handel wurde unterbrochen. Bankaktien fielen um 8,6 %."
+  },
+  "sources": [
+   "https://www.bloomberght.com/butlan-karari-sonrasi-piyasada-sert-hareketler-3778344",
+   "https://www.ntv.com.tr/ntvpara/borsa-devre-kesti-islemler-gecici-olarak-durduruldu-1725360"
+  ]
+ },
+ {
+  "day": "2026-04-08",
+  "markets": [
+   "US",
+   "DE",
+   "TR"
+  ],
+  "title": {
+   "tr": "ABD ve İran iki haftalık ateşkes ilan etti",
+   "en": "US and Iran agree a two-week ceasefire",
+   "de": "USA und Iran vereinbaren zweiwöchige Waffenruhe"
+  },
+  "why": {
+   "tr": "Ateşkes petrolü %16 düşürdü ve enerji krizi korkusunu hafifletti. Havayolu ve gemi turizmi hisseleri öne çıktı.",
+   "en": "The ceasefire sent oil down 16% and eased fears of an energy crisis. Airlines and cruise lines led the gains.",
+   "de": "Die Waffenruhe ließ Öl um 16 % fallen und milderte die Angst vor einer Energiekrise. Airlines und Kreuzfahrtaktien führten."
+  },
+  "sources": [
+   "https://globalnews.ca/news/11769238/wall-street-global-markets-soar/"
+  ]
+ },
+ {
+  "day": "2026-03-31",
+  "markets": [
+   "US"
+  ],
+  "title": {
+   "tr": "İran savaşının bitebileceği umudu",
+   "en": "Hopes that the Iran war may end",
+   "de": "Hoffnung auf ein Ende des Iran-Kriegs"
+  },
+  "why": {
+   "tr": "Trump'ın harekâtı bitirmeye istekli olduğu haberi ve İran'dan gelen işaret petrolü düşürdü, hisselere alım getirdi.",
+   "en": "Reports that Trump was willing to end the campaign and a signal from Iran lowered oil and brought buyers to stocks.",
+   "de": "Berichte über Trumps Bereitschaft, den Einsatz zu beenden, und ein Signal aus Iran drückten Öl und brachten Käufer."
+  },
+  "sources": [
+   "https://www.wect.com/2026/03/31/dow-surges-more-than-1100-points-wall-street-soars-its-best-day-since-last-spring/?outputType=amp"
+  ]
+ },
+ {
+  "day": "2026-03-19",
+  "markets": [
+   "DE"
+  ],
+  "title": {
+   "tr": "Katar ve Suudi enerji tesisleri vuruldu",
+   "en": "Energy sites in Qatar and Saudi Arabia hit",
+   "de": "Energieanlagen in Katar und Saudi-Arabien getroffen"
+  },
+  "why": {
+   "tr": "İran'ın füzeleri Brent petrolünü 115 dolara taşıdı. En çok düşenlerden biri Vonovia oldu, Rheinmetall yükseldi.",
+   "en": "Iran's missiles took Brent oil to 115 dollars. Vonovia was among the biggest losers, while Rheinmetall rose.",
+   "de": "Irans Raketen trieben Brent auf 115 Dollar. Vonovia gehörte zu den größten Verlierern, Rheinmetall stieg."
+  },
+  "sources": [
+   "https://www.cash.ch/news/markte-dax-taucht-nach-angriff-auf-energieanlagen-in-nahost-ab-920283"
+  ]
+ },
+ {
+  "day": "2026-03-10",
+  "markets": [
+   "DE"
+  ],
+  "title": {
+   "tr": "Trump: İran savaşı neredeyse bitti",
+   "en": "Trump: Iran war as good as over",
+   "de": "Trump: Iran-Krieg so gut wie beendet"
+  },
+  "why": {
+   "tr": "Savaşın çabuk biteceği umudu petrol fiyatını düşürdü. Yükselişin başını çip hisseleri çekti.",
+   "en": "Hopes for a quick end to the war lowered oil prices. Chip stocks led the gains.",
+   "de": "Die Hoffnung auf ein schnelles Kriegsende drückte den Ölpreis. Chipwerte führten die Gewinne an."
+  },
+  "sources": [
+   "https://www.cash.ch/news/aktien-frankfurt-schluss-dax-erholt-sich-mit-olpreis-ruckgang-917116"
+  ]
+ },
+ {
+  "day": "2026-03-03",
+  "markets": [
+   "DE"
+  ],
+  "title": {
+   "tr": "İran savaşı enerji krizi korkusu yarattı",
+   "en": "Iran war raises fear of an energy crisis",
+   "de": "Iran-Krieg weckt Angst vor Energiekrise"
+  },
+  "why": {
+   "tr": "Petrol ve gaz fiyatları yükseldi; Hürmüz Boğazı'ndan geçen sıvı gazın kesilmesinden korkuldu.",
+   "en": "Oil and gas prices rose, and investors feared that liquefied gas shipments through the Strait of Hormuz would stop.",
+   "de": "Öl und Gas verteuerten sich; Anleger fürchteten einen Ausfall der Flüssiggaslieferungen durch die Straße von Hormus."
+  },
+  "sources": [
+   "https://www.cash.ch/news/aktien-frankfurt-schluss-dax-talfahrt-wegen-iran-krieg-geht-weiter-914463"
+  ]
+ },
+ {
+  "day": "2026-03-02",
+  "markets": [
+   "DE"
+  ],
+  "title": {
+   "tr": "İran savaşı başladı, petrol sıçradı",
+   "en": "Iran war begins, oil jumps",
+   "de": "Iran-Krieg beginnt, Öl springt"
+  },
+  "why": {
+   "tr": "Savaş ve Katar'daki kesintiler petrolü yükseltti. Tui ve Lufthansa sert düştü, konteyner taşıyıcısı Hapag-Lloyd %10 yükseldi.",
+   "en": "The war and outages in Qatar drove oil higher. Tui and Lufthansa fell sharply, while shipping line Hapag-Lloyd rose 10%.",
+   "de": "Der Krieg und Ausfälle in Katar trieben Öl nach oben. Tui und Lufthansa fielen stark, die Reederei Hapag-Lloyd stieg um 10 %."
+  },
+  "sources": [
+   "https://www.deraktionaer.de/artikel/indizes/dax-verliert-26-prozent-iran-krieg-trifft-stimmung-hart-20396377.html"
+  ]
+ },
+ {
+  "day": "2026-02-06",
+  "markets": [
+   "US"
+  ],
+  "title": {
+   "tr": "Çip hisseleri toparlandı, Dow 50.000'i aştı",
+   "en": "Chip stocks rebound, Dow tops 50,000",
+   "de": "Chipwerte erholen sich, Dow über 50.000"
+  },
+  "why": {
+   "tr": "Müşterilerin yapay zekâ harcamalarını sürdüreceği umudu çip hisselerine alım getirdi. Bitcoin'in toparlanması kripto şirketlerini de yükseltti.",
+   "en": "Hopes that customers will keep spending on AI lifted chip stocks. Bitcoin's recovery also raised crypto companies.",
+   "de": "Die Hoffnung auf weitere KI-Ausgaben der Kunden hob Chipwerte. Die Erholung von Bitcoin zog auch Kryptofirmen nach oben."
+  },
+  "sources": [
+   "https://fortune.com/2026/02/06/stock-market-today-dow-50000-chips-airlines-rebound-gold-silver-bitcoin/"
+  ]
+ },
+ {
+  "day": "2026-01-29",
+  "markets": [
+   "DE"
+  ],
+  "title": {
+   "tr": "SAP hisseleri çöktü",
+   "en": "SAP shares plunge",
+   "de": "SAP stürzt ab"
+  },
+  "why": {
+   "tr": "SAP'nin zayıf sonuç ve beklentisi Dax'taki kaybın yaklaşık yarısını tek başına açıkladı; ABD–İran gerginliği de baskı yaptı.",
+   "en": "Weak results and guidance from SAP accounted for nearly half of the DAX's loss; US–Iran tension also weighed.",
+   "de": "SAPs schwache Zahlen und Aussichten machten fast die Hälfte des Dax-Verlusts aus; auch die Spannung zwischen USA und Iran belastete."
+  },
+  "sources": [
+   "https://www.cash.ch/news/aktien-frankfurt-schluss-sap-verlust-und-geopolitik-belasten-dax-schwer-903798"
+  ]
+ },
+ {
+  "day": "2026-01-20",
+  "markets": [
+   "US"
+  ],
+  "title": {
+   "tr": "Trump Grönland için Avrupa'yı vergiyle tehdit etti",
+   "en": "Trump threatens Europe with tariffs over Greenland",
+   "de": "Trump droht Europa wegen Grönland mit Zöllen"
+  },
+  "why": {
+   "tr": "Sekiz Avrupa ülkesine yönelik tehdit ticaret savaşı kaygısını yeniden büyüttü.",
+   "en": "The threat against eight European countries revived worries about a trade war.",
+   "de": "Die Drohung gegen acht europäische Länder ließ die Sorge vor einem Handelskrieg wieder wachsen."
+  },
+  "sources": [
+   "https://wtop.com/news/2026/01/sp-500-sinks-2-1-as-trump-threatens-to-impose-new-tariffs-on-europe-in-standoff-over-greenland"
+  ]
+ },
+ {
+  "day": "2025-10-10",
+  "markets": [
+   "US"
+  ],
+  "title": {
+   "tr": "Trump Çin'e çok daha yüksek vergi tehdidinde bulundu",
+   "en": "Trump threatens China with much higher tariffs",
+   "de": "Trump droht China mit deutlich höheren Zöllen"
+  },
+  "why": {
+   "tr": "Tehdit, Çin'in nadir toprak elementi kısıtlamalarına yanıttı ve ticaret savaşı korkusunu geri getirdi.",
+   "en": "The threat answered China's limits on rare earths and brought back fears of a trade war.",
+   "de": "Die Drohung war eine Antwort auf Chinas Grenzen für Seltene Erden und weckte die Angst vor einem Handelskrieg neu."
+  },
+  "sources": [
+   "https://www.boston.com/news/business/2025/10/10/wall-street-drops-to-its-worst-day-since-april-after-trumps-threats-of-tariffs-shatter-its-calm/"
+  ]
+ },
+ {
+  "day": "2025-09-15",
+  "markets": [
+   "TR"
+  ],
+  "title": {
+   "tr": "CHP kurultay davası 24 Ekim'e ertelendi",
+   "en": "Court postpones CHP congress case to 24 October",
+   "de": "CHP-Verfahren auf 24. Oktober vertagt"
+  },
+  "why": {
+   "tr": "Kararın ertelenmesi, piyasanın korktuğu olumsuz sonucu öteledi; endeks 11.000 puana döndü.",
+   "en": "The delay put off the negative outcome that markets had feared, and the index returned to 11,000 points.",
+   "de": "Die Vertagung schob das befürchtete negative Urteil auf; der Index kehrte auf 11.000 Punkte zurück."
+  },
+  "sources": [
+   "https://www.bloomberght.com/borsa-chp-davasinin-ertelenmesiyle-yukseldi-3757131",
+   "https://www.cnbce.com/borsa/borsada-yuzde-6-artisla-kapanis-yeniden-11-bin-puani-gordu-15-eylul-2025-h17176"
+  ]
+ },
+ {
+  "day": "2025-09-02",
+  "markets": [
+   "TR"
+  ],
+  "title": {
+   "tr": "Mahkeme CHP İstanbul kongresini iptal etti",
+   "en": "Court annuls CHP's Istanbul congress",
+   "de": "Gericht annulliert CHP-Kongress in Istanbul"
+  },
+  "why": {
+   "tr": "Karar siyasi risk kaygısını artırdı; aynı gün açıklanan enflasyon da beklentiyi aştı. Banka hisseleri yaklaşık %6 düştü.",
+   "en": "The ruling raised worries about political risk, and inflation published the same day beat forecasts. Bank stocks fell about 6%.",
+   "de": "Das Urteil schürte Sorgen über politische Risiken, zugleich lag die Inflation über den Prognosen. Bankaktien fielen um rund 6 %."
+  },
+  "sources": [
+   "https://www.turkishminute.com/2025/09/03/istanbul-stocks-fall-after-court-removes-opposition-leaders-and-inflation-exceeds-forecasts/"
+  ]
+ },
+ {
+  "day": "2025-09-02",
+  "markets": [
+   "DE"
+  ],
+  "title": {
+   "tr": "Tahvil faizleri ve Fransa'nın borcu korkuttu",
+   "en": "Bond yields and French debt worry investors",
+   "de": "Anleiherenditen und Frankreichs Schulden belasten"
+  },
+  "why": {
+   "tr": "Yükselen tahvil faizleri, Fransa'nın borç sorunu, Fed'e ilişkin belirsizlik ve ABD vergileri birlikte sayıldı.",
+   "en": "Rising bond yields, French debt concerns, uncertainty over the Fed and US tariffs were named together.",
+   "de": "Steigende Anleiherenditen, Frankreichs Schulden, Unsicherheit über die Fed und US-Zölle wurden zusammen genannt."
+  },
+  "sources": [
+   "https://www.boerse-online.de/nachrichten/aktien/kursrutsch-im-dax-deutscher-aktien-leitindex-verliert-ueber-2-prozent-nach-geopolitischen-sorgen-20385788.html"
+  ]
+ },
+ {
+  "day": "2025-08-22",
+  "markets": [
+   "US"
+  ],
+  "title": {
+   "tr": "Powell faiz indirimi işareti verdi",
+   "en": "Powell hints at rate cuts",
+   "de": "Powell deutet Zinssenkungen an"
+  },
+  "why": {
+   "tr": "Fed Başkanı'nın faiz indirimi gelebileceğini ima etmesi alım getirdi. En çok küçük şirketler yükseldi.",
+   "en": "The Fed chair hinted that rate cuts may be coming, which brought buyers. Smaller companies gained most.",
+   "de": "Der Fed-Chef deutete mögliche Zinssenkungen an, das brachte Käufer. Kleinere Firmen gewannen am stärksten."
+  },
+  "sources": [
+   "https://www.pbs.org/newshour/economy/wall-street-rallies-over-hopes-that-the-federal-reserve-will-lower-interest-rates"
+  ]
+ },
+ {
+  "day": "2025-08-01",
+  "markets": [
+   "DE"
+  ],
+  "title": {
+   "tr": "Yeni ABD gümrük vergileri ve durgunluk korkusu",
+   "en": "New US tariffs and recession fears",
+   "de": "Neue US-Zölle und Konjunkturängste"
+  },
+  "why": {
+   "tr": "Trump'ın vergi adımlarına büyüyen durgunluk korkusu ve şirketlerin kâr uyarıları eklendi. Daimler Truck %6 düştü.",
+   "en": "Growing recession fears and company profit warnings added to Trump's tariff moves. Daimler Truck fell 6%.",
+   "de": "Zu Trumps Zollschritten kamen Rezessionsängste und Gewinnwarnungen. Daimler Truck fiel um 6 %."
+  },
+  "sources": [
+   "https://www.boersen-zeitung.de/kapitalmaerkte/dax-bricht-aufgrund-von-zoellen-und-konjunkturaengsten-ein"
+  ]
+ },
+ {
+  "day": "2025-06-30",
+  "markets": [
+   "TR"
+  ],
+  "title": {
+   "tr": "CHP kurultay davası 8 Eylül'e ertelendi",
+   "en": "Court postpones CHP congress case to 8 September",
+   "de": "CHP-Verfahren auf 8. September vertagt"
+  },
+  "why": {
+   "tr": "Erteleme siyasi belirsizliği azalttı, temmuzda faiz indirimi beklentisi de alımları destekledi. Bankalar %9,3 yükseldi.",
+   "en": "The delay eased political uncertainty, and hopes for a July rate cut supported buying. Banks gained 9.3%.",
+   "de": "Die Vertagung senkte die politische Unsicherheit, Hoffnung auf eine Zinssenkung im Juli stützte. Banken gewannen 9,3 %."
+  },
+  "sources": [
+   "https://www.cnbce.com/borsa/bist100-ve-bankacilik-endeksinde-kurultay-yukselisi-30-haziran-2025-h14436"
+  ]
+ },
+ {
+  "day": "2025-04-10",
+  "markets": [
+   "DE",
+   "UK",
+   "JP"
+  ],
+  "title": {
+   "tr": "Trump gümrük vergilerini 90 gün erteledi",
+   "en": "Trump pauses tariffs for 90 days",
+   "de": "Trump setzt Zölle für 90 Tage aus"
+  },
+  "why": {
+   "tr": "ABD'de borsa kapanmadan açıklanan ertelemeye Avrupa ve Asya bir gün sonra tepki verebildi.",
+   "en": "Europe and Asia could react to the pause, announced during the US session, only a day later.",
+   "de": "Auf die während des US-Handels verkündete Pause konnten Europa und Asien erst einen Tag später reagieren."
+  },
+  "sources": [
+   "https://en.wikipedia.org/wiki/2025_stock_market_crash"
+  ]
+ },
+ {
+  "day": "2025-04-09",
+  "markets": [
+   "US"
+  ],
+  "title": {
+   "tr": "Trump gümrük vergilerini 90 gün erteledi",
+   "en": "Trump pauses tariffs for 90 days",
+   "de": "Trump setzt Zölle für 90 Tage aus"
+  },
+  "why": {
+   "tr": "Erteleme, Çin dışındaki ülkeler için durgunluk ve ticaret savaşı korkusunu hafifletti; satışların ardından sert alım geldi.",
+   "en": "The pause for countries other than China eased fears of recession and a trade war, and buyers rushed back.",
+   "de": "Die Pause für alle Länder außer China milderte die Angst vor Rezession und Handelskrieg; Käufer kehrten zurück."
+  },
+  "sources": [
+   "https://en.wikipedia.org/wiki/2025_stock_market_crash"
+  ]
+ },
+ {
+  "day": "2025-04-07",
+  "markets": [
+   "DE",
+   "UK",
+   "JP"
+  ],
+  "title": {
+   "tr": "Gümrük vergisi satışları üçüncü güne taştı",
+   "en": "Tariff selloff enters a third day",
+   "de": "Zoll-Ausverkauf geht in den dritten Tag"
+  },
+  "why": {
+   "tr": "Hafta sonunda geri adım gelmeyince Asya ve Avrupa borsaları haftaya sert düşüşle başladı.",
+   "en": "With no step back over the weekend, Asian and European markets opened the week with steep losses.",
+   "de": "Ohne Einlenken am Wochenende starteten Asiens und Europas Börsen mit hohen Verlusten in die Woche."
+  },
+  "sources": [
+   "https://en.wikipedia.org/wiki/2025_stock_market_crash"
+  ]
+ },
+ {
+  "day": "2025-04-04",
+  "markets": [
+   "US",
+   "DE",
+   "UK",
+   "JP"
+  ],
+  "title": {
+   "tr": "Çin ABD'ye %34 vergiyle karşılık verdi",
+   "en": "China retaliates with a 34% tariff",
+   "de": "China antwortet mit 34 % Zoll"
+  },
+  "why": {
+   "tr": "Çin'in karşı adımı ticaret savaşının büyüyeceği korkusunu artırdı; satışlar ikinci günde de sürdü.",
+   "en": "China's response deepened fears of an escalating trade war, and the selling went on for a second day.",
+   "de": "Chinas Reaktion verstärkte die Angst vor einem eskalierenden Handelskrieg; der Ausverkauf ging in den zweiten Tag."
+  },
+  "sources": [
+   "https://en.wikipedia.org/wiki/2025_stock_market_crash"
+  ]
+ },
+ {
+  "day": "2025-04-03",
+  "markets": [
+   "US",
+   "DE",
+   "UK",
+   "JP"
+  ],
+  "title": {
+   "tr": "Trump bütün ülkelere gümrük vergisi açıkladı",
+   "en": "Trump announces tariffs on all countries",
+   "de": "Trump kündigt Zölle gegen alle Länder an"
+  },
+  "why": {
+   "tr": "Beklenenden yüksek vergiler küresel ticaret savaşı ve durgunluk korkusu yarattı.",
+   "en": "Tariffs higher than expected stirred fears of a global trade war and recession.",
+   "de": "Höhere Zölle als erwartet schürten die Angst vor einem globalen Handelskrieg und einer Rezession."
+  },
+  "sources": [
+   "https://en.wikipedia.org/wiki/2025_stock_market_crash"
+  ]
+ },
+ {
+  "day": "2025-03-21",
+  "markets": [
+   "TR"
+  ],
+  "title": {
+   "tr": "Merkez Bankası gecelik faizi yükseltti",
+   "en": "Central bank raises its overnight lending rate",
+   "de": "Zentralbank hebt den Übernachtzins an"
+  },
+  "why": {
+   "tr": "Bankaların para bulma maliyetinin artması beklendi, İmamoğlu gerginliği de sürüyordu. Banka hisseleri günü %9 düşüşle bitirdi.",
+   "en": "Funding costs for banks were expected to rise while tension over İmamoğlu continued. Bank stocks lost 9% on the day.",
+   "de": "Höhere Finanzierungskosten der Banken wurden erwartet, die Spannung um İmamoğlu hielt an. Bankaktien verloren 9 %."
+  },
+  "sources": [
+   "https://www.cnbce.com/borsa/borsa-istanbul-bist-100-endeksinde-son-durum-21-mart-2025-h10800"
+  ]
+ },
+ {
+  "day": "2025-03-19",
+  "markets": [
+   "TR"
+  ],
+  "title": {
+   "tr": "Ekrem İmamoğlu gözaltına alındı",
+   "en": "Istanbul mayor İmamoğlu detained",
+   "de": "Istanbuls Bürgermeister İmamoğlu festgenommen"
+  },
+  "why": {
+   "tr": "Siyasi belirsizlik, hukuk devleti kaygısı ve yabancı yatırımcının çıkacağı korkusu satış dalgası yarattı. Banka hisseleri %9,9 düştü.",
+   "en": "Political uncertainty, worries about the rule of law and fear of foreign outflows set off a wave of selling. Bank stocks fell 9.9%.",
+   "de": "Politische Unsicherheit, Sorgen um den Rechtsstaat und Angst vor Kapitalabflüssen lösten eine Verkaufswelle aus. Bankaktien fielen um 9,9 %."
+  },
+  "sources": [
+   "https://cyprus-mail.com/2025/03/19/turkeys-lira-plunges-to-record-low-after-erdogan-rivals-detention"
+  ]
+ },
+ {
+  "day": "2025-03-10",
+  "markets": [
+   "US"
+  ],
+  "title": {
+   "tr": "Gümrük vergileri durgunluk korkusu yarattı",
+   "en": "Tariffs stir recession fears",
+   "de": "Zölle schüren Rezessionsangst"
+  },
+  "why": {
+   "tr": "Bir açıklanıp bir ertelenen vergilerin ekonomiyi durgunluğa sokmasından korkuldu. Tesla %15 düştü.",
+   "en": "Investors feared that on-and-off tariffs could push the economy into recession. Tesla fell 15%.",
+   "de": "Anleger fürchteten, das Hin und Her bei den Zöllen könnte die Wirtschaft in die Rezession treiben. Tesla fiel um 15 %."
+  },
+  "sources": [
+   "https://www.boston.com/news/business/2025/03/10/dow-drops-890-and-sp-500-sinks-2-7-percent-as-worries-deepen-about-damage-to-the-economy-from-trade-strife/"
+  ]
+ },
+ {
+  "day": "2025-03-05",
+  "markets": [
+   "DE"
+  ],
+  "title": {
+   "tr": "Almanya'da dev savunma ve altyapı paketi",
+   "en": "Germany's giant defence and infrastructure package",
+   "de": "Riesiges Finanzpaket für Verteidigung und Infrastruktur"
+  },
+  "why": {
+   "tr": "CDU/CSU ile SPD, savunma için borç frenini gevşetip 500 milyar avroluk altyapı fonu kurmayı kararlaştırdı. Savunma ve inşaat hisseleri öne çıktı.",
+   "en": "CDU/CSU and SPD agreed to ease the debt brake for defence and set up a 500 billion euro infrastructure fund. Defence and building stocks led.",
+   "de": "Union und SPD einigten sich auf eine gelockerte Schuldenbremse für Verteidigung und 500 Milliarden Euro für Infrastruktur. Rüstungs- und Bauwerte führten."
+  },
+  "sources": [
+   "https://www.boerse-online.de/dpa-afx/aktien-im-fokus-2-riesiges-finanzpaket-treibt-ruestungs-und-infrastrukturwerte-431890.html"
+  ]
+ },
+ {
+  "day": "2025-03-04",
+  "markets": [
+   "DE"
+  ],
+  "title": {
+   "tr": "ABD'nin Kanada, Meksika ve Çin gümrük vergileri başladı",
+   "en": "US tariffs on Canada, Mexico and China begin",
+   "de": "US-Zölle auf Kanada, Mexiko und China starten"
+  },
+  "why": {
+   "tr": "%25'lik vergiler ticaret savaşı korkusunu büyüttü. En sert düşüş otomotiv hisselerindeydi.",
+   "en": "The 25% tariffs stoked fears of a trade war. Car stocks fell most.",
+   "de": "Die Zölle von 25 % schürten die Angst vor einem Handelskrieg. Autowerte fielen am stärksten."
+  },
+  "sources": [
+   "https://www.boersen-zeitung.de/unternehmen-branchen/trumps-handelskrieg-laesst-dax-und-autowerte-abstuerzen"
+  ]
+ },
+ {
+  "day": "2025-03-03",
+  "markets": [
+   "DE"
+  ],
+  "title": {
+   "tr": "Savunma hisseleri Dax'ı rekora taşıdı",
+   "en": "Defence stocks take the DAX to a record",
+   "de": "Rüstungsaktien treiben Dax auf Rekord"
+  },
+  "why": {
+   "tr": "Savunma ve otomobil hisselerindeki yükselişe olumlu ekonomi verileri eklendi. Rheinmetall yaklaşık %15 yükseldi.",
+   "en": "Positive economic data added to a rally in defence stocks and carmakers. Rheinmetall gained nearly 15%.",
+   "de": "Zur Rally bei Rüstungs- und Autowerten kamen gute Konjunkturdaten. Rheinmetall gewann fast 15 %."
+  },
+  "sources": [
+   "https://www.deraktionaer.de/artikel/indizes/dax-co-neue-rekorde-rheinmetall-daimler-truck-und-airbus-deutlich-im-plus-20375957.html"
+  ]
+ },
+ {
+  "day": "2025-02-13",
+  "markets": [
+   "DE"
+  ],
+  "title": {
+   "tr": "Trump–Putin görüşmesi barış umudu doğurdu",
+   "en": "Trump–Putin call raises peace hopes",
+   "de": "Trump-Putin-Telefonat weckt Friedenshoffnung"
+  },
+  "why": {
+   "tr": "Telefon görüşmesinin ardından Ukrayna'da anlaşma umudu Dax'ı rekora taşıdı. Volkswagen ve Siemens öne çıktı.",
+   "en": "Hopes for a peace deal in Ukraine after the call took the DAX to a record. Volkswagen and Siemens stood out.",
+   "de": "Die Hoffnung auf ein Abkommen für die Ukraine trieb den Dax auf ein Rekordhoch. Volkswagen und Siemens stachen heraus."
+  },
+  "sources": [
+   "https://www.boersen-zeitung.de/kapitalmaerkte/friedenshoffnungen-geben-dax-rally-neuen-schwung"
+  ]
+ },
+ {
+  "day": "2024-12-18",
+  "markets": [
+   "US"
+  ],
+  "title": {
+   "tr": "Fed 2025 için daha az faiz indirimi öngördü",
+   "en": "Fed signals fewer rate cuts for 2025",
+   "de": "Fed stellt weniger Zinssenkungen in Aussicht"
+  },
+  "why": {
+   "tr": "Fed 2025 için dört yerine iki indirim işareti verdi; tahvil faizleri yükseldi. En çok küçük şirketler düştü.",
+   "en": "The Fed hinted at two cuts instead of four in 2025, and bond yields rose. Smaller companies fell most.",
+   "de": "Die Fed deutete für 2025 zwei statt vier Senkungen an, die Anleiherenditen stiegen. Kleinere Firmen fielen am stärksten."
+  },
+  "sources": [
+   "https://www.boston.com/news/business/2024/12/18/us-stocks-fall-sharply-and-dow-loses-1100-points-after-the-fed-hints-at-just-2-rate-cuts-for-2025/"
+  ]
+ },
+ {
+  "day": "2024-11-06",
+  "markets": [
+   "US"
+  ],
+  "title": {
+   "tr": "Trump başkanlık seçimini kazandı",
+   "en": "Trump wins the presidential election",
+   "de": "Trump gewinnt die Präsidentschaftswahl"
+  },
+  "why": {
+   "tr": "Daha az kural ve daha düşük vergi beklentisi bankaları ve kripto şirketlerini yükseltti; yenilenebilir enerji hisseleri düştü.",
+   "en": "Bets on lighter regulation and lower taxes lifted banks and crypto companies; renewable energy stocks fell.",
+   "de": "Erwartungen an weniger Regulierung und niedrigere Steuern hoben Banken und Kryptofirmen; Aktien erneuerbarer Energien fielen."
+  },
+  "sources": [
+   "https://www.thedailyrecord.com/2024/11/06/stocks-and-bitcoin-soar-after-trumps-victory-while-inflation-worries-rise/"
+  ]
+ },
+ {
+  "day": "2024-08-08",
+  "markets": [
+   "US"
+  ],
+  "title": {
+   "tr": "ABD işsizlik başvuruları beklenenden iyi",
+   "en": "US jobless claims better than expected",
+   "de": "US-Arbeitslosenanträge besser als erwartet"
+  },
+  "why": {
+   "tr": "Veri, ekonominin hızla yavaşladığı kaygısını hafifletti ve ağustos başındaki sert satışın ardından alım getirdi.",
+   "en": "The report eased worries about a fast-slowing economy and brought buyers back after the early August selloff.",
+   "de": "Die Daten milderten die Sorge vor einem schnellen Abschwung und brachten nach dem Ausverkauf Anfang August Käufer zurück."
+  },
+  "sources": [
+   "https://news.wttw.com/2024/08/08/wall-street-rallies-its-best-day-2022-encouraging-unemployment-data"
+  ]
+ },
+ {
+  "day": "2024-08-05",
+  "markets": [
+   "US",
+   "JP"
+  ],
+  "title": {
+   "tr": "Küresel satış: ABD durgunluk korkusu ve yen",
+   "en": "Global selloff: US slowdown fear and the yen",
+   "de": "Globaler Ausverkauf: US-Konjunktur und Yen"
+  },
+  "why": {
+   "tr": "Zayıf ABD istihdamı ekonominin yavaşladığı korkusunu artırdı. Japonya'nın faiz artışı, yenle borçlanıp alınan yatırımların kapatılmasını hızlandırdı.",
+   "en": "Weak US jobs data deepened slowdown fears. Japan's rate rise forced investors to unwind trades funded with borrowed yen.",
+   "de": "Schwache US-Arbeitsmarktdaten verstärkten Konjunktursorgen. Japans Zinserhöhung zwang Anleger, mit Yen finanzierte Positionen aufzulösen."
+  },
+  "sources": [
+   "https://news.wttw.com/2024/08/05/dow-sinks-1000-points-extending-global-rout-worries-deepen-about-us-economic-slowdown"
+  ]
+ },
+ {
+  "day": "2024-08-05",
+  "markets": [
+   "TR"
+  ],
+  "title": {
+   "tr": "Küresel satış Borsa İstanbul'a yayıldı",
+   "en": "Global selloff reaches Borsa Istanbul",
+   "de": "Globaler Ausverkauf erreicht Istanbul"
+  },
+  "why": {
+   "tr": "Dünya borsalarındaki sert satış, ABD'de durgunluk beklentisi ve Orta Doğu gerginliği birlikte sayıldı. İşlemler devre kesiciyle durdu.",
+   "en": "The global selloff, US recession worries and Middle East tension were named together. Circuit breakers halted trading.",
+   "de": "Der weltweite Ausverkauf, US-Rezessionssorgen und Spannungen in Nahost wurden zusammen genannt. Der Handel wurde unterbrochen."
+  },
+  "sources": [
+   "https://www.bloomberght.com/kuresel-kasirga-borsa-istanbul-u-da-sarsti-2357798"
+  ]
+ },
+ {
+  "day": "2024-08-02",
+  "markets": [
+   "DE"
+  ],
+  "title": {
+   "tr": "Zayıf ABD istihdamı durgunluk korkusu yarattı",
+   "en": "Weak US jobs data raises recession fear",
+   "de": "Schwacher US-Arbeitsmarkt weckt Rezessionsangst"
+  },
+  "why": {
+   "tr": "Yatırımcılar Fed'in faiz indirmekte geç kaldığından korktu. Siemens Energy ve Infineon en çok düşenler arasındaydı.",
+   "en": "Investors feared the Fed was cutting rates too late. Siemens Energy and Infineon were among the biggest losers.",
+   "de": "Anleger fürchteten, dass die Fed die Zinsen zu spät senkt. Siemens Energy und Infineon gehörten zu den größten Verlierern."
+  },
+  "sources": [
+   "https://www.deraktionaer.de/artikel/indizes/dax-co-abverkauf-in-den-usa-lastet-auf-dax-siemens-energy-hellofresh-und-infineon-schwach-20363454.html"
+  ]
+ },
+ {
+  "day": "2024-07-24",
+  "markets": [
+   "US"
+  ],
+  "title": {
+   "tr": "Tesla ve Alphabet sonuçları hayal kırıklığı yarattı",
+   "en": "Tesla and Alphabet results disappoint",
+   "de": "Tesla und Alphabet enttäuschen"
+  },
+  "why": {
+   "tr": "Zayıf kâr raporları yapay zekâ yükselişinin hızını kesti ve öteki büyük teknoloji şirketlerinin sonuçları için kuşku doğurdu.",
+   "en": "The weak profit reports sapped the AI-driven rally and raised doubts about other big tech earnings.",
+   "de": "Die schwachen Gewinnberichte bremsten die KI-Rally und weckten Zweifel an den Zahlen anderer Tech-Konzerne."
+  },
+  "sources": [
+   "https://www.pbs.org/newshour/economy/weak-profit-reports-from-big-tech-companies-send-stocks-tumbling-on-wall-street"
+  ]
+ },
+ {
+  "day": "2024-02-22",
+  "markets": [
+   "US"
+  ],
+  "title": {
+   "tr": "Nvidia sonuçları beklentiyi aştı",
+   "en": "Nvidia's results beat expectations",
+   "de": "Nvidia übertrifft die Erwartungen"
+  },
+  "why": {
+   "tr": "Nvidia'nın satışı ve kârı yapay zekâ çiplerine olan taleple sıçradı; bu, borsayı yukarı taşıdı.",
+   "en": "Nvidia's revenue and profit soared on demand for its AI chips, which carried the market higher.",
+   "de": "Umsatz und Gewinn von Nvidia sprangen dank der Nachfrage nach KI-Chips; das zog den Markt nach oben."
+  },
+  "sources": [
+   "https://fortune.com/2024/02/22/wall-street-stocks-nvidia-earnings-markets/"
+  ]
+ },
+ {
+  "day": "2023-10-25",
+  "markets": [
+   "TR"
+  ],
+  "title": {
+   "tr": "Erdoğan'ın Hamas açıklaması",
+   "en": "Erdoğan's comments on Hamas",
+   "de": "Erdoğans Aussagen zur Hamas"
+  },
+  "why": {
+   "tr": "İşlemciler düşüşü, Erdoğan'ın Hamas'ın terör örgütü olmadığını söylemesine ve artan jeopolitik riske bağladı. İşlemler iki kez durdu.",
+   "en": "Traders tied the fall to Erdoğan saying Hamas is not a terrorist organisation and to rising geopolitical risk. Trading halted twice.",
+   "de": "Händler verwiesen auf Erdoğans Aussage, die Hamas sei keine Terrororganisation, und auf steigende geopolitische Risiken. Zweimal stoppte der Handel."
+  },
+  "sources": [
+   "https://www.tradingview.com/news/reuters.com,2023:newsml_L8N3BV6KM:0-istanbul-shares-fall-7-after-erdogan-comments-on-israel-hamas/"
+  ]
+ },
+ {
+  "day": "2023-07-06",
+  "markets": [
+   "DE"
+  ],
+  "title": {
+   "tr": "Güçlü ABD istihdamı faiz korkusunu artırdı",
+   "en": "Strong US jobs data revives rate fears",
+   "de": "Starker US-Arbeitsmarkt schürt Zinsangst"
+  },
+  "why": {
+   "tr": "Özel sektör istihdam verisi, Fed'in faiz artışlarını sürdüreceği kaygısını büyüttü. En çok emlak hisseleri düştü.",
+   "en": "Private payroll data raised fears of further Fed rate rises. Real estate stocks fell most.",
+   "de": "Die ADP-Daten verstärkten die Sorge vor weiteren Zinsschritten der Fed. Immobilienwerte fielen am stärksten."
+  },
+  "sources": [
+   "https://www.cash.ch/news/aktien-frankfurt-schluss-kursrutsch-us-arbeitsmarkt-schurt-zinsangst-617719"
+  ]
+ },
+ {
+  "day": "2023-05-15",
+  "markets": [
+   "TR"
+  ],
+  "title": {
+   "tr": "Cumhurbaşkanlığı seçimi ikinci tura kaldı",
+   "en": "Turkey's election heads for a runoff",
+   "de": "Türkei-Wahl geht in die Stichwahl"
+  },
+  "why": {
+   "tr": "Erdoğan'ın önde bitirmesi, alışılmış ekonomi politikasına dönüş beklentisini zayıflattı. Kayıpların başını bankalar çekti.",
+   "en": "Erdoğan finished ahead, which weakened bets on a return to orthodox economic policy. Banks led the losses.",
+   "de": "Erdoğan lag vorn, das schwächte die Wetten auf eine Rückkehr zu orthodoxer Wirtschaftspolitik. Banken führten die Verluste an."
+  },
+  "sources": [
+   "https://www.kitco.com/news/off-the-wire/2023-05-15/turkish-stocks-fall-presidential-runoff-looms-banks-lead-losses"
+  ]
+ },
+ {
+  "day": "2023-05-11",
+  "markets": [
+   "TR"
+  ],
+  "title": {
+   "tr": "Muharrem İnce adaylıktan çekildi",
+   "en": "Muharrem İnce quits the presidential race",
+   "de": "Muharrem İnce zieht Kandidatur zurück"
+  },
+  "why": {
+   "tr": "Çekilme ve anketler, seçimin ilk turda muhalefet lehine bitme ihtimalini artırdı. Yükselişin başını bankalar çekti.",
+   "en": "His withdrawal and the polls raised the chance of an opposition win in the first round. Banks led the gains.",
+   "de": "Sein Rückzug und die Umfragen erhöhten die Chance auf einen Sieg der Opposition in Runde eins. Banken führten die Gewinne an."
+  },
+  "sources": [
+   "https://www.cumhuriyet.com.tr/ekonomi/muharrem-incenin-cekilmesi-piyasaya-moral-oldu-2080228"
+  ]
+ },
+ {
+  "day": "2023-03-15",
+  "markets": [
+   "DE"
+  ],
+  "title": {
+   "tr": "Credit Suisse hisseleri çöktü",
+   "en": "Credit Suisse shares collapse",
+   "de": "Credit Suisse stürzt ab"
+  },
+  "why": {
+   "tr": "Büyük ortak Saudi National Bank bankaya yeni para koymayacağını söyledi. Avrupa'da banka hisseleri birlikte düştü, bazılarında işlemler durdu.",
+   "en": "Its big shareholder Saudi National Bank said it would not provide more help. European bank stocks fell together and some were halted.",
+   "de": "Großaktionär Saudi National Bank lehnte weitere Hilfe ab. Europas Bankaktien fielen gemeinsam, einige wurden vom Handel ausgesetzt."
+  },
+  "sources": [
+   "https://de.euronews.com/2023/03/15/bankenkrise-schwarzer-tag-fur-credit-suisse-dax-bricht-um-327-ein"
+  ]
+ },
+ {
+  "day": "2023-03-13",
+  "markets": [
+   "DE"
+  ],
+  "title": {
+   "tr": "Silicon Valley Bank battı",
+   "en": "Silicon Valley Bank collapses",
+   "de": "Silicon Valley Bank bricht zusammen"
+  },
+  "why": {
+   "tr": "Silvergate'ten sonra iki ABD bankası daha battı; yatırımcılar 2008'deki Lehman krizinin tekrarından korktu.",
+   "en": "Two more US banks failed after Silvergate, and investors feared a repeat of the 2008 Lehman crisis.",
+   "de": "Nach Silvergate brachen zwei weitere US-Banken zusammen; Anleger fürchteten eine Wiederholung der Lehman-Krise von 2008."
+  },
+  "sources": [
+   "https://www.cash.ch/borsen-ticker/borse-ausland/aktien-frankfurt-us-regionalbankenkrise-bringt-dax-unter-druck-582394"
+  ]
+ },
+ {
+  "day": "2023-02-15",
+  "markets": [
+   "TR"
+  ],
+  "title": {
+   "tr": "Borsa deprem arasından destek önlemleriyle açıldı",
+   "en": "Bourse reopens after quake with support measures",
+   "de": "Börse öffnet nach dem Beben mit Stützmaßnahmen"
+  },
+  "why": {
+   "tr": "Beş günlük aradan önce açıklanan devlet destekleri hisselere alım getirdi.",
+   "en": "Government support measures announced before the reopening brought buyers back after the five-day closure.",
+   "de": "Vor der Wiedereröffnung angekündigte staatliche Stützmaßnahmen brachten nach fünf Tagen Pause Käufer zurück."
+  },
+  "sources": [
+   "https://www.kitco.com/news/off-the-wire/2023-02-15/update-3-istanbul-bourse-jumps-nearly-10-after-quake-closure-lira-hits"
+  ]
+ },
+ {
+  "day": "2023-02-07",
+  "markets": [
+   "TR"
+  ],
+  "title": {
+   "tr": "Kahramanmaraş depremleri",
+   "en": "Kahramanmaraş earthquakes",
+   "de": "Erdbeben in Kahramanmaraş"
+  },
+  "why": {
+   "tr": "Binlerce can kaybına yol açan depremlerin ardından satışlar ikinci gün de sürdü; onlarca hissede işlemler devre kesiciyle durdu.",
+   "en": "Selling continued for a second day after the earthquakes that killed thousands; circuit breakers halted dozens of stocks.",
+   "de": "Nach den Erdbeben mit Tausenden Toten hielten die Verkäufe am zweiten Tag an; Dutzende Aktien wurden vom Handel ausgesetzt."
+  },
+  "sources": [
+   "https://www.kitco.com/news/off-the-wire/2023-02-07/rpt-turkeyaposs-stock-market-extends-sharp-losses-aftermath-earthquake"
+  ]
+ },
+ {
+  "day": "2023-01-05",
+  "markets": [
+   "TR"
+  ],
+  "title": {
+   "tr": "Yılbaşı satışları Borsa İstanbul'u sarstı",
+   "en": "New-year selling shakes Borsa Istanbul",
+   "de": "Verkäufe zum Jahresbeginn erschüttern Istanbul"
+  },
+  "why": {
+   "tr": "Tek bir olay yok: iç siyasetteki gelişmeler, yılbaşı kâr satışları, fonlara gelen ters repo kısıtlaması ve panik satışları birlikte sayıldı.",
+   "en": "No single event: domestic politics, new-year profit taking, reverse repo limits for funds and panic selling were named together.",
+   "de": "Kein einzelnes Ereignis: Innenpolitik, Gewinnmitnahmen, Reverse-Repo-Grenzen für Fonds und Panikverkäufe wurden zusammen genannt."
+  },
+  "sources": [
+   "https://www.bloomberght.com/borsada-bas-donduren-gun-2322754"
+  ]
+ },
+ {
+  "day": "2022-11-10",
+  "markets": [
+   "US",
+   "DE"
+  ],
+  "title": {
+   "tr": "ABD enflasyonu beklenenden çok yavaşladı",
+   "en": "US inflation cools more than expected",
+   "de": "US-Inflation kühlt stärker ab als erwartet"
+  },
+  "why": {
+   "tr": "Ekim verisi, Fed'in faiz artışlarını yavaşlatabileceği umudunu doğurdu. En çok faize duyarlı teknoloji hisseleri yükseldi.",
+   "en": "The October figure raised hopes that the Fed may slow its rate rises. Rate-sensitive technology stocks gained most.",
+   "de": "Der Oktoberwert weckte die Hoffnung, dass die Fed ihre Zinsschritte verlangsamt. Zinsempfindliche Technologiewerte legten am stärksten zu."
+  },
+  "sources": [
+   "https://fortune.com/2022/11/10/stock-market-best-day-in-two-years-sp-dow-jones-nasdaq/"
+  ]
+ },
+ {
+  "day": "2022-09-13",
+  "markets": [
+   "US"
+  ],
+  "title": {
+   "tr": "ABD enflasyonu beklentiyi aştı",
+   "en": "US inflation comes in hotter than expected",
+   "de": "US-Inflation höher als erwartet"
+  },
+  "why": {
+   "tr": "Ağustos enflasyonu %8,1 beklenirken %8,3 çıktı; Fed'in faizi daha sert artıracağı korkusu güçlendi. En çok teknoloji hisseleri düştü.",
+   "en": "August inflation was 8.3% instead of the expected 8.1%, raising fears of sharper Fed rate rises. Technology stocks fell most.",
+   "de": "Die Inflation lag im August bei 8,3 % statt erwarteter 8,1 %; die Angst vor stärkeren Fed-Schritten wuchs. Technologiewerte fielen am stärksten."
+  },
+  "sources": [
+   "https://www.boston.com/news/business/2022/09/13/markets-shudder-on-dashed-inflation-hopes-dow-falls-1250/"
+  ]
+ },
+ {
+  "day": "2022-09-13",
+  "markets": [
+   "TR"
+  ],
+  "title": {
+   "tr": "Borsa İstanbul'da banka hisseleri çöktü",
+   "en": "Turkish bank stocks collapse",
+   "de": "Türkische Bankaktien brechen ein"
+  },
+  "why": {
+   "tr": "Çok hızlı yükselmiş banka hisselerinde satışı ABD enflasyon verisi başlattı, teminat tamamlama çağrıları hızlandırdı.",
+   "en": "After huge gains in bank stocks, US inflation data sparked the selloff and margin calls hastened it.",
+   "de": "Nach enormen Gewinnen der Bankaktien löste die US-Inflation den Ausverkauf aus, Nachschussforderungen beschleunigten ihn."
+  },
+  "sources": [
+   "https://www.bloomberg.com/news/articles/2022-09-15/boom-in-turkish-bank-stocks-is-halted-by-5-1-billion-rout"
+  ]
+ },
+ {
+  "day": "2022-08-26",
+  "markets": [
+   "US"
+  ],
+  "title": {
+   "tr": "Powell: Faiz bir süre yüksek kalacak",
+   "en": "Powell: rates will stay high for a while",
+   "de": "Powell: Zinsen bleiben länger hoch"
+  },
+  "why": {
+   "tr": "Fed Başkanı enflasyonu düşürmek için faizin bir süre yüksek kalması gerektiğini söyledi. Satışların başını teknoloji hisseleri çekti.",
+   "en": "The Fed chair signaled that rates must stay high for a while to tame inflation. Technology stocks led the selling.",
+   "de": "Der Fed-Chef signalisierte, dass die Zinsen gegen die Inflation länger hoch bleiben müssen. Technologiewerte führten die Verkäufe an."
+  },
+  "sources": [
+   "https://www.pbs.org/newshour/economy/dow-jones-drop-3-percent-after-fed-chair-powell-warns-interest-rates-to-stay-high"
+  ]
+ },
+ {
+  "day": "2022-06-16",
+  "markets": [
+   "DE"
+  ],
+  "title": {
+   "tr": "İsviçre Merkez Bankası beklenmedik faiz artırdı",
+   "en": "Swiss National Bank raises rates by surprise",
+   "de": "Schweizer Notenbank erhöht überraschend den Zins"
+  },
+  "why": {
+   "tr": "Yarım puanlık sürpriz artış enflasyon ve durgunluk kaygısını büyüttü. Rusya'dan gelen gazın azalması Uniper ve BASF'yi ayrıca düşürdü.",
+   "en": "The surprise half-point rise added to worries about inflation and recession. Lower Russian gas deliveries also hit Uniper and BASF.",
+   "de": "Der überraschende halbe Punkt verstärkte Inflations- und Rezessionssorgen. Geringere russische Gaslieferungen belasteten zudem Uniper und BASF."
+  },
+  "sources": [
+   "https://www.boerse-online.de/dpa-afx/aktien-frankfurt-zinserhoehung-in-der-schweiz-belastet-auch-den-dax-schwer-208256.html"
+  ]
+ },
+ {
+  "day": "2022-05-18",
+  "markets": [
+   "US"
+  ],
+  "title": {
+   "tr": "Target'ın kârı eridi, enflasyon korkusu yayıldı",
+   "en": "Target's profit slump spreads inflation fears",
+   "de": "Targets Gewinneinbruch schürt Inflationsangst"
+  },
+  "why": {
+   "tr": "Perakendecilerin zayıf sonuçları, enflasyonun şirket kârlarını derinden keseceği korkusunu büyüttü. Target değerinin yaklaşık dörtte birini kaybetti.",
+   "en": "Weak results from retailers stoked fears that inflation could cut deeply into corporate profits. Target lost about a quarter of its value.",
+   "de": "Schwache Zahlen der Einzelhändler schürten die Angst, dass Inflation die Unternehmensgewinne auffrisst. Target verlor rund ein Viertel seines Werts."
+  },
+  "sources": [
+   "https://www.boston.com/news/business/2022/05/18/stocks-fall-sharply-as-targets-woes-renew-inflation-fears/"
+  ]
+ },
+ {
+  "day": "2022-02-24",
+  "markets": [
+   "US"
+  ],
+  "title": {
+   "tr": "Rusya Ukrayna'yı işgale başladı, borsa kaybını geri aldı",
+   "en": "Russia invades Ukraine, US stocks recover",
+   "de": "Russland marschiert ein, US-Börse dreht ins Plus"
+  },
+  "why": {
+   "tr": "Açılıştaki sert satış, yaptırımların beklenenden hafif bulunmasıyla döndü. Fed'in daha küçük artış yapacağı beklentisi teknoloji hisselerini destekledi.",
+   "en": "The sharp drop at the open reversed as sanctions looked milder than some had urged. Hopes for a smaller Fed rate rise lifted technology stocks.",
+   "de": "Der Einbruch zur Eröffnung drehte, weil die Sanktionen milder ausfielen als gefordert. Die Hoffnung auf einen kleineren Fed-Schritt stützte Technologiewerte."
+  },
+  "sources": [
+   "https://www.boston.com/news/business/2022/02/24/us-markets-recover-after-ukraine-invasion-sends-them-reeling/"
+  ]
+ },
+ {
+  "day": "2022-02-24",
+  "markets": [
+   "TR"
+  ],
+  "title": {
+   "tr": "Rusya Ukrayna'yı işgale başladı",
+   "en": "Russia invades Ukraine",
+   "de": "Russland marschiert in die Ukraine ein"
+  },
+  "why": {
+   "tr": "Savaşın yarattığı jeopolitik risk ve Türk lirasındaki değer kaybı satış getirdi. Madencilik, holding ve banka hisseleri en sert düşenlerdi.",
+   "en": "Geopolitical risk from the war and a weaker Turkish lira brought selling. Mining, holding and bank stocks fell most.",
+   "de": "Geopolitische Risiken durch den Krieg und eine schwächere Lira brachten Verkäufe. Bergbau-, Holding- und Bankaktien fielen am stärksten."
+  },
+  "sources": [
+   "https://www.bloomberght.com/borsa-istanbul-da-harekat-etkisi-2299677"
+  ]
+ },
+ {
+  "day": "2022-02-24",
+  "markets": [
+   "DE",
+   "UK"
+  ],
+  "title": {
+   "tr": "Rusya Ukrayna'yı işgale başladı",
+   "en": "Russia invades Ukraine",
+   "de": "Russland marschiert in die Ukraine ein"
+  },
+  "why": {
+   "tr": "Yatırımcılar savaşın hammadde akışını bozup enflasyonu artırmasından korktu. Petrol 100 doları gördü, Avrupa'da gaz fiyatı %50'den çok yükseldi.",
+   "en": "Investors feared the war would disrupt commodity supplies and worsen inflation. Oil touched 100 dollars and European gas prices jumped more than 50%.",
+   "de": "Anleger fürchteten gestörte Rohstofflieferungen und mehr Inflation. Öl erreichte 100 Dollar, europäisches Gas verteuerte sich um mehr als 50 %."
+  },
+  "sources": [
+   "https://www.boston.com/news/business/2022/02/24/us-markets-recover-after-ukraine-invasion-sends-them-reeling/"
+  ]
+ }
+]

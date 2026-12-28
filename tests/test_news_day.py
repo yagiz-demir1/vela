@@ -45,6 +45,12 @@ def test_day_is_read_minute_by_minute_and_missing_minutes_are_normal():
     assert rows == [Headline("2026-12-16T09:01", "en", "a.test", "Oil falls on surplus", "https://a.test/x")]
 
 
+def test_time_is_the_minute_the_headline_was_seen():
+    """G-1948: site eski sayfasının başlığını değiştirince satır sayfanın ilk saatini taşır; haber olaydan önceki güne düşerdi."""
+    body = lines({**raw("Trump wins"), "date": "2026-12-15T03:28:00Z"})
+    assert [row.time for row in gdelt_titles.day(DAY, lambda url: body if url.endswith("104700.gal.json.gz") else None)] == ["2026-12-16T10:47"]
+
+
 def test_summary_of_the_site_is_kept_and_cleaned():
     body = lines({**raw("Borsa düştü", lang="tr"), "desc": "Karar  sonrasý &quot;sert&quot; düþüþ."}, {**raw("Oil falls", site="b.test"), "desc": None})
     rows = gdelt_titles.day(DAY, lambda url: body if url.endswith("090100.gal.json.gz") else None)

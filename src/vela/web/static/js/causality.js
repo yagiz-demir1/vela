@@ -10,20 +10,20 @@ import { causesSum, errorBox, linkButton, numberText, points, rangeText, shareRo
 import { fillSimilar } from './causality-similar.js';
 import { currentSection, openSection, setupSections } from './causality-sections.js';
 import { openChain, setupChain } from './chain.js';
+import { clearNews, fillNews, setupNews } from './news-events.js';
 import { $, element, span, svgNode, tipMark } from './dom.js';
 import { ownText } from './event-parts.js';
 import { percent } from './format.js';
 import { bindPageButton, currentPage } from './pages.js';
 import { state as main } from './state.js';
 import { attachSuggestions } from './symbol-suggest.js';
+import { setupSymbolWindow } from './symbol-window.js';
 import { openWorldEvent } from './world-events.js';
 import { openPriced, setupPriced } from './priced.js';
 import { openQuestions, setupQuestions } from './questions.js';
 import { openTogether, setupTogether } from './together.js';
 import { calm, EASE, fontSize, placeOver } from './title-motion.js';
 
-const KEPT = 'vela.nedensellik.hisse';
-const EXAMPLE = 'PLD'; // grafikte hisse yokken ilk açılış
 const GROUPS = {
   company: ['Şirkete özel', 'Hareketin sektörden gelmeyen payı daha büyük olan bloklar.'],
   outside: ['Dışarıdan gelen', 'Hareketin büyük payı sektörden ya da borsadan gelen bloklar. Neden, yalnız önceki 250 günde bağı ölçülebiliyorsa adıyla yazılır.'],
@@ -71,7 +71,8 @@ function fillFilters() {
 }
 
 function fillSources() {
-  const { blocks, sources_missing: closed, prices_missing: unpriced } = state.answer;
+  const { blocks, sources_missing: missing, prices_missing: unpriced } = state.answer;
+  const closed = missing.filter((name) => name in SOURCES); // haber paketi blokların kaynağı değil; Etkiler kendisi söyler
   const known = blocks.filter((block) => block.sources.length).length;
   const line = element('p');
   line.append(element('b', '', `${blocks.length} blokun ${known} tanesinde kaynak var`), tipMark('Bakılanlar: bilanço tarihleri, resmî bildirimler '
@@ -208,20 +209,26 @@ function fillAnswer() {
   fillSources();
   fillYears();
   drawChart();
+  fillNews(state.answer, state.sector ? element('h1', '', `${state.answer.sector.name} sektörü`) : ownText('h1', '', nameOf(state.symbol)));
 }
 
 function fillWaiting() {
   $('nedensel-suzgec').replaceChildren();
   $('nedensel-kaynak').replaceChildren();
+  waitIn($('nedensel-icerik'));
+  waitIn($('nedensel-haberler'));
+}
+
+function waitIn(box) {
   if (state.error) {
-    $('nedensel-icerik').replaceChildren(ownText('h1', '', nameOf(state.symbol)), errorBox(state.error, load));
+    box.replaceChildren(ownText('h1', '', nameOf(state.symbol)), errorBox(state.error, load));
     return;
   }
   const status = element('p', 'nedensel-soluk', 'Yükleniyor…');
   status.setAttribute('role', 'status');
   const shadows = element('div', 'nedensel-bloklar nedensel-golgeler');
   shadows.append(...Array.from({ length: 6 }, () => element('div', 'nedensel-blok')));
-  $('nedensel-icerik').replaceChildren(ownText('h1', '', nameOf(state.symbol)), status, shadows);
+  box.replaceChildren(ownText('h1', '', nameOf(state.symbol)), status, shadows);
 }
 
 // --- Açılan blok --------------------------------------------------------------------------------------------------
@@ -327,10 +334,12 @@ async function loadRecords() {
 /** Eski hissenin blokları ekrandan kalkar; yoldaki cevabı da gelince çizilmez. */
 function clear() {
   look.close();
+  clearNews();
   request += 1;
   Object.assign(state, { answer: null, error: null, type: null, similar: new Map(), stale: true });
   hideBlock();
   $('nedensel-ara').value = nameOf(state.symbol);
+  $('nedensel-yeni').lastElementChild.textContent = nameOf(state.symbol);
   fillWaiting();
 }
 
@@ -351,22 +360,14 @@ async function load() {
   state.year = null;
 }
 
-const showing = { 'nedensel-etkiler': openEffects, 'nedensel-soru': openQuestions, 'nedensel-fiyat': openPriced };
+const showing = { 'nedensel-haber': openEffects, 'nedensel-sert': openEffects, 'nedensel-soru': openQuestions, 'nedensel-fiyat': openPriced };
 
-/** Hisse; Etkiler, Soru sor ve "Ne kadarı fiyatlandı"da ortaktır. `year`: yüklenince o yılın bloklarına gidilir (açık bloktan sektöre geçiş). */
+/** Hisse; Etkiler, Sert hareketler, Soru sor ve "Ne kadarı fiyatlandı"da ortaktır. `year`: yüklenince o yılın bloklarına gidilir (açık bloktan sektöre geçiş). */
 function choose(symbol, sector = false, year = null) {
   Object.assign(state, { symbol, sector, year });
-  try { localStorage.setItem(KEPT, symbol); } catch { /* saklama kapalı */ }
   $('nedensel-kaydirma').scrollTop = 0;
   clear();
   showing[currentSection()]();
-}
-
-function firstStock() {
-  let kept = null;
-  try { kept = localStorage.getItem(KEPT); } catch { /* saklama kapalı */ }
-  const known = new Set(stocks().map((item) => item.symbol));
-  return [kept, main.symbol, EXAMPLE].find((symbol) => known.has(symbol)) ?? EXAMPLE;
 }
 
 function openEffects() {
@@ -374,9 +375,27 @@ function openEffects() {
   else drawChart(); // bölüm kapalıyken pencere değişmiş olabilir
 }
 
+// --- Açılış: yalnız arama kutusu (G-1942) ---------------------------------------------------------------------------
+
+let openWindow = null; // ilk açılışta kurulur: sembol listesi sonradan gelir
+
+/** `searching`: sayfada yalnız arama kutusu; değilse bölümler. */
+function showGate(searching) {
+  $('nedensel-kapi').hidden = !searching;
+  $('nedensellik').querySelector('.nedensel-tepe').hidden = searching;
+  $('nedensel-kaydirma').hidden = searching;
+}
+
+function search() {
+  openWindow ??= setupSymbolWindow(stocks(), (symbol) => { showGate(false); choose(symbol); }, { name: 'nedensel-sembol',
+    top: () => $('nedensellik').getBoundingClientRect().top + 10, onClose: () => { if (state.symbol) showGate(false); } });
+  $('nedensel-sembol-ara').value = '';
+  showGate(true);
+}
+
 function onOpen() {
-  if (!state.symbol) choose(firstStock());
-  else showing[currentSection()]?.();
+  if (state.symbol) showing[currentSection()]?.();
+  else search();
 }
 
 function setupSearch(box, list) {
@@ -392,13 +411,19 @@ function setupSearch(box, list) {
 export function setupCausalityPage() {
   bindPageButton('nedensellik', onOpen);
   setupSearch($('nedensel-ara'), $('nedensel-oneriler'));
+  setupNews();
+  $('nedensel-yeni').addEventListener('click', () => {
+    search();
+    openWindow();
+    $('nedensel-sembol-ara').focus();
+  });
   setupTogether();
   setupChain();
   look = setupLook(subject, showNotes);
   const current = () => ({ symbol: state.symbol, name: nameOf(state.symbol), sector: state.sector });
   setupQuestions({ current, search: setupSearch });
   setupPriced({ current, search: setupSearch, choose,
-    openEffects: () => openSection('nedensel-etkiler') });
+    openEffects: () => openSection('nedensel-haber') });
   setupSections({ ...showing, 'nedensel-birlikte': openTogether, 'nedensel-zincir': openChain }, look.close);
   $('nedensel-suzgec').addEventListener('click', (event) => {
     const type = event.target.closest('[data-tur]')?.dataset.tur;

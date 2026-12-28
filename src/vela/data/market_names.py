@@ -81,6 +81,21 @@ def find(language: str, title: str) -> list[str]:
     return found + [area for area, names in _SECTOR.get(language, {}).items() if names.search(title)]
 
 
+_MOVED = (r"\b(?:(?:drop|slip|dip|jump|climb|gain|surge|tumble|slide|plunge|soar|slump|sink|rebound|retreat|crash|rise|fall|rally|tank)(?:s|ped|ed|d|ping|ing)?|surging|tumbling|sliding"
+          r"|plunging|rising|rallies|rallied|rose|fell|sank|slid|rout|sell-?offs?|lower|higher|(?:düş|yüksel|geril|çakıl)\w*|ralli\w*|değer ka(?:y|zan)\w*|kazandır\w*|kayıp\w*)\b")
+_STOCKS_MOVED = re.compile(rf"(?=.*\b(?:stocks?|equities|hisse\w*|endeks\w*)\b).*{_MOVED}", re.I)
+_SOON = re.compile(rf"(?:['’]\w+)?\W+(?:\w+\W+)?{_MOVED}", re.I)
+
+
+def tells_move(area: str, title: str) -> bool:
+    """Başlık sektörün fiyat hareketini anlatıyor mu: hisse sözü ile hareket, ya da sektörün adından hemen sonra hareket. "Emlak vergisi" ya da
+    "bir çip şirketi ofis açtı" sektör olayı değildir."""
+    if area not in find(language(area), title):
+        return False
+    return bool(_STOCKS_MOVED.search(title)) or any(
+        re.search(_MOVED, name[0], re.I) or _SOON.match(title, name.end()) for name in _SECTOR[language(area)][area].finditer(title))
+
+
 def language(area: str) -> str:
     return MARKETS[area][0] if area in MARKETS else "tr" if area.startswith("TR/") else "en"
 

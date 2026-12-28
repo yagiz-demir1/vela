@@ -20,6 +20,7 @@ const sentence = (id) => [...$(id).childNodes].filter((node) => node.className !
 const chosen = (id, selector) => [...$(id).querySelectorAll(selector)].map((node) => (node.tagName === 'SELECT' ? node.selectedOptions[0] : node).textContent);
 
 const QUESTIONS = {
+  'nedensel-haber': () => t('Son 5 yılda hangi büyük olaylar etkiledi? Önce borsayı, sonra sektörü, en son yalnız şirketi ilgilendirenler.'),
   'nedensel-soru': () => sentence('nedensel-cumle'),
   'nedensel-birlikte': () => `${sentence('nedensel-varlik')} ${chosen('nedensel-sebepler', '[aria-pressed="true"]').join(', ')}`,
   'nedensel-fiyat': () => [t('{stock} neye bağlı?').replace('{stock}', $('nedensel-fiyat-ara').value),
@@ -32,7 +33,7 @@ function requestText({ symbol, name, sector, block }) {
   const ask = QUESTIONS[section];
   const wide = sector && section !== 'nedensel-soru'; // Soru sor sektörü değil hisseyi ölçer
   const who = `${t(wide ? 'Hissenin sektörü' : 'Hisse')}: ${name} (${symbol}${wide ? ', sector: true' : ''})`;
-  const named = section === 'nedensel-fiyat' || (section === 'nedensel-soru' && !$('nedensel-soru-hisse').hidden);
+  const named = ['nedensel-haber', 'nedensel-fiyat'].includes(section) || (section === 'nedensel-soru' && !$('nedensel-soru-hisse').hidden);
   if (ask) return [t("Velmast'ın MCP araçlarıyla şu soruyu incele:"), ask(), ...(named ? [who] : []), t(GUIDE), t(EXPLAIN)].join('\n');
   const days = block && (block.start === block.end ? block.start : `${block.start} – ${block.end}`);
   return [t("Velmast'ın MCP araçlarıyla son 5 yılın sert hareketlerini incele."),

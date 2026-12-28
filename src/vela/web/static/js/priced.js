@@ -17,17 +17,21 @@ const YIELDS = { rate10: [NAMES.us10y, 'Euro 10 yıllık faizi'], rate2: ['ABD 2
 const CURRENCIES = { us: NAMES.dollar, tr: NAMES.usdtry, de: 'Euro/dolar', uk: 'Sterlin/dolar', jp: 'Dolar/yen' };
 const SIZES = { rate10: [25, 200, 5], rate2: [25, 200, 5], tcmb: [250, 1000, 50], currency: [5, 20, 1] }; // [düğmedeki değişim, kaydırıcının sınırı, adımı]
 const USUAL_SIZE = [10, 50, 1];
-const SPANS = [['1m', '1 ay', 4], ['3m', '3 ay', 13], ['6m', '6 ay', 26], ['1y', '1 yıl', 52]];
+const SPANS = [['1w', '1 hafta', 1, 26], ['1m', '1 ay', 4, 26], ['3m', '3 ay', 13, 52], ['6m', '6 ay', 26, 104]]; // [kimlik, ad, hafta, grafikte görünen hafta]
 const VERDICTS = { reflected: ['Yansımış', 'farkli'], more: ['Beklenenden fazla', 'sirketten'], less: ['Tam yansımamış', 'sirketten'], unclear: ['Ayırt edilemiyor'],
   other: ['Başka nedenler baskın'] };
 const Z90 = 1.645;
 
-const state = { link: null, span: '6m' };
+const state = { link: null, span: '1m' };
 let answers;
 let subject; // Etkiler'deki seçim: () => {symbol, name, sector}
 
 const isRate = (name) => name in YIELDS || name === 'tcmb';
 const nameOf = (name, country) => DATA[name] ?? (name === 'currency' ? CURRENCIES[country] : YIELDS[name][country === 'de' ? 1 : 0]);
+/** Seçili süre; etkisi o kadar sürmeyen veride 1 ay (sunucu uzun süreyi göndermez). */
+const spanOf = (link) => (link.spans[state.span] ? state.span : '1m');
+/** Yolun son bölümü, başladığı haftada sıfır. */
+const fromStart = (path, start) => path.slice(start).map((value) => ((100 + value) / (100 + path[start]) - 1) * 100);
 const sizeOf = (name, value) => (isRate(name) ? amount('tcmb', value) : whole(value / 100, true));
 /** Veri `size` kadar oynayınca hissenin değişimi, yüzde (`causal/linked.py` ile aynı logaritmik ölçek). */
 const effect = (beta, name, size) => Math.expm1((beta * (isRate(name) ? size : 100 * Math.log1p(size / 100))) / 100) * 100;
@@ -63,10 +67,13 @@ function badges(link, { country, unlinked, weeks }) {
 }
 
 function chartBox(answer, link) {
+  const [, , marked, seen] = SPANS.find(([id]) => id === spanOf(link));
+  const start = Math.max(0, answer.weeks.length - 1 - seen);
+  const weeks = answer.weeks.slice(start);
   const box = element('div');
-  const svg = svgNode('svg', { class: 'nedensel-iki-yol', role: 'img', 'aria-label': 'Beklenen ve gerçekleşen, son 2 yıl' });
+  const svg = svgNode('svg', { class: 'nedensel-iki-yol', role: 'img', 'aria-label': 'Beklenen ve gerçekleşen' });
   const key = element('div', 'nedensel-anahtar');
-  const paths = [['beklenen', link.path, 'Beklenen'], ['gerceklesen', answer.actual, 'Gerçekleşen']];
+  const paths = [['beklenen', fromStart(link.path, start), 'Beklenen'], ['gerceklesen', fromStart(answer.actual, start), 'Gerçekleşen']];
   const day = ownText('span', '', '');
   const values = paths.map(([className, , name]) => {
     const item = span('');
@@ -78,20 +85,20 @@ function chartBox(answer, link) {
   key.append(day);
   const show = (i) => {
     paths.forEach(([, path], at) => { values[at].textContent = i === null || i >= path.length ? '' : ` ${points(path[i])}`; });
-    day.textContent = i === null ? '' : rangeText('full', answer.weeks[i], answer.weeks[i]);
+    day.textContent = i === null ? '' : rangeText('full', weeks[i], weeks[i]);
   };
   let drawn = 0;
   new ResizeObserver(() => {
     if (svg.clientWidth === drawn) return;
     drawn = svg.clientWidth;
-    drawPriced(svg, { weeks: answer.weeks, paths, marked: SPANS.find(([id]) => id === state.span)[2] }, show);
+    drawPriced(svg, { weeks, paths, marked }, show);
   }).observe(svg);
   box.append(svg, key);
   return box;
 }
 
 function pricedCard(answer, link) {
-  const { moved, expected, actual, usual, verdict } = link.spans[state.span];
+  const { moved, expected, actual, usual, verdict } = link.spans[spanOf(link)];
   const card = element('section', 'nedensel-kutu');
   const head = element('div', 'nedensel-kutu-basi');
   const heading = element('h2', '', 'Şimdiye kadar ne kadarı yansıdı?');
@@ -99,8 +106,8 @@ function pricedCard(answer, link) {
   const spans = element('div', 'nedensel-hap');
   spans.setAttribute('role', 'group');
   spans.setAttribute('aria-label', 'Süre');
-  spans.append(...SPANS.map(([id, name]) => pill(name, id)));
-  press(spans.children, (id) => id === state.span);
+  spans.append(...SPANS.filter(([id]) => link.spans[id]).map(([id, name]) => pill(name, id)));
+  press(spans.children, (id) => id === spanOf(link));
   head.append(heading, spans);
   const numbers = element('div', 'nedensel-sayilar');
   const result = stat('Sonuç', '');
