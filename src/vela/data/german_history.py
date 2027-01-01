@@ -13,6 +13,7 @@ bekleyerek okur; yeni yıllar Yahoo'dan birikir. Program bu sayfalara gitmez.
   Lufthansa'da sayfanın sayısı bedelli artırım yüzünden 2021 öncesinde gerçeğin iki katıdır. Boş yıllarda F/K ve PD/DD
   hesaplanmaz; kârlılık ve büyüme oranları etkilenmez.
 - Borç kalemi sayfada yoktur (`debt_unknown`): eski yıllarda FD/FAVÖK, borç/özkaynak ve Piotroski boştur.
+- Sayfanın yanlış olduğu yıllar (P911.DE, DHL.DE, MLP.DE) alınmaz: `fundamentals_pit.without_wrong_years` (G-2135).
 - Çeyrekler alınmaz: üçüncü çeyrekler bazı yıllarda dokuz aylık toplamdır.
 - Açıklanma günü bilinmez: dönem sonundan 120 gün sonrası sayılır (`fundamentals_pit.GUESS_DAYS`).
 
@@ -276,15 +277,27 @@ def older_records(history: dict[str, dict[str, float]], records: list[dict],
     return result
 
 
-def missing(symbol: str, item: dict[str, Any]) -> bool:
+def _unread(symbol: str, item: dict[str, Any]) -> bool:
     return symbol in PAGES and item.get(KEY) != VERSION
+
+
+def _corrected(symbol: str, item: dict[str, Any]) -> dict[str, Any]:
+    before = item.get("records") or []
+    records = fundamentals_pit.without_wrong_years(symbol, before)
+    return item if records is before else {**item, "records": records}
+
+
+def missing(symbol: str, item: dict[str, Any]) -> bool:
+    """Sayfası okunmamış ya da kaydında bilinen yanlış yıl duran şirket: gece işinde sıraya girer."""
+    return _unread(symbol, item) or _corrected(symbol, item) is not item
 
 
 def extend(symbol: str, item: dict[str, Any], get: Fetch = _get, market: Callable[[str], tuple] = _market,
            wait: Callable[[float], None] = time.sleep) -> dict[str, Any]:
-    """Kayda eski yılları ekler (şirket başına bir kez). Listede olmayan sembolün kaydı aynen döner."""
-    if not missing(symbol, item):
-        return item
+    """Kayda eski yılları ekler (şirket başına bir kez); bilinen yanlış yılları siler (sayfa yeniden okunmaz).
+    Listede olmayan sembolün kaydı aynen döner."""
+    if not _unread(symbol, item):
+        return _corrected(symbol, item)
     records = [r for r in item["records"] if KEY not in r]  # eski sürümün eklediği yıllar yeniden kurulur
     if len(_full_annuals(records)) < MIN_COMMON:  # denetlenemez: işaretlenmez, sonra yeniden denenir
         raise ValueError(f"Yahoo'da karşılaştıracak {MIN_COMMON} yıl yok")
@@ -297,4 +310,4 @@ def extend(symbol: str, item: dict[str, Any], get: Fetch = _get, market: Callabl
         for end, values in found.items():
             history.setdefault(end, {}).update(values)
     older = older_records(history, records, checked_shares(history, *market(symbol)))
-    return {**item, "records": fundamentals_pit.merge_records(records, older), KEY: VERSION}
+    return _corrected(symbol, {**item, "records": fundamentals_pit.merge_records(records, older), KEY: VERSION})
