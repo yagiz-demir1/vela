@@ -583,8 +583,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             detail={"curves": {key: portfolio["curves"][key] for key in ("equity", "benchmark_equity")}, "lookahead": lookahead_found(result), "discovery": discovery,
                     "without_best": portfolio["without_best"], "notes": notes, "rows": rows, "chance": chance, **{key: portfolio["details"][key] for key in ("yearly", "monthly", "drawdowns", "trade_list")}})
         return {
-            "name": result["name"],
-            "params": result["params"],
+            "name": result["name"], "params": result["params"],
             "direction": result["direction"],
             "universe": body.universe,
             "timeframe": timeframe,
