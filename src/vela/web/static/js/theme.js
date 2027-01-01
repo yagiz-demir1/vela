@@ -49,7 +49,8 @@ export function chartTheme({ background = '--zemin' } = {}) {
   const grid = cssVar('--izgara');
   const border = cssVar('--kenar');
   return {
-    layout: { background: { type: 'solid', color: cssVar(background) }, textColor: cssVar('--ikincil') },
+    layout: { background: { type: 'solid', color: cssVar(background) }, textColor: cssVar('--ikincil'),
+      panes: { separatorColor: border } }, // G-2188: bölme ayırıcısı da temadan
     grid: { vertLines: { color: grid }, horzLines: { color: grid } },
     rightPriceScale: { borderColor: border },
     timeScale: { borderColor: border },

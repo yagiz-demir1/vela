@@ -237,6 +237,7 @@ a:hover { color: var(--parlak); }
 
 .gosterge-listesi { margin-top: 4px; display: flex; flex-direction: column; gap: 2px; }
 .gosterge-satiri { display: flex; align-items: center; gap: 8px; width: fit-content; padding: 0 4px; margin-left: -4px; border-radius: 3px; font-size: 12px; color: var(--ikincil); background: color-mix(in srgb, var(--zemin) 78%, transparent); } /* G-1496: mumların üstünde okunur */
+.gosterge-satiri.bolmede { position: absolute; left: 0; white-space: nowrap; } /* G-2183 */
 .gosterge-satiri .degerler { color: var(--yazi); font-weight: 500; }
 .gosterge-kaldir { background: transparent; border: 0; color: var(--soluk); cursor: pointer; padding: 0 4px; font-size: 14px; pointer-events: auto; }
 .gosterge-kaldir:hover { color: var(--parlak); }
@@ -461,7 +462,7 @@ a:hover { color: var(--parlak); }
 .grafik-ayarlari .ga-kucuk[hidden] { display: none; }
 .grafik-ayarlari .ga-sifirla { margin-top: 6px; align-self: flex-start; }
 .cizim-stili {
-  position: absolute; top: 8px; right: 72px; z-index: 7; /* sağ üstte: soldaki mum bilgisinin üstüne binmez */ display: flex; align-items: center; gap: 6px;
+  position: absolute; bottom: 38px; left: 0; right: 72px; width: max-content; margin: 0 auto; z-index: 7; /* G-2185: altta ortada; mum bilgisini örtmez */ display: flex; align-items: center; gap: 6px;
   padding: 4px 6px; background: var(--kontrol); border: 1px solid var(--kenar-koyu); border-radius: 6px; box-shadow: var(--golge);
 }
 .cizim-stili[hidden] { display: none; }
@@ -478,6 +479,7 @@ a:hover { color: var(--parlak); }
 .cizim-stili .cizim-satir { display: flex; align-items: center; align-self: stretch; gap: 6px; }
 .cizim-stili .cizim-satir[hidden] { display: none; }
 .cizim-stili .cizim-satir label { display: flex; align-items: center; gap: 4px; color: var(--ikincil); font: 11px Inter, system-ui, sans-serif; }
+.cizim-stili .cizim-satir svg { width: 18px; }
 .cizim-stili .cizim-satir input { width: 58px; padding: 1px 4px; color: var(--yazi); background: var(--zemin); border: 1px solid var(--kenar-koyu); border-radius: 3px; font: inherit; }
 /* 08.12: çizgi türü ve görünürlük (saydamlık): kare, içi o oranda dolu */
 .cizim-stili .cizgi-turu svg { width: 18px; stroke-width: 2; }
@@ -2866,6 +2868,50 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
   #gezgin-sirketler .gezgin-sirket .soluk { grid-area: 2 / 2; padding-bottom: 6px; font-size: 12px; }
 }
 
+/* G-1481, G-1482: telefonda grafik, panel ve liste alt alta; sayfa yana kaymaz */
+@media (max-width: 700px) {
+  .alt-baslik { overflow-x: auto; scrollbar-width: none; }
+  .alt-baslik .dugme { flex: none; }
+  .ust, .atif { flex: none; }
+  .ust .dugme-grubu { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .govde {
+    flex: 1 0 auto;
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    grid-template-rows: minmax(320px, auto) auto auto;
+    align-content: start;
+  }
+  .govde > .orta { display: contents; }
+  .cizim-stili { box-sizing: border-box; flex-wrap: wrap; width: auto; max-width: calc(100% - 16px); } /* sığmayan düğmeler alt satıra */
+  .araclar { grid-column: 1; grid-row: 1; }
+  .grafik-alani { grid-column: 2; grid-row: 1; min-width: 0; min-height: 320px; overflow: clip; }
+  .alt-panel {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    flex: none;
+    height: var(--alt-panel-yuksekligi, 230px);
+    min-height: 230px;
+    max-height: none;
+  }
+  .alt-sekmeler { flex: none; flex-wrap: wrap; row-gap: 4px; }
+  .sekme-seridi { flex: 1 1 100%; }
+  .izleme {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    flex: none;
+    width: 100%;
+    min-width: 0;
+    min-height: 260px;
+    max-height: 60vh;
+    border-left: 0;
+    border-top: 1px solid var(--kenar);
+  }
+  body.grafik-buyuk .govde { grid-template-rows: minmax(300px, 1fr); }
+  body.panel-buyuk .govde { grid-template-rows: auto minmax(60vh, 1fr) auto; }
+  body.panel-buyuk .alt-panel { height: auto; min-height: 60vh; }
+  body.panel-kucuk .alt-panel { height: auto; min-height: 0; }
+}
+
 /* G-1970…G-1973: ana ekranın ikinci yerleşimi "Pano" (Ayarlar → Arayüz). Klasik ekran bu kurallardan etkilenmez. */
 #piyasa-seridi[hidden], #grafik-ust[hidden] { display: none; }
 :root[data-yerlesim="pano"] {
@@ -3003,5 +3049,31 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
     & .izleme { flex-basis: 230px; }
     & .sembol-listesi .ay-cizgisi { display: none; }
     & .sembol-listesi li > button:first-child { grid-template-columns: minmax(0, 1fr) 0 68px; }
+  }
+  /* G-1482: pano yerleşiminde telefonda grafik ve araçlar üstte, panel ortada, liste altta */
+  @media (max-width: 700px) {
+    & .ust { height: auto; min-height: 46px; padding: 6px 10px; }
+    & #grafik-ust { grid-column: 1 / -1; grid-row: 1; max-width: 100%; }
+    & #grafik-ust > * { max-width: 100%; }
+    & #grafik-ust > * + *::before { width: 0; margin: 0; }
+    & #grafik-ust :is(.sekmeler, .dugme-grubu) { overflow-x: auto; scrollbar-width: none; }
+    & #sembol-ozeti { flex-wrap: wrap; }
+    & .govde { grid-template: auto minmax(320px, auto) auto auto / minmax(0, 1fr) 46px; } /* en üstte sembol satırı */
+    & body.grafik-buyuk .govde { grid-template-rows: auto minmax(300px, 1fr); }
+    & body.panel-buyuk .govde { grid-template-rows: auto auto minmax(60vh, 1fr) auto; }
+    & .grafik-alani { grid-column: 1; grid-row: 2; }
+    & .araclar { order: 0; grid-column: 2; grid-row: 2; flex: none; }
+    & .alt-panel { grid-row: 3; }
+    & .izleme {
+      order: 0;
+      grid-column: 1 / -1;
+      grid-row: 4;
+      flex: none;
+      width: 100%;
+      min-width: 0;
+      border-right: 0;
+      border-top: 1px solid var(--kenar);
+    }
+    & .alt-sekmeler > .sekme-seridi + .menulu-dugme::before { width: 0; margin: 0; }
   }
 }

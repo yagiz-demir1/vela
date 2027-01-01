@@ -167,7 +167,8 @@ def test_old_tab_does_not_leave_its_settings_to_the_next_person(site):
     new = site.context.new_page()
     new.goto(site.url + "robots.txt")
     new.evaluate("() => localStorage.setItem('vela-kutu', 'boranin-kutusu')")  # öbür sekmede başkası girdi
-    with old.expect_navigation():
+    # "commit": yenilenme başlayınca yeter; yavaş makinede sayfanın bütünüyle yüklenmesi 10 saniyeyi aşıyor.
+    with old.expect_navigation(wait_until="commit"):
         old.evaluate("() => { setTimeout(() => localStorage.setItem('vela.strateji.kod', 'eski sekmenin kodu')); }")
     old.wait_for_selector("html[data-kip='web']")
     assert old.evaluate("() => localStorage.getItem('vela.strateji.kod')") != "eski sekmenin kodu"
