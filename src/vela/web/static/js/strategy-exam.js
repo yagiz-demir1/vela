@@ -78,7 +78,7 @@ const details = {
   ],
   parametre: (step) => (step.neighbours.length ? [
     line('Tablodaki sayılar Sharpe; senin ayarın çerçeveli. En iyi ayar seçilmez.'), neighbourTable(step),
-    ...(step.beats ? [line(`Al-tut'u riske göre yenen komşu ayar: ${step.beats.near} / ${step.beats.of}. Geçmek için senin ayarın ve komşuların en az yarısı yenmeli.`)] : []),
+    ...(step.beats ? [line(`Al-tut'u riske göre yenen komşu ayar: ${step.beats.near} / ${step.beats.of}`)] : []),
     line(`${step.neighbours.length} komşu ayar deneme sayısına eklendi.`, 'soluk-not'),
   ] : [line('Kodda değiştirilecek sayı yok: bu adım ölçülmez, final için engel de olmaz.')]),
   capraz({ lists, summary }) {
@@ -91,7 +91,6 @@ const details = {
     });
     rows.push(row('Birlikte', `${summary.beat} / ${summary.tested}`, gap(summary)));
     return [table(['Liste', 'Yendi', pooled ? 'Yıllık fark' : 'Ortanca fark'], rows, 'capraz-ozeti'), line(VERDICTS[summary.verdict][0]),
-      ...(pooled ? [line("Yıllık fark aynı riskteki al-tut'a göredir. Geçmek için şansla çıkma olasılığı en çok %5 olmalı ve sembollerin en az %60'ı artıda kalmalı.", 'soluk-not')] : []),
       ...(isMissing(summary.chance) ? [] : [line(pooled ? `Sembollerin ortak farkının şansla çıkma olasılığı ${percent(summary.chance)}.` : `Benzer semboller tek deneme sayılınca şansla çıkma olasılığı ${percent(summary.chance)}.`, 'soluk-not')])];
   },
   final: ({ metrics, benchmark, adjusted_p: p, edge, finalists, opened_at: opened, first_date: from, last_date: to }) => [
