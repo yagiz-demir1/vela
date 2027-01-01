@@ -23,6 +23,8 @@ def weights_before_trade(weights: np.ndarray, price_returns: np.ndarray, growth:
     `ends` (`day_ends`): gün içi adımlarda dengeleme günde bir kez, son adımda yapılır; günün kayması orada toplanır.
     Hedefi adım içinde değişen varlık o adımda kaymasıyla birlikte işlem görür."""
     held = weights[:-1]
+    if not len(held):  # tek satırlık tablo: kayacak gün yok
+        return np.zeros(weights.shape)
     grown = growth[:, None]
     drifted = np.divide(held * (1.0 + price_returns), grown, out=held.copy(), where=grown > 0)
     if ends is None:

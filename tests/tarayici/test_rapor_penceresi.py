@@ -294,3 +294,34 @@ def test_workshop_report_keeps_the_data_version_of_its_session(app):
         return runItem({ id: 1, source: 'kendi', data_version: '2027-01-04 0a1b2c3d' }, { id: 2, name: 'Y' }).data_version;
     }""")
     assert version == "2027-01-04 0a1b2c3d"
+
+
+LONELY = """() => [...document.querySelectorAll('.rapor-govdesi > :not(.genis)')].filter((part) => part.offsetHeight).filter((part, _, parts) =>
+  parts.filter((other) => other.getBoundingClientRect().top === part.getBoundingClientRect().top).length !== 2)
+  .map((part) => part.className + ' ' + part.textContent.slice(0, 20))"""
+
+
+def test_no_section_leaves_the_other_half_of_the_row_empty(history):
+    """G-2247: bir bölümü eksik kayıtta (düşüş tablosu yok) ve parametre aramasının haritasında sağ yarı boş kalıyordu."""
+    def without_falls(route):
+        data = route.fetch().json()
+        (data.get("detail") or {}).pop("drawdowns", None)
+        route.fulfill(json=data)
+
+    history.page.set_viewport_size({"width": 1600, "height": 900})
+    history.page.route(f"**/api/history/{history.page.get_attribute(ROW, 'data-id')}", without_falls)
+    open_detail(history, ROW)
+    assert "Yıllar" in history.page.inner_text(DETAIL) and "En büyük düşüşler" not in history.page.inner_text(DETAIL)
+    assert history.page.evaluate(LONELY) == []
+    assert history.problems == []
+
+
+def test_parameter_map_fills_its_row(app):
+    app.page.set_viewport_size({"width": 1600, "height": 900})
+    app.open()
+    run_search(app)
+    app.open_workshop("parametre")
+    app.page.locator("#parametre-sonuclar tr[data-aday] button[data-islem=rapor]").first.click()
+    app.page.wait_for_selector(f"{DETAIL} .param-harita td[data-params]")
+    settle(app)
+    assert app.page.evaluate(LONELY) == []

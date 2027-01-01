@@ -207,3 +207,22 @@ def test_list_comparison_names_the_unmeasurable_strategy_before_testing(app):
     app._wait("() => document.getElementById('karsilastir-hata').textContent !== ''", None, 10_000, "Uyarı gelmedi")
     assert re.match(r"2\. strateji: .*burada ölçülemez", app.page.inner_text("#karsilastir-hata"))
     assert app.page.is_visible("#karsilastir-penceresi") and sent == [] and app.problems == []
+
+
+def test_cost_box_shows_the_cost_that_is_used(app):
+    """G-2245: maliyet piyasaya göreyken kullanılmayan "10 bps" görünmez; sabit maliyette kutu açılır."""
+    for page in ("parametre", "capraz"):
+        app.open()
+        app.open_workshop(page)
+        box = f"#{page}-maliyet"
+        app.page.wait_for_selector(f"label:has({box})")
+        assert app.page.is_disabled(box) and app.page.is_hidden(box)
+        assert "piyasaya göre" in app.page.inner_text(f"label:has({box})")
+        app.page.click(f"#{page}-varsayimlar")
+        app.page.select_option("#varsayim-maliyet", "fixed")
+        app.page.click("#varsayim-tamam")
+        assert app.page.is_enabled(box) and "bps" in app.page.inner_text(f"label:has({box})")
+        app.page.click(f"#{page}-varsayimlar")
+        app.page.select_option("#varsayim-maliyet", "market")
+        app.page.click("#varsayim-tamam")
+    assert app.problems == []

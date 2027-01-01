@@ -184,3 +184,10 @@ def test_trade_gains_include_the_cost_of_staying_at_target():
         left, _ = without_best_trades(closes, held, 5, cost_rate=0.005)
         before, after = (run_portfolio(closes, table, 50.0)["equity"].iloc[-1] for table in (held, left))
         assert after <= before * (1 + 1e-4), seed
+
+
+def test_a_single_step_inside_the_day_has_nothing_to_balance():
+    """G-2243: tek satırlık saatlik tabloda hata vermez; yalnız alış maliyeti ödenir."""
+    one = pd.DataFrame({"A": [10.0], "B": [20.0]}, index=pd.DatetimeIndex(["2024-01-02 15:00"]))
+    result = run_portfolio(one, one * 0 + 0.5, 30.0)
+    assert len(result) == 1 and result["equity"].iloc[0] == pytest.approx(0.997, abs=1e-4)

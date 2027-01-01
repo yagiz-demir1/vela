@@ -185,6 +185,20 @@ function codeSection(code) {
   return section('Kod', text);
 }
 
+/** Yarım bölümler yan yana ikişer durur; yanı boş kalacak olan tam genişlik olur (G-2247). */
+function paired(parts) {
+  let alone = null;
+  for (const part of parts) {
+    if (!part.classList.contains('genis')) alone = alone ? null : part;
+    else if (alone) {
+      wide(alone);
+      alone = null;
+    }
+  }
+  if (alone) wide(alone);
+  return parts;
+}
+
 /** `examPart`: "Sınavlar" bölümü (strategy-exam.js). `{nodes, draw}`: sırayla bütün bölümler; `draw()` eğriyi çizer (kutu ekrandayken). */
 export function reportBody(item, source, examPart, rows, { describe, open, switchTo }) {
   const { candidate, record } = source;
@@ -194,7 +208,7 @@ export function reportBody(item, source, examPart, rows, { describe, open, switc
     parts.push(wide(element('p', 'uyari-kutusu', `Hata: ${candidate.error}`)));
     if (source.data.candidates.length > 1) parts.push(...searchSections(source, switchTo));
     if (source.code) parts.push(wide(codeSection(source.code)));
-    return { nodes: parts, draw: null };
+    return { nodes: paired(parts), draw: null };
   }
   const saved = result?.details ?? record?.detail ?? {};
   const versus = item.assumptions?.benchmark_label ?? 'Al-tut';
@@ -210,8 +224,7 @@ export function reportBody(item, source, examPart, rows, { describe, open, switc
   let falls = null;
   if (saved.drawdowns) falls = drawdownTable(saved.drawdowns);
   else if (result?.details) falls = drawdownSection(result.details); // eski kayıt: yalnız en büyüğü
-  const beside = parts.filter((part) => !part.classList.contains('genis')).length % 2;
-  if (falls) parts.push(beside ? falls : wide(falls)); // yanı boş kalacaksa tam genişlik
+  if (falls) parts.push(falls);
   if (saved.monthly?.length) parts.push(wide(section('Aylara göre getiri', monthTable(saved.monthly, saved.yearly))));
   if (saved.trade_list?.rows.length) parts.push(wide(tradeSection(saved.trade_list)));
   if (result?.details) parts.push(wide(workshopSymbols(result)));
@@ -223,7 +236,7 @@ export function reportBody(item, source, examPart, rows, { describe, open, switc
   if (notes.length) parts.push(wide(noteSection(notes)));
   const children = childrenOf(item, rows);
   if (children.length) parts.push(wide(childSection(children, { describe, open })));
-  return { nodes: parts, draw: curve.draw };
+  return { nodes: paired(parts), draw: curve.draw };
 }
 
 /** "Şu sonuçtan gönderildi: …" satırı; kaynak silinmişse öyle yazar. */

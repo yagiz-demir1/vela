@@ -17,7 +17,7 @@ import pandas as pd
 from vela.indicators.atr import atr
 from vela.indicators.extra import bars_per_year_each, roc
 from vela.indicators.moving_averages import ema, sma
-from vela.indicators.registry import IndicatorDef, register
+from vela.indicators.definitions import IndicatorDef, register
 
 EOM_SCALE = 1e8  # Ease of Movement'ta hacim böleni (StockCharts ölçeği)
 

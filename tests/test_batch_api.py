@@ -248,3 +248,12 @@ def test_symbol_equal_to_buy_and_hold_keeps_its_weeks_in_the_average():
     assert edges["AYNI"] == 0.0 and summarize(rows, timings)["edge"] == pytest.approx(edges["IYI"] / 2 * 99 / 199, rel=0.02)
     same = summarize([rows[0]] * 5, timings)
     assert same["edge"] == 0.0 and same["verdict"] == "karisik" and same["chance"] > 0.5
+
+
+def test_ruin_in_the_first_week_is_a_loss_too():
+    """G-2241: ilk hafta bitmeden batan strateji de al-tut'la berabere sayılmaz."""
+    rng, timings = np.random.default_rng(1), {}
+    hold = _levels(rng.normal(0.001, 0.02, 200))
+    for kept in (0, 1):
+        ruined = hold.where(np.arange(200) < kept, 0.0)
+        assert _edge("BATIK", ruined, hold, None, timings) < -0.1 and np.nanmin(timings["BATIK"][1]) < -0.9

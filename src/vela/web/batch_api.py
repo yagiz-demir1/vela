@@ -98,8 +98,10 @@ def _edge(symbol: str, strategy: pd.Series, benchmark: pd.Series, cash: pd.Serie
 def _until_ruin(weekly: list[dict]) -> list[dict]:
     """Sermayesi biten strateji o hafta neredeyse hepsini kaybetmiş, sonra işlem yapmamış sayılır: kaybı sayımdan düşmez."""
     ruin = next((number for number, point in enumerate(weekly) if point["value"] <= 0), None)
-    if not ruin:
+    if ruin is None:
         return weekly
+    if ruin == 0:  # ilk hafta bitmeden battı: önceki hafta yok, kayıp başlangıç sermayesinden ikinci haftaya yazılır
+        return [{**weekly[0], "value": 1.0}, *({**point, "value": 1e-6} for point in weekly[1:])]
     left = weekly[ruin - 1]["value"] * 1e-6
     return [*weekly[:ruin], *({**point, "value": left} for point in weekly[ruin:])]
 

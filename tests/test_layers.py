@@ -9,6 +9,7 @@ from vela.engine.layers import (cut_legs, konum, lagged_legs, layer_report, mask
                                 run_layers, spot, third_fridays, trade_days, trade_gains, vadeli)
 from vela.engine.options import REALIZED_TO_INDEX, option_price, strike_vol
 from vela.engine.portfolio import run_portfolio
+from vela.metrics.trades import net_trade_returns
 from vela.research.layered import Account, LayeredBook
 
 
@@ -438,3 +439,54 @@ def test_symbol_row_counts_only_the_days_the_symbol_is_in_the_list():  # G-1402
     assert row(None) == pytest.approx(-0.3345)
     assert row(inside) == pytest.approx(1.1 * 1.1 * 1.1 - 1)  # çıktığı günün getirisi dahil, dışarıdaki -%50 hariç
     assert row(inside) == pytest.approx(book.portfolio(inside)["equity"].iloc[-1] - 1)
+
+
+def _switching_book(cost=50, open_end=False):
+    closes = pd.DataFrame({name: noisy(seed=seed) for seed, name in enumerate("AB")})
+    held = pd.Series((np.arange(len(closes)) // 20 % 2 == 0).astype(float), closes.index)
+    if open_end:
+        held.iloc[-10:] = 1.0
+    legs = prepared_legs(spot(held), closes.index)
+    return closes, held, LayeredBook({name: Account(closes[name], legs, cost) for name in closes})
+
+
+def test_trade_returns_include_the_cost_of_equal_shares():
+    """G-2242: katmanlı işlemler ortalamada portföy motorundaki kadar kazanır (orada sermayeye, burada yarısı olan hesaba oran)."""
+    closes, held, book = _switching_book(cost=200)
+    inside = pd.DataFrame(True, closes.index, closes.columns)
+    weights = pd.DataFrame({name: held / 2 for name in closes})
+    plain, charged = np.array(book.trade_returns()), np.array(book.trade_returns(inside))
+    expected = net_trade_returns(closes, weights, 0.02)
+    assert (charged < plain).all()
+    assert charged.mean() / 2 == pytest.approx(expected.mean(), abs=0.1 * (plain - charged).mean() / 2)
+    rows = book.trade_list(inside)["rows"]
+    assert all(worst <= gain + 1e-6 for *_, gain, worst in rows)
+    details = book.details(closes, lambda *_: 0.0, inside)
+    assert details["win_rate"] == pytest.approx(np.mean(charged > 0), abs=0.01)
+
+
+def test_equalising_cost_of_trades_adds_up_to_what_the_portfolio_pays():
+    """Hep elde tutulan iki hesap: işlemlerin ödediği, portföyün ödediğidir; kapalı borsanın günü son işlem gününe yazılır."""
+    first, second = noisy(seed=0), noisy(seed=1)
+    second = second[np.arange(len(second)) % 3 != 1]
+    accounts = {name: Account(close, prepared_legs(spot(1.0), close.index), 20) for name, close in (("A", first), ("B", second))}
+    inside, book = pd.DataFrame(True, first.index, ["A", "B"]), LayeredBook(accounts)
+    paid = sum(costs.sum() / 2 for costs in book._trade_costs(inside).values())
+    gross = (book._daily(inside) * 0.5).sum(axis=1)
+    assert paid == pytest.approx((1 - (1 + book.portfolio(inside)["returns"]) / (1 + gross)).sum(), rel=0.01)
+
+
+def test_removed_trade_that_is_still_open_pays_nothing_on_the_last_day():
+    """G-2242: çıkarılan işlem son gün hâlâ açıksa o günün eşitlemesini de ödemez."""
+    closes, held, book = _switching_book(open_end=True)
+    closes.iloc[-9:, 0] *= np.linspace(1.5, 3.0, 9)  # A'nın açık işlemi en iyilerden biri
+    legs = prepared_legs(spot(held), closes.index)
+    book = LayeredBook({name: Account(closes[name], legs, 50) for name in closes})
+    inside, seen = pd.DataFrame(True, closes.index, closes.columns), {}
+    real = book.portfolio
+    book.portfolio = lambda days, removed=None: seen.update(removed) or real(days, removed=removed)
+    book.without_best(inside)
+    gone = seen["A"][1][:, 0]
+    assert gone[-1] and gone.sum() < len(gone)
+    at = int(np.flatnonzero(np.diff(gone.astype(int)) == -1)[0])
+    assert held.iloc[at] == 1 and held.iloc[at + 1] == 0  # kapanan işlemin kapanış günü çıkarılmaz
