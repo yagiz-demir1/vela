@@ -2496,6 +2496,8 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
 #karsilastirma-mesaj .not + .not { margin-left: 6px; }
 #karsilastirma-ekle { width: 210px; max-width: 100%; box-sizing: border-box; padding: 7px 11px; color: var(--parlak); background: var(--kontrol); border: 0; border-radius: 8px; font: inherit; }
 #finansallar .sembol-onerileri { left: auto; right: 0; }
+.karsilastirma-eylem { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+#finansallar .karsilastirma-eylem .sembol-onerileri { left: 0; right: auto; } /* G-2262: kutu artık solda */
 #finansallar .finansal-mesaj { margin-top: 30px; border: 0; }
 /* Sayfanın genişliği pencereden değil yandaki listeden de etkilenir: bölümün kendi genişliğine göre. */
 @container (max-width: 1000px) {
@@ -2520,6 +2522,7 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
   .kalem-dugmesi span { white-space: normal; }
   #karsilastirma-ekle { font-size: 16px; }
   .benzer-tablosu td:first-child { max-width: 150px; white-space: normal; }
+  #finansallar .karsilastirma-eylem .sembol-oneri-kutusu { flex-basis: 100%; } /* öneri listesi ekrandan taşmasın */
 }
 @media (prefers-reduced-motion: reduce) { .kayan, .kayan > div { transition: none; } }
 
@@ -2631,6 +2634,9 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
 /* G-1992: Tarama sistemlerinin ortak görünümü: üstte ayar satırları, altında tam genişlikte sonuç */
 .duz-ust { padding-bottom: 10px; border-bottom: 1px solid var(--kenar); margin-bottom: 14px; }
 .duz-ust > .arsiv-sira { min-height: 40px; }
+/* G-2260: Faktör testlerinde çizgi sekmelerin altındadır; liste ve oran ayarları onun altındaki satırda durur. */
+#faktor-ayar { padding-bottom: 0; border-bottom: 0; }
+#faktor-ayar > .faktor-sekme-satiri { padding-bottom: 10px; border-bottom: 1px solid var(--kenar); margin-bottom: 6px; }
 :is(#tarayici, #faktor) .takvim-ic { padding-top: 14px; }
 .duz-secim { max-width: 230px; padding: 6px 12px; border: 0; border-radius: 8px; color: var(--parlak); background: var(--zemin); field-sizing: content; font: inherit; }
 .duz-secim:hover { background: var(--kontrol); }

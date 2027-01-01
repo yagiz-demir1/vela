@@ -536,3 +536,22 @@ def test_combined_scan_added_next_to_or_conditions_keeps_both_parts_together(app
     before = app.page.input_value("#tarama-kosulu")
     add_preset(app, "trend_geri_cekilme", "Göstergeler")
     assert app.page.input_value("#tarama-kosulu") == f"{before} or ((close > sma(close, 200)) and (rsi(close, 14) < 40))"
+
+
+def test_conditions_sit_on_their_own_row_under_list_and_sector(app):
+    """G-2261 (Yağız 01.01.2027): koşullar ve "+ Koşul" liste ile sektörün altındaki satırdadır."""
+    open_scanner(app)
+    top = app.page.locator("#tarama-evren").bounding_box()
+    add = app.page.locator("#tarama-kosul-ekle").bounding_box()
+    ready = app.page.locator('#tarayici [data-panel="hazir"]').bounding_box()
+    assert add["y"] >= top["y"] + top["height"]
+    assert ready["y"] >= add["y"] + add["height"]
+    assert add["x"] - top["x"] < 20  # satırın başında
+    open_panel(app, "hazir")
+    app.page.click('#tarama-amaclar button[data-kosul="fiyat_sma_ustu"]')
+    chip = app.page.locator("#tarama-kosullari .kosul-kutucugu").bounding_box()
+    top = app.page.locator("#tarama-evren").bounding_box()
+    add = app.page.locator("#tarama-kosul-ekle").bounding_box()
+    assert chip["y"] >= top["y"] + top["height"]
+    assert abs((chip["y"] + chip["height"] / 2) - (add["y"] + add["height"] / 2)) < 10  # "+ Koşul" ile aynı satırda
+    assert app.problems == []

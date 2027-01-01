@@ -817,3 +817,25 @@ def test_peer_suggestion_order_and_arrow_up(app):
     assert buttons.last.get_attribute("aria-selected") == "true"
     assert app.page.get_attribute("#karsilastirma-ekle", "aria-activedescendant") == buttons.last.get_attribute("id")
     assert app.problems == []
+
+
+def test_compare_button_sits_next_to_the_peer_heading(app):
+    """G-2262 (Yağız 01.01.2027): "Karşılaştır" satırın en sağında değil, başlığın hemen sağındadır."""
+    own_currency(app)
+    app.open("#THYAO.IS/finansallar")
+    app.wait_until_ready()
+    app.page.wait_for_selector("#finansal-tablo tbody tr")
+    before = app.page.locator("#karsilastir").bounding_box()
+    question = app.page.locator("#karsilastirma-soru").bounding_box()
+    assert 0 <= before["x"] - (question["x"] + question["width"]) < 30
+    app.page.click("#karsilastir")
+    app.page.wait_for_selector("#karsilastirma-tablo tbody tr")
+    after = app.page.locator("#karsilastir").bounding_box()
+    assert abs(after["x"] - before["x"]) < 1  # sembol kutusu açılınca düğme yerinde kalır
+    assert app.page.locator("#karsilastirma-ekle").bounding_box()["x"] > after["x"]
+    app.page.set_viewport_size({"width": 430, "height": 700})
+    app.page.fill("#karsilastirma-ekle", "a")
+    app.page.wait_for_selector("#karsilastirma-oneriler button")
+    box = app.page.locator("#karsilastirma-oneriler").bounding_box()
+    assert box["x"] >= 0 and box["x"] + box["width"] <= 430  # dar ekranda öneriler taşmaz
+    assert app.problems == []

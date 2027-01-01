@@ -276,3 +276,17 @@ def test_stocks_that_could_not_be_ranked_open_in_a_sliding_row(app):
         "Finansal veri yok. A.IS, B.IS", "Zarar açıkladı. C.IS"]
     app.page.click("#faktor-guncel-eksik")
     app.page.wait_for_selector("#faktor-guncel-eksikler", state="hidden")
+
+
+def test_settings_sit_on_their_own_row_under_the_tabs(app):
+    """G-2260 (Yağız 01.01.2027): liste, oran, yön ve N sekmelerin ve çizginin altındaki satırdadır."""
+    app.open()
+    app.open_market("faktor")
+    for tab, control in (("bugun", "#faktor-liste"), ("puan", "#puan-liste"), ("portfoy", "#faktor-liste")):
+        app.page.click(f'[data-faktor-sekme="{tab}"]')
+        line = app.page.locator("#faktor-ayar .faktor-sekme-satiri").bounding_box()
+        assert app.page.locator(control).bounding_box()["y"] >= line["y"] + line["height"], tab
+        tabs = app.page.locator("#faktor-sekmeleri").bounding_box()
+        action = app.page.locator("#faktor-ayar button.birincil:visible").bounding_box()
+        assert abs((tabs["y"] + tabs["height"] / 2) - (action["y"] + action["height"] / 2)) < 10, tab
+    assert app.problems == []
