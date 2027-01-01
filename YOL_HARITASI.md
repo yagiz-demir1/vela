@@ -2,6 +2,7 @@
 
 Bu dosya `HEDEF.md`'deki hedefin kodda hangi ilkelerle kurulduğunu anlatır. Hedefin kendisi `HEDEF.md`'dedir;
 çelişki olursa `HEDEF.md` geçerlidir. Kararların gerekçesi `notlar/` ve `arsiv/KARARLAR.md`'de, görev sırası `BACKLOG.md`'dedir.
+Uzun vadeli maddeler, öncelikleri ve tamamlanma ölçütleri: `docs/yol-haritasi.md`.
 (13.12: eski faz sırası, 28.11 incelemesi ve Gemini/Cursor bölümü silindi; hepsi tamamlandı ya da geçersiz. Eski hâli
 git geçmişinde.)
 
