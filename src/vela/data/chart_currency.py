@@ -111,9 +111,10 @@ def _factor_on(factor: pd.Series, days: pd.DatetimeIndex, previous_day: bool) ->
     return values, stale
 
 
-def rate_on(factor: pd.Series, index) -> np.ndarray:
-    """Her muma `daily_factor` çarpanı: o güne kadarki son değer; kur başlamadan önce NaN (finansal oranlar, G-1242)."""
-    return _factor_on(factor, _dates(index), previous_day=False)[0].to_numpy()
+def rate_on(factor: pd.Series, index, previous_day: bool = False) -> np.ndarray:
+    """Her muma `daily_factor` çarpanı: o güne (`previous_day`: bir önceki güne) kadarki son değer; kur başlamadan önce NaN
+    (finansal oranlar, G-1242)."""
+    return _factor_on(factor, _dates(index), previous_day=previous_day)[0].to_numpy()
 
 
 def convert(df: pd.DataFrame, info: dict, target: str, read_fx: Callable[[str], pd.DataFrame], *,

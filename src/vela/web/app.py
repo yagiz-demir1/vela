@@ -156,6 +156,27 @@ def _catalog_currency(symbol: str) -> str | None:
         return None
 
 
+def _with_hourly_ratios(read_stored: Callable[..., tuple], with_fundamentals: Callable) -> Callable[..., tuple]:
+    """`read_stored`, istenen finansal oranları saatlik mumlara da ekleyerek (G-2265). Ham kapanış ve dönem sonu fiyatı günlük
+    tablodadır; o önce tazelenir, çünkü saatlik mumlar okunurken onun düzeltmesine getirilir."""
+    def read_or_download(symbol: str, timeframe: str, read: bool = True) -> tuple[pd.DataFrame | None, str | None]:
+        if timeframe not in HOURLY_TIMEFRAMES or not fundamentals_pit.wanted():
+            return read_stored(symbol, timeframe, read)
+        try:
+            daily, daily_warning = read_stored(symbol, "1d")
+        except HTTPException as exc:
+            daily, daily_warning = None, str(exc.detail)  # günlük veri yok: fiyat istemeyen oranlar (marjlar) yine hesaplanır
+        hourly, warning = read_stored(symbol, timeframe)
+        if hourly.empty:
+            return hourly, warning
+        if daily is not None and not intraday.same_scale(hourly, daily, get_symbol(symbol)):
+            daily = None  # bölünmeden eski günlük dosya: F/K 10 kat yanlış çıkardı, boş kalsın
+        table, note = with_fundamentals(symbol, hourly if daily is None else daily, hourly)
+        notes = [warning, daily_warning, note if daily is None else None]  # günlük tablonun notu kapsamı zaten yazar
+        return table, " ".join(dict.fromkeys(filter(None, notes))) or None
+    return read_or_download
+
+
 def _fx_readers(read_or_download: Callable[[str, str], tuple], stored_daily: Callable[[str], tuple]) -> tuple:
     """Kur mumlarını okuyan işlevler (G-1242), okunamazsa ValueError: (gerekirse indiren, oranlar için).
 
@@ -301,7 +322,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             result = update_store([symbol], DEFAULT_START, end, source=source, root=store_root)
         return result["hatalar"].get(symbol)
 
-    def read_or_download(symbol: str, timeframe: str, read: bool = True) -> tuple[pd.DataFrame | None, str | None]:
+    def read_stored(symbol: str, timeframe: str, read: bool = True) -> tuple[pd.DataFrame | None, str | None]:
         """Depodaki mumlar ve varsa uyarı. Depoda yoksa indirir; eskiyse yeniler.
 
         `read=False`: sadece depo tazelenir, tablo kurulmaz (None döner). Tarama dosyayı kendi okur (G-670: her
@@ -324,6 +345,8 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             return _read_or_download_locked(symbol, timeframe, read)
         finally:
             lock.release()
+
+    read_or_download = _with_hourly_ratios(read_stored, lambda *tables: with_fundamentals(*tables))
 
     def prefetch_daily(symbols) -> None:
         """Eskimiş (ya da depoda olmayan) günlük verileri aynı anda indirir; sonra her sembol depodan okunur.
@@ -451,15 +474,15 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
 
     read_fx, ratio_fx = _fx_readers(read_or_download, cleaned_daily)
 
-    def with_fundamentals(symbol: str, daily: pd.DataFrame) -> tuple[pd.DataFrame, str | None]:
+    def with_fundamentals(symbol: str, daily: pd.DataFrame, hourly: pd.DataFrame | None = None) -> tuple[pd.DataFrame, str | None]:
         """Hisselerde nokta-zamanlı finansal oranlar (G-285, `fin_*` sütunları). İstekte fk() gibi bir ad geçtiyse
-        (`fundamentals_pit.want`) veri indirilir ve kapsam notu döner; geçmediyse sadece önbellek eklenir."""
+        (`fundamentals_pit.want`) veri indirilir ve kapsam notu döner; geçmediyse önbellek eklenir. `hourly`: sütunlar ona yazılır."""
         try:
             info = get_symbol(symbol)
         except KeyError:
             info = {}
         return fundamentals_pit.attach(symbol, daily, info.get("asset_class") == "hisse", cache_dir=fundamentals_cache,
-                                       source=fundamentals_pit_source, currency=info.get("currency"), read_fx=ratio_fx)
+                                       source=fundamentals_pit_source, currency=info.get("currency"), read_fx=ratio_fx, hourly=hourly)
 
     def checked_daily(symbol: str, timeframe: str, warning: str | None) -> tuple[pd.DataFrame, str | None]:
         """Günlük veri temizlenir (`data.quality`); haftalık ve aylık mumlar temizlenmiş günlükten üretilir.
@@ -515,8 +538,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
             "roll_note": roll_short_note(symbol),  # G-1520
         }
 
-    register_indicator_routes(app, read_in_currency=read_in_currency, read_or_download=read_or_download,
-                              with_fundamentals=with_fundamentals, check_own_page=check_own_page)
+    register_indicator_routes(app, read_in_currency=read_in_currency, read_or_download=read_or_download, check_own_page=check_own_page)
     register_company_routes(app, store_root=store_root, financials_source=financials_source,
                             events_source=events_source, pit_source=fundamentals_pit_source,
                             read_daily=lambda symbol: read_or_download(symbol, "1d")[0], read_fx=read_fx)

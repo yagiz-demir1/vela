@@ -150,6 +150,26 @@ def _daily_scale(own_close: pd.Series, daily: pd.DataFrame) -> pd.Series | None:
     return scale.fillna(1.0)
 
 
+def same_scale(hourly: pd.DataFrame, daily: pd.DataFrame, info: dict) -> bool:
+    """Son fiyatlar iki tabloda aynı ölçekte mi (G-2265); değilse günlük dosya bölünmeden eskidir. Ortak son 20 günün
+    ortancasına bakılır; ortak gün yoksa ölçek bilinmez: False."""
+    if hourly.empty or daily.empty:
+        return False
+    own_close = hourly["close"].groupby(_local_days(hourly, info)).last()
+    ratio = (_by_day(daily)["close"].reindex(own_close.index) / own_close).dropna().tail(20)
+    return not ratio.empty and abs(ratio.median() - 1.0) < LAST_STEP
+
+
+def _by_day(daily: pd.DataFrame) -> pd.DataFrame:
+    index = pd.DatetimeIndex(daily.index)
+    daily = daily.set_axis((index.tz_localize(None) if index.tz is not None else index).normalize())
+    return daily[~daily.index.duplicated(keep="last")].sort_index()
+
+
+def _local_days(hourly: pd.DataFrame, info: dict) -> pd.DatetimeIndex:
+    return hourly.index.tz_convert(info["timezone"]).tz_localize(None).normalize()
+
+
 def like_daily(hourly: pd.DataFrame, daily: pd.DataFrame, info: dict) -> pd.DataFrame:
     """Saatlik mumlar günlüklerle aynı düzeltmede ve hatalı fitiller günün aralığına çekilmiş (G-1244).
 
@@ -158,10 +178,8 @@ def like_daily(hourly: pd.DataFrame, daily: pd.DataFrame, info: dict) -> pd.Data
     (günlük mum gün içinde eski olabilir). Döviz ve emtiada gün sınırları farklı olduğundan dokunulmaz."""
     if hourly.empty or daily.empty or info.get("asset_class") not in ("hisse", "endeks", "fon"):
         return hourly
-    index = pd.DatetimeIndex(daily.index)
-    daily = daily.set_axis((index.tz_localize(None) if index.tz is not None else index).normalize())
-    daily = daily[~daily.index.duplicated(keep="last")].sort_index()
-    days = hourly.index.tz_convert(info["timezone"]).tz_localize(None).normalize()
+    daily = _by_day(daily)
+    days = _local_days(hourly, info)
     own_close = hourly["close"].groupby(days).last()
     scale = _daily_scale(own_close, daily)
     if scale is None:
