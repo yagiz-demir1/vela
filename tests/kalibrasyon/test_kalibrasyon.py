@@ -2,6 +2,7 @@
 
 Sınırlar beklenen sayının 4 standart sapma üstüdür (`most_allowed`); tohumlar sabit olduğu için testler rastgele düşmez."""
 
+import os
 import sqlite3
 import socket
 import threading
@@ -64,7 +65,8 @@ def test_sealed_calculation_cannot_open_the_database_files_or_the_network(tmp_pa
                lambda: socket.create_connection(("127.0.0.1", 9), timeout=1),
                lambda: socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"x", ("127.0.0.1", 9)),
                lambda: threading.Thread(target=prices.read_text).start(), (tmp_path / "kod.py").touch,
-               lambda: (tmp_path / "kod.py").write_text("x = 1")]
+               lambda: (tmp_path / "kod.py").write_text("x = 1"),
+               lambda: os.open(tmp_path / "kod.py", os.O_RDONLY | os.O_CREAT)]
     for opener in openers:
         def peeking(trials, opener=opener):
             opener()
@@ -159,3 +161,13 @@ def test_tied_samples_of_a_sparse_trial_are_counted_whatever_the_family_size(mon
         for copies, chunk in ((2, 200), (5, 200), (5, 2)):
             monkeypatch.setattr(luck, "CHUNK", chunk)
             assert set(chance_p_values([(0, values)] * copies)) == {alone}, (seed, copies, chunk)
+
+
+def test_trial_whose_blocks_sum_to_zero_does_not_help_another_one():
+    """Blok toplamları sıfır olan denemenin puanı 0/0 olmamalı: NaN, öteki denemenin düzeltmesini silip onu geçiriyordu."""
+    sparse, empty = np.zeros(260, np.float32), np.zeros(260, np.float32)
+    sparse[[83, 97, 187, 208]] = 0.01
+    empty[1:3] = 0.01, -0.01
+    alone = chance_p_values([(0, sparse)])[0]
+    together = chance_p_values([(0, sparse), (0, empty)])
+    assert together[0] >= alone > 0.05 and together[1] > 0.5

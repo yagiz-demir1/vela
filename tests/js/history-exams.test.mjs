@@ -36,9 +36,18 @@ test('exams: ölçülmeyen sınav kaldı sayılmaz, nedeni yazılır', () => {
   assert.equal(list.find((exam) => exam.name === 'Şans testi').status, 'yok');
   assert.equal(list.filter((exam) => exam.status === 'kaldi').length, 0);
   assert.ok(list.every((exam) => exam.text));
-  assert.equal(status({ ...bare, deflated: 0.96, trials: 8 })['Şans testi'], 'gecti');
-  assert.equal(status({ ...bare, deflated: 0.5, trials: 8 })['Şans testi'], 'kaldi');
+  assert.equal(status({ ...bare, chance: 0.03, trials: 8 })['Şans testi'], 'gecti');
+  assert.equal(status({ ...bare, chance: 0.4, trials: 8 })['Şans testi'], 'kaldi');
+  assert.equal(status({ ...bare, chance: null, trials: 8 })['Şans testi'], 'yok');
   assert.equal(status({ ...strong, decision: 'ölçülüyor', chance: null })['Şans testi'], 'yok');
+});
+
+test('exams: şans hükmü her kayıtta aynı testtendir, deflated Sharpe onu değiştirmez (G-2147)', () => {
+  const luck = (view) => exams(view).find((exam) => exam.name === 'Şans testi');
+  const saved = { ...strong, workshop: false, decision: undefined };
+  assert.deepEqual(luck(saved), luck(strong));
+  assert.deepEqual(luck({ ...saved, deflated: 0.99, chance: 0.4 }), luck({ ...strong, chance: 0.4 }));
+  assert.equal(luck({ ...saved, deflated: 0.99, chance: undefined }).status, 'yok');
 });
 
 test('exams: kazandırmayan strateji "en iyi 5 işlem olmadan" sınavını geçmiş sayılmaz', () => {

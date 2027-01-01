@@ -67,6 +67,6 @@ export async function examView(item, source, rows) {
       smoothed, decision, chance, trials: source.data.trials, windows: result.windows, cost: result.cost,
       withoutBest: result.without_best, final };
   }
-  const { detail, deflated_sharpe: deflated, n_trials: trials } = source.record ?? {};
-  return { ...shared, workshop: false, lookahead: detail?.lookahead, deflated, trials, withoutBest: detail?.without_best };
+  const { detail, chance } = source.record ?? {};
+  return { ...shared, workshop: false, lookahead: detail?.lookahead, chance: chance?.p, trials: chance?.trials, withoutBest: detail?.without_best };
 }

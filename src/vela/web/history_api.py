@@ -24,6 +24,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from vela.research import store as research_store
+from vela.research.chance import latest_chances
 from vela.research.param_grid import code_params, with_params
 from vela.results import history, validity
 from vela.ui.watchlists import load_watchlists
@@ -126,6 +127,19 @@ def with_validity(results_db: str, rows: list[dict]) -> list[dict]:
     return rows
 
 
+def current_chance(results_db: str, detail: dict | None) -> dict | None:
+    """G-2147: kaydın şans testi, şu ana kadarki bütün denemelerle. Şans testi saklanmamış kayıtta (eski, final, saatlik) None."""
+    saved = (detail or {}).pop("chance", None)  # test günündeki değer cevaba girmez: kayıtta tek hüküm olsun
+    if not saved or saved.get("id") is None:
+        return saved
+    try:
+        now = latest_chances(results_db, [saved["id"]]).get(saved["id"])
+    except (sqlite3.Error, OSError):  # kilitli ya da bozuk deneme tablosu kaydın açılmasını engellemesin
+        return saved
+    # Aynı test düzeltilmiş fiyatla yinelenince saklanan getiri değişir (`save_screen_timing`): yeni getirinin şansı bu kaydın değildir.
+    return now if now and now["edge"] == saved["edge"] else saved
+
+
 def seen_along(results_db: str, origin: str | None) -> set[str]:
     """G-1264: gönderilen testin kaynak zincirindeki bütün sonuçların sembolleri. Silinmiş kayıtta zincir biter."""
     seen, visited = set(), set()
@@ -213,6 +227,7 @@ def register_history_routes(app: FastAPI, *, results_db: str, check_own_page: Ca
         with_validity(str(results_db), [record])
         row = history.comparison(results_db, [result_id])[0]
         return {**record, "deflated_sharpe": row["deflated_sharpe"], "n_trials": row["n_trials"],
+                "chance": current_chance(str(results_db), record["detail"]),
                 "code_used": code_as_tested(record), "seen_symbols": seen_symbols(record)}
 
     @app.delete("/api/history/{result_id}")

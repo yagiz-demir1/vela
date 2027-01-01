@@ -574,16 +574,16 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         # G-540: başka sembollerde al-tut'u yenme oranı; keşif sembolleri sayılmaz, benzerlikle düzeltilmiş şans
         discovery = sorted(set(body.discovery) | seen_along(results_db, body.origin))  # G-1264: kaynak zincirinin sembolleri de
         cross = cross_summary(rows, pd.DataFrame(excess), set(discovery)) if excess is not None else None
+        chance = list_chance(results_db, body, result["params"], members.symbols, timeframe, stored, portfolio["curves"])
         history_id = remember(  # G-117: toplu testin portföy özeti geçmişe yazılır
             results_db, kind="capraz" if body.cross else "toplu", strategy=result["name"], target=body.universe, period="gelistirme",
             cost_bps=body.cost_bps, assumptions=stored, params=result["params"],
             metrics={**portfolio_metrics, "trades": sum(row["trades"] for row in rows)}, benchmark=portfolio_benchmark,
             start=start, end=end, made=made, code=body.code, origin=body.origin, cross=cross,
             detail={"curves": {key: portfolio["curves"][key] for key in ("equity", "benchmark_equity")}, "lookahead": lookahead_found(result), "discovery": discovery,
-                    "without_best": portfolio["without_best"], "notes": notes, "rows": rows, **{key: portfolio["details"][key] for key in ("yearly", "monthly", "drawdowns", "trade_list")}})
+                    "without_best": portfolio["without_best"], "notes": notes, "rows": rows, "chance": chance, **{key: portfolio["details"][key] for key in ("yearly", "monthly", "drawdowns", "trade_list")}})
         return {
-            "name": result["name"],
-            "params": result["params"],
+            "name": result["name"], "params": result["params"],
             "direction": result["direction"],
             "universe": body.universe,
             "timeframe": timeframe,
@@ -617,7 +617,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             "data_warnings": loaded.warnings,  # sembol → veri uyarıları (düzeltilen birim kırılması, şüpheli günler …)
             "lookahead": lookahead_found(result),
             "trials": screen_trials(results_db, "gelistirme"),
-            "chance": list_chance(results_db, body, result["params"], members.symbols, timeframe, stored, portfolio["curves"]),
+            "chance": chance,
             "cross": cross,
             "discovery": discovery,
         }
