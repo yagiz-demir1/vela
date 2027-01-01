@@ -8,6 +8,8 @@
 
 Aynı haftaya bakan ölçümler ayrılmış dönemin fiyatını da okur: ekran geçmişi açıklar, kural sınamaz (karar 26.12.2026). Sonraki haftalara bakan
 sorular o dönemden önce durur. Yapay zekâ bağlantısı yalnız ilk yolu, `before` ile (o günden önceki haftalar) kullanır.
+
+Her cevapta türü (`kind`) vardır; sonraki haftalara bakan soru tahmin kaydına yazılır, `track` o kaydın bugüne kadarki isabetidir (G-2149).
 """
 
 from __future__ import annotations
@@ -19,7 +21,7 @@ from typing import Annotated, Callable, Literal, Mapping
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 
-from vela.causal import influence, questions, weekly
+from vela.causal import forecasts, influence, questions, weekly
 from vela.causal import together as linked
 from vela.data import rates
 from vela.validation.holdout import holdout_start
@@ -39,7 +41,8 @@ def _until() -> str:
 
 
 def register_question_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame],
-                             prefetch: Callable[[list[str]], None] = lambda symbols: None) -> None:
+                             prefetch: Callable[[list[str]], None] = lambda symbols: None) -> Callable[[dict], tuple[str, str, float] | None]:
+    """Kaydedilen bir sorunun sonucunu okuyan işlevi döndürür (`forecasts_api`)."""
     def with_stock(symbol: str) -> tuple[Mapping[str, weekly.Series], tuple[str, ...]]:
         """Seçilen hisseyle seriler; Tokyo hissesinde kendi gününde kalan semboller (ötekilerin kapanışı ertesi güne yazılır)."""
         try:
@@ -49,8 +52,8 @@ def register_question_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         market = influence.MARKET[home]
         return weekly.with_stock(symbol, market), (symbol, market) if home == "jp" else ()
 
-    def read_weeks(names: list[str], stock: str | None = None) -> tuple[pd.DataFrame, list[str]]:
-        """Haftalık tablo ve fiyatı alınamayan sepet şirketleri."""
+    def read_weeks(names: list[str], stock: str | None = None, *, settled: bool = False) -> tuple[pd.DataFrame, list[str]]:
+        """Haftalık tablo ve fiyatı alınamayan sepet şirketleri. `settled`: son haftası yarım inmiş olabilecek seri orada kesilir."""
         series, tokyo = with_stock(stock) if stock else (weekly.SERIES, ())
         if unknown := [name for name in names if name not in series]:
             raise HTTPException(422, f"Bilinmeyen seri: {', '.join(unknown)}")
@@ -70,7 +73,10 @@ def register_question_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         policy = rates.load_history("TRY") if "tcmb" in names else None
         if policy is not None and policy.empty:
             raise HTTPException(502, "Faiz kararları okunamadı.")
-        return weekly.table(names, closes, policy, weekly.last_week(symbols, now), series), missing
+        last = weekly.last_week(symbols, now)
+        if settled:
+            last = min([last, *(weekly.reaches(name, closes, series) - pd.Timedelta(days=1) for name in names if name != "tcmb")])
+        return weekly.table(names, closes, policy, last, series), missing
 
     @app.get("/api/questions/ask")
     def ask_question(cause: str, target: str, size: Literal["any", "clear", "hard"] = "clear", direction: Literal["up", "down"] = "up",
@@ -80,10 +86,13 @@ def register_question_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             raise HTTPException(422, "Neden ile sonuç aynı.")
         _refuse_overlap(cause, target)
         weeks, missing = read_weeks([cause, target], symbol)
-        if before:
-            weeks = weeks[weeks.index < pd.Timestamp(before)]
-        return questions.ask(weeks, cause, target, size=size, up=direction == "up", ahead=int(ahead),
-                             until=_until(), target_unit=weekly.unit_of(target)) | {"prices_missing": missing}
+        measured = weeks[weeks.index < pd.Timestamp(before)] if before else weeks
+        chosen, unit = {"size": size, "up": direction == "up", "ahead": int(ahead)}, weekly.unit_of(target)
+        found = questions.ask(measured, cause, target, **chosen, until=_until(), target_unit=unit) | {"prices_missing": missing}
+        if found["kind"] != forecasts.FORECAST:
+            return found
+        forecasts.record(questions.forecast(found, weeks, **chosen, symbol=symbol, unit=unit), _now())
+        return found | {"track": forecasts.track("ask", _now())}
 
     @app.get("/api/questions/together")
     def explain_together(target: str, cause: Annotated[list[str], Query(min_length=1, max_length=linked.MOST_CAUSES)],
@@ -93,7 +102,7 @@ def register_question_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         for one in cause:
             _refuse_overlap(one, target)
         weeks, missing = read_weeks([target, *cause])
-        return linked.together(weeks, target, cause, period=int(period), until=_until()) | {"prices_missing": missing}
+        return linked.together(weeks, target, cause, period=int(period), until=_until()) | {"kind": forecasts.RELATION, "prices_missing": missing}
 
     @app.get("/api/questions/chain")
     def follow_chain(link: Annotated[list[str], Query(min_length=2, max_length=linked.MOST_LINKS)]) -> dict:
@@ -102,4 +111,10 @@ def register_question_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         for one, after in pairwise(link):
             _refuse_overlap(one, after)
         weeks, missing = read_weeks(link)
-        return linked.chain(weeks, link, first_unit=weekly.SERIES[link[0]].unit, until=_until()) | {"prices_missing": missing}
+        return linked.chain(weeks, link, first_unit=weekly.SERIES[link[0]].unit, until=_until()) | {"kind": forecasts.RELATION, "prices_missing": missing}
+
+    def outcome(one: dict) -> tuple[str, str, float] | None:
+        weeks, _ = read_weeks([one["about"]["cause"], one["about"]["target"]], one["symbol"], settled=True)
+        return questions.after(one, weeks)
+
+    return outcome

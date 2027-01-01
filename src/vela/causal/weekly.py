@@ -78,6 +78,12 @@ def enough(names: list[str], closes: Mapping[str, pd.Series], among: Mapping[str
     return True
 
 
+def reaches(name: str, closes: Mapping[str, pd.Series], among: Mapping[str, Series] = SERIES) -> pd.Timestamp:
+    """Serinin son kapanışı; sepette şirketlerin ortancası (borsadan çıkan şirket seriyi durdurmaz)."""
+    ends = sorted(closes[symbol].index[-1] for symbol in symbols_of([name], among) if symbol in closes)
+    return ends[len(ends) // 2 if among[name].basket else 0]
+
+
 def _closes(close: pd.Series) -> pd.Series:
     clean = close[~close.index.duplicated(keep="last")].dropna()
     return clean.resample("W-FRI").last().ffill(limit=1)

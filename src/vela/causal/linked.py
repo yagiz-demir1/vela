@@ -5,7 +5,8 @@ Bağ haftalıktır, son beş yılda ve borsanın etkisi çıkarılarak ölçül�
 ölçülemiyorsa sektörününki, hissenin sektöre duyarlılığı kadar alınır.
 
 Beklenen = verinin değişimi × bağ, gerçekleşen = hissenin borsadan farkı. İkisi, hissenin o sürede kendiliğinden oynadığı kadarla
-karşılaştırılır; ondan küçük fark "yansıdı" ya da "yansımadı" diye okunmaz. Aynı haftanın ilişkisidir, gelecek için sayı üretmez.
+karşılaştırılır; ondan küçük fark "yansıdı" ya da "yansımadı" diye okunmaz. Aynı haftanın ilişkisidir. "Tam yansımamış" ise kalanın geleceğini
+söyler: tahmin sayılır, kaydedilir ve puanlanır (`forecasts`, `after`; G-2149).
 1 hafta ve 1 ay her bağda, 3 ve 6 ay yalnız etkinin o kadar sürdüğü ölçülebiliyorsa verilir (`lasts`, G-1946).
 
 Hesap logaritmik değişimle (×100) yapılır: haftalar toplanır, inip çıkan veri fazladan etki göstermez. Cevaptaki `beta` ve `error` bu
@@ -21,6 +22,7 @@ import numpy as np
 import pandas as pd
 
 from vela.causal import five_years, weekly
+from vela.causal.forecasts import FORECAST, RELATION
 from vela.causal.influence import CURRENCY, MARKET, MIN_TRADED, country, peers
 
 DATA = {"oil": "BZ=F", "gas": "NG=F", "copper": "HG=F", "gold": "GC=F", "iron": "TIO=F"}
@@ -140,10 +142,15 @@ def _link(value: pd.Series, weeks: pd.DataFrame, name: str, since: pd.Timestamp)
     return Link(float(now[0][2]), float(now[1][2]), len(old) == 2 and all(t * now[0][2] > 0 and abs(t) > SAME for t in old))
 
 
+def _market_beta(value: pd.Series, weeks: pd.DataFrame, recent: np.ndarray) -> float | None:
+    found = _fit(_calm(value).to_numpy()[recent], _calm(weeks["market"]).to_numpy()[recent])
+    return None if found is None else float(found[0][1])
+
+
 def _less_market(value: pd.Series, weeks: pd.DataFrame, recent: np.ndarray) -> np.ndarray | None:
     """Borsanın etkisi çıkarılmış haftalık hareket; sert haftalar da içindedir."""
-    found = _fit(_calm(value).to_numpy()[recent], _calm(weeks["market"]).to_numpy()[recent])
-    return None if found is None else value.to_numpy() - found[0][1] * weeks["market"].to_numpy()
+    beta = _market_beta(value, weeks, recent)
+    return None if beta is None else value.to_numpy() - beta * weeks["market"].to_numpy()
 
 
 def links(stock: pd.Series, sector: pd.Series | None, weeks: pd.DataFrame, since: pd.Timestamp) -> dict[str, Link]:
@@ -203,9 +210,18 @@ def _spans(spans: Mapping[str, int], link: Link, data: np.ndarray, actual: np.nd
     found = {}
     for span, count in spans.items():
         moved, happened, room = float(np.nansum(data[-count:])), float(np.nansum(actual[-count:])), usual * count**0.5
+        said = verdict(link.beta * moved, happened, room)
         found[span] = {"moved": moved if rate else float(_percent(moved)), "expected": float(_percent(link.beta * moved)),
-                       "actual": float(_percent(happened)), "usual": float(_percent(room)), "verdict": verdict(link.beta * moved, happened, room)}
+                       "actual": float(_percent(happened)), "usual": float(_percent(room)), "verdict": said, "kind": FORECAST if said == "less" else RELATION}
     return found
+
+
+def _measured(symbol: str, closes: Mapping[str, pd.Series], weeks: pd.DataFrame, sector: bool) -> tuple[pd.Series, pd.Series]:
+    """(ölçülen haftalık hareket, sektörünki)."""
+    group = peers(symbol)
+    members = group.members if sector and group else group.others(symbol) if group else ()
+    field = sector_weeks(closes, members, weeks.index)
+    return field if sector else _steps(closes[symbol]).reindex(weeks.index), field
 
 
 def answer(symbol: str, closes: Mapping[str, pd.Series], yields: Mapping[str, pd.Series], policy: pd.Series | None, last: pd.Timestamp, *,
@@ -213,9 +229,7 @@ def answer(symbol: str, closes: Mapping[str, pd.Series], yields: Mapping[str, pd
     """Bağlar ve her sürede beklenen / gerçekleşen hareket. Hissenin geçmişi iki yıldan kısaysa `five_years.TooShort`."""
     home, group = country(symbol), peers(symbol)
     weeks = table(home, closes, yields, policy, last)
-    members = group.members if sector and group else group.others(symbol) if group else ()
-    field = sector_weeks(closes, members, weeks.index)
-    measured = field if sector else _steps(closes[symbol]).reindex(weeks.index)
+    measured, field = _measured(symbol, closes, weeks, sector)
     since = pd.Timestamp(five_years.begins(last))
     recent = _periods(weeks.index, since)[-1]
     actual = _less_market(measured, weeks, recent)
@@ -236,7 +250,42 @@ def answer(symbol: str, closes: Mapping[str, pd.Series], yields: Mapping[str, pd
     hidden = set(RATES) if set(RATES) & set(found) else set()  # öbür faiz ölçülebiliyordur, yalnız zayıf olduğu için gösterilmez
     return {"country": home, "sector": group and {"name": group.name, "shared": group.shared}, "links": rows,
             "unlinked": [name for name in weeks.columns.drop("market") if name not in {*found, *hidden}],
-            "weeks": [str(day.date()) for day in weeks.index[-SHOWN:]], "actual": _path(actual[-SHOWN:])}
+            "weeks": [str(day.date()) for day in weeks.index[-SHOWN:]], "actual": _path(actual[-SHOWN:]), "market_beta": _market_beta(measured, weeks, recent),
+            "until": str(measured.last_valid_index().date())}
+
+
+def forecasts(symbol: str, found: dict, last: pd.Timestamp, *, sector: bool) -> list[dict]:
+    """`answer`ın kaydedilecek tahminleri: "Tam yansımamış" denen her bağ ve süre. Hissenin ya da verinin son haftası eksikse tahmin yoktur.
+
+    Güçlü bağ ve kısa süre önce gelir: aynı haftalara bakanlardan isabette ilki sayılır. 1 haftanın kalanı sonraki 1 haftada, ötekilerinki sonraki 4 haftada aranır."""
+    base, rows = str(last.date()), []
+    if found["until"] != base:
+        return rows
+    for link in found["links"]:
+        for span, one in link["spans"].items():
+            if one["verdict"] != "less" or link["until"] != base:
+                continue
+            rest, count = ((1 + one["expected"] / 100) / (1 + one["actual"] / 100) - 1) * 100, SHORT.get(span, SHORT["1m"])
+            rows.append({"source": "linked", "symbol": symbol, "sector": sector, "about": {"link": link["name"], "span": span, "weeks": count}, "base": base,
+                         "due": str((last + pd.Timedelta(weeks=count)).date()), "expected": rest, "direction": int(np.sign(rest)), "low": None, "high": None,
+                         "usual": 0.0, "unit": "%", "claims": True, "market_beta": found["market_beta"]})
+    return rows
+
+
+def after(one: dict, closes: Mapping[str, pd.Series], last: pd.Timestamp) -> tuple[str, str, float] | None:
+    """Tahminin sonucu: sonraki haftalarda borsadan fark, yüzde; borsanın etkisi tahmin günündeki duyarlılıkla çıkarılır.
+
+    Sonuç bir kez yazılır: son haftası yarım inmiş olabilecek (ondan sonra kapanışı olmayan) fiyat kullanılmaz."""
+    home = country(one["symbol"])
+    closes = {name: close for name, close in closes.items() if len(close) and close.index[-1] > pd.Timestamp(one["due"])}
+    if MARKET[home] not in closes or not (one["sector"] or one["symbol"] in closes):
+        return None
+    weeks = table(home, closes, {}, None, last)
+    measured, _ = _measured(one["symbol"], closes, weeks, one["sector"])
+    rest = (measured - one["market_beta"] * weeks["market"])[weeks.index > one["base"]].iloc[:one["about"]["weeks"]]
+    if len(rest) < one["about"]["weeks"] or rest.isna().any():
+        return None
+    return one["base"], str(rest.index[-1].date()), float(_percent(rest.sum()))
 
 
 def _path(steps: np.ndarray) -> list[float]:

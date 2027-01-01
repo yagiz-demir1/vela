@@ -1884,6 +1884,12 @@ button.takvim-satir[aria-expanded="true"] { background: var(--kontrol); }
 .nedensel-kunye { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 14px; }
 .nedensel-kunye strong { color: var(--parlak); font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .nedensel-rozet { padding: 3px 11px; border-radius: 99px; background: var(--kontrol); color: var(--yazi); font-size: 13px; font-weight: 600; }
+.nedensel-turu { display: inline-flex; align-items: center; padding: 2px 4px 2px 10px; border: 1px solid var(--kenar-koyu); border-radius: 99px; color: var(--ikincil); font-size: 13px; }
+.nedensel-bolum .nedensel-kutu-basi:has(.nedensel-turu) h2 { margin-bottom: 0; }
+.nedensel-turu.forecast { border-style: dashed; color: var(--yazi); }
+#nedensel-tahminler { overflow-wrap: anywhere; }
+#nedensel-tahminler :is(th, td):nth-child(2) { text-align: left; }
+#nedensel-tahminler td { vertical-align: top; }
 .nedensel-rozet.sirketten { background: color-mix(in srgb, var(--sirket) 20%, var(--zemin)); color: var(--parlak); }
 .nedensel-rozet.disaridan { background: color-mix(in srgb, var(--disari) 20%, var(--zemin)); color: var(--parlak); }
 .nedensel-rozet.farkli { background: color-mix(in srgb, var(--ozet-3) 20%, var(--zemin)); color: var(--parlak); }

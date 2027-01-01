@@ -375,6 +375,7 @@ def measured_cause(answer: dict, before: str, most: int) -> dict:
     """Bir nedenin geçmişteki haftaları (G-1618), hepsi `before` gününden önce."""
     names = ("cause", "target", "n", "threshold", "median", "mean", "low", "high", "up", "down", "usual", "chance", "measured")
     return _filled({name: answer.get(name) for name in names} | {"few": answer["few"] or None, "steady": answer["steady"] if answer.get("measured", 0) > 1 else None,
+                    "kind": answer["kind"] + (" (not verified)" if answer["kind"] == "forecast" else ""),
                     "periods": table(answer.get("periods", []), ("since", "until", "n", "mean", "usual")),
                     "weeks": table(answer["weeks"][:most], ("date", "cause", "value")), "missing_prices": answer["prices_missing"], "prices_until": before,
                     "note": "Weeks end on Fridays; percent, rates in basis points. usual: an average week. chance: how often shifted weeks give a mean this "

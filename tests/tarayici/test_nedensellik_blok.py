@@ -17,7 +17,7 @@ def spread(days, chance):
             "down": 0.58, "usual": 0.1, "chance": chance}
 
 
-SIMILAR = {"n": 12, "few": False, "times": 4.6, "source": "company", "down": True, "milder": 8, "typical": {"median": -5.4, "low": -9.0, "high": -3.2},
+SIMILAR = {"kind": "forecast", "n": 12, "few": False, "times": 4.6, "source": "company", "down": True, "milder": 8, "typical": {"median": -5.4, "low": -9.0, "high": -3.2},
            "days": [{"date": "2022-10-19", "move": -5.0, "count": 1, "symbol": "AAPL", "after": {"5": 2.0, "20": None}},
                     {"date": "2020-03-12", "move": -7.0, "count": 3, "symbol": "MSFT", "after": {"5": -1.5, "20": 4.0}}],
            "after": [spread(1, 0.002), spread(5, 0.4), spread(20, 0.6), spread(60, 0.8)],

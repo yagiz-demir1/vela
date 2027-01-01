@@ -1,6 +1,6 @@
 """Yedekleme (G-186, 11.12 Yağız): kullanıcı verisi tek .zip dosyasına yedeklenir ve geri yüklenir.
 
-Yedeğe girenler (`ITEMS`): kayıtlı stratejiler, kendi göstergeleri, kağıt işlem kaydı, nedensellik klasörü,
+Yedeğe girenler (`ITEMS`): kayıtlı stratejiler, kendi göstergeleri, kağıt işlem kaydı, nedensellik klasörü ve tahmin kaydı,
 alarmlar, çizimler, izleme listeleri, ileri test günlüğü, deneme veritabanı (`sonuclar.sqlite`) ve arayüz ayarları
 (tarayıcıda saklanan `vela.*` değerleri: tema, saat, risk, varsayımlar…). Girmeyenler: API anahtarları
 (`anahtarlar.env`, gizli kalır) ve fiyat verisi (yeniden indirilir).
@@ -37,6 +37,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from vela.causal.common import DEFAULT_DIR as CAUSAL_DIR
+from vela.causal.forecasts import DEFAULT_PATH as FORECASTS_PATH
 from vela.data.atomic import atomic_write_with
 from vela.forward.paper import DEFAULT_DIR as PAPER_DIR
 from vela.sync import records
@@ -71,6 +72,7 @@ ITEMS: dict[str, tuple[str, str, Path]] = {
     "cizimler.json": ("dosya", "VELA_CIZIM_DOSYASI", Path(DRAWINGS_PATH)),
     "izleme_listeleri.json": ("dosya", "VELA_IZLEME_DOSYASI", Path(WATCHLISTS_PATH)),
     "blok_notlari.json": ("dosya", "VELA_BLOK_NOT_DOSYASI", Path(BLOCK_NOTES_PATH)),
+    "nedensellik-tahminleri.jsonl": ("dosya", "VELA_TAHMIN_DOSYASI", Path(FORECASTS_PATH)),
     "ileri/gunluk.csv": ("dosya", "VELA_ILERI_DOSYASI", Path(JOURNAL_PATH)),
 }
 

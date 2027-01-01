@@ -4,7 +4,8 @@
 çıktığı. Dönemlerin olağan ortalaması önce çıkarılır; yoksa örneklerin çoğu yükseliş yıllarına denk gelen soru "etki var" görünürdü.
 Hafta, o güne kadarki oynaklığa, ortalama da kendi haftalarının boyuna bölünür (`calm_sizes`, `pull`, G-2148): kriz haftalarında iki seri de
 büyük oynar, kaydırılan haftalar ise sakindir; bölünmeyince yönleri ilişkisiz seriler soruların %38'ine kadarında "etki var" görünüyordu.
-Sonraki haftaya bakan sorular tahmin sayılır: ayrılmış dönem açılmaz. Aynı hafta geçmişi açıklar, orada açılır.
+Sonraki haftaya bakan sorular tahmin sayılır: ayrılmış dönem açılmaz, soru kaydedilir ve neden bir daha bu kadar oynayınca puanlanır
+(`forecast`, `after`; G-2149). Aynı hafta geçmişi açıklar, orada açılır.
 """
 
 from __future__ import annotations
@@ -12,7 +13,10 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from vela.causal.forecasts import FORECAST, RELATION
+
 SIZES = {"any": 0.25, "clear": 1.0, "hard": 2.0}  # nedenin olağan haftasının (standart sapma) katı
+CLAIM, CLAIM_EXAMPLES = 0.0012, 20  # kayıtta "etki var" sayılan soru: ekrandaki sınırın (`questions.js`) çok soru sorulunca indiği en sıkı hâli
 FEW = 8  # daha az örnekte sayı verilmez
 SPLIT = "2018-01-01"
 HALF_LIFE = 8  # hafta: oynaklık ölçüsünde bir haftanın ağırlığı bu kadar sonra yarıya iner
@@ -82,7 +86,7 @@ def ask(weeks: pd.DataFrame, cause: str, target: str, *, size: str, up: bool, ah
     sizes = pd.Series(calm_sizes(before, HALF_LIFE), before.index)
     known = pd.DataFrame({"cause": weeks[cause], "value": value}).dropna()
     events = (known["cause"] * sign >= limit).to_numpy()
-    answer = {"n": int(events.sum()), "threshold": limit * sign, "cause": cause, "target": target}
+    answer = {"n": int(events.sum()), "threshold": limit * sign, "cause": cause, "target": target, "kind": FORECAST if ahead else RELATION}
     if answer["n"] < FEW:
         return answer | {"few": True, "weeks": _weeks(known[events])}
     period = period_numbers(known.index, until)
@@ -107,3 +111,32 @@ def ask(weeks: pd.DataFrame, cause: str, target: str, *, size: str, up: bool, ah
 
 def _weeks(rows: pd.DataFrame) -> list[dict]:
     return [{"date": str(day.date()), "cause": float(row.cause), "value": float(row.value)} for day, row in rows[::-1].iterrows()]
+
+
+def forecast(found: dict, weeks: pd.DataFrame, *, size: str, up: bool, ahead: int, symbol: str | None, unit: str) -> list[dict]:
+    """`ask`in kaydedilecek tahmini; `weeks`: bitmiş bütün haftalar (sorunun ölçüldüğü haftalar daha erken bitmiş olabilir)."""
+    cause, target = found["cause"], found["target"]
+    known = weeks[[cause, target]].dropna().index
+    if not ahead or found["few"] or not len(known) or known[-1] != weeks.index[-1]:
+        return []
+    return [{"source": "ask", "symbol": symbol, "sector": False, "about": {"cause": cause, "target": target, "size": size, "up": up, "weeks": ahead},
+             "base": str(known[-1].date()), "due": None, "expected": found["median"], "direction": int(np.sign(found["mean"] - found["usual"])),
+             "low": found["wide_low"], "high": found["wide_high"], "usual": found["usual"], "unit": unit, "claims": found["chance"] < CLAIM and found["n"] >= CLAIM_EXAMPLES,
+             "threshold": found["threshold"]}]
+
+
+def after(one: dict, weeks: pd.DataFrame) -> tuple[str, str, float] | None:
+    """Tahminin sonucu: nedenin, tahminin yazıldığı haftadan başlayarak sınırı ilk geçtiği haftadan sonra hedef ne yaptı.
+
+    Sonrası ölçülemeyen hafta (fiyatı eksik) atlanır."""
+    about, limit = one["about"], one["threshold"]
+    passed = weeks[about["cause"]] * np.sign(limit) >= abs(limit)
+    starts = weeks.index[passed & (weeks.index >= one["base"])]
+    moves = later(weeks[about["target"]], about["weeks"], one["unit"])
+    for start in starts:
+        end = weeks.index.get_loc(start) + about["weeks"]
+        if end >= len(weeks):
+            return None
+        if np.isfinite(moves[start]):
+            return str(start.date()), str(weeks.index[end].date()), float(moves[start])
+    return None

@@ -6,6 +6,7 @@ dönemden önceki günler sayılır; sonrasına bakan aralık da ayrılmış dö
 `chance`: bütün örnek günler takvimde birlikte kaydırılınca (aralarındaki uzaklık korunur) sonrası kaç kez bu kadar uç çıkıyor.
 Sonrası, o güne kadarki oynaklığa ve örneklerin kendi boyuna bölünerek karşılaştırılır (`questions.calm_sizes`, `pull`, G-2148): sert günler
 oynak dönemlerde toplanır, bölünmeyince hiçbir ilişki yokken %47'ye kadar yanlış alarm veriyordu.
+Sonrası tahmindir: ölçülen gün son kapanışsa kaydedilir, süresi dolunca puanlanır (`forecasts`, `after`; G-2149).
 `FEW`ten az örnekte aralık verilmez, yalnız günler listelenir.
 """
 
@@ -15,10 +16,12 @@ import numpy as np
 import pandas as pd
 
 from vela.causal.blocks import times_usual
+from vela.causal.forecasts import FORECAST
 from vela.causal.influence import real_closes
 from vela.causal.questions import calm_sizes, pull
 
 SPANS = (1, 5, 20, 60)
+CLAIM = 0.01  # dört aralığa birden bakıldığı için %5 değil
 SMALLER, LARGER = 0.67, 1.5
 FEW = 8
 APART = 5  # aynı şirketin iki örneği, son örnek ile ölçülen gün arasında en az bu kadar işlem günü
@@ -129,8 +132,24 @@ def similar(companies: list[tuple[str, pd.DataFrame, pd.Series]], day: str, *, u
     listed = [{"date": str(when.date()), "move": float(move), "count": len(moves), "symbol": companies[next(iter(moves))][0],
                "after": _next_days(levels, row, members)}
               for (when, moves), move, row, members in list(zip(events.items(), moved, rows, who, strict=True))[-LISTED:]]
-    return {"n": len(events), "few": few, "times": times, "source": "company" if abs(target["own"]) > abs(target["sector"]) else "sector",
+    return {"kind": FORECAST, "n": len(events), "few": few, "times": times, "source": "company" if abs(target["own"]) > abs(target["sector"]) else "sector",
             "days": listed[::-1], "down": bool(target["move"] < 0), "milder": int((np.abs(moved) < abs(target["move"])).sum()),
             "typical": {"median": float(np.median(moved)), "low": float(moved.min()), "high": float(moved.max())} if events else None,
             "after": [] if few else _after(levels, rows, who, len(calendar)),
             "back": None if few else _back(levels, rows, who, len(calendar), target["move"] < 0)}
+
+
+def forecasts(symbol: str, found: dict, day: str, *, sector: bool, peers: bool) -> list[dict]:
+    """`similar`ın kaydedilecek tahminleri, aralık başına bir tane; `day`: son kapanış."""
+    return [{"source": "similar", "symbol": symbol, "sector": sector, "about": {"peers": peers, "days": row["days"]}, "base": day,
+             "due": str((pd.Timestamp(day) + pd.offsets.BDay(row["days"])).date()), "expected": row["median"], "direction": int(np.sign(row["median"] - row["usual"])),
+             "low": row["wide_low"], "high": row["wide_high"], "usual": row["usual"], "unit": "%", "claims": row["chance"] < CLAIM} for row in found["after"]]
+
+
+def after(one: dict, level: pd.Series) -> tuple[str, str, float] | None:
+    """Tahminin sonucu: o günün kapanışından `days` işlem günü sonrasına, yüzde."""
+    known = real_closes(level)[one["base"]:]
+    days = one["about"]["days"]
+    if len(known) <= days or str(known.index[0].date()) != one["base"]:
+        return None
+    return one["base"], str(known.index[days].date()), float((known.iloc[days] / known.iloc[0] - 1) * 100)
