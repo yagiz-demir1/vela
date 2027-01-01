@@ -193,12 +193,13 @@ def impossible_days(frames: dict[str, pd.DataFrame]) -> dict[str, int]:
 
 
 def halted(frames: dict[str, pd.DataFrame]) -> dict[str, int]:
-    """Aynı borsanın hisseleri: son işleminden (hacimli gün) bu yana `HALT_SESSIONS`'tan çok seans geçmiş olanlar → seans sayısı.
-    Seans, hisselerin en az yarısının hacimli olduğu gündür."""
+    """Aynı borsanın hisseleri: son işleminden (hacimli gün; hiç yoksa ilk satırından) bu yana `HALT_SESSIONS`'tan çok seans
+    geçmiş olanlar → seans sayısı. Seans, hisselerin en az yarısının hacimli olduğu gündür."""
     traded = {symbol: df.index[df["volume"] > 0] for symbol, df in frames.items() if "volume" in df and len(df)}
     if len(traded) < MIN_PEERS:
         return {}
     days = pd.Series(np.concatenate([index.to_numpy() for index in traded.values()])).value_counts()
     sessions = days.index[days >= len(traded) / 2]
-    behind = {symbol: int((sessions > index[-1]).sum()) if len(index) else len(sessions) for symbol, index in traded.items()}
+    behind = {symbol: int((sessions > index[-1] if len(index) else sessions >= frames[symbol].index[0]).sum())
+              for symbol, index in traded.items()}
     return {symbol: count for symbol, count in behind.items() if count > HALT_SESSIONS}

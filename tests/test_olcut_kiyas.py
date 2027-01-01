@@ -1,7 +1,7 @@
 """G-2134: temel ölçütler bağımsız bir kütüphaneyle (QuantStats) aynı sonucu verir.
 
 Kütüphane projeye eklenmedi: aynı üç getiri serisinden bir kez üretilen sayılar `fixtures/quantstats_kiyas.json`'dadır. Yeniden
-üretmek için serilere `qs.stats.sharpe / sortino / cagr(periods=252 ya da 365)` ve `max_drawdown` uygulanır.
+üretmek için serilere `qs.stats.sharpe / sortino / volatility / cagr(periods=252 ya da 365)` ve `max_drawdown` uygulanır.
 """
 
 import json
@@ -31,5 +31,6 @@ def test_metrics_match_quantstats(name):
     cash = pd.Series(1.03 ** (1 / year) - 1, index=equity.index)
     measured = {"sharpe": basic.sharpe(equity), "sharpe_faiz_3": basic.sharpe(equity, cash_returns=cash),
                 "sortino": basic.sortino(equity), "max_drawdown": basic.max_drawdown(equity),
-                "annual_return": basic.annual_return(equity)}
+                "annual_return": basic.annual_return(equity),
+                "annual_volatility": basic.annual_volatility(equity)}
     assert measured == pytest.approx(EXPECTED[name], rel=1e-6, abs=1e-6)

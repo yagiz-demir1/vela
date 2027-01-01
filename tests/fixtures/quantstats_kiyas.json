@@ -2,6 +2,7 @@
  "aciklama": "QuantStats 0.0.86 ile bir kez üretildi (01.01.2027); depoda QuantStats kurulu değildir. Seriler: tests/test_olcut_kiyas.py",
  "degerler": {
   "hisse": {
+   "annual_volatility": 0.14256766553505537,
    "sharpe": 0.9140411049366859,
    "sharpe_faiz_3": 0.7066972042328293,
    "sortino": 1.3485060505196775,
@@ -9,6 +10,7 @@
    "annual_return": 0.12764505374089974
   },
   "kaybeden": {
+   "annual_volatility": 0.24471170983572285,
    "sharpe": -1.452061729150159,
    "sharpe_faiz_3": -1.572859119295998,
    "sortino": -1.9075819865079902,
@@ -16,6 +18,7 @@
    "annual_return": -0.3199482496505647
   },
   "kripto": {
+   "annual_volatility": 0.5028528247138453,
    "sharpe": 0.22494633464211453,
    "sharpe_faiz_3": 0.1661617406185435,
    "sortino": 0.3217442990668121,

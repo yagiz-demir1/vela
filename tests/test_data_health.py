@@ -176,11 +176,13 @@ def test_limit_days_are_not_impossible():
 
 
 def test_stocks_without_a_trade_for_more_than_ten_sessions_are_listed():
-    frames = market(("2026-10-01", "2026-12-07"), {}, stocks=6)
+    frames = market(("2026-10-01", "2026-12-07"), {}, stocks=10)
     frames["H1.IS"].loc[frames["H1.IS"].index[-HALT_SESSIONS:], "volume"] = 0.0  # tam on seans: henüz değil
     frames["H2.IS"].loc[frames["H2.IS"].index[-HALT_SESSIONS - 1:], "volume"] = 0.0
     frames["H3.IS"] = frames["H3.IS"].iloc[:-15]  # satırı hiç gelmiyor
     for df in frames.values():  # bütün borsanın kapalı olduğu günler seans sayılmaz
         df.loc["2026-10-28":"2026-10-30", "volume"] = 0.0
-    assert halted(frames) == {"H2.IS": HALT_SESSIONS + 1, "H3.IS": 15}
+    frames["H4.IS"] = frames["H4.IS"].iloc[-3:].assign(volume=0.0)  # yeni listelenmiş, daha hiç işlem görmemiş
+    frames["H5.IS"] = frames["H5.IS"].iloc[-12:].assign(volume=0.0)
+    assert halted(frames) == {"H2.IS": HALT_SESSIONS + 1, "H3.IS": 15, "H5.IS": 12}
     assert halted(dict(list(frames.items())[:2])) == {}

@@ -235,6 +235,16 @@ def test_cancelled_session_in_an_older_pack_does_not_count_in_breadth(tmp_path):
     assert breadth.members("BIST30", tmp_path).closes.index.tolist() == [HALT[0], HALT[2]]
 
 
+def test_breadth_keeps_a_listed_day_that_has_volume(tmp_path):
+    """Kapanış tablosunda hacim yok: listedeki gün fiyat okuyucusunda nasıl kalıyorsa genişlikte de öyle kalır."""
+    days = pd.DatetimeIndex(["2018-06-14", "2018-06-15", "2018-06-18"])  # 15.06.2018 listede
+    assert days[1] in CLOSED_DAYS["BIST"]
+    traded = halted().set_axis(days).assign(volume=1000.0)
+    members = ["AKBNK.IS", "GARAN.IS", "THYAO.IS"]
+    pack.write(tmp_path, {symbol: traded for symbol in members}, pd.Timestamp("2018-06-19"))
+    assert breadth.members("BIST30", tmp_path).closes.index.tolist() == days.tolist()
+
+
 def holidays(listed, volume=0.0):
     """Listedeki kapalı günlerin çevresi: o günler önceki kapanışın hacimsiz kopyası, öteki günler gerçek işlem."""
     days = pd.bdate_range(listed[0] - pd.Timedelta(days=10), listed[-1] + pd.Timedelta(days=10))

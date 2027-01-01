@@ -147,9 +147,8 @@ def real_sessions(ticker: str, df: pd.DataFrame) -> pd.DataFrame:
         exchange = "BIST" if ticker.endswith(".IS") else ""
     if df.empty or exchange not in CLOSED_DAYS:
         return df
-    wrong = df.index.isin(CLOSED_DAYS[exchange])
-    if "volume" in df:
-        wrong &= ~(df["volume"] > 0).to_numpy()
+    # Hacmi bilinmeyen tabloda (paketin kapanış tablosu) tatil satırı ayrılamaz; paket zaten ayıklanmış yazılır.
+    wrong = df.index.isin(CLOSED_DAYS[exchange]) & ~(df["volume"] > 0).to_numpy() if "volume" in df else np.zeros(len(df), bool)
     if exchange in CANCELLED_DAYS:
         wrong |= df.index.isin(CANCELLED_DAYS[exchange])
     return df[~wrong] if wrong.any() else df
