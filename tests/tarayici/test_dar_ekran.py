@@ -128,6 +128,10 @@ def test_phone_has_no_strategy_code_but_alarms_open(sized, layout):
     app.page.set_viewport_size({"width": 701, "height": 844})
     app.page.click("#sekme-alarm")  # geniş ekranda düğme eskisi gibi: alarm açık kalır
     assert app.page.is_visible("#alarm-formu")
+    app.page.click("#grafik-buyut")  # büyütülmüş grafikte panel gizli: düğme kapatmaz, alarmı gösterir
+    assert app.page.is_hidden("#alt-panel")
+    app.page.click("#sekme-alarm")
+    assert app.page.is_visible("#alarm-formu")
     app.page.click("#sekme-kod")
     assert app.page.is_visible(code)
 
