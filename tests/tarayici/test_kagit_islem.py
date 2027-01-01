@@ -109,6 +109,9 @@ def test_rules_are_shown_before_the_first_recorded_day(app):
     saved_strategies.save_strategy(DISCOVERY_CODE)
     sunucu.PAPER_CLOCK["now"] = datetime(2026, 11, 2, 12, 0, tzinfo=UTC)
     app.open()
+    app.page.evaluate("""() => localStorage.setItem('vela.varsayimlar', JSON.stringify({ execution: 'next_open', borrow_bps: 0, currency: 'local' }))""")
+    app.page.reload()
+    app.wait_until_ready()
     app.open_workshop("arastirma")
     app.page.click("[data-bolum=kayitli]")
     app.page.locator('#kayitli-fikirler tbody tr:has-text("Keşifli") button', has_text="Takibe al").click()
@@ -116,6 +119,7 @@ def test_rules_are_shown_before_the_first_recorded_day(app):
     app.page.click("#acik-takipler .satir-adi")
     app.page.wait_for_selector(".takip-ayrinti >> text=Henüz kayıt yok")
     assert app.page.is_visible(".takip-ayrinti .takip-varsayimi")
+    assert "Test başka işlem zamanı ya da para birimiyle yapılmıştı" in app.page.inner_text(".takip-ayrinti .uyari-kutusu")
     assert app.problems == []
 
 

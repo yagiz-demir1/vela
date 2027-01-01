@@ -16,6 +16,6 @@ Hacme göre kayma sonradan düzelen hacimle değişir. Günlüğe `cost_bps` sü
 
 ## Kalan
 Tekli testin toplam getirisi, ilk günde zaten pozisyon varsa o günün giriş maliyetini saymaz (`metrics.total_return` ilk günün sonundan ölçer);
-takip sayar. Fark bir işlemin maliyeti kadardır (ABD 5, BIST 20 bps); testteki kıyas bunu açıkça düşer, tekli teste dokunulmadı.
-Takip işlemi hep kapanışta ve yerel parada yapar. Ertesi açılış ya da başka para birimi seçiliyse takip yine başlar, ayrıntıda uyarı çıkar.
+takip sayar. Fark, seçilen maliyetle tek bir giriştir (piyasa maliyetinde ABD 5, BIST 20 bps) ve sonraki getiriyle çarpılır; testteki kıyas bunu açıkça düşer, tekli teste dokunulmadı.
+Takip sinyal işlemini kapanışta ve yerel parada yapar; gün içi stop ve kâr al emirleri kendi fiyatından işlenir. Ertesi açılış ya da başka para birimi seçiliyse takip yine başlar, ayrıntıda uyarı çıkar.
 Vergi ve fon gideri takipte yoktur (yalnız tek testin ek hesabı).
