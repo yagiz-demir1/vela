@@ -108,10 +108,13 @@ export function historySummary(item, tools) {
 
 let asked = 0; // son istenen rapor: geç gelen eski cevap üstüne yazmasın
 
-/** G-2123: raporu üreten veri paketinin günü; damgasız eski kayıtta "bilinmiyor", geçici adayda (kayıt değil) boş. */
-function dataVersion(item) {
+/** G-2123: raporu üreten veri paketinin günü; damgasız eski kayıtta "bilinmiyor", geçici adayda (kayıt değil) boş. Listede
+ * "eski veri" denen kayıtta burada da öyle yazar (G-2250). */
+export function dataVersion(item) {
   const day = item.data_version?.split(' ')[0];
-  const node = element('span', 'soluk-not', day && day !== 'yok' ? `veri: ${isoDay(day)}` : item.validity ? 'veri sürümü bilinmiyor' : '');
+  const old = item.validity?.state === 'eski' ? 'eski veri' : '';
+  const made = day && day !== 'yok' ? `veri: ${isoDay(day)}` : item.validity && !old ? 'veri sürümü bilinmiyor' : '';
+  const node = element('span', 'soluk-not', [made, old].filter(Boolean).join(' · '));
   node.dataset.uc = 'veri';
   node.dataset.sonra = '';
   return node;

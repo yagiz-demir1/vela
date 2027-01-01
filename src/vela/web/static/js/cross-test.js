@@ -73,17 +73,17 @@ async function loadLists() {
   const box = $('capraz-listeler');
   const universes = await fetchUniverses().catch(() => []);
   const chosen = new Set(box.childElementCount ? chosenLists() : storedLists());
-  box.replaceChildren(...universes.map(({ name, count }) => {
+  box.replaceChildren(...universes.map(({ name, count, tested = count }) => { // eski üyeler de denenir (G-2251)
     const label = element('label', 'secenek');
     const input = element('input');
     input.type = 'checkbox';
     input.value = name;
     input.checked = chosen.has(name);
-    input.dataset.sayi = String(count);
+    input.dataset.sayi = String(tested);
     input.addEventListener('change', () => { storeLists(); labelButton(); });
     const text = element('span', '', name);
     text.translate = false;
-    label.append(input, text, element('span', 'sayi', String(count)));
+    label.append(input, text, element('span', 'sayi', String(tested)));
     return label;
   }));
   labelButton();

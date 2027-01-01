@@ -5345,6 +5345,7 @@
     "{} (imtiyazlı)": "{1} (preferred)",
     "{} (battı)": "{1} (bankrupt)",
     "{} (eski {})": "{1} (formerly {2})",
+    "veri: {} · eski veri": "data: {1} · old data",
     "veri: {}": "data: {1}",
     "Veri uyarısı: {}": "Data warning: {1}",
     "{}: 2000 öncesi fiyatlar henüz indirilemedi, veri 2000'den başlıyor; en erken 10 dakika sonra yeniden denenir.": "{1}: Prices before 2000 could not be downloaded yet, data starts in 2000; the next attempt is in 10 minutes at the earliest.",

@@ -10,6 +10,7 @@ Bitme şartı:
   kodla sürer ve not düşülür.
 """
 
+import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
@@ -384,3 +385,60 @@ def test_detail_and_list_show_the_same_buy_and_hold(monkeypatch):
     listed = paper.summary(tracking, rows)["bench_return"]
     assert got["bench_return"] == pytest.approx(listed) and got["symbols_detail"][0]["bench_return"] == pytest.approx(listed)
     assert got["bench_today"] == pytest.approx(102 / 100 - 1) and got["bench_today"] != pytest.approx(listed)
+
+
+# --- G-2253: ilk okunan kapanış sonradan kesinleşir (BIST'te kapanış seansı) ---
+
+
+def record_days(tracking, early=None, scale=1.0, last="2026-12-07"):
+    """Her günü kendi akşamında kaydeder. `early`: {gün: o akşam okunan, henüz kesinleşmemiş kapanış}; `scale`: son günde bütün geçmişin
+    ölçeği (temettü düzeltmesi)."""
+    for day in INDEX[(INDEX >= "2026-12-01") & (INDEX <= last)]:
+        seen = frame(end=day).copy()
+        seen.loc[day, "close"] = (early or {}).get(f"{day:%Y-%m-%d}", seen.at[day, "close"])
+        if day == INDEX[-1]:
+            seen.loc[:INDEX[-2], "close"] *= scale
+        paper.record_tracking(tracking, lambda _, seen=seen: seen, runner, now=day.to_pydatetime().replace(hour=22, tzinfo=UTC))
+
+
+LONG = '@strateji(ad="Hep uzun")\ndef u(f, g, p):\n    return f.close > 0, f.close < 0\n'
+
+
+def test_a_close_corrected_the_next_day_is_not_lost():
+    exact = frame()["close"]
+    tracking = track(code=LONG, created="2026-12-01 12:00")
+    record_days(tracking, early={"2026-12-03": float(exact["2026-12-03"]) * 0.99})
+    rows = paper.read_journal(tracking["id"])
+    assert rows["close"].iloc[2] == pytest.approx(exact["2026-12-03"] * 0.99)  # yazılan satır değişmez
+    _, returns = paper.paper_series(rows)
+    assert returns[1:] == pytest.approx(exact.pct_change()["2026-12-02":].to_numpy())
+
+
+def test_a_dividend_adjustment_is_not_taken_for_a_correction():
+    """Temettüde geçmişin bütünü kayar: önceki günün kendi değişimi aynı kalır, düzeltme yoktur."""
+    tracking = track(code=LONG, created="2026-12-01 12:00")
+    record_days(tracking, scale=0.97)
+    _, returns = paper.paper_series(paper.read_journal(tracking["id"]))
+    expected = frame()["close"].pct_change()["2026-12-02":].to_numpy()
+    assert returns[1:-1] == pytest.approx(expected[:-1])
+    assert 1 + returns[-1] == pytest.approx((1 + expected[-1]) / 0.97)
+
+
+def test_a_day_without_the_new_column_is_read_as_before():
+    tracking = track(code=LONG, created="2026-12-01 12:00")
+    record_days(tracking, early={"2026-12-03": 90.0})
+    old = paper.read_journal(tracking["id"]).assign(before_close=np.nan)
+    _, returns = paper.paper_series(old)
+    assert returns[2] == pytest.approx(90.0 / frame()["close"]["2026-12-02"] - 1)
+
+
+def test_intraday_fill_keeps_its_price_on_a_corrected_day():
+    """Gün içi dolumlu günde yalnız dolumdan sonraki parça yeni kapanışa uzar."""
+    tracking = track(code=LONG, created="2026-12-01 12:00")
+    record_days(tracking, early={"2026-12-03": 90.0})
+    rows = paper.read_journal(tracking["id"])
+    exact = frame()["close"]
+    rows.loc[2, "fills"] = json.dumps([["d", 95.0, 0.0, "kâr al"]])
+    rows.loc[2:, "position"] = 0.0
+    growth = paper.row_growth(rows, [], 0.0)
+    assert growth[2] == pytest.approx(95.0 / exact["2026-12-02"]) and growth[3:] == pytest.approx(1.0)

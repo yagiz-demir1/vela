@@ -325,3 +325,16 @@ def test_parameter_map_fills_its_row(app):
     app.page.wait_for_selector(f"{DETAIL} .param-harita td[data-params]")
     settle(app)
     assert app.page.evaluate(LONELY) == []
+
+
+def test_report_names_the_data_state_like_the_list_does(app):
+    """G-2250: listede "eski veri" yazan kayıt raporda "veri sürümü bilinmiyor" demez."""
+    app.open()
+    shown = app.page.evaluate("""async () => {
+        const { dataVersion } = await import('/static/js/history-detail.js');
+        const day = '2027-01-04 0a1b2c3d';
+        return [{ validity: { state: 'eski' } }, { validity: { state: 'bilinmiyor' } }, {}, { data_version: day },
+          { data_version: day, validity: { state: 'eski' } }].map((item) => dataVersion(item).textContent);
+    }""")
+    assert shown[:3] == ["eski veri", "veri sürümü bilinmiyor", ""]
+    assert shown[3].startswith("veri: ") and shown[4] == f"{shown[3]} · eski veri"

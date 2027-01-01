@@ -169,10 +169,11 @@ def test_causality_search_opens_in_the_middle(sized, width, height):
     assert box["y"] < field["y"] < box["y"] + 20
 
 
-def test_phone_hides_buttons_that_lead_to_the_code_editor(sized):
-    """G-1484: editör telefonda olmadığı için "Kodu aç" ve "Editörde aç" düğmeleri de görünmez."""
+def test_phone_hides_buttons_that_lead_to_pages_it_does_not_have(sized):
+    """G-1484: editör telefonda olmadığı için "Kodu aç" ve "Editörde aç" düğmeleri de görünmez. G-2252: rapordaki "… gönder"
+    düğmelerinin gittiği sayfalar da telefonda yok."""
     app = sized(390)
-    shown = """() => ['ac', 'editorde-ac', 'sil'].filter((name) => {
+    shown = """() => ['ac', 'editorde-ac', 'gonder-test', 'gonder-parametre', 'gonder-capraz', 'sil'].filter((name) => {
       const button = document.createElement('button');
       button.className = 'dugme kucuk-dugme';
       button.dataset.islem = name;
@@ -181,7 +182,7 @@ def test_phone_hides_buttons_that_lead_to_the_code_editor(sized):
     })"""
     assert app.page.evaluate(shown) == ["sil"]
     app.page.set_viewport_size({"width": 701, "height": 844})
-    assert app.page.evaluate(shown) == ["ac", "editorde-ac", "sil"]
+    assert app.page.evaluate(shown) == ["ac", "editorde-ac", "gonder-test", "gonder-parametre", "gonder-capraz", "sil"]
 
 
 def test_phone_has_no_way_into_the_indicator_editor(sized):
