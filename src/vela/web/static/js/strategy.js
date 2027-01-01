@@ -296,7 +296,12 @@ function showTab(name) {
 
 function setupTabs() {
   for (const button of document.querySelectorAll('[data-alt-sekme]')) {
-    button.addEventListener('click', () => showTab(button.dataset.altSekme));
+    button.addEventListener('click', () => {
+      // G-1484: telefonda sekme şeridi yok; açık alarmı aynı düğme kapatır (kod sekmesi orada görünmez).
+      const closes = button.getAttribute('aria-pressed') === 'true'
+        && $('alt-panel').offsetParent && !document.querySelector('.alt-sekmeler').offsetParent;
+      showTab(closes ? 'kod' : button.dataset.altSekme);
+    });
   }
 }
 

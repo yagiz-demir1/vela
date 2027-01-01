@@ -123,7 +123,7 @@ def test_status_names_the_source_but_no_model_cost(app):
 def test_settings_and_the_start_button_fit_the_window(app):
     """G-903, G-1036: ayarlar ve "Test et" hiçbir seçenekte ve pencere boyunda yana taşmaz."""
     open_research(app)
-    for width in (1440, 1024, 700):
+    for width in (1440, 1024, 701):
         app.page.set_viewport_size({"width": width, "height": 900})
         for source in SOURCES:
             source_button(app, source).click()

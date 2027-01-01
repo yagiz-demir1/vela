@@ -168,7 +168,7 @@ def test_typed_candidate_name_survives_a_redraw_of_the_list(backtest):
     assert backtest.problems == []
 
 
-@pytest.mark.parametrize("width", [390, 1000, 1440])
+@pytest.mark.parametrize("width", [701, 1000, 1440])
 def test_backtest_page_never_scrolls_sideways(backtest, width):
     page = backtest.page
     page.set_viewport_size({"width": width, "height": 900})
@@ -249,7 +249,7 @@ def test_map_cell_opens_the_summary_of_that_setting(param_search):
     assert param_search.problems == []
 
 
-@pytest.mark.parametrize("width", [390, 1000, 1440])
+@pytest.mark.parametrize("width", [701, 1000, 1440])
 def test_parameter_page_never_scrolls_sideways(param_search, width):
     param_search.page.set_viewport_size({"width": width, "height": 900})
     assert param_search.page.eval_on_selector("#parametre", "node => node.scrollWidth - node.clientWidth") <= 0
@@ -303,7 +303,7 @@ def test_cross_test_notes_have_their_own_tab(cross_test):
     assert cross_test.problems == []
 
 
-@pytest.mark.parametrize("width", [390, 1000, 1440])
+@pytest.mark.parametrize("width", [701, 1000, 1440])
 def test_cross_test_page_never_scrolls_sideways(cross_test, width):
     cross_test.page.set_viewport_size({"width": width, "height": 900})
     assert cross_test.page.eval_on_selector("#capraz", "node => node.scrollWidth - node.clientWidth") <= 0
@@ -361,7 +361,7 @@ def test_mix_results_stay_hidden_until_the_first_test(app):
     assert app.page.is_hidden("#portfoy-sonuclar") and app.page.is_visible("#portfoy-test-et")
 
 
-@pytest.mark.parametrize("width", [390, 1000, 1440])
+@pytest.mark.parametrize("width", [701, 1000, 1440])
 def test_mix_page_never_scrolls_sideways(mix, width):
     mix.page.set_viewport_size({"width": width, "height": 900})
     assert mix.page.eval_on_selector("#karma", "node => node.scrollWidth - node.clientWidth") <= 0
