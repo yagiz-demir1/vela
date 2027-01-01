@@ -42,12 +42,12 @@ from pathlib import Path
 
 import pandas as pd
 
-from vela.data import fx_close, market_close, old_prices, pack, parquet_file
+from vela.data import fx_close, health, market_close, old_prices, pack, parquet_file
 from vela.data.loader import own_days, real_sessions
 from vela.data.atomic import atomic_write_text, atomic_write_with
 from vela.data.history import DEFAULT_START as START, history_start, lacks_early_years
 from vela.data.quality import clean_prices, stray_days, without_stray_closes
-from vela.data.symbols import is_delisted, panel_skip
+from vela.data.symbols import get_symbol, is_delisted, panel_skip
 
 COLUMNS = ["open", "high", "low", "close", "volume"]
 RAW_CLOSE = "raw_close"  # düzeltilmemiş kapanış (G-620: veri paketi ham fiyatı bundan kurar); kaynak vermezse yok
@@ -275,9 +275,24 @@ def run(out_dir: str | Path, symbols: Iterable[str], fetch: Fetch | None = None,
         "paket": pack_info,
         "eski_fiyat": {"symbols": sorted(spliced), "error": old_error},
         "duzeltilen_kapanis": {symbol: len(days) for symbol, df in prices.items() if (days := stray_days(symbol, df))},
+        "supheli": _market_checks({symbol: used[symbol] for symbol, _, status, _ in results if status != "kapandi"}),
     }
     atomic_write_text(out_dir / SUMMARY_FILE, json.dumps(summary, ensure_ascii=False, indent=1), newline="")
     return summary
+
+
+def _market_checks(prices: dict[str, pd.DataFrame]) -> dict:
+    """G-2132: borsa genelinde imkânsız fiyat hareketi olan günler ve uzun süredir işlem görmeyen hisseler (`health`)."""
+    stocks: dict[str, dict[str, pd.DataFrame]] = {}
+    for symbol, df in prices.items():
+        try:
+            info = get_symbol(symbol)
+        except KeyError:
+            continue
+        if info["asset_class"] == "hisse" and not df.empty:
+            stocks.setdefault(info["exchange"], {})[symbol] = df
+    halted = {symbol: count for frames in stocks.values() for symbol, count in health.halted(frames).items()}
+    return {"gunler": health.impossible_days(stocks.get("BIST", {})), "duran": halted}
 
 
 def _with_old_prices(out_dir: str | Path, prices: dict[str, pd.DataFrame]
@@ -338,6 +353,13 @@ def report(summary: dict) -> str:
         mended = sorted(summary["duzeltilen_kapanis"].items(), key=lambda item: -item[1])
         lines.append(f"Aralık dışı kapanış düzeltildi: {sum(count for _, count in mended)} gün, {len(mended)} sembol"
                      + (": " + ", ".join(f"{symbol} {count}" for symbol, count in mended[:10]) if mended else ""))
+    if "supheli" in summary:  # G-2132
+        days, halted = summary["supheli"]["gunler"], summary["supheli"]["duran"]
+        if days:
+            lines.append("UYARI: imkânsız fiyat hareketi (BIST hisseleri fiyat sınırını aşmış; iptal edilen seans ya da eksik gün): "
+                         + ", ".join(f"{day} {count} hisse" for day, count in days.items()))
+        lines.append(f"{health.HALT_SESSIONS} seanstan uzun işlem görmeyen hisse: "
+                     + (", ".join(f"{symbol} {count}" for symbol, count in sorted(halted.items())) or "yok"))
     noted = [s for s, info in summary["symbols"].items() if info["quality"]]
     lines.append(f"Kalite notu olan sembol: {len(noted)}")
     if "panel" in summary:

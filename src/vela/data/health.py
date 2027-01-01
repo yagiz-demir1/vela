@@ -16,6 +16,8 @@ Kontroller:
 - sicrama: son bir yılda tek günde %40'tan büyük hareket (temizlenmiş veride).
 - hacim_yok: hisselerde son 5 mumun hepsinde hacim 0 (veri donmuş olabilir).
 - duzeltildi / gecmis: `data.quality.clean_prices` notları; düzeltilenler ve geçmişteki şüpheli günler.
+
+Gece işi bütün sembollerde iki kontrol daha yapar (G-2132): `impossible_days` ve `halted`.
 """
 
 from __future__ import annotations
@@ -36,6 +38,13 @@ JUMP_RATIO = 1.4
 ZERO_VOLUME_DAYS = 5
 FIXED_MARKERS = ("çevrildi", "kullanıldı")  # clean_prices'ın düzelttiği notlar
 JUMP_NOTE = "çok büyük hareket"  # clean_prices'ın bütün geçmişteki sıçrama notu
+
+# G-2132: Borsa İstanbul hisselerinin günlük fiyat sınırı (`engine.market_rules`) ve 1 puan pay; 30.11.2015 öncesinde sınır seans
+# başınaydı, günlük veriden bilinemez. Tek hisse sınırı aşabilir (bedelsiz, ilk işlem günleri); aynı gün çoğu aşamaz.
+PRICE_LIMITS = ((pd.Timestamp("2015-11-30"), 0.21), (pd.Timestamp("2020-03-13"), 0.11))
+MANY_STOCKS = 20
+KNOWN_BREAKS = {"2020-03-12"}  # kaynakta 11.03.2020 kapanışları yok: 57 hissede iki günün hareketi tek günde görünür
+HALT_SESSIONS = 10
 
 
 def _dates(df: pd.DataFrame) -> pd.DatetimeIndex:
@@ -165,3 +174,31 @@ def summarize(rows: list[dict]) -> dict[str, int]:
     for row in rows:
         counts[row["level"]] += 1
     return counts
+
+
+def impossible_days(frames: dict[str, pd.DataFrame]) -> dict[str, int]:
+    """Aynı gün `MANY_STOCKS`'tan çok hissenin fiyat sınırını aştığı günler → hisse sayısı; `frames` Borsa İstanbul hisseleridir.
+    Böyle bir gün gerçek olamaz: borsa işlemleri iptal etmiş ya da kaynak bir günü atlamıştır (08.02.2023)."""
+    counts = pd.Series(dtype=float)
+    for df in frames.values():
+        move = df["close"].where(df["close"] > 0).pct_change(fill_method=None).abs()
+        limit = pd.Series(np.inf, index=move.index)
+        for first_day, most in PRICE_LIMITS:
+            limit[limit.index >= first_day] = most
+        broken = move.index[move > limit]
+        counts = counts.add(pd.Series(1.0, index=broken), fill_value=0)
+    many = counts[counts > MANY_STOCKS].sort_index()
+    return {day: int(count) for day, count in zip(many.index.strftime("%Y-%m-%d") if len(many) else [], many)
+            if day not in KNOWN_BREAKS}
+
+
+def halted(frames: dict[str, pd.DataFrame]) -> dict[str, int]:
+    """Aynı borsanın hisseleri: son işleminden (hacimli gün) bu yana `HALT_SESSIONS`'tan çok seans geçmiş olanlar → seans sayısı.
+    Seans, hisselerin en az yarısının hacimli olduğu gündür."""
+    traded = {symbol: df.index[df["volume"] > 0] for symbol, df in frames.items() if "volume" in df and len(df)}
+    if len(traded) < MIN_PEERS:
+        return {}
+    days = pd.Series(np.concatenate([index.to_numpy() for index in traded.values()])).value_counts()
+    sessions = days.index[days >= len(traded) / 2]
+    behind = {symbol: int((sessions > index[-1]).sum()) if len(index) else len(sessions) for symbol, index in traded.items()}
+    return {symbol: count for symbol, count in behind.items() if count > HALT_SESSIONS}

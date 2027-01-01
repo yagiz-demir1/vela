@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "vela"
 version = "0.1.0"
 description = "Vela (eski adı Strateji Laboratuvarı): yatırım stratejilerini kaydeden, test eden ve karşılaştıran araştırma sistemi"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 
 [tool.setuptools.packages.find]
 where = ["src"]

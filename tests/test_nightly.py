@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 
 from vela.data import nightly
+from vela.data.symbols import is_delisted, load_symbols
 
 TODAY = pd.Timestamp("2026-12-08")
 
@@ -463,3 +464,24 @@ def test_full_download_for_missing_raw_close_does_not_keep_days_without_it():
     fresh[nightly.RAW_CLOSE] = fresh["close"]
     df, status, _ = nightly.update_symbol("AAA", old, FakeSource({"AAA": fresh}), TODAY)
     assert status == "yeniden" and df[nightly.RAW_CLOSE].notna().all()
+
+
+def test_report_warns_about_impossible_moves_and_halted_stocks(tmp_path):
+    """G-2132: borsanın çoğu fiyat sınırını aşmışsa ve bir hisse uzun süredir işlem görmüyorsa raporda yazar."""
+    table = load_symbols()
+    stocks = list(table[(table["exchange"] == "BIST") & (table["asset_class"] == "hisse")]["symbol"])
+    stocks = [symbol for symbol in stocks if not is_delisted(symbol)][:25]
+    normal = {symbol: bars("2026-01-05", "2026-12-08", step=0.01) for symbol in stocks}
+    summary = nightly.run(tmp_path / "a", stocks, fetch=FakeSource(normal), today=TODAY)
+    assert summary["supheli"] == {"gunler": {}, "duran": {}} and "UYARI" not in nightly.report(summary)
+    assert "işlem görmeyen hisse: yok" in nightly.report(summary)
+
+    broken = {symbol: df.copy() for symbol, df in normal.items()}
+    for df in broken.values():
+        df.loc[df.index >= "2026-06-03", ["open", "high", "low", "close"]] *= 1.2
+    quiet = broken[stocks[3]]
+    quiet.loc[quiet.index > "2026-11-10", "volume"] = 0.0
+    summary = nightly.run(tmp_path / "b", stocks, fetch=FakeSource(broken), today=TODAY)
+    assert summary["supheli"]["gunler"] == {"2026-06-03": 25} and list(summary["supheli"]["duran"]) == [stocks[3]]
+    text = nightly.report(summary)
+    assert "2026-06-03 25 hisse" in text and f"işlem görmeyen hisse: {stocks[3]} 20" in text
