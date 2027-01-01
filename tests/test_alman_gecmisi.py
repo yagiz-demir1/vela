@@ -1,5 +1,7 @@
 """Alman şirketlerinin uzun mali geçmişi (G-997): sayfa okuma, iki kaynağın denetimi, pay sayısı, gece işi."""
 
+import gzip
+import json
 import math
 from datetime import date, datetime
 
@@ -203,3 +205,81 @@ def test_nightly_job_adds_the_years_once_and_retries_failures(tmp_path):
     nightly(path, calls, broken, datetime(2027, 1, 5, 1))  # haftalık yenileme eski yılları ve işareti korur
     item = gece.read(path)["symbols"]["SAP.DE"]
     assert item[german.KEY] == german.VERSION and by_year(item)["2018"]["values"]["revenue"] == 1000e6
+
+
+def wrong_pack():
+    """01.01.2027 paketindeki üç yanlış kayıt ve doğru bir şirket (milyon €); okunmuş (`KEY`) işaretiyle."""
+    def item(symbol, revenues):
+        records = [{**yahoo(year), "values": {**yahoo(year)["values"], "revenue": revenue * 1e6, "equity": 5e6},
+                    german.KEY: german.VERSION} for year, revenue in revenues.items()]
+        return {"symbol": symbol, "records": records, "source": "Yahoo", german.KEY: german.VERSION}
+    return {"P911.DE": item("P911.DE", {2007: 7368, 2016: 1, 2017: 34, 2018: 25784, 2019: 28518}),
+            "DHL.DE": item("DHL.DE", {1997: 15, 1998: 16, 1999: 22363, 2000: 32708}),
+            "MLP.DE": item("MLP.DE", {2008: 598, 2009: 8, 2010: 6, 2011: 535}),
+            "SAP.DE": item("SAP.DE", {1997: 15, 2009: 8, 2010: 6, 2018: 1000})}
+
+
+def check_corrected(items):
+    years = {symbol: by_year(item) for symbol, item in items.items()}
+    assert sorted(years["P911.DE"]) == ["2018", "2019"] and sorted(years["DHL.DE"]) == ["1999", "2000"]
+    assert sorted(years["MLP.DE"]) == ["2008", "2009", "2010", "2011"]
+    for year, revenue in {"2008": 598e6, "2009": None, "2010": None, "2011": 535e6}.items():
+        values, before = years["MLP.DE"][year]["values"], by_year(wrong_pack()["MLP.DE"])[year]["values"]
+        assert values == {**before, "revenue": revenue}
+
+
+def test_three_wrong_histories_are_corrected_without_reading_the_page_again():
+    """G-2135: P911.DE'nin 2018 öncesi Porsche SE, DHL.DE 1997–98 bin kat küçük, MLP.DE 2009–10 cirosu alt kalem."""
+    def no_get(url):
+        raise AssertionError("istek yapılmamalı")
+    wrong = wrong_pack()
+    assert [s for s, item in wrong.items() if german.missing(s, item)] == ["P911.DE", "DHL.DE", "MLP.DE"]
+    done = {symbol: german.extend(symbol, item, get=no_get) for symbol, item in wrong.items()}
+    check_corrected(done)
+    assert wrong == wrong_pack()  # verilen kayıt değişmez
+    assert not any(german.missing(symbol, item) for symbol, item in done.items())
+
+
+def test_other_german_companies_keep_their_records():
+    records = wrong_pack()["SAP.DE"]["records"]
+    others = set(german.PAGES) - {"P911.DE", "DHL.DE", "MLP.DE"}
+    assert len(others) == len(german.PAGES) - 3
+    assert all(pit.without_wrong_years(symbol, records) is records for symbol in others)
+
+
+def test_wrong_years_do_not_come_back_when_the_page_is_read():
+    years = ["2016", "2017", "2018", "2019", "2020", "2021", "2022", "2023", "2024", "2025"]
+    rows = [("Umsatz in Mio.", ["1", "34", "1.000", "1.100", "1.200", "1.300", "1.400", "1.500", "1.600", "1.700"]),
+            ("Nettogewinn in Mio.", ["50"] * 10)]
+    done = german.extend("P911.DE", {**ITEM, "symbol": "P911.DE"}, get=lambda url: page(rows, years),
+                         market=lambda symbol: (closes(), SPLITS), wait=lambda seconds: None)
+    assert sorted(by_year(done)) == [str(y) for y in range(2018, 2026)]
+
+
+def test_old_copy_on_the_users_computer_is_read_corrected(tmp_path):
+    """Bilgisayardaki eski kayıt yeni pakette silinen yılı saklar: okurken de düzelir."""
+    for symbol, item in wrong_pack().items():
+        (tmp_path / f"{symbol}_pit.json").write_text(json.dumps(item), encoding="utf-8")
+    check_corrected({s: pit.load(s, cache_dir=tmp_path, refresh=False) for s in ("P911.DE", "DHL.DE", "MLP.DE")})
+
+
+def test_empty_revenue_is_not_replaced_by_the_year_before():
+    records = pit.without_wrong_years("MLP.DE", wrong_pack()["MLP.DE"]["records"])
+    newest_first = sorted((r for r in records if r["end"] < "2010"), key=lambda r: r["end"], reverse=True)
+    assert pit._newest_value(newest_first, "revenue") is None and pit._newest_value(newest_first, "equity") == 5e6
+
+
+def test_nightly_job_corrects_the_pack_in_its_next_run(tmp_path):
+    path, now = tmp_path / "finansal-diger.json.gz", datetime(2027, 1, 2, 1)
+    stored = {s: {**item, "updated": "2026-12-31T00:31:27", "rows": pit.ROWS_VERSION, "full": True}
+              for s, item in wrong_pack().items()}
+    path.write_bytes(gzip.compress(json.dumps({"updated": None, "symbols": stored}).encode()))
+
+    def source(symbol, first):
+        income = pd.DataFrame([[1700e6], [50e6]], columns=[pd.Timestamp("2025-12-31")], index=["Total Revenue", "Net Income"])
+        return {"income_annual": income, "source": "Yahoo"}, []
+    summary = gece.run(path, list(stored), source=source, now=now, expected_source=None, extend=german.extend)
+    assert sorted(summary["done"]) == ["DHL.DE", "MLP.DE", "P911.DE"] and summary["short"] == []
+    after = gece.read(path)["symbols"]
+    assert after["SAP.DE"] == stored["SAP.DE"]  # yeni güncellenmiş doğru şirket sıraya girmez
+    check_corrected({s: {**after[s], "records": [r for r in after[s]["records"] if r["end"] < "2025"]} for s in summary["done"]})

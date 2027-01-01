@@ -453,6 +453,33 @@ def _one_scope(symbol: str, records: list[dict]) -> list[dict]:
             if span[0] <= r["end"] <= span[1] else r for r in records]
 
 
+# G-2135: Alman bilanço sayfasının (`german_history`) yanlış yılları. İlk doğru yıl: daha eski dönemler atılır. P911.DE'de
+# 2018 öncesi Porsche SE'nin rakamlarıdır, DHL.DE'de 1997–1998 bin kat küçüktür. MLP.DE'de 2009 ve 2010'un cirosu yerine
+# küçük bir alt kalem yazılıdır (598 → 8, 6 → 535 milyon €): yalnız o kalem boş kalır.
+FIRST_RIGHT_YEAR = {"P911.DE": 2018, "DHL.DE": 1999}
+WRONG_ITEMS = {"MLP.DE": {("2009-12-31", "revenue"), ("2010-12-31", "revenue")}}
+
+
+def without_wrong_years(symbol: str, records: list[dict]) -> list[dict]:
+    """Listedeki yanlış yıl ve kalemler olmadan; değişiklik yoksa verilen listenin kendisi. Gece işi paketi, `load` da
+    bilgisayarda kalmış eski kaydı böyle düzeltir. Boşaltılan kalem `unsplit` ile işaretlenir: önceki yılın rakamı
+    onun yerine geçmez."""
+    first, wrong = FIRST_RIGHT_YEAR.get(symbol.upper()), WRONG_ITEMS.get(symbol.upper(), ())
+    if not first and not wrong:
+        return records
+    out, changed = [], False
+    for record in records:
+        if first and int(record["end"][:4]) < first:
+            changed = True
+            continue
+        if empty := {key for end, key in wrong if end == record["end"] and record["values"].get(key) is not None}:
+            record = {**record, "values": {**record["values"], **dict.fromkeys(empty)},
+                      "unsplit": {**(record.get("unsplit") or {}), **dict.fromkeys(empty)}}
+            changed = True
+        out.append(record)
+    return out if changed else records
+
+
 # Yahoo'nun tabloları başka para biriminde verdiği, SEC'e dolarla bildiren şirketler: Yahoo kaydı hiç kullanılmaz.
 YAHOO_OTHER_MONEY = {"PDD"}
 
@@ -536,7 +563,8 @@ def _listed_class(symbol: str, data: dict[str, Any], as_published: bool = False)
     if as_published:
         return data
     # Para birimi onarımdan sonra karşılaştırılır: 1000 kat küçük yazılmış SEC bilançosu Yahoo'yu yabancı göstermesin.
-    records = statement_scale.repair(share_counts.in_listed_class(symbol, _one_scope(symbol, data["records"])))
+    known = without_wrong_years(symbol, _one_scope(symbol, data["records"]))
+    records = statement_scale.repair(share_counts.in_listed_class(symbol, known))
     records = _plausible_cash(symbol, _without_stubs(_one_currency(symbol, records)))
     return data if records is data["records"] else {**data, "records": records}
 
