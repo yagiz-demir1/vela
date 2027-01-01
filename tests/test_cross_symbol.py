@@ -50,6 +50,12 @@ def test_rule_that_loses_almost_everywhere_is_behind():
     assert out["verdict"] == "geride" and out["share"] < 0.5 and out["edge"] < 0 and out["chance"] > 0.9
 
 
+def test_ties_are_not_counted_as_losses():
+    _, timings = world(2, [-0.3])
+    out = summarize(*rows_of(timings, still=[f"E{i}" for i in range(9)]))
+    assert out["edge"] < 0 and out["verdict"] == "karisik"
+
+
 def test_discovery_symbols_are_reported_but_not_counted():
     rows, timings = world(3, [0.5] * 3 + [0.0] * 7, similar=0.0)
     out = summarize(rows, timings, discovery={"S0", "S1", "S2"})
