@@ -149,3 +149,16 @@ def test_browser_back_shortcut_is_not_taken_by_the_window(app):
     taken = app.page.evaluate("""() => !document.getElementById('sembol-ara').dispatchEvent(
         new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true }))""")
     assert not taken and selected(app) == chosen
+
+
+@pytest.mark.parametrize("language", ["tr", "en", "de"])
+def test_ready_wait_knows_the_page_language(app, language):
+    """Yavaş açılan sayfada bekleyiş dilden bağımsızdır: ilk tıklama pencereyi açar."""
+    app.page.add_init_script(f"localStorage.setItem('vela.dil', '{language}')")
+    app.page.add_init_script(
+        "const send = window.fetch.bind(window); window.fetch = async (input, init) => {"
+        " if (String(input?.url ?? input).includes('/api/symbols')) await new Promise((r) => setTimeout(r, 1500));"
+        " return send(input, init); };")
+    app.open()
+    app.page.click("#sembol-ara")
+    app.page.wait_for_selector(WINDOW, state="visible", timeout=5_000)

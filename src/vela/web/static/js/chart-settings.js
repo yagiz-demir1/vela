@@ -16,7 +16,7 @@ export const CHART_TYPES = [
   ['heikin', 'Heikin-Ashi'],
 ];
 export const DEFAULTS = Object.freeze({
-  currency: '', type: 'mum', up: '#26a69a', down: '#ef5350', background: '', grid: '', gridVisible: true,
+  currency: '', type: 'mum', up: '#26a69a', down: '#ef5350', background: '', grid: '', gridVisible: true, lastLines: true,
 });
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -41,6 +41,7 @@ export function readChartSettings(storage = globalThis.localStorage) {
     background: color(raw.background, ''),
     grid: color(raw.grid, ''),
     gridVisible: raw.gridVisible !== false,
+    lastLines: raw.lastLines !== false, // G-2180: göstergelerin son değerinden geçen yatay çizgi
   };
 }
 
@@ -135,6 +136,7 @@ export function setupChartSettings({ onChange }) {
     $('grafik-zemin-tema').hidden = !settings.background;
     $('grafik-izgara-tema').hidden = !settings.grid;
     $('grafik-izgara-goster').checked = settings.gridVisible;
+    $('grafik-son-deger').checked = settings.lastLines;
     $('grafik-heikin-notu').hidden = settings.type !== 'heikin';
   };
   window.addEventListener('vela:tema', () => render());  // boş renk kutuları yeni temanın rengini göstersin
@@ -172,6 +174,7 @@ export function setupChartSettings({ onChange }) {
   $('grafik-zemin-tema').addEventListener('click', () => update({ background: '' }, 'colors'));
   $('grafik-izgara-tema').addEventListener('click', () => update({ grid: '' }, 'colors'));
   $('grafik-izgara-goster').addEventListener('change', (event) => update({ gridVisible: event.target.checked }, 'colors'));
+  $('grafik-son-deger').addEventListener('change', (event) => update({ lastLines: event.target.checked }, 'colors'));
   $('grafik-ayar-sifirla').addEventListener('click', () => {
     const before = settings.currency;
     settings = { ...DEFAULTS };

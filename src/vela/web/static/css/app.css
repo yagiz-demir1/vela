@@ -237,6 +237,7 @@ a:hover { color: var(--parlak); }
 
 .gosterge-listesi { margin-top: 4px; display: flex; flex-direction: column; gap: 2px; }
 .gosterge-satiri { display: flex; align-items: center; gap: 8px; width: fit-content; padding: 0 4px; margin-left: -4px; border-radius: 3px; font-size: 12px; color: var(--ikincil); background: color-mix(in srgb, var(--zemin) 78%, transparent); } /* G-1496: mumların üstünde okunur */
+.gosterge-satiri.bolmede { position: absolute; left: 0; white-space: nowrap; } /* G-2183 */
 .gosterge-satiri .degerler { color: var(--yazi); font-weight: 500; }
 .gosterge-kaldir { background: transparent; border: 0; color: var(--soluk); cursor: pointer; padding: 0 4px; font-size: 14px; pointer-events: auto; }
 .gosterge-kaldir:hover { color: var(--parlak); }
@@ -461,7 +462,7 @@ a:hover { color: var(--parlak); }
 .grafik-ayarlari .ga-kucuk[hidden] { display: none; }
 .grafik-ayarlari .ga-sifirla { margin-top: 6px; align-self: flex-start; }
 .cizim-stili {
-  position: absolute; top: 8px; right: 72px; z-index: 7; /* sağ üstte: soldaki mum bilgisinin üstüne binmez */ display: flex; align-items: center; gap: 6px;
+  position: absolute; bottom: 38px; left: 0; right: 72px; width: max-content; margin: 0 auto; z-index: 7; /* G-2185: altta ortada; mum bilgisini örtmez */ display: flex; align-items: center; gap: 6px;
   padding: 4px 6px; background: var(--kontrol); border: 1px solid var(--kenar-koyu); border-radius: 6px; box-shadow: var(--golge);
 }
 .cizim-stili[hidden] { display: none; }
@@ -478,6 +479,7 @@ a:hover { color: var(--parlak); }
 .cizim-stili .cizim-satir { display: flex; align-items: center; align-self: stretch; gap: 6px; }
 .cizim-stili .cizim-satir[hidden] { display: none; }
 .cizim-stili .cizim-satir label { display: flex; align-items: center; gap: 4px; color: var(--ikincil); font: 11px Inter, system-ui, sans-serif; }
+.cizim-stili .cizim-satir svg { width: 18px; }
 .cizim-stili .cizim-satir input { width: 58px; padding: 1px 4px; color: var(--yazi); background: var(--zemin); border: 1px solid var(--kenar-koyu); border-radius: 3px; font: inherit; }
 /* 08.12: çizgi türü ve görünürlük (saydamlık): kare, içi o oranda dolu */
 .cizim-stili .cizgi-turu svg { width: 18px; stroke-width: 2; }

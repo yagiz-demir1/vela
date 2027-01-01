@@ -263,3 +263,22 @@ def test_api_accepts_only_the_change():
     reply = client.put("/api/drawings?symbol=AAPL", json={"degisen": [TREND], "silinen": []}, headers=OWN_PAGE)
     assert reply.status_code == 200 and [d["id"] for d in reply.json()["drawings"]] == ["b2", "a1"]
     assert client.put("/api/drawings?symbol=AAPL", json={"cizimler": []}, headers=OWN_PAGE).status_code == 422
+
+
+# --- G-2181: hacim profilinin yaslandığı kenar -------------------------------------------------------
+
+@pytest.mark.parametrize("kind, count", [("hacim-aralik", 2), ("hacim-capa", 1)])
+@pytest.mark.parametrize("side", ["sol", "sag"])
+def test_volume_profile_side_round_trip(kind, count, side):
+    drawing = {"id": "v1", "type": kind, "color": "#f5d27a", "points": [P1, P2][:count], "side": side}
+    save_drawings("THYAO.IS", [drawing])
+    assert load_drawings("THYAO.IS") == [drawing]
+
+
+@pytest.mark.parametrize("drawing", [
+    {"id": "v1", "type": "hacim-aralik", "color": "#f5d27a", "points": [P1, P2], "side": "orta"},
+    {**TREND, "side": "sag"},
+])
+def test_side_is_known_and_only_on_volume_profiles(drawing):
+    with pytest.raises(ValueError):
+        save_drawings("THYAO.IS", [drawing])

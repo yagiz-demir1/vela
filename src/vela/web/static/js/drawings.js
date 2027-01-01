@@ -92,9 +92,10 @@ function readSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
     const rows = saved.rows === undefined ? PROFILE_ROWS.default : clampRows(saved.rows);
-    return { locked: saved.locked === true, hidden: saved.hidden === true, magnet: saved.magnet === true, rows };
+    const right = saved.right === true;
+    return { locked: saved.locked === true, hidden: saved.hidden === true, magnet: saved.magnet === true, rows, right };
   } catch {
-    return { locked: false, hidden: false, magnet: false, rows: PROFILE_ROWS.default };
+    return { locked: false, hidden: false, magnet: false, rows: PROFILE_ROWS.default, right: false };
   }
 }
 
@@ -134,6 +135,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     hidden: settings.hidden,
     magnet: settings.magnet,
     rows: settings.rows, // yeni hacim profilinin satır sayısı (son seçilen)
+    right: settings.right, // G-2181: yeni hacim profili sağa yaslı mı (son seçilen)
     loadToken: 0,
   };
   let shapes = []; // ekran koordinatlarında çizimler (her çizimde yeniden hesaplanır)
@@ -149,6 +151,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   const styleBar = document.getElementById('cizim-stili');
   const rowGroup = document.getElementById('cizim-satir-grubu');
   const rowInput = document.getElementById('cizim-satir');
+  const sideButtons = [...document.querySelectorAll('#cizim-satir-grubu [data-profil-yonu]')];
   const find = (id) => state.drawings.find((drawing) => drawing.id === id);
 
   // --- Koordinat dönüşümü ------------------------------------------------------
@@ -240,7 +243,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   }
 
   // Hacim profili: aralıktaki (çapalıda: çapadan son muma kadar) mumların hacmi fiyat satırlarına dağıtılır.
-  // Çubuklar sol kenardan sağa uzar; en yoğun satır en uzun çubuktur.
+  // Çubuklar sol kenardan sağa ya da (G-2181, `side: 'sag'`) sağ kenardan sola uzar; en yoğun satır en uzun çubuktur.
   function computeProfile(shape, drawing, points, anchored) {
     const from = drawing.points[0].time;
     const rows = clampRows(drawing.rows ?? (drawing.id === '__onizleme' ? state.rows : PROFILE_ROWS.default));
@@ -248,7 +251,8 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     const lastX = timeScale().logicalToCoordinate(state.times.length - 1);
     const left = anchored ? points[0].x : Math.min(points[0].x, points[1].x);
     const right = anchored ? Math.max(lastX ?? left, left) : Math.max(points[0].x, points[1].x);
-    Object.assign(shape, { profile, left, right, area: null, rows: [] });
+    const toLeft = drawing.id === '__onizleme' ? state.right : drawing.side === 'sag';
+    Object.assign(shape, { profile, left, right, toLeft, area: null, rows: [] });
     if (!profile) return;
     const top = series.priceToCoordinate(profile.high);
     const bottom = series.priceToCoordinate(profile.low);
@@ -263,7 +267,8 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
         up: peak > 0 ? (row.up / peak) * maxWidth : 0, down: peak > 0 ? (row.down / peak) * maxWidth : 0,
       };
     });
-    shape.area = { left, right: anchored ? left + maxWidth : Math.max(right, left + maxWidth), top, bottom };
+    const [barsLeft, barsRight] = toLeft ? [right - maxWidth, right] : [left, left + maxWidth];
+    shape.area = { left: anchored ? barsLeft : Math.min(left, barsLeft), right: anchored ? barsRight : Math.max(right, barsRight), top, bottom };
     // Tutamaçlar profilin orta yüksekliğinde (tıklanan fiyat önemsiz: aralığı zaman belirler).
     const middle = (top + bottom) / 2;
     shape.points = points.map((point) => ({ x: point.x, y: middle }));
@@ -273,7 +278,8 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     const summary = {};
     for (const shape of shapes) {
       if (shape.profile && shape.id !== '__onizleme') {
-        summary[shape.id] = { mum: shape.profile.bars, toplam: Math.round(shape.profile.total), satir: shape.profile.rows.length };
+        summary[shape.id] = { mum: shape.profile.bars, toplam: Math.round(shape.profile.total), satir: shape.profile.rows.length,
+          yon: shape.toLeft ? 'sag' : 'sol' };
       }
     }
     const text = JSON.stringify(summary);
@@ -299,16 +305,42 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     context.stroke();
   }
 
-  function label(context, rawText, x, y, color, background) {
+  /** Sağa yaslı etiket sol kenarda kesilmez; profil tümüyle solda kaldıysa onunla birlikte görünümden çıkar. */
+  function labelX(x0, width, endsAtX) {
+    if (!endsAtX) return x0;
+    return x0 > 0 ? Math.max(0, x0 - width) : x0 - width;
+  }
+
+  function label(context, rawText, x0, y, color, background, endsAtX = false) {
     const text = t(rawText); // G-160: tuvale yazılan etiket sayfa çevirisinin dışında kalır
     context.font = LABEL_FONT;
     const width = context.measureText(text).width + 10;
+    const x = labelX(x0, width, endsAtX);
     if (background) {
       context.fillStyle = background;
       context.fillRect(x, y - 15, width, 18);
     }
     context.fillStyle = color;
     context.fillText(text, x + 5, y - 2);
+  }
+
+  /** G-2186: etiket mum bilgisinin ya da gösterge satırının üstüne gelecekse profilin altına, orası dışarıdaysa satırın altına. */
+  function profileLabelY(context, text, x0, endsAtX, area, height) {
+    context.font = LABEL_FONT;
+    const width = context.measureText(t(text)).width + 10;
+    const left = labelX(x0, width, endsAtX);
+    const host = container.getBoundingClientRect();
+    const rows = [...container.parentElement.querySelectorAll('.mum-bilgisi > div > span, .gosterge-satiri')]
+      .map((row) => row.getBoundingClientRect())
+      .map((box) => ({ left: box.left - host.left, right: box.right - host.left, top: box.top - host.top, bottom: box.bottom - host.top }));
+    const blocked = (y) => rows.filter((row) => left < row.right && left + width > row.left && y - 15 < row.bottom && y + 3 > row.top);
+    const above = area.top - 4;
+    if (!blocked(above).length) return above;
+    const below = area.bottom + 18;
+    if (below + 3 <= height && !blocked(below).length) return below;
+    let y = above;
+    for (let hit = blocked(y); hit.length; hit = blocked(y)) y = Math.max(...hit.map((row) => row.bottom)) + 17;
+    return y;
   }
 
   function drawShape(context, shape, width, height) {
@@ -408,7 +440,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
         break;
       case 'hacim-aralik':
       case 'hacim-capa': {
-        const { left, right, area, profile } = shape;
+        const { left, right, area, profile, toLeft } = shape;
         const edges = shape.type === 'hacim-aralik' ? [left, right] : [left];
         context.save();
         context.setLineDash([4, 3]);
@@ -426,15 +458,17 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
         shape.rows.forEach((row, index) => {
           const alpha = index === profile.poc ? 0.75 : 0.4;
           context.fillStyle = withAlpha(UP_COLOR, alpha);
-          context.fillRect(left, row.y, row.up, row.height);
+          context.fillRect(toLeft ? right - row.up : left, row.y, row.up, row.height);
           context.fillStyle = withAlpha(DOWN_COLOR, alpha);
-          context.fillRect(left + row.up, row.y, row.down, row.height);
+          context.fillRect(toLeft ? right - row.up - row.down : left + row.up, row.y, row.down, row.height);
         });
         const busiest = shape.rows[profile.poc];
         const middle = busiest.y + busiest.height / 2;
-        line(context, { x: left, y: middle }, { x: Math.max(right, area.right), y: middle });
-        label(context, `En yoğun fiyat ${formatPrice(busiest.price)} · Hacim ${volumeFormat.format(profile.total)}`,
-          left, area.top - 4, '#0b0b0b', withAlpha(shape.color, 0.9));
+        line(context, { x: Math.min(left, area.left), y: middle }, { x: Math.max(right, area.right), y: middle });
+        const text = `En yoğun fiyat ${formatPrice(busiest.price)} · Hacim ${volumeFormat.format(profile.total)}`;
+        const edge = toLeft ? right : left;
+        shape.labelY = profileLabelY(context, text, edge, toLeft, area, height);
+        label(context, text, edge, shape.labelY, '#0b0b0b', withAlpha(shape.color, 0.9), toLeft);
         break;
       }
       case 'dikdortgen':
@@ -555,12 +589,13 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   }
 
   function payload() {
-    return state.drawings.map(({ id, type, color, points, text, width, style, opacity, rows }) => {
+    return state.drawings.map(({ id, type, color, points, text, width, style, opacity, rows, side }) => {
       const item = type === 'metin' ? { id, type, color, points, text } : { id, type, color, points };
       if (width !== undefined && type !== 'metin') item.width = width;
       if (style !== undefined && type !== 'metin') item.style = style;
       if (opacity !== undefined) item.opacity = opacity;
       if (rows !== undefined && VOLUME_TOOLS.has(type)) item.rows = rows;
+      if (side === 'sag' && VOLUME_TOOLS.has(type)) item.side = side; // sol varsayılandır, yazılmaz
       return item;
     });
   }
@@ -778,6 +813,9 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
       rowGroup.hidden = !VOLUME_TOOLS.has(drawing.type);
       const rows = String(clampRows(drawing.rows ?? PROFILE_ROWS.default));
       if (document.activeElement !== rowInput || rowInput.value === '') rowInput.value = rows;
+      for (const button of sideButtons) {
+        button.setAttribute('aria-pressed', String(button.dataset.profilYonu === (drawing.side ?? 'sol')));
+      }
     }
   }
 
@@ -789,7 +827,16 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   }
 
   function storeSettings() {
-    writeSettings({ locked: state.locked, hidden: state.hidden, magnet: state.magnet, rows: state.rows });
+    writeSettings({ locked: state.locked, hidden: state.hidden, magnet: state.magnet, rows: state.rows, right: state.right });
+  }
+
+  // G-2181: profilin yaslandığı kenar; yeni profiller de bunu kullanır.
+  function applySide(side) {
+    const drawing = selectedDrawing();
+    if (!drawing || !VOLUME_TOOLS.has(drawing.type) || state.locked) return;
+    state.right = side === 'sag';
+    storeSettings();
+    if ((drawing.side ?? 'sol') !== side) restyle({ side });
   }
 
   // Satır sayısı: Enter'a basınca ya da alandan çıkınca uygulanır; 10–200'e çekilir, yeni profiller de bunu kullanır.
@@ -823,6 +870,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   document.addEventListener('click', (event) => {
     if (!menus.some(({ menu }) => !menu.hidden && menu.contains(event.target))) closeMenus();
   });
+  for (const button of sideButtons) button.addEventListener('click', () => applySide(button.dataset.profilYonu));
   if (styleBar) {
     for (const swatch of styleBar.querySelectorAll('[data-renk]')) {
       swatch.style.background = swatch.dataset.renk;
@@ -893,7 +941,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
 
   function finish(type, points, extra = {}) {
     state.pending = null;
-    const rows = VOLUME_TOOLS.has(type) ? { rows: state.rows } : {};
+    const rows = VOLUME_TOOLS.has(type) ? { rows: state.rows, ...(state.right ? { side: 'sag' } : {}) } : {};
     add({ id: newId(), type, color: TOOLS[type].color, points, ...rows, ...extra });
     setTool('imlec');
   }
