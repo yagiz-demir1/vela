@@ -1,5 +1,7 @@
 """G-1820…1824: satır yalnız özet açar; "Raporu aç" özeti büyüyen, sekmesiz, aşağı kayan rapor penceresine çevirir."""
 
+import re
+
 import pytest
 from test_gecmis_arama_denemeleri import run_search
 from test_gecmis_ayrintisi import CODE, DETAIL, SUMMARY, TABLE, open_detail, open_history, open_report, open_summary, settle
@@ -156,6 +158,11 @@ def test_report_scrolls_whole_and_fits_on_a_phone(history):
     fits = history.page.evaluate("""() => { const w = document.querySelector('.rapor-penceresi'); w.scrollTop = 1e6;
         return w.scrollTop > 0 && w.scrollWidth <= w.clientWidth; }""")
     assert fits
+    code = history.page.locator(f"{DETAIL} .aday-kodu")
+    title = history.page.locator(f"{DETAIL} .rapor-basligi", has_text=re.compile("^Kod$"))
+    assert code.count() == title.count() == 1 and code.is_hidden() and title.is_hidden()  # G-2240: telefonda kod yok
+    history.page.set_viewport_size({"width": 701, "height": 844})
+    assert code.is_visible() and title.is_visible()
 
 
 def test_page_change_closes_the_window(history):
