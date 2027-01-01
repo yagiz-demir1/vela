@@ -1,7 +1,8 @@
 """Makro serileri kaynaktan (BLS, OECD) indirip `veri/makro/` altına yazar (G-118).
 
 Kullanım: `python -m vela.data.macro_update` (GitHub iş akışı çalıştırır; internete çıkar).
-Katalog (`seriler.csv`) satırlarından `provider` dolu olanlar indirilir; `published = dönem + lag_days`.
+Katalog (`seriler.csv`) satırlarından `provider` dolu olanlar indirilir. Yayın günü (`published_days`, G-2121): resmî
+açıklama günü `yayin_gunleri.csv`'de varsa o gün; yoksa dönem + `lag_days`, eski dönemlerde `older_lag`.
 
 Kaynaklar (ikisi de anahtar istemez; OECD 06.12.2026'da GitHub makinesinden denendi):
 - `bls`: `code` BLS seri kodu (ör. `CUSR0000SA0`; G-1474). Anahtarsız sürüm istek başına 10 yıl, günde 25 istek verir:
@@ -36,6 +37,7 @@ BLS_YEARS = 10  # anahtarsız sürümün bir istekteki sınırı
 OECD_URL = "https://sdmx.oecd.org/public/rest/data/{flow}/{key}?format=csvfile"
 OECD_DEFAULT = "OECD.SDD.TPS,{flow},1.0"  # kurum ve sürüm yazılmamışsa (TÜFE akışları)
 PROVIDERS = ("bls", "oecd")
+RELEASES_FILE = "yayin_gunleri.csv"
 # Kendini tanıtan ajan adı ve Accept başlığı. İkisi de gerekli (06.12.2026'da GitHub makinesinden ölçüldü):
 # OECD Python'ın varsayılan ajan adına 403 veriyor.
 HEADERS = {"User-Agent": "vela/1.0 (+https://github.com/yagiz-demir1/vela)", "Accept": "text/csv"}
@@ -133,6 +135,31 @@ def parse_oecd_csv(text: str, lag_days: int) -> pd.DataFrame:
     return frame
 
 
+def release_days(folder: str | Path) -> dict[str, pd.Series]:
+    """Resmî açıklama günleri (`yayin_gunleri.csv`): seri adı → dönemden güne tablo. Dosya yoksa boş."""
+    path = Path(folder) / RELEASES_FILE
+    if not path.is_file():
+        return {}
+    table = pd.read_csv(path, parse_dates=["period", "published"])
+    return {name: rows.set_index("period")["published"] for name, rows in table.groupby("name")}
+
+
+def published_days(periods: pd.Series, lag_days: int, older_lag: str = "", exact: pd.Series | None = None) -> pd.Series:
+    """Her dönemin değerinin bilindiği gün. `older_lag`: "<gün>:<gecikme>" çiftleri, eskiden yeniye, boşlukla ayrılır;
+    dönemi o günden önce olanlara o gecikme uygulanır (kurum eskiden daha geç açıklıyordu). `exact` hepsinin önündedir."""
+    lags = pd.Series(lag_days, index=periods.index)
+    try:
+        steps = [(pd.Timestamp(day), int(lag)) for day, lag in (part.split(":") for part in older_lag.split())]
+    except ValueError as exc:
+        raise ValueError(f"older_lag '<YYYY-AA-GG>:<gün>' biçiminde olmalı: {older_lag!r}") from exc
+    if any(lag < 0 for _, lag in steps) or steps != sorted(steps, key=lambda step: step[0]):
+        raise ValueError(f"older_lag eskiden yeniye sıralı ve artı sayılı olmalı: {older_lag!r}")
+    for day, lag in reversed(steps):
+        lags[periods < day] = lag
+    days = periods + pd.to_timedelta(lags, unit="D")
+    return days if exact is None else periods.map(exact).fillna(days)
+
+
 def parse_source(provider: str, code: str, text: str, lag_days: int) -> pd.DataFrame:
     if provider == "bls":
         return parse_bls_json(text, code, lag_days=lag_days)
@@ -149,6 +176,7 @@ def update_all(fetch: Callable[[str, str], str] = fetch_source, folder: str | Pa
     if not catalog_path.is_file():
         raise FileNotFoundError(f"Katalog yok: {catalog_path}")
     catalog = pd.read_csv(catalog_path, dtype=str).fillna("")
+    exact = release_days(root)
     report = []
     for row in catalog.to_dict("records"):
         name, provider, code = row["name"].strip(), row.get("provider", "").strip(), row.get("code", "").strip()
@@ -171,6 +199,7 @@ def update_all(fetch: Callable[[str, str], str] = fetch_source, folder: str | Pa
                 old = None
             if provider == "bls":
                 frame = _with_older_rows(frame, old)
+            frame["published"] = published_days(frame["period"], lag_days, row.get("older_lag", ""), exact.get(name))
             if old is not None and len(frame) < len(old):
                 raise ValueError(f"yeni veri eskisinden kısa ({len(frame)} < {len(old)} satır); yazılmadı")
             entry.update(rows=len(frame), first_period=frame["period"].iloc[0].date().isoformat(),

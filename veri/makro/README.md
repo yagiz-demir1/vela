@@ -5,7 +5,8 @@ böylece testler geleceğe bakmaz. Reel getiri (enflasyondan arındırılmış s
 
 ## Dosyalar
 
-- `seriler.csv`: katalog. Sütunlar: `name,title,unit,frequency,source,provider,code,lag_days,currency`.
+- `seriler.csv`: katalog. Sütunlar: `name,title,unit,frequency,source,provider,code,lag_days,currency,older_lag`.
+- `yayin_gunleri.csv`: resmî açıklama günleri (`name,period,published`); elle eklenir, kaynağı aşağıda.
 - `<ad>.csv`: seri. Sütunlar: `period,value,published` (dönem, değer, yayın günü).
   Bu dosyaları **iş akışı** üretir (`.github/workflows/makro-veri.yml` → `python -m vela.data.macro_update`);
   elle sayı yazılmaz.
@@ -23,13 +24,12 @@ G-352 (11.12.2026) makro seriler, hepsi OECD; ülke kodu TUR / USA / DEU / GBR (
 
 | Seri | Ne | Akış (kurum, sürüm) | Gecikme (gün) |
 |---|---|---|---|
-| `issizlik_<ülke>` | İşsizlik oranı, %, aylık, mevsimsellikten arındırılmış | `DSD_LFS@DF_IALFS_UNE_M` (OECD.SDD.TPS, 1.0) | TR 70, ABD 40, DE 65, UK 105 |
-| `gsyh_<ülke>` | Reel GSYH seviyesi, çeyreklik (grafikte yıllık % büyüme olarak) | `DSD_NAMAIN1@DF_QNA` (OECD.SDD.NAD, 1.1) | TR 155, ABD 125, DE 125, UK 140 |
+| `issizlik_<ülke>` | İşsizlik oranı, %, aylık, mevsimsellikten arındırılmış | `DSD_LFS@DF_IALFS_UNE_M` (OECD.SDD.TPS, 1.0) | TR 75 (2021 öncesi 110), ABD 42, DE 65, UK 120 |
+| `gsyh_<ülke>` | Reel GSYH seviyesi, çeyreklik (grafikte yıllık % büyüme olarak) | `DSD_NAMAIN1@DF_QNA` (OECD.SDD.NAD, 1.1) | TR 155 (2019 öncesi 185), ABD 125, DE 125 (2020/2. çeyrek öncesi 140, 2003/2. çeyrek öncesi 160), UK 140 |
 | `is_guveni_<ülke>` | İş dünyası güveni (BCI), aylık, 100 = uzun dönem ortalaması | `DSD_STES@DF_CLI` (OECD.SDD.STES, 4.1) | 40 |
 | `tuketici_guveni_<ülke>` | Tüketici güveni (CCI), aylık, 100 = uzun dönem ortalaması | `DSD_STES@DF_CLI` (OECD.SDD.STES, 4.1) | 40 |
 
-- Gecikmeler 11.12.2026'da kaynakta görünen son döneme göre seçildi: o gün bilinen son dönem + gecikme ≤ 11.12 ve
-  bir sonraki dönem + gecikme > 11.12 (ör. UK işsizliği: Ağustos var, Eylül yok → 105 gün). Dönem ayın/çeyreğin ilk günü.
+- Dönem ayın ya da çeyreğin ilk günüdür; gecikme o günden sayılır. Yayın günü kuralı aşağıda (G-2121).
 - Çeyreklik GSYH'de dönem çeyreğin ilk günüdür (2026 Ç3 → 2026-07-01).
 - PMI yok: resmî ücretsiz kaynağı yok (S&P Global/ISM lisanslı); yerine OECD iş dünyası güveni (anket tabanlı, benzer yön).
 - İlk dosyalar 11.12.2026'da Yağız'ın bilgisayarından aynı adreslerle indirildi (bulut ortamı OECD'ye çıkamıyor);
@@ -43,9 +43,14 @@ G-352 (11.12.2026) makro seriler, hepsi OECD; ülke kodu TUR / USA / DEU / GBR (
 
 ## Varsayımlar ve bilinen sınırlar
 
-- **Yayın tarihi yaklaşık:** kaynaklar bu çıktılarda sadece dönemi verir, yayın gününü vermez.
-  `published = dönem + lag_days`. Aylık TÜFE için 45 gün: Ocak verisi (dönem 1 Ocak) 15 Şubat'ta biliniyor sayılır.
-  Gerçekte Türkiye izleyen ayın 3'ünde, ABD ve Almanya izleyen ayın ortasında açıklar; 45 gün hepsi için temkinli taraftadır.
+- **Yayın günü (G-2121):** kaynaklar bu çıktılarda yayın gününü vermez. Sıra:
+  1. `yayin_gunleri.csv`'de dönem varsa resmî açıklama günü (ABD TÜFE ve işsizlik 1972'den beri her ay; ABD GSYH'de hükûmetin
+     kapandığı beş çeyrek),
+  2. yoksa dönem + `lag_days`; dönem `older_lag` gününden önceyse oradaki gecikme (`2021-01-01:110` = 2021 öncesi dönemler
+     110 gün).
+  Gecikmeler, denetlenen resmî açıklama günlerinin en geçini örter (test: `OFFICIAL`). Bu yüzden değer, TR ve DE TÜFE dahil,
+  gerçek açıklamadan birkaç gün sonra görünür; önce görünmez. Resmî günü bulunamayan dönemler (Almanya GSYH 2003 öncesi,
+  BK 1990'lar, ABD 1972 öncesi) için gecikme varsayımdır. Güven endekslerinin gecikmesi denetlenmedi; testte zaten kapalılar.
 - **Revizyonlar:** dosyada serinin bugünkü hâli durur; geçmişte açıklanan ilk değerler değil. Mevsimsellikten
   arındırılmış ABD serisi geriye dönük küçük değişiklikler görür. Reel getiri için etkisi küçüktür; nedensellik
   testlerinde (Faz 4) ilk açıklanan değerler gerekirse kaynak değiştirilmelidir.
@@ -73,3 +78,11 @@ G-352 (11.12.2026) makro seriler, hepsi OECD; ülke kodu TUR / USA / DEU / GBR (
 | `getiri_de_2/10/30` | Almanya federal tahvili, yıllık kuponlu, % | Deutsche Bundesbank |
 | `getiri_jp_2/10/30` | Japonya devlet tahvili, sabit vadeli, altı aylık bileşik, % | Ministry of Finance Japan |
 | `petrol_wti`, `petrol_brent` | Spot fiyat, varil başına USD (alınıp satılamaz) | U.S. Energy Information Administration |
+
+## Resmî açıklama günlerinin kaynakları (G-2121, okundu 01.01.2027)
+
+- ABD TÜFE ve işsizlik: BLS arşiv listeleri (`bls.gov/bls/news-release/cpi.htm`, `…/empsit.htm`) ve 2000 öncesi için
+  `bls.gov/bls/histreleasedates.pdf`. Ekim 2025 hiç yayımlanmadı.
+- ABD GSYH: BEA duyuruları (1995/4, 2013/3, 2018/4, 2025/3, 2025/4).
+- BK: ONS bülten tarihleri. Almanya: Destatis basın bültenleri (TÜFE nihai sonuç; GSYH ilk tahmin 30.07.2020'den beri 30,
+  öncesinde 45 gün sonra). Türkiye: TÜİK bültenlerinin yayım günü.
