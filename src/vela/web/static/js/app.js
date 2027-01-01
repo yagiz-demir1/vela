@@ -24,7 +24,7 @@ import { setupSymbolWindow } from './symbol-window.js';
 import { fetchCandles, fetchSymbols, fetchVersion } from './api.js';
 import { state } from './state.js';
 import { $, element, span, setStatus, setLoading } from './dom.js';
-import { setupIndicatorPanel, renderIndicatorLegend, updateIndicators, clearIndicators, reloadIndicatorDefs } from './indicator-panel.js';
+import { setupIndicatorPanel, renderIndicatorLegend, updateIndicators, clearIndicators, reloadIndicatorDefs, showLastLines } from './indicator-panel.js';
 import { setupFinancialControls } from './financials-view.js';
 import { loadSymbolTab, showSymbolTabs } from './symbol-tabs.js';
 import { setupIndexPage } from './index-page.js';
@@ -220,6 +220,7 @@ function rebuildMainSeries() {
 
 function onChartSettings(settings, what) {
   chartSettings = settings;
+  showLastLines(settings.lastLines);
   if (what === 'currency') {
     rebuildMainSeries(); // "Varsayılana dön" türü ve renkleri de değiştirir
     chart.applyOptions(chartColors());
@@ -257,6 +258,7 @@ async function loadChart() {
     }
     followChartSymbol(); // seviye: yeni sembolün son kapanışı
     state.indexByTime = new Map(state.bars.map((bar, i) => [bar.time, i]));
+    chart.priceScale('right').applyOptions({ autoScale: true }); // G-2182: elle kaydırılan eksen yeni fiyatları ekran dışında bırakmasın
     clearIndicators(); // mumlardan önce: eski noktalar zaman ekseninde kalırsa görünen aralık kayar (G-1490)
     candleSeries.setData(seriesData(chartSettings, state.bars));
     drawings.setBars(drawingKey(), state.bars);
@@ -403,10 +405,17 @@ function renderTabs() {
 function setupLogScale() {
   const button = $('log-olcek');
   if (!button) return;
-  button.addEventListener('click', () => {
-    state.logScale = !state.logScale;
+  const KEY = 'vela.logOlcek'; // G-2187: seçim saklanır
+  const show = () => {
     button.setAttribute('aria-pressed', String(state.logScale));
     chart.priceScale('right').applyOptions({ mode: state.logScale ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal });
+  };
+  try { state.logScale = localStorage.getItem(KEY) === '1'; } catch { /* saklama kapalı */ }
+  if (state.logScale) show();
+  button.addEventListener('click', () => {
+    state.logScale = !state.logScale;
+    try { localStorage.setItem(KEY, state.logScale ? '1' : '0'); } catch { /* bu oturumda geçerli */ }
+    show();
   });
 }
 
@@ -439,6 +448,7 @@ async function start() {
   };
   setupPano({ onOpenSymbol: openChart, redrawList }); // G-1970: ikinci ana ekran yerleşimi
   chartSettings = setupChartSettings({ onChange: onChartSettings }).get(); // G-340: Grafik ayarları paneli
+  showLastLines(chartSettings.lastLines);
   setupTabs();
   setupFinancialControls();
   setupIndexPage({ onOpenSymbol: openChart }); // G-1620: bileşene basınca grafiği açılır

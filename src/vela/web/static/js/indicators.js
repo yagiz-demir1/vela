@@ -182,6 +182,9 @@ export function validateParams(def, values) {
   return errors.length ? { params: null, errors } : { params, errors };
 }
 
+/** G-2184: `used` içinde olmayan ilk palet rengi; hepsi kullanılıyorsa null. */
+export const freeColor = (used) => PALETTE.find((color) => !used.includes(color)) ?? null;
+
 /** Çıktının çizgi rengi ve kalınlığı: geçerli stil varsa o, yoksa varsayılan. */
 export function outputStyle(def, style, output, index) {
   const isHistogram = output === 'hist' || output === 'histogram';

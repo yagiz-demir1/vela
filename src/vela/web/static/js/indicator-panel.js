@@ -8,7 +8,7 @@ import { formatPrice, formatVolume } from './format.js';
 import { fetchIndicators, fetchIndicatorData } from './api.js';
 import {
   alignToBars, indicatorLabel, paneLayout, defaultParams, validateParams, paramLabel, outputLabel,
-  sourceSuffix, LINE_WIDTHS, STEP_INDICATORS, BREADTH_INDICATORS, dateInputValue, isDateParam, startParams,
+  sourceSuffix, LINE_WIDTHS, STEP_INDICATORS, BREADTH_INDICATORS, dateInputValue, isDateParam, startParams, freeColor,
 } from './indicators.js';
 import {
   LINE_STYLES, MAX_PANELS, PRICE_SOURCES, bandFill, cleanExtras, coloredPoints, colorModes, compactLook, fillPair,
@@ -20,6 +20,13 @@ import { state } from './state.js';
 import { $, span, setStatus } from './dom.js';
 
 let chart = null; // setupIndicatorPanel verir
+let lastLines = true; // G-2180: son değerden geçen yatay çizgi (Grafik ayarları); değer eksende hep yazar
+
+export function showLastLines(shown) {
+  lastLines = shown;
+  for (const ind of state.indicators) for (const s of ind.series) s.applyOptions({ priceLineVisible: shown });
+  $('grafik').dataset.sonDegerCizgisi = String(shown);
+}
 
 // --- Göstergeler (G-081) ----------------------------------------------------
 
@@ -27,6 +34,43 @@ const LARGE = 1e6; // alt paneldeki büyük birikimli değerler (OBV, PVT, Kling
 
 function valueText(def, value) {
   return def?.display === 'panel' && Math.abs(value) >= LARGE ? formatVolume(value, 2) : formatPrice(value, state.decimals);
+}
+
+/** G-2183: alt bölmedeki göstergenin satırı kendi bölmesinin sol üstünde durur; ötekiler mum bilgisinin altında. */
+function placeRows() {
+  const list = $('gosterge-listesi');
+  const box = list?.parentElement.getBoundingClientRect();
+  if (!box?.width) return; // grafik gizli
+  for (const ind of state.indicators) {
+    const row = list.querySelector(`[data-id="${ind.id}"]`);
+    // Serinin gerçek bölmesi: çizgisi olmayan (gizli, alınamayan) göstergenin bölmesi açılmaz, sonrakiler yukarı kayar.
+    const pane = ind.def?.display === 'panel' ? ind.series[0]?.getPane().getHTMLElement() : null;
+    row?.classList.toggle('bolmede', Boolean(pane));
+    if (row) row.style.top = pane ? `${Math.round(pane.getBoundingClientRect().top - box.top) + 4}px` : '';
+  }
+}
+
+// Bölme boyu değişince (pencere, ayırıcıyı sürükleme, bölme ekleme) satırlar yerini izler.
+const paneObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(placeRows);
+function watchPanes() {
+  paneObserver?.disconnect();
+  requestAnimationFrame(() => { // bölmenin öğesi çizimden sonra oluşur
+    for (const pane of chart.panes()) {
+      const host = pane.getHTMLElement();
+      if (host) paneObserver?.observe(host); // ilk gözlem placeRows'u da çağırır
+    }
+  });
+}
+
+/** G-2184: tek çizgili yeni gösterge, fiyat bölmesindeki başka bir çizginin rengindeyse boş bir palet rengi alır. */
+function distinctStyle(ind) {
+  const only = ind.def.outputs?.length === 1 ? ind.def.outputs[0] : null;
+  if (!only || ind.style || ind.def.display === 'panel') return;
+  const own = lineLook(ind.def, null, only, 0);
+  const used = state.indicators.filter((other) => other !== ind && other.def.display !== 'panel')
+    .flatMap((other) => (other.def.outputs || []).map((col, i) => lineLook(other.def, other.style, col, i).color));
+  const color = own.mode || !used.includes(own.color) ? null : freeColor(used);
+  if (color) ind.style = { [only]: { color, lineWidth: own.lineWidth } };
 }
 
 export function renderIndicatorLegend(index) {
@@ -136,6 +180,7 @@ export async function addIndicator(name, params = null) {
   const ind = {
     id: Math.random().toString(36).slice(2), name, params: currentParams, ...extras, def, data: null, series: [],
   };
+  distinctStyle(ind);
   state.indicators.push(ind);
   saveIndicators();
   await updateIndicators();
@@ -173,7 +218,7 @@ function saveIndicators() {
 }
 
 /** Verisi hazır göstergenin çizgilerini, dolgusunu ve seviyelerini çizer. */
-function drawIndicator(ind, paneIndex) {
+function drawIndicator(ind) {
   const closes = state.bars.map((bar) => bar.close);
   const levels = levelsOf(ind);
   const drawn = new Map();
@@ -183,6 +228,9 @@ function drawIndicator(ind, paneIndex) {
     const isHist = col === 'hist' || col === 'histogram';
     const dots = look.lineStyle === 'daire';
     const steps = !isHist && (isHigherTimeframe(ind.source, state.timeframe) || STEP_INDICATORS.has(ind.name));
+    // Alt panel kendi bölmesini açar, öteki çizgileri aynı bölmeye girer. Önceden hesaplanmış sıra kullanılmaz: önceki gösterge
+    // çizilmediyse kütüphane sırayı kaydırır ve bir göstergenin çizgileri iki bölmeye dağılırdı (G-2183).
+    const paneIndex = ind.def.display !== 'panel' ? 0 : ind.series[0]?.getPane().paneIndex() ?? chart.panes().length;
     const s = chart.addSeries(isHist ? HistogramSeries : LineSeries, {
       color: look.color, lineWidth: look.lineWidth, // ayar penceresinden ya da varsayılan (G-104)
       ...(isHist ? {} : {
@@ -192,6 +240,7 @@ function drawIndicator(ind, paneIndex) {
       // Haftalık/aylık değer dönem boyunca sabit: basamaklı çizgi (08.12).
       ...(steps ? { lineType: LineType.WithSteps } : {}),
       priceFormat: { type: 'custom', formatter: (p) => valueText(ind.def, p) },
+      priceLineVisible: lastLines,
     }, paneIndex);
     s.setData(coloredPoints(ind.data, col, look, closes, levels, isHist || dots || steps));
     if (look.mode) ind.colors[col] = rowColors(ind.data, col, look, closes, levels);
@@ -231,7 +280,7 @@ export function clearIndicators() {
 
 export async function updateIndicators() {
   const run = ++updateRun;
-  const { layout, totalPanes } = paneLayout(state.indicators);
+  const { totalPanes } = paneLayout(state.indicators);
   const grafik = $('grafik');
   if (grafik) grafik.dataset.bolmeSayisi = totalPanes.toString();
 
@@ -240,7 +289,6 @@ export async function updateIndicators() {
     ind.series = [];
     ind.colors = {};
     if (ind.hidden) continue; // G-1436
-    const paneIndex = layout.get(ind.id) || 0;
 
     try {
       if (!ind.data) { // sembol, zaman dilimi ya da para birimi değişince clearIndicators boşaltır
@@ -255,7 +303,7 @@ export async function updateIndicators() {
         ind.empty = !ind.data.some((row) => ind.def.outputs.some((col) => Number.isFinite(row[col])));
       }
 
-      drawIndicator(ind, paneIndex);
+      drawIndicator(ind);
     } catch (error) {
       if (run !== updateRun) return;
       console.error(`Gösterge hatası (${ind.name}):`, error);
@@ -266,6 +314,7 @@ export async function updateIndicators() {
   // Çok panelde fiyat grafiği ezilmesin: 6 panelde bile yüksekliğin ~%40'ı onundur (G-1436).
   chart.panes()[0]?.setStretchFactor(Math.max(2, 0.7 * (totalPanes - 1)));
   renderIndicatorLegend(state.bars.length - 1); // gösterge kalmadıysa da liste boşalsın
+  watchPanes();
 }
 
 function setupIndicatorMenu() {
@@ -697,10 +746,12 @@ function addSaved(items) {
     }
     // Kayıtlı parametre geçersizse (ör. eski sürümden) varsayılana dönülür.
     const params = validateParams(def, item.params || {}).params || defaultParams(def);
-    state.indicators.push({
+    const ind = {
       id: Math.random().toString(36).slice(2), name: item.name,
       params, ...cleanExtras(def, item), hidden: item.hidden === true, def, data: null, series: [],
-    });
+    };
+    distinctStyle(ind);
+    state.indicators.push(ind);
   }
 }
 
