@@ -225,12 +225,12 @@
       <section id="finansal-karsilastirma" class="finansal-bolum" aria-label="Benzer şirketlerle karşılaştırma" hidden>
         <div class="finansal-satir">
           <h2>Benzer şirketler</h2><span id="karsilastirma-sektor" class="soluk"></span><span id="karsilastirma-soru"></span>
-          <div class="sagda">
+          <div class="karsilastirma-eylem">
+            <button type="button" id="karsilastir" class="secenek" aria-expanded="false" aria-controls="karsilastirma-kayan">Karşılaştır</button>
             <span id="karsilastirma-ekleme" class="sembol-oneri-kutusu" hidden>
               <input id="karsilastirma-ekle" type="text" maxlength="40" role="combobox" aria-expanded="false" aria-controls="karsilastirma-oneriler" autocomplete="off" placeholder="Sembol ekle (ör. MSFT)" aria-label="Karşılaştırmaya sembol ekle">
               <span id="karsilastirma-oneriler" class="sembol-onerileri" role="listbox" hidden></span>
             </span>
-            <button type="button" id="karsilastir" class="secenek" aria-expanded="false" aria-controls="karsilastirma-kayan">Karşılaştır</button>
           </div>
         </div>
         <div id="karsilastirma-kayan" class="kayan"><div>
@@ -723,11 +723,12 @@
           <select id="tarama-sektor" class="duz-secim" aria-label="Sektör süzgeci" title="Sadece bu sektördeki hisseleri tara">
             <option value="">Bütün sektörler</option>
           </select>
-          <span class="arsiv-ayrac"></span>
-          <div id="tarama-kosullari" class="kosul-kutucuklari" aria-label="Seçilen koşullar"></div>
-          <button type="button" id="tarama-kosul-ekle" class="arsiv-dugme" data-panel="ekle" aria-expanded="false" aria-controls="tarayici-panel" title="Hazır koşul seç; koşullar yan yana eklenir.">+ Koşul</button>
           <span class="bosluk"></span>
           <button type="button" id="tarama-baslat" class="dugme birincil">Tara</button>
+        </div>
+        <div class="arsiv-sira">
+          <div id="tarama-kosullari" class="kosul-kutucuklari" aria-label="Seçilen koşullar"></div>
+          <button type="button" id="tarama-kosul-ekle" class="arsiv-dugme" data-panel="ekle" aria-expanded="false" aria-controls="tarayici-panel" title="Hazır koşul seç; koşullar yan yana eklenir.">+ Koşul</button>
         </div>
         <div class="arsiv-sira">
           <button type="button" class="arsiv-dugme" data-panel="hazir" aria-expanded="false" aria-controls="tarayici-panel"><span>Hazır taramalar</span><svg class="arsiv-ok" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></button>
@@ -900,27 +901,28 @@
   <div class="duz-kaydirma">
     <div class="takvim-ic">
       <div id="faktor-ayar" class="duz-ust">
-        <div class="arsiv-sira">
+        <div class="arsiv-sira faktor-sekme-satiri">
           <div id="faktor-sekmeleri" class="arsiv-haplar" role="group" aria-label="Faktör testleri">
             <button type="button" data-faktor-sekme="bugun" aria-pressed="true">Bugünkü sıralama</button>
             <button type="button" data-faktor-sekme="puan" aria-pressed="false">Puanlama</button>
             <button type="button" data-faktor-sekme="portfoy" aria-pressed="false">Portföy testi</button>
           </div>
-          <span class="arsiv-ayrac"></span>
-          <div class="arsiv-sira" data-faktor-gorunum="bugun portfoy">
-            <select id="faktor-liste" class="duz-secim" aria-label="Hisse listesi"></select>
-            <select id="faktor-oran" class="duz-secim" aria-label="Finansal oran"></select>
-            <div id="faktor-yon" class="arsiv-haplar" role="group" aria-label="Hangisi iyi">
-              <button type="button" data-yon="dusuk" aria-pressed="true">Düşük iyi</button>
-              <button type="button" data-yon="yuksek" aria-pressed="false">Yüksek iyi</button>
-            </div>
-            <label class="ilk-hisse"><span>İlk</span> <input id="faktor-n" class="kutucuk-sayi" type="number" min="1" max="100" step="1" value="10" aria-label="Seçilecek hisse sayısı"> <span>hisse</span></label>
-          </div>
-          <select id="puan-liste" class="duz-secim" data-faktor-gorunum="puan" aria-label="Hisse listesi" hidden></select>
           <span class="bosluk"></span>
           <button type="button" id="faktor-guncel-et" data-faktor-gorunum="bugun" class="dugme birincil" title="Listenin hisselerini bugünkü orana göre sıralar (test değil)">Sırala</button>
           <button type="button" id="puan-hesapla" data-faktor-gorunum="puan" class="dugme birincil" title="Listenin hisselerini bugünkü verilerle puanlar (test değil)" hidden>Puanla</button>
           <button type="button" id="faktor-test-et" data-faktor-gorunum="portfoy" class="dugme birincil" title="Bu oranla seçilen hisselerin geçmişte nasıl sonuç verdiğini test eder" hidden>Test et</button>
+        </div>
+        <div class="arsiv-sira" data-faktor-gorunum="bugun portfoy">
+          <select id="faktor-liste" class="duz-secim" aria-label="Hisse listesi"></select>
+          <select id="faktor-oran" class="duz-secim" aria-label="Finansal oran"></select>
+          <div id="faktor-yon" class="arsiv-haplar" role="group" aria-label="Hangisi iyi">
+            <button type="button" data-yon="dusuk" aria-pressed="true">Düşük iyi</button>
+            <button type="button" data-yon="yuksek" aria-pressed="false">Yüksek iyi</button>
+          </div>
+          <label class="ilk-hisse"><span>İlk</span> <input id="faktor-n" class="kutucuk-sayi" type="number" min="1" max="100" step="1" value="10" aria-label="Seçilecek hisse sayısı"> <span>hisse</span></label>
+        </div>
+        <div class="arsiv-sira" data-faktor-gorunum="puan" hidden>
+          <select id="puan-liste" class="duz-secim" aria-label="Hisse listesi"></select>
         </div>
         <div class="arsiv-sira" data-faktor-gorunum="portfoy" hidden>
           <select id="faktor-siklik" class="duz-secim" aria-label="Yeniden dengeleme sıklığı" title="Yeniden dengeleme sıklığı">
