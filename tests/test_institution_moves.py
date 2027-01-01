@@ -95,6 +95,20 @@ def test_a_republished_headline_belongs_to_its_first_day(tmp_path):
         ("2026-12-28", f"{syndicated} - Economic Times"), ("2026-12-30", fresh)]
 
 
+def test_a_common_headline_about_a_new_event_is_kept(tmp_path):
+    def day(name, url, title):
+        row = {"time": f"{name}T10:00", "title": title, "url": url, "language": "en", "sites": 1}
+        return {"day": name, "institutions": {"opec": {"titles": 1, "rows": [row]}}}
+
+    common = "Oil prices climb on supply concerns"
+    institution_news.write(tmp_path, [
+        day("2025-09-02", "https://a.test/1", common), day("2026-12-28", "https://b.test/2", common),  # yıllar sonra, başka adres
+        day("2026-12-29", "https://b.test/3", "OPEC keeps cuts - oil falls"), day("2026-12-30", "https://b.test/4", "OPEC keeps cuts - oil rises"),
+        day("2027-01-05", "https://c.test/5", common), day("2027-02-01", "https://b.test/2", common)])  # 8 gün sonra; eski adres
+    institution_moves.write(tmp_path)
+    assert [(row["day"], row["sign"]) for row in institution_moves.read(tmp_path)] == [("2026-12-28", 1), ("2026-12-29", -1), ("2026-12-30", 1)]
+
+
 def test_the_daily_job_renews_the_file(tmp_path, monkeypatch):
     archive(tmp_path)
     monkeypatch.setattr(institution_news, "build", lambda days: [])

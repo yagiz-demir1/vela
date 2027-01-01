@@ -17,7 +17,7 @@ Ekilen etki: Soru sor'da %91–%100, Benzer günler'de sonraki 5 günde %96–%1
 
 **G-2151:** "Oil edges up … as US emergency crude falls" artık yükseliş okunur, "Stocks rally chokes" dışarıda kalır. Beş yıllık arşivde
 14.368 yönlü başlıktan 6'sının yönü değişti ya da silindi, 330 yeni başlık yön kazandı ("edges up", "ticks down"). Yeniden yayımlanan
-haber yalnız arşivde ilk görüldüğü gündedir. Günlük dosya 27–31 Aralık'ta 50 satırdan 38'e indi; bir sonraki günlük işte yenilenir.
+haber (aynı başlık, adresi de aynı ya da son 14 günde görülmüş) yalnız ilk günündedir. Günlük dosya 27–31 Aralık'ta 50 satırdan 38'e indi; bir sonraki günlük işte yenilenir.
 
 **G-2154:** `tests/test_ayni_sonuc.py`: tekli test, toplu test, araştırma, karma portföy kolu, MCP ve sanal takip dört ölçüde aynı.
 
