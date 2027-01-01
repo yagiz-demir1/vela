@@ -490,3 +490,12 @@ def test_removed_trade_that_is_still_open_pays_nothing_on_the_last_day():
     assert gone[-1] and gone.sum() < len(gone)
     at = int(np.flatnonzero(np.diff(gone.astype(int)) == -1)[0])
     assert held.iloc[at] == 1 and held.iloc[at + 1] == 0  # kapanan işlemin kapanış günü çıkarılmaz
+
+
+def test_layer_row_has_the_same_win_rate_as_the_trades():
+    """G-2242: "Katmanlar" tablosu aynı işlemleri işlem listesiyle aynı ölçüde sayar."""
+    closes, _, book = _switching_book(cost=400)
+    inside = pd.DataFrame(True, closes.index, closes.columns)
+    rate = book.details(closes, lambda *_: 0.0, inside)["win_rate"]
+    assert rate != pytest.approx(book.win_rate())  # maliyet bazı işlemleri kayba çevirir
+    assert book.report(inside)["rows"][0]["win_rate"] == pytest.approx(rate)

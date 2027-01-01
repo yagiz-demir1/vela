@@ -493,12 +493,14 @@ def active_days(legs: list[Leg]) -> np.ndarray:
     return np.logical_or.reduce([leg.target.to_numpy() != 0 for leg in legs])
 
 
-def layer_report(run: LayerRun, legs: list[Leg], counted: np.ndarray | None = None) -> list[dict]:
+def layer_report(run: LayerRun, legs: list[Leg], counted: np.ndarray | None = None,
+                 costs: np.ndarray | None = None) -> list[dict]:
     """Katman başına tek satır: yıllık katkı, maliyet, prim (ödenen +, alınan −) ve geri gelen; hepsi sermayeye oran.
-    `counted`: sembolün sayıldığı günler (listenin üyesi ya da pozisyonda); yıllık değerler o günlere bölünür."""
+    `counted`: sembolün sayıldığı günler (listenin üyesi ya da pozisyonda); yıllık değerler o günlere bölünür.
+    `costs` (`_money`): yalnız kazanan işlem oranına girer; öteki sayılar hesabın kendisinindir."""
     counted = np.ones(len(run.equity), dtype=bool) if counted is None else counted
     years = max(int(counted.sum()) - 1, 1) / days_per_year(run.equity.index)
-    gains = trade_gains(run)
+    gains = trade_gains(run, costs)
     rows = []
     for at, leg in enumerate(legs):
         own = [gain for gain, trade in zip(gains, run.trades) if trade[0] == at]

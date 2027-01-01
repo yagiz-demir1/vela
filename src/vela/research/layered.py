@@ -210,7 +210,9 @@ class LayeredBook:
     def report(self, inside: pd.DataFrame | None = None) -> dict:
         """`layers` alanı: katman satırları (sembollerin ortalaması), teminat çağrıları, en yüksek kaldıraç, opsiyonsuz günler."""
         runs = self.symbol_runs()
-        tables = [layer_report(run, self.accounts[symbol].legs, self._counted(symbol, inside)) for symbol, run in runs.items()]
+        costs = self._trade_costs(inside)
+        tables = [layer_report(run, self.accounts[symbol].legs, self._counted(symbol, inside), costs.get(symbol))
+                  for symbol, run in runs.items()]
         rows = tables[0] if len({tuple(row["kind"] for row in table) for table in tables}) == 1 else []
         rows = [{key: _mean([table[at].get(key) for table in tables]) for key in row} for at, row in enumerate(rows)]
         calls = sorted((day, symbol) for symbol, run in runs.items() for day in run.stats["margin_calls"])
