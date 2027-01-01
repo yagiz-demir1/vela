@@ -14,10 +14,12 @@ DEFAULT_TIMEOUT = 10_000
 GUIDE_SEEN_SCRIPT = "try { localStorage.setItem('vela.rehber', 'goruldu'); } catch (e) {}"
 
 # Grafik yüklendi ya da hata mesajı çıktı: ikisinden biri olunca sayfa hazırdır.
+# Yükleme ve hacim yazıları sayfanın dilinde gelir: üç dil de tanınmazsa bekleyiş sayfa kurulmadan biter ve ilk tıklama boşa gider.
 READY_SCRIPT = """() => {
+  const LOADING = ['Yükleniyor…', 'Loading…', 'Wird geladen…'];
   const status = document.getElementById('durum')?.textContent ?? '';
   const legend = document.getElementById('mum-bilgisi')?.textContent ?? '';
-  return (status && status !== 'Yükleniyor…') || legend.includes('Hacim');
+  return (status && !LOADING.includes(status)) || /Hacim|Volum/.test(legend);
 }"""
 
 

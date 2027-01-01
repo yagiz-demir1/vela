@@ -10,4 +10,9 @@
 - G-2188: Bölme ayırıcısı temanın kenar renginde.
 
 ## Karar: otomatik renk yalnız rengi seçilmemiş göstergeye verilir
-Ayar penceresinden kaydedilen ya da "hep bu ayarlarla ekle" ile gelen renk değişmez.
+Ayar penceresinden kaydedilen ya da "hep bu ayarlarla ekle" ile gelen renk değişmez: kullanıcının bilerek seçtiği rengi değiştirmek, aynı rengin iki kez görünmesinden kötüdür. Her göstergeyi yeniden boyama seçeneği bu yüzden elendi.
+
+## Test altyapısı: İngilizce/Almanca sayfada erken tıklama
+`sayfa.py` yalnız Türkçe "Yükleniyor…" yazısını tanıyordu; öteki dillerde sayfa kurulmadan "hazır" sayılıyor, ilk tıklama
+boşa gidiyordu (`test_english_window_finds_both_names` bir kez düştü; sembol isteği 2,5 sn geciktirilince her seferinde düşer).
+Yükleme ve hacim yazılarının üç dildeki hali tanınır, `test_ready_wait_knows_the_page_language` bunu korur.
