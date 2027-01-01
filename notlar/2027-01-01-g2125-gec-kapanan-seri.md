@@ -10,4 +10,5 @@ günü görür. Başka hiçbir sembolün değeri değişmez.
 
 ## Karar: aynı gün kuralı saat dilimine ve kapanış saatine bakar
 `relative.same_zone`, seri sembolden geç kapanıyorsa "aynı gün değil" der. Serilere elle verilen `late` işareti kalır: vadeli bir
-sembolde de önceki günü okutur.
+sembolde de önceki günü okutur. Saatlik mumlarda kapanış saatine bakılmaz: aynı şehrin aynı saatlik
+mumları birlikte biter.

@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from vela.data import old_prices
 from vela.engine.backtest import run_backtest
 from vela.engine.market_rules import (MAX_SLIPPAGE_BPS, liquidity_slippage, spread_estimate_bps)
 from vela.engine.portfolio import run_portfolio
@@ -85,10 +86,10 @@ def test_later_dividends_do_not_raise_past_slippage():
     traded = frame("X", 2e5)
     years = [(INDEX[INDEX.searchsorted(pd.Timestamp(f"{year}-05-15"))], 0.06) for year in range(2016, 2021)]
     liquidity = Assumptions(costs="liquidity")
-    plain = effective_cost("KO", 0, liquidity, as_listed_today(traded))
+    plain = effective_cost("KO", 0, liquidity, as_listed_today(traded), lambda symbol: as_listed_today(traded))
     paid = as_listed_today(traded, dividends=years)
-    pd.testing.assert_series_equal(traded_close("KO", paid), traded["close"], check_names=False)
-    after = effective_cost("KO", 0, liquidity, paid)
+    pd.testing.assert_series_equal(traded_close("KO", paid, paid), traded["close"], check_names=False)
+    after = effective_cost("KO", 0, liquidity, paid, lambda symbol: paid)
     quiet = ~INDEX.isin([day for day, _ in years])
     # Oynaklık temettü günündeki düşüşü getiriden sayar; ondan uzak günlerde iki sonuç aynı olmalı
     far = pd.Series(quiet, index=INDEX).rolling(70, min_periods=1).min().astype(bool)
@@ -102,34 +103,77 @@ def test_splits_do_not_change_the_dollar_volume(times):
     day = INDEX[700]
     traded.loc[day:, ["open", "high", "low", "close"]] /= times  # bölünme günü yeni fiyattan işlem görür
     traded.loc[day:, "volume"] *= times
-    listed = as_listed_today(traded, dividends=[(INDEX[900], 0.05), (INDEX[300], 0.05)], splits=[(day, times)])
-    dollars = traded_close("KO", listed) * listed["volume"]
+    listed = as_listed_today(traded, dividends=[(INDEX[900], 0.053), (INDEX[300], 0.053)], splits=[(day, times)])
+    dollars = traded_close("KO", listed, listed) * listed["volume"]
     pd.testing.assert_series_equal(dollars, traded["close"] * traded["volume"], check_names=False)
-    early = listed.loc[:INDEX[500]]  # bölünmeden önce biten tablo: hacim sonraki bölünmeye göre düzeltilmiş, tek iz son orandır
-    dollars = traded_close("KO", early) * early["volume"]
-    assert (dollars / (traded["close"] * traded["volume"]).loc[:INDEX[500]]).between(0.94, 1.01).all()
+    early = listed.loc[:INDEX[500]]  # bölünmeden önce biten test dönemi: hacim sonraki bölünmeye göre düzeltilmiş
+    dollars = traded_close("KO", early, listed) * early["volume"]
+    pd.testing.assert_series_equal(dollars, (traded["close"] * traded["volume"]).loc[:INDEX[500]], check_names=False)
+
+
+@pytest.mark.parametrize(("dividends", "splits"), [
+    ([(f"{year}-05-15", 0.12) for year in range(2017, 2021)], []),  # dönemden sonra toplam %40 temettü: bölünme değil
+    ([], [("2019-05-15", 1.25)]),  # dönemden sonra küçük bölünme: temettü değil
+])
+def test_past_slippage_does_not_depend_on_where_the_test_period_ends(dividends, splits):
+    traded = frame("KO", 2e5)
+    listed = as_listed_today(traded, dividends=[(INDEX[INDEX.searchsorted(pd.Timestamp(d))], share) for d, share in dividends],
+                             splits=[(pd.Timestamp(d), times) for d, times in splits])
+    liquidity = Assumptions(costs="liquidity")
+    whole = effective_cost("KO", 0, liquidity, listed, lambda symbol: listed)
+    early = effective_cost("KO", 0, liquidity, listed.loc[:"2016-12-30"], lambda symbol: listed)
+    pd.testing.assert_series_equal(early, whole.loc[:"2016-12-30"])
+    assert early.iloc[100:].min() > 6
+
+
+@pytest.mark.parametrize("missed", [0.103, 0.25])
+def test_a_dividend_or_split_the_source_missed_does_not_inflate_the_turnover(missed):
+    """Yahoo'nun işlemediği %10 temettü ya da bölünme (`old_prices.fix_close` onarır) gerçek tutarı değiştirmez."""
+    traded, day = frame("X", 2e5), INDEX[700]
+    split = missed > 0.15
+    traded.loc[day:, ["open", "high", "low", "close"]] *= 1 - missed
+    if split:
+        traded.loc[day:, "volume"] /= 1 - missed
+    right = as_listed_today(traded, dividends=[(day, missed)])
+    repaired = old_prices.fix_close(as_listed_today(traded), right)
+    np.testing.assert_allclose(repaired["close"], right["close"], rtol=1e-5)
+    dollars = traded_close("ADEL.IS", repaired, repaired) * repaired["volume"]
+    np.testing.assert_allclose(dollars, traded["close"] * traded["volume"], rtol=1e-5)
+
+
+@pytest.mark.parametrize("times", [1.1, 1.142857, 1.095238])  # 11/10, 8/7, 23/21
+def test_small_bonus_issues_are_not_taken_for_dividends(times):
+    """Dört küçük bedelsiz ve arada nakit temettü: hacim yalnız bedelsizlere göre düzeltilmiştir."""
+    traded = frame("X", 2e5)
+    days = [INDEX[i] for i in (200, 450, 700, 950)]
+    for day in days:
+        traded.loc[day:, ["open", "high", "low", "close"]] /= times
+        traded.loc[day:, "volume"] *= times
+    listed = as_listed_today(traded, dividends=[(INDEX[330], 0.043), (INDEX[800], 0.061)], splits=[(day, times) for day in days])
+    dollars = traded_close("ENKAI.IS", listed, listed) * listed["volume"]
+    pd.testing.assert_series_equal(dollars, traded["close"] * traded["volume"], check_names=False)
 
 
 def test_old_istanbul_days_already_carry_the_dividends_in_their_volume():
     """İş Yatırım'ın hacmi temettüye göre de düzeltilmiş (tutar / düzeltilmiş ortalama fiyat): 2012 öncesine ikinci düzeltme yok."""
     days = pd.bdate_range("2009-01-01", periods=len(INDEX))
     traded = frame("X", 2e5).set_axis(days)
-    dividends = [(pd.Timestamp(day), 0.1) for day in ("2010-05-14", "2011-05-16", "2013-05-15")]
+    dividends = [(pd.Timestamp(day), 0.103) for day in ("2010-05-14", "2011-05-16", "2013-05-15")]
     listed = as_listed_today(traded, dividends=dividends)
     old = days < "2012-01-01"
     raw_ratio = listed["raw_close"] / listed["close"]
     listed.loc[old, "volume"] *= (raw_ratio / raw_ratio[~old].iloc[0])[old]
-    dollars, real = traded_close("EREGL.IS", listed) * listed["volume"], traded["close"] * traded["volume"]
+    dollars, real = traded_close("EREGL.IS", listed, listed) * listed["volume"], traded["close"] * traded["volume"]
     pd.testing.assert_series_equal(dollars, real, check_names=False)
     early = listed[old]  # 2012'den önce biten tablo: kat bilinmiyor, ölçek sabit kalır
-    share = traded_close("EREGL.IS", early) * early["volume"] / real[old]
+    share = traded_close("EREGL.IS", early, early) * early["volume"] / real[old]
     assert share.max() / share.min() == pytest.approx(1)
 
 
 def test_without_a_raw_close_the_adjusted_one_is_used():
     data = frame("X", 2e5)
-    pd.testing.assert_series_equal(traded_close("KO", data), data["close"])
-    pd.testing.assert_series_equal(traded_close("KO", data.assign(raw_close=np.nan)), data["close"])
+    pd.testing.assert_series_equal(traded_close("KO", data, data), data["close"])
+    pd.testing.assert_series_equal(traded_close("KO", data, data.assign(raw_close=np.nan)), data["close"])
 
 
 def test_usd_conversion_is_used_for_volume():

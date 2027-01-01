@@ -24,9 +24,10 @@ def true_close():
 
 
 def broken(close, at, factor):
-    """Yahoo tablosu: `at`. günden önceki fiyatlar `factor` kat (işlenmemiş bölünme), hacim ham."""
+    """Yahoo tablosu: `at`. günden önceki fiyatlar `factor` kat (işlenmemiş bölünme), hacim ham. Küçük kat işlenmemiş
+    temettüdür: hacim zaten doğrudur."""
     scale = np.where(np.arange(400) < at, factor, 1.0)
-    return table(close * scale, volume=1000.0 / scale)
+    return table(close * scale, volume=1000.0 / (scale if max(factor, 1 / factor) > 1.15 else 1.0))
 
 
 @pytest.mark.parametrize("factor", [4.7, 1 / 1.8, 1.06])
@@ -34,7 +35,7 @@ def test_missing_or_double_adjustment_is_removed(true_close, factor):
     fixed = old_prices.fix_close(broken(true_close, 200, factor), table(true_close))
     np.testing.assert_allclose(fixed["close"], true_close, rtol=2e-6)  # katsayı altı basamağa yuvarlı
     np.testing.assert_allclose(fixed["high"], true_close * 1.01, rtol=2e-6)
-    np.testing.assert_allclose(fixed["volume"], 1000.0, rtol=2e-6)  # fiyat × hacim korunur
+    np.testing.assert_allclose(fixed["volume"], 1000.0, rtol=2e-6)  # bölünmede fiyat × hacim korunur, temettüde hacim
 
 
 def test_events_close_to_each_other_are_corrected_on_their_own_days(true_close):
@@ -64,6 +65,15 @@ def test_pack_prices_use_it_and_the_version_changes_only_with_the_correction(tru
     dividend = bad.assign(**{c: bad[c] * 0.97 for c in ("open", "high", "low", "close")})
     assert old_prices.apply({"FENER.IS": dividend}, {"FENER.IS": good})[1] == done
     assert old_prices.apply({"FENER.IS": broken(true_close, 230, 3.0)}, {"FENER.IS": good})[1] != done
+
+
+def test_volume_of_a_stock_with_a_repaired_dividend_reaches_old_copies(true_close, monkeypatch):
+    good, bad = table(true_close), broken(true_close, 200, 1.06)
+    now = old_prices.apply({"ADEL.IS": bad}, {"ADEL.IS": good})[1]
+    split = old_prices.apply({"ADEL.IS": broken(true_close, 200, 3.0)}, {"ADEL.IS": good})[1]
+    monkeypatch.setattr(old_prices, "SPLIT_STEP", 1.0)  # eski kural: hacim her basamakta ölçeklenirdi
+    assert old_prices.apply({"ADEL.IS": bad}, {"ADEL.IS": good})[1] != now
+    assert old_prices.apply({"ADEL.IS": broken(true_close, 200, 3.0)}, {"ADEL.IS": good})[1] == split
 
 
 def test_stock_with_an_unprocessed_split_is_asked_again_until_it_can_be_corrected():

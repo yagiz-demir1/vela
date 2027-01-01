@@ -287,6 +287,15 @@ def test_a_close_that_comes_after_the_symbols_own_close_is_not_seen_that_day(nam
             assert first > day, f"{symbol}, {ticker} kapanışını kapanmadan görüyor"
 
 
+def test_hourly_bars_of_the_same_city_end_together():
+    hours = pd.date_range("2024-01-10 09:00", periods=8, freq="h", tz="Europe/Berlin")
+    dax, stoxx = frame(walk(1, 8), hours), frame(walk(2, 8), hours)
+    stoxx.attrs.update(symbol="^STOXX50E", timeframe="1h")
+    with relative.use_loader(lambda ticker, tf: dax):
+        seen = relative.aligned_index_close(stoxx, 4)
+    assert relative.INDEXES[4][0] == "^GDAXI" and seen.tolist() == dax["close"].tolist()
+
+
 def test_us_stocks_read_yesterdays_vix_and_term_structure():
     data = {"^VIX": frame(walk(1)), "^VIX3M": frame(walk(3))}
     for symbol in ("AAPL", "^GSPC", "SPY"):  # New York 16.00'da, VIX 16.15'te kapanır

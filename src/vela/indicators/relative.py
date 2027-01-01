@@ -129,7 +129,7 @@ def aligned_close(prices: pd.DataFrame, ticker: str, name: str, strict: bool = F
     fresh = getattr(loader, "fresh", False)
     if by_day:
         return on_days(prices, next_day(known), name)
-    same_day = not late and same_zone(prices.attrs.get("symbol"), ticker)
+    same_day = not late and same_zone(prices.attrs.get("symbol"), ticker, timeframe)
     if period:
         if fresh:
             need_finished_period(prices, known, ticker, same_day, getattr(loader, "own_bars", False), bench.attrs.get(LATER, False))
@@ -192,15 +192,16 @@ def on_days(prices: pd.DataFrame, known: pd.Series, name: str) -> pd.Series:
     return pd.Series(daily.reindex(days).to_numpy(), index=prices.index)
 
 
-def same_zone(symbol: str | None, ticker: str) -> bool:
+def same_zone(symbol: str | None, ticker: str, timeframe: str = "1d") -> bool:
     """İkisi aynı saat diliminde mi işlem görüyor ve `ticker` daha geç kapanmıyor mu (aynı günün kapanışı kullanılabilir)?
-    Kur gece yarısı kapanır (G-1596): Londra hissesiyle aynı günü paylaşmaz. STOXX endeksi 17.30'da, DAX 17.35'te biter (G-2125)."""
+    Kur gece yarısı kapanır (G-1596): Londra hissesiyle aynı günü paylaşmaz. STOXX endeksi 17.30'da, DAX 17.35'te biter (G-2125);
+    gün içinde aynı saatin mumları birlikte biter."""
     if symbol and is_rate(symbol) != is_rate(ticker):
         return False
     zone = _info(symbol).get("timezone") if symbol else None
     if zone is None or zone != _info(ticker).get("timezone"):
         return False
-    return _close_hour(ticker) <= _close_hour(symbol)
+    return timeframe in INTRADAY or _close_hour(ticker) <= _close_hour(symbol)
 
 
 def _close_hour(symbol: str) -> str:
