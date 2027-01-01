@@ -2910,11 +2910,13 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
   body.panel-kucuk .alt-panel { height: auto; min-height: 0; }
 }
 /* G-1484: telefonda (yan çevrilmiş dahil) strateji paneli (kod) ve koda götüren düğmeler yok; panel yalnız alarm için
-   açılır. G-1485: Strateji testi ve Strateji karması yerine "bilgisayara geçiniz" yazısı. */
+   açılır. G-1485: Strateji testi ve Strateji karması yerine "bilgisayara geçiniz" yazısı.
+   G-2240: rapordaki "Kod" bölümü ve gösterge yazma penceresini açan düğme de yok. */
 #telefonda-yok { display: none; }
 @media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
   body:not(.panel-buyuk) :is(#alt-panel:not(:has(#alt-alarm:not([hidden]))), .alt-sekmeler, .alt-panel-ayirici),
-  button:is([data-islem="ac"], [data-islem="editorde-ac"]),
+  button:is([data-islem="ac"], [data-islem="editorde-ac"], #gosterge-yaz),
+  .rapor-govdesi > :has(> .aday-kodu),
   :is(#arastirma, #parametre, #capraz, #karma, #test-sekmeleri) { display: none !important; }
   body:is([data-sayfa="arastirma"], [data-sayfa="parametre"], [data-sayfa="capraz"], [data-sayfa="karma"]) #telefonda-yok {
     flex: 1; display: grid; place-content: center; margin: 0; padding: 48px 24px; color: var(--parlak); font-size: 17px; text-align: center; }
