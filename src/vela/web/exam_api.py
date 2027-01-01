@@ -35,7 +35,7 @@ from vela.results import history
 from vela.results.db import count_finalists
 from vela.ui.saved_strategies import strategy_name, uses_layers
 from vela.validation.cross_symbol import summarize
-from vela.validation.luck import ALPHA, FINAL_N_BOOT, chance_p_values, timing_returns
+from vela.validation.luck import ALPHA, final_p_value, timing_returns
 from vela.validation.robustness import kept_score, label
 from vela.web.assumptions import Assumptions, native_currency
 from vela.web.batch_api import StrategyBatch
@@ -154,7 +154,7 @@ def _short(values: dict) -> dict:
     return {key: values.get(key) for key in KEPT}
 
 
-def final_chance(result: dict, cash: str) -> float | None:
+def final_chance(result: dict, cash: str, finalists: int = 1) -> float | None:
     """Final sonucunun tek başına şans olasılığı. Boştaki paranın eğrisi saklanmamış eski finalde (G-885'ten önce) None:
     faiz beceri sayılırdı."""
     curves = result.get("curves")
@@ -164,7 +164,7 @@ def final_chance(result: dict, cash: str) -> float | None:
     if cash == "rate" and not idle and not any(note.startswith(NO_INTEREST_NOTE) for note in result.get("notes") or []):
         return None
     timing = timing_returns(curves["equity"], curves["benchmark_equity"], idle)
-    return None if timing is None else float(chance_p_values([timing], n_boot=FINAL_N_BOOT)[0])
+    return None if timing is None else final_p_value(timing, finalists)
 
 
 class ExamRun:
@@ -320,7 +320,7 @@ class ExamRun:
             self.engine.open_final(self.record["candidate_id"])
             opened = self._own()
         result, finalists = opened["final"], max(1, count_finalists(self.db))
-        p = final_chance(result, self.subject.assumptions["cash"])
+        p = final_chance(result, self.subject.assumptions["cash"], finalists)
         status, adjusted = exam.final_verdict(result, p, finalists)
         return {"status": status, "p": p, "adjusted_p": adjusted, "finalists": finalists, "cutoff": result["cutoff"],
                 "opened_at": opened["final_at"], "first_date": result["first_date"], "last_date": result["last_date"],

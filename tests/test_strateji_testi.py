@@ -17,6 +17,7 @@ from vela.research.evaluate import NO_INTEREST_NOTE
 from vela.results.db import count_trials
 from vela.ui import watchlists
 from vela.ui.saved_strategies import uses_layers
+from vela.validation.luck import FINAL_N_BOOT, chance_p_values, final_p_value
 from vela.validation.robustness import kept_score
 from vela.web.app import create_app
 from vela.web.assumptions import Assumptions
@@ -175,6 +176,20 @@ def test_final_error_stays_below_five_percent_however_many_candidates_enter():
     passed = [[exam.final_verdict(final(1.0), p, order)[0] == "gecti" for order, p in enumerate(row, 1)] for row in draws]
     share = np.any(passed, axis=1).mean()
     assert 0.02 < share <= 0.05
+
+
+@pytest.mark.parametrize("finalists", [1, 22, 40])
+def test_strong_candidate_can_pass_however_many_entered_before(finalists):
+    """Sabit 10.000 örneklemde en küçük p 1/10.001'di: 22. adaydan sonra en güçlü strateji bile geçemezdi."""
+    strong = 0, np.random.default_rng(3).normal(0.02, 0.01, 109)
+    p = final_p_value(strong, finalists)
+    assert exam.final_verdict(final(1.0), p, finalists)[0] == "gecti"
+
+
+def test_first_finalists_keep_the_same_probability():
+    weak = 0, np.random.default_rng(3).normal(0.001, 0.01, 109)
+    assert final_p_value(weak, 1) == pytest.approx(float(chance_p_values([weak], n_boot=FINAL_N_BOOT)[0]))
+    assert final_p_value(weak, 25) == pytest.approx(final_p_value(weak, 1), rel=0.1)
 
 
 def test_fingerprint_ignores_name_comments_and_layout_but_not_rules_or_settings():
