@@ -120,7 +120,8 @@ def _read_file(path: Path) -> pd.DataFrame:
 
 
 def add(folder: str | os.PathLike, rows: pd.DataFrame, *, now=None, complete: bool = False,
-        status: dict | None = None, allow_shrink: int | None = None, traces: pd.DataFrame | None = None) -> list[str]:
+        status: dict | None = None, allow_shrink: int | None = None, traces: pd.DataFrame | None = None,
+        empty: tuple[str, ...] = ()) -> list[str]:
     """Kayıt satırlarını arşive işler; yazılan dosyaların adlarını döner (içerik listesi dahil; değişiklik yoksa boş).
     Görülme zamanı okunamayan satır atlanır. `complete` (G-791): verilen satırlar o ayların **tamamıdır** (genel
     kayıttan); ay dosyası üstüne eklenmeden yeniden kurulur, böylece yeniden sınıflanan satır yeni etiketiyle yazılır
@@ -130,7 +131,8 @@ def add(folder: str | os.PathLike, rows: pd.DataFrame, *, now=None, complete: bo
     listedeki korunur, değiştiyse ay dosyası değişmese de liste yeniden yazılır. `allow_shrink` verilirse bir ayın
     satır sayısı listedekinden en çok o kadar küçülebilir; fazlasında `Shrunk` (hiçbir dosya yazılmaz): sürümdeki
     dosyanın geçmişi yoktur, kırpılmış bir kayıt dosyası arşivi sessizce küçültmesin. `traces` (G-1656): kaydedilmeyen
-    önemsiz başlıkların olay izleri; `orgs` sayısına katılır."""
+    önemsiz başlıkların olay izleri; `orgs` sayısına katılır. `empty` (G-2222): kayıtta hiç satırı kalmayan aylar; içerik
+    listesinden çıkar."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     manifest = read_manifest(folder)
@@ -151,11 +153,16 @@ def add(folder: str | os.PathLike, rows: pd.DataFrame, *, now=None, complete: bo
         if old and old.get("content") == content:
             continue
         changed.append((name, path, table, content, int(old.get("rows") or 0) if old else 0))
+    given = set(months)
+    gone = [name for month in empty if month not in given and (name := month_file(month)) in files]
     if allow_shrink is not None:
-        shrunk = [f"{name}: {before} satır yerine {len(table)}" for name, _, table, _, before in changed
+        shrunk = [f"{name}: {files[name]['rows']} satır yerine 0" for name in gone if int(files[name]["rows"]) > allow_shrink]
+        shrunk += [f"{name}: {before} satır yerine {len(table)}" for name, _, table, _, before in changed
                   if len(table) < before - allow_shrink]
         if shrunk:
             raise Shrunk("arşiv ayı küçülecekti, yazılmadı (" + "; ".join(shrunk) + ")")
+    for name in gone:
+        del files[name]
     written = []
     for name, path, table, content, _ in changed:
         _write(path, table)
@@ -163,13 +170,15 @@ def add(folder: str | os.PathLike, rows: pd.DataFrame, *, now=None, complete: bo
                        "first": table["seen_utc"].min(), "last": table["seen_utc"].max()}
         written.append(name)
     kept = manifest.get("status") if status is None else status
-    if not written and (not files or kept == manifest.get("status")):
+    if not written and not gone and (not files or kept == manifest.get("status")):
         return []
     stamp = pd.Timestamp(now if now is not None else pd.Timestamp.now(tz="UTC").tz_localize(None))
     manifest = {"version": VERSION, "date": stamp.strftime("%Y-%m-%d"), "updated": stamp.strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "rows": sum(entry["rows"] for entry in files.values()), "files": dict(sorted(files.items())),
                 **({} if kept is None else {"status": kept})}
     atomic_write_text(folder / MANIFEST, json.dumps(manifest, ensure_ascii=False, indent=1), newline="")
+    for name in gone:  # liste yazıldıktan sonra: yazılamazsa eski liste eksik dosya göstermesin
+        (folder / name).unlink(missing_ok=True)
     return [*written, MANIFEST]
 
 
