@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from vela.data import loader, nightly, old_prices, pack, pack_sync, store
+from vela.data import breadth, loader, nightly, old_prices, pack, pack_sync, store
 from vela.data import symbols as catalog
 from vela.data.loader import FIRST_DAY, STEP_RETURNS, own_days
 from vela.data.quality import clean_prices, fix_stray_close
@@ -214,3 +214,11 @@ def test_cancelled_session_in_an_older_price_file_is_not_read(tmp_path):
     kept = store.read_prices("AKBNK.IS", root=tmp_path)
     assert kept.index.tolist() == [HALT[0], HALT[2]] and loader.UNFINISHED in kept.attrs
     assert store.read_prices("SAP.DE", root=tmp_path).index.tolist() == HALT.tolist()
+
+
+def test_cancelled_session_in_an_older_pack_does_not_count_in_breadth(tmp_path):
+    """Düzeltmeden önce inen paketten okunan endeks genişliği de o günü saymaz."""
+    members = ["AKBNK.IS", "GARAN.IS", "THYAO.IS"]
+    pack.write(tmp_path, {symbol: halted() for symbol in members}, pd.Timestamp("2023-02-16"))
+    assert len(pack_sync.closes(members, tmp_path)) == 3
+    assert breadth.members("BIST30", tmp_path).closes.index.tolist() == [HALT[0], HALT[2]]
