@@ -15,6 +15,7 @@ Fiyata bakılmaz ve sebep iddia edilmez: "borsa basını o gün bu olayı andı"
 from __future__ import annotations
 
 import math
+import re
 from collections import Counter, defaultdict
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
@@ -37,13 +38,15 @@ SUPPORT = 0.2  # olayı anan borsa haberlerinin en az bu payı başlıkla, genel
 WROTE = 5  # olayı yazan site
 TITLES = 60  # olayın en çok yazılan bu kadar başlığından seçilir
 TURKISH = 5  # Türkçe söz ilk harfleriyle sayılır: ekler ayrı söz sayılmasın
-# İngilizce gün ve ay adları zaten sayılmaz (`headline_topics.STOP`). "pazar" yazılmadı: Türkçede ilk beş harfi "pazarlık"la aynıdır.
-_DATES = {"tr": "ocak şubat mart nisan mayıs haziran temmuz ağustos eylül ekim kasım aralık pazartesi salı çarşamba perşembe cuma cumartesi",
+# İngilizce gün ve ay adları zaten sayılmaz (`headline_topics.STOP`). "pazar" yazılmadı: piyasa anlamı da vardır.
+_DATES = {"tr": "ocak şubat mart nisan mayıs haziran temmuz ağustos eylül ekim kasım aralık aralığ pazartesi salı çarşamba perşembe cuma cumartesi",
           "de": "januar jänner februar märz april mai juni juli august september oktober november dezember "
                 "montag dienstag mittwoch donnerstag freitag samstag sonnabend sonntag"}
 _HOLIDAYS = {"tr": "yılbaşı bayram ramazan arife tatil noel",
-             "de": "weihnachten weihnacht ostern karfreitag ostermontag pfingsten pfingstmontag himmelfahrt christi fronleichnam silvester neujahr feiertag",
+             "de": "weihnachten weihnacht ostern karfreitag ostermontag pfingsten pfingstmontag himmelfahrt christi fronleichnam silvester neujahr feiertag feiertage feiertagen weihnachtsfeiertag weihnachtsfeiertage weihnachtsfeiertagen",
              "en": "holiday christmas easter thanksgiving juneteenth"}
+_ENDINGS = r"(?:l[ae]r|[iu]n?|[ae]|[dt][ae]n?|y[aeiu]|n[aeiu]|nd[ae]n?|s[iu]n?|ki)*"  # takvim adının çekim ekleri: "ocakta", "yılbaşında"
+_TR_CALENDAR = re.compile(rf"({'|'.join(sorted(fold(_DATES['tr'] + ' ' + _HOLIDAYS['tr']).split(), key=len, reverse=True))}){_ENDINGS}")
 
 
 @dataclass(frozen=True)
@@ -63,7 +66,13 @@ class Counts:
 
 def words(language: str, text: str) -> list[str]:
     found = headline_topics.terms(text)
-    return list(dict.fromkeys(word[:TURKISH] for word in found)) if language == "tr" else found
+    return list(dict.fromkeys(map(_short, found))) if language == "tr" else found
+
+
+def _short(word: str) -> str:
+    """Türkçe sözün ilk harfleri; takvim adı ekinden ayrılıp bütün kalır: "pazartesi" "pazarlık"la, "bayram" "bayrak"la karışmasın."""
+    name = _TR_CALENDAR.fullmatch(word)
+    return name[1] if name else word[:TURKISH]
 
 
 @lru_cache(maxsize=None)

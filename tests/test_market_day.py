@@ -112,3 +112,11 @@ def test_holiday_season_can_be_the_event_of_a_sector():
     before = [day(("Retail stocks edge higher", 4), ("Cats on a tree", 10), language="en")[0] for _ in range(10)]
     counts, rows = day(("Retail stocks climb on zorblax christmas demand", 7), ("Zorblax christmas demand beats forecasts", 40), language="en")
     assert market_day.stories("Perakende", counts, before, rows)
+
+
+def test_calendar_names_do_not_take_other_words_with_them():
+    found = market_day.words("tr", "Ocakta bayramda haziranda pazartesiye yılbaşında aralığında")
+    assert set(found) <= market_day._calendar("TR") and len(found) == 6
+    assert not set(market_day.words("tr", "Pazarlık hazırlık Bayraktar bayrak")) & market_day._calendar("TR")
+    assert set(market_day.words("de", "Feiertage Feiertagen")) <= market_day._calendar("DE")
+    assert not {"bayram", "tatil"} & market_day._calendar("TR/Turizm")
