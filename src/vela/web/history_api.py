@@ -15,6 +15,7 @@ Kayıt başarısız olursa test sonucu yine döner (geçmiş yardımcı bir öze
 import logging
 import sqlite3
 import threading
+from functools import lru_cache
 from pathlib import Path
 from typing import Callable, Literal
 
@@ -96,19 +97,29 @@ def seen_symbols(record: dict) -> list[str]:
     return list(dict.fromkeys([*earlier, *universe(record["target"]).symbols]))
 
 
+@lru_cache(maxsize=2048)
+def measured_symbols(results_db: str, result_id: int, created_at: str) -> tuple[str, ...]:
+    """Liste testinde ölçülen semboller, kaydın ayrıntısından (liste sonradan değişmiş olabilir); eski kayıtta yoksa boş."""
+    detail = history.result_detail(results_db, result_id) or {}
+    return tuple(row["symbol"] for row in detail.get("rows") or [])
+
+
 def with_validity(results_db: str, rows: list[dict]) -> list[dict]:
     """G-2124: damgasız (eski) ve eski fiyat paketiyle üretilmiş kayıtlara `validity` etiketi; kaydın kendisi ve rakamları
     değişmez. Atölye satırı sembollerini taşır (`symbols`); cevaba girmez, hedef adı onları söylemeyebilir."""
     own = {row["id"]: row.pop("symbols") for row in rows if "symbols" in row}
-    old = [row for row in rows if not row.get("app_version") or validity.old_pack(row.get("data_version"))]
+    old = [row for row in rows if not row.get("app_version") or validity.old_pack(row.get("data_version"))
+           or validity.no_pack(row.get("data_version"))]
     if not old:
         return rows
     lists, macro = load_watchlists(), validity.macro_users(results_db)
     tested: dict[tuple, tuple[list[str], bool]] = {}  # aynı hedef ve para birimi bir kez çözülür
     for row in old:
-        key = (tuple(own.get(row["id"], ())) or row["target"], row["assumptions"].get("currency") or "local")
+        known = own.get(row["id"]) or (measured_symbols(results_db, row["id"], row["created_at"])
+                                       if row["kind"] in ("toplu", "capraz") else [row["target"]] if row["kind"] == "tek" else ())
+        key = (tuple(known) or row["target"], row["assumptions"].get("currency") or "local")
         if key not in tested:
-            symbols = own.get(row["id"]) or lists.get(row["target"]) or [row["target"]]
+            symbols = known or lists.get(row["target"]) or [row["target"]]
             tested[key] = symbols, not native_currency(symbols, key[1])
         if found := validity.label(row, *tested[key], row["id"] in macro):
             row["validity"] = found

@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from vela.research import store
 from vela.results import history, validity
 from vela.results.db import count_trials
+from vela.ui import watchlists
 from vela.web.app import create_app
 
 OLD = "2026-12-20T10:00:00+00:00"
@@ -38,7 +39,7 @@ RULES = [  # (neden, etiketlenen kayıt, aynı kuralın dışında kalan kayıt)
     (validity.FX, entry("EURUSD=X"), entry("EURUSD=X", created_at="2027-01-01T04:00:00+00:00")),
     (validity.FX, entry("SAP.DE", **USD), entry("AAPL", **USD)),
     (validity.BIST, entry("AKBNK.IS"), entry("AKBNK.IS", end="2022-12-30")),
-    (validity.BIST, entry("BIST30"), entry("SAP.DE")),
+    (validity.BIST, entry("BIST30", kind="toplu"), entry("SAP.DE")),
     (validity.MACRO, entry("AAPL", code="g.buyume_us()"), entry("AAPL", code="# g.buyume_us()\nx = 'enflasyon_us'")),
     (validity.MACRO, entry("AAPL", code="return g.enflasyon_us() < 3, None"), entry("AAPL", code="return g.enflasyon_tr() < 3, None")),
 ]
@@ -104,10 +105,22 @@ def test_new_program_with_an_older_price_pack_still_has_the_wrong_currency_close
                                          ("EURUSD=X", {}, arrived))]
     right = [history.record_result(db, {**entry(target, code="g.reel_usd()", **more), **stamp})
              for target, more, stamp in (("AKBNK.IS", {}, older), ("AAPL", USD, older), ("EURUSD=X", {}, STAMP),
-                                         ("EURUSD=X", {}, {**STAMP, "data_version": "yok"}))]
+                                         )]
+    unsure = history.record_result(db, {**entry("EURUSD=X"), **STAMP, "data_version": "yok"})
     rows = {row["id"]: row for row in client.get("/api/history").json()}
     assert [rows[number].get("validity") for number in wrong] == [{"state": "eski", "reasons": [validity.FX]}] * 4
-    assert [rows[number].get("validity") for number in right] == [None] * 4
+    assert [rows[number].get("validity") for number in right] == [None] * 3
+    assert rows[unsure]["validity"] == {"state": "bilinmiyor", "reasons": []}  # paket yok: diskteki eski kur okunmuş olabilir
+
+
+def test_list_test_is_labelled_by_the_symbols_it_measured_not_by_the_list_today(client, db):
+    watchlists.save_watchlist("Liste", ["AAPL"])
+    rows = [{"symbol": "GARAN.IS"}, {"symbol": "AAPL"}]
+    measured = history.record_result(db, entry("Liste", kind="toplu", detail={"rows": rows}))
+    single = history.record_result(db, entry("AAPL", detail={"rows": []}))
+    found = {row["id"]: row["validity"] for row in client.get("/api/history").json()}
+    assert found[measured] == {"state": "eski", "reasons": [validity.BIST]} and found[single]["reasons"] == []
+    assert client.get(f"/api/history/{measured}").json()["validity"] == found[measured]
 
 
 def test_database_without_workshop_tables_is_read(db):

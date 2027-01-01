@@ -20,4 +20,5 @@ Kurlu denemede bunun için düzeltilmiş paketin inmiş olması gerekir; yoksa a
 Her çalıştırma bir denemedir ve final kaydında final dönemini yeniden açardı. Var olan "Geriye dönük teste gönder" yeter.
 
 ## Bilinen sınır
-Listesi sonradan silinmiş toplu testte semboller bilinmez; 1. ve 2. kural kaçırabilir. Damganın anlamlı olması için G-2120 ve G-2121, G-2123'ten önce ya da onunla birlikte yayımlanmalı.
+Ölçtüğü sembolleri saklamayan eski toplu kayıtta listenin bugünkü hali kullanılır; liste silindiyse 1. ve 2. kural kaçırabilir.
+Fiyat paketi olmadan yapılan kurlu test "bilinmiyor" kalır: diskteki eski kur dosyası okunmuş olabilir. Damganın anlamlı olması için G-2120 ve G-2121, G-2123'ten önce ya da onunla birlikte yayımlanmalı.

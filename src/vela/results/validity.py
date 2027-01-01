@@ -1,7 +1,7 @@
 """Sonradan düzeltilen veriyle üretilmiş sonuçların etiketi (G-2124). Kayıt ve rakamları değişmez, silinmez.
 
 - "eski": bilinen bir veri düzeltmesi bu testi etkileyebilir; `reasons` hangisi olduğunu yazar,
-- "bilinmiyor": etkilenen bir düzeltme yok, ama kaydın sürüm damgası da (G-2123) yok.
+- "bilinmiyor": etkilenen bir düzeltme yok, ama kaydın sürüm damgası da (G-2123) yok; ya da kurlu test fiyat paketi olmadan yapıldı.
 Damgalı kayıt program düzeltmelerinden sonradır; yalnız kur düzeltmesinden önceki bir fiyat paketiyle üretildiyse "eski"dir.
 """
 
@@ -42,6 +42,11 @@ def macro_users(db_path: str) -> set[int | str]:
     return found
 
 
+def no_pack(version: str | None) -> bool:
+    """Paketsiz ölçümde kurlar bu programla indirilmiş de olabilir, diskteki eski dosyadan da: kayıt bunu söylemez."""
+    return (version or "").startswith("yok")
+
+
 @lru_cache(maxsize=8192)
 def uses_macro(code: str | None) -> bool:
     return bool(names_in(code or "", MACRO_NAMES))
@@ -49,7 +54,7 @@ def uses_macro(code: str | None) -> bool:
 
 def old_pack(version: str | None) -> bool:
     """Bu veri sürümünde (`pack_sync.data_version`) kur düzeltmesinden önceki bir paket var mı? Test sırasında değişen paketlerin
-    hepsine bakılır; paketsiz ("yok") program kur kapanışını kendisi indirir, o doğrudur."""
+    hepsine bakılır."""
     return any(part[:1].isdigit() and part[:10] < FX_FIXED_PACK for part in (version or "").split(" → "))
 
 
@@ -59,7 +64,9 @@ def label(row: dict, symbols: list[str], converted: bool, macro: bool) -> dict |
     `symbols`: testteki semboller, `converted`: sonuç başka para birimine çevrildi, `macro`: `macro_users`'ta."""
     rates = converted or any(symbol.endswith("=X") for symbol in symbols)
     if row.get("app_version"):
-        return {"state": "eski", "reasons": [FX]} if rates and old_pack(row.get("data_version")) else None
+        if rates and old_pack(row.get("data_version")):
+            return {"state": "eski", "reasons": [FX]}
+        return {"state": "bilinmiyor", "reasons": []} if rates and no_pack(row.get("data_version")) else None
     made = datetime.fromisoformat(row["created_at"])
     made = made if made.tzinfo else made.replace(tzinfo=timezone.utc)
     reasons = []
