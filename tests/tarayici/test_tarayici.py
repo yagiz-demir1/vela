@@ -553,5 +553,7 @@ def test_conditions_sit_on_their_own_row_under_list_and_sector(app):
     top = app.page.locator("#tarama-evren").bounding_box()
     add = app.page.locator("#tarama-kosul-ekle").bounding_box()
     assert chip["y"] >= top["y"] + top["height"]
+    sector = app.page.locator("#tarama-sektor").bounding_box()
+    assert chip["y"] >= sector["y"] + sector["height"]
     assert abs((chip["y"] + chip["height"] / 2) - (add["y"] + add["height"] / 2)) < 10  # "+ Koşul" ile aynı satırda
     assert app.problems == []

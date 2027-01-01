@@ -2522,8 +2522,9 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
   .kalem-dugmesi span { white-space: normal; }
   #karsilastirma-ekle { font-size: 16px; }
   .benzer-tablosu td:first-child { max-width: 150px; white-space: normal; }
-  #finansallar .karsilastirma-eylem .sembol-oneri-kutusu { flex-basis: 100%; } /* öneri listesi ekrandan taşmasın */
 }
+/* Sembol kutusu kendi satırında: 320 px'lik öneri listesi orta genişlikte de ekrandan taşmasın. */
+@container (max-width: 760px) { #finansallar .karsilastirma-eylem .sembol-oneri-kutusu { flex-basis: 100%; } }
 @media (prefers-reduced-motion: reduce) { .kayan, .kayan > div { transition: none; } }
 
 /* G-1901: Haberler → Haber arşivi; ortak parçaları (.duz-*, .arsiv-*, .gunlu-liste) Başlıklar da kullanır (G-1991). Üstte tür rakamları ve çizim, ortada süzgeçler (kaydırınca üstte kalır), altta liste. */
