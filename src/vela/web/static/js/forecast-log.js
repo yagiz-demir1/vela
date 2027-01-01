@@ -70,7 +70,7 @@ function draw({ rows, damaged }) {
   box.hidden = !rows.length && !damaged;
   if (box.hidden) return;
   const title = element('h2', '', 'Tahmin kaydı');
-  title.append(tipMark('İleriye bakan her cevap burada durur, sonradan değişmez. Sonuç, yazıldığı günün kapanışından başlar. Bir veriye bağlı tahminde sonuç, borsanın etkisi çıkarılarak ölçülür.'));
+  title.append(tipMark('Her tahmin burada durur, sonradan değişmez. Sonuç, yazıldığı günün kapanışından başlar; bir veriye bağlıysa borsanın etkisi çıkarılır.'));
   const nodes = [title];
   if (damaged) nodes.push(element('p', 'nedensel-soluk', `Kayıtta ${damaged} yer sonradan değişmiş ya da eksik; bozuk satırlar sayılmadı.`));
   if (rows.length) nodes.push(table(rows.slice(0, LISTED)));
