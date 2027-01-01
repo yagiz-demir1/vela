@@ -53,6 +53,7 @@ from vela.web.benchmarks import LIST_INDEX
 from vela.web.history_api import ORIGIN_PATTERN
 from vela.web.portfolio_measure import evaluate_universe, portfolio_cash
 from vela.web.universe import LIMIT_WAIT_SECONDS, final_boundary, member_notes, session_universe, universe
+from vela.web.version import made_with
 
 ABANDONED_AFTER = timedelta(minutes=15)  # G-906: bu süredir ilerlemeyen ve burada çalışmayan oturum yarım kalmıştır
 MAX_PICKED = 50  # G-570: elle seçilen en fazla sembol
@@ -483,7 +484,7 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
                 raise HTTPException(409, "Bir araştırma zaten çalışıyor; önce durdur ya da bitmesini bekle.")
             session_id = store.create_session(results_db, text, symbols, universe_name, budget, body.cost_bps,
                                               assumptions=body.assumptions.model_dump(), source=body.source, former=former,
-                                              start_date=day, origin=body.origin, timeframe=timeframe)
+                                              start_date=day, origin=body.origin, timeframe=timeframe, **made_with())
             stop = threading.Event()
             thread = threading.Thread(target=background, args=(session_id, symbols + (former or []), proposer, stop, codes), daemon=True)
             active.update(session=session_id, stop=stop, thread=thread)

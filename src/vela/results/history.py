@@ -4,6 +4,7 @@ Ekrandan ve testlerden yapılan tekil, toplu veya tarama strateji testlerinin so
 saklar, listeler ve deflated Sharpe destekli karşılaştırma tabloları üretir.
 G-1262: `origin` (testin hangi sonuçtan gönderildiği; kaydın anahtarı), `cross` (çapraz test özeti) ve `detail`
 (eğriler, denetimler; sıkıştırılmış, yalnız `result_detail` okur) isteğe bağlıdır; deneme sayısını etkilemez.
+G-2123: `data_version` ve `app_version` (`version.made_with`) kaydın hangi veri ve programla üretildiğidir; eski kayıtta boş.
 G-120: `daily_stats(risk_free=…)` istatistikleri faizin üstündeki fazla getiriden hesaplar.
 """
 
@@ -48,7 +49,8 @@ def _init_db(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
-EXTRA_COLUMNS = (("origin", "TEXT"), ("cross_summary", "TEXT"), ("detail", "BLOB"))  # G-1262
+EXTRA_COLUMNS = (("origin", "TEXT"), ("cross_summary", "TEXT"), ("detail", "BLOB"),  # G-1262
+                 ("data_version", "TEXT"), ("app_version", "TEXT"))  # G-2123: sonucu üreten veri paketi ve program
 
 
 def _add_columns(conn: sqlite3.Connection) -> None:
@@ -156,8 +158,8 @@ def record_result(db_path: str, entry: dict) -> int:
             INSERT INTO history (
                 created_at, kind, strategy, target, period, cost_bps,
                 assumptions, params, metrics, benchmark, stats,
-                start, end, code, origin, cross_summary, detail
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                start, end, code, origin, cross_summary, detail, data_version, app_version
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 created_at,
@@ -177,6 +179,8 @@ def record_result(db_path: str, entry: dict) -> int:
                 entry.get("origin"),
                 json.dumps(cross, ensure_ascii=False) if cross is not None else None,
                 zlib.compress(json.dumps(detail, ensure_ascii=False).encode()) if detail is not None else None,
+                entry.get("data_version"),
+                entry.get("app_version"),
             ),
         )
         conn.commit()
@@ -184,7 +188,7 @@ def record_result(db_path: str, entry: dict) -> int:
 
 
 def _as_dict(row) -> dict:
-    """`history` satırı (SELECT sırası: id … cross_summary) → sözlük; JSON sütunları açılır."""
+    """`history` satırı (SELECT sırası: id … app_version) → sözlük; JSON sütunları açılır."""
     entry = {
         "id": row[0], "created_at": row[1], "kind": row[2], "strategy": row[3], "target": row[4], "period": row[5],
         "cost_bps": float(row[6]), "assumptions": json.loads(row[7]), "params": json.loads(row[8]),
@@ -195,6 +199,9 @@ def _as_dict(row) -> dict:
         entry["origin"] = row[14]
     if row[15] is not None:
         entry["cross"] = json.loads(row[15])
+    for name, value in (("data_version", row[16]), ("app_version", row[17])):
+        if value is not None:
+            entry[name] = value
     return entry
 
 
@@ -218,7 +225,7 @@ def list_results(
 
         sql = """
             SELECT id, created_at, kind, strategy, target, period, cost_bps,
-                   assumptions, params, metrics, benchmark, stats, start, end, origin, cross_summary
+                   assumptions, params, metrics, benchmark, stats, start, end, origin, cross_summary, data_version, app_version
             FROM history
             WHERE 1=1
         """
@@ -255,7 +262,7 @@ def get_result(db_path: str, id: int) -> dict:
 
         sql = """
             SELECT id, created_at, kind, strategy, target, period, cost_bps,
-                   assumptions, params, metrics, benchmark, stats, start, end, origin, cross_summary, code
+                   assumptions, params, metrics, benchmark, stats, start, end, origin, cross_summary, data_version, app_version, code
             FROM history
             WHERE id = ?
         """
@@ -263,7 +270,7 @@ def get_result(db_path: str, id: int) -> dict:
         if not row:
             raise KeyError(f"Sonuç bulunamadı: id={id}")
 
-        return {**_as_dict(row), "code": row[16]}
+        return {**_as_dict(row), "code": row[18]}
 
 
 def result_detail(db_path: str, id: int) -> dict | None:

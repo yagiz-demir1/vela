@@ -625,3 +625,10 @@ def test_the_program_has_no_key_and_no_model_of_its_own(tmp_path):
     for path in ("/api/gemini-anahtari", "/api/research/keys"):
         assert client.get(path).status_code in (404, 422), path
     assert client.post("/api/scan/natural", json={"text": "RSI 30 altı"}, headers=OWN).status_code in (404, 405)
+
+
+def test_session_is_stamped_with_data_and_app_version(tmp_path):
+    """G-2123: atölyeden başlatılan oturum damgalı kaydedilir (paket yokken veri "yok")."""
+    real = real_client(tmp_path)
+    data = wait_done(real, start(real, source="kendi", request="", code=MA, budget=40).json()["session_id"])
+    assert data["session"]["data_version"] == "yok" and data["session"]["app_version"]

@@ -40,10 +40,11 @@ CREATE TABLE IF NOT EXISTS research_candidates (
 # former (G-1032: endeks listesinin teste giren eski üyeleri, JSON; NULL: üyelik kuralı uygulanmamış oturum),
 # start_date (G-1037: seçilen başlangıç günü; NULL: verinin ilk gününden),
 # origin (G-1262: oturum Sonuç geçmişindeki bir kayıttan gönderildiyse o kaydın anahtarı),
-# timeframe (G-1710: koşulların hesaplandığı mum; NULL: günlük).
+# timeframe (G-1710: koşulların hesaplandığı mum; NULL: günlük),
+# data_version, app_version (G-2123: oturumu üreten veri paketi ve program; NULL: eski oturum, bilinmiyor).
 COLUMNS = {"research_sessions": (("assumptions", "TEXT"), ("source", "TEXT DEFAULT 'gemini'"), ("usage", "TEXT"),
                                  ("former", "TEXT"), ("start_date", "TEXT"), ("origin", "TEXT"),
-                                 ("timeframe", "TEXT")),
+                                 ("timeframe", "TEXT"), ("data_version", "TEXT"), ("app_version", "TEXT")),
            "research_candidates": (("curves", "BLOB"), ("timing", "BLOB"))}  # G-906, G-885
 PACE_SAMPLE = 50  # hız son bu kadar kombinasyondan ölçülür
 MIN_PACE_SAMPLE = 5  # önceki aramanın hızı en az bu kadar kombinasyonla kullanılır
@@ -81,18 +82,19 @@ def _connect(db_path: str) -> sqlite3.Connection:
 def create_session(db_path: str, request: str, universe: list[str], universe_name: str, budget: int,
                    cost_bps: float, assumptions: dict | None = None, source: str = "gemini",
                    former: list[str] | None = None, start_date: str | None = None, origin: str | None = None,
-                   timeframe: str | None = None) -> int:
+                   timeframe: str | None = None, data_version: str | None = None, app_version: str | None = None) -> int:
     """Yeni oturum (`calisiyor`) ve id'si. `assumptions`: test varsayımları (G-123); None = eski hesap.
     `source`: aday kaynağı (G-809): "gemini" ya da "sablon". `former`: endeks listesinin eski üyeleri
     (G-1032); `universe` bugünkü üyeler olarak kalır. `start_date`: ölçümün başladığı gün (G-1037)."""
     with closing(_connect(db_path)) as conn:
         cursor = conn.execute(
             "INSERT INTO research_sessions (created_at, request, universe, universe_name, budget, cost_bps, status,"
-            " message, assumptions, source, former, start_date, origin, timeframe)"
-            " VALUES (?, ?, ?, ?, ?, ?, 'calisiyor', '', ?, ?, ?, ?, ?, ?)",
+            " message, assumptions, source, former, start_date, origin, timeframe, data_version, app_version)"
+            " VALUES (?, ?, ?, ?, ?, ?, 'calisiyor', '', ?, ?, ?, ?, ?, ?, ?, ?)",
             (_now(), request, json.dumps(universe, ensure_ascii=False), universe_name, int(budget), float(cost_bps),
              json.dumps(assumptions) if assumptions is not None else None, source,
-             json.dumps(former) if former is not None else None, start_date, origin, timeframe))
+             json.dumps(former) if former is not None else None, start_date, origin, timeframe,
+             data_version, app_version))
         conn.commit()
         return cursor.lastrowid
 
@@ -269,7 +271,7 @@ HISTORY_SELECT = (
     "SELECT c.id, c.session_id, c.created_at, c.name, json_extract(c.result, '$.metrics') AS metrics,"
     " json_extract(c.result, '$.benchmark') AS benchmark, json_extract(c.result, '$.first_date') AS first_date,"
     " json_extract(c.result, '$.last_date') AS last_date, json_extract(c.result, '$.lookahead') AS lookahead, s.source, s.universe, s.universe_name, s.cost_bps,"
-    " s.assumptions, s.origin, s.timeframe FROM research_candidates c JOIN research_sessions s ON s.id = c.session_id"
+    " s.assumptions, s.origin, s.timeframe, s.data_version, s.app_version FROM research_candidates c JOIN research_sessions s ON s.id = c.session_id"
     " WHERE c.result IS NOT NULL AND ")
 MIN_BEST_TRADES = 3  # `param_map.MIN_TRADES` ile aynı: daha az işlemli ayar "en iyi" seçilmez (başkası varsa)
 
@@ -322,6 +324,7 @@ def history_rows(db_path: str, limit: int = 5000) -> list[dict]:
             "metrics": json.loads(item["metrics"] or "{}"), "benchmark": json.loads(item["benchmark"] or "{}"),
             "stats": None, "start": item["first_date"], "end": item["last_date"], "session_id": item["session_id"],
             "candidate_id": item["id"], "origin": item["origin"], "count": counts[item["session_id"]] if search else 1})
+        rows[-1].update({name: item[name] for name in ("data_version", "app_version") if item[name]})
         rows[-1]["promising"] = promising(rows[-1]["metrics"], rows[-1]["benchmark"], item["lookahead"])
     return rows
 

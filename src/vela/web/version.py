@@ -70,6 +70,14 @@ def installed_version(root: Path | None = None) -> dict:
     return {"sha": None, "date": None, "source": None}
 
 
+def made_with() -> dict[str, str]:
+    """G-2123: sonuç kaydına yazılan iki alan: veri paketi (`pack_sync.data_version`) ve program sürümü ("<sha> <gün>")."""
+    from vela.data import pack_sync
+
+    now = installed_version()
+    return {"data_version": pack_sync.data_version(), "app_version": " ".join(filter(None, (now["sha"], now["date"]))) or "yok"}
+
+
 def _fetch_json(url: str) -> dict:
     import urllib.request
 

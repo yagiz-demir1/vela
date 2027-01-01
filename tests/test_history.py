@@ -1,9 +1,13 @@
 """Sonuç geçmişi ve karşılaştırma (history) modülü testleri (G-113)."""
 
+import sqlite3
+from contextlib import closing
+
 import numpy as np
 import pandas as pd
 import pytest
 
+from vela.data import pack, pack_sync
 from vela.results import history
 
 
@@ -195,3 +199,37 @@ def test_history_list_and_single_result_share_the_same_fields(tmp_path):
     assert single["cost_bps"] == 10.0 and isinstance(single["cost_bps"], float)
     assert single["stats"] is None and listed[0]["stats"] == {"n_days": 1000}
     assert single["assumptions"] == {"execution": "close"} and single["params"] == {"n": 20}
+
+
+# G-2123: her kayıt, hangi veri paketi ve programla üretildiğini taşır.
+def test_record_keeps_data_and_app_version_and_old_records_stay_without(tmp_path):
+    db = str(tmp_path / "sonuclar.sqlite")
+    old = history.record_result(db, sample_entry(strategy="Eski"))
+    with closing(sqlite3.connect(db)) as conn:  # önceki sürümün tablosu
+        for name in ("data_version", "app_version"):
+            conn.execute(f"ALTER TABLE history DROP COLUMN {name}")
+        conn.commit()
+    before = history.comparison(db, [old])[0]
+    stamp = {"data_version": "2026-12-31 0a1b2c3d", "app_version": "15e88d2 2027-01-01"}
+    assert [row["strategy"] for row in history.list_results(db)] == ["Eski"]
+    assert not set(stamp) & set(history.get_result(db, old))  # bilinmiyor: uydurulmaz
+    new = history.record_result(db, sample_entry(strategy="Yeni", **stamp))
+    assert stamp.items() <= history.get_result(db, new).items() and stamp.items() <= history.list_results(db)[0].items()
+    assert history.get_result(db, old)["metrics"] == sample_entry()["metrics"]
+    after = history.comparison(db, [old])[0]
+    assert after["n_trials"] == before["n_trials"] + 1  # deneme sayısını kaydın kendisi artırır, damga değil
+
+
+def test_data_version_changes_with_price_content_only(tmp_path):
+    days = pd.bdate_range("2024-01-01", periods=5)
+    close = pd.Series([1.0, 2.0, 3.0, 4.0, 5.0], index=days)
+    prices = {"AAA": pd.DataFrame({"open": close, "high": close, "low": close, "close": close, "volume": 1.0, "raw_close": close})}
+    assert pack_sync.data_version(tmp_path) == "yok"
+    pack.write(tmp_path, prices, pd.Timestamp("2024-01-06"))
+    first = pack_sync.data_version(tmp_path)
+    pack.write(tmp_path, prices, pd.Timestamp("2024-01-07"))
+    later = pack_sync.data_version(tmp_path)
+    assert first.startswith("2024-01-06 ") and later == first.replace("2024-01-06", "2024-01-07")  # gün değişti, içerik aynı
+    prices["AAA"].loc[days[1], "close"] = 2.5
+    pack.write(tmp_path, prices, pd.Timestamp("2024-01-07"))
+    assert pack_sync.data_version(tmp_path) != later

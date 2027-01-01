@@ -26,6 +26,7 @@ from vela.research.param_grid import code_params, with_params
 from vela.results import history
 from vela.ui.watchlists import load_watchlists
 from vela.web.universe import universe
+from vela.web.version import made_with
 
 MAX_COMPARE = 20
 log = logging.getLogger(__name__)
@@ -59,6 +60,7 @@ def remember(results_db: str, *, kind: str, strategy: str, target: str, period: 
             "benchmark": {key: benchmark.get(key) for key in (*BENCHMARK_KEYS, *(key for key in EXTRA_KEYS if key in benchmark))},
             "stats": history.daily_stats(equity, risk_free=risk_free) if equity is not None else None,
             "start": start, "end": end, "code": code, "origin": origin, "cross": cross, "detail": detail,
+            **made_with(),
         })
     except Exception:  # disk dolu, kilitli dosya vb.: sonuç ekranda kalsın
         return None
