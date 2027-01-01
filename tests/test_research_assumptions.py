@@ -264,3 +264,35 @@ def test_old_candidates_keep_the_interest_they_were_computed_with(client):
     client.get(f"/api/research/{session}")
     after = [annual_edge(timing) for _, timing in store.timings(client.app.db)]
     assert before and after == pytest.approx(before, abs=0.002)
+
+
+SHORT = '@strateji(ad="Kısa", yon="kisa")\ndef k(f, g, p):\n    return g.sma(5) < g.sma(20), g.sma(5) > g.sma(20)\n'
+
+
+@pytest.mark.parametrize("extra", [{}, {"currency": "USD"}, {"costs": "liquidity", "limits": "market"}, {"currency": "USD", "cash": "none"}])
+@pytest.mark.parametrize("code", [MA, SHORT])
+def test_research_of_one_symbol_equals_the_single_test_at_the_next_open(tmp_path, monkeypatch, code, extra):
+    """G-2275: tek sembolde arama da tekli test gibi ertesi günün açılışını kullanır."""
+    monkeypatch.setenv("VELA_HOLDOUT_START", "2024-01-01")
+    write_rates(TRY=40.0, USD=4.0)
+    rng = np.random.default_rng(5)
+    gap = np.exp(rng.normal(0, 0.01, len(INDEX)))
+
+    def gapped(ticker, start, end):
+        frame = source(ticker, start, end)
+        return frame if ticker == "USDTRY=X" else frame.assign(open=frame["close"].shift(1).fillna(frame["close"]) * gap, high=frame["close"] * 1.05,
+                                                               low=frame["close"] * 0.95)
+
+    client = TestClient(create_app(source=gapped, store_root=tmp_path / "depo", results_db=tmp_path / "s.sqlite", research_runner=runner), base_url=BASE)
+    assumptions = {**REALISTIC, **extra}
+    started = client.post("/api/research/start", headers=OWN, json={"source": "kendi", "code": code, "symbols": ["GARAN.IS"], "cost_bps": 10, "assumptions": assumptions})
+    assert started.status_code == 200, started.text
+    while (data := client.get(f"/api/research/{started.json()['session_id']}").json())["session"]["status"] == "calisiyor":
+        time.sleep(0.05)
+    found = data["candidates"][0]["result"]
+    response = client.post("/api/strategy/test", headers=OWN, json={"code": code, "symbol": "GARAN.IS", "cost_bps": 10, "assumptions": assumptions})
+    assert response.status_code == 200, response.text
+    single = response.json()["metrics"]
+    for key in ("total_return", "sharpe", "max_drawdown"):
+        assert found["metrics"][key] == pytest.approx(single[key], rel=1e-9), key
+    assert not any("ertesi günün kapanışında" in note for note in found["notes"])

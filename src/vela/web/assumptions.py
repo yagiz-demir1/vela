@@ -26,7 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from vela.data.binance import HINDSIGHT
 from vela.data.cash import cash_series
-from vela.data.chart_currency import FX_SYMBOLS
+from vela.data.chart_currency import FX_SYMBOLS, price_scale
 from vela.data.old_prices import CUTOVER
 from vela.data.rates import currency_of
 from vela.data.share_counts import split_steps
@@ -221,6 +221,14 @@ def symbol_currency(symbol: str) -> str:
         return str(get_symbol(symbol)["currency"])
     except KeyError:
         return currency_of(symbol)
+
+
+def price_unit(symbol: str) -> str:
+    """Yerel fiyatın yazıldığı birim: para birimi; Londra hisselerinde peni (GBp)."""
+    try:
+        return "GBp" if price_scale(get_symbol(symbol)) != 1 else symbol_currency(symbol)
+    except KeyError:
+        return symbol_currency(symbol)
 
 
 def usd_per_unit(symbol: str, index: pd.DatetimeIndex, read_daily: Callable[[str], pd.DataFrame]) -> pd.Series | None:

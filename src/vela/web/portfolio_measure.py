@@ -1,7 +1,8 @@
 """Portföy ölçümü (G-123): toplu testin portföy özeti ve yapay zeka araştırması aynı varsayımlarla aynı hesabı kullanır.
 
 Portföy motoru (`run_portfolio`) kapanış fiyatıyla çalışır; bu yüzden:
-- "ertesi gün açılışı" seçiliyse pozisyonlar bir gün geciktirilir (işlem ertesi günün kapanışında sayılır);
+- "ertesi gün açılışı" seçiliyse pozisyonlar bir gün geciktirilir (işlem ertesi günün kapanışında sayılır); tek sembollük
+  araştırmada tekli testteki gibi açılış fiyatı kullanılır (G-2275);
 - ödünç maliyeti portföy özetine girmez;
 - boştaki nakit para biriminin faizini kazanır; para birimleri karışıksa her sembolün payı kendi parasınınkini (G-1400).
 """
@@ -17,7 +18,7 @@ from vela.data.symbols import earns_short_interest
 from vela.engine.layers import Leg
 from vela.engine.mixed_cash import MixedCash, earned
 from vela.engine.orders import Orders, add_summaries
-from vela.engine.sessions import spread_cash
+from vela.engine.sessions import next_open_steps, spread_cash
 from vela.metrics import equity_metrics, finite_or_none, sortino
 from vela.research.bars import hour_steps
 from vela.research.evaluate import NO_INTEREST_NOTE, Member, evaluate_candidate, shared_closes
@@ -186,7 +187,10 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
     if legs is not None:
         assumptions, notes = layered_assumptions(assumptions, positions)
         compare_cash = False
-    steps: dict[str, pd.DataFrame] | None = None if timing == "kapanis" and orders is None and hours is None else {}
+    # G-2275: tek sembolde portföy yoktur; tekli testteki gibi ertesi günün açılışından
+    at_open = (assumptions.execution == "next_open" and timing == "kapanis" and len(positions) == 1 and member is None
+               and orders is None and hours is None and legs is None)
+    steps: dict[str, pd.DataFrame] | None = None if timing == "kapanis" and orders is None and hours is None and not at_open else {}
     daily: dict[str, pd.Series] | None = None if orders is None else {}
     held_bars: dict[str, pd.Series] | None = None if hours is None else {}
     counts: list[dict] = []
@@ -246,6 +250,12 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
             counts.append(stepped.run.summary())
             locked += bool(stepped.run.postponed)
             continue
+        if at_open:
+            kept[symbol], limit_note = limited_positions(kept[symbol], frames[symbol], symbol, assumptions)
+            steps[symbol], kept[symbol] = next_open_steps(measure.close, measure.options["open_prices"], kept[symbol].loc[frame.index])
+            notes += [text for text in measure.notes if "açılış fiyatı yoktu" in text]
+            locked += bool(limit_note)
+            continue
         if steps is not None:
             halves = half_day_steps(frame, measure.close, kept[symbol], symbol, timing, assumptions,
                                     (history or frames)[symbol])
@@ -275,6 +285,8 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
         portfolio_positions, lag_notes = kept, []  # gecikme hesapların katmanlarında
     elif hours is not None:
         portfolio_positions, lag_notes = kept, []  # nota mumu bilen çağıran yazar
+    elif at_open:
+        portfolio_positions, lag_notes = kept, []
     elif steps is None:
         portfolio_positions, lag_notes = lag_for_execution(kept, assumptions)
     elif orders is not None:

@@ -47,9 +47,9 @@ from vela.web.assumptions import (
     half_day_steps,
     limited_positions,
     measure_currency,
-    symbol_currency,
     measured,
     native_currency,
+    price_unit,
     short_interest_notes,
     shown_cost,
     symbol_notes,
@@ -592,7 +592,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             "trades": [trade_to_json(row) for row in trades.to_dict("records")],
             # G-2259: fiyatlar ve getiriler farklı paradaysa hangisi hangisi; aynıysa None
             "trade_currency": None if layered or close.equals(prices["close"]) else {
-                "price": symbol_currency(body.symbol), "result": measure_currency(body.symbol, body.assumptions)},
+                "price": price_unit(body.symbol), "result": measure_currency(body.symbol, body.assumptions)},
             "lookahead": [pd.Timestamp(day).date().isoformat() for day in result["lookahead"]],
             "trials": screen_trials(results_db, body.period),
             "chance": chance,

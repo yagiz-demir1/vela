@@ -11,6 +11,7 @@ kadar yakın satır varsa karar eski tablo toplamıyla verilir. Ödünç maliyet
 
 Eski kod (ana dalın 190653c kodu) bu dosyada `reference_run_backtest` ve `reference_run_portfolio` olarak durur.
 Çok varlıklı portföyde günlük dengelemenin maliyeti (G-2129) referansa aynı yalın biçimde eklendi: eski kod onu saymıyordu.
+Ertesi açılışta nakdin getirisi referansta da geceye taşındı (G-2278): eski kod işlem günündeki kur farkını iki kez ya da hiç saymıyordu.
 Ölçülenler:
 
 1. Sonuç tablosu eskisiyle bit bit aynı (değerler, sütunlar, türler, günler): rastgele fiyat ve pozisyonlar; alım,
@@ -164,20 +165,21 @@ def reference_run_backtest(
             ov_ret = open_v[1:] / close_v[:-1] - 1.0
             id_ret = close_v[1:] / open_v[1:] - 1.0
 
-            overnight = 1.0 + pprev_pos[1:] * ov_ret
+            # G-2278: nakdin getirisi gecede, eski pozisyonla
+            overnight = 1.0 + pprev_pos[1:] * ov_ret + (1.0 - np.abs(pprev_pos[1:])) * nakit_v[1:]
             day_rate = cost_rate[1:] if np.ndim(cost_rate) else cost_rate  # açılıştaki işlem o günün değeri
             before = pprev_pos[1:]
-            intraday = 1.0 + prev_pos[1:] * id_ret + (1.0 - np.abs(prev_pos[1:])) * nakit_v[1:]
+            intraday = 1.0 + prev_pos[1:] * id_ret
             held = prev_pos[1:]
             if (pos_v < 0).any():  # fiyat noktaları: c0, o1, c1, o2, c2 …; işlem sadece açılışta
                 points = np.concatenate((close_v[:1], np.column_stack((open_v[1:], close_v[1:])).ravel()))
                 targets = np.concatenate(([0.0], np.repeat(prev_pos[1:], 2)))
                 before, after = carried_weights(points, targets)
                 before, held = before[1::2], after[1::2]
-                overnight = price_factors(after[:-1:2], ov_ret)
-                growth = price_factors(held, id_ret)
-                idle = 1.0 - (held if short_interest else np.abs(prev_pos[1:]))
-                intraday = np.where(growth > 0, growth + idle * nakit_v[1:], 0.0)
+                growth = price_factors(after[:-1:2], ov_ret)
+                idle = 1.0 - (after[:-1:2] if short_interest else np.abs(pprev_pos[1:]))
+                overnight = np.where(growth > 0, growth + idle * nakit_v[1:], 0.0)
+                intraday = price_factors(held, id_ret)
 
             def steps(first, at_open, at_close):  # G-2249: hedef açılışta değişir, kısmi alımın kayması kapanışta geri çekilir
                 return np.concatenate((first, np.column_stack((at_open, at_close)).ravel()))

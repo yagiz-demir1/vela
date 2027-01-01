@@ -75,6 +75,7 @@ def test_partial_position_measured_by_the_last_release_before_the_fix_is_labelle
     assert [rows[number] for number in numbers] == [labelled, None, None, labelled, labelled]
 
 
+OPENS = {"execution": "next_open", "cash": "rate"}
 WEEKLY = {"assumptions": {"timeframe": "1w"}}
 RUIN = {"kind": "capraz", "detail": {"rows": [{"symbol": "AAPL", "total_return": -1.0}, {"symbol": "KO", "total_return": 0.2}]}}
 CALM = {"kind": "capraz", "detail": {"rows": [{"symbol": "AAPL", "total_return": -0.9}, {"symbol": "KO", "total_return": 0.2}]}}
@@ -82,7 +83,24 @@ CALCULATED = [  # G-2271: (neden, etiketlenen, aynı kuralın dışında kalan, 
     (validity.RUINED, entry("ABD", **RUIN), entry("ABD", **CALM), "e57c595"),
     (validity.LAYERED, entry("AAPL", code="return [spot(f.close > 1)]"), {**entry("AAPL", code="return [spot(f.close > 1)]"), "cost_bps": 0}, "e57c595"),
     (validity.WINDOWS, entry("AAPL", code="return g.trend_sablonu() > 6, None", **WEEKLY), entry("AAPL", code="return g.trend_sablonu() > 6, None"), "abc1234"),
+    (validity.WINDOWS, entry("AAPL", code="return g.haftalik.momentum_12_1() > 6, None"), entry("AAPL", code="return f.haftalik.close > g.momentum_12_1(), None"), "abc1234"),
 ]
+
+
+def test_converted_result_at_the_next_open_with_interest_is_labelled():
+    row = {**entry("AAPL", assumptions={**OPENS, "currency": "TRY"}), "data_version": STAMP["data_version"], "app_version": "9d93054 2027-01-01"}
+    assert validity.label(row, ["AAPL"], True, ())["reasons"] == [validity.TURNS]
+    assert validity.label(row, ["AAPL"], False, ()) is None
+    for change in ({"execution": "close"}, {"cash": "none"}):
+        assert validity.label({**row, "assumptions": {**row["assumptions"], **change}}, ["AAPL"], True, ()) is None
+    assert validity.label({**row, "app_version": "abc1234 2027-01-02"}, ["AAPL"], True, ()) is None
+
+
+def test_research_of_one_symbol_at_the_next_open_is_labelled():
+    row = {**entry("AAPL", assumptions=OPENS, kind="atolye"), "data_version": STAMP["data_version"], "app_version": "9d93054 2027-01-01"}
+    assert validity.label(row, ["AAPL"], False, ())["reasons"] == [validity.OPENING]
+    assert validity.label(row, ["AAPL", "KO"], False, ()) is None and validity.label({**row, "kind": "tek"}, ["AAPL"], False, ()) is None
+    assert validity.label({**row, "app_version": "abc1234 2027-01-02"}, ["AAPL"], False, ()) is None
 
 
 @pytest.mark.parametrize("reason, touched, untouched, fixed", CALCULATED)
@@ -97,7 +115,8 @@ def test_result_of_a_program_before_a_calculation_fix_is_labelled(client, db, re
 @pytest.mark.parametrize("call, labelled", [
     ("g.momentum_12_1(long=100, short=10)", False), ("g.momentum_12_1(100, 10)", False), ("g.momentum_12_1()", True),
     ("g.momentum_12_1(long=100)", True), ("g.momentum_12_1(long=0, short=10)", True), ("g.momentum_12_1(p.uzun, 10)", True),
-    ("g.momentum_12_1(100, 10) + g.momentum_12_1()", True), ("g.momentum_12_1(100, 10) + g.trend_sablonu()", True)])
+    ("g.momentum_12_1(100, 10) + g.momentum_12_1()", True), ("g.momentum_12_1(100, 10) + g.trend_sablonu()", True),
+    ("g.momentum_12_1(long=100, price_source='open')", True), ("g.momentum_12_1(100, 10, price_source='open')", False)])
 def test_momentum_with_both_lengths_written_was_always_right(call, labelled):
     assert (validity.WINDOWS in validity.code_reasons(f"def s(f, g, p):\n    return {call} > 0, None")) == labelled
 

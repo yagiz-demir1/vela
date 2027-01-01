@@ -294,7 +294,7 @@ def test_forecast_record_shows_unscored_and_scored_rows(app):
     serve_forecasts(app, [forecast(), forecast(**rate)], scored=[forecast(state="scored", score=score), forecast(**rate)])
     start(app)
     app.page.wait_for_selector("#nedensel-tahminler >> text=Tutmadı")
-    assert texts(app, "#nedensel-tahminler tbody td:nth-child(2)") == ["Apple Brent petrol · 1 hafta", "SAP · Sektörü Euro 10 yıllık faizi · 4 hafta"]
+    assert texts(app, "#nedensel-tahminler tbody td:nth-child(2)") == ["Apple Brent petrol · 1 hafta", "SAP · Sektörü Euro 10 yıllık faizi · Son 3 ayın kalanı, 4 haftada"]
     assert texts(app, "#nedensel-tahminler tbody td:nth-child(4)") == ["-%1,1", "—"]
     assert texts(app, "#nedensel-tahminler tbody td:last-child") == ["Tutmadı", "Doğrulanmadı Sonucu okunamadı"]
     assert app.problems == []

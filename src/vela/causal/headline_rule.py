@@ -284,6 +284,7 @@ def judge(waiting: pd.DataFrame, orgs: dict[str, int], state: dict | None, momen
         if fresh:
             _, day, symbol = max(fresh)
             topic = topic_of(event)
+            done.add(event)  # kuruluş sayısı sonradan artınca ikinci satırla girmesin (G-2276)
             if not any(saved == day for saved, _ in topic["rows"]):
                 topic["rows"].append([day, "price"])
                 added.append(base[base["date"] == day].sort_values("seen_utc", kind="stable").index[0])
