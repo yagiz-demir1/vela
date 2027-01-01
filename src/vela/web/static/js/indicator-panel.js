@@ -218,7 +218,7 @@ function saveIndicators() {
 }
 
 /** Verisi hazır göstergenin çizgilerini, dolgusunu ve seviyelerini çizer. */
-function drawIndicator(ind, paneIndex) {
+function drawIndicator(ind) {
   const closes = state.bars.map((bar) => bar.close);
   const levels = levelsOf(ind);
   const drawn = new Map();
@@ -228,6 +228,9 @@ function drawIndicator(ind, paneIndex) {
     const isHist = col === 'hist' || col === 'histogram';
     const dots = look.lineStyle === 'daire';
     const steps = !isHist && (isHigherTimeframe(ind.source, state.timeframe) || STEP_INDICATORS.has(ind.name));
+    // Alt panel kendi bölmesini açar, öteki çizgileri aynı bölmeye girer. Önceden hesaplanmış sıra kullanılmaz: önceki gösterge
+    // çizilmediyse kütüphane sırayı kaydırır ve bir göstergenin çizgileri iki bölmeye dağılırdı (G-2183).
+    const paneIndex = ind.def.display !== 'panel' ? 0 : ind.series[0]?.getPane().paneIndex() ?? chart.panes().length;
     const s = chart.addSeries(isHist ? HistogramSeries : LineSeries, {
       color: look.color, lineWidth: look.lineWidth, // ayar penceresinden ya da varsayılan (G-104)
       ...(isHist ? {} : {
@@ -277,7 +280,7 @@ export function clearIndicators() {
 
 export async function updateIndicators() {
   const run = ++updateRun;
-  const { layout, totalPanes } = paneLayout(state.indicators);
+  const { totalPanes } = paneLayout(state.indicators);
   const grafik = $('grafik');
   if (grafik) grafik.dataset.bolmeSayisi = totalPanes.toString();
 
@@ -286,7 +289,6 @@ export async function updateIndicators() {
     ind.series = [];
     ind.colors = {};
     if (ind.hidden) continue; // G-1436
-    const paneIndex = layout.get(ind.id) || 0;
 
     try {
       if (!ind.data) { // sembol, zaman dilimi ya da para birimi değişince clearIndicators boşaltır
@@ -301,7 +303,7 @@ export async function updateIndicators() {
         ind.empty = !ind.data.some((row) => ind.def.outputs.some((col) => Number.isFinite(row[col])));
       }
 
-      drawIndicator(ind, paneIndex);
+      drawIndicator(ind);
     } catch (error) {
       if (run !== updateRun) return;
       console.error(`Gösterge hatası (${ind.name}):`, error);
