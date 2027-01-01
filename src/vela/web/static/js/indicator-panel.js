@@ -41,11 +41,10 @@ function placeRows() {
   const list = $('gosterge-listesi');
   const box = list?.parentElement.getBoundingClientRect();
   if (!box?.width) return; // grafik gizli
-  const { layout } = paneLayout(state.indicators);
-  const panes = chart.panes();
   for (const ind of state.indicators) {
     const row = list.querySelector(`[data-id="${ind.id}"]`);
-    const pane = ind.series.length && layout.get(ind.id) ? panes[layout.get(ind.id)]?.getHTMLElement() : null;
+    // Serinin gerçek bölmesi: çizgisi olmayan (gizli, alınamayan) göstergenin bölmesi açılmaz, sonrakiler yukarı kayar.
+    const pane = ind.def?.display === 'panel' ? ind.series[0]?.getPane().getHTMLElement() : null;
     row?.classList.toggle('bolmede', Boolean(pane));
     if (row) row.style.top = pane ? `${Math.round(pane.getBoundingClientRect().top - box.top) + 4}px` : '';
   }

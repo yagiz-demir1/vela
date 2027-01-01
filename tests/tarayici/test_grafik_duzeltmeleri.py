@@ -173,3 +173,20 @@ def test_pane_separators_follow_the_theme(app):
             && getComputedStyle(el).backgroundColor === wanted);
         }""", None, 10_000, f"Ayırıcı tema renginde değil: {theme}")
     assert not app.problems, app.problems
+
+
+def test_row_follows_the_real_pane_when_an_earlier_indicator_draws_nothing(app):
+    """G-2183: çizgisi gizli RSI'nin bölmesi açılmaz; MACD satırı yine kendi (ilk alt) bölmesinde durur."""
+    app.open("#THYAO.IS/1d")
+    app.page.evaluate("""() => localStorage.setItem('vela.gostergeler', JSON.stringify([
+      { name: 'rsi', params: { window: 14 }, style: { rsi: { color: '#2962ff', lineWidth: 1.5, hidden: true } } },
+      { name: 'macd', params: {} }, { name: 'obv', params: {} }]))""")
+    app.page.reload()
+    app.wait_until_ready()
+    app._wait("""() => {
+      const tops = [...new Set([...document.querySelectorAll('#grafik canvas')].filter((c) => c.clientWidth > 300)
+        .map((c) => Math.round(c.getBoundingClientRect().top)))].sort((a, b) => a - b);
+      const top = (name) => document.querySelector(`[data-ayar=${name}]`)?.closest('.gosterge-satiri').getBoundingClientRect().top;
+      return tops.length >= 3 && Math.abs(top('macd') - tops[1] - 4) <= 2 && Math.abs(top('obv') - tops[2] - 4) <= 2;
+    }""", None, 10_000, "Satırlar gerçek bölmesinde değil")
+    assert not app.problems, app.problems
