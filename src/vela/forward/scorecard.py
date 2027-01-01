@@ -29,7 +29,6 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from vela.engine.market_rules import trade_cost_bps
 from vela.forward import paper
 from vela.forward.journal import final_rows
 from vela.metrics import days_per_year, finite_or_none
@@ -149,14 +148,14 @@ def judge(line: dict[str, Any], family: int) -> dict[str, Any]:
 # --- kaynaklar --------------------------------------------------------------------------------------------------
 
 
-def _paper_daily(rows: pd.DataFrame, resumes: list[str] | tuple = ()) -> pd.DataFrame:
-    """Kağıt günlüğünden uzun biçim: maliyet backtestle aynı (değişen pozisyon kadar)."""
-    parts = []
+def _paper_daily(rows: pd.DataFrame, tracking: dict[str, Any] | None = None) -> pd.DataFrame:
+    """Kağıt günlüğünden uzun biçim: sonuç takibin varsayımlarıyla (G-2153), backtestle aynı."""
+    tracking = tracking or {}
+    parts, resumes = [], paper.resume_times(tracking)
     for symbol, group in rows.groupby("symbol", sort=False):
         positions, returns = paper.paper_series(group, resumes)
         previous = np.concatenate([[0.0], positions[:-1]])
-        cost = trade_cost_bps(symbol) / 10_000
-        strat = paper.row_growth(group, resumes, cost) - 1
+        strat = paper.symbol_growth(tracking, symbol, group) - 1
         # G-1451: gün içi emirle çıkılan günde kazanç, çıkış fiyatına kadar olandır (maliyetsiz); günün gerisi pozisyonun değildi
         inside = np.array([bool(fills) for fills in paper.row_fills(group)])
         gain = np.where(inside, paper.row_growth(group, resumes, 0.0) - 1, previous * returns)
@@ -170,7 +169,7 @@ def paper_lines(trackings: list[dict[str, Any]], journal: pd.DataFrame) -> list[
     lines = []
     for tracking in trackings:
         rows = journal[journal["takip"] == tracking["id"]] if not journal.empty else journal
-        line = line_stats(_paper_daily(rows, paper.resume_times(tracking))) if not rows.empty else _empty_line()
+        line = line_stats(_paper_daily(rows, tracking)) if not rows.empty else _empty_line()
         lines.append({"kind": "kagit", "id": tracking["id"], "name": tracking["name"], "source": tracking["source"],
                       "active": bool(tracking.get("active")), **line})
     return lines

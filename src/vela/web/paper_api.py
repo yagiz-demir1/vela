@@ -2,8 +2,9 @@
 
 - `GET /api/paper`: takipler ve günlükten özetleri (veri okumaz); `evidence`: sonucun kanıt sayılması için gereken
   süre; açık takipler ve günü kaydedilmiş durdurulanlar sayılır (G-1010).
-- `POST /api/paper` `{"strategy": dosya, "symbol"?: str, "universe"?: liste adı, "discovery"?: bool}`: takip başlar
-  (kod kopyalanır). `discovery`: kodun başındaki keşif listesiyle (G-807). Aynı strateji aynı listede açık takipteyse 409.
+- `POST /api/paper` `{"strategy": dosya, "symbol"?: str, "universe"?: liste adı, "discovery"?: bool, "assumptions"?, "cost_bps"?}`:
+  takip başlar (kod kopyalanır). `assumptions`: testin varsayımları (G-2153); takip işlemi hep kapanışta ve yerel parada yapar,
+  başka seçim `not_followed`da adıyla döner; verilmezse piyasa maliyeti ve faizsiz nakit. `discovery`: kodun başındaki keşif listesiyle (G-807). Aynı strateji aynı listede açık takipteyse 409.
 - `POST /api/paper/check`: açık takiplerin kesinleşmiş yeni günleri kaydedilir. Ekran açılışta ve saatte bir çağırır.
 - `GET /api/paper/{id}`: ayrıntı ve aynı kodun bugünkü veriyle backtesti (aynı günlerde), işlemler, uyuşmayan günler.
 - `POST /api/paper/{id}/active` `{"active": bool}`, `DELETE /api/paper/{id}`.
@@ -19,6 +20,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 import vela.ui.watchlists as watchlists
+from vela.web.assumptions import Assumptions, effective_cost, native_currency
 from vela.web.candles import known_symbol
 from vela.forward import paper
 from vela.forward.scorecard import evidence
@@ -31,7 +33,7 @@ import vela.data.fundamentals_pit as fundamentals_pit
 NOTES = [
     "Sinyal günün kapanışında kaydedilir, sonradan değişmez. Gün, kapanıştan yarım saat sonra kesinleşir; kaçan "
     "günler 'geç' yazılır.",
-    "İşlem fiyatı o günün kapanışıdır; maliyet piyasaya göre düşülür, BIST hisselerinde açığa satış yoktur.",
+    "İşlem fiyatı o günün kapanışıdır; maliyet ve nakit faizi takibin başladığı testteki gibidir.",
     "Backtest sütunu: aynı kod, aynı günler, bugünkü veri. Uyuşmayan gün: kod geleceğe bakıyor ya da veri "
     "düzeltilmiş. Kısa süre anlamsız.",
 ]
@@ -44,6 +46,8 @@ class PaperSpec(BaseModel):
     symbol: str | None = Field(default=None, max_length=40)
     universe: str | None = Field(default=None, max_length=120)
     discovery: bool = False  # G-807: Strateji fikirlerindeki keşif listesiyle
+    assumptions: Assumptions | None = None
+    cost_bps: float = Field(default=10.0, ge=0, le=500)
 
 
 class Active(BaseModel):
@@ -61,6 +65,15 @@ def _with_code_note(item: dict) -> dict:
     return {**item, "code_note": note}
 
 
+def _tested_with(body: PaperSpec, symbols: list[str]) -> dict:
+    """Takibin saklayacağı varsayımlar ve uyamadığı seçimler (`paper.add_tracking`)."""
+    chosen = body.assumptions
+    if chosen is None:
+        return {}
+    missed = {"execution": chosen.execution != "close", "currency": not native_currency(symbols, chosen.currency)}
+    return {"assumptions": {**chosen.model_dump(exclude=set(missed)), "cost_bps": body.cost_bps}, "not_followed": [name for name, one in missed.items() if one]}
+
+
 def register_paper_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame],
                           check_own_page: Callable[[Request], None], runner: Callable | None = None,
                           clock: Callable[[], datetime] | None = None) -> None:
@@ -74,6 +87,10 @@ def register_paper_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         def run(code, frames):
             return runner(code, frames)
         record = run
+
+    def daily_cost(rules: dict, symbol: str, prices: pd.DataFrame) -> float | pd.Series:
+        return effective_cost(symbol, rules["cost_bps"], Assumptions(costs=rules["costs"]), prices, read_daily)
+
     run, record = bars.tracking_runner(run), bars.tracking_runner(record)  # G-1773: kod kendi mumunda
 
     @app.get("/api/paper")
@@ -121,7 +138,7 @@ def register_paper_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             raise HTTPException(400, "Sembol ya da liste seçin.")
         try:
             tracking = paper.add_tracking(strategy_file=saved["file"], name=saved["name"], code=saved["code"],
-                                          symbols=symbols, source=source, now=now())
+                                          symbols=symbols, source=source, now=now(), **_tested_with(body, symbols))
         except paper.AlreadyTracking as exc:
             raise HTTPException(409, str(exc)) from None
         except ValueError as exc:
@@ -138,7 +155,7 @@ def register_paper_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             try:
                 # G-285: fk() gibi oran varsa finansal veri; bayrak sadece bu takibin bağlamında
                 result = fundamentals_pit.run_with(fundamentals_pit.mentions(tracking.get("code")),
-                                                   paper.record_tracking, tracking, read_daily, record, now=now())
+                                                   paper.record_tracking, tracking, read_daily, record, now=now(), daily_cost=daily_cost)
             except Exception as exc:  # bir takibin hatası ötekileri durdurmaz
                 errors[str(tracking["id"])] = {"*": f"{getattr(exc, 'detail', None) or exc}"}
                 continue
@@ -156,7 +173,7 @@ def register_paper_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             raise HTTPException(404, f"Takip bulunamadı: {tracking_id}") from None
         try:
             fundamentals_pit.want(tracking.get("code"))  # G-285
-            detail = paper.compare(tracking, read_daily, run)
+            detail = paper.compare(tracking, read_daily, run, daily_cost=daily_cost)
         except ValueError as exc:  # strateji kodu artık çalışmıyor
             raise HTTPException(400, str(exc)) from None
         return {**_with_code_note(detail), "notes": NOTES + bars.tracking_notes(tracking["code"]),

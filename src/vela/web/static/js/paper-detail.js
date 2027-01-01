@@ -3,6 +3,7 @@
 // İstek fiyat okur ve stratejiyi çalıştırır: sadece satıra basılınca gider. Satırın altında açılır (row-summary.js).
 
 import { fetchPaperDetail } from './api.js';
+import { assumptionsLabel } from './assumptions.js';
 import { card, element, messageRow } from './dom.js';
 import { formatPrice, isMissing, isoDay, percent, tone } from './format.js';
 
@@ -101,8 +102,18 @@ function tradeRow(item) {
     ...(item.withReason ? [element('td', '', FILL_NAMES[item.reason] ?? 'Kapanışta')] : []));
 }
 
+/** Takibin hesabı (G-2153); varsayımsız eski takipte piyasa maliyeti ve faizsiz nakit. */
+function rulesLine({ assumptions, not_followed: missed }) {
+  const rules = assumptions ?? { execution: 'close', currency: 'local', costs: 'market', shorts: 'market' };
+  const parts = [assumptionsLabel(rules)];
+  if (rules.costs === 'fixed') parts.push(`${rules.cost_bps} bps`);
+  if (rules.cash !== 'rate') parts.push('nakit faizsiz');
+  const line = element('p', 'soluk-not takip-varsayimi', parts.join(' · '));
+  return missed.length ? [line, element('p', 'uyari-kutusu', 'Test başka işlem zamanı ya da para birimiyle yapılmıştı; takip kapanışta ve yerel parada hesaplanır.')] : [line];
+}
+
 function detailParts(detail) {
-  if (!detail.days) return [element('p', 'soluk-not', 'Henüz kayıt yok. İlk gün, takip başladıktan sonraki ilk kapanışta yazılır.')];
+  if (!detail.days) return [element('p', 'soluk-not', 'Henüz kayıt yok. İlk gün, takip başladıktan sonraki ilk kapanışta yazılır.'), ...rulesLine(detail)];
   const parts = [];
   const cards = element('div', 'kartlar');
   cards.append(
@@ -111,7 +122,7 @@ function detailParts(detail) {
     returnCard('Al-tut', detail.bench_return),
     mismatchCard(detail),
   );
-  parts.push(cards);
+  parts.push(cards, ...rulesLine(detail));
   if (!isMissing(detail.bench_today) && !isMissing(detail.bench_return) && Math.abs(detail.bench_today - detail.bench_return) > 0.0005) {
     // G-1198: iki al-tut değeri ayrı ayrı gösterilirdi; kart listedekiyle aynı, fark burada açıklanır
     parts.push(element('p', 'soluk-not', `Al-tut kayıtlı kapanışlarla hesaplanır (listedekiyle aynı). Bugünkü veriyle ${percent(detail.bench_today, true)} çıkar: kaynak fiyatları sonradan düzeltmiş (temettü, bölünme ya da gün içi kaydedilmiş kapanış).`));

@@ -18,6 +18,9 @@ strateji, seçtiği sembol ya da listede, bu bilgisayarda izlenir.
   yazılır. Emirler takibin (ya da yeniden başlatmanın) ilk gününden yürütülür: ilk alım o günün kapanışındadır, stop o
   alımın fiyatından ölçülür. Tavan/taban kilitli günde emir de işlem yapamaz. Sonradan düzelen veri önceki kayıtla
   çelişirse gün içi dolum yazılmaz, değişiklik o günün kapanışında yapılmış sayılır.
+- **Varsayımlar** (G-2153): takip, başlatıldığı testin maliyet, nakit faizi, ödünç, açığa satış ve tavan/taban seçimini saklar;
+  sonuç ve geçmiş test bunlarla hesaplanır. Günün maliyeti kayıt anında satıra yazılır. Daha eski takipte varsayım yoktur: piyasa
+  maliyeti, faizsiz nakit, tavan/taban kuralı yalnız gün içi emirlerde.
 - **Backtest karşılaştırması** (`compare`): aynı kod bugünkü veriyle baştan çalıştırılır; aynı günlerde pozisyon ve
   getiri karşılaştırılır. Fark iki yerden gelir: sinyalin sonradan değişmesi (geleceğe bakan kod ya da sonradan
   düzelen veri) ve fiyatların sonradan düzeltilmesi (temettü, bölünme). Uyuşmayan günler listelenir.
@@ -30,16 +33,18 @@ import os
 import threading
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, NamedTuple
 
 import numpy as np
 import pandas as pd
 
+from vela.data.cash import cash_series
 from vela.data.loader import unfinished_days
 from vela.data.market_close import BUFFER, FALLBACK_CLOSE, MARKET_CLOSE, close_time  # noqa: F401 (saatleri causal/sharp.py de buradan okur)
-from vela.data.symbols import display_name
+from vela.data.rates import currency_of
+from vela.data.symbols import display_name, earns_short_interest, get_symbol
 from vela.engine.orders import Orders, fills_by_day, orders_on, run_orders
-from vela.engine.market_rules import restrict_shorts, trade_cost_bps
+from vela.engine.market_rules import block_locked_trades, has_price_limits, locked_days, restrict_shorts, trade_cost_bps
 from vela.engine.shorting import carried_weights, price_factors
 from vela.data.atomic import atomic_write_text
 
@@ -47,7 +52,8 @@ DEFAULT_DIR = Path("veri") / "kagit"
 MAX_SYMBOLS = 100
 MAX_JOBS = 400  # bir kontrolde en çok bu kadar (sembol, gün) hesaplanır; kalan sonraki kontrolde
 LATE_AFTER = timedelta(hours=24)
-COLUMNS = ["takip", "symbol", "date", "position", "close", "prev_date", "prev_close", "recorded_at", "late", "fills"]
+COLUMNS = ["takip", "symbol", "date", "position", "close", "prev_date", "prev_close", "recorded_at", "late", "fills", "cost_bps"]
+UNTESTED = {"costs": "market", "cost_bps": 0.0, "cash": "none", "borrow_bps": 0.0, "shorts": "market", "limits": "none"}  # varsayımsız eski takip
 
 
 def _folder() -> Path:
@@ -95,8 +101,9 @@ def code_hash(code: str) -> str:
 
 
 def add_tracking(*, strategy_file: str, name: str, code: str, symbols: list[str], source: str,
-                 now: datetime | None = None) -> dict[str, Any]:
-    """Yeni takip: kodun kopyası ve semboller saklanır. `source`: sembol ya da liste adı (ekranda gösterilir)."""
+                 now: datetime | None = None, assumptions: dict[str, Any] | None = None, not_followed: list[str] | tuple = ()) -> dict[str, Any]:
+    """Yeni takip: kodun kopyası, semboller ve varsayımlar (`UNTESTED`in alanları) saklanır. `source`: sembol ya da liste adı
+    (ekranda gösterilir). `not_followed`: testte seçili olup takibin hesaplayamadığı varsayımlar."""
     symbols = list(dict.fromkeys(s.strip() for s in symbols if s and s.strip()))
     if not symbols:
         raise ValueError("Takip için en az bir sembol gerekir.")
@@ -112,6 +119,8 @@ def add_tracking(*, strategy_file: str, name: str, code: str, symbols: list[str]
             "code_hash": code_hash(code), "symbols": symbols, "source": source,
             "created_at": _now(now).isoformat(timespec="seconds"), "active": True, "stopped_at": None,
         }
+        if assumptions is not None:
+            tracking |= {"assumptions": dict(assumptions), "not_followed": list(not_followed)}
         data["next_id"] = tracking["id"] + 1
         data["takipler"].append(tracking)
         _write_store(data)
@@ -181,6 +190,7 @@ def read_journal(tracking_id: int | None = None) -> pd.DataFrame:
     journal["prev_date"] = journal["prev_date"].fillna("")
     journal["late"] = journal["late"].astype(str).str.lower().isin(["true", "1"])
     journal["fills"] = journal["fills"].fillna("").astype(str) if "fills" in journal else ""  # G-1451'den önceki dosyada yok
+    journal["cost_bps"] = pd.to_numeric(journal["cost_bps"]) if "cost_bps" in journal else np.nan  # G-2153'ten önceki dosyada yok
     if tracking_id is not None:
         journal = journal[journal["takip"] == tracking_id]
     return journal.sort_values(["takip", "symbol", "date"]).reset_index(drop=True)
@@ -215,10 +225,11 @@ def _write_new_rows(rows: list[dict[str, Any]]) -> None:
 
 
 def _add_new_columns(path: Path) -> None:
-    """Eski sürümün günlüğünde `fills` sütunu yoktur: başlığa eklenir, eski satırlarda boş okunur (satırlara dokunulmaz)."""
+    """Eski sürümün günlüğünde son sütunlar yoktur: başlığa eklenir, eski satırlarda boş okunur (satırlara dokunulmaz)."""
     text = path.read_text(encoding="utf-8")
     first, newline, rest = text.partition("\n")
-    if first.strip().split(",") == COLUMNS[:-1]:
+    known = first.strip().split(",")
+    if len(known) < len(COLUMNS) and known == COLUMNS[:len(known)]:
         atomic_write_text(path, ",".join(COLUMNS) + newline + rest, newline="")
 
 
@@ -267,20 +278,39 @@ def order_starts(tracking: dict[str, Any], symbol: str, index: pd.DatetimeIndex,
     return sorted(starts - {None})
 
 
-def order_days(prices: pd.DataFrame, positions: pd.Series, orders: Orders, fresh: pd.Series | None, symbol: str,
+def rules_of(tracking: dict[str, Any]) -> dict[str, Any]:
+    return tracking.get("assumptions") or UNTESTED
+
+
+def _allowed(positions: pd.Series, symbol: str, tracking: dict[str, Any]) -> pd.Series:
+    return positions if rules_of(tracking)["shorts"] == "allow" else restrict_shorts(positions, symbol)[0]
+
+
+def _order_limits(tracking: dict[str, Any], symbol: str) -> str | None:
+    """Gün içi emirlerde tavan/taban kuralı; eski takipte hep açıktı."""
+    return symbol if "assumptions" not in tracking or rules_of(tracking)["limits"] == "market" else None
+
+
+def _locks(tracking: dict[str, Any], symbol: str, prices: pd.DataFrame) -> tuple[pd.Series, pd.Series] | None:
+    """Kapanışta (alım, satım) yapılamayan günler; kural yoksa None."""
+    return locked_days(prices) if rules_of(tracking)["limits"] == "market" and has_price_limits(symbol) else None
+
+
+def order_days(prices: pd.DataFrame, positions: pd.Series, orders: Orders, fresh: pd.Series | None, limits_of: str | None,
                first: pd.Timestamp) -> tuple[pd.Series, dict[pd.Timestamp, list]]:
     """Emirli strateji `first` gününden yürütülür: (kapanış pozisyonları, gün → gün içi dolumlar)."""
     window = prices.loc[first:]
-    run = run_orders(window, positions.loc[window.index], orders_on(orders, window.index), fresh=fresh, limits_of=symbol,
+    run = run_orders(window, positions.loc[window.index], orders_on(orders, window.index), fresh=fresh, limits_of=limits_of,
                      history=prices)
     return run.positions.groupby(run.positions.index.normalize()).last(), fills_by_day(run)
 
 
 def record_tracking(tracking: dict[str, Any], read_daily: Callable[[str], pd.DataFrame], runner: Callable,
-                    now: datetime | None = None, budget: int = MAX_JOBS) -> dict[str, Any]:
+                    now: datetime | None = None, budget: int = MAX_JOBS, daily_cost: Callable | None = None) -> dict[str, Any]:
     """Bir takibin kesinleşmiş yeni günlerini kaydeder. Döner: {"recorded", "errors", "jobs", "remaining"}.
 
     `runner(code, frames)` → {"positions": {anahtar: seri}, "errors": {anahtar: mesaj}} (`run_strategy_code_many`).
+    `daily_cost(varsayımlar, symbol, prices)`: günlerin işlem maliyeti, bps (tek sayı ya da seri); verilmezse piyasanınki.
     Her (sembol, gün) için veri o günde kesilir; böylece geç yazılan gün de sadece o güne kadarki veriyi görür.
     """
     now = _now(now)
@@ -318,6 +348,7 @@ def record_tracking(tracking: dict[str, Any], read_daily: Callable[[str], pd.Dat
     rows = []
     held = journal.groupby("symbol")["position"].last().to_dict() if not journal.empty else {}
     recorded_at = now.isoformat(timespec="seconds")
+    day_rules: dict[str, tuple] = {}  # sembol → (günlerin maliyeti, kilitli günler)
     for key in frames:  # eskiden yeniye; bir sembolde hata olan günden sonrası yazılmaz (sıra bozulmasın)
         symbol, day, prices = meta[key]
         if symbol in errors:
@@ -326,15 +357,21 @@ def record_tracking(tracking: dict[str, Any], read_daily: Callable[[str], pd.Dat
         if positions is None or len(positions) == 0:
             errors[symbol] = "Strateji bu günde pozisyon vermedi."
             continue
-        positions, _ = restrict_shorts(pd.Series(positions, dtype=float), symbol)
+        if symbol not in day_rules:
+            day_rules[symbol] = (_day_costs(tracking, symbol, prices, daily_cost), _locks(tracking, symbol, prices))
+        costs, locks = day_rules[symbol]
+        positions = _allowed(pd.Series(positions, dtype=float), symbol, tracking)
         earlier = prices.index[prices.index < day]
         fills = []
         if (orders := (result.get("orders") or {}).get(key)) is not None:
             recorded = set(journal.loc[journal["symbol"] == symbol, "date"].astype(str))
             start = order_starts(tracking, symbol, frames[key].index, recorded)[-1]
-            positions, by_day = order_days(frames[key], positions, orders, (result.get("fresh") or {}).get(key), symbol, start)
+            positions, by_day = order_days(frames[key], positions, orders, (result.get("fresh") or {}).get(key), _order_limits(tracking, symbol), start)
             if len(positions) > 1 and positions.iloc[-2] == held.get(symbol, 0.0):  # önceki kayıtla çelişmiyorsa
                 fills = by_day.get(day, [])
+        elif locks is not None:  # kilitli günde alım ya da satım yapılamaz: önceki kaydın pozisyonu sürer
+            wanted = pd.Series([held.get(symbol, 0.0), _clean_position(positions.iloc[-1])], [pd.NaT, day])
+            positions, _ = block_locked_trades(wanted, *locks)
         held[symbol] = _clean_position(positions.iloc[-1])
         rows.append({
             "takip": tracking["id"], "symbol": symbol, "date": day.strftime("%Y-%m-%d"),
@@ -342,27 +379,50 @@ def record_tracking(tracking: dict[str, Any], read_daily: Callable[[str], pd.Dat
             "prev_date": earlier[-1].strftime("%Y-%m-%d") if len(earlier) else "",
             "prev_close": float(prices.at[earlier[-1], "close"]) if len(earlier) else "",
             "recorded_at": recorded_at, "late": now - close_time(symbol, day) > LATE_AFTER,
-            "fills": json.dumps(fills, ensure_ascii=False) if fills else "",
+            "fills": json.dumps(fills, ensure_ascii=False) if fills else "", "cost_bps": "" if costs is None else float(costs[day]),
         })
     return {"recorded": _append_rows(rows), "errors": errors, "jobs": len(frames), "remaining": remaining}
+
+
+def _day_costs(tracking: dict[str, Any], symbol: str, prices: pd.DataFrame, daily_cost: Callable | None) -> pd.Series | None:
+    """Günlerin işlem maliyeti (bps); varsayımsız eski takipte None: maliyet okunurken piyasadan gelir."""
+    if "assumptions" not in tracking:
+        return None
+    rules = rules_of(tracking)
+    fixed = rules["cost_bps"] if rules["costs"] == "fixed" else trade_cost_bps(symbol)
+    return pd.Series(daily_cost(rules, symbol, prices) if daily_cost else fixed, prices.index, dtype=float)
 
 
 # --- hesap ----------------------------------------------------------------------------------------------------
 
 
-def daily_growth(positions: np.ndarray, returns: np.ndarray, cost: float) -> np.ndarray:
+class Carry(NamedTuple):
+    """Pozisyon taşırken işleyen günlük oranlar: boştaki nakdin faizi ve ödünç maliyeti. `short_interest`: `run_backtest`teki gibi."""
+    idle: np.ndarray
+    borrow: np.ndarray
+    short_interest: bool
+
+
+def daily_growth(positions: np.ndarray, returns: np.ndarray, cost: float | np.ndarray, carry: Carry | None = None) -> np.ndarray:
     """Gün gün sermaye çarpanı. Pozisyonlar günlerin kapanışında alınır: i. günün getirisi (i-1). günün pozisyonuyla;
-    maliyet değişim kadar. Açığa satışta adet motordaki gibi sabittir (G-1070)."""
+    maliyet değişim kadar. Açığa satışta adet motordaki gibi sabittir (G-1070); nakit ve ödünç de motordaki gibi (G-2153)."""
     before, held = carried_weights(np.cumprod(1.0 + returns), positions)
-    growth = price_factors(np.concatenate(([0.0], held[:-1])), returns)
+    taken = np.concatenate(([0.0], held[:-1]))
+    growth = price_factors(taken, returns)
+    if carry is not None:
+        used = taken if carry.short_interest else np.abs(np.concatenate(([0.0], positions[:-1])))
+        growth = np.where(growth > 0, growth + (1.0 - used) * carry.idle, 0.0)
+        growth = growth * np.maximum(1.0 - np.maximum(-taken, 0.0) * carry.borrow, 0.0)
     return growth * np.maximum(1.0 - cost * np.abs(held - before), 0.0)
 
 
-def order_growth(positions: np.ndarray, returns: np.ndarray, closes: np.ndarray, fills: list[list], cost: float) -> np.ndarray:
+def order_growth(positions: np.ndarray, returns: np.ndarray, closes: np.ndarray, fills: list[list], cost: float | np.ndarray,
+                 carry: Carry | None = None) -> np.ndarray:
     """`daily_growth`, gün içi dolumlar kendi fiyatından (G-1451): dolumlu gün parçalara bölünür, çarpanı parçaların çarpımıdır.
-    İlk günde ve durdurulmuş arayı kapatan günde (getirisi sayılmayan satır) dolum olmaz: emirler o günün kapanışında başlar."""
+    İlk günde ve durdurulmuş arayı kapatan günde (getirisi sayılmayan satır) dolum olmaz: emirler o günün kapanışında başlar.
+    Gecenin faizi ve ödüncü günün ilk parçasındadır (`sessions.spread_cash` gibi)."""
     if not any(fills):
-        return daily_growth(positions, returns, cost)
+        return daily_growth(positions, returns, cost, carry)
     held, moves, starts = [], [], []
     for position, change, close, inside in zip(positions, returns, closes, fills):
         starts.append(len(held))
@@ -373,7 +433,13 @@ def order_growth(positions: np.ndarray, returns: np.ndarray, closes: np.ndarray,
             last = price
         moves.append(close / last - 1.0 if last != base else change)
         held.append(position)
-    return np.multiply.reduceat(daily_growth(np.array(held), np.array(moves), cost), starts)
+    if np.ndim(cost):
+        cost = np.repeat(cost, np.diff([*starts, len(held)]))
+    if carry is not None:
+        idle, borrow = np.zeros(len(held)), np.zeros(len(held))
+        idle[starts], borrow[starts] = carry.idle, carry.borrow
+        carry = carry._replace(idle=idle, borrow=borrow)
+    return np.multiply.reduceat(daily_growth(np.array(held), np.array(moves), cost, carry), starts)
 
 
 def row_fills(rows: pd.DataFrame) -> list[list]:
@@ -383,10 +449,42 @@ def row_fills(rows: pd.DataFrame) -> list[list]:
     return [json.loads(text) if text else [] for text in rows["fills"]]
 
 
-def row_growth(rows: pd.DataFrame, resumes: list[str] | tuple, cost: float) -> np.ndarray:
+def row_growth(rows: pd.DataFrame, resumes: list[str] | tuple, cost: float | np.ndarray, carry: Carry | None = None) -> np.ndarray:
     """Bir sembolün günlük satırlarının sermaye çarpanı (`paper_series`, gün içi dolumlarla)."""
     positions, returns = paper_series(rows, resumes)
-    return order_growth(positions, returns, rows["close"].to_numpy(dtype=float), row_fills(rows), cost)
+    return order_growth(positions, returns, rows["close"].to_numpy(dtype=float), row_fills(rows), cost, carry)
+
+
+def row_costs(rows: pd.DataFrame, symbol: str) -> float | np.ndarray:
+    """Satırların işlem maliyeti (oran): kayıt anında yazılan, yazılmamışsa piyasanınki."""
+    usual = trade_cost_bps(symbol)
+    if "cost_bps" not in rows or rows["cost_bps"].isna().all():
+        return usual / 10_000
+    return rows["cost_bps"].fillna(usual).to_numpy(dtype=float) / 10_000
+
+
+def carry_of(tracking: dict[str, Any], symbol: str, rows: pd.DataFrame) -> Carry | None:
+    """Kayıtlı günlerin nakit faizi ve ödünç maliyeti; durdurulmuş arada ikisi de işlemez. Takipte ikisi de yoksa None."""
+    rules = rules_of(tracking)
+    if rules["cash"] != "rate" and not rules["borrow_bps"]:
+        return None
+    days = pd.DatetimeIndex(pd.to_datetime(rows["date"]))
+    idle = cash_series(days, _currency(symbol))["idle"].to_numpy(dtype=float) if rules["cash"] == "rate" else np.zeros(len(days))
+    nights = np.concatenate(([0.0], np.diff(days.to_numpy()) / np.timedelta64(1, "D")))
+    open_ = ~resumed_rows(rows, resume_times(tracking))
+    return Carry(idle * open_, rules["borrow_bps"] / 10_000 / 365 * nights * open_, rules["cash"] == "rate" and earns_short_interest(symbol))
+
+
+def _currency(symbol: str) -> str:
+    try:
+        return str(get_symbol(symbol)["currency"])
+    except KeyError:
+        return currency_of(symbol)
+
+
+def symbol_growth(tracking: dict[str, Any], symbol: str, rows: pd.DataFrame) -> np.ndarray:
+    """Takibin bir semboldeki günlük sermaye çarpanı, kendi varsayımlarıyla."""
+    return row_growth(rows, resume_times(tracking), row_costs(rows, symbol), carry_of(tracking, symbol, rows))
 
 
 def _chain(positions: np.ndarray, returns: np.ndarray, cost: float) -> float:
@@ -453,13 +551,16 @@ def summary(tracking: dict[str, Any], rows: pd.DataFrame | None = None) -> dict[
         rows = read_journal(tracking["id"])
     base = {key: tracking[key] for key in ("id", "name", "strategy_file", "symbols", "source", "created_at",
                                            "active", "stopped_at", "code_hash")}
+    base |= {"assumptions": None, "not_followed": tracking.get("not_followed", [])}
+    if "assumptions" in tracking:
+        base["assumptions"] = {**tracking["assumptions"], "execution": "close", "currency": "local"}
     if rows.empty:
         return {**base, "days": 0, "first": None, "last": None, "paper_return": None, "bench_return": None,
                 "in_position": 0, "trades": 0, "late_days": 0}
     returns, bench, in_position = [], [], 0
     for symbol, group in rows.groupby("symbol", sort=False):
         positions, price_returns = paper_series(group, resume_times(tracking))
-        returns.append(float(np.prod(row_growth(group, resume_times(tracking), trade_cost_bps(symbol) / 10_000)) - 1.0))
+        returns.append(float(np.prod(symbol_growth(tracking, symbol, group)) - 1.0))
         bench.append(_chain(np.ones(len(positions)), price_returns, 0.0))  # G-807: aynı günlerde al-tut
         in_position += int(positions[-1] != 0)
     return {**base, "days": int(rows["date"].nunique()), "first": rows["date"].min(), "last": rows["date"].max(),
@@ -480,18 +581,18 @@ def _orders_today(tracking: dict[str, Any], prices: pd.DataFrame, positions: pd.
     for number, first in enumerate(firsts):
         until = prices if number + 1 == len(firsts) else prices.loc[prices.index < firsts[number + 1]]
         cut = {name: series.loc[until.index] for name, series in (("positions", positions), ("fresh", fresh)) if series is not None}
-        held, inside = order_days(until, cut["positions"], orders, cut.get("fresh"), symbol, first)
+        held, inside = order_days(until, cut["positions"], orders, cut.get("fresh"), _order_limits(tracking, symbol), first)
         closing = held if closing.empty else pd.concat([closing, held])
         fills.update(inside)
     return closing, [fills.get(day, []) for day in days]
 
 
 def compare(tracking: dict[str, Any], read_daily: Callable[[str], pd.DataFrame], runner: Callable,
-            max_mismatches: int = 200) -> dict[str, Any]:
+            max_mismatches: int = 200, daily_cost: Callable | None = None) -> dict[str, Any]:
     """Kağıt kayıtları ile aynı kodun bugünkü veriyle backtesti, aynı günlerde.
 
     Sembol başına: kağıt getiri, backtest getirisi, al-tut (kayıtlı kapanışlarla; bugünkü veriyle olanı `bench_today`), uyuşmayan gün sayısı.
-    Toplam: sembol ortalaması. Maliyet iki tarafta da aynı (piyasa profili).
+    Toplam: sembol ortalaması. İki taraf da takibin varsayımlarıyla hesaplanır; `daily_cost`: `record_tracking` gibi.
     """
     rows = read_journal(tracking["id"])
     result = {**summary(tracking, rows), "symbols_detail": [], "mismatches": [], "trades": trades(rows),
@@ -499,7 +600,7 @@ def compare(tracking: dict[str, Any], read_daily: Callable[[str], pd.DataFrame],
               "errors": {}}
     if rows.empty:
         return result
-    frames, groups = {}, {}
+    frames, full, groups = {}, {}, {}
     for symbol, group in rows.groupby("symbol", sort=False):
         groups[symbol] = group
         try:
@@ -510,25 +611,26 @@ def compare(tracking: dict[str, Any], read_daily: Callable[[str], pd.DataFrame],
         if prices is None or prices.empty:
             result["errors"][symbol] = "Veri yüklenemedi."
             continue
-        frames[symbol] = prices.loc[:pd.Timestamp(group["date"].max())]
+        full[symbol], frames[symbol] = prices, prices.loc[:pd.Timestamp(group["date"].max())]
     run = runner(tracking["code"], frames) if frames else {"positions": {}, "errors": {}}
     result["errors"].update({k: str(v) for k, v in (run.get("errors") or {}).items()})
     paper_compared, backtest_all, bench_all, bench_recorded = [], [], [], []
     for symbol, group in groups.items():
         positions, price_returns = paper_series(group, resume_times(tracking))
-        cost = trade_cost_bps(symbol) / 10_000
-        paper = float(np.prod(row_growth(group, resume_times(tracking), cost)) - 1.0)
+        paper = float(np.prod(symbol_growth(tracking, symbol, group)) - 1.0)
         detail = {"symbol": symbol, "name": display_name(symbol), "days": len(group), "position": float(positions[-1]),
                   "paper_return": paper, "backtest_return": None, "mismatch_days": None, "bench_today": None,
                   # G-1198: al-tut listedekiyle aynı hesap (kayıtlı kapanışlar); bugünkü veriyle olan `bench_today`
                   "bench_return": _chain(np.ones(len(positions)), price_returns, 0.0)}
         bt = run["positions"].get(symbol)
         if symbol in frames and bt is not None and symbol not in result["errors"]:
-            bt, _ = restrict_shorts(pd.Series(bt, dtype=float).fillna(0.0), symbol)
+            bt = _allowed(pd.Series(bt, dtype=float).fillna(0.0), symbol, tracking)
             days = pd.to_datetime(group["date"])
             bt_fills: list[list] = [[]] * len(group)
             if (orders := (run.get("orders") or {}).get(symbol)) is not None:
                 bt, bt_fills = _orders_today(tracking, frames[symbol], bt, orders, (run.get("fresh") or {}).get(symbol), symbol, days)
+            elif (locks := _locks(tracking, symbol, frames[symbol])) is not None:
+                bt, _ = block_locked_trades(bt.reindex(days), *locks)
             closes = frames[symbol]["close"].reindex(days)
             bt_positions = bt.reindex(days)
             if closes.isna().any() or bt_positions.isna().any():
@@ -539,7 +641,10 @@ def compare(tracking: dict[str, Any], read_daily: Callable[[str], pd.DataFrame],
                 bt_returns[1:] = close_values[1:] / close_values[:-1] - 1.0
                 bt_returns[resumed_rows(group, resume_times(tracking))] = 0.0  # durdurulmuş ara üçünde de sayılmaz
                 bt_values = bt_positions.to_numpy(dtype=float)
-                detail["backtest_return"] = float(np.prod(order_growth(bt_values, bt_returns, close_values, bt_fills, cost)) - 1.0)
+                today = _day_costs(tracking, symbol, full[symbol], daily_cost)  # kaydın maliyeti değil, bugünkü veriyle hesaplanan
+                cost = row_costs(group, symbol) if today is None else today.reindex(days).to_numpy(dtype=float) / 10_000
+                detail["backtest_return"] = float(np.prod(order_growth(bt_values, bt_returns, close_values, bt_fills, cost,
+                                                                       carry_of(tracking, symbol, group))) - 1.0)
                 detail["bench_today"] = float(np.prod(1.0 + bt_returns) - 1.0)
                 differ = np.abs(bt_values - positions) > 1e-9
                 written = row_fills(group)

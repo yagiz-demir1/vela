@@ -16,6 +16,7 @@ import { $, element, confirmFirst, messageRow, tipMark } from './dom.js';
 import { locale } from './i18n.js';
 import { formatPrice, percent, tone, withPercent } from './format.js';
 import { barLabel } from './bar-line.js';
+import { researchSettings } from './assumptions.js';
 import { openSavedInCrossTest } from './cross-test.js';
 import { button } from './report-content.js';
 import { showCount, showTab } from './research-tabs.js';
@@ -123,7 +124,8 @@ async function track(item) {
     return;
   }
   try {
-    const result = await startPaper(list ? { strategy: item.file, universe: list } : { strategy: item.file, discovery: true });
+    const tested = { strategy: item.file, ...researchSettings() }; // G-2153: takip, bu sayfadaki testin varsayımlarıyla
+    const result = await startPaper(list ? { ...tested, universe: list } : { ...tested, discovery: true });
     listStatus(`Takibe alındı: ${result.name} (${result.source}, ${result.symbols.length} sembol). İlk gün kapanıştan sonra yazılır.`);
   } catch (error) {
     listStatus(error.message); // takip eklenmedi: tablo yeniden çizilirse basılmış "Durdur"un onayı kaybolurdu
