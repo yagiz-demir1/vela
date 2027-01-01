@@ -67,8 +67,10 @@ def test_sealed_calculation_cannot_open_the_database_files_or_the_network(tmp_pa
         with pytest.raises(RuntimeError, match="sentetik"):
             false_passes(peeking, SPARSE, 5)
     assert prices.read_text() == "Date,Close\n"  # mühür hesap bitince kalkar
-    with sealed(), pytest.raises(RuntimeError):
-        prices.read_bytes()
+    with sealed():
+        false_passes(chance_p_values, SPARSE, 1)  # içteki mühür kalkınca dıştaki sürer
+        with pytest.raises(RuntimeError):
+            prices.read_bytes()
 
 
 def test_interval_contains_the_share():

@@ -50,11 +50,11 @@ def sealed():
     if not _hooked:
         sys.addaudithook(_watch)  # kaldırılamaz; mühür kapalıyken hiçbir şey yapmaz
         _hooked = True
-    _sealed_thread = threading.get_ident()
+    outer, _sealed_thread = _sealed_thread, threading.get_ident()
     try:
         yield
     finally:
-        _sealed_thread = None
+        _sealed_thread = outer
 
 
 # ---------- dünyalar (hepsi avantajsız; `edge` yalnız son denemeye yıllık avantaj ekler) ----------
