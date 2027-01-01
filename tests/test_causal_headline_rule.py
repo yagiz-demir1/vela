@@ -163,6 +163,7 @@ def test_row_is_the_first_economic_headline_of_the_first_day():
 def test_unclassified_rows_stay_in_the_list_and_filtered_ones_leave():
     rows = [row("Boeing bekleyen", prompt_version=headline_log.WAITING, type=""), row("Boeing elenen", model=prefilter.MARK, type="", important="0")]
     assert judge(rows)[:2] == ([], ["Boeing bekleyen"])
+    assert judge(rows, moment=NOW)[1] == ["Boeing bekleyen", "Boeing elenen"]  # filtre bozulduysa saklanan satır aynı taramada kaybolmaz
 
 
 # ---------- 3. adım: iki kapanış sonra kaçanı ekler ----------
@@ -329,6 +330,19 @@ def test_archive_follows_the_first_scan_with_the_rule_and_leaves_older_months_al
     headline_log.archive(kayit, arsiv, allow_shrink=scan_health.load(kayit)["drops"])
     assert list(headline_archive.read_manifest(arsiv)["files"]) == ["haber-olaylari-2024-03.parquet"]
     assert list(headline_archive.read(arsiv)["title"]) == ["Eski onaylı haber"] and headline_archive.verify(arsiv) == []
+
+
+def test_failure_at_the_first_scan_leaves_the_record_in_place_and_is_retried(tmp_path, monkeypatch):
+    start = pd.Timestamp("2026-12-15 08:00")
+    _scan(tmp_path, _deal(), start, None, _model())
+    before = _stored(tmp_path)
+    with monkeypatch.context() as patch:
+        patch.setattr(headline_rule, "judge", lambda *args: 1 / 0)
+        assert "ZeroDivisionError" in _scan(tmp_path, _deal(), start + pd.Timedelta(hours=4), lambda symbols: {}, _model())["rule"]["error"]
+    assert _stored(tmp_path).equals(before) and not (tmp_path / headline_log.WAITING_FILE).exists()
+    assert not scan_health.load(tmp_path)["drops"] and len(headline_log.load(tmp_path / headline_log.FILE)) == 3
+    _scan(tmp_path, _deal(), start + pd.Timedelta(hours=8), lambda symbols: {}, _model())
+    assert _stored(tmp_path).empty and len(_list(tmp_path)) == 3
 
 
 def test_batch_answers_are_judged_from_the_list(tmp_path, monkeypatch):

@@ -274,7 +274,6 @@ def judge(waiting: pd.DataFrame, orgs: dict[str, int], state: dict | None, momen
             # aynı iki kapanış: komşu günün haberi aynı hareketi ikinci kez saydırmasın
             moves |= {(symbol, str((pd.Timestamp(day) + pd.Timedelta(days=step)).date())) for step in range(-NEAR_DAYS, NEAR_DAYS + 1)}
         gone += list(groups[event].index.difference(added))
-    gone += list(waiting.index[(waiting["model"] == prefilter.MARK).to_numpy()].difference(gone))
     counts.update(removed=len(gone), waiting=len(waiting) - len(gone) - len(added))
     failed = [symbol for symbol in needed if symbol not in closes]
     if len(needed) >= PRICE_MIN and len(failed) > PRICE_FAILURES * len(needed):

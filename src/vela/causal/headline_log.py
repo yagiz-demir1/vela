@@ -1100,7 +1100,13 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
             waiting_now = waiting_now.drop(index=[*new, *out])
         except Exception as error:  # noqa: BLE001 — karar sonraki taramaya kalır, bu taramanın başlıkları kaybolmaz; iş kırmızı biter
             ruled = {"error": f"{type(error).__name__}: {error}"[:300]}
-        changed[WAITING_FILE] = waiting_now.reset_index(drop=True)[list(ALL_COLUMNS)]
+        if moved_in and "error" in ruled and entered.empty and not gone:  # liste kurulamadı: satırlar aylarında kalır, sonra yeniden denenir
+            moved_in, back = 0, waiting_now[list(ALL_COLUMNS)]
+            by_month = back["seen_utc"].str[:7]
+            changed = {file: part for file, part in changed.items() if file != WAITING_FILE}
+            changed.update({all_file(month): part.reset_index(drop=True) for month, part in back.groupby(by_month) if re.fullmatch(r"\d{4}-\d{2}", month)})
+        else:
+            changed[WAITING_FILE] = waiting_now.reset_index(drop=True)[list(ALL_COLUMNS)]
     if first and len(log):  # önemli kaydın eski satırları genel kayıtta da bulunsun
         _append_all(folder, log.assign(important="1")[list(ALL_COLUMNS)])
     _add_traces(folder, removed + gone, moment)
