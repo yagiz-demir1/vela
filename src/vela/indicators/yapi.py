@@ -9,12 +9,13 @@ bilinir. Kayıt dosyanın sonunda.
 """
 
 import math
+from collections.abc import Callable
 
 import numpy as np
 import pandas as pd
 
 from vela.indicators.atr import atr
-from vela.indicators.extra import bars_per_year_each, hist_vol, previous_period, wma
+from vela.indicators.extra import _bar_periods, bars_per_day_each, bars_per_year_each, hist_vol, previous_period, wma
 from vela.indicators.klasikler import _add, _check, _check_order, _float, _int, fractal_points
 from vela.indicators.moving_averages import ema, sma
 from vela.indicators.rsi import rsi
@@ -149,24 +150,53 @@ def clenow(close: pd.Series, window: int = 90) -> pd.Series:
     return 100 * np.expm1((slope * bars_per_year_each(close.index)).clip(upper=20)) * fit  # sınır: sonsuza taşmasın
 
 
-def skip_momentum(close: pd.Series, long: int = 252, short: int = 21) -> pd.Series:
-    """12-1 momentum (%): `long` mum önceden `short` mum önceye kadarki getiri; son ay (kısa vadeli geri dönüş) atlanır."""
+# İşlem günü → (haftalık, aylık) mum sayısı: adı takvim süresi olan göstergelerin uzunlukları (G-2270)
+CALENDAR = {252: (52, 12), 200: (40, 10), 150: (30, 7), 50: (10, 2), 21: (4, 1)}
+
+
+def _by_calendar(index: pd.Index, measure: Callable[[Callable[[int], int]], pd.Series]) -> pd.Series:
+    """`measure`, işlem gününü mum sayısına çeviren işlevle: günlük mumda kendisi, haftalık ve aylıkta `CALENDAR`, gün içinde
+    günlük mum sayısıyla çarpımı. Mum türü ve günlük mum sayısı her mumda sadece geçmişten bulunur."""
+    if not isinstance(index, pd.DatetimeIndex) or len(index) < 2:
+        return measure(lambda days: days)
+    local = index.tz_localize(None) if index.tz is not None else index
+    kinds = _bar_periods(local)
+    kinds[0] = kinds[1]
+    daily = 1.0 if (kinds >= 0).all() else np.maximum(np.round(bars_per_day_each(local)), 1)
+    kinds = np.select([kinds == 1, kinds == 2, kinds == 0], [-1, -2, 1], daily).astype(int)
+    out = pd.Series(np.nan, index=index)
+    for kind in np.unique(kinds):
+        found = measure(lambda days: CALENDAR[days][-kind - 1] if kind < 0 else days * int(kind))
+        out = out.where(kinds != kind, found)
+    return out
+
+
+def skip_momentum(close: pd.Series, long: int = 0, short: int = 0) -> pd.Series:
+    """12-1 momentum (%): `long` mum önceden `short` mum önceye kadarki getiri; son ay (kısa vadeli geri dönüş) atlanır.
+    0: mum boyu ne olursa olsun 12 ay ve 1 ay (günlükte 252 ve 21, haftalıkta 52 ve 4 mum)."""
+    if not (long and short):
+        return _by_calendar(close.index, lambda bars: skip_momentum(close, long or bars(252), short or bars(21)))
     _check_order(short, long)
     start = close.shift(long)
     return 100 * (close.shift(short) / start.where(start > 0) - 1)
 
 
 def trend_template(high: pd.Series, low: pd.Series, close: pd.Series) -> pd.Series:
+    """`_trend_conditions`, mum boyu ne olursa olsun aynı takvim süreleriyle (haftalıkta 10, 30, 40 ve 52 hafta; G-2270)."""
+    return _by_calendar(close.index, lambda bars: _trend_conditions(high, low, close, bars))
+
+
+def _trend_conditions(high: pd.Series, low: pd.Series, close: pd.Series, bars: Callable[[int], int]) -> pd.Series:
     """Minervini trend şablonu (0–7): sağlanan fiyat koşulu sayısı. Sekizinci koşul (göreli güç sırası) dahil değildir.
 
-    Kapanış > SMA150 ve SMA200 · SMA150 > SMA200 · SMA200 21 mumdur yükseliyor · SMA50 > SMA150 ve SMA200 ·
-    kapanış > SMA50 · 252 mumluk dibin en az %30 üstünde · 252 mumluk zirveye en çok %25 uzak.
+    Kapanış > SMA150 ve SMA200 · SMA150 > SMA200 · SMA200 21 gündür yükseliyor · SMA50 > SMA150 ve SMA200 ·
+    kapanış > SMA50 · 252 günlük dibin en az %30 üstünde · 252 günlük zirveye en çok %25 uzak.
     """
-    fast, middle, slow = sma(close, 50), sma(close, 150), sma(close, 200)
-    top, bottom = high.rolling(252).max(), low.rolling(252).min()
-    conditions = [(close > middle) & (close > slow), middle > slow, slow > slow.shift(21),
+    fast, middle, slow = (sma(close, bars(days)) for days in (50, 150, 200))
+    top, bottom = high.rolling(bars(252)).max(), low.rolling(bars(252)).min()
+    conditions = [(close > middle) & (close > slow), middle > slow, slow > slow.shift(bars(21)),
                   (fast > middle) & (fast > slow), close > fast, close >= 1.3 * bottom, close >= 0.75 * top]
-    known = top.notna() & bottom.notna() & slow.shift(21).notna() & close.notna()
+    known = top.notna() & bottom.notna() & slow.shift(bars(21)).notna() & close.notna()
     return sum(condition.astype(float) for condition in conditions).where(known)
 
 
@@ -350,8 +380,8 @@ _add("clenow", "Clenow momentumu (yıllık eğim × R²)", lambda p, window=90: 
      {"window": _int(90, 3)}, levels=(0,))
 _add("r_kare", "Trend düzgünlüğü (R²)", lambda p, window=50: _slope_and_fit(p["close"], window)[1], ["r_kare"],
      {"window": _int(50, 3)})
-_add("momentum_12_1", "12-1 momentum (%)", lambda p, long=252, short=21: skip_momentum(p["close"], long, short),
-     ["momentum_12_1"], {"long": _int(252, 2, 1000), "short": _int(21, 1)}, levels=(0,))
+_add("momentum_12_1", "12-1 momentum (%)", lambda p, long=0, short=0: skip_momentum(p["close"], long, short),
+     ["momentum_12_1"], {"long": _int(0, 0, 1000), "short": _int(0, 0)}, levels=(0,))
 _add("trend_sablonu", "Trend şablonu (Minervini, 0–7)", lambda p: trend_template(p["high"], p["low"], p["close"]),
      ["trend_sablonu"], levels=(7,))
 _add("super_smoother", "Super Smoother (Ehlers)", lambda p, window=10: super_smoother(p["close"], window),

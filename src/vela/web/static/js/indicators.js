@@ -131,7 +131,7 @@ const PARAM_LABELS_BY_INDICATOR = {
   endeks_korelasyon: { endeks: INDEX_LABEL },
   vwap_gun: { baslangic: 'Başlangıç günü (YYYYAAGG)' },
   // G-1580…1582
-  momentum_12_1: { long: 'Başlangıç (mum önce)', short: 'Atlanan son mum' },
+  momentum_12_1: { long: 'Başlangıç (mum önce, 0: 12 ay)', short: 'Atlanan son mum (0: 1 ay)' },
   chande_kroll: { window: 'ATR uzunluğu', smooth: 'Stop uzunluğu' },
   qqe: { window: 'RSI uzunluğu', smooth: 'Düzeltme' },
   wvf: { smooth: 'Bant uzunluğu', mult: 'Bant çarpanı' },

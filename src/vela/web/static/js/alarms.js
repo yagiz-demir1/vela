@@ -130,11 +130,13 @@ function readForm() {
 
 let levelCurrency = ''; // G-2258: seviye grafikte görünen paradadır ('' = sembolün kendi parası)
 
-/** Seviyenin yanında grafiğin parası; para değiştiyse eski paradaki seviye silinir. */
+/** Seviyenin yanında grafiğin parası; para değiştiyse eski paradaki seviye silinir ve true döner. */
 function followCurrency() {
-  if (state.currency !== levelCurrency) $('alarm-seviye').value = '';
+  if (state.currency === levelCurrency) return false;
+  $('alarm-seviye').value = '';
   levelCurrency = state.currency;
   $('alarm-para').textContent = levelCurrency ? `(${levelCurrency})` : '';
+  return true;
 }
 
 let prefilled = null; // forma grafikten yazılan sembol: kullanıcı elle başkasını yazdıysa dokunulmaz
@@ -150,7 +152,7 @@ function prefill() {
 /** G-1194: alarm sekmesi açıkken grafikte başka sembole geçilince form da o sembole geçer (seviye: yeni son kapanış).
  * Eskiden form ilk sembolde kalıyor, alarm yanlış sembole kurulabiliyordu. Elle yazılmış sembol değişmez. */
 export function followChartSymbol() {
-  followCurrency();
+  const changed = followCurrency();
   if (prefilled === null || $('alarm-sembol').value.trim().toUpperCase() !== prefilled) return;
   if (state.symbol !== prefilled) { // sembol değişti: mumlar gelmeden (ya da hiç gelmese de) form eski sembolde kalmaz
     $('alarm-sembol').value = state.symbol;
@@ -158,6 +160,7 @@ export function followChartSymbol() {
     $('alarm-seviye').value = '';
     return;
   }
+  if (changed) return; // mumlar daha eski parada
   const last = state.bars.at(-1); // yeni sembolün mumları geldi: seviye son kapanış
   if (last && !$('alarm-seviye').value) $('alarm-seviye').value = last.close.toFixed(state.decimals ?? 2);
 }

@@ -31,6 +31,12 @@ test('tradesCsv: gün içi emirli testte çıkış nedeni sütunu', () => {
   assert.ok(lines[1].endsWith(';3;Zarar kes') && lines[2].endsWith(';0;'));
 });
 
+test('tradesCsv: başka parada ölçülen testte sütunların parası başlıkta', () => {
+  const head = tradesCsv(TRADES, side, same, 'tr', { price: 'USD', result: 'TRY' }).split('\r\n')[0];
+  assert.ok(head.includes(';Giriş fiyatı USD;') && head.includes(';Çıkış fiyatı USD;Getiri (%) TRY;Net getiri (%) TRY;'));
+  assert.ok(head.endsWith('En iyi nokta (%) TRY;Gün'));
+});
+
 test('dosya adı işlem listesini söyler', () => {
   assert.equal(reportFileName('Kış yarısı', '^GDAXI', '2026-12-24', 'islemler', 'csv'), 'velmast-islemler-kis-yarisi-GDAXI-2026-12-24.csv');
 });
