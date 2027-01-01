@@ -275,11 +275,13 @@ def forecasts(symbol: str, found: dict, last: pd.Timestamp, *, sector: bool) -> 
 def after(one: dict, closes: Mapping[str, pd.Series], last: pd.Timestamp) -> tuple[str, str, float] | None:
     """Tahminin sonucu: sonraki haftalarda borsadan fark, yüzde; borsanın etkisi tahmin günündeki duyarlılıkla çıkarılır.
 
-    Sonuç bir kez yazılır: son haftası yarım inmiş olabilecek (ondan sonra kapanışı olmayan) ya da o hafta ötekiler işlem görürken
-    kapanışı olmayan fiyat kullanılmaz; eksik haftanın yerine sonraki hafta sayılmaz."""
-    home, due = country(one["symbol"]), pd.Timestamp(one["due"])
-    closes = {name: close for name, close in closes.items() if len(close) and close.index[-1] > due}
-    closes = {name: close for name, close in closes.items() if len(close[due - pd.Timedelta(days=6):due])} or closes  # hepsi boşsa tatil haftasıdır
+    Hafta ortasında yazılan tahmin o günün kapanışından ölçülür: önceki günler yazılırken biliniyordu. Sonuç bir kez yazılır: son haftası
+    yarım inmiş olabilecek (ondan sonra kapanışı olmayan) ya da o hafta kapanışı olmayan fiyat kullanılmaz; eksik haftanın yerine sonraki hafta sayılmaz."""
+    home, base, due = country(one["symbol"]), pd.Timestamp(one["base"]), pd.Timestamp(one["due"])
+    written = max(base, pd.Timestamp(one["made"][:10]))
+    final = max(written, due - pd.Timedelta(weeks=1)) + pd.Timedelta(days=1)
+    closes = {name: pd.concat([close[close.index < base], pd.Series(close[:written].iloc[-1:].to_numpy(), [base][:len(close[:written])]), close[close.index > written]])
+              for name, close in closes.items() if len(close) and close.index[-1] > due and len(close[final:due])}
     if MARKET[home] not in closes or not (one["sector"] or one["symbol"] in closes):
         return None
     weeks = table(home, closes, {}, None, last)

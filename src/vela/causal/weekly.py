@@ -125,6 +125,17 @@ def _one(name: str, closes: Mapping[str, pd.Series], rates: pd.Series | None, am
     return found - _one(series.against, closes, rates, among) if series.against else found
 
 
+def without_gaps(weeks: pd.DataFrame, closes: Mapping[str, pd.Series], among: Mapping[str, Series] = SERIES) -> pd.DataFrame:
+    """Hiç kapanışı olmayan haftayı boş bırakır: tablo onu değişmemiş sayar. Sepette en az yeterli sayıda şirketin kapanışı aranır."""
+    def traded(name: str) -> pd.Series:
+        series = among[name]
+        seen = pd.DataFrame({symbol: closes[symbol].resample("W-FRI").count().gt(0) for symbol in series.symbols if symbol in closes})
+        found = seen.reindex(weeks.index).eq(True).sum(axis=1) >= (series.basket or len(series.symbols))
+        return found & traded(series.against) if series.against else found
+
+    return weeks.assign(**{name: weeks[name].where(traded(name)) for name in weeks if name != "tcmb"})
+
+
 def last_week(symbols: list[str], now: datetime) -> pd.Timestamp:
     """Bütün bu sembollerde cuma kapanışı kesinleşmiş son hafta (kurda cuma kapanışı pazar akşamı kesinleşir)."""
     week = pd.Timestamp(now.date()).to_period("W-FRI").end_time.normalize()

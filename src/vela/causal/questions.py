@@ -128,11 +128,11 @@ def forecast(found: dict, weeks: pd.DataFrame, *, size: str, up: bool, ahead: in
 def after(one: dict, weeks: pd.DataFrame) -> tuple[str, str, float] | None:
     """Tahminin sonucu: nedenin, tahminin yazıldığı haftadan başlayarak sınırı ilk geçtiği haftadan sonra hedef ne yaptı.
 
-    Sonrası ölçülemeyen hafta (fiyatı eksik) atlanır."""
+    Sonrası ölçülemeyen hafta (fiyatı eksik) ve sonrası tahmin yazılırken başlamış olan hafta atlanır."""
     about, limit = one["about"], one["threshold"]
     weeks = weeks.asfreq("W-FRI")  # tablodan düşmüş hafta boş satırdır: süre takvim haftasıyla sayılır
     passed = weeks[about["cause"]] * np.sign(limit) >= abs(limit)
-    starts = weeks.index[passed & (weeks.index >= one["base"])]
+    starts = weeks.index[passed & (weeks.index >= one["base"]) & (weeks.index + pd.Timedelta(days=2) >= one["made"][:10])]
     moves = later(weeks[about["target"]], about["weeks"], one["unit"])
     for start in starts:
         end = weeks.index.get_loc(start) + about["weeks"]

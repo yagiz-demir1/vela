@@ -180,7 +180,7 @@ def test_unpriced_rest_is_scored_against_the_market():
     oil = next(link for link in found["links"] if link["name"] == "oil")
     assert oil["spans"]["1w"]["verdict"] == "less"
     assert all(one["kind"] == ("forecast" if one["verdict"] == "less" else "relation") for link in found["links"] for one in link["spans"].values())
-    week = next(one for one in linked.forecasts("JPM", found, LAST, sector=False) if one["about"] == {"link": "oil", "span": "1w", "weeks": 1})
+    week = next(one for one in linked.forecasts("JPM", found, LAST, sector=False) if one["about"] == {"link": "oil", "span": "1w", "weeks": 1}) | {"made": "2026-12-20T10:00:00+00:00"}
     assert week["direction"] == 1 and 10 < week["expected"] < 20 and week["due"] == "2026-12-25"
     assert linked.after(week, closes, LAST) is None
     ahead = pd.bdate_range(LAST, periods=7)[1:]
@@ -193,6 +193,10 @@ def test_unpriced_rest_is_scored_against_the_market():
     start, end, actual = linked.after(week, closes, pd.Timestamp("2026-12-25"))
     assert (start, end) == ("2026-12-18", "2026-12-25")
     assert actual == pytest.approx(100 * np.expm1(0.15 - found["market_beta"] * 0.05)) and found["market_beta"] == pytest.approx(1.2, abs=0.05)
+    _, _, actual = linked.after(week | {"made": "2026-12-22T10:00:00+00:00"}, closes, pd.Timestamp("2026-12-25"))
+    assert actual == pytest.approx(100 * np.expm1(0.09 - found["market_beta"] * 0.03))  # salı yazıldı: pazartesi ve salı sayılmaz
+    empty = {name: close.drop(close[LAST + pd.Timedelta(days=1):"2026-12-25"].index) for name, close in closes.items()}
+    assert linked.after(week, empty, pd.Timestamp("2026-12-25")) is None  # o hafta hiç kapanış yok: sonuç sıfır sayılmaz
 
 
 def test_no_forecast_from_an_unfinished_week():
@@ -203,10 +207,13 @@ def test_no_forecast_from_an_unfinished_week():
 def test_question_waits_for_its_cause():
     days = pd.date_range("2026-10-02", periods=6, freq="W-FRI")
     weeks = pd.DataFrame({"us10y": [9.0, 1.0, 2.0, 8.0, 0.0, 0.0], "reit": [0.0, 0.0, 0.0, 0.0, -2.0, 1.0]}, days)
-    one = {"about": {"cause": "us10y", "target": "reit", "weeks": 1}, "threshold": 5.0, "base": "2026-10-09", "unit": "%"}
+    one = {"about": {"cause": "us10y", "target": "reit", "weeks": 1}, "threshold": 5.0, "base": "2026-10-09", "unit": "%", "made": "2026-10-12T10:00:00+00:00"}
     assert questions.after(one, weeks.iloc[:4]) is None
     assert questions.after(one, weeks) == ("2026-10-23", "2026-10-30", pytest.approx(-2.0))
     assert questions.after(one | {"threshold": -5.0}, weeks) is None
+    last = one | {"base": "2026-10-23", "made": "2026-10-25T10:00:00+00:00"}
+    assert questions.after(last, weeks) == ("2026-10-23", "2026-10-30", pytest.approx(-2.0))
+    assert questions.after(last | {"made": "2026-10-27T10:00:00+00:00"}, weeks) is None  # salı yazıldı: o hafta başlamıştı
     assert questions.after(one, weeks.drop(days[4])) is None  # silinen haftanın yerine sonraki hafta sayılmaz
 
 
@@ -217,6 +224,15 @@ def test_basket_reaches_as_far_as_most_of_its_companies():
     assert weekly.reaches("builders", closes) == days[1] and weekly.reaches("reit_rel", closes) == days[0]
     closes = {symbol: pd.Series(1.0, days) for symbol in weekly.symbols_of(["gyo_rel"])}
     assert weekly.reaches("gyo_rel", closes | {"XU100.IS": closes["XU100.IS"][:1]}) == days[0]  # karşılaştırılan endeks geride
+
+
+def test_week_without_a_close_is_not_a_zero_move():
+    days = pd.bdate_range("2026-11-30", "2026-12-18")
+    closes = {symbol: pd.Series(1.0, days) for symbol in ("VNQ", "SPY")}
+    weeks = pd.DataFrame({"reit_rel": 0.0, "spx": 0.0}, pd.date_range("2026-12-04", periods=3, freq="W-FRI"))
+    gap = closes | {"VNQ": closes["VNQ"].drop(days[5:10])}
+    assert list(weekly.without_gaps(weeks, gap)["reit_rel"].isna()) == [False, True, False]
+    assert not weekly.without_gaps(weeks, gap)["spx"].isna().any() and not weekly.without_gaps(weeks, closes).isna().any().any()
 
 
 def test_half_week_of_one_company_is_cut():
@@ -278,7 +294,7 @@ def test_linked_forecast_is_recorded_and_scored_by_the_page(tmp_path, monkeypatc
     assert client.post("/api/forecasts/score", headers=OWN_PAGE | {"origin": "http://kotu.example"}).status_code == 403
     assert client.post("/api/forecasts/score", headers=OWN_PAGE).json()["scored"] >= 1
     row = next(row for row in client.get("/api/forecasts").json()["rows"] if row["about"] == {"link": "oil", "span": "1w", "weeks": 1})
-    assert row["state"] == "scored" and row["score"]["hit"] is True and row["score"]["actual"] == pytest.approx(100 * np.expm1(0.15), rel=0.01)
+    assert row["state"] == "scored" and row["score"]["hit"] is True and row["score"]["actual"] == pytest.approx(100 * np.expm1(0.09), rel=0.01)  # salı yazıldı
     assert json.dumps(row, allow_nan=False)
 
 

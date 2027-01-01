@@ -28,7 +28,7 @@ let scoredOn = '';
 
 const about = {
   linked: ({ about: { link, weeks }, symbol }) => [names.link(link, symbol), `${weeks} hafta`],
-  ask: ({ about: { cause, target, weeks } }) => [`${t(NAMES[cause])} → ${t(NAMES[target] ?? 'Hisse')}`, `${weeks} hafta`],
+  ask: ({ about: { cause, target, weeks } }) => [`${t(NAMES[cause])} → ${t(NAMES[target] ?? (target === 'stock_rel' ? 'Hisse, borsadan farkı' : 'Hisse'))}`, `${weeks} hafta`],
   similar: ({ about: { days } }) => ['Benzer geçmiş günler', `${days} gün`],
 };
 
@@ -70,7 +70,7 @@ function draw({ rows, damaged }) {
   box.hidden = !rows.length && !damaged;
   if (box.hidden) return;
   const title = element('h2', '', 'Tahmin kaydı');
-  title.append(tipMark('İleriye bakan her cevap burada durur, sonradan değişmez. Bir veriye bağlı tahminde sonuç, borsanın etkisi çıkarılarak ölçülür.'));
+  title.append(tipMark('İleriye bakan her cevap burada durur, sonradan değişmez. Sonuç, yazıldığı günün kapanışından başlar. Bir veriye bağlı tahminde sonuç, borsanın etkisi çıkarılarak ölçülür.'));
   const nodes = [title];
   if (damaged) nodes.push(element('p', 'nedensel-soluk', `Kayıtta ${damaged} yer sonradan değişmiş ya da eksik; bozuk satırlar sayılmadı.`));
   if (rows.length) nodes.push(table(rows.slice(0, LISTED)));
@@ -91,6 +91,7 @@ export async function showForecasts() {
     scoredOn = today;
     if ((await scoreForecasts()).scored) draw(await fetchForecasts());
   } catch {
+    $('nedensel-tahminler').hidden = true; // eski liste güncel sanılmasın
     scoredOn = '';
   }
 }
