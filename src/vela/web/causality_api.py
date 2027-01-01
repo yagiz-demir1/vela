@@ -11,6 +11,9 @@
   Fiyatı alınamayan veri `prices_missing`dedir.
 - `GET /api/causality/{symbol}/similar?day=&sector=&peers=`: o güne benzeyen geçmiş günler (`causal.similar_days`); yalnız ayrılmış dönemden önce.
 
+Her cevapta türü (`kind`) vardır; `linked`te her bağın her süresindedir. Tahminler kaydedilir (`causal.forecasts`), `track` o kaydın bugüne
+kadarki isabetidir (G-2149).
+
 Bloklar ayrılmış dönemin fiyatını da okur: ekran geçmişi açıklar, kural sınamaz (karar 26.12.2026). Yapay zekâ
 bağlantısı o dönemin yalnız gün ve kaynaklarını verir (`ai_link.causes`).
 """
@@ -26,7 +29,7 @@ from typing import Any, Callable
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 
-from vela.causal import area_reasons, assets, block_sources, company_reasons, five_years, influence, institution_moves, linked, market_reasons, news_pack, news_times, news_verdicts, similar_days, weekly
+from vela.causal import area_reasons, assets, block_sources, company_reasons, five_years, forecasts, influence, institution_moves, linked, market_reasons, news_pack, news_times, news_verdicts, similar_days, weekly
 from vela.data import calendar, company_filings, daily_series, event_effect, market_names, news, news_files, pack_sync, rates
 from vela.data.corporate_actions import get_corporate_actions
 from vela.data.symbols import get_symbol
@@ -93,7 +96,8 @@ def _sectors() -> list[dict]:
 
 
 def register_causality_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], events_source: Callable[[str], dict[str, Any]] | None = None,
-                              store_root: Path | str | None = None, prefetch: Callable[[list[str]], None] = lambda symbols: None) -> None:
+                              store_root: Path | str | None = None, prefetch: Callable[[list[str]], None] = lambda symbols: None) -> dict[str, Callable[[dict], tuple[str, str, float] | None]]:
+    """Kaydedilen tahminin sonucunu okuyan işlevleri döndürür: kaynak → işlev (`forecasts_api`)."""
     cache_dir = Path(store_root) / "olaylar" if store_root is not None else None
 
     def group_of(symbol: str, sector: bool) -> influence.Peers | None:
@@ -153,7 +157,7 @@ def register_causality_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                                   reasons=market_reasons.of(market), areas=area_reasons.of_index(market, area))
         except five_years.TooShort as error:
             raise short(error) from error
-        return {**found, "name": get_symbol(symbol)["name"], "sources_missing": no_pack, "prices_missing": missing, "notes": []}
+        return {**found, "kind": forecasts.EXPLANATION, "name": get_symbol(symbol)["name"], "sources_missing": no_pack, "prices_missing": missing, "notes": []}
 
     def short(error: Exception) -> HTTPException:
         return HTTPException(422, "Geçmişi 250 günden kısa, ölçülemez.")
@@ -182,7 +186,7 @@ def register_causality_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         rows, closed = own + rows, unread + closed
         for block, attached in zip(blocks, block_sources.attach(closes[symbol].index, blocks, rows), strict=True):
             block["sources"] = attached
-        return {**found, "name": listed["name"], "sources_missing": closed + no_pack, "prices_missing": missing,
+        return {**found, "kind": forecasts.EXPLANATION, "name": listed["name"], "sources_missing": closed + no_pack, "prices_missing": missing,
                 "notes": block_notes.notes(symbol, sector=sector)}
 
     @app.get("/api/causality/{symbol}/notes")
@@ -201,7 +205,9 @@ def register_causality_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             found = linked.answer(symbol, closes, {name: daily_series.load(name) for name in linked.yields_of(home)}, policy, last, sector=sector)
         except five_years.TooShort as error:
             raise HTTPException(422, "Geçmişi 2 yıldan kısa, ölçülemez.") from error
-        return {**found, "name": get_symbol(symbol)["name"], "prices_missing": missing}
+        now = _now()
+        forecasts.record(linked.forecasts(symbol, found, last, sector=sector), now)
+        return {**found, "track": forecasts.track("linked", now), "name": get_symbol(symbol)["name"], "prices_missing": missing}
 
     @app.get("/api/causality/{symbol}/similar")
     def causality_similar(symbol: str, day: date, sector: bool = False, peers: bool = False) -> dict:
@@ -221,4 +227,22 @@ def register_causality_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             companies.append((name, measured.days, level))
         if pd.Timestamp(day) not in companies[0][1].index:
             raise HTTPException(404, "Bu gün ölçülemedi.")
-        return similar_days.similar(companies, str(day), until=holdout_start() or str(_now().date()))
+        now = _now()
+        found = similar_days.similar(companies, str(day), until=holdout_start() or str(now.date()))
+        if day == companies[0][1].index[-1].date() == closes[symbol].index[-1].date():  # kuru geç kesinleşen hissenin son kapanışı daha yeni olabilir
+            forecasts.record(similar_days.forecasts(symbol, found, str(day), sector=sector, peers=peers), now)
+        return found | {"track": forecasts.track("similar", now)}
+
+    def after_linked(one: dict) -> tuple[str, str, float] | None:
+        symbol = one["symbol"]
+        group, home = group_of(symbol, one["sector"]), influence.country(symbol)
+        closes, _ = read([influence.MARKET[home], *(group.members if one["sector"] else (symbol,))])
+        return linked.after(one, closes, weekly.last_week([symbol, influence.MARKET[home]], _now()))
+
+    def after_similar(one: dict) -> tuple[str, str, float] | None:
+        if not one["sector"]:
+            return similar_days.after(one, read([one["symbol"]])[0][one["symbol"]])
+        closes, _ = read_closes(one["symbol"], True)
+        return similar_days.after(one, five_years.measure(one["symbol"], closes, sector=True)[1])
+
+    return {"linked": after_linked, "similar": after_similar}

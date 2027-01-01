@@ -19,14 +19,14 @@ def joint(target, causes):
     explained = sum(one["share"] for one in found)
     weeks = [{"date": date, "move": move, "parts": [move / 10 * (i + 1) for i in range(len(causes))], "rest": move / 5}
              for date, move in (("2024-11-22", 2.6), ("2020-03-13", -9.1), ("2020-11-06", 7.0))]
-    return {"n": 360, "target": target, "few": False, "explained": explained, "low": explained - 0.1, "high": explained + 0.1, "causes": found,
+    return {"kind": "relation", "n": 360, "target": target, "few": False, "explained": explained, "low": explained - 0.1, "high": explained + 0.1, "causes": found,
             "against": [{"count": i, "n": 200 - 60 * i, "mean": 1.8 - 1.5 * i, "down": 0.2 * i} for i in range(len(causes) + 1)][:4],
             "weeks": weeks, "prices_missing": []}
 
 
 def path(links):
     found = [{"value": 13.0 - i * 13.6, "low": 10.0 - i * 13.6, "high": 18.0 - i * 13.6, "fit": 0.12 + i / 5, "state": LINK_STATES[i]} for i in range(len(links) - 1)]
-    return {"n": 360, "few": False, "step": 25, "since": "2018-01-05", "until": "2024-11-22", "links": found, "total": {"value": -0.6, "low": -0.95, "high": -0.36},
+    return {"kind": "relation", "n": 360, "few": False, "step": 25, "since": "2018-01-05", "until": "2024-11-22", "links": found, "total": {"value": -0.6, "low": -0.95, "high": -0.36},
             "direct": {"value": -0.17, "low": -0.93, "high": 0.53}, "weakest": 0, "fit": 0.0005, "prices_missing": []}
 
 
@@ -239,6 +239,6 @@ def test_fake_answers_have_the_shape_of_the_server():
 
     a, b = plain(1), plain(2)
     real, fake = explain(frame(y=a + b + plain(3), a=a, b=b), ["a", "b"]), joint("reit", ["spx", "oil"])
-    assert set(real) | {"prices_missing"} == set(fake) and all(set(real[key][0]) == set(fake[key][0]) for key in ("causes", "against", "weeks"))
+    assert set(real) | {"prices_missing", "kind"} == set(fake) and all(set(real[key][0]) == set(fake[key][0]) for key in ("causes", "against", "weeks"))
     real, fake = together.chain(linked(20), ["a", "b", "c"], first_unit="bp", until=UNTIL), path(["a", "b", "c"])
-    assert set(real) | {"prices_missing"} == set(fake) and set(real["links"][0]) == set(fake["links"][0])
+    assert set(real) | {"prices_missing", "kind"} == set(fake) and set(real["links"][0]) == set(fake["links"][0])

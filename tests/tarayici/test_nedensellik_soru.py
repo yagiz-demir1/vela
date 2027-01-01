@@ -21,7 +21,7 @@ def found(**changes):
     periods = [{"since": "2005-01-07", "until": "2017-12-29", "n": 0, "mean": None, "usual_low": -2.5, "usual_high": 2.4, "usual": 0.1},
                {"since": "2018-01-05", "until": "2024-11-22", "n": 23, "mean": 0.3, "usual_low": -3.0, "usual_high": 3.0, "usual": 0.2},
                {"since": "2024-11-29", "until": "2026-12-25", "n": 1, "mean": -2.0, "usual_low": -2.0, "usual_high": 2.0, "usual": 0.0}]
-    base = {"n": 24, "threshold": 11.9, "cause": "us10y", "target": "reit_rel", "few": False, "median": -1.2, "mean": -0.8, "low": -2.2, "high": 0.2,
+    base = {"kind": "relation", "n": 24, "threshold": 11.9, "cause": "us10y", "target": "reit_rel", "few": False, "median": -1.2, "mean": -0.8, "low": -2.2, "high": 0.2,
             "wide_low": -3.7, "wide_high": 1.4, "worst": -7.1, "best": 14.4, "down": 0.75, "up": 0.25, "usual": -0.04, "chance": 0.0009,
             "steady": True, "measured": 2, "prices_missing": [], "periods": periods, "weeks": weeks}
     return base | changes
@@ -158,7 +158,7 @@ def test_same_cause_and_target_is_not_asked(app):
 
 
 def test_few_examples_give_only_the_weeks(app):
-    start(app, lambda question: {"n": 3, "few": True, "prices_missing": ["LEN"], "threshold": 30.0, "cause": "us10y", "target": "reit_rel", "weeks": found()["weeks"][:3]})
+    start(app, lambda question: {"kind": "relation", "n": 3, "few": True, "prices_missing": ["LEN"], "threshold": 30.0, "cause": "us10y", "target": "reit_rel", "weeks": found()["weeks"][:3]})
     assert app.page.inner_text(BADGE) == "Ölçülemiyor"
     assert "Fiyatı alınamadı: LEN" in app.page.inner_text(CARD)
     assert app.page.locator(f"{CARD} tbody tr").count() == 3 and app.page.locator(".nedensel-altili").count() == 0

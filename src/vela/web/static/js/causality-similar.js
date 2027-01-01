@@ -5,6 +5,7 @@ import { element, span, tipMark } from './dom.js';
 import { ownText } from './event-parts.js';
 import { decimal, isMissing, isoDay } from './format.js';
 import { badge } from './causality-file.js';
+import { kindBadge } from './forecast-log.js';
 import { errorBox, numberText, points, rangeText, whole } from './causality-parts.js';
 
 const RARE = 0.01; // dört aralığa birden bakıldığı için %5 değil
@@ -131,7 +132,7 @@ export function fillSimilar(box, block, state, { choices, nameOf, retry }) {
   const size = answer ? ` Bu gün olağanın ${decimal(answer.times)} katı.` : '';
   title.append(tipMark(`Aynı yönde, aynı kaynaktan (şirket ya da sektör) ve benzer boyda günler. Boy, hissenin kendi olağan gününe göre ölçülür.${size}`
     + ' Yalnız bu günden ve 29.11.2024’ten önceki örnekler sayılır; 5 günden yakın iki örnek tektir.'));
-  top.append(title);
+  top.append(title, ...(answer ? [kindBadge(answer.kind, answer.track)] : []));
   if (block.start !== block.end) top.append(span('nedensel-soluk', `en sert güne göre: ${rangeText('full', block.peak, block.peak)}`));
   if (choices) top.append(choice(peers));
   const waiting = element('p', 'nedensel-soluk', 'Yükleniyor…');

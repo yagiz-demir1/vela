@@ -200,7 +200,9 @@ function trackingRow(item, evidence) {
   const started = element('td', '', savedDay(item.created_at));
   const days = element('td', 'sayi', String(item.days));
   const gap = item.paper_return === null || item.bench_return === null ? null : item.paper_return - item.bench_return;
-  const stop = smallButton('Durdur', async (button) => {
+  // Arka plandaki yenileme iki basışın arasına düşerse onay bekleyen düğme yeni satıra taşınır; "Emin misin?" kaybolmaz.
+  const waiting = $('acik-takipler').querySelector(`tr[data-takip="${item.id}"] .kayit-dugmeleri button[data-onay]`);
+  const stop = waiting ?? smallButton('Durdur', async (button) => {
     if (!confirmFirst(button, 'Emin misin?')) return;
     try {
       await setPaperActive(item.id, false);

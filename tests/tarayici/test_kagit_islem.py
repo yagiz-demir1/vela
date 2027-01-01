@@ -162,6 +162,20 @@ def test_tracking_detail_warns_about_mismatched_days_and_closes_with_the_trackin
     assert app.problems == []
 
 
+def test_late_refresh_keeps_the_pressed_stop_confirmation(app):
+    """Ayrıntı yeni gün görünce listeyi yeniler; yenileme iki "Durdur" basışının arasına düşerse onay kaybolmaz."""
+    _track_and_record(app, DISCOVERY_CODE, "Keşifli")
+    app.page.wait_for_load_state("networkidle")
+    app.page.locator("#acik-takipler tbody tr[data-takip] .kayit-dugmeleri button").click()
+    label = app.page.evaluate("""async () => {
+        await (await import('/static/js/research-saved.js')).loadTrackings();
+        return document.querySelector('#acik-takipler .kayit-dugmeleri button').innerText;
+    }""")
+    assert label == "Emin misin?"
+    app.page.locator("#acik-takipler tbody tr[data-takip] .kayit-dugmeleri button").click()
+    app.page.wait_for_selector("#acik-takipler tr.durmus")
+
+
 def test_open_tracking_says_when_the_saved_strategy_changed_or_was_deleted(app):
     """G-1150: takip eski kodla sürer; kayıtlı strateji değişince ya da silinince satırda yazar."""
     _track_and_record(app, DISCOVERY_CODE, "Keşifli")

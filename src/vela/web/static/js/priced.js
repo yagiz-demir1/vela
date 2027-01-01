@@ -7,6 +7,7 @@ import { linkButton, points, rangeText, shareRow, whole } from './causality-part
 import { stat } from './causality-similar.js';
 import { $, element, span, svgNode, tipMark } from './dom.js';
 import { ownText } from './event-parts.js';
+import { kindBadge, showForecasts } from './forecast-log.js';
 import { percent, tone } from './format.js';
 import { t } from './i18n.js';
 import { drawPriced } from './priced-chart.js';
@@ -28,6 +29,9 @@ let subject; // Etkiler'deki seçim: () => {symbol, name, sector, picked}
 
 const isRate = (name) => name in YIELDS || name === 'tcmb';
 const nameOf = (name, country) => DATA[name] ?? (name === 'currency' ? CURRENCIES[country] : YIELDS[name][country === 'de' ? 1 : 0]);
+const COUNTRIES = { IS: 'tr', DE: 'de', L: 'uk', T: 'jp' };
+/** Kayıttaki bağın adı; kur ve faizin adı hissenin ülkesine göredir. */
+export const linkName = (name, symbol) => nameOf(name, COUNTRIES[symbol.split('.')[1]] ?? 'us');
 /** Seçili süre; etkisi o kadar sürmeyen veride 1 ay (sunucu uzun süreyi göndermez). */
 const spanOf = (link) => (link.spans[state.span] ? state.span : '1m');
 /** Yolun son bölümü, başladığı haftada sıfır. */
@@ -98,7 +102,7 @@ function chartBox(answer, link) {
 }
 
 function pricedCard(answer, link) {
-  const { moved, expected, actual, usual, verdict } = link.spans[spanOf(link)];
+  const { moved, expected, actual, usual, verdict, kind } = link.spans[spanOf(link)];
   const card = element('section', 'nedensel-kutu');
   const head = element('div', 'nedensel-kutu-basi');
   const heading = element('h2', '', 'Şimdiye kadar ne kadarı yansıdı?');
@@ -108,7 +112,7 @@ function pricedCard(answer, link) {
   spans.setAttribute('aria-label', 'Süre');
   spans.append(...SPANS.filter(([id]) => link.spans[id]).map(([id, name]) => pill(name, id)));
   press(spans.children, (id) => id === spanOf(link));
-  head.append(heading, spans);
+  head.append(heading, kindBadge(kind, answer.track), spans);
   const numbers = element('div', 'nedensel-sayilar');
   const result = stat('Sonuç', '');
   result.lastChild.replaceWith(badge(...VERDICTS[verdict]));
@@ -147,7 +151,9 @@ function tryCard(answer, { name, beta, error }) {
   };
   range.addEventListener('input', draw);
   draw();
-  card.append(element('h2', '', 'Kendin dene'), label, line);
+  const head = element('div', 'nedensel-kutu-basi');
+  head.append(element('h2', '', 'Kendin dene'), kindBadge('relation'));
+  card.append(head, label, line);
   return card;
 }
 
@@ -170,12 +176,13 @@ function result(answer) {
   return [choices, badges(link, answer), ...missingLine(answer), pricedCard(answer, link), tryCard(answer, link)];
 }
 
-const show = () => {
+const show = async () => {
   const { symbol, name, sector, picked } = subject();
   $('nedensel-fiyat-ara').value = name;
   if (picked) $('nedensel-fiyat-kim').hidden = true; // cevabı beklemez: aranan sektörün tek hissesi yok
   press($('nedensel-fiyat-kim').children, (id) => (id === 'sector') === sector);
-  return answers.show({ symbol, sector, day: new Date().toDateString() }); // açık kalan program ertesi gün yeniden sorar
+  await answers.show({ symbol, sector, day: new Date().toDateString() }); // açık kalan program ertesi gün yeniden sorar
+  showForecasts();
 };
 
 /** Bölüm açılınca ve hisse değişince. */

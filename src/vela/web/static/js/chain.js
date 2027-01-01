@@ -2,6 +2,7 @@
 
 import { followChain } from './api.js';
 import { badge } from './causality-file.js';
+import { kindBadge } from './forecast-log.js';
 import { rangeText, whole } from './causality-parts.js';
 import { stat } from './causality-similar.js';
 import { $, element, span, svgNode, tipMark } from './dom.js';
@@ -28,7 +29,7 @@ function summary(answer) {
   const line = element('div', 'nedensel-az');
   const words = ownText('strong', '', `${t(NAMES[first])} ${amount(first, step)} → ${t(NAMES[last])} `);
   words.append(ownText('span', tone(total.value), amount(last, total.value, true)));
-  line.append(words, tipMark(`Aynı haftanın hareketi, ${rangeText('month', since, until)}. Tahmin için kullanılmaz.`));
+  line.append(words, tipMark(`Aynı haftanın hareketi, ${rangeText('month', since, until)}. Tahmin için kullanılmaz.`), kindBadge(answer.kind));
   const box = element('div', 'nedensel-sayilar');
   box.append(stat('Toplam belirsizlik', spread(last, total), 'Bütün halkaların belirsizliği birlikte, %90 aralık.'),
     stat('Doğrudan ölçüm', amount(last, direct.value, true), `İlk halka ile sonuç arasında, zincir kurmadan. %90 aralık: ${spread(last, direct)}. Zincirden çok uzaksa etki başka yoldan geçiyor.`),

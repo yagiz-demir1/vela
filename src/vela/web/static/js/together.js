@@ -2,6 +2,7 @@
 
 import { explainTogether } from './api.js';
 import { badge } from './causality-file.js';
+import { kindBadge } from './forecast-log.js';
 import { rangeText, whole } from './causality-parts.js';
 import { $, element, span, tipMark } from './dom.js';
 import { ownText } from './event-parts.js';
@@ -110,7 +111,7 @@ function result(answer) {
   const line = element('div', 'nedensel-az');
   const words = element('strong', '', `${causes.length} sebep oynamanın ${whole(explained)} kadarını açıklıyor`);
   words.append(tipMark(`%90 aralık: ${percent(low)} … ${percent(high)}. Aynı haftanın hareketi ölçülür, sonraki haftanın tahmini değildir.`));
-  line.append(words);
+  line.append(words, kindBadge(answer.kind));
   const last = element('div', 'nedensel-sebep');
   last.append(swatch(null), element('b', '', REST), ownText('b', '', whole(1 - explained)));
   const main = element('section', 'nedensel-kutu');
