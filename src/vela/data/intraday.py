@@ -151,10 +151,13 @@ def _daily_scale(own_close: pd.Series, daily: pd.DataFrame) -> pd.Series | None:
 
 
 def same_scale(hourly: pd.DataFrame, daily: pd.DataFrame, info: dict) -> bool:
-    """Son fiyatlar iki tabloda aynı ölçekte mi (G-2265); değilse günlük dosya bölünmeden eskidir."""
+    """Son fiyatlar iki tabloda aynı ölçekte mi (G-2265); değilse günlük dosya bölünmeden eskidir. Ortak son 20 günün
+    ortancasına bakılır; ortak gün yoksa ölçek bilinmez: False."""
     if hourly.empty or daily.empty:
         return False
-    return _daily_scale(hourly["close"].groupby(_local_days(hourly, info)).last(), _by_day(daily)) is not None
+    own_close = hourly["close"].groupby(_local_days(hourly, info)).last()
+    ratio = (_by_day(daily)["close"].reindex(own_close.index) / own_close).dropna().tail(20)
+    return not ratio.empty and abs(ratio.median() - 1.0) < LAST_STEP
 
 
 def _by_day(daily: pd.DataFrame) -> pd.DataFrame:

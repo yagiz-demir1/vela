@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from vela.data import fundamentals_pit as pit
+from vela.data.intraday import same_scale
 from vela.web.app import create_app
 
 DAYS = pd.bdate_range("2021-01-04", periods=1400, name="date")
@@ -164,3 +165,20 @@ def test_warning_of_the_daily_table_reaches_the_hourly_chart(client):
     daily, hourly = (client.get("/api/indicator", params={"symbol": "AAPL", "timeframe": t, "name": "fk"}).json()["warning"]
                      for t in ("1d", "1h"))
     assert "Finansal veri (Sahte)" in daily and daily in hourly
+
+
+def test_tables_without_a_common_day_are_not_the_same_scale():
+    """Günlük dosya saatlik geçmişten eskiyse ölçek bilinmez: fiyatlı oran kurulmaz."""
+    info = {"timezone": "UTC"}
+    assert same_scale(bars(), daily_frame(), info)
+    assert not same_scale(bars(), daily_frame().iloc[:900], info)
+    assert not same_scale(bars() / 10, daily_frame(), info)
+
+
+def test_missing_daily_table_is_explained_on_the_hourly_chart(tmp_path):
+    def broken(*_):
+        raise RuntimeError("kaynak yok")
+    client = TestClient(create_app(source=broken, hourly_source=hourly_frame, store_root=tmp_path / "depo",
+                                   results_db=tmp_path / "s.sqlite", fundamentals_pit_source=tables))
+    warning = client.get("/api/indicator", params={"symbol": "AAPL", "timeframe": "1h", "name": "fk"}).json()["warning"]
+    assert "AAPL için veri alınamadı" in warning and "Finansal veri (Sahte)" in warning
