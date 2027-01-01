@@ -448,9 +448,11 @@ def halted_run(run: OrderRun, day: pd.Timestamp) -> OrderRun:
     signs = np.sign(positions.to_numpy())
     kept = int(np.count_nonzero((signs != 0) & (signs != np.concatenate([[0.0], signs[:-1]]))))
     reasons, exits, prices = run.reasons[:kept], run.exit_days[:kept], run.exit_prices[:kept]
+    turns = {number: price for number, price in run.turns.items() if number < kept}
     if kept and (exits[-1] is None or exits[-1].normalize() > cut.normalize()):
         reasons[-1], exits[-1], prices[-1] = HALT, cut.normalize(), float(run.steps.at[cut, "close"])
+        turns.pop(kept - 1, None)  # dönüş günü artık işlemin içinde değil
     return replace(run, positions=positions, reasons=reasons, exit_days=exits, entries=run.entries[:kept],
                    entry_days=run.entry_days[:kept], sizes=run.sizes[:kept], events=events, sides=run.sides[:kept],
-                   decided=run.decided[:kept], entry_prices=run.entry_prices[:kept], exit_prices=prices, levels=run.levels[:kept],
+                   decided=run.decided[:kept], entry_prices=run.entry_prices[:kept], exit_prices=prices, levels=run.levels[:kept], turns=turns,
                    limit_log=[item for item in run.limit_log if item[0] < cut])

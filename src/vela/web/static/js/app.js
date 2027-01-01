@@ -242,6 +242,7 @@ async function loadChart() {
   state.currency = requestCurrency(chartSettings, info); // G-340: '' = sembolün kendi parası
   candleSeries.applyOptions({ priceFormat: priceFormat() });
   chart.applyOptions({ timeScale: { timeVisible: isIntraday(state.timeframe) } });
+  state.barsReady = false;
   followChartSymbol(); // G-1194: açık alarm formu yeni sembole geçer
   setLoading();
   renderLegend(undefined);
@@ -251,6 +252,7 @@ async function loadChart() {
     if (request !== state.request) return;
     [state.warning, state.rollNote] = [data.warning, data.roll_note];
     state.bars = data.candles || [];
+    state.barsReady = true;
     if (state.currency) { // G-340: çevrilen fiyat küçük olabilir (ör. 2 TL'lik hisse ≈ 0,05 $): daha çok ondalık
       const last = Math.abs(state.bars.at(-1)?.close ?? 100);
       state.decimals = Math.max(state.decimals, last >= 100 ? 2 : last >= 1 ? 3 : last >= 0.01 ? 4 : 6);

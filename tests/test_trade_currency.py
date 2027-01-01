@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from vela.ui import watchlists
+from vela.ui.workshop import add_excursions, measured_bars, trade_list
 from vela.web.app import create_app
 
 BASE = "http://127.0.0.1:8000"
@@ -53,6 +54,17 @@ def test_gross_and_net_return_agree_when_trading_is_free(client, code, execution
         assert (there["giris_fiyati"], there["cikis_fiyati"]) == (here["giris_fiyati"], here["cikis_fiyati"])
     if code != GAP:  # gün içinde alınıp satılanda kur aynıdır
         assert any(there["getiri"] > here["getiri"] + 1e-4 for here, there in zip(local["trades"], lira["trades"]))
+
+
+@pytest.mark.parametrize("missing", [0.0, np.nan])
+def test_missing_open_is_the_previous_close_at_the_rate_of_the_day(missing):
+    days = pd.bdate_range("2024-01-01", periods=3)
+    prices = pd.DataFrame({"open": [100, missing, 100], "high": 100.0, "low": 100.0, "close": 100.0}, index=days)
+    rate = pd.Series([1.0, 2.0, 2.0], index=days)
+    bars = measured_bars(prices, prices["close"] * rate, pd.Series([100.0, 200.0, 200.0], index=days))
+    held = pd.Series([1.0, 1.0, 1.0], index=days)
+    [trade] = add_excursions(trade_list(bars, held, "next_open"), bars, held, "next_open").to_dict("records")
+    assert (trade["giris_fiyati"], trade["en_kotu"], trade["en_iyi"]) == (200, 0, 0)
 
 
 def test_open_position_row_is_in_the_measured_currency(client):

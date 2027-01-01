@@ -162,7 +162,8 @@ def symbol_row(symbol: str, close: pd.Series, positions: pd.Series, cost_bps: fl
         "beat": beats(sharpe, bench_sharpe),
         **(edge or {}),
         **(_layer_measures(symbol, book) if book is not None else
-           _trade_measures(prices if stepped is not None else measured_bars(prices, close), close, positions, cost_bps, options, stepped)
+           _trade_measures(prices if stepped is not None else measured_bars(prices, close, options.get("open_prices")), close, positions,
+                           cost_bps, options, stepped)
            if prices is not None else {}),
     }
 

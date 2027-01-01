@@ -123,12 +123,14 @@ def add_excursions(trades: pd.DataFrame, prices: pd.DataFrame, positions: pd.Ser
     return trades.assign(en_kotu=worst, en_iyi=best)
 
 
-def measured_bars(prices: pd.DataFrame, close: pd.Series) -> pd.DataFrame:
-    """Yerel mumlar ölçülen kapanışın (`close`) parasında: bütün fiyatlar o mumun kuruyla (G-2259). Aynı paradaysa `prices`."""
+def measured_bars(prices: pd.DataFrame, close: pd.Series, opens: pd.Series | None = None) -> pd.DataFrame:
+    """Yerel mumlar ölçülen kapanışın (`close`) parasında: bütün fiyatlar o mumun kuruyla (G-2259). Aynı paradaysa `prices`.
+    `opens`: ertesi açılışta işlemde motorun kullandığı açılışlar (eksik açılış o günün kuruyla önceki kapanıştır)."""
     if close.equals(prices["close"]):
         return prices
     rate = close / prices["close"]
-    return prices.assign(**{name: prices[name] * rate for name in ("open", "high", "low")}, close=close)
+    bars = prices.assign(**{name: prices[name] * rate for name in ("open", "high", "low")}, close=close)
+    return bars if opens is None else bars.assign(open=opens)
 
 
 def with_local_prices(trades: pd.DataFrame, local: pd.DataFrame, positions: pd.Series, execution: str = "close") -> pd.DataFrame:

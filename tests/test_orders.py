@@ -249,6 +249,16 @@ def test_counts_after_a_halt_stop_at_the_halt():
     assert (cut.placed, cut.filled, len(cut.reasons)) == (1, 1, 1)
 
 
+def test_halt_forgets_the_turns_of_the_trades_it_removes():
+    turn = (100, 112, 99, 101)  # gün içinde tepeden döner: takip eden stop aynı gün çalışır
+    prices = candles([FLAT, FLAT, FLAT, turn, FLAT])
+    whole = run(prices, [1, 0, 1, 1, 0], takip=5)
+    assert whole.turns == {1: 112}
+    assert halted_run(whole, prices.index[0]).turns == {}  # ikinci işlem hiç açılmadı
+    assert halted_run(whole, prices.index[2]).turns == {}  # ikinci işlem dönüşten önce kapandı
+    assert halted_run(whole, prices.index[3]).turns == {1: 112}
+
+
 def test_volatility_size_changes_at_the_next_open_and_never_on_a_locked_close():
     prices = candles([FLAT, FLAT, (102, 103, 101, 102), (102, 103, 101, 102)])
     vol = pd.Series([1.0, 0.5, 0.5, 0.5], index=prices.index)

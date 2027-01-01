@@ -166,7 +166,12 @@ def _by_calendar(index: pd.Index, measure: Callable[[Callable[[int], int]], pd.S
     kinds = np.select([kinds == 1, kinds == 2, kinds == 0], [-1, -2, 1], daily).astype(int)
     out = pd.Series(np.nan, index=index)
     for kind in np.unique(kinds):
-        found = measure(lambda days: CALENDAR[days][-kind - 1] if kind < 0 else days * int(kind))
+        try:
+            found = measure(lambda days: CALENDAR[days][-kind - 1] if kind < 0 else days * int(kind))
+        except ValueError:  # yazılan uzunluk bu mum boyuna uymuyor: yalnız baştaki, türü yanlış bulunan mumlarsa boş kalır
+            if kind == kinds[-1]:
+                raise
+            continue
         out = out.where(kinds != kind, found)
     return out
 

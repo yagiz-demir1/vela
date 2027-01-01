@@ -23,6 +23,21 @@ def test_alarm_level_follows_the_currency_of_the_chart(app):
     assert app.page.inner_text("#alarm-para") == "" and app.problems == []
 
 
+def test_alarm_opened_while_the_new_currency_loads_waits_for_its_price(app):
+    app.open()
+    local = app.page.evaluate("async () => (await import('/static/js/state.js')).state.bars.at(-1).close")
+    waiting = []
+    app.page.route("**/api/candles**", lambda route: waiting.append(route))
+    app.page.evaluate("() => document.querySelector('[data-para=\"USD\"]').click()")
+    app.page.click("#sekme-alarm")
+    app.page.wait_for_selector("#alt-alarm", state="visible")
+    assert app.page.inner_text("#alarm-para") == "(USD)" and app.page.input_value("#alarm-seviye") == ""
+    for route in waiting:
+        route.continue_()
+    app.page.wait_for_function("() => document.getElementById('alarm-seviye').value")
+    assert waiting and float(app.page.input_value("#alarm-seviye")) < local and app.problems == []
+
+
 def test_trade_table_names_its_currencies(app):
     app.open()
     app.page.evaluate("""() => localStorage.setItem('vela.varsayimlar', JSON.stringify({ execution: 'close', borrow_bps: 0, currency: 'USD' }))""")

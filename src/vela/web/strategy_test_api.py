@@ -502,7 +502,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         if layered:
             trades = layered_trades(account, book.symbol_runs()[body.symbol])
         else:  # G-2259: getiri, uçlar ve net getiri ölçüm parasında; giriş ve çıkış fiyatı grafikteki gibi yerel
-            bars_held = measured_bars(prices, close)
+            bars_held = measured_bars(prices, close, options.get("open_prices"))
             if by_orders:
                 trades = halves.trades(prices)
             elif by_steps:

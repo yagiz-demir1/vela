@@ -24,3 +24,9 @@ Tablo grafikle karşılaştırılabilsin diye fiyatlar hissenin parasında kalı
 - Strateji testinin kaydın bitiş gününde durması bir kural değişikliği olurdu; yapılmadı.
 
 Değişen eski test: `test_usd_measures_a_lira_asset_in_dollars_but_signals_stay_local` getirinin yerel kalmasını bekliyordu (G-2259 hatasının kendisi). Artık tarih ve fiyatların yerel kaldığını, getirinin de yerel getiri × kur değişimi olduğunu ölçer.
+
+İnceleme notlarından düzelenler (#847):
+- Azami kayıp sınırı testi durdurunca silinen işlemin takip eden stop kaydı da silinir; önceden işlem tablosu hata verebiliyordu.
+- Yeni paranın mumları yüklenirken açılan alarm formu eski paranın fiyatını yazmaz.
+- İlk iki mumun arası çok uzunsa geçerli `momentum_12_1` ayarı artık hata vermez; iki uzunluğu da kodda yazan eski sonuç "eski veri" sayılmaz.
+- Eksik açılış, çevrilen tabloda da o günün kuruyla önceki kapanıştır (yükleyici eksik açılışı zaten düzelttiği için ekranda görülmedi).

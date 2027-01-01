@@ -6,6 +6,7 @@ Damgalı kayıt veri düzeltmelerinden sonradır; kur düzeltmesinden önceki bi
 sürümde (`_STAMPED`) üretildiyse "eski"dir.
 """
 
+import ast
 import json
 import sqlite3
 from collections.abc import Collection
@@ -67,7 +68,20 @@ def no_pack(version: str | None) -> bool:
 @lru_cache(maxsize=8192)
 def code_reasons(code: str | None) -> frozenset[str]:
     """Kodun okuduğu adlara göre onu etkileyebilecek düzeltmeler (`NAMES`)."""
-    return frozenset(reason for reason, names in NAMES.items() if names_in(code or "", names))
+    found = {reason for reason, names in NAMES.items() if names_in(code or "", names)}
+    if WINDOWS in found and names_in(code, NAMES[WINDOWS]) == ["momentum_12_1"] and _own_lengths(code):
+        found.discard(WINDOWS)
+    return frozenset(found)
+
+
+def _own_lengths(code: str) -> bool:
+    """Her `momentum_12_1` iki uzunluğu da (0'dan büyük sayı) kendi mi yazıyor? Öyleyse hesabı G-2270'te değişmedi."""
+    nodes = list(ast.walk(ast.parse(code.strip())))
+    named = [node for node in nodes if "momentum_12_1" in (getattr(node, "attr", None), getattr(node, "id", None))]
+    calls = [node for node in nodes if isinstance(node, ast.Call) and node.func in named]
+    return len(calls) == len(named) and all(
+        len(given := [*call.args, *(item.value for item in call.keywords)]) == 2
+        and all(isinstance(value, ast.Constant) and value.value for value in given) for call in calls)
 
 
 def old_pack(version: str | None) -> bool:

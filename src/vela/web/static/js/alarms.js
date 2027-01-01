@@ -130,13 +130,18 @@ function readForm() {
 
 let levelCurrency = ''; // G-2258: seviye grafikte görünen paradadır ('' = sembolün kendi parası)
 
-/** Seviyenin yanında grafiğin parası; para değiştiyse eski paradaki seviye silinir ve true döner. */
+/** Seviyenin yanında grafiğin parası; para değiştiyse eski paradaki seviye silinir. */
 function followCurrency() {
-  if (state.currency === levelCurrency) return false;
+  if (state.currency === levelCurrency) return;
   $('alarm-seviye').value = '';
   levelCurrency = state.currency;
   $('alarm-para').textContent = levelCurrency ? `(${levelCurrency})` : '';
-  return true;
+}
+
+/** Boş seviyeye grafiğin son kapanışını yazar; yeni mumlar daha yüklenirken eski sembolün ya da paranın fiyatını yazmaz. */
+function fillLevel() {
+  const last = state.barsReady ? state.bars.at(-1) : null;
+  if (last && !$('alarm-seviye').value) $('alarm-seviye').value = last.close.toFixed(state.decimals ?? 2);
 }
 
 let prefilled = null; // forma grafikten yazılan sembol: kullanıcı elle başkasını yazdıysa dokunulmaz
@@ -145,14 +150,13 @@ function prefill() {
   $('alarm-sembol').value = state.symbol;
   prefilled = state.symbol;
   followCurrency();
-  const last = state.bars.at(-1);
-  if (last && !$('alarm-seviye').value) $('alarm-seviye').value = last.close.toFixed(state.decimals ?? 2);
+  fillLevel();
 }
 
 /** G-1194: alarm sekmesi açıkken grafikte başka sembole geçilince form da o sembole geçer (seviye: yeni son kapanış).
  * Eskiden form ilk sembolde kalıyor, alarm yanlış sembole kurulabiliyordu. Elle yazılmış sembol değişmez. */
 export function followChartSymbol() {
-  const changed = followCurrency();
+  followCurrency();
   if (prefilled === null || $('alarm-sembol').value.trim().toUpperCase() !== prefilled) return;
   if (state.symbol !== prefilled) { // sembol değişti: mumlar gelmeden (ya da hiç gelmese de) form eski sembolde kalmaz
     $('alarm-sembol').value = state.symbol;
@@ -160,9 +164,7 @@ export function followChartSymbol() {
     $('alarm-seviye').value = '';
     return;
   }
-  if (changed) return; // mumlar daha eski parada
-  const last = state.bars.at(-1); // yeni sembolün mumları geldi: seviye son kapanış
-  if (last && !$('alarm-seviye').value) $('alarm-seviye').value = last.close.toFixed(state.decimals ?? 2);
+  fillLevel(); // yeni sembolün mumları geldi: seviye son kapanış
 }
 
 function notify(count) {

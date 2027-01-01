@@ -188,6 +188,16 @@ def test_year_long_windows_follow_the_candle_length(prices, rule, year, month):
     pd.testing.assert_series_equal(chosen, 100 * (longer.shift(5) / longer.shift(30) - 1), check_names=False)
 
 
+def test_gap_in_the_first_bars_does_not_stop_a_valid_daily_length():
+    """İlk iki mumun arası bir ay: o mumlar aylık sanılır ve 12 aya 20 ay sığmaz; günlük 252 ve 20 yine hesaplanır."""
+    days = pd.bdate_range("2020-02-06", periods=300).insert(0, pd.Timestamp("2020-01-02"))
+    close = pd.Series(np.geomspace(100, 200, 301), days)
+    found = y.skip_momentum(close, short=20)
+    assert found.iloc[-1] == pytest.approx(100 * (close.iloc[-21] / close.iloc[-253] - 1)) and found.iloc[:3].isna().all()
+    with pytest.raises(ValueError):
+        y.skip_momentum(close, short=300)
+
+
 def test_weekly_trend_template_uses_ten_thirty_forty_weeks():
     """Yıl 252 değil 52 haftada dolar."""
     weeks = pd.date_range("2015-01-02", periods=150, freq="W-FRI")

@@ -94,6 +94,14 @@ def test_result_of_a_program_before_a_calculation_fix_is_labelled(client, db, re
     assert [rows[number] for number in numbers] == [labelled, labelled, None, None]
 
 
+@pytest.mark.parametrize("call, labelled", [
+    ("g.momentum_12_1(long=100, short=10)", False), ("g.momentum_12_1(100, 10)", False), ("g.momentum_12_1()", True),
+    ("g.momentum_12_1(long=100)", True), ("g.momentum_12_1(long=0, short=10)", True), ("g.momentum_12_1(p.uzun, 10)", True),
+    ("g.momentum_12_1(100, 10) + g.momentum_12_1()", True), ("g.momentum_12_1(100, 10) + g.trend_sablonu()", True)])
+def test_momentum_with_both_lengths_written_was_always_right(call, labelled):
+    assert (validity.WINDOWS in validity.code_reasons(f"def s(f, g, p):\n    return {call} > 0, None")) == labelled
+
+
 def test_stamped_record_has_no_label_and_nothing_else_changes(client, db):
     touched = entry("AKBNK.IS", code="g.issizlik_tr()")
     first = history.record_result(db, touched)
