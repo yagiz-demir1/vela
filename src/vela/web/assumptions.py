@@ -27,8 +27,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from vela.data.binance import HINDSIGHT
 from vela.data.cash import cash_series
 from vela.data.chart_currency import FX_SYMBOLS
+from vela.data.old_prices import CUTOVER
 from vela.data.rates import currency_of
-from vela.data.symbols import VOLATILITY_INDEXES, earns_short_interest, get_symbol
+from vela.data.share_counts import split_steps
+from vela.data.symbols import VOLATILITY_INDEXES, earns_short_interest, get_symbol, is_delisted
 from vela.engine.sessions import TIMING_TEXTS, half_days
 from vela.engine.market_rules import (cost_profile, describe_cost, liquidity_slippage, restrict_price_limits,
                                      restrict_shorts, trade_cost_bps, uses_liquidity)
@@ -53,6 +55,37 @@ class Measure(NamedTuple):
     options: dict
     risk_free: pd.Series | None
     notes: list[str]
+
+
+LATER_SPLIT = 1.4  # tablonun son gününde ham/düzeltilmiş oran bundan küçükse farkı sonraki birkaç yılın temettüsü sayılır
+
+
+def traded_close(symbol: str, prices: pd.DataFrame) -> pd.Series:
+    """`volume` ile çarpılınca o günün gerçek işlem tutarını veren kapanış (G-2130).
+
+    Hacim yalnız bölünmeye göre düzeltilmiştir, `close` temettüye göre de: sonraki her temettü eski günlerin tutarını küçültür,
+    kaymayı büyütürdü. Burada ham kapanış yalnız bölünmelere bölünür. Bölünme, ham/düzeltilmiş oranındaki büyük basamaktır
+    (`share_counts.split_steps`); küçük bedelsiz temettü sayılır, tutarda en çok %15, kaymada %5 yanıltır.
+
+    BIST'in İş Yatırım'dan gelen günlerinde (`CUTOVER` öncesi, borsadan çıkan hissede hepsi) hacim temettüye göre de
+    düzeltilmiştir, çarpım zaten sabit ölçektedir: birleşme günündeki kat kullanılır."""
+    close = prices["close"].astype(float)
+    turkish = symbol.upper().endswith(".IS")
+    if "raw_close" not in prices or (turkish and is_delisted(symbol)):
+        return close
+    ratio = (prices["raw_close"].astype(float) / close).where(lambda value: np.isfinite(value) & (value > 0)).ffill().bfill()
+    if ratio.isna().any():
+        return close
+    at, steps = split_steps(ratio.to_numpy(), np.ones(len(ratio)), True)
+    splits = np.ones(len(ratio))  # o günden sonraki bölünmelerin katı
+    for last_day, step in zip(at, steps):
+        splits[:last_day + 1] *= step
+    if not 1 / LATER_SPLIT < ratio.iloc[-1] < LATER_SPLIT:  # tablo bitince gelen bölünme: hacim ona göre de düzeltilmiş
+        splits *= ratio.iloc[-1]
+    level = ratio / splits
+    if turkish and (old := ratio.index < CUTOVER).any():
+        level = level.mask(old, 1.0 if old.all() else level[~old].iloc[0])
+    return close * level
 
 
 def liquidity_cost(symbol: str, prices: pd.DataFrame, currency: str,
@@ -80,7 +113,7 @@ def liquidity_cost(symbol: str, prices: pd.DataFrame, currency: str,
         rate = fx.reindex(fx.index.union(prices.index)).ffill().reindex(prices.index)  # o güne kadarki son kur
         if currency == "GBP" and symbol.upper().endswith(".L"):  # Yahoo sterlinli Londra hisselerini peni (GBp) ile verir
             rate = rate / 100.0
-    slip = liquidity_slippage(prices["close"], prices["volume"], rate, float(profile["slippage"]))
+    slip = liquidity_slippage(prices["close"], prices["volume"], rate, float(profile["slippage"]), traded_close(symbol, prices))
     return slip + float(profile["commission"]) + float(profile.get("tax", 0.0))
 
 

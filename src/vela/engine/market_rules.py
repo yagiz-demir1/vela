@@ -106,14 +106,15 @@ def spread_estimate_bps(sigma, dollar_volume):
 
 
 def liquidity_slippage(close: pd.Series, volume: pd.Series, usd_per_unit: pd.Series | None,
-                       base_bps: float) -> pd.Series:
+                       base_bps: float, traded: pd.Series | None = None) -> pd.Series:
     """Her gün için kayma (bps): max(base_bps, makas tahmini), tavanı MAX_SLIPPAGE_BPS.
 
     `close` ve `volume` aynı günler; `usd_per_unit` 1 birim fiyat parasının o günkü dolar değeri (None: zaten USD).
+    `traded`: işlem tutarının fiyatı, temettüden arındırılmamış kapanış (G-2130; verilmezse `close`).
     Gün t'nin değeri sadece t'den önceki günlerden hesaplanır.
     """
     close = close.astype(float)
-    turnover = close * volume.astype(float)  # eksik hacim (NaN) bilinmiyor sayılır: medyana girmez
+    turnover = (close if traded is None else traded.astype(float)) * volume.astype(float)  # eksik hacim (NaN) bilinmiyor sayılır: medyana girmez
     if usd_per_unit is not None:
         turnover = turnover * usd_per_unit.reindex(close.index)
     sigma = np.log(close).diff().rolling(LIQ_WINDOW, min_periods=LIQ_MIN_DAYS).std().shift(1)

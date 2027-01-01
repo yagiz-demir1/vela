@@ -86,7 +86,7 @@ def _placeholder(shares: float) -> bool:
     return digits == 1 or (digits == 2 and shares >= 1000)
 
 
-def _split_steps(raw: np.ndarray, close: np.ndarray, any_ratio: bool) -> tuple[np.ndarray, np.ndarray]:
+def split_steps(raw: np.ndarray, close: np.ndarray, any_ratio: bool) -> tuple[np.ndarray, np.ndarray]:
     """(bölünmeden önceki son mumun sırası, kat). `any_ratio` (BIST bedelsizi) değilse kat 2, 3/2 gibi basit bir oran
     olmalı: şirket bölünmesi (Altria 2008) fiyatı böler ama pay sayısını değiştirmez."""
     ratio = raw / close
@@ -194,7 +194,7 @@ def repair(records: list[dict], days: np.ndarray, raw: np.ndarray, close: np.nda
         return records
     bases = {r.get("basis") for r in records}
     any_ratio, restated = bases == {"yasal_sure"}, bases <= YAHOO_BASES
-    at, step = _split_steps(raw, close, any_ratio)
+    at, step = split_steps(raw, close, any_ratio)
     anchors = np.searchsorted(days, np.array([end for end, _, _ in counts], dtype="datetime64[D]"), side="right") - 1
     shares = np.array([count for _, _, count in counts])
     if any_ratio:
