@@ -1,7 +1,7 @@
 """G-2127: maliyet hesabının değişmez kuralları. Fiyatı, pozisyonu ve maliyeti Hypothesis seçer; motorlara dokunulmaz.
 
-Dört kural: geçmişi kesmek maliyeti değiştirmez, maliyet artınca sermaye hiçbir gün artmaz, hedef ağırlık değişmiyorsa maliyet
-yoktur, tek varlıklı portföy tek sembol motoruyla aynı sonucu verir.
+Dört kural: geçmişi kesmek maliyeti değiştirmez, maliyet artınca sermaye hiçbir gün artmaz, sermayenin tamamı tek
+varlıktayken hedef değişmiyorsa maliyet yoktur (bölünmüş portföyde dengeleme ödenir, G-2129), tek varlıklı portföy tek sembol motoruyla aynı sonucu verir.
 """
 
 import numpy as np
@@ -73,12 +73,21 @@ def test_a_higher_cost_never_gives_more_capital_on_one_symbol(case, cost, extra,
 
 @MANY
 @given(cases(), st.data())
-def test_unchanged_targets_cost_nothing(case, data):
-    """Hedefin değişmediği her gün, sermaye maliyetsiz hesaptaki kadar değişir (günlük dengeleme bugün ücretsizdir, B-4)."""
+def test_unchanged_targets_cost_only_the_pull_back(case, data):
+    """Hedefin değişmediği günde maliyet, kayan payları geri çekmenin maliyetidir (G-2129): nakitte ya da tek varlıkta 0,
+    bölünmüş portföyde en çok oran × payların o günkü kayması."""
     closes, weights, costs = case
     free, paid = run_portfolio(closes, weights), run_portfolio(closes, weights, costs)
     still = (weights.diff().fillna(weights).abs().sum(axis=1) == 0).to_numpy()
-    np.testing.assert_allclose(paid["returns"][still], free["returns"][still], atol=1e-12)
+    moves = closes.pct_change(fill_method=None).fillna(0.0)
+    grown = 1 + free["returns"]
+    drifted = weights.shift(1, fill_value=0.0) * (1 + moves)
+    drift = (drifted.div(grown, axis=0) - weights).abs()
+    rates = pd.DataFrame(costs).reindex(closes.index).fillna(0.0)[list(closes)] / 1e4
+    expected = grown * (1 - (drift * rates).sum(axis=1)) - 1
+    np.testing.assert_allclose(paid["returns"][still], expected[still], atol=1e-10)
+    whole = still & (weights.abs().max(axis=1) == 0).to_numpy()
+    np.testing.assert_allclose(paid["returns"][whole], free["returns"][whole], atol=1e-12)
 
 
 @MANY

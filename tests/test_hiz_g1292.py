@@ -10,6 +10,7 @@ float32 …) eski tablo yolundan gider. Toplam ağırlık sınırına (1 + 1e-12
 kadar yakın satır varsa karar eski tablo toplamıyla verilir. Ödünç maliyeti yokken takvim günleri hesaplanmaz.
 
 Eski kod (ana dalın 190653c kodu) bu dosyada `reference_run_backtest` ve `reference_run_portfolio` olarak durur.
+Çok varlıklı portföyde günlük dengelemenin maliyeti (G-2129) referansa aynı yalın biçimde eklendi: eski kod onu saymıyordu.
 Ölçülenler:
 
 1. Sonuç tablosu eskisiyle bit bit aynı (değerler, sütunlar, türler, günler): rastgele fiyat ve pozisyonlar; alım,
@@ -223,17 +224,9 @@ def reference_run_portfolio(
     else:
         port_returns = np.sum(w_v[:-1] * price_returns, axis=1)
 
-    # Ağırlık değişim maliyetleri
-    # 0. gün maliyeti: nakitten (0) ilk ağırlıklara geçiş
-    if np.ndim(cost_rate):  # varlık başına maliyet
-        costs = np.sum(cost_rate * np.abs(new_w - prev_w), axis=1)
-    else:  # tek oran: eski hesap (sonuç bit bit aynı)
-        costs = cost_rate * np.sum(np.abs(new_w - prev_w), axis=1)
-
     # Sermaye hesaplama (backtest.py logic: faktörlerin kümülatif çarpımı)
     # 1.0'dan başlar. Her gün: (1 - Ci) maliyeti ve (1 + Ri) getirisi.
     factors = np.empty(2 * n - 1)
-    factors[0] = 1.0 - costs[0]
     if n > 1:
         if cash_returns is not None:
             cash_v = cash_returns.to_numpy(dtype=float)
@@ -246,7 +239,22 @@ def reference_run_portfolio(
             factors[1::2] = 1.0 + port_returns
         if fixed_short:  # zarar sermayeyi bitirdiyse faiz geri getirmez
             factors[1::2][port_returns <= -1.0] = 0.0
-        factors[2::2] = np.maximum(1.0 - costs[1:], 0.0) if fixed_short else 1.0 - costs[1:]
+
+    # Payların işlemden önceki hâli: tek varlıkta dünkü ağırlık, portföyde fiyatla kaymış pay (G-2129)
+    portfolio_drifts = w_v.shape[1] != 1
+    if portfolio_drifts:
+        prev_w = np.ascontiguousarray(prev_w)  # toplama sırası (son bit) tablonun yerleşimine bağlı olmasın
+        for day in range(1, n):
+            if factors[2 * day - 1] > 0:
+                prev_w[day] = w_v[day - 1] * (1.0 + price_returns[day - 1]) / factors[2 * day - 1]
+    # Ağırlık değişim maliyetleri
+    # 0. gün maliyeti: nakitten (0) ilk ağırlıklara geçiş
+    if np.ndim(cost_rate):  # varlık başına maliyet
+        costs = np.sum(cost_rate * np.abs(new_w - prev_w), axis=1)
+    else:  # tek oran: eski hesap (sonuç bit bit aynı)
+        costs = cost_rate * np.sum(np.abs(new_w - prev_w), axis=1)
+    factors[0] = 1.0 - costs[0]
+    factors[2::2] = np.maximum(1.0 - costs[1:], 0.0) if fixed_short or portfolio_drifts else 1.0 - costs[1:]
 
     equity_values = np.cumprod(factors)[0::2]
     equity = pd.Series(equity_values, index=closes.index)

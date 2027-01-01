@@ -245,7 +245,7 @@ function strategyCell(item) {
   if (fromWorkshop(item)) box.append(item.promising ? element('small', 'yukari', 'umut veren') : element('small', '', 'zayıf'));
   if (item.validity?.state === 'eski') {
     const mark = element('small', 'uyari', 'eski veri');
-    mark.title = 'Bu testin verisi sonradan düzeldi; nedeni satırın özetinde';
+    mark.title = 'Bu testin verisi ya da hesabı sonradan düzeldi; nedeni satırın özetinde';
     box.append(mark);
   }
   cell.append(box);

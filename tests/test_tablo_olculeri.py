@@ -90,6 +90,16 @@ def test_mix_counts_opposite_trades_of_two_strategies_separately():
     assert pooled_profit_factor(closes, [0 * long], 0.0) is None and pooled_hit_rate(closes, [{"A": 0 * long["A"]}]) is None
 
 
+def test_mix_that_is_whole_in_one_symbol_pays_no_equalising():
+    """G-2129: iki strateji sermayeyi aynı sembolde böler: hesap tek varlıktadır ve pay kaymaz. Hesapta kullanılmayan başka
+    bir sembol olması kâr faktörünü değiştirmez."""
+    days = pd.bdate_range("2024-01-01", periods=6)
+    closes = pd.DataFrame({"A": [100.0, 110, 121, 100, 90, 95], "B": 50.0}, index=days)
+    half = pd.DataFrame({"A": [0.5, 0.5, 0.0, 0.5, 0.5, 0.0], "B": 0.0}, index=days)
+    alone = pooled_profit_factor(closes[["A"]], [half[["A"]]] * 2, 100.0)
+    assert alone > 0 and pooled_profit_factor(closes, [half, half], 100.0) == pytest.approx(alone, rel=1e-12)
+
+
 def test_mix_stopped_by_the_drawdown_limit_counts_only_the_trades_done(make):  # noqa: F811
     client, _, _ = make()
     sleeves = [{"code": MA, "symbol": "GARAN.IS"}, {"code": MA, "symbol": "AKBNK.IS"}]

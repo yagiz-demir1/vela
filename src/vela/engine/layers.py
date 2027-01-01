@@ -195,12 +195,14 @@ def third_fridays(first: float, last: float) -> np.ndarray:
 
 
 class LayerRun(NamedTuple):
-    """`contributions`: gün × katman (son sütun boştaki paranın faizi), o günkü getiriye katkı; toplamı `returns`tür."""
+    """`contributions`: gün × katman (son sütun boştaki paranın faizi), o günkü getiriye katkı; toplamı `returns`tür.
+    `resize`: gün × katman; günün sonunda hesap büyütülüp küçültülürse katmanın maliyeti, değişen sermayeye oranla (G-2129)."""
     returns: pd.Series
     equity: pd.Series
     contributions: np.ndarray
     trades: list[tuple[int, int, int]]  # (katman, ilk gün, son gün)
     stats: dict
+    resize: np.ndarray
 
 
 @dataclass
@@ -246,7 +248,7 @@ def run_layers(close: pd.Series, legs: list[Leg], cost_bps: "float | pd.Series" 
     rolling = [roll_days(index, leg.roll_months) if leg.kind == FUTURES else None for leg in legs]
     held = [_Held() for _ in legs]
     shares = np.zeros((n, len(legs) + 1))
-    equity = np.zeros(n)
+    equity, resize = np.zeros(n), np.zeros((n, len(legs)))
     trades: list[tuple[int, int, int]] = []
     calls: list[int] = []
     waiting = 0  # koşul doğru ama oynaklık verisi yok
@@ -396,6 +398,9 @@ def run_layers(close: pd.Series, legs: list[Leg], cost_bps: "float | pd.Series" 
         equity[i] = capital
         gross = sum(abs(held[at].units) for at, leg in enumerate(legs) if leg.kind != OPTION) * now
         peak_leverage = max(peak_leverage, gross / capital)
+        for at, leg in enumerate(legs):
+            size = abs(held[at].units) / capital
+            resize[i, at] = size * (leg.spread * cost_multiple * held[at].price if leg.kind == OPTION else costs[i] * now)
     else:
         trades += [(at, held[at].since, n - 1) for at in range(len(legs)) if held[at].units]
 
@@ -405,7 +410,7 @@ def run_layers(close: pd.Series, legs: list[Leg], cost_bps: "float | pd.Series" 
         "margin_calls": [index[i].date().isoformat() for i in calls], "peak_leverage": peak_leverage, "waiting": waiting,
         "open": still_open,  # (katman, ilk gün): son günün sonunda da elde
         "ruined": None if ruined is None else index[ruined].date().isoformat(),
-        "legs": [{"cost": pos.cost, "premium": pos.premium, "payoff": pos.payoff, "rolls": pos.rolls} for pos in held]})
+        "legs": [{"cost": pos.cost, "premium": pos.premium, "payoff": pos.payoff, "rolls": pos.rolls} for pos in held]}, resize)
 
 
 def _margin(legs: list[Leg], held: list[_Held], now: float) -> tuple[float, float]:

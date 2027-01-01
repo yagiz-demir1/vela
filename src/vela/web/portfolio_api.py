@@ -216,8 +216,10 @@ def rule_notes(body: PortfolioTest, locked: set, blocked: set, halted: pd.Timest
 def pooled_profit_factor(closes: pd.DataFrame, weights: list[pd.DataFrame], costs) -> float | None:
     """G-1460: kâr faktörü, toplu testin portföy özetindeki gibi (net getiri sermayeye katkıdır). Birden çok tablo
     verilirse işlemler ayrı sayılır (hesapta: her stratejinin payına düşen ağırlıklar; "İşlem" sayısıyla aynı işlemler)."""
-    rate = cost_rates(costs, closes)
-    return profit_factor(np.concatenate([net_trade_returns(closes, table, rate) for table in weights]))
+    rate, prices = cost_rates(costs, closes), closes.to_numpy(dtype=float)
+    account = sum(table.to_numpy(dtype=float) for table in weights)
+    growth = 1.0 + np.sum(account[:-1] * np.nan_to_num(prices[1:] / prices[:-1] - 1.0), axis=1)
+    return profit_factor(np.concatenate([net_trade_returns(closes, table, rate, growth=growth) for table in weights]))
 
 
 def pooled_hit_rate(closes: pd.DataFrame, sleeves: list[dict[str, pd.Series]]) -> float | None:
@@ -460,7 +462,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         survivors = [survivorship_text(target["index"], start, events, loaded.frames, target["current"])
                      for target in targets if target["index"]]
         notes += (survivors := list(dict.fromkeys(filter(None, survivors))))
-        notes.append("Paylar her gün korunur (günlük yeniden dengeleme). İki strateji aynı sembolde ters işlem "
+        notes.append("Paylar her gün eşitlenir, bunun maliyeti düşülür. İki strateji aynı sembolde ters işlem "
                      "yaparsa hesapta netleşir; işlem ve maliyet olmaz.")
         real_info, real_note = period_inflation(closes.index, cash_frames or measured_frames, body.assumptions)
         inflation = real_info["inflation"] if real_info else None

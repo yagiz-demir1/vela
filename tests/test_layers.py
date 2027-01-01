@@ -8,6 +8,7 @@ from vela.engine.backtest import run_backtest
 from vela.engine.layers import (cut_legs, konum, lagged_legs, layer_report, masked_legs, opsiyon, prepared_legs, roll_days,
                                 run_layers, spot, third_fridays, trade_days, trade_gains, vadeli)
 from vela.engine.options import REALIZED_TO_INDEX, option_price, strike_vol
+from vela.engine.portfolio import run_portfolio
 from vela.research.layered import Account, LayeredBook
 
 
@@ -307,6 +308,67 @@ def test_symbols_are_separate_accounts_with_equal_shares():
     assert LayeredBook(accounts).portfolio(inside)["returns"].tolist() == pytest.approx([0, 0.05, -0.05])
     inside.loc[inside.index[1:], "B"] = False  # B listeden çıktı: çıktığı günden sonraki getirisi sayılmaz
     assert LayeredBook(accounts).portfolio(inside)["returns"].tolist() == pytest.approx([0, 0.05, 0.10])
+
+
+@pytest.mark.parametrize("member", [False, True])
+def test_accounts_pay_to_keep_equal_shares(member):
+    """G-2129: hesapların payını her gün eşitlemek portföy motorundaki kadar öder; kıyas da o motordan geçer."""
+    closes = pd.DataFrame({name: noisy(seed=seed) for seed, name in enumerate("ABC")})
+    inside = pd.DataFrame(True, closes.index, closes.columns)
+    if member:
+        inside.loc[closes.index[300]:, "A"] = False
+        inside.loc[:closes.index[200], "B"] = False
+    accounts = {name: Account(closes[name], masked_legs(prepared_legs(spot(1.0), closes.index), inside[name].to_numpy()), 20)
+                for name in closes}
+    book, weights = LayeredBook(accounts), inside.div(inside.sum(axis=1), axis=0)
+    for multiple in (1, 2):
+        expected = run_portfolio(closes, weights, 20.0 * multiple)["equity"]
+        np.testing.assert_allclose(book.portfolio(inside, multiple)["equity"], expected, rtol=1e-4 if member else 1e-10)
+    assert expected.iloc[-1] < run_portfolio(closes, weights)["equity"].iloc[-1] * 0.99
+
+
+def test_resizing_an_account_costs_what_its_layers_cost():
+    """Nakitteki hesabın payı bedava değişir; 2 kat vadeli, alınıp satılan tutar kadar (iki kat) öder; opsiyon makasını öder."""
+    close = series([100.0] * 5)
+    assert run(close, spot(0.0), 20).resize.tolist() == [[0]] * 5
+    assert run(close, spot(0.5), 20).resize[:, 0] == pytest.approx([0.5 * 0.002] * 5, rel=0.01)
+    assert run(close, vadeli(-2.0), 20).resize[:, 0] == pytest.approx([2 * 0.002] * 5, rel=0.01)
+    option = run(close, opsiyon("satim", 95, 90, oynaklik=30, makas=10), 20)
+    premium = option.stats["legs"][0]["premium"]
+    assert option.resize[0, 0] == pytest.approx(0.10 * premium, rel=0.05) and premium > 0
+
+
+def test_shares_are_equalised_on_days_when_one_market_is_closed():
+    """Biri tatildeyken öteki oynar: kapalı borsanın payı da eşitlenir ve öder, portföy motorundaki (kıyastaki) gibi."""
+    first, second = noisy(seed=0), noisy(seed=1)
+    second = second[np.arange(len(second)) % 3 != 1]
+    closes = pd.DataFrame({"A": first, "B": second}).ffill()
+    accounts = {name: Account(close, prepared_legs(spot(1.0), close.index), 20) for name, close in (("A", first), ("B", second))}
+    inside = pd.DataFrame(True, closes.index, closes.columns)
+    expected = run_portfolio(closes, inside / 2, 20.0)["equity"]
+    np.testing.assert_allclose(LayeredBook(accounts).portfolio(inside)["equity"], expected, rtol=1e-10)
+
+
+def test_removed_trades_no_longer_pay_to_be_equalised():
+    """En iyi işlemler çıkarılınca kalan hesap, o günlerde nakitte duran hesapla aynı eşitleme maliyetini öder."""
+    closes = pd.DataFrame({name: noisy(seed=seed) for seed, name in enumerate("AB")})
+    held = pd.Series((np.arange(len(closes)) // 20 % 2 == 0).astype(float), closes.index)
+    inside = pd.DataFrame(True, closes.index, closes.columns)
+
+    def book(targets):
+        return LayeredBook({name: Account(closes[name], prepared_legs(spot(targets[name]), closes.index), 50) for name in closes})
+
+    whole = book({name: held for name in closes})
+    report = whole.without_best(inside)
+    gains = []
+    for name in closes:
+        run_ = whole.symbol_runs()[name]
+        gains += [(run_.contributions[first:end + 1, 0].sum(), name, first, end) for _, first, end in trade_days(run_)]
+    targets = {name: held.copy() for name in closes}
+    for _, name, first, end in sorted(gains, reverse=True)[:5]:
+        targets[name].iloc[first:end] = 0.0
+    left = book(targets).portfolio(inside)["equity"]
+    assert report["total_return"] == pytest.approx(left.iloc[-1] / left.iloc[0] - 1, rel=1e-9)
 
 
 def test_member_days_are_the_denominator_of_exposure_and_yearly_numbers():

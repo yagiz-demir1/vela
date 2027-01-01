@@ -40,7 +40,8 @@ def test_three_days_two_assets_with_costs_by_hand():
     c = 0.001
     day0 = 1 - c * 1.0                       # nakitten A'ya
     day1 = day0 * (1 + 1.0 * 0.10) * (1 - c * 1.0)   # A +%10 (dünün ağırlığıyla), sonra |−0.5| + |−0.5| değişim
-    day2 = day1 * (1 + 0.5 * 0.10 + (-0.5) * (-0.20)) * (1 - c * 1.0)
+    # G-2129: satılan tutar fiyatla kaymış paydır: A 0,5 → 0,55, B −0,5 → −0,40; sermaye 1,15 katına çıktı
+    day2 = day1 * (1 + 0.5 * 0.10 + (-0.5) * (-0.20)) * (1 - c * (0.55 + 0.40) / 1.15)
     np.testing.assert_allclose(result["equity"].to_numpy(), [day0, day1, day2], rtol=1e-12)
     np.testing.assert_allclose(result["returns"].iloc[1:].to_numpy(),
                                result["equity"].pct_change().iloc[1:].to_numpy(), rtol=1e-12)
