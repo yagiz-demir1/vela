@@ -8,7 +8,8 @@ bedavaydı: maliyet yalnız hedef değişince yazılıyordu. Artık maliyet, kap
 - Katmanlı strateji (`research/layered.py`) kendi hesabını tutuyordu, orada da eklendi; yoksa kıyası öder, kendisi ödemezdi.
 - Yarım günlük ve saatlik adımlarda dengeleme günde bir kez, son adımda sayılır. Her adımda sayılsaydı aynı pozisyon
   saatlik testte al-tuttan pahalıya gelirdi.
-- Kâr faktörü ve "en iyi 5 işlem olmasaydı" ölçümü de aynı maliyeti işlemlere yazar.
+- Kâr faktörü ve "en iyi 5 işlem olmasaydı" ölçümü de aynı maliyeti işlemlere yazar; karmada payların
+  kayması stratejinin değil bütün hesabın getirisine göredir.
 - Maliyet 0 iken, sermayenin tamamı tek varlıktayken ve tek sembollü testte sonuç değişmedi.
 
 Ölçüm (2013 – 28.11.2024, yıllık getiri, puan; son dönem açılmadı):

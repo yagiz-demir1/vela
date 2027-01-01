@@ -45,6 +45,8 @@ RULES = [  # (neden, etiketlenen kayıt, aynı kuralın dışında kalan kayıt)
      entry("ABD", kind="capraz", detail={"rows": [{"symbol": "AAPL"}, {"symbol": "KO"}]})),
     (validity.REBALANCING, entry("ABD", kind="toplu", detail={"rows": [{"symbol": "AAPL"}, {"symbol": "KO"}]}),
      {**entry("ABD", kind="toplu", detail={"rows": [{"symbol": "AAPL"}, {"symbol": "KO"}]}), "cost_bps": 0}),
+    (validity.REBALANCING, {**entry("ABD", kind="toplu", detail={"rows": [{"symbol": "AAPL"}, {"symbol": "KO"}]}),
+                            "cost_bps": 0, "assumptions": {"costs": "market"}}, entry("AAPL")),
     (validity.MACRO, entry("AAPL", code="return g.enflasyon_us() < 3, None"), entry("AAPL", code="return g.enflasyon_tr() < 3, None")),
 ]
 

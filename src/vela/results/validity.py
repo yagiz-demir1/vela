@@ -5,6 +5,7 @@
 Damgalı kayıt program düzeltmelerinden sonradır; yalnız kur düzeltmesinden önceki bir fiyat paketiyle üretildiyse "eski"dir.
 """
 
+import json
 import sqlite3
 from contextlib import closing
 from datetime import datetime, timezone
@@ -59,6 +60,13 @@ def old_pack(version: str | None) -> bool:
     return any(part[:1].isdigit() and part[:10] < FX_FIXED_PACK for part in (version or "").split(" → "))
 
 
+def _paid(row: dict) -> bool:
+    """Test maliyetli miydi? Piyasaya göre maliyette yazılan `cost_bps` kullanılmaz."""
+    assumed = row.get("assumptions") or {}
+    assumed = json.loads(assumed) if isinstance(assumed, str) else assumed
+    return bool(row["cost_bps"]) or assumed.get("costs", "fixed") != "fixed"
+
+
 def label(row: dict, symbols: list[str], converted: bool, macro: bool) -> dict | None:
     """Kaydın etiketi: {"state": "eski" | "bilinmiyor", "reasons": [...]}; düzeltmelerin dokunmadığı damgalı kayıtta None.
 
@@ -79,6 +87,6 @@ def label(row: dict, symbols: list[str], converted: bool, macro: bool) -> dict |
         reasons.append(BIST)
     if macro:
         reasons.append(MACRO)
-    if len(symbols) > 1 and row["cost_bps"] and row.get("kind") != "capraz":  # çapraz testte portföy yoktur, her sembol tek başınadır
+    if len(symbols) > 1 and _paid(row) and row.get("kind") != "capraz":  # çapraz testte portföy yoktur, her sembol tek başınadır
         reasons.append(REBALANCING)
     return {"state": "eski" if reasons else "bilinmiyor", "reasons": reasons}

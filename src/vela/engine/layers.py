@@ -196,7 +196,7 @@ def third_fridays(first: float, last: float) -> np.ndarray:
 
 class LayerRun(NamedTuple):
     """`contributions`: gün × katman (son sütun boştaki paranın faizi), o günkü getiriye katkı; toplamı `returns`tür.
-    `resize`: günün sonunda hesabın bütün katmanlarını büyütüp küçültmenin maliyeti, değişen tutara oranla (G-2129)."""
+    `resize`: gün × katman; günün sonunda hesap büyütülüp küçültülürse katmanın maliyeti, değişen sermayeye oranla (G-2129)."""
     returns: pd.Series
     equity: pd.Series
     contributions: np.ndarray
@@ -248,7 +248,7 @@ def run_layers(close: pd.Series, legs: list[Leg], cost_bps: "float | pd.Series" 
     rolling = [roll_days(index, leg.roll_months) if leg.kind == FUTURES else None for leg in legs]
     held = [_Held() for _ in legs]
     shares = np.zeros((n, len(legs) + 1))
-    equity, resize = np.zeros(n), np.zeros(n)
+    equity, resize = np.zeros(n), np.zeros((n, len(legs)))
     trades: list[tuple[int, int, int]] = []
     calls: list[int] = []
     waiting = 0  # koşul doğru ama oynaklık verisi yok
@@ -398,8 +398,9 @@ def run_layers(close: pd.Series, legs: list[Leg], cost_bps: "float | pd.Series" 
         equity[i] = capital
         gross = sum(abs(held[at].units) for at, leg in enumerate(legs) if leg.kind != OPTION) * now
         peak_leverage = max(peak_leverage, gross / capital)
-        spreads = sum(leg.spread * abs(pos.units) * pos.price for leg, pos in zip(legs, held) if leg.kind == OPTION)
-        resize[i] = (costs[i] * gross + cost_multiple * spreads) / capital
+        for at, leg in enumerate(legs):
+            size = abs(held[at].units) / capital
+            resize[i, at] = size * (leg.spread * cost_multiple * held[at].price if leg.kind == OPTION else costs[i] * now)
     else:
         trades += [(at, held[at].since, n - 1) for at in range(len(legs)) if held[at].units]
 
