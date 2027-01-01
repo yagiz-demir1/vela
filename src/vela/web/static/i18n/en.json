@@ -4952,6 +4952,7 @@
     "Kur kapanışları 01.01.2027'de düzeldi.": "Currency closes were corrected on 01.01.2027.",
     "08.02.2023 BIST seansı iptal edilmişti, artık hesaba girmiyor.": "The BIST session of 08.02.2023 had been cancelled and no longer counts.",
     "Enflasyon, işsizlik ya da büyüme verisi açıklanmadan önce görünüyordu.": "Inflation, unemployment or growth data was visible before its release.",
+    "Tek sembolde kısmi pozisyon her gün hedefe çekilirken yapılan alım satım maliyetsiz sayılıyordu.": "The trades that kept a partial position in one symbol on target every day were counted as free.",
     "Portföy payları her gün eşitlenirken yapılan alım satım maliyetsiz sayılıyordu.": "The trades that kept portfolio shares equal every day were counted as free.",
     "veri sürümü bilinmiyor": "data version unknown",
     "Bu testin verisi ya da hesabı sonradan düzeldi; nedeni satırın özetinde": "The data or calculation behind this test was corrected later; the reason is in the row's summary",

@@ -1,7 +1,7 @@
 """Hızlandırılmış (vektörel) hesapların eski döngülü hâllerle aynı sonucu verdiğini doğrular (2026-11-29).
 
 Aşağıdaki `_ref_*` fonksiyonları, hızlandırmadan önceki kodun birebir kopyasıdır (G-1070: açığa satışta sabit adet
-kuralı `_ref_run_backtest`'e de eklendi). Yeni kod her rastgele
+kuralı, G-2249: kısmi alımda günlük dengeleme `_ref_run_backtest`'e de eklendi). Yeni kod her rastgele
 girdide bunlarla aynı sonucu vermeli: backtest, işlem sayısı, durum koruyan pozisyonlar ve göstergeler
 bit bit aynı; isabet oranı aynı (kârlı/kârsız sınıflaması değişmez).
 """
@@ -38,7 +38,9 @@ def _ref_run_backtest(close, positions, cost_bps=0.0):
             held = target * before / (1.0 + target * (before - 1.0))
             closing = target * now / (1.0 + target * (now - 1.0))
         current_equity *= (1.0 + held * price_ret)
-        pos_change = abs(positions.iloc[i] - closing) if positions.iloc[i] != target else 0.0
+        if 0 < target < 1:  # G-2249: kısmi alımda fiyatın kaydırdığı pay da geri çekilir
+            closing = target * (1.0 + price_ret) / (1.0 + held * price_ret)
+        pos_change = abs(positions.iloc[i] - closing) if positions.iloc[i] != target or 0 < target < 1 else 0.0
         if positions.iloc[i] != target:
             entry = close.iloc[i]
         current_equity *= (1.0 - cost_rate * pos_change)

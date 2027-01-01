@@ -5,7 +5,7 @@ fiyat oynadıkça pozisyonun sermayeye oranı hedeften uzaklaşır (fiyat düş�
 oranı her gün maliyetsiz olarak hedefe geri çekiyordu ve sonuç işlem listesini tutmuyordu.
 
 Oranı sadece fiyat değiştirir; nakit faizi ve ödünç maliyeti sermayeyi değiştirir, oranı değiştirmez (yaklaşım).
-Alım pozisyonları burada değişmez: 1 zaten sabit adettir, 0 ile 1 arası eskisi gibi her gün hedefte tutulur.
+Alım pozisyonları burada değişmez: 1 zaten sabit adettir, 0 ile 1 arası her gün hedefte tutulur (`rebalancing`).
 """
 
 import numpy as np

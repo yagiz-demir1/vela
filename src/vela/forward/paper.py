@@ -45,6 +45,7 @@ from vela.data.rates import currency_of
 from vela.data.symbols import display_name, earns_short_interest, get_symbol
 from vela.engine.orders import Orders, fills_by_day, orders_on, run_orders
 from vela.engine.market_rules import block_locked_trades, has_price_limits, locked_days, restrict_shorts, trade_cost_bps
+from vela.engine.rebalancing import single_before_trade
 from vela.engine.shorting import carried_weights, price_factors
 from vela.data.atomic import atomic_write_text
 
@@ -403,15 +404,19 @@ class Carry(NamedTuple):
     short_interest: bool
 
 
-def daily_growth(positions: np.ndarray, returns: np.ndarray, cost: float | np.ndarray, carry: Carry | None = None) -> np.ndarray:
+def daily_growth(positions: np.ndarray, returns: np.ndarray, cost: float | np.ndarray, carry: Carry | None = None,
+                 ends: np.ndarray | None = None) -> np.ndarray:
     """Gün gün sermaye çarpanı. Pozisyonlar günlerin kapanışında alınır: i. günün getirisi (i-1). günün pozisyonuyla;
-    maliyet değişim kadar. Açığa satışta adet motordaki gibi sabittir (G-1070); nakit ve ödünç de motordaki gibi (G-2153)."""
+    maliyet değişim kadar. Açığa satışta adet motordaki gibi sabittir (G-1070); kısmi alım pozisyonunun dengelenmesi (G-2249), nakit ve
+    ödünç de motordaki gibi (G-2153). `ends`: satırlar gün parçalarıysa günün son parçası mı (`rebalancing.day_ends`)."""
     before, held = carried_weights(np.cumprod(1.0 + returns), positions)
     taken = np.concatenate(([0.0], held[:-1]))
     growth = price_factors(taken, returns)
     if carry is not None:
         used = taken if carry.short_interest else np.abs(np.concatenate(([0.0], positions[:-1])))
         growth = np.where(growth > 0, growth + (1.0 - used) * carry.idle, 0.0)
+    before = single_before_trade(np.asarray(positions, dtype=float), returns[1:], growth[1:], before, ends)
+    if carry is not None:
         growth = growth * np.maximum(1.0 - np.maximum(-taken, 0.0) * carry.borrow, 0.0)
     return growth * np.maximum(1.0 - cost * np.abs(held - before), 0.0)
 
@@ -439,7 +444,8 @@ def order_growth(positions: np.ndarray, returns: np.ndarray, closes: np.ndarray,
         idle, borrow = np.zeros(len(held)), np.zeros(len(held))
         idle[starts], borrow[starts] = carry.idle, carry.borrow
         carry = carry._replace(idle=idle, borrow=borrow)
-    return np.multiply.reduceat(daily_growth(np.array(held), np.array(moves), cost, carry), starts)
+    ends = np.isin(np.arange(1, len(held) + 1), [*starts, len(held)])
+    return np.multiply.reduceat(daily_growth(np.array(held), np.array(moves), cost, carry, ends), starts)
 
 
 def row_fills(rows: pd.DataFrame) -> list[list]:

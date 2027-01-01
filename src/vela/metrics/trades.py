@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 
 from vela.engine.mixed_cash import per_asset
-from vela.engine.rebalancing import day_ends, weights_before_trade
+from vela.engine.rebalancing import day_ends, single_before_trade, weights_before_trade
 from vela.engine.shared import once, same_inputs
 from vela.engine.shorting import carried_weights, price_factors
 
@@ -89,20 +89,22 @@ def _gain_parts(prices: np.ndarray, held: np.ndarray, cost_rate, ends: np.ndarra
     """Kazancın nakde ve ödünce bağlı olmayan kısmı (G-1296), gün × varlık: (işlem maliyeti, o günkü ağırlığın ertesi
     güne kadarki fiyat katkısı [son gün yok], taşınan ağırlıklar).
 
-    Tek varlıkta açığa satış motordaki gibi sabit adetle ölçülür (G-1070); çok varlıkta payı her gün hedefe geri çekmenin
+    Tek varlıkta açığa satış motordaki gibi sabit adetle ölçülür (G-1070); alımda payı her gün hedefe geri çekmenin
     maliyeti de işlemindir (G-2129, boştaki paranın faizi sayılmadan). `ends`: `rebalancing.day_ends`; `growth`: hesabın günlük çarpanı, tablo onun yalnız bir kısmıysa."""
     size = np.abs(held)
     signs = np.sign(held)
     price_returns = np.nan_to_num(prices[1:] / prices[:-1] - 1.0)
     before = np.vstack([np.zeros((1, held.shape[1])), held[:-1]])
     kept = np.sign(before) == signs  # aynı işlem sürüyor: sadece büyüklük değişiminin maliyeti
+    grown = 1.0 + np.sum(held[:-1] * price_returns, axis=1) if growth is None else growth
     if held.shape[1] > 1:
-        grown = 1.0 + np.sum(held[:-1] * price_returns, axis=1) if growth is None else growth
         before = weights_before_trade(held, price_returns, grown, ends)
     carried = held
     if held.shape[1] == 1 and (held < 0).any():
         before_one, carried_one = carried_weights(prices[:, 0], held[:, 0])
         before, carried = before_one[:, None], carried_one[:, None]
+    if held.shape[1] == 1:
+        before = single_before_trade(held[:, 0], price_returns[:, 0], grown, before[:, 0], ends)[:, None]
     rate = np.broadcast_to(np.asarray(cost_rate, dtype=float), held.shape)
     cost = rate * np.where(kept, np.abs(carried - before), size)
     closing = signs[1:] != signs[:-1]

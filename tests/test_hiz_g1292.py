@@ -40,6 +40,29 @@ from vela.engine.shorting import carried_weights, price_factors
 
 # ---------- eski kod (ana dalın 190653c kodu) ----------
 
+@np.errstate(all="ignore")  # uyarıları motorun kendi işlemleri verir
+def reference_drift(targets: np.ndarray, moves: np.ndarray, growth: np.ndarray, before: np.ndarray, trades_at: np.ndarray) -> np.ndarray:
+    """G-2249: kısmi alım pozisyonunun işlemden önceki payı, nokta nokta. `trades_at`: kaymanın geri çekildiği noktalar."""
+    before, owed, paid = before.copy(), 0.0, 0.0
+    for i in range(1, len(targets)):
+        held = targets[i - 1]
+        drifted = held * (1.0 + moves[i - 1]) / growth[i - 1] if growth[i - 1] > 0 else held
+        owed += drifted - held
+        trades = trades_at[i] or targets[i] != held
+        if 0 < held < 1 and before[i] != 0:
+            before[i] = drifted if trades_at.all() else held + owed - paid if trades else targets[i]
+        if trades:
+            paid = owed
+    return before
+
+
+def reference_day_ends(index: pd.Index) -> np.ndarray:
+    if not isinstance(index, pd.DatetimeIndex):
+        return np.ones(len(index), dtype=bool)
+    days = index.normalize()
+    return np.array([index.is_normalized or i + 1 == len(days) or days[i + 1] != days[i] for i in range(len(days))])
+
+
 def reference_run_backtest(
     close: pd.Series,
     positions: pd.Series,
@@ -93,10 +116,10 @@ def reference_run_backtest(
         rest_rate = cost_rate[1:] if np.ndim(cost_rate) else cost_rate
         factors[0] = 1.0 - first_rate * abs(pos_v[0])  # 0. gün: nakitten ilk pozisyona geçiş maliyeti
         price_ret = close_v[1:] / close_v[:-1] - 1.0
-        before, held, after = pos_v[:-1], pos_v[:-1], pos_v[1:]
+        before_all, held, after = np.concatenate(([0.0], pos_v[:-1])), pos_v[:-1], pos_v[1:]
         if (pos_v < 0).any():
             before_all, held_all = carried_weights(close_v, pos_v)
-            before, held, after = before_all[1:], held_all[:-1], held_all[1:]
+            held, after = held_all[:-1], held_all[1:]
             growth = price_factors(held, price_ret)
             idle = 0.0 if cash_returns is None else (
                 1.0 - (held if short_interest else np.abs(pos_v[:-1]))) * cash_returns.to_numpy(dtype=float)[1:]
@@ -106,6 +129,7 @@ def reference_run_backtest(
         else:
             cash_v = cash_returns.to_numpy(dtype=float)[1:]
             factors[1::2] = 1.0 + pos_v[:-1] * price_ret + (1.0 - np.abs(pos_v[:-1])) * cash_v
+        before = reference_drift(pos_v, price_ret, factors[1::2], before_all, reference_day_ends(close.index))[1:]
         if borrow_bps > 0:  # 0'da çarpan eklenmez: sonuç eskisiyle bit bit aynı kalır
             factors[1::2] *= 1.0 - np.maximum(-held, 0.0) * borrow_rate * calendar_days
         factors[2::2] = 1.0 - rest_rate * np.abs(after - before)
@@ -142,20 +166,28 @@ def reference_run_backtest(
 
             overnight = 1.0 + pprev_pos[1:] * ov_ret
             day_rate = cost_rate[1:] if np.ndim(cost_rate) else cost_rate  # açılıştaki işlem o günün değeri
-            cost = 1.0 - day_rate * np.abs(prev_pos[1:] - pprev_pos[1:])
+            before = pprev_pos[1:]
             intraday = 1.0 + prev_pos[1:] * id_ret + (1.0 - np.abs(prev_pos[1:])) * nakit_v[1:]
             held = prev_pos[1:]
             if (pos_v < 0).any():  # fiyat noktaları: c0, o1, c1, o2, c2 …; işlem sadece açılışta
                 points = np.concatenate((close_v[:1], np.column_stack((open_v[1:], close_v[1:])).ravel()))
                 targets = np.concatenate(([0.0], np.repeat(prev_pos[1:], 2)))
                 before, after = carried_weights(points, targets)
-                held = after[1::2]
+                before, held = before[1::2], after[1::2]
                 overnight = price_factors(after[:-1:2], ov_ret)
-                cost = np.maximum(1.0 - day_rate * np.abs(held - before[1::2]), 0.0)
                 growth = price_factors(held, id_ret)
                 idle = 1.0 - (held if short_interest else np.abs(prev_pos[1:]))
                 intraday = np.where(growth > 0, growth + idle * nakit_v[1:], 0.0)
 
+            def steps(first, at_open, at_close):  # G-2249: hedef açılışta değişir, kısmi alımın kayması kapanışta geri çekilir
+                return np.concatenate((first, np.column_stack((at_open, at_close)).ravel()))
+
+            ends = reference_day_ends(close.index)[1:]
+            drifted = reference_drift(steps([0.0], prev_pos[1:], prev_pos[1:]), steps([], ov_ret, id_ret), steps([], overnight, intraday),
+                                      steps([0.0], before, prev_pos[1:]), steps([True], np.zeros(n - 1, dtype=bool), ends))
+            partial = (prev_pos[1:] > 0) & (prev_pos[1:] < 1)
+            cost = np.maximum(1.0 - day_rate * np.abs(held - drifted[1::2]), 0.0) * np.maximum(
+                1.0 - day_rate * np.where(partial, np.abs(prev_pos[1:] - drifted[2::2]), 0.0), 0.0)
             day_factors[1:] = overnight * cost * intraday
             if borrow_bps > 0:  # gün içi taşınan pozisyon s_{i-1}
                 day_factors[1:] *= np.maximum(1.0 - np.maximum(-held, 0.0) * borrow_rate * calendar_days, 0.0)
@@ -240,13 +272,15 @@ def reference_run_portfolio(
         if fixed_short:  # zarar sermayeyi bitirdiyse faiz geri getirmez
             factors[1::2][port_returns <= -1.0] = 0.0
 
-    # Payların işlemden önceki hâli: tek varlıkta dünkü ağırlık, portföyde fiyatla kaymış pay (G-2129)
+    # Payların işlemden önceki hâli: fiyatla kaymış pay (portföyde G-2129, tek varlıkta kısmi alım G-2249)
     portfolio_drifts = w_v.shape[1] != 1
     if portfolio_drifts:
         prev_w = np.ascontiguousarray(prev_w)  # toplama sırası (son bit) tablonun yerleşimine bağlı olmasın
         for day in range(1, n):
             if factors[2 * day - 1] > 0:
                 prev_w[day] = w_v[day - 1] * (1.0 + price_returns[day - 1]) / factors[2 * day - 1]
+    elif n > 1:
+        prev_w = reference_drift(w_v[:, 0], price_returns[:, 0], factors[1::2], prev_w[:, 0], reference_day_ends(closes.index))[:, None]
     # Ağırlık değişim maliyetleri
     # 0. gün maliyeti: nakitten (0) ilk ağırlıklara geçiş
     if np.ndim(cost_rate):  # varlık başına maliyet
