@@ -8,6 +8,7 @@ from vela.engine.backtest import run_backtest
 from vela.engine.layers import (cut_legs, konum, lagged_legs, layer_report, masked_legs, opsiyon, prepared_legs, roll_days,
                                 run_layers, spot, third_fridays, trade_days, trade_gains, vadeli)
 from vela.engine.options import REALIZED_TO_INDEX, option_price, strike_vol
+from vela.engine.portfolio import run_portfolio
 from vela.research.layered import Account, LayeredBook
 
 
@@ -307,6 +308,34 @@ def test_symbols_are_separate_accounts_with_equal_shares():
     assert LayeredBook(accounts).portfolio(inside)["returns"].tolist() == pytest.approx([0, 0.05, -0.05])
     inside.loc[inside.index[1:], "B"] = False  # B listeden çıktı: çıktığı günden sonraki getirisi sayılmaz
     assert LayeredBook(accounts).portfolio(inside)["returns"].tolist() == pytest.approx([0, 0.05, 0.10])
+
+
+@pytest.mark.parametrize("member", [False, True])
+def test_accounts_pay_to_keep_equal_shares(member):
+    """G-2129: hesapların payını her gün eşitlemek portföy motorundaki kadar öder; kıyas da o motordan geçer."""
+    closes = pd.DataFrame({name: noisy(seed=seed) for seed, name in enumerate("ABC")})
+    inside = pd.DataFrame(True, closes.index, closes.columns)
+    if member:
+        inside.loc[closes.index[300]:, "A"] = False
+        inside.loc[:closes.index[200], "B"] = False
+    accounts = {name: Account(closes[name], masked_legs(prepared_legs(spot(1.0), closes.index), inside[name].to_numpy()), 20)
+                for name in closes}
+    book, weights = LayeredBook(accounts), inside.div(inside.sum(axis=1), axis=0)
+    for multiple in (1, 2):
+        expected = run_portfolio(closes, weights, 20.0 * multiple)["equity"]
+        np.testing.assert_allclose(book.portfolio(inside, multiple)["equity"], expected, rtol=1e-4 if member else 1e-10)
+    assert expected.iloc[-1] < run_portfolio(closes, weights)["equity"].iloc[-1] * 0.99
+
+
+def test_resizing_an_account_costs_what_its_layers_cost():
+    """Nakitteki hesabın payı bedava değişir; 2 kat vadeli, alınıp satılan tutar kadar (iki kat) öder; opsiyon makasını öder."""
+    close = series([100.0] * 5)
+    assert run(close, spot(0.0), 20).resize.tolist() == [0] * 5
+    assert run(close, spot(0.5), 20).resize == pytest.approx([0.5 * 0.002] * 5, rel=0.01)
+    assert run(close, vadeli(-2.0), 20).resize == pytest.approx([2 * 0.002] * 5, rel=0.01)
+    option = run(close, opsiyon("satim", 95, 90, oynaklik=30, makas=10), 20)
+    premium = option.stats["legs"][0]["premium"]
+    assert option.resize[0] == pytest.approx(0.10 * premium, rel=0.05) and premium > 0
 
 
 def test_member_days_are_the_denominator_of_exposure_and_yearly_numbers():

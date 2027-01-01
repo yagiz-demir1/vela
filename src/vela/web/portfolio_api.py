@@ -460,7 +460,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         survivors = [survivorship_text(target["index"], start, events, loaded.frames, target["current"])
                      for target in targets if target["index"]]
         notes += (survivors := list(dict.fromkeys(filter(None, survivors))))
-        notes.append("Paylar her gün korunur (günlük yeniden dengeleme). İki strateji aynı sembolde ters işlem "
+        notes.append("Paylar her gün eşitlenir, bunun maliyeti düşülür. İki strateji aynı sembolde ters işlem "
                      "yaparsa hesapta netleşir; işlem ve maliyet olmaz.")
         real_info, real_note = period_inflation(closes.index, cash_frames or measured_frames, body.assumptions)
         inflation = real_info["inflation"] if real_info else None

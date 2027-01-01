@@ -1,4 +1,4 @@
-"""Sonradan düzeltilen veriyle üretilmiş sonuçların etiketi (G-2124). Kayıt ve rakamları değişmez, silinmez.
+"""Sonradan düzeltilen veriyle ya da hesapla üretilmiş sonuçların etiketi (G-2124). Kayıt ve rakamları değişmez, silinmez.
 
 - "eski": bilinen bir veri düzeltmesi bu testi etkileyebilir; `reasons` hangisi olduğunu yazar,
 - "bilinmiyor": etkilenen bir düzeltme yok, ama kaydın sürüm damgası da (G-2123) yok; ya da kurlu test fiyat paketi olmadan yapıldı.
@@ -21,6 +21,7 @@ MACRO_NAMES = frozenset(("enflasyon_us", "enflasyon_de", "enflasyon_uk", "reel_u
                          "issizlik_uk", "buyume_tr", "buyume_us", "buyume_de"))
 FX = "Kur kapanışları 01.01.2027'de düzeldi."
 BIST = "08.02.2023 BIST seansı iptal edilmişti, artık hesaba girmiyor."
+REBALANCING = "Portföy payları her gün eşitlenirken yapılan alım satım maliyetsiz sayılıyordu."  # G-2129
 MACRO = "Enflasyon, işsizlik ya da büyüme verisi açıklanmadan önce görünüyordu."
 
 
@@ -78,4 +79,6 @@ def label(row: dict, symbols: list[str], converted: bool, macro: bool) -> dict |
         reasons.append(BIST)
     if macro:
         reasons.append(MACRO)
+    if len(symbols) > 1 and row["cost_bps"] and row.get("kind") != "capraz":  # çapraz testte portföy yoktur, her sembol tek başınadır
+        reasons.append(REBALANCING)
     return {"state": "eski" if reasons else "bilinmiyor", "reasons": reasons}

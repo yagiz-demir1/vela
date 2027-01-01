@@ -3,7 +3,7 @@
 Bir adayın değerlendirmesi portföy hesabını (`run_portfolio`) aynı fiyat ve ağırlık tablosuyla birkaç kez çalıştırır:
 asıl ölçüm, iki kat maliyetle ölçüm ve atölyede bunların öteki nakit varsayımıyla yinelenmesi (strateji için dört,
 al-tut için dört çağrı). Çağrılar arasında değişen yalnız maliyet ve nakittir; ağırlık kontrolleri, günlük fiyat
-değişimleri, portföyün günlük getirisi ve ağırlık değişimleri (devir) aynıdır ama her çağrıda yeniden hesaplanıyordu.
+değişimleri ve portföyün günlük getirisi aynıdır ama her çağrıda yeniden hesaplanıyordu.
 `run_portfolio(shared=…)` bu kısmı verilen sözlükte saklar; değerlendirme strateji ve al-tut için birer sözlük tutar.
 Vadeli sembol yokken sütun adları da aranmaz. Ölçüm (25.12.2026, 6.500 gün, bir adayın değerlendirmesi, en kısa süre):
 90 sembol 378 → 294 ms, 5 sembol 47 → 40 ms, tek sembol 30 → 27 ms; cevaplar eski kodla (ana dal 01aac5f) bit bit aynı.
@@ -13,7 +13,7 @@ Eski kod `tests/test_hiz_g1292.py`'deki `reference_run_portfolio`'dur. Ölçüle
 1. Paylaşılan hazırlıkla her sonuç eski kodla bit bit aynı: 480 rastgele portföy, her biri art arda değişen maliyet,
    nakit ve vadeli sembollerle (iki sırayla); olağan dışı girdilerde sonuç ya da hata, ilk çağrıda uyarılar da.
 2. Hata veren çağrı hazırlığı bozmaz: aynı sözlükle sonraki çağrılar eski kodla aynı sonucu ya da hatayı verir.
-3. İş sayısı: aynı sözlükle art arda çağrılarda kontroller, günlük getiri ve devir bir kez hesaplanır; bir adayın
+3. İş sayısı: aynı sözlükle art arda çağrılarda kontroller ve günlük getiri bir kez hesaplanır; bir adayın
    değerlendirmesinde ve atölyede portföy hazırlığı üç kez yapılır (strateji, al-tut, en iyi işlemler olmadan),
    katmanlı stratejide bir kez (al-tut).
 4. Saklanan diziler ve girdi tabloları sonraki çağrılarla değişmez.
@@ -140,11 +140,11 @@ def test_runs_with_one_shared_dict_prepare_once(monkeypatch):
     shared: dict = {}
     for options in runs:
         run_portfolio(closes, weights, **options, shared=shared)
-    assert count(done) == {"checked": 1, "moves": 1, "turnover": 1} and len(checks) == 1
+    assert count(done) == {"checked": 1, "moves": 1} and len(checks) == 1
     del done[:], checks[:]
     for options in runs:  # sözlük verilmezse her çağrı kendi hazırlığını yapar (eski davranış)
         run_portfolio(closes, weights, **options)
-    assert count(done) == {"checked": 6, "moves": 6, "turnover": 4} and len(checks) == 6
+    assert count(done) == {"checked": 6, "moves": 6} and len(checks) == 6
 
 
 def test_single_asset_short_is_prepared_once(monkeypatch):
@@ -181,7 +181,7 @@ def test_later_runs_change_neither_the_stored_arrays_nor_the_tables():
         for variant in all_runs:
             run_portfolio(closes, weights, **variant, shared=shared)
         before = stored(shared)
-        assert set(before) == {"checked", "moves", "turnover"}
+        assert set(before) == {"checked", "moves"}
         for variant in all_runs + all_runs[::-1]:
             run_portfolio(closes, weights, **variant, shared=shared)
         assert stored(shared) == before

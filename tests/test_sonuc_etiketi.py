@@ -39,8 +39,12 @@ RULES = [  # (neden, etiketlenen kayıt, aynı kuralın dışında kalan kayıt)
     (validity.FX, entry("EURUSD=X"), entry("EURUSD=X", created_at="2027-01-01T04:00:00+00:00")),
     (validity.FX, entry("SAP.DE", **USD), entry("AAPL", **USD)),
     (validity.BIST, entry("AKBNK.IS"), entry("AKBNK.IS", end="2022-12-30")),
-    (validity.BIST, entry("BIST30", kind="toplu"), entry("SAP.DE")),
+    (validity.BIST, entry("BIST30", kind="capraz"), entry("SAP.DE")),
     (validity.MACRO, entry("AAPL", code="g.buyume_us()"), entry("AAPL", code="# g.buyume_us()\nx = 'enflasyon_us'")),
+    (validity.REBALANCING, entry("ABD", kind="toplu", detail={"rows": [{"symbol": "AAPL"}, {"symbol": "KO"}]}),
+     entry("ABD", kind="capraz", detail={"rows": [{"symbol": "AAPL"}, {"symbol": "KO"}]})),
+    (validity.REBALANCING, entry("ABD", kind="toplu", detail={"rows": [{"symbol": "AAPL"}, {"symbol": "KO"}]}),
+     {**entry("ABD", kind="toplu", detail={"rows": [{"symbol": "AAPL"}, {"symbol": "KO"}]}), "cost_bps": 0}),
     (validity.MACRO, entry("AAPL", code="return g.enflasyon_us() < 3, None"), entry("AAPL", code="return g.enflasyon_tr() < 3, None")),
 ]
 
@@ -82,8 +86,8 @@ def test_workshop_trial_is_labelled_by_its_session(client, db):
 @pytest.mark.parametrize("universe, name, currency, reasons", [
     (["XU100.IS"], "BIST100 endeksi (XU100.IS)", "USD", [validity.FX, validity.BIST]),
     (["XU100.IS"], "BIST100 endeksi (XU100.IS)", "TRY", [validity.BIST]),
-    (["EURUSD=X", "USDTRY=X"], "Kur (2 sembol)", "local", [validity.FX]),
-    (["AAPL", "MSFT", "KO", "SAP.DE"], "", "USD", [validity.FX]),
+    (["EURUSD=X", "USDTRY=X"], "Kur (2 sembol)", "local", [validity.FX, validity.REBALANCING]),
+    (["AAPL", "MSFT", "KO", "SAP.DE"], "", "USD", [validity.FX, validity.REBALANCING]),
 ])
 def test_workshop_trial_is_labelled_by_its_symbols_not_by_its_shown_name(client, db, universe, name, currency, reasons):
     result = {"metrics": {"total_return": 0.1, "sharpe": 0.5, "trades": 7}, "benchmark": {"total_return": 0.1, "sharpe": 0.4},
@@ -119,7 +123,7 @@ def test_list_test_is_labelled_by_the_symbols_it_measured_not_by_the_list_today(
     measured = history.record_result(db, entry("Liste", kind="toplu", detail={"rows": rows}))
     single = history.record_result(db, entry("AAPL", detail={"rows": []}))
     found = {row["id"]: row["validity"] for row in client.get("/api/history").json()}
-    assert found[measured] == {"state": "eski", "reasons": [validity.BIST]} and found[single]["reasons"] == []
+    assert found[measured] == {"state": "eski", "reasons": [validity.BIST, validity.REBALANCING]} and found[single]["reasons"] == []
     assert client.get(f"/api/history/{measured}").json()["validity"] == found[measured]
 
 

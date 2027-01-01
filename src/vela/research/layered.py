@@ -61,10 +61,24 @@ class LayeredBook:
             daily[symbol] = self._measured(symbol, run, None if removed is None else removed.get(symbol))
         table = pd.DataFrame(daily).reindex(index=inside.index, columns=inside.columns).fillna(0.0)
         returns = (table * self._shares(inside)).sum(axis=1)
+        returns = (1.0 + returns) * (1.0 - self._equalising_cost(inside, table, cost_multiple)) - 1.0
         if self.cash is not None:
             empty = ~inside.shift(1, fill_value=False).any(axis=1)
             returns = returns.where(~empty | inside.any(axis=1), self.cash)
         return pd.DataFrame({"returns": returns, "equity": (1.0 + returns).cumprod()})
+
+    def _equalising_cost(self, inside: pd.DataFrame, table: pd.DataFrame, cost_multiple: float) -> pd.Series:
+        """Hesapların kayan paylarını kapanışta yeniden eşitlemenin maliyeti, sermayeye oran (G-2129, portföy motorundaki
+        gibi). `table`: hesapların günlük getirisi. Listeye o gün giren ya da çıkan sembolün alım satımı kendi hesabındadır."""
+        resize = pd.DataFrame({symbol: pd.Series(run.resize, index=run.returns.index)
+                               for symbol, run in self.symbol_runs(cost_multiple).items()})
+        before = inside.shift(1, fill_value=False)
+        held = before.div(before.sum(axis=1).replace(0, np.nan), axis=0).fillna(0.0)
+        drifted = held * (1.0 + table)
+        drifted = drifted.div(drifted.sum(axis=1).where(lambda total: total > 0), axis=0).fillna(0.0)
+        target = inside.div(inside.sum(axis=1).replace(0, np.nan), axis=0).fillna(0.0)
+        moved = (target - drifted).abs().where(inside & before, 0.0)
+        return (moved * resize.reindex(index=inside.index, columns=inside.columns).fillna(0.0)).sum(axis=1)
 
     def _measured(self, symbol: str, run: LayerRun, removed: np.ndarray | None = None) -> pd.Series:
         """Sembolün hesabının günlük getirisi ölçüm parasında; `removed`: çıkarılacak günlük getiri (yerel parada)."""
