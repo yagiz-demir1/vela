@@ -22,3 +22,5 @@ Tablo grafikle karşılaştırılabilsin diye fiyatlar hissenin parasında kalı
 - Çapraz testte sembolün ilk haftada mı sonra mı battığı eski kayıttan anlaşılmaz: batan sembolü olan her eski çapraz test etiketlenir.
 - Eski kayıtların işlem listesindeki "en kötü" yerel paradadır; getiriler doğru olduğu için etiketlenmedi.
 - Strateji testinin kaydın bitiş gününde durması bir kural değişikliği olurdu; yapılmadı.
+
+Değişen eski test: `test_usd_measures_a_lira_asset_in_dollars_but_signals_stay_local` getirinin yerel kalmasını bekliyordu (G-2259 hatasının kendisi). Artık tarih ve fiyatların yerel kaldığını, getirinin de yerel getiri × kur değişimi olduğunu ölçer.

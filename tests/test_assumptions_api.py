@@ -136,10 +136,18 @@ def test_usd_measures_a_lira_asset_in_dollars_but_signals_stay_local(make):
     assert usd["metrics"]["total_return"] == pytest.approx(want["total_return"])
     assert usd["metrics"]["total_return"] < local["metrics"]["total_return"]  # TL değer kaybetti
     assert usd["metrics"]["trades"] == local["metrics"]["trades"]  # sinyaller yerel fiyattan: pozisyonlar aynı
-    def listed(result):
-        return [{key: value for key, value in row.items() if key != "net_getiri"} for row in result["trades"]]
+    measured = ("getiri", "net_getiri", "en_kotu", "en_iyi")
 
-    assert listed(usd) == listed(local)  # işlem listesi grafikteki (yerel) fiyatlarla
+    def listed(result):
+        return [{key: value for key, value in row.items() if key not in measured} for row in result["trades"]]
+
+    assert listed(usd) == listed(local)  # tarih ve fiyatlar grafikteki gibi yerel
+    closed = [pair for pair in zip(local["trades"], usd["trades"]) if pair[0]["cikis_tarihi"]]
+    assert closed
+    for here, there in closed:  # G-2259: getiri de net getiri gibi ölçüm parasında
+        change = kur[here["giris_tarihi"]] / kur[here["cikis_tarihi"]]
+        assert 1 + there["getiri"] == pytest.approx((1 + here["getiri"]) * change)
+        assert there["en_kotu"] <= there["getiri"] <= there["en_iyi"]
     assert usd["trades"][0]["net_getiri"] != local["trades"][0]["net_getiri"]  # G-1420: net getiri ölçüm parasında
     assert any("USD" in note for note in usd["notes"])
     dollar = run(client, symbol="AAPL", currency="USD").json()  # zaten USD: değişmez
