@@ -5956,7 +5956,7 @@
     "Bu fikir {} listesinde bulundu ({} sembol). O semboller sayıma girmez: strateji zaten onlara uydu; sonuçları ayrıca gösterilir.": "This idea was found on the {1} list ({2} symbols). Those symbols are not counted: the strategy was already fitted to them; their results are shown separately.",
     "{} test ediliyor ({}/{})…": "Testing {1} ({2}/{3})…",
     "{}/{} liste test edildi. Her sembol bir deneme olarak kaydedildi.": "{1}/{2} lists tested. Each symbol was logged as a trial.",
-    "{}: fikrin bulunduğu {} sembol sayılmadı ({} tanesinde al-tut'u yendi).": "{1}: the {2} symbols where the idea was found were not counted (beat buy & hold on {3}).",
+    "{}: fikrin daha önce denendiği {} sembol sayılmadı ({} tanesinde al-tut'u yendi).": "{1}: the {2} symbols the idea was already tried on were not counted (beat buy & hold on {3}).",
     "Aday {}": "Candidate {1}",
     "Hiçbir haber kaynağı okunamadı ({})": "No news source could be read ({1})",
     "Yazar: {}": "Author: {1}",

@@ -56,7 +56,8 @@ def summarize(rows: list[dict], timings: dict[str, Timing], discovery: set[str] 
     sembol → haftalık kalan getiri (al-tut'tan ayrışmayan sembolde sıfır); discovery: fikrin bulunduğu semboller.
     Hüküm: `az` (5'ten az sembol), `yayiliyor` (iki şart da tamam), `geride` (ortak getiri anlamlı biçimde eksi ve sembollerin
     çoğu geride), `karisik` (ötekiler)."""
-    usable = [row for row in rows if row.get("sharpe") is not None and row.get("edge") is not None]
+    # Hemen batan stratejinin Sharpe'ı hesaplanamaz ama kaybı ölçülmüştür: satır sayımdan düşmez (G-2241)
+    usable = [row for row in rows if row.get("edge") is not None and (row.get("sharpe") is not None or row.get("total_return") == -1.0)]
     found = [row for row in usable if row["symbol"] in discovery]
     tested = [row for row in usable if row["symbol"] not in discovery]
     n = len(tested)

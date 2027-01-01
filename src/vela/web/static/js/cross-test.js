@@ -366,7 +366,7 @@ function notes() {
     if (!data) continue;
     const { cross } = data;
     if (cross.discovery.tested) {
-      items.push(`${list}: fikrin bulunduğu ${cross.discovery.tested} sembol sayılmadı (${cross.discovery.beat} tanesinde al-tut'u yendi).`);
+      items.push(`${list}: fikrin daha önce denendiği ${cross.discovery.tested} sembol sayılmadı (${cross.discovery.beat} tanesinde al-tut'u yendi).`);
     }
     for (const text of (data.notes ?? []).filter(isDefaultStart)) items.push(`${list}: ${text}`);
     for (const text of listWarnings(data)) items.push(`${list}: ${text}`);

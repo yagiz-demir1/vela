@@ -179,6 +179,12 @@ def tried_codes(db_path: str, universe: list[str], source: str, former: list[str
         row["cost_bps"], json.loads(row["assumptions"]) if row["assumptions"] else None)}
 
 
+def measured_codes(db_path: str) -> list[tuple[int, str]]:
+    """Sonucu olan adayların (oturum, kod) ikilileri; hatayla bitenler ölçülmemiştir."""
+    with closing(_connect(db_path)) as conn:
+        return [tuple(row) for row in conn.execute("SELECT session_id, code FROM research_candidates WHERE result IS NOT NULL")]
+
+
 def add_candidate(db_path: str, session_id: int, name: str | None, code: str, error: str | None = None,
                   result: dict | None = None) -> int:
     curves = timing = None

@@ -42,7 +42,7 @@ from vela.ui.workshop import excursion_values, next_open_fill
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost,
                                   limited_positions, measure_currency, measured, portfolio_cost, short_interest_notes, symbol_notes,
                                   usd_window)
-from vela.web.history_api import ORIGIN_PATTERN, remember, seen_along
+from vela.web.history_api import ORIGIN_PATTERN, remember, seen_along, seen_with
 from vela.web.layered_measure import (LAYERED_EXECUTIONS, RISK_WITH_LAYERS, account_for, layer_notes, layered_assumptions,
                                       layered_trades)
 from vela.web.order_measure import (IN_CODE_AND_WINDOW, NO_ORDERS, OrderSteps, order_notes, order_steps, step_result,
@@ -84,7 +84,13 @@ def _edge(symbol: str, strategy: pd.Series, benchmark: pd.Series, cash: pd.Serie
     weekly, hold = weekly_points(strategy), weekly_points(benchmark)
     if len(weekly) <= MIN_WEEKS or min(point["value"] for point in hold) <= 0:
         return None
-    timing = timing_returns(_until_ruin(weekly), hold, cash_curve(cash))
+    idle = cash_curve(cash)
+    if weekly[0]["value"] <= 0:  # ilk hafta bitmeden battı: kaybın kendi haftasında sayılması için başlangıç günü eklenir (G-2241)
+        before = int(weekly[0]["time"]) - WEEK_SECONDS
+        weekly = [{"time": before, "value": float(strategy.iloc[0]) or 1.0}, *weekly]
+        hold = [{"time": before, "value": float(benchmark.iloc[0])}, *hold]
+        idle = idle and [{"time": before, "value": 1.0}, *idle]
+    timing = timing_returns(_until_ruin(weekly), hold, idle)
     if timing is None:  # al-tut'un aynısı: haftaları ortak getiriye sıfırla girer
         weeks = np.array([int(point["time"]) // WEEK_SECONDS for point in weekly[1:]])
         values = np.full(weeks[-1] - weeks[0] + 1, np.nan, dtype=np.float32)
@@ -98,10 +104,8 @@ def _edge(symbol: str, strategy: pd.Series, benchmark: pd.Series, cash: pd.Serie
 def _until_ruin(weekly: list[dict]) -> list[dict]:
     """Sermayesi biten strateji o hafta neredeyse hepsini kaybetmiş, sonra işlem yapmamış sayılır: kaybı sayımdan düşmez."""
     ruin = next((number for number, point in enumerate(weekly) if point["value"] <= 0), None)
-    if ruin is None:
+    if not ruin:
         return weekly
-    if ruin == 0:  # ilk hafta bitmeden battı: önceki hafta yok, kayıp başlangıç sermayesinden ikinci haftaya yazılır
-        return [{**weekly[0], "value": 1.0}, *({**point, "value": 1e-6} for point in weekly[1:])]
     left = weekly[ruin - 1]["value"] * 1e-6
     return [*weekly[:ruin], *({**point, "value": left} for point in weekly[ruin:])]
 
@@ -602,7 +606,8 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         end = max(frame.index[-1] for frame in development.values()).date().isoformat()
         portfolio_metrics, portfolio_benchmark = portfolio_measures(portfolio, portfolio_info["inflation"] if portfolio_info else None)
         # G-540, G-2141: başka sembollerdeki ortak getiri ve yaygınlığı; keşif sembolleri sayılmaz
-        discovery = sorted(set(body.discovery) | seen_along(results_db, body.origin))  # G-1264: kaynak zincirinin sembolleri de
+        tried = seen_with(results_db, body.code) if body.cross else set()  # G-2248: aynı kodun bütün eski denemeleri
+        discovery = sorted(set(body.discovery) | seen_along(results_db, body.origin) | tried)  # G-1264: kaynak zincirinin sembolleri de
         cross = cross_summary(rows, timings, set(discovery)) if timings is not None else None
         chance = list_chance(results_db, body, result["params"], members.symbols, timeframe, stored, portfolio["curves"])
         history_id = remember(  # G-117: toplu testin portföy özeti geçmişe yazılır
