@@ -97,7 +97,7 @@ def test_later_dividends_do_not_raise_past_slippage():
     assert far.sum() > 800 and plain[far].iloc[100:].min() > 6
 
 
-@pytest.mark.parametrize("times", [2, 10, 1.5, 0.1])
+@pytest.mark.parametrize("times", [2, 10, 1.5, 0.1, 1.150001])  # sonuncusu iki kuralın sınırında: bir kez sayılır
 def test_splits_do_not_change_the_dollar_volume(times):
     traded = frame("X", 2e5)
     day = INDEX[700]
@@ -112,7 +112,7 @@ def test_splits_do_not_change_the_dollar_volume(times):
 
 
 @pytest.mark.parametrize(("dividends", "splits"), [
-    ([(f"{year}-05-15", 0.12) for year in range(2017, 2021)], []),  # dönemden sonra toplam %40 temettü: bölünme değil
+    ([(f"{year}-05-15", 0.123) for year in range(2017, 2021)], []),  # dönemden sonra toplam %40 temettü: bölünme değil
     ([], [("2019-05-15", 1.25)]),  # dönemden sonra küçük bölünme: temettü değil
 ])
 def test_past_slippage_does_not_depend_on_where_the_test_period_ends(dividends, splits):
@@ -124,6 +124,8 @@ def test_past_slippage_does_not_depend_on_where_the_test_period_ends(dividends, 
     early = effective_cost("KO", 0, liquidity, listed.loc[:"2016-12-30"], lambda symbol: listed)
     pd.testing.assert_series_equal(early, whole.loc[:"2016-12-30"])
     assert early.iloc[100:].min() > 6
+    dollars = traded_close("KO", listed.loc[:"2016-12-30"], listed) * listed["volume"].loc[:"2016-12-30"]
+    pd.testing.assert_series_equal(dollars, (traded["close"] * traded["volume"]).loc[:"2016-12-30"], check_names=False)
 
 
 @pytest.mark.parametrize("missed", [0.103, 0.25])
