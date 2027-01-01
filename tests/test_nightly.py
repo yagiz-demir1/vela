@@ -291,6 +291,16 @@ def test_store_without_raw_close_is_downloaded_again_once():
     assert status == "guncel"
 
 
+def test_report_counts_the_corrected_closes(tmp_path):
+    """G-2128: kapanışı günün aralığının dışında kalıp düzeltilen günlerin sayısı raporda."""
+    wrong = bars("2026-01-05", "2026-12-08", step=0.1)
+    wrong.loc[["2026-03-02", "2026-06-01"], "close"] *= 1.5
+    summary = nightly.run(tmp_path, ["AAA", "BBB"], fetch=FakeSource({"AAA": wrong, "BBB": bars("2026-01-05", "2026-12-08")}),
+                          today=TODAY)
+    assert summary["duzeltilen_kapanis"] == {"AAA": 2}
+    assert "Aralık dışı kapanış düzeltildi: 2 gün, 1 sembol: AAA 2" in nightly.report(summary)
+
+
 def test_run_keeps_raw_close_and_writes_the_data_pack(tmp_path):
     from vela.data import pack
 

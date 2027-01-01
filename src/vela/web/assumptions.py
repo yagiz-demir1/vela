@@ -27,8 +27,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from vela.data.binance import HINDSIGHT
 from vela.data.cash import cash_series
 from vela.data.chart_currency import FX_SYMBOLS
+from vela.data.old_prices import CUTOVER
 from vela.data.rates import currency_of
-from vela.data.symbols import VOLATILITY_INDEXES, earns_short_interest, get_symbol
+from vela.data.share_counts import split_steps
+from vela.data.symbols import VOLATILITY_INDEXES, earns_short_interest, get_symbol, is_delisted
 from vela.engine.sessions import TIMING_TEXTS, half_days
 from vela.engine.market_rules import (cost_profile, describe_cost, liquidity_slippage, restrict_price_limits,
                                      restrict_shorts, trade_cost_bps, uses_liquidity)
@@ -53,6 +55,48 @@ class Measure(NamedTuple):
     options: dict
     risk_free: pd.Series | None
     notes: list[str]
+
+
+# %15'ten küçük bedelsizlerin katı: 1,125 gibi yuvarlak ya da 8/7 gibi küçük sayıların oranı; nakit temettününki nadiren denk gelir
+SMALL_BONUS = np.unique([n / d for d in (*range(7, 26), 200) for n in range(d + 1, 2 * d) if 1.02 <= n / d <= 1.15])
+EXACT = 1e-5
+
+
+def traded_close(symbol: str, prices: pd.DataFrame, whole: pd.DataFrame) -> pd.Series:
+    """`volume` ile çarpılınca o günün gerçek işlem tutarını veren kapanış (G-2130).
+
+    Hacim yalnız bölünmeye göre düzeltilmiştir, `close` temettüye göre de: sonraki her temettü eski günlerin tutarını küçültür,
+    kaymayı büyütürdü. Burada ham kapanış yalnız bölünmelere bölünür. Bölünme, ham/düzeltilmiş oranındaki büyük basamaktır
+    (`share_counts.split_steps`) ya da tam `SMALL_BONUS` katındaki küçük basamak.
+
+    `whole`: sembolün bugüne uzanan tablosu. `prices` daha önce bitiyorsa sonraki bölünmeler yalnız buradan bilinir: hacim
+    onlara göre de düzeltilmiştir. Aynı günün tutarı, testin dönemi nerede biterse bitsin aynı kalır.
+
+    BIST'in İş Yatırım'dan gelen günlerinde (`CUTOVER` öncesi, borsadan çıkan hissede hepsi) hacim temettüye göre de
+    düzeltilmiştir, çarpım zaten sabit ölçektedir: birleşme günündeki kat kullanılır."""
+    close = prices["close"].astype(float)
+    turkish = symbol.upper().endswith(".IS")
+    if "raw_close" not in whole or whole.empty or (turkish and is_delisted(symbol)):
+        return close
+    ratio = whole["raw_close"].astype(float) / whole["close"].astype(float)
+    ratio = ratio.where(np.isfinite(ratio) & (ratio > 0)).ffill().bfill()
+    if ratio.isna().any():
+        return close
+    level = ratio / _later_splits(ratio.to_numpy())
+    if turkish and (old := ratio.index < CUTOVER).any():
+        level = level.mask(old, 1.0 if old.all() else level[~old].iloc[0])
+    return close * level.reindex(level.index.union(close.index)).ffill().bfill().reindex(close.index)
+
+
+def _later_splits(ratio: np.ndarray) -> np.ndarray:
+    """Her günden sonraki bölünmelerin katı; `ratio`: ham / düzeltilmiş kapanış."""
+    at, steps = split_steps(ratio, np.ones(len(ratio)), True)
+    step = ratio[:-1] / ratio[1:]
+    small = np.flatnonzero((np.abs(step[:, None] / SMALL_BONUS - 1) < EXACT).any(axis=1))
+    factor = np.ones(len(ratio))
+    factor[at] *= steps
+    factor[small] *= step[small]
+    return np.cumprod(factor[::-1])[::-1]
 
 
 def liquidity_cost(symbol: str, prices: pd.DataFrame, currency: str,
@@ -80,7 +124,13 @@ def liquidity_cost(symbol: str, prices: pd.DataFrame, currency: str,
         rate = fx.reindex(fx.index.union(prices.index)).ffill().reindex(prices.index)  # o güne kadarki son kur
         if currency == "GBP" and symbol.upper().endswith(".L"):  # Yahoo sterlinli Londra hisselerini peni (GBp) ile verir
             rate = rate / 100.0
-    slip = liquidity_slippage(prices["close"], prices["volume"], rate, float(profile["slippage"]))
+    traded = prices["close"]
+    if "raw_close" in prices and read_daily is not None:
+        try:  # dönemden sonraki bölünmeler ancak bütün tablodan bilinir; okunamazsa düzeltilmiş kapanış (kaymayı büyük gösterir)
+            traded = traded_close(symbol, prices, read_daily(symbol))
+        except Exception:
+            pass
+    slip = liquidity_slippage(prices["close"], prices["volume"], rate, float(profile["slippage"]), traded)
     return slip + float(profile["commission"]) + float(profile.get("tax", 0.0))
 
 

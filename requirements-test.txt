@@ -3,3 +3,5 @@
 playwright~=1.63.0
 # Testleri işlemci çekirdeklerine bölerek çalıştırır (08.12): `python -m pytest -n auto`. GitHub'daki testler böyle çalışır.
 pytest-xdist~=3.8
+# Rastgele örneklerle kural testleri (G-2126): geçmişi bozacak fiyat, tatil ve kesme gününü kütüphane arar, bulduğunu küçültür.
+hypothesis~=6.179

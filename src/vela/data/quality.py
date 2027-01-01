@@ -65,7 +65,9 @@ def _fix_unit_breaks(df: pd.DataFrame, notes: list[str]) -> pd.DataFrame:
 def fix_stray_close(df: pd.DataFrame, limit: float = STRAY_LIMIT) -> tuple[pd.DataFrame, list]:
     """(düzeltilmiş tablo, düzeltilen günler). Aralığın dışındaki kapanış ancak aralığın ucu iki komşu kapanışa da en az iki
     kat yakınsa hatalı sayılır; yoksa yanlış olan aralıktır (az işlem gören günler) ve kapanış kalır. Son günün sonrası
-    bilinmediği için tek komşuya bakılır ve en az `STRAY_LIMIT` aranır. `limit`: aralığın ucundan uzaklık (log)."""
+    bilinmediği için tek komşuya bakılır ve en az `STRAY_LIMIT` aranır. `limit`: aralığın ucundan uzaklık (log).
+    Ertesi günün kapanışı kullanılır ama taşıdığı bilgi sınırlıdır (G-2128): düzeltilen değerden ertesi güne kalan hareket,
+    düzeltmenin kendisinden hep küçüktür."""
     close = df["close"].where(df["close"] > 0)
     usable = (df["low"] > 0) & (df["high"] >= df["low"])
     if not (usable & ((close > df["high"]) | (close < df["low"]))).any():
@@ -97,9 +99,18 @@ def stray_limit(symbol: str) -> float:
 
 def without_stray_closes(symbol: str, df: pd.DataFrame) -> pd.DataFrame:
     """`fix_stray_close`, sembolün sınırıyla; gece işi, veri paketi ve program aynı kuralı kullanır."""
+    return _mended(symbol, df)[0]
+
+
+def stray_days(symbol: str, df: pd.DataFrame) -> list:
+    """`without_stray_closes`'un düzelttiği günler (gece raporu, G-2128)."""
+    return _mended(symbol, df)[1]
+
+
+def _mended(symbol: str, df: pd.DataFrame) -> tuple[pd.DataFrame, list]:
     if df.empty or not {"high", "low", "close"} <= set(df.columns):
-        return df
-    return fix_stray_close(df, stray_limit(symbol))[0]
+        return df, []
+    return fix_stray_close(df, stray_limit(symbol))
 
 
 def _fix_open_and_bounds(df: pd.DataFrame, notes: list[str]) -> pd.DataFrame:

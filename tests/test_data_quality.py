@@ -7,8 +7,11 @@ OHLC sınırları), şüpheli olan sadece notla bildirilir (tek günde büyük h
 import numpy as np
 import pandas as pd
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
-from vela.data.quality import clean_prices
+from fiyat_ornekleri import FIXED, prices
+from vela.data.quality import STOCK_STRAY_LIMIT, STRAY_LIMIT, clean_prices, fix_stray_close
 
 
 def frame(close, start="2004-12-20", open_=None):
@@ -73,3 +76,39 @@ def test_negative_prices_are_left_for_the_measurement_to_reject():
     df = frame([18.0, 10.0, -37.6, 10.0, 13.8], start="2020-04-16")
     cleaned, notes = clean_prices(df)
     assert cleaned["close"].iloc[2] == -37.6
+
+
+@st.composite
+def with_stray_days(draw):
+    """Rastgele mumlar; birkaç günün kapanışı günün aralığının dışına taşınır (gerçekteki hata gibi)."""
+    df = draw(prices(5, 60))
+    for day in draw(st.lists(st.integers(0, len(df) - 1), min_size=1, max_size=5)):
+        df.iloc[day, df.columns.get_loc("close")] *= draw(st.floats(0.3, 3.0))
+    return df
+
+
+@settings(FIXED, max_examples=200)
+@given(with_stray_days(), st.sampled_from((STRAY_LIMIT, STOCK_STRAY_LIMIT)))
+def test_a_corrected_close_reveals_less_than_the_correction(df, limit):
+    """G-2128 (B-5): düzeltme ertesi günün kapanışına bakar. Düzeltilen değerden ertesi güne kalan hareket, düzeltmenin boyundan
+    hep küçük olmalı: sızan bilgi düzeltilen hatadan büyük olamaz."""
+    fixed, days = fix_stray_close(df, limit)
+    later = df["close"].shift(-1)
+    for day in days:
+        if pd.notna(later[day]) and later[day] > 0:
+            left = abs(np.log(later[day] / fixed["close"][day]))
+            assert left < abs(np.log(df["close"][day] / fixed["close"][day])), day
+    untouched = ~df.index.isin(days)
+    pd.testing.assert_series_equal(fixed["close"][untouched], df["close"][untouched])
+
+
+def test_the_random_examples_contain_corrected_days():
+    found = []
+
+    @settings(FIXED, max_examples=200)
+    @given(with_stray_days())
+    def count(df):
+        found.append(len(fix_stray_close(df)[1]))
+
+    count()
+    assert sum(days > 0 for days in found) >= 40
