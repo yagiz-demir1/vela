@@ -84,6 +84,8 @@ CALCULATED = [  # G-2271: (neden, etiketlenen, aynı kuralın dışında kalan, 
     (validity.LAYERED, entry("AAPL", code="return [spot(f.close > 1)]"), {**entry("AAPL", code="return [spot(f.close > 1)]"), "cost_bps": 0}, "e57c595"),
     (validity.WINDOWS, entry("AAPL", code="return g.trend_sablonu() > 6, None", **WEEKLY), entry("AAPL", code="return g.trend_sablonu() > 6, None"), "abc1234"),
     (validity.WINDOWS, entry("AAPL", code="return g.haftalik.momentum_12_1() > 6, None"), entry("AAPL", code="return f.haftalik.close > g.momentum_12_1(), None"), "abc1234"),
+    (validity.WINDOWS, entry("AAPL", code="return g.aylik.trend_sablonu() > 6, None"),
+     entry("AAPL", code="return g.haftalik.momentum_12_1(100, 10) > g.momentum_12_1(), None"), "abc1234"),
 ]
 
 
@@ -101,6 +103,31 @@ def test_research_of_one_symbol_at_the_next_open_is_labelled():
     assert validity.label(row, ["AAPL"], False, ())["reasons"] == [validity.OPENING]
     assert validity.label(row, ["AAPL", "KO"], False, ()) is None and validity.label({**row, "kind": "tek"}, ["AAPL"], False, ()) is None
     assert validity.label({**row, "app_version": "abc1234 2027-01-02"}, ["AAPL"], False, ()) is None
+
+
+STEPPED = ('@strateji(ad="A", zaman="acilis")\ndef k(f, g, p):\n    return f.close > 1, None', "return f.close > 1, None, emir(stop=5)", "return [spot(f.close > 1)]")
+
+
+@pytest.mark.parametrize("kind, currency, reason", [("tek", "TRY", validity.TURNS), ("atolye", "local", validity.OPENING)])
+def test_results_measured_in_steps_of_the_day_are_not_labelled(kind, currency, reason):
+    """Koddaki işlem zamanı, emir ve katman kendi adımlarında ölçülür: seçilen "ertesi açılış" hesabından geçmez."""
+    def found(code="", **assumed):
+        row = {**entry("AAPL", assumptions={**OPENS, "currency": currency, **assumed}, kind=kind), "data_version": STAMP["data_version"], "app_version": "9d93054 2027-01-01"}
+        row["cost_bps"] = 0
+        label = validity.label(row, ["AAPL"], currency != "local", validity.code_reasons(code))
+        return label and label["reasons"]
+    plain = '@strateji(ad="A", zaman="kapanis")\ndef k(f, g, p):\n    return f.close > 1, None  # emir'
+    assert found(plain) == found(plain, risk={"stop_pct": 5, "stop_fill": "close"}) == found(plain, timeframe="1w") == [reason]
+    assert [found(code) for code in STEPPED] == [None] * 3
+    assert found(plain, risk={"take_pct": 5}) is found(plain, risk={"stop_pct": 5, "stop_fill": "intraday"}) is None
+    assert found(plain, timeframe="1h") == ([reason] if kind == "tek" else None)  # saatlik tek test de ertesi mumun açılışındadır
+
+
+def test_history_list_knows_the_steps_of_the_code(client, db):
+    row = {**entry("AAPL", assumptions={**OPENS, "currency": "TRY"}), **STAMP, "app_version": "9d93054 2027-01-01", "cost_bps": 0}
+    numbers = [history.record_result(db, {**row, "code": code}) for code in ("return f.close > 1, None", *STEPPED)]
+    rows = {row["id"]: row.get("validity") for row in client.get("/api/history").json()}
+    assert [rows[number] and rows[number]["reasons"] for number in numbers] == [[validity.TURNS], None, None, None]
 
 
 @pytest.mark.parametrize("reason, touched, untouched, fixed", CALCULATED)
