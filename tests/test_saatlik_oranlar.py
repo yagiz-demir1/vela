@@ -148,3 +148,19 @@ def test_hourly_ratio_survives_a_failed_daily_download(tmp_path):
                                    results_db=tmp_path / "s.sqlite", fundamentals_pit_source=tables))
     assert points(client, "fk", "1h").empty  # ham kapanış yok: uydurma değer yok
     assert len(points(client, "net_marj", "1h")) == len(HOURS)
+
+
+def test_price_ratios_are_empty_when_the_daily_file_is_from_before_a_split(tmp_path):
+    """Günlük dosya 10'a bölünmeden eskiyse saatlik F/K 10 kat düşük çıkmaz, boş kalır; marjlar etkilenmez."""
+    def split(*_):
+        return hourly_frame() / 10
+    client = TestClient(create_app(source=daily_frame, hourly_source=split, store_root=tmp_path / "depo",
+                                   results_db=tmp_path / "s.sqlite", fundamentals_pit_source=tables))
+    assert points(client, "fk", "1h").empty
+    assert len(points(client, "net_marj", "1h")) == len(HOURS)
+
+
+def test_warning_of_the_daily_table_reaches_the_hourly_chart(client):
+    daily, hourly = (client.get("/api/indicator", params={"symbol": "AAPL", "timeframe": t, "name": "fk"}).json()["warning"]
+                     for t in ("1d", "1h"))
+    assert "Finansal veri (Sahte)" in daily and daily in hourly

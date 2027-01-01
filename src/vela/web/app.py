@@ -163,13 +163,16 @@ def _with_hourly_ratios(read_stored: Callable[..., tuple], with_fundamentals: Ca
         if timeframe not in HOURLY_TIMEFRAMES or not fundamentals_pit.wanted():
             return read_stored(symbol, timeframe, read)
         try:
-            daily = read_stored(symbol, "1d")[0]
+            daily, daily_warning = read_stored(symbol, "1d")
         except HTTPException:
-            daily = None  # günlük veri yok: fiyat istemeyen oranlar (marjlar) yine hesaplanır
+            daily, daily_warning = None, None  # günlük veri yok: fiyat istemeyen oranlar (marjlar) yine hesaplanır
         hourly, warning = read_stored(symbol, timeframe)
         if hourly.empty:
             return hourly, warning
-        return with_fundamentals(symbol, hourly if daily is None else daily, hourly)[0], warning
+        if daily is not None and not intraday.same_scale(hourly, daily, get_symbol(symbol)):
+            daily = None  # bölünmeden eski günlük dosya: F/K 10 kat yanlış çıkardı, boş kalsın
+        notes = " ".join(dict.fromkeys(filter(None, [warning, daily_warning]))) or None
+        return with_fundamentals(symbol, hourly if daily is None else daily, hourly)[0], notes
     return read_or_download
 
 

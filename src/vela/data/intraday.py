@@ -150,6 +150,23 @@ def _daily_scale(own_close: pd.Series, daily: pd.DataFrame) -> pd.Series | None:
     return scale.fillna(1.0)
 
 
+def same_scale(hourly: pd.DataFrame, daily: pd.DataFrame, info: dict) -> bool:
+    """Son fiyatlar iki tabloda aynı ölçekte mi (G-2265); değilse günlük dosya bölünmeden eskidir."""
+    if hourly.empty or daily.empty:
+        return False
+    return _daily_scale(hourly["close"].groupby(_local_days(hourly, info)).last(), _by_day(daily)) is not None
+
+
+def _by_day(daily: pd.DataFrame) -> pd.DataFrame:
+    index = pd.DatetimeIndex(daily.index)
+    daily = daily.set_axis((index.tz_localize(None) if index.tz is not None else index).normalize())
+    return daily[~daily.index.duplicated(keep="last")].sort_index()
+
+
+def _local_days(hourly: pd.DataFrame, info: dict) -> pd.DatetimeIndex:
+    return hourly.index.tz_convert(info["timezone"]).tz_localize(None).normalize()
+
+
 def like_daily(hourly: pd.DataFrame, daily: pd.DataFrame, info: dict) -> pd.DataFrame:
     """Saatlik mumlar günlüklerle aynı düzeltmede ve hatalı fitiller günün aralığına çekilmiş (G-1244).
 
@@ -158,10 +175,8 @@ def like_daily(hourly: pd.DataFrame, daily: pd.DataFrame, info: dict) -> pd.Data
     (günlük mum gün içinde eski olabilir). Döviz ve emtiada gün sınırları farklı olduğundan dokunulmaz."""
     if hourly.empty or daily.empty or info.get("asset_class") not in ("hisse", "endeks", "fon"):
         return hourly
-    index = pd.DatetimeIndex(daily.index)
-    daily = daily.set_axis((index.tz_localize(None) if index.tz is not None else index).normalize())
-    daily = daily[~daily.index.duplicated(keep="last")].sort_index()
-    days = hourly.index.tz_convert(info["timezone"]).tz_localize(None).normalize()
+    daily = _by_day(daily)
+    days = _local_days(hourly, info)
     own_close = hourly["close"].groupby(days).last()
     scale = _daily_scale(own_close, daily)
     if scale is None:
