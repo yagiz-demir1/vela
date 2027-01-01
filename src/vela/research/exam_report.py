@@ -11,7 +11,7 @@ from functools import cache
 from vela.research.exam import rules
 from vela.research.param_grid import code_params, with_params
 from vela.strategies.templates import TEMPLATES
-from vela.validation.cross_symbol import MIN_SYMBOLS, beats
+from vela.validation.cross_symbol import MIN_SHARE, MIN_SYMBOLS, beats
 
 NAMES = {"sans": "Şans", "parametre": "Parametre", "capraz": "Çapraz", "final": "Final"}
 FEW_TRADES = 30
@@ -136,6 +136,9 @@ def _cross(step: dict) -> str | None:
         return (f"Çapraz test hüküm veremedi: yalnız {summary['tested']} yeni sembol ölçülebildi." if summary["tested"]
                 else "Çapraz test hüküm veremedi: listelerde yeni sembol yok.")
     if step["status"] == "kaldi":
+        if summary.get("edge") is not None and summary["share"] >= MIN_SHARE:
+            return (f"Çapraz testten kaldı: {summary['tested']} sembolün {summary['beat']} tanesinde al-tut'u yendi ama ortak "
+                    f"getirisi şanstan ayırt edilemiyor (olasılık {_percent(summary['chance'])}).")
         return f"Çapraz testten kaldı: {summary['tested']} sembolün {summary['beat']} tanesinde al-tut'u yendi, bu yaygın bir üstünlük değil."
     return None
 

@@ -58,7 +58,7 @@ def _steps(steps: dict[str, dict], score: dict) -> dict:
                               own_setting=param.get("params"), own_sharpe=_ratio(param.get("sharpe")),
                               neighbours={"columns": ["params", "sharpe"], "rows": neighbours} if neighbours else None),
         "cross": _filled(result=RESULTS[cross["status"]], **points["capraz"], symbols_tested=summary.get("tested"), symbols_beating_hold=summary.get("beat"),
-                         median_difference_percent=_percent(summary.get("median_excess_return")), luck_percent=_percent(summary.get("chance")),
+                         median_difference_percent=_percent(summary.get("median_excess_return")), pooled_yearly_difference_percent=_percent(summary.get("edge")), luck_percent=_percent(summary.get("chance")),
                          lists=[[item["list"], item["beat"], item["tested"]] for item in cross.get("lists") or []] or None),
         "final": _filled(result=RESULTS[final["status"]], **points["final"],
                          because_of=[STEP_NAMES[name] for name in final["reason"]] if final["status"] == "acilmadi" else None),

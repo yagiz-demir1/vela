@@ -28,6 +28,7 @@ PARAMETRE = {"gecti": {"status": "gecti", "score": 78, "sharpe": 0.8}, "orta": {
 CAPRAZ = {name: {"status": status, "summary": {"verdict": verdict, "beat": beat, "tested": tested, "share": beat / tested}}
           for name, status, verdict, beat, tested in (("gecti", "gecti", "yayiliyor", 131, 201), ("kaldi", "kaldi", "karisik", 95, 201),
                                                       ("geride", "kaldi", "geride", 20, 201), ("az", "yok", "az", 2, 3))}
+CAPRAZ["sans"] = {"status": "kaldi", "summary": {"verdict": "karisik", "beat": 150, "tested": 201, "share": 150 / 201, "edge": 0.02, "chance": 0.21}}
 CAPRAZ["bos"] = {"status": "yok", "summary": {"verdict": "az", "beat": 0, "tested": 0, "share": None}}
 SHARPE = {"metrics": {"sharpe": 1.12}, "benchmark": {"sharpe": 0.94}, "finalists": 7}
 FINAL = {"gecti": {"status": "gecti", "adjusted_p": 0.03, **SHARPE}, "orta": {"status": "orta", "adjusted_p": 0.35, **SHARPE},
@@ -100,6 +101,9 @@ def test_failed_strategy_says_why():
     assert "ileriki veriyi" in written(sans="ileri", final="acilmadi")["sonuc"]
     assert "Kodu düzelt" in written(sans="ileri", final="acilmadi")["sonraki"]
     cross = written(capraz="kaldi", final="acilmadi")
+    wide = written(capraz="sans", final="acilmadi")["sonuc"]  # G-2141: yaygın ama ortak getirisi zayıf
+    assert "150 tanesinde al-tut'u yendi ama ortak getirisi şanstan ayırt edilemiyor (olasılık %21)" in wide
+    assert _untranslated(["Çapraz testten kaldı: 201 sembolün 150 tanesinde al-tut'u yendi ama ortak getirisi şanstan ayırt edilemiyor (olasılık %21)."]) == []
     assert "Çapraz testten kaldı: 201 sembolün 95 tanesinde al-tut'u yendi" in cross["sonuc"] and "sembollere özgü" in cross["zayif"]
 
 

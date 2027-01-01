@@ -199,10 +199,10 @@ def test_batch_cross_summary_on_request(make):
     body = post(client, cross=True, discovery=["GARAN.IS"]).json()
     cross = body["cross"]
     others = [row for row in body["rows"] if row["symbol"] != "GARAN.IS"]
-    assert cross["tested"] == 2 and cross["beat"] == sum(row["beat"] for row in others)
+    assert cross["tested"] == 2 and cross["beat"] == sum(row["edge"] > 0 for row in others)
     assert cross["discovery"]["tested"] == 1
     assert cross["verdict"] == "az"  # 5'ten az sembol: hüküm yok
-    assert cross["correlation"] is not None and 1 <= cross["effective_n"] <= 2
+    assert 0 < cross["chance"] <= 1 and cross["edge"] is not None
 
 
 def test_symbols_are_not_dropped_when_yahoo_limit_is_reached(make, monkeypatch):

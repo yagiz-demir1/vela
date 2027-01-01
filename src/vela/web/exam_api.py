@@ -18,7 +18,6 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Callable
 
-import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -286,7 +285,7 @@ class ExamRun:
 
     def _cross_step(self) -> dict:
         own = self.subject
-        rows, excess, lists = {}, {}, []
+        rows, timings, lists = {}, {}, []
         discovery = {*own.symbols, *(own.former or [])}
         for name in self.record["lists"]:
             if self.stop.is_set():
@@ -294,17 +293,19 @@ class ExamRun:
             body = StrategyBatch(code=self.code, universe=name, cost_bps=own.cost_bps, assumptions=Assumptions(**own.assumptions),
                                  cross=True, discovery=sorted(discovery), origin=own.record,
                                  timeframe=own.timeframe or bars.DAILY)  # boş kalırsa kodun kendi mumu kullanılırdı
-            body._excess = {}
+            body._timings = {}
             answer = self.batch(self.request, body)
             discovery.update(answer["discovery"])
             for row in answer["rows"]:  # iki listede olan sembol bir kez sayılır
                 if row["symbol"] not in rows:
-                    rows[row["symbol"]], excess[row["symbol"]] = row, body._excess[row["symbol"]]
+                    rows[row["symbol"]] = row
+                    if row["symbol"] in body._timings:
+                        timings[row["symbol"]] = body._timings[row["symbol"]]
             lists.append({"list": name, "history_id": answer["history_id"], **{
-                key: answer["cross"][key] for key in ("tested", "beat", "median_excess_return", "verdict")}})
+                key: answer["cross"][key] for key in ("tested", "beat", "edge", "verdict")}})
             measured = exam.cross_lists(self.steps["capraz"], [name])
             self._save("capraz", {**self.steps["capraz"], "measured": measured})
-        summary = summarize(list(rows.values()), pd.DataFrame(excess), discovery)
+        summary = summarize(list(rows.values()), timings, discovery)
         return {"status": exam.CROSS_STATUS[summary["verdict"]], "summary": summary, "lists": lists,
                 "measured": self.steps["capraz"]["measured"]}
 
