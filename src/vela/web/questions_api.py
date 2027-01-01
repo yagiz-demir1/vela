@@ -76,6 +76,7 @@ def register_question_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         last = weekly.last_week(symbols, now)
         if settled:
             last = min([last, *(weekly.reaches(name, closes, series) - pd.Timedelta(days=1) for name in names if name != "tcmb")])
+            closes = {symbol: weekly.settled(close) for symbol, close in closes.items()}
         return weekly.table(names, closes, policy, last, series), missing
 
     @app.get("/api/questions/ask")

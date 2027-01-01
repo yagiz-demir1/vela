@@ -239,6 +239,6 @@ def test_fake_answers_have_the_shape_of_the_server():
 
     a, b = plain(1), plain(2)
     real, fake = explain(frame(y=a + b + plain(3), a=a, b=b), ["a", "b"]), joint("reit", ["spx", "oil"])
-    assert set(real) | {"prices_missing"} == set(fake) and all(set(real[key][0]) == set(fake[key][0]) for key in ("causes", "against", "weeks"))
+    assert set(real) | {"prices_missing", "kind"} == set(fake) and all(set(real[key][0]) == set(fake[key][0]) for key in ("causes", "against", "weeks"))
     real, fake = together.chain(linked(20), ["a", "b", "c"], first_unit="bp", until=UNTIL), path(["a", "b", "c"])
-    assert set(real) | {"prices_missing"} == set(fake) and set(real["links"][0]) == set(fake["links"][0])
+    assert set(real) | {"prices_missing", "kind"} == set(fake) and set(real["links"][0]) == set(fake["links"][0])

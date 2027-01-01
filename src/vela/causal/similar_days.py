@@ -147,9 +147,11 @@ def forecasts(symbol: str, found: dict, day: str, *, sector: bool, peers: bool) 
 
 
 def after(one: dict, level: pd.Series) -> tuple[str, str, float] | None:
-    """Tahminin sonucu: o günün kapanışından `days` işlem günü sonrasına, yüzde."""
+    """Tahminin sonucu: o günün kapanışından `days` işlem günü sonrasına, yüzde.
+
+    Sonuç bir kez yazılır: sonrasında kapanış yoksa son fiyat yarım inmiş olabilir, beklenir."""
     known = real_closes(level)[one["base"]:]
     days = one["about"]["days"]
-    if len(known) <= days or str(known.index[0].date()) != one["base"]:
+    if len(known) <= days + 1 or str(known.index[0].date()) != one["base"]:
         return None
     return one["base"], str(known.index[days].date()), float((known.iloc[days] / known.iloc[0] - 1) * 100)

@@ -169,6 +169,11 @@ def lagging():
     return closes | {"BZ=F": 100 * np.exp(oil.cumsum())}
 
 
+def later_prices():
+    ahead = pd.bdate_range(LAST, periods=40)[1:]
+    return {name: pd.concat([close, pd.Series(close.iloc[-1], ahead)]) for name, close in lagging().items()}
+
+
 def test_unpriced_rest_is_scored_against_the_market():
     closes = lagging()
     found = linked.answer("JPM", closes, {}, None, LAST)
@@ -183,6 +188,8 @@ def test_unpriced_rest_is_scored_against_the_market():
         closes[name] = pd.concat([closes[name], closes[name].iloc[-1] * np.exp(pd.Series(step, ahead).cumsum())])
     half = closes | {"JPM": closes["JPM"][:"2026-12-23"]}
     assert linked.after(week, half, pd.Timestamp("2026-12-25")) is None  # fiyatı çarşambada kalmış
+    holes = {name: close[(close.index <= LAST) | (close.index > "2027-01-08")] if name in ("JPM", "^GSPC") else close for name, close in later_prices().items()}
+    assert linked.after(week, holes, pd.Timestamp("2027-01-29")) is None  # eksik haftanın yerine sonraki hafta sayılmaz
     start, end, actual = linked.after(week, closes, pd.Timestamp("2026-12-25"))
     assert (start, end) == ("2026-12-18", "2026-12-25")
     assert actual == pytest.approx(100 * np.expm1(0.15 - found["market_beta"] * 0.05)) and found["market_beta"] == pytest.approx(1.2, abs=0.05)
@@ -200,6 +207,7 @@ def test_question_waits_for_its_cause():
     assert questions.after(one, weeks.iloc[:4]) is None
     assert questions.after(one, weeks) == ("2026-10-23", "2026-10-30", pytest.approx(-2.0))
     assert questions.after(one | {"threshold": -5.0}, weeks) is None
+    assert questions.after(one, weeks.drop(days[4])) is None  # silinen haftanın yerine sonraki hafta sayılmaz
 
 
 def test_basket_reaches_as_far_as_most_of_its_companies():
@@ -207,13 +215,22 @@ def test_basket_reaches_as_far_as_most_of_its_companies():
     closes = {symbol: pd.Series(1.0, days) for symbol in (*weekly.BUILDERS, "VNQ", "SPY")}
     closes |= {"DHI": closes["DHI"][:1], "SPY": closes["SPY"][:1]}
     assert weekly.reaches("builders", closes) == days[1] and weekly.reaches("reit_rel", closes) == days[0]
+    closes = {symbol: pd.Series(1.0, days) for symbol in weekly.symbols_of(["gyo_rel"])}
+    assert weekly.reaches("gyo_rel", closes | {"XU100.IS": closes["XU100.IS"][:1]}) == days[0]  # karşılaştırılan endeks geride
+
+
+def test_half_week_of_one_company_is_cut():
+    days = pd.to_datetime(["2026-12-11", "2026-12-18", "2026-12-23"])
+    assert list(weekly.settled(pd.Series(1.0, days)).index) == list(days[:2])
+    assert list(weekly.settled(pd.Series(1.0, days[:2])).index) == [days[0]]  # cuma kapanışı yarım inmiş olabilir
 
 
 def test_similar_day_is_scored_on_the_trading_day():
-    level = pd.Series([90.0, 100.0, 101.0, 103.0], pd.to_datetime(["2026-12-17", "2026-12-18", "2026-12-21", "2026-12-23"]))
+    level = pd.Series([90.0, 100.0, 101.0, 103.0, 104.0], pd.to_datetime(["2026-12-17", "2026-12-18", "2026-12-21", "2026-12-23", "2026-12-28"]))
     one = {"about": {"days": 2}, "base": "2026-12-18"}
     assert similar_days.after(one, level) == ("2026-12-18", "2026-12-23", pytest.approx(3.0))
-    assert similar_days.after({"about": {"days": 3}, "base": "2026-12-18"}, level) is None
+    assert similar_days.after(one, level.iloc[:-1]) is None  # sonrasında kapanış yok: son fiyat yarım inmiş olabilir
+    assert similar_days.after({"about": {"days": 4}, "base": "2026-12-18"}, level) is None
 
 
 # --- Sunucu yolları -----------------------------------------------------------------------------------------------

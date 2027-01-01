@@ -285,6 +285,7 @@ def test_hit_rate_is_written_when_there_are_enough_results(app):
     start(app, lambda: linked(track={"judged": 40, "hits": 23, "enough": True}))
     app.page.click(f'{BOX} [data-sec="3m"]')
     assert texts(app, KIND)[0] == "Tahmin · 40 sonucun 23 tanesi tuttu"
+    assert texts(app, KIND)[1] == "İlişki"  # isabet yalnız tahminde yazılır
 
 
 def test_forecast_record_shows_unscored_and_scored_rows(app):

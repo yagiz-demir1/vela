@@ -79,9 +79,16 @@ def enough(names: list[str], closes: Mapping[str, pd.Series], among: Mapping[str
 
 
 def reaches(name: str, closes: Mapping[str, pd.Series], among: Mapping[str, Series] = SERIES) -> pd.Timestamp:
-    """Serinin son kapanışı; sepette şirketlerin ortancası (borsadan çıkan şirket seriyi durdurmaz)."""
-    ends = sorted(closes[symbol].index[-1] for symbol in symbols_of([name], among) if symbol in closes)
-    return ends[len(ends) // 2 if among[name].basket else 0]
+    """Serinin son kapanışı; sepette yeterli sayıda şirketin ulaştığı gün (borsadan çıkan şirket seriyi durdurmaz)."""
+    series = among[name]
+    ends = sorted((closes[symbol].index[-1] for symbol in series.symbols if symbol in closes), reverse=True)
+    own = ends[(series.basket or len(ends)) - 1]
+    return min(own, reaches(series.against, closes, among)) if series.against else own
+
+
+def settled(close: pd.Series) -> pd.Series:
+    """Son kapanışından önceki cumaya kadarki fiyat: son haftası yarım inmiş olabilir."""
+    return close[:(close.index[-1] - pd.offsets.Week(weekday=4)).normalize()] if len(close) else close
 
 
 def _closes(close: pd.Series) -> pd.Series:

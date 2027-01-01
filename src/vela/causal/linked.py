@@ -275,14 +275,16 @@ def forecasts(symbol: str, found: dict, last: pd.Timestamp, *, sector: bool) -> 
 def after(one: dict, closes: Mapping[str, pd.Series], last: pd.Timestamp) -> tuple[str, str, float] | None:
     """Tahminin sonucu: sonraki haftalarda borsadan fark, yüzde; borsanın etkisi tahmin günündeki duyarlılıkla çıkarılır.
 
-    Sonuç bir kez yazılır: son haftası yarım inmiş olabilecek (ondan sonra kapanışı olmayan) fiyat kullanılmaz."""
-    home = country(one["symbol"])
-    closes = {name: close for name, close in closes.items() if len(close) and close.index[-1] > pd.Timestamp(one["due"])}
+    Sonuç bir kez yazılır: son haftası yarım inmiş olabilecek (ondan sonra kapanışı olmayan) ya da o hafta ötekiler işlem görürken
+    kapanışı olmayan fiyat kullanılmaz; eksik haftanın yerine sonraki hafta sayılmaz."""
+    home, due = country(one["symbol"]), pd.Timestamp(one["due"])
+    closes = {name: close for name, close in closes.items() if len(close) and close.index[-1] > due}
+    closes = {name: close for name, close in closes.items() if len(close[due - pd.Timedelta(days=6):due])} or closes  # hepsi boşsa tatil haftasıdır
     if MARKET[home] not in closes or not (one["sector"] or one["symbol"] in closes):
         return None
     weeks = table(home, closes, {}, None, last)
     measured, _ = _measured(one["symbol"], closes, weeks, one["sector"])
-    rest = (measured - one["market_beta"] * weeks["market"])[weeks.index > one["base"]].iloc[:one["about"]["weeks"]]
+    rest = (measured - one["market_beta"] * weeks["market"])[(weeks.index > one["base"]) & (weeks.index <= due)]
     if len(rest) < one["about"]["weeks"] or rest.isna().any():
         return None
     return one["base"], str(rest.index[-1].date()), float(_percent(rest.sum()))

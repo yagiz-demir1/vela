@@ -130,6 +130,7 @@ def after(one: dict, weeks: pd.DataFrame) -> tuple[str, str, float] | None:
 
     Sonrası ölçülemeyen hafta (fiyatı eksik) atlanır."""
     about, limit = one["about"], one["threshold"]
+    weeks = weeks.asfreq("W-FRI")  # tablodan düşmüş hafta boş satırdır: süre takvim haftasıyla sayılır
     passed = weeks[about["cause"]] * np.sign(limit) >= abs(limit)
     starts = weeks.index[passed & (weeks.index >= one["base"])]
     moves = later(weeks[about["target"]], about["weeks"], one["unit"])

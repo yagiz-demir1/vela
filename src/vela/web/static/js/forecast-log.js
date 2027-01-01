@@ -19,7 +19,7 @@ const LISTED = 10;
 export function kindBadge(kind, track) {
   const [name, tip] = KINDS[kind];
   const box = span(`nedensel-turu ${kind}`);
-  box.append(span('', track?.enough ? `Tahmin · ${track.judged} sonucun ${track.hits} tanesi tuttu` : name), tipMark(tip));
+  box.append(span('', kind === 'forecast' && track?.enough ? `Tahmin · ${track.judged} sonucun ${track.hits} tanesi tuttu` : name), tipMark(tip));
   return box;
 }
 
