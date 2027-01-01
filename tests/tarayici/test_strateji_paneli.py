@@ -527,7 +527,8 @@ def test_trades_download_as_csv_and_measures_agree_with_it(app):
     raw = open(info.value.path(), encoding="utf-8").read()
     assert raw.startswith("\ufeff#;Yön;Giriş tarihi;")
     rows = [line.split(";") for line in raw.lstrip("\ufeff").splitlines()]
-    assert len(rows) - 1 == app.page.locator("#islem-tablosu tbody tr").count()
+    app.page.wait_for_selector("#islem-tablosu tr.bugun-satiri")  # geç gelen "Bugün" satırı
+    assert len(rows) - 1 == app.page.locator("#islem-tablosu tbody tr:not(.bugun-satiri)").count()  # CSV yalnız testin işlemleri
     values = {name: [float(row[at].replace(",", ".")) for row in rows[1:]] for at, name in enumerate(rows[0])
               if name.endswith("(%)")}
     for worst, gain, best in zip(values["En kötü nokta (%)"], values["Getiri (%)"], values["En iyi nokta (%)"]):

@@ -833,9 +833,13 @@ def test_compare_button_sits_next_to_the_peer_heading(app):
     after = app.page.locator("#karsilastir").bounding_box()
     assert abs(after["x"] - before["x"]) < 1  # sembol kutusu açılınca düğme yerinde kalır
     assert app.page.locator("#karsilastirma-ekle").bounding_box()["x"] > after["x"]
-    app.page.set_viewport_size({"width": 430, "height": 700})
-    app.page.fill("#karsilastirma-ekle", "a")
-    app.page.wait_for_selector("#karsilastirma-oneriler button")
-    box = app.page.locator("#karsilastirma-oneriler").bounding_box()
-    assert box["x"] >= 0 and box["x"] + box["width"] <= 430  # dar ekranda öneriler taşmaz
+    for width in (390, 430, 480, 600, 620, 640, 680, 700, 710, 760, 800, 900, 1000):  # dar ve orta genişlikte taşmaz
+        app.page.set_viewport_size({"width": width, "height": 700})
+        app.page.fill("#karsilastirma-ekle", "")
+        app.page.fill("#karsilastirma-ekle", "a")
+        app.page.wait_for_selector("#karsilastirma-oneriler button")
+        box = app.page.locator("#karsilastirma-oneriler").bounding_box()
+        assert box["x"] >= 0 and box["x"] + box["width"] <= width, (width, box)
+        section = app.page.locator("#finansallar").bounding_box()
+        assert box["x"] + box["width"] <= section["x"] + section["width"], (width, box, section)  # bölüm içinde
     assert app.problems == []
