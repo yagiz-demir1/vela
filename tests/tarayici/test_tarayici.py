@@ -547,4 +547,11 @@ def test_conditions_sit_on_their_own_row_under_list_and_sector(app):
     assert add["y"] >= top["y"] + top["height"]
     assert ready["y"] >= add["y"] + add["height"]
     assert add["x"] - top["x"] < 20  # satırın başında
+    open_panel(app, "hazir")
+    app.page.click('#tarama-amaclar button[data-kosul="fiyat_sma_ustu"]')
+    chip = app.page.locator("#tarama-kosullari .kosul-kutucugu").bounding_box()
+    top = app.page.locator("#tarama-evren").bounding_box()
+    add = app.page.locator("#tarama-kosul-ekle").bounding_box()
+    assert chip["y"] >= top["y"] + top["height"]
+    assert abs((chip["y"] + chip["height"] / 2) - (add["y"] + add["height"] / 2)) < 10  # "+ Koşul" ile aynı satırda
     assert app.problems == []

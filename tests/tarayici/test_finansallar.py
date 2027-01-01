@@ -833,4 +833,9 @@ def test_compare_button_sits_next_to_the_peer_heading(app):
     after = app.page.locator("#karsilastir").bounding_box()
     assert abs(after["x"] - before["x"]) < 1  # sembol kutusu açılınca düğme yerinde kalır
     assert app.page.locator("#karsilastirma-ekle").bounding_box()["x"] > after["x"]
+    app.page.set_viewport_size({"width": 430, "height": 700})
+    app.page.fill("#karsilastirma-ekle", "a")
+    app.page.wait_for_selector("#karsilastirma-oneriler button")
+    box = app.page.locator("#karsilastirma-oneriler").bounding_box()
+    assert box["x"] >= 0 and box["x"] + box["width"] <= 430  # dar ekranda öneriler taşmaz
     assert app.problems == []

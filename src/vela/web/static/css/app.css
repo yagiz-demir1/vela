@@ -2522,6 +2522,7 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
   .kalem-dugmesi span { white-space: normal; }
   #karsilastirma-ekle { font-size: 16px; }
   .benzer-tablosu td:first-child { max-width: 150px; white-space: normal; }
+  #finansallar .karsilastirma-eylem .sembol-oneri-kutusu { flex-basis: 100%; } /* öneri listesi ekrandan taşmasın */
 }
 @media (prefers-reduced-motion: reduce) { .kayan, .kayan > div { transition: none; } }
 
