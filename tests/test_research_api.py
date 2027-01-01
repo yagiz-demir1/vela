@@ -662,17 +662,18 @@ def test_templates_measured_on_corrected_data_are_tried_again(tmp_path):
     """G-2124: bilinen bir düzeltmenin dokunduğu eski şablon denemesi "denenmiş" sayılmaz; dokunmadığı sayılır."""
     client, db = real_client(tmp_path), str(tmp_path / "s.sqlite")
 
-    def codes(symbol):
-        response = start(client, universe="", symbols=[symbol], source="sablon", request="")
+    def codes(*symbols):
+        response = start(client, universe="", symbols=list(symbols), source="sablon", request="")
         assert response.status_code == 200, response.text
         return [candidate["code"] for candidate in wait_done(client, response.json()["session_id"])["candidates"]]
 
-    first = {symbol: codes(symbol) for symbol in ("XU100.IS", "AAPL")}
+    first, pair = {symbol: codes(symbol) for symbol in ("XU100.IS", "AAPL")}, codes("AAPL", "MSFT")
     with sqlite3.connect(db) as conn:  # damgadan önceki sürümün kayıtları
         conn.execute("UPDATE research_sessions SET data_version = NULL, app_version = NULL")
     assert codes("XU100.IS") == first["XU100.IS"]  # dönemi 08.02.2023'ü içeriyor
     assert not set(codes("XU100.IS")) & set(first["XU100.IS"])  # düzeltilmiş veriyle ölçülen yeniden denenmez
     assert not set(codes("AAPL")) & set(first["AAPL"])
+    assert not set(codes("AAPL", "MSFT")) & set(pair)  # G-2129: dengeleme maliyeti tek başına yeni deneme açmaz
 
 
 def test_currency_templates_wait_for_the_corrected_pack_before_they_are_tried_again(tmp_path, monkeypatch):

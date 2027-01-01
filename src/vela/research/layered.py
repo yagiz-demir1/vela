@@ -53,18 +53,36 @@ class LayeredBook:
                 + entering.div(inside.sum(axis=1).replace(0, np.nan), axis=0).fillna(0.0))
 
     def portfolio(self, inside: pd.DataFrame, cost_multiple: float = 1.0,
-                  removed: dict[str, np.ndarray] | None = None) -> pd.DataFrame:
+                  removed: dict[str, tuple[np.ndarray, np.ndarray]] | None = None) -> pd.DataFrame:
         """Portföyün `returns` ve `equity` serisi. `inside`: gün × sembol, o gün sayılıyor mu (fiyatı var, listenin üyesi).
-        `removed`: sembol → hesaptan çıkarılacak günlük getiri (en iyi işlemler olmasaydı)."""
-        daily = {}
+        `removed`: en iyi işlemler olmasaydı; sembol → (hesaptan çıkarılacak günlük getiri, gün × katman o pozisyon yok mu)."""
+        daily, resize = {}, {}
         for symbol, run in self.symbol_runs(cost_multiple).items():
-            daily[symbol] = self._measured(symbol, run, None if removed is None else removed.get(symbol))
+            gain, gone = (removed or {}).get(symbol, (None, None))
+            daily[symbol] = self._measured(symbol, run, gain)
+            kept = run.resize if gone is None else np.where(gone, 0.0, run.resize)
+            resize[symbol] = pd.Series(kept.sum(axis=1), index=run.returns.index)
         table = pd.DataFrame(daily).reindex(index=inside.index, columns=inside.columns).fillna(0.0)
         returns = (table * self._shares(inside)).sum(axis=1)
+        # Borsası kapalı günde de pay eşitlenir (portföy motorundaki gibi): son bilinen maliyet
+        rates = pd.DataFrame(resize).reindex(index=inside.index, columns=inside.columns).ffill().fillna(0.0)
+        returns = (1.0 + returns) * (1.0 - self._equalising_cost(inside, table, rates)) - 1.0
         if self.cash is not None:
             empty = ~inside.shift(1, fill_value=False).any(axis=1)
             returns = returns.where(~empty | inside.any(axis=1), self.cash)
         return pd.DataFrame({"returns": returns, "equity": (1.0 + returns).cumprod()})
+
+    def _equalising_cost(self, inside: pd.DataFrame, table: pd.DataFrame, rates: pd.DataFrame) -> pd.Series:
+        """Hesapların kayan paylarını kapanışta yeniden eşitlemenin maliyeti, sermayeye oran (G-2129, portföy motorundaki
+        gibi). `table`: hesapların günlük getirisi; `rates`: hesabı büyütüp küçültmenin maliyet oranı
+        (`LayerRun.resize`). Listeye o gün giren ya da çıkan sembolün alım satımı kendi hesabındadır."""
+        before = inside.shift(1, fill_value=False)
+        held = before.div(before.sum(axis=1).replace(0, np.nan), axis=0).fillna(0.0)
+        drifted = held * (1.0 + table)
+        drifted = drifted.div(drifted.sum(axis=1).where(lambda total: total > 0), axis=0).fillna(0.0)
+        target = inside.div(inside.sum(axis=1).replace(0, np.nan), axis=0).fillna(0.0)
+        moved = (target - drifted).abs().where(inside & before, 0.0)
+        return (moved * rates).sum(axis=1)
 
     def _measured(self, symbol: str, run: LayerRun, removed: np.ndarray | None = None) -> pd.Series:
         """Sembolün hesabının günlük getirisi ölçüm parasında; `removed`: çıkarılacak günlük getiri (yerel parada)."""
@@ -121,10 +139,11 @@ class LayeredBook:
         report = {"count": BEST_TRADES, "trades": len(found), "total_return": None, "annual_return": None}
         if len(found) <= BEST_TRADES:
             return report
-        removed: dict[str, np.ndarray] = {}
+        removed: dict[str, tuple[np.ndarray, np.ndarray]] = {}
         for _, symbol, at, first, end in best:
             run = self.symbol_runs()[symbol]
-            out = removed.setdefault(symbol, np.zeros(len(run.returns)))
+            out, gone = removed.setdefault(symbol, (np.zeros(len(run.returns)), np.zeros(run.resize.shape, dtype=bool)))
+            gone[first:end, at] = True  # kapanış gününün sonunda pozisyon zaten yok
             out[first:end + 1] += self._net_contributions(symbol, run)[first:end + 1, at]
         metrics = equity_metrics(self.portfolio(inside, removed=removed)["equity"])
         return {**report, **{key: finite_or_none(metrics[key]) for key in ("total_return", "annual_return")}}

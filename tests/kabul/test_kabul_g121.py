@@ -29,13 +29,15 @@ def make_cash() -> pd.Series:
 
 
 def manual_equity(closes, weights, cost_bps, cash) -> pd.Series:
-    """Gün gün döngü: önce dünkü ağırlıkla bugünün getirisi (+ boştaki nakdin faizi), sonra bugünkü değişimin maliyeti."""
+    """Gün gün döngü: önce dünkü ağırlıkla bugünün getirisi (+ boştaki nakdin faizi), sonra hedefe dönmenin maliyeti
+    (fiyatla kaymış paydan, G-2129)."""
     c, w, rate = closes.to_numpy(), weights.to_numpy(), cost_bps / 10000.0
     values = [1.0 - rate * np.abs(w[0]).sum()]
     for t in range(1, len(c)):
         asset = float(np.sum(w[t - 1] * (c[t] / c[t - 1] - 1.0)))
         idle = (1.0 - np.abs(w[t - 1]).sum()) * cash.iloc[t]
-        values.append(values[-1] * (1.0 + asset + idle) * (1.0 - rate * np.abs(w[t] - w[t - 1]).sum()))
+        drifted = w[t - 1] * (c[t] / c[t - 1]) / (1.0 + asset + idle)
+        values.append(values[-1] * (1.0 + asset + idle) * (1.0 - rate * np.abs(w[t] - drifted).sum()))
     return pd.Series(values, index=closes.index)
 
 

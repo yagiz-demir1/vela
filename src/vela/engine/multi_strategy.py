@@ -3,7 +3,7 @@
 Her strateji bir "kol"dur: kendi sembollerinde (bir liste ya da tek sembol) pozisyon üretir ve sermayenin kendine
 ayrılan payını (eşit ya da verilen ağırlık) kullanır. Kolun içinde pay, toplu testteki gibi o gün fiyatı olan
 sembollere eşit bölünür. Hesaptaki ağırlık = Σ pay × kolun ağırlığı; iki kol aynı sembolde pozisyon alırsa hesapta
-tek pozisyon olur (biri alıp öteki satarsa işlem ve maliyet olmaz). Paylar her gün korunur (günlük yeniden dengeleme).
+tek pozisyon olur (biri alıp öteki satarsa işlem ve maliyet olmaz). Paylar her gün korunur (günlük yeniden dengeleme, maliyetli: G-2129).
 
 Korelasyon: kolların günlük getirileri arasındaki Pearson korelasyonu. Yüksek korelasyon kolların aynı günlerde
 birlikte kazanıp kaybettiğini gösterir; nedensellik değildir (HEDEF.md, ilke 7).

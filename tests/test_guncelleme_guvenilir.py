@@ -9,6 +9,7 @@ import re
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -143,6 +144,9 @@ def test_older_running_copy_is_not_joined(tmp_path, monkeypatch):
     server = uvicorn.Server(uvicorn.Config(app, host=masaustu.HOST, port=port, log_level="warning"))
     thread = threading.Thread(target=server.run, daemon=True)
     monkeypatch.setattr("vela.web.app.installed_version", lambda: {"sha": "1111111", "date": None, "source": "exe"})
+    # Programın port araması bir saniyede cevap bekler; yüklü test makinesinde sunucu daha geç cevap verebiliyor
+    local = masaustu._LOCAL
+    monkeypatch.setattr(masaustu, "_LOCAL", SimpleNamespace(open=lambda url, timeout: local.open(url, timeout=30)))
     thread.start()
     assert masaustu.wait_until_up(f"http://{masaustu.HOST}:{port}/api/symbols", timeout=30)
     older: list[int] = []

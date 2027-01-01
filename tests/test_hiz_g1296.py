@@ -6,7 +6,8 @@ arasında değişen yalnız nakittir; işlem maliyetleri, günlük fiyat katkıs
 her seferinde yeniden hesaplanıyordu. `net_trade_returns(shared=…)` ve `without_best_trades(shared=…)` bu kısmı verilen
 sözlükte saklar; nakit ve ödünç maliyeti yoksa kazançların kendisi de saklanır (faizsiz ölçümde ikinci hesap yapılmaz).
 
-Eski kod aşağıdaki `reference_*` işlevleridir (G-1295 sonrası `vela/metrics/trades.py`, olduğu gibi). Ölçülenler:
+Eski kod aşağıdaki `reference_*` işlevleridir (G-1295 sonrası `vela/metrics/trades.py`, olduğu gibi; yalnız çok varlıkta
+dengeleme maliyeti, G-2129, aynı yalın biçimde eklendi). Ölçülenler:
 
 1. Paylaşılan hazırlıkla her sonuç eski kodla bit bit aynı: 480 rastgele portföy, her biri art arda değişen nakit,
    ödünç maliyeti ve vadeli semboller (iki sırayla); olağan dışı girdilerde sonuç ya da hata, ilk çağrıda uyarılar da.
@@ -41,23 +42,45 @@ from vela.research import evaluate
 from vela.research.evaluate import evaluate_candidate
 
 
-# ---------- eski kod (G-1295 sonrası vela/metrics/trades.py; değiştirilmeden) ----------
+# ---------- eski kod (G-1295 sonrası vela/metrics/trades.py; G-2129 eklenmiş) ----------
+
+def reference_drifted(moves: np.ndarray, held: np.ndarray, days: pd.Index) -> np.ndarray:
+    """Çok varlıkta işlemden önceki paylar, satır satır (G-2129); gün içi adımlarda kayma günün son adımına birikir."""
+    before, owed = np.zeros(held.shape), np.zeros(held.shape[1])
+    daily = not isinstance(days, pd.DatetimeIndex) or days.is_normalized
+    growth = 1.0 + np.sum(held[:-1] * moves, axis=1)
+    for row in range(1, len(held)):
+        grown = growth[row - 1]
+        drifted = held[row - 1] * (1.0 + moves[row - 1]) / grown if grown > 0 else held[row - 1]
+        if daily:
+            before[row] = drifted
+            continue
+        owed = owed + (drifted - held[row - 1])
+        last = row == len(held) - 1 or days[row + 1].normalize() != days[row].normalize()
+        trades_now = last | (held[row] != held[row - 1])
+        before[row] = np.where(trades_now, held[row - 1] + owed, held[row])
+        owed = np.where(trades_now, 0.0, owed)
+    return before
+
 
 def reference_net_gains(prices: np.ndarray, held: np.ndarray, days: pd.DatetimeIndex, cost_rate, cash,
                         borrow_bps: float, futures: np.ndarray, columns) -> np.ndarray:
     size = np.abs(held)
     signs = np.sign(held)
+    moves = np.nan_to_num(prices[1:] / prices[:-1] - 1.0)
     before = np.vstack([np.zeros((1, held.shape[1])), held[:-1]])
     kept = np.sign(before) == signs  # aynı işlem sürüyor: sadece büyüklük değişiminin maliyeti
     carried = held
     if held.shape[1] == 1 and (held < 0).any():
         before_one, carried_one = carried_weights(prices[:, 0], held[:, 0])
         before, carried = before_one[:, None], carried_one[:, None]
+    if held.shape[1] > 1:
+        before = reference_drifted(moves, held, days)
     rate = np.broadcast_to(np.asarray(cost_rate, dtype=float), held.shape)
     cost = rate * np.where(kept, np.abs(carried - before), size)
     closing = signs[1:] != signs[:-1]
     cost[:-1] += np.where(closing, rate[1:] * np.abs(before[1:]), 0.0)  # çıkış maliyeti işlemin son gününe yazılır
-    daily = carried[:-1] * np.nan_to_num(prices[1:] / prices[:-1] - 1.0)
+    daily = carried[:-1] * moves
     if cash is not None:
         daily = daily - np.where(futures, carried, size)[:-1] * per_asset(cash, columns)[1:]
     if borrow_bps > 0:
@@ -463,7 +486,7 @@ def test_each_preparation_of_an_evaluation_has_its_own_dict():
     shared: dict = {}
     evaluate_candidate(*args, **options, cash_returns=cash, shared=shared)
     assert set(shared["trade_gains"]) == {"tables", "parts", "spans", "gain"}
-    assert set(shared["strategy_portfolio"]) == {"tables", "checked", "moves", "turnover"}
+    assert set(shared["strategy_portfolio"]) == {"tables", "checked", "moves"}
     closes, weights, rate = shared["trade_gains"]["tables"]
     assert closes is shared["closes"] and weights is shared["weights"] and rate is shared["trade_cost"]
 
