@@ -47,6 +47,12 @@ def neighbours(code: str) -> list[str]:
     return [with_params(code, setting) for setting in settings if setting != own]
 
 
+def robust_status(verdict: str | None, beats: dict) -> str:
+    """Parametre adımının durumu. Kararlılık yetmez (G-2145): kullanıcının ayarı ve komşuların en az yarısı al-tut'u riske göre
+    yenmelidir; yoksa kötü ayarın kötü komşuları "sağlam" çıkar. `beats`: `{own, near, of}`."""
+    return ROBUST_STATUS[verdict] if beats["own"] and 2 * beats["near"] >= beats["of"] else "kaldi"
+
+
 def blocking(steps: dict[str, dict]) -> list[str]:
     """Finali kapatan adımlar."""
     closed = [name for name in ("sans", "capraz") if steps[name]["status"] != "gecti"]
@@ -56,14 +62,16 @@ def blocking(steps: dict[str, dict]) -> list[str]:
     return sorted(closed, key=STEPS.index)
 
 
-def final_verdict(result: dict, p: float | None, finalists: int) -> tuple[str, float | None]:
-    """(durum, finale giren stratejiler sayılarak düzeltilmiş olasılık). Riske göre al-tut'u geçemeyen kalır; geçen ama
+def final_verdict(result: dict, p: float | None, finalists: int, edge: float | None = None) -> tuple[str, float | None]:
+    """(durum, finale giren stratejiler sayılarak düzeltilmiş olasılık). Riske göre al-tut'u geçemeyen kalır: ölçü, `p`nin de dayandığı
+    yıllık avantajdır (`edge`, G-2146), ölçülemediyse Sharpe. Geçen ama
     olasılığı `ALPHA`'nın üstünde kalan sınırdadır ("orta").
 
     Hüküm her aday girdikçe verildiği için çarpan sıra sayısı (j) değil j(j+1)'dir (G-2191): j. adayın payı
     ALPHA/(j(j+1)) olur ve payların toplamı, finale kaç aday girerse girsin, `ALPHA`'yı aşmaz."""
     adjusted = None if p is None else min(1.0, p * finalists * (finalists + 1))
-    if not beats(result["metrics"]["sharpe"], result["benchmark"]["sharpe"]):
+    ahead = beats(result["metrics"]["sharpe"], result["benchmark"]["sharpe"]) if edge is None else edge > 0
+    if not ahead:
         return "kaldi", adjusted
     return "gecti" if adjusted is not None and adjusted <= ALPHA else "orta", adjusted
 

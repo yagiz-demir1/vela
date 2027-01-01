@@ -29,6 +29,7 @@ MIN_VOLATILITY = 0.001  # kalan getirinin yıllık oynaklığı; altı (ör. hep
 N_BOOT = 1000
 FINAL_N_BOOT = 10_000  # bir kez verilen final hükmü: p'nin %5 çevresindeki tohum sapması 0,7 yerine 0,2 puan
 BLOCK_WEEKS = 5
+Z_90 = 1.6449  # normal dağılımda iki yanlı %90 sınırı
 MIN_ERROR_SHARE = 0.5  # örneklemin standart hatası asıl serininkinin bu payından küçük sayılmaz
 CHUNK = 200  # aynı anda örneklenen deneme (bellek)
 
@@ -77,6 +78,21 @@ def unpack_timing(packed: bytes) -> Timing:
 def annual_edge(timing: Timing) -> float:
     """Aynı piyasa riskindeki al-tut'un üstünde yıllık ortalama getiri (bileşiksiz)."""
     return float(np.nanmean(timing[1])) * WEEKS_PER_YEAR
+
+
+def edge_interval(timing: Timing, block: int = BLOCK_WEEKS) -> tuple[float, float]:
+    """`annual_edge`in %90 güven aralığı (G-2146). Hata, art arda haftaların birlikte oynamasını hesaba katan dairesel blok
+    toplamlarından; t sınırı `_same_scale`in tersinden. Gerçek avantajı içerme oranı ölçüldü: `tests/kalibrasyon/`."""
+    values = np.asarray(timing[1], dtype=np.float64)
+    known = ~np.isnan(values)
+    size, mean = int(known.sum()), float(np.nanmean(values))
+    blocks = max(size / block, 2.0)
+    sums = _block_sums(np.where(known, values - mean, 0.0)[:, None], block)
+    error = np.sqrt(blocks / (blocks - 1) * len(values) / block * (sums ** 2).mean()) / size
+    freedom = blocks - 1
+    scale = (8 * freedom + 1) / (8 * freedom + 3)
+    reach = float(np.sqrt(freedom * np.expm1((Z_90 / scale) ** 2 / freedom)) * error)
+    return (mean - reach) * WEEKS_PER_YEAR, (mean + reach) * WEEKS_PER_YEAR
 
 
 def _block_sums(table: np.ndarray, block: int) -> np.ndarray:

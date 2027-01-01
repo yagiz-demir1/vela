@@ -22,6 +22,8 @@ SANS = {"gecti": {"status": "gecti", "p": 0.031, "trials": 640, "lookahead": []}
         "ileri": {"status": "kaldi", "p": 0.01, "trials": 640, "lookahead": ["2020-01-02"]}}
 PARAMETRE = {"gecti": {"status": "gecti", "score": 78, "sharpe": 0.8}, "orta": {"status": "orta", "score": 55, "sharpe": 0.8}, "kaldi": {"status": "kaldi", "score": 20, "sharpe": 0.8},
              "eksi": {"status": "kaldi", "score": 0, "sharpe": -0.2}, "seyrek": {"status": "kaldi", "score": 0, "sharpe": None},
+             "geride": {"status": "kaldi", "score": 95, "sharpe": 0.1, "beats": {"own": False, "near": 8, "of": 8}},
+             "yalniz": {"status": "kaldi", "score": 80, "sharpe": 0.8, "beats": {"own": True, "near": 3, "of": 8}},
              "yok": {"status": "yok", "score": None}, "hata": {"status": "yok", "error": "veri yok"}}
 CAPRAZ = {name: {"status": status, "summary": {"verdict": verdict, "beat": beat, "tested": tested, "share": beat / tested}}
           for name, status, verdict, beat, tested in (("gecti", "gecti", "yayiliyor", 131, 201), ("kaldi", "kaldi", "karisik", 95, 201),
@@ -57,7 +59,7 @@ def written(sans="gecti", parametre="gecti", capraz="gecti", final="gecti", resu
 
 def test_passed_strategy():
     text = written(final="orta")
-    assert "80 / 100" in text["sonuc"] and "Geçtiği adımlar: Şans · Parametre · Çapraz" in text["sonuc"]
+    assert "78 / 100" in text["sonuc"] and "Geçtiği adımlar: Şans · Parametre · Çapraz" in text["sonuc"]
     assert "Final sınırda" in text["sonuc"] and "7 aday" in text["sonuc"] and "%35" in text["sonuc"]
     assert "Komşu ayarlarda da" in text["guclu"] and "Final dönemindeki üstünlük" in text["zayif"]
     assert "sanal takibe al" in text["sonraki"]
@@ -73,6 +75,22 @@ def test_only_a_passed_final_is_called_confirmed():
         text = written(sans=sans, capraz=capraz, final=final)["sonuc"]
         assert [name for name in (candidate, confirmed) if name in text] == ([expected] if expected else []), (sans, capraz, final)
     assert _untranslated([candidate, confirmed]) == []
+
+
+def test_unopened_final_is_written_next_to_the_score():
+    """G-2144: puan hep 100 üzerindendir; final açılmadıysa yanında yazar."""
+    assert "Puanı 66 / 100, final açılmadı." in written(final="acilmadi")["sonuc"]
+    assert "açılmadı" not in written(final="kaldi")["sonuc"] and "50 / 100" in written(final="kaldi")["sonuc"]
+
+
+def test_setting_that_does_not_beat_buy_and_hold_says_so():
+    """G-2145: kararlı ama al-tut'un gerisinde kalan ayar."""
+    own, near = written(parametre="geride", final="acilmadi"), written(parametre="yalniz", final="acilmadi")
+    assert "kendi ayarın riske göre al-tut'u geçemedi" in own["sonuc"] and "Kendi ayarı riske göre" in own["zayif"]
+    assert "yarısından azı" in near["sonuc"] and "Komşu ayarların çoğu" in near["zayif"]
+    assert _untranslated([
+        "Parametre adımından kaldı: kendi ayarın riske göre al-tut'u geçemedi.", own["zayif"],
+        "Parametre adımından kaldı: komşu ayarların yarısından azı riske göre al-tut'u geçti.", near["zayif"]]) == []
 
 
 def test_failed_strategy_says_why():

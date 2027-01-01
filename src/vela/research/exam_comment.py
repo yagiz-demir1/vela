@@ -54,6 +54,7 @@ def _steps(steps: dict[str, dict], score: dict) -> dict:
         "chance": _filled(result=RESULTS[sans["status"]], **points["sans"], luck_percent=_percent(sans.get("p")), trials_counted=sans.get("trials"),
                           looks_ahead=bool(sans.get("lookahead")) or None),
         "parameters": _filled(result=RESULTS[param["status"]], **points["parametre"], kept_by_neighbours_percent=param.get("score"),
+                              neighbours_beating_hold=(param.get("beats") or {}).get("near"),
                               own_setting=param.get("params"), own_sharpe=_ratio(param.get("sharpe")),
                               neighbours={"columns": ["params", "sharpe"], "rows": neighbours} if neighbours else None),
         "cross": _filled(result=RESULTS[cross["status"]], **points["capraz"], symbols_tested=summary.get("tested"), symbols_beating_hold=summary.get("beat"),
