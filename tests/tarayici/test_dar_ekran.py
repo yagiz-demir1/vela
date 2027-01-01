@@ -107,6 +107,30 @@ def test_phone_chart_and_list_do_not_overlap(sized, layout):
         button.click(trial=True)  # başka öğe üstünü kapatmıyor
 
 
+def test_phone_drawing_toolbar_stays_inside_the_chart(sized):
+    """G-1482: seçili çizimin renk, kalınlık ve saydamlık düğmeleri dar grafikte kesilmez."""
+    app = sized(390)
+    outside = app.page.evaluate("""() => {
+      const bar = document.querySelector('#cizim-stili'), chart = document.querySelector('.grafik-alani').getBoundingClientRect();
+      bar.hidden = false;
+      const edges = [...bar.querySelectorAll('button')].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect());
+      return edges.length ? edges.filter((r) => r.left < chart.left || r.right > chart.right || r.bottom > chart.bottom).length : -1;
+    }""")
+    assert outside == 0
+
+
+def test_phone_layout_keeps_the_range_mark_of_similar_days(sized):
+    """G-1482: Nedensellik'teki "orta" aralık işareti de `.orta` sınıfındadır; yerleşim kuralı onu silmez."""
+    app = sized(390)
+    display = app.page.evaluate("""() => {
+      const mark = document.createElement('i');
+      mark.className = 'orta';
+      document.body.append(mark);
+      return getComputedStyle(mark).display;
+    }""")
+    assert display != "contents"
+
+
 @pytest.mark.parametrize("group", PAGES)
 def test_narrow_tables_can_be_scrolled_to_every_column(sized, group):
     """G-1483: 768 pikselde tablosu sığmayan çerçeve kesmez, yana kayar."""

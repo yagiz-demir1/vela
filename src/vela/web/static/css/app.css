@@ -2881,7 +2881,8 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
     grid-template-rows: minmax(320px, auto) auto auto;
     align-content: start;
   }
-  .orta { display: contents; }
+  .govde > .orta { display: contents; }
+  .cizim-stili { box-sizing: border-box; flex-wrap: wrap; width: auto; max-width: calc(100% - 16px); } /* sığmayan düğmeler alt satıra */
   .araclar { grid-column: 1; grid-row: 1; }
   .grafik-alani { grid-column: 2; grid-row: 1; min-width: 0; min-height: 320px; overflow: clip; }
   .alt-panel {
