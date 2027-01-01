@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from vela.results.db import count_trials
+from vela.results.db import count_trials, sleeve_symbols
 from vela.strategies.python_strategy import compile_strategy, lookahead_dates
 from vela.ui import watchlists
 from vela.web.app import create_app
@@ -72,6 +72,17 @@ def test_two_strategies_share_one_account(make):
     assert -1 <= corr["matrix"][0][1] <= 1
     assert len(body["curves"]["portfolio"]) > 100 and len(body["curves"]["sleeves"]) == 2
     assert body["period"] == "gelistirme" and body["cutoff"] == "2024-01-01"
+
+
+def test_symbol_without_development_data_is_not_recorded_as_tested(make, tmp_path, monkeypatch):
+    """G-2273: geliştirme döneminde verisi olmayan sembol ölçülmedi; çapraz test onu keşif sembolü saymaz."""
+    young = SYMBOLS[-1]
+    full = source
+    monkeypatch.setitem(globals(), "source", lambda ticker, start, end: full(ticker, start, end).loc["2024-03-01" if ticker == young else "2016":])
+    client, _, db = make()
+    response = post(client, [{"code": MA, "universe": "Bankalar"}, {"code": MA_LONG, "symbol": SYMBOLS[0]}])
+    assert response.status_code == 200, response.text
+    assert [(code, sorted(own)) for code, own in sleeve_symbols(str(db))] == [(MA, sorted(SYMBOLS[:-1])), (MA_LONG, SYMBOLS[:1])]
 
 
 def test_portfolio_only_sees_the_development_period_counts_trials_and_a_sleeve_matches_the_batch_summary(make):

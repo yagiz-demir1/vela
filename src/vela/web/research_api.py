@@ -483,7 +483,7 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
                 lambda cost, stored: same_conditions(body.assumptions, body.cost_bps, stored, cost),
                 own_interest=body.assumptions.cash == "rate" and len({symbol_currency(symbol) for symbol in symbols}) > 1,
                 timeframe=timeframe, corrected=lambda row: validity.try_again(validity.label(
-                    row, symbols + (former or []), converted, validity.uses_macro(row["code"])), old_currency)))
+                    row, symbols + (former or []), converted, validity.code_reasons(row["code"])), old_currency)))
         else:
             proposer = {"parametre": ParamGridProposer, "kendi": OwnCodeProposer, "yapay": AiIdeasProposer}[body.source](codes)
         with guard:

@@ -569,6 +569,9 @@ const TRADE_COLUMNS = [
   ['En iyi', (trade) => percent(trade.en_iyi, true), 'İşlem sürerken görülen en büyük kazanç, giriş fiyatına göre (MFE)'],
   ['Gün', (trade) => whole(trade.gun)],
 ];
+/** G-2259: başka parada ölçülen testte sütunun parası: fiyatlar yerel, getiriler ölçüm parasında. */
+const columnCurrency = (label, currency) => (!currency ? '' : /fiyatı$/.test(label) ? currency.price
+  : ['Getiri', 'En kötü', 'En iyi'].includes(label) ? currency.result : '');
 const HOURS_COLUMN = ['Süre (saat)', (trade) => whole(trade.saat)]; // G-1472: saatlik testte 'Gün' yerine
 // G-1410: gün içi emir varsa işlemin neden kapandığı (`engine/orders.py`).
 const REASON_COLUMN = ['Çıkış nedeni', (trade) => exitReason(trade) || '–'];
@@ -582,6 +585,8 @@ function renderTrades(result) {
   for (const [label, , hint] of columns) {
     const cell = element('th', '', label);
     if (hint) cell.title = hint;
+    const money = columnCurrency(label, result.trade_currency);
+    if (money) cell.append(' ', element('span', '', `(${money})`));
     headRow.append(cell);
   }
   head.append(headRow);
@@ -769,7 +774,7 @@ const fileDay = (now) => `${now.getFullYear()}-${String(now.getMonth() + 1).padS
 function downloadTrades() {
   const { result, request } = panel;
   if (!result?.trades?.length || !request) return;
-  downloadText(tradesCsv(result.trades, sideText, t, languageChoice()),
+  downloadText(tradesCsv(result.trades, sideText, t, languageChoice(), result.trade_currency),
     reportFileName(result.name, request.symbol, fileDay(new Date()), 'islemler', 'csv'), 'text/csv');
 }
 

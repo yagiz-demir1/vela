@@ -358,6 +358,19 @@ def test_history_record_can_be_tested_with_the_parameters_it_was_run_with(bench)
     assert same["id"] == result["id"]
 
 
+def test_report_says_when_the_record_ended_before_the_measured_period(bench):
+    """G-2272: adımlar kaydın bitiş gününe değil, final sınırına kadar ölçer; rapor bunu söyler."""
+    b, said = bench(), []
+    for end, n in (("2021-06-30", 30), (None, 40)):
+        single = b.client.post("/api/strategy/test", headers=OWN, json={
+            "symbol": "GARAN.IS", "timeframe": "1d", "code": MA, "params": {"n": n}, "cost_bps": 10, "end": end})
+        assert single.status_code == 200, single.text
+        result = b.run(str(single.json()["history_id"]))
+        assert result["status"] == "bitti", result
+        said.append([line["text"] for part in result["report"] for line in part["lines"] if "gününde bitiyor" in line["text"]])
+    assert said == [["Bu test 2023-12-29 gününe kadar ölçüldü; başlatıldığı sonuç 2021-06-30 gününde bitiyor, rakamları farklı dönemlerdendir."], []]
+
+
 def test_neighbours_count_as_trials_and_the_session_stays_out_of_the_lists(bench):
     b = bench()
     record = b.candidate()

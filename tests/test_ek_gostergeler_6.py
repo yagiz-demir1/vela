@@ -176,6 +176,47 @@ def test_momentum_skips_the_last_month(prices):
         registry.compute("momentum_12_1", prices, long=20, short=20)
 
 
+@pytest.mark.parametrize(("rule", "year", "month"), [("W-FRI", 52, 4), ("ME", 12, 1)])
+def test_year_long_windows_follow_the_candle_length(prices, rule, year, month):
+    """G-2270: 12-1 momentum haftalık mumda 52 ve 4, aylıkta 12 ve 1 mumdur; 252 hafta değil."""
+    close = prices["close"].resample(rule).last()
+    longer = pd.Series(np.tile(close.to_numpy(), 4), pd.date_range("2000-01-31", periods=4 * len(close), freq=rule))
+    frame = pd.DataFrame({name: longer for name in ("open", "high", "low", "close")})
+    values = registry.compute("momentum_12_1", frame)["momentum_12_1"]
+    pd.testing.assert_series_equal(values, 100 * (longer.shift(month) / longer.shift(year) - 1), check_names=False)
+    chosen = registry.compute("momentum_12_1", frame, long=30, short=5)["momentum_12_1"]  # elle yazılan uzunluk mum sayısıdır
+    pd.testing.assert_series_equal(chosen, 100 * (longer.shift(5) / longer.shift(30) - 1), check_names=False)
+
+
+def test_gap_in_the_first_bars_does_not_stop_a_valid_daily_length():
+    """İlk iki mumun arası bir ay: o mumlar aylık sanılır ve 12 aya 20 ay sığmaz; günlük 252 ve 20 yine hesaplanır."""
+    days = pd.bdate_range("2020-02-06", periods=300).insert(0, pd.Timestamp("2020-01-02"))
+    close = pd.Series(np.geomspace(100, 200, 301), days)
+    found = y.skip_momentum(close, short=20)
+    assert found.iloc[-1] == pytest.approx(100 * (close.iloc[-21] / close.iloc[-253] - 1)) and found.iloc[:3].isna().all()
+    with pytest.raises(ValueError):
+        y.skip_momentum(close, short=300)
+
+
+def test_weekly_trend_template_uses_ten_thirty_forty_weeks():
+    """Yıl 252 değil 52 haftada dolar."""
+    weeks = pd.date_range("2015-01-02", periods=150, freq="W-FRI")
+    rising = pd.Series(np.geomspace(100, 800, 150), weeks)
+    up = registry.compute("trend_sablonu", pd.DataFrame({name: rising for name in ("open", "high", "low", "close")}))["trend_sablonu"]
+    assert up.iloc[:51].isna().all() and up.iloc[51:].notna().all() and up.iloc[-1] == 7
+
+
+def test_hourly_momentum_counts_trading_days():
+    days = pd.bdate_range("2020-01-01", periods=300)
+    index = pd.DatetimeIndex([day + pd.Timedelta(hours=hour) for day in days for hour in range(9, 16)])
+    close = pd.Series(np.linspace(100, 300, len(index)), index)
+    frame = pd.DataFrame({name: close for name in ("open", "high", "low", "close")})
+    values = registry.compute("momentum_12_1", frame)["momentum_12_1"]
+    assert values.iloc[-1] == pytest.approx(100 * (close.iloc[-1 - 21 * 7] / close.iloc[-1 - 252 * 7] - 1))
+    early = registry.compute("momentum_12_1", frame.iloc[:-10])["momentum_12_1"]
+    pd.testing.assert_series_equal(early, values.iloc[:-10])  # geleceğe bakmaz
+
+
 def test_trend_template_counts_conditions():
     index = pd.bdate_range("2020-01-01", periods=400)
     rising = pd.Series(np.linspace(100, 300, 400), index)

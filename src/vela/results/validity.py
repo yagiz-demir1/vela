@@ -2,12 +2,14 @@
 
 - "eski": bilinen bir veri düzeltmesi bu testi etkileyebilir; `reasons` hangisi olduğunu yazar,
 - "bilinmiyor": etkilenen bir düzeltme yok, ama kaydın sürüm damgası da (G-2123) yok; ya da kurlu test fiyat paketi olmadan yapıldı.
-Damgalı kayıt program düzeltmelerinden sonradır; yalnız kur düzeltmesinden önceki bir fiyat paketiyle ya da G-2249'dan önceki
-sürümde kısmi pozisyonla üretildiyse "eski"dir.
+Damgalı kayıt veri düzeltmelerinden sonradır; kur düzeltmesinden önceki bir fiyat paketiyle ya da hesabı sonradan düzelen bir
+sürümde (`_STAMPED`) üretildiyse "eski"dir.
 """
 
+import ast
 import json
 import sqlite3
+from collections.abc import Collection
 from contextlib import closing
 from datetime import datetime, timezone
 from functools import lru_cache
@@ -25,25 +27,34 @@ FX = "Kur kapanışları 01.01.2027'de düzeldi."
 BIST = "08.02.2023 BIST seansı iptal edilmişti, artık hesaba girmiyor."
 REBALANCING = "Portföy payları her gün eşitlenirken yapılan alım satım maliyetsiz sayılıyordu."  # G-2129
 PARTIAL = "Tek sembolde kısmi pozisyon her gün hedefe çekilirken yapılan alım satım maliyetsiz sayılıyordu."  # G-2249
-# Damga yazan, ama G-2249'dan önceki programlar: yayımlanan 9d93054 ve kaynak koddan çalıştırılabilen ana dal kayıtları.
-FREE_BALANCING = frozenset(("d051f83 e57c595 249dcc7 6f15cf0 9d93054 2da285e 760e3d0 c4f8b19 13949ab 10dad5b 222e4d1 8f94a6e"
-                            " a0dfa80 d8f090c e9a5e2d 7dfb711 82dd0a1 d33845a 3273dac 2b504f9 9401fe0 e3f3b5e 85a5504 957daf7").split())
 MACRO = "Enflasyon, işsizlik ya da büyüme verisi açıklanmadan önce görünüyordu."
+RUINED = "Çapraz testte ilk haftasında batan sembol al-tut'la berabere sayılıyordu."  # G-2241
+LAYERED = "Katmanlı stratejide işlem getirileri payları eşitlemenin maliyetini içermiyordu."  # G-2242
+WINDOWS = "12-1 momentum ve trend şablonu günlük olmayan mumda 12 ay yerine 252 muma bakıyordu."  # G-2270
+MINOR = frozenset((REBALANCING, PARTIAL, LAYERED))  # yalnız maliyet: fark küçük
+# Damga yazan, ama G-2270'ten önceki programlar, yeniden eskiye: yayımlanan 9d93054 ve kaynak koddan çalıştırılabilen ana dal kayıtları.
+_STAMPED = ("703dcca 74841e1 d051f83 e57c595 249dcc7 6f15cf0 9d93054 2da285e 760e3d0 c4f8b19 13949ab 10dad5b 222e4d1 8f94a6e"
+            " a0dfa80 d8f090c e9a5e2d 7dfb711 82dd0a1 d33845a 3273dac 2b504f9 9401fe0 e3f3b5e 85a5504 957daf7").split()
+# Neden → düzeltmeyi içermeyen damgalı sürümler
+WITHOUT = {WINDOWS: frozenset(_STAMPED), PARTIAL: frozenset(_STAMPED[2:]), RUINED: frozenset(_STAMPED[4:]), LAYERED: frozenset(_STAMPED[4:])}
+# Neden → kodunda aranan adlar
+NAMES = {MACRO: MACRO_NAMES, WINDOWS: frozenset(("momentum_12_1", "trend_sablonu")), LAYERED: frozenset(("spot", "vadeli", "opsiyon"))}
 
 
-def macro_users(db_path: str) -> set[int | str]:
-    """Kodu `MACRO_NAMES`'ten birini kullanan damgasız kayıtların kimlikleri (atölye adayı: "atolye-<aday>"); yorum ve metin
-    sayılmaz."""
-    uses = "(" + " OR ".join(f"instr(code, '{name}')" for name in MACRO_NAMES) + ")"
-    queries = (("", f"SELECT id, code FROM history WHERE app_version IS NULL AND {uses}"),
+def code_users(db_path: str) -> dict[int | str, set[str]]:
+    """Kodu `NAMES`'ten bir ad kullanan, düzeltmeden önceki kayıtlar: kimlik (atölye adayı: "atolye-<aday>") → nedenler; yorum ve
+    metin sayılmaz."""
+    uses = "(" + " OR ".join(f"instr(code, '{name}')" for names in NAMES.values() for name in names) + ")"
+    before = f"(app_version IS NULL OR substr(app_version, 1, 7) IN ({', '.join(repr(version) for version in _STAMPED)}))"
+    queries = (("", f"SELECT id, code FROM history WHERE {before} AND {uses}"),
                ("atolye-", "SELECT c.id, c.code FROM research_candidates c JOIN research_sessions s ON s.id = c.session_id"
-                           f" WHERE s.app_version IS NULL AND c.result IS NOT NULL AND {uses}"))
-    found: set[int | str] = set()
+                           f" WHERE {before} AND c.result IS NOT NULL AND {uses}"))
+    found: dict[int | str, set[str]] = {}
     with closing(sqlite3.connect(db_path, timeout=30)) as conn:
         for prefix, query in queries:
             try:
-                found.update(f"{prefix}{number}" if prefix else number for number, code in conn.execute(query)
-                             if uses_macro(code))
+                found.update({f"{prefix}{number}" if prefix else number: set(used) for number, code in conn.execute(query)
+                              if (used := code_reasons(code))})
             except sqlite3.OperationalError:  # tablo henüz kurulmamış
                 continue
     return found
@@ -55,8 +66,22 @@ def no_pack(version: str | None) -> bool:
 
 
 @lru_cache(maxsize=8192)
-def uses_macro(code: str | None) -> bool:
-    return bool(names_in(code or "", MACRO_NAMES))
+def code_reasons(code: str | None) -> frozenset[str]:
+    """Kodun okuduğu adlara göre onu etkileyebilecek düzeltmeler (`NAMES`)."""
+    found = {reason for reason, names in NAMES.items() if names_in(code or "", names)}
+    if WINDOWS in found and names_in(code, NAMES[WINDOWS]) == ["momentum_12_1"] and _own_lengths(code):
+        found.discard(WINDOWS)
+    return frozenset(found)
+
+
+def _own_lengths(code: str) -> bool:
+    """Her `momentum_12_1` iki uzunluğu da (0'dan büyük sayı) kendi mi yazıyor? Öyleyse hesabı G-2270'te değişmedi."""
+    nodes = list(ast.walk(ast.parse(code.strip())))
+    named = [node for node in nodes if "momentum_12_1" in (getattr(node, "attr", None), getattr(node, "id", None))]
+    calls = [node for node in nodes if isinstance(node, ast.Call) and node.func in named]
+    return len(calls) == len(named) and all(
+        len(given := [*call.args, *(item.value for item in call.keywords)]) == 2
+        and all(isinstance(value, ast.Constant) and value.value for value in given) for call in calls)
 
 
 def old_pack(version: str | None) -> bool:
@@ -81,22 +106,30 @@ def sized(row: dict) -> bool:
     return bool(risk.get("vol_target_pct") or risk.get("risk_pct"))
 
 
-def before_partial_fix(row: dict) -> bool:
-    """Damgalı kayıt, kısmi pozisyonun dengelenmesi maliyetsizken mi üretildi (G-2249)?"""
-    return (row.get("app_version") or "")[:7] in FREE_BALANCING and sized(row)
+def before_fix(row: dict, reason: str) -> bool:
+    """Kayıt bu hesap düzeltmesinden (`WITHOUT`) önceki bir programla mı üretildi? Damgasız kayıt hepsinden eskidir."""
+    version = row.get("app_version")
+    return not version or version[:7] in WITHOUT[reason]
 
 
-def label(row: dict, symbols: list[str], converted: bool, macro: bool) -> dict | None:
+def before_any_fix(row: dict) -> bool:
+    return any(before_fix(row, reason) for reason in WITHOUT)
+
+
+def label(row: dict, symbols: list[str], converted: bool, code: Collection[str], ruined: bool = False) -> dict | None:
     """Kaydın etiketi: {"state": "eski" | "bilinmiyor", "reasons": [...]}; düzeltmelerin dokunmadığı damgalı kayıtta None.
 
-    `symbols`: testteki semboller, `converted`: sonuç başka para birimine çevrildi, `macro`: `macro_users`'ta."""
+    `symbols`: testteki semboller, `converted`: sonuç başka para birimine çevrildi, `code`: `code_reasons`, `ruined`: çapraz
+    testte batan sembol var (ilk haftasında mı battığı kayıttan anlaşılmaz)."""
     rates = converted or any(symbol.endswith("=X") for symbol in symbols)
     alone = len(symbols) == 1 or row.get("kind") == "capraz"  # çapraz testte portföy yoktur, her sembol tek başınadır
     # liste testinin sembol satırları da tek sembol testidir
-    partial = [PARTIAL] if (alone or row.get("kind") == "toplu") and sized(row) and _paid(row) else []
+    partial = (alone or row.get("kind") == "toplu") and sized(row) and _paid(row)
+    touched = {PARTIAL: partial, RUINED: ruined, LAYERED: LAYERED in code and _paid(row),
+               WINDOWS: WINDOWS in code and _assumed(row).get("timeframe") not in (None, "1d")}
+    calculated = [reason for reason, hit in touched.items() if hit and before_fix(row, reason)]
     if row.get("app_version"):
-        reasons = [FX] if rates and old_pack(row.get("data_version")) else []
-        reasons += partial if before_partial_fix(row) else []
+        reasons = ([FX] if rates and old_pack(row.get("data_version")) else []) + calculated
         if reasons:
             return {"state": "eski", "reasons": reasons}
         return {"state": "bilinmiyor", "reasons": []} if rates and no_pack(row.get("data_version")) else None
@@ -109,16 +142,16 @@ def label(row: dict, symbols: list[str], converted: bool, macro: bool) -> dict |
     if any(symbol.endswith(".IS") for symbol in symbols) and row["start"] and row["end"] \
             and any(row["start"] <= day <= row["end"] for day in days):
         reasons.append(BIST)
-    if macro:
+    if MACRO in code:
         reasons.append(MACRO)
     if not alone and _paid(row):
         reasons.append(REBALANCING)
-    reasons += partial
+    reasons += calculated
     return {"state": "eski" if reasons else "bilinmiyor", "reasons": reasons}
 
 
 def try_again(label: dict | None, old_currency: bool) -> bool:
-    """Etiketli (`label`) deneme düzeltilmiş veriyle yeniden ölçülsün mü (G-2124)? Yalnız dengeleme maliyeti düzeldiyse hayır: fark küçük, her
+    """Etiketli (`label`) deneme düzeltilmiş veriyle yeniden ölçülsün mü (G-2124)? Yalnız maliyet düzeldiyse (`MINOR`) hayır: fark küçük, her
     ölçüm bir denemedir (G-2129, G-2257). `old_currency`: kur paketi henüz eski, yeniden ölçüm de aynı yanlış kuru okur."""
-    waiting = {REBALANCING, PARTIAL} | ({FX} if old_currency else set())
+    waiting = MINOR | ({FX} if old_currency else set())
     return bool(set((label or {}).get("reasons", ())) - waiting)

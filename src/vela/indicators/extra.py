@@ -418,6 +418,16 @@ def squeeze(high: pd.Series, low: pd.Series, close: pd.Series, window: int = 20,
     return pd.DataFrame({"hist": hist, "sikisma": on}, index=close.index)
 
 
+def bars_per_day_each(index: pd.DatetimeIndex) -> np.ndarray:
+    """Her gün içi mum için günlük mum sayısı, sadece o muma kadarki veriden (`bars_per_year_each`)."""
+    days = pd.Series(index.normalize(), index=range(len(index)))
+    counts = days.groupby(days, sort=False).size()
+    finished = counts.iloc[1:].expanding().median().shift(1)  # ilk gün hariç, o günden önce biten günler
+    per_day = days.map(finished).to_numpy(dtype=float)
+    so_far = days.groupby(days, sort=False).cumcount().to_numpy() + 1.0
+    return np.where(np.isnan(per_day), np.maximum(so_far, float(counts.iloc[0])), per_day)
+
+
 def bars_per_year_each(index) -> np.ndarray:
     """Her mum için yıldaki mum sayısı: günlük 252, haftalık 52, aylık 12; gün içinde günlük mum sayısı × 252.
     Hafta sonu da işlem gören piyasada (kripto) 252 yerine 365 (G-1471).
@@ -438,12 +448,7 @@ def bars_per_year_each(index) -> np.ndarray:
     out = np.select([periods == 2, periods == 1], [12.0, 52.0], year)
     intraday = periods == -1
     if intraday.any():
-        counts = days.groupby(days, sort=False).size()
-        finished = counts.iloc[1:].expanding().median().shift(1)  # ilk gün hariç, o günden önce biten günler
-        per_day = days.map(finished).to_numpy(dtype=float)
-        so_far = days.groupby(days, sort=False).cumcount().to_numpy() + 1.0
-        per_day = np.where(np.isnan(per_day), np.maximum(so_far, float(counts.iloc[0])), per_day)
-        out = np.where(intraday, year * per_day, out)
+        out = np.where(intraday, year * bars_per_day_each(index), out)
     return out
 
 

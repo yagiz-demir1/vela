@@ -149,6 +149,17 @@ def read_subject(results_db: str, record: str) -> Subject:
     return _from_session(record, candidate["code"], store.get_session(results_db, candidate["session_id"]))
 
 
+def ended(results_db: str, record: str) -> str | None:
+    """Testin başlatıldığı geçmiş kaydının son günü; atölye adayı final sınırına kadar ölçülür, final kaydı da ondan sonra biter: None."""
+    if not record.isdigit():
+        return None
+    try:
+        row = history.get_result(results_db, int(record))
+    except KeyError:  # silinmiş
+        return None
+    return row["end"] if row["period"] == "gelistirme" else None
+
+
 def _short(values: dict) -> dict:
     return {key: values.get(key) for key in KEPT}
 
@@ -370,7 +381,7 @@ def register_exam_routes(app: FastAPI, *, results_db: str, engine: ResearchEngin
         if stored["status"] == "bitti":
             own = store.get_candidate(results_db, stored["candidate_id"])
             answer["score"] = score(stored["steps"], own["result"])
-            answer["report"] = report(own["code"], stored["steps"], own["result"], answer["score"])
+            answer["report"] = report(own["code"], stored["steps"], own["result"], answer["score"], ended=ended(results_db, stored["record"]))
         if here and stored["session_id"] and stored["steps"]["parametre"]["status"] == "calisiyor":
             done = store.progress(results_db, stored["session_id"])
             answer["progress"] = {**done, "done": max(done["done"] - 1, 0), "total": done["total"] - 1}

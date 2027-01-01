@@ -476,7 +476,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         if real_info is None:
             notes.append(real_note)
         first_day, last_day = closes.index[0].date().isoformat(), closes.index[-1].date().isoformat()
-        notes += log_sleeves(results_db, names, body.sleeves, [target["symbols"] for target in targets], first_day, last_day)
+        notes += log_sleeves(results_db, names, body.sleeves, [list(positions) for positions in sleeve_positions], first_day, last_day)
 
         return {
             "chance": mix_chance(results_db, body, targets, sleeves_out, account["equity"], account_bench["equity"],

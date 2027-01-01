@@ -6,6 +6,7 @@ Her cümle ayrı satırdır: sayfadaki çevirmen (`i18n.js`) cümle cümle çevi
 """
 
 import ast
+from datetime import date, timedelta
 from functools import cache
 
 from vela.research.exam import rules
@@ -15,6 +16,7 @@ from vela.validation.cross_symbol import MIN_SHARE, MIN_SYMBOLS, beats
 
 NAMES = {"sans": "Şans", "parametre": "Parametre", "capraz": "Çapraz", "final": "Final"}
 FEW_TRADES = 30
+SAME_END = timedelta(days=10)  # kısa tatil ya da yarım hafta ayrı dönem sayılmaz
 STRONG = 0.6  # bölümün puanının bu payından azı güçlü yan sayılmaz
 # Şablonun tanımındaki sayı varsayılan ayarındır; kullanıcı ayarı değiştirmiş olabilir.
 WITHOUT_NUMBERS = {
@@ -76,7 +78,7 @@ def _root(node: ast.expr) -> str | None:
     return node.id if isinstance(node, ast.Name) else None
 
 
-def _what(code: str, result: dict) -> list[dict]:
+def _what(code: str, result: dict, ended: str | None) -> list[dict]:
     if item := _template(code):
         lines = [{"text": WITHOUT_NUMBERS.get(item["key"], item["description"])}]
     elif notes := _notes(code):
@@ -90,6 +92,8 @@ def _what(code: str, result: dict) -> list[dict]:
         # Listede bu, en az bir sembolde pozisyon olan günlerin payıdır (`evaluate`): tek sembolün oranı sanılmasın.
         where = "en az bir sembolde " if len(result["details"].get("symbols") or ()) > 1 else ""
         lines.append({"text": f"Geliştirme döneminde günlerin {_percent(exposure)} kadarında {where}pozisyondaydı, {trades} işlem yaptı."})
+    if ended and date.fromisoformat(result["last_date"]) - date.fromisoformat(ended) > SAME_END:  # G-2272
+        lines.append({"text": f"Bu test {result['last_date']} gününe kadar ölçüldü; başlatıldığı sonuç {ended} gününde bitiyor, rakamları farklı dönemlerdendir."})
     return lines
 
 
@@ -271,11 +275,12 @@ def _next(steps: dict[str, dict], trades: int | None) -> list[str]:
     return ["Kodu değiştirmeden sanal takibe al ve yeni veriyi bekle."]
 
 
-def report(code: str, steps: dict[str, dict], result: dict, score: dict, with_final: bool = True) -> list[dict]:
+def report(code: str, steps: dict[str, dict], result: dict, score: dict, with_final: bool = True, ended: str | None = None) -> list[dict]:
     """`[{key: ne | sonuc | guclu | zayif | sonraki, lines: [{text, own?}]}]`. `score`: `exam_score.score`un cevabı.
-    `with_final`: finalin sayılı cümlesi; yapay zekâya verilmez."""
+    `with_final`: finalin sayılı cümlesi; yapay zekâya verilmez. `ended`: testin başlatıldığı kaydın geliştirme
+    döneminde ölçtüğü son gün; adımlar her zaman final sınırına kadar ölçer."""
     parts = {part["key"]: part for part in score["parts"]}
     texts = {"sonuc": _outcome(steps, score, with_final), "guclu": [_strongest(steps, parts, result)],
              "zayif": _weakest(steps, parts, result["metrics"].get("trades")), "sonraki": _next(steps, result["metrics"].get("trades"))}
-    return [{"key": "ne", "lines": _what(code, result)},
+    return [{"key": "ne", "lines": _what(code, result, ended)},
             *({"key": key, "lines": [{"text": text} for text in lines]} for key, lines in texts.items())]

@@ -210,11 +210,12 @@ def test_part_that_already_happened_is_not_forecast_again():
     closes = lagging()
     found = linked.answer("JPM", closes, {}, None, LAST)
 
-    def week(stock, market=0.0, lost=()):
+    def week(stock, market=0.0, lost=(), late=()):
         ahead = pd.bdate_range(LAST, periods=3)[1:]  # pazartesi, salı
         steps = {"JPM": stock, "^GSPC": market}
         now = {name: pd.concat([close, close.iloc[-1] * np.exp(pd.Series(steps.get(name, 0.0) / 2, ahead).cumsum())]) if name not in lost else close
                for name, close in closes.items()}
+        now |= {name: now[name].iloc[:-1] for name in late}
         return next((one for one in linked.forecasts("JPM", found, LAST, now, "2026-12-22", sector=False) if one["about"]["link"] == "oil" and one["about"]["span"] == "1w"), None)
 
     whole = week(0.0)["expected"]
@@ -225,6 +226,7 @@ def test_part_that_already_happened_is_not_forecast_again():
     assert week(-0.03)["expected"] == pytest.approx(100 * np.expm1((log + 3) / 100))
     assert week(log / 100 - 0.001) is None and week(log / 100 + 0.1) is None  # kalan, hissenin olağan oynamasından küçük
     assert week(0.04, lost=("^GSPC",)) is None  # borsanın yaptığı bilinmeden ne kadarının olduğu söylenemez
+    assert week(0.04, late=("^GSPC",)) is None and week(0.04, late=("JPM",)) is None  # biri bir gün geride
 
 
 def test_question_waits_for_its_cause():

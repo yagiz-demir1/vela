@@ -75,6 +75,33 @@ def test_partial_position_measured_by_the_last_release_before_the_fix_is_labelle
     assert [rows[number] for number in numbers] == [labelled, None, None, labelled, labelled]
 
 
+WEEKLY = {"assumptions": {"timeframe": "1w"}}
+RUIN = {"kind": "capraz", "detail": {"rows": [{"symbol": "AAPL", "total_return": -1.0}, {"symbol": "KO", "total_return": 0.2}]}}
+CALM = {"kind": "capraz", "detail": {"rows": [{"symbol": "AAPL", "total_return": -0.9}, {"symbol": "KO", "total_return": 0.2}]}}
+CALCULATED = [  # G-2271: (neden, etiketlenen, aynı kuralın dışında kalan, düzeltmeyi içeren ilk ana dal kaydı)
+    (validity.RUINED, entry("ABD", **RUIN), entry("ABD", **CALM), "e57c595"),
+    (validity.LAYERED, entry("AAPL", code="return [spot(f.close > 1)]"), {**entry("AAPL", code="return [spot(f.close > 1)]"), "cost_bps": 0}, "e57c595"),
+    (validity.WINDOWS, entry("AAPL", code="return g.trend_sablonu() > 6, None", **WEEKLY), entry("AAPL", code="return g.trend_sablonu() > 6, None"), "abc1234"),
+]
+
+
+@pytest.mark.parametrize("reason, touched, untouched, fixed", CALCULATED)
+def test_result_of_a_program_before_a_calculation_fix_is_labelled(client, db, reason, touched, untouched, fixed):
+    released, later = ({"data_version": STAMP["data_version"], "app_version": f"{version} 2027-01-01"} for version in ("9d93054", fixed))
+    numbers = [history.record_result(db, row) for row in (touched, {**touched, **released}, {**untouched, **released}, {**touched, **later})]
+    rows = {row["id"]: row.get("validity") for row in client.get("/api/history").json()}
+    labelled = {"state": "eski", "reasons": [reason]}
+    assert [rows[number] for number in numbers] == [labelled, labelled, None, None]
+
+
+@pytest.mark.parametrize("call, labelled", [
+    ("g.momentum_12_1(long=100, short=10)", False), ("g.momentum_12_1(100, 10)", False), ("g.momentum_12_1()", True),
+    ("g.momentum_12_1(long=100)", True), ("g.momentum_12_1(long=0, short=10)", True), ("g.momentum_12_1(p.uzun, 10)", True),
+    ("g.momentum_12_1(100, 10) + g.momentum_12_1()", True), ("g.momentum_12_1(100, 10) + g.trend_sablonu()", True)])
+def test_momentum_with_both_lengths_written_was_always_right(call, labelled):
+    assert (validity.WINDOWS in validity.code_reasons(f"def s(f, g, p):\n    return {call} > 0, None")) == labelled
+
+
 def test_stamped_record_has_no_label_and_nothing_else_changes(client, db):
     touched = entry("AKBNK.IS", code="g.issizlik_tr()")
     first = history.record_result(db, touched)
@@ -148,7 +175,7 @@ def test_database_without_workshop_tables_is_read(db):
     number = history.record_result(db, entry("AAPL", code="g.reel_usd()"))
     with closing(sqlite3.connect(db)) as conn:
         assert not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'research_candidates'").fetchone()
-    assert validity.macro_users(db) == {number}
+    assert validity.code_users(db) == {number: {validity.MACRO}}
 
 
 @pytest.mark.parametrize(("reasons", "old_currency", "again"), [

@@ -107,15 +107,22 @@ def measured_symbols(results_db: str, result_id: int, created_at: str) -> tuple[
     return tuple(row["symbol"] for row in detail.get("rows") or [])
 
 
+@lru_cache(maxsize=2048)
+def has_ruined(results_db: str, result_id: int, created_at: str) -> bool:
+    """Çapraz testte sermayesi biten sembol var mı (`validity.RUINED`)?"""
+    detail = history.result_detail(results_db, result_id) or {}
+    return any((row.get("total_return") or 0) <= -0.9999 for row in detail.get("rows") or [])
+
+
 def with_validity(results_db: str, rows: list[dict]) -> list[dict]:
     """G-2124: damgasız (eski) ve eski fiyat paketiyle üretilmiş kayıtlara `validity` etiketi; kaydın kendisi ve rakamları
     değişmez. Atölye satırı sembollerini taşır (`symbols`); cevaba girmez, hedef adı onları söylemeyebilir."""
     own = {row["id"]: row.pop("symbols") for row in rows if "symbols" in row}
     old = [row for row in rows if not row.get("app_version") or validity.old_pack(row.get("data_version"))
-           or validity.no_pack(row.get("data_version")) or validity.before_partial_fix(row)]
+           or validity.no_pack(row.get("data_version")) or validity.before_any_fix(row)]
     if not old:
         return rows
-    lists, macro = load_watchlists(), validity.macro_users(results_db)
+    lists, codes = load_watchlists(), validity.code_users(results_db)
     tested: dict[tuple, tuple[list[str], bool]] = {}  # aynı hedef ve para birimi bir kez çözülür
     for row in old:
         known = own.get(row["id"]) or (measured_symbols(results_db, row["id"], row["created_at"])
@@ -124,7 +131,8 @@ def with_validity(results_db: str, rows: list[dict]) -> list[dict]:
         if key not in tested:
             symbols = known or lists.get(row["target"]) or [row["target"]]
             tested[key] = symbols, not native_currency(symbols, key[1])
-        if found := validity.label(row, *tested[key], row["id"] in macro):
+        if found := validity.label(row, *tested[key], codes.get(row["id"], ()), row["kind"] == "capraz" and has_ruined(
+                results_db, row["id"], row["created_at"])):
             row["validity"] = found
     return rows
 

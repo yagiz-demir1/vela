@@ -123,6 +123,22 @@ def add_excursions(trades: pd.DataFrame, prices: pd.DataFrame, positions: pd.Ser
     return trades.assign(en_kotu=worst, en_iyi=best)
 
 
+def measured_bars(prices: pd.DataFrame, close: pd.Series, opens: pd.Series | None = None) -> pd.DataFrame:
+    """Yerel mumlar ölçülen kapanışın (`close`) parasında: bütün fiyatlar o mumun kuruyla (G-2259). Aynı paradaysa `prices`.
+    `opens`: ertesi açılışta işlemde motorun kullandığı açılışlar (eksik açılış o günün kuruyla önceki kapanıştır)."""
+    if close.equals(prices["close"]):
+        return prices
+    rate = close / prices["close"]
+    bars = prices.assign(**{name: prices[name] * rate for name in ("open", "high", "low")}, close=close)
+    return bars if opens is None else bars.assign(open=opens)
+
+
+def with_local_prices(trades: pd.DataFrame, local: pd.DataFrame, positions: pd.Series, execution: str = "close") -> pd.DataFrame:
+    """Ölçüm parasındaki işlem listesi; giriş ve çıkış fiyatları grafikteki gibi yerel (`local`) kalır (G-2259)."""
+    shown = trade_list(local, positions, execution)
+    return trades.assign(giris_fiyati=shown["giris_fiyati"], cikis_fiyati=shown["cikis_fiyati"])
+
+
 def excursion_values(prices: pd.DataFrame, positions: pd.Series, execution: str = "close") -> tuple[np.ndarray, np.ndarray]:
     """`add_excursions(trade_list(...))`'in `en_kotu` ve `en_iyi` sütunları, işlem tablosu kurmadan (G-1299).
 
