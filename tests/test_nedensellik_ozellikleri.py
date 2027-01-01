@@ -68,7 +68,7 @@ def other_closes(symbol: str, timeframe: str) -> pd.DataFrame:
 def same_past(compute, case) -> bool:
     first, second, cut = case
     one, two = outcome(compute, first, cut), outcome(compute, second, cut)
-    return one is None or two is None or one.equals(two)
+    return one is two if one is None or two is None else one.equals(two)
 
 
 @pytest.mark.parametrize("name", registry.names())
