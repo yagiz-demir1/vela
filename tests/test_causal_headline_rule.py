@@ -345,6 +345,19 @@ def test_failure_at_the_first_scan_leaves_the_record_in_place_and_is_retried(tmp
     assert _stored(tmp_path).empty and len(_list(tmp_path)) == 3
 
 
+def test_move_told_by_three_organisations_enters_even_if_a_later_headline_followed():
+    event = "20261214-boeing-plunge"
+    rows = [row(f"Boeing plunges {k}", event=event, kind="sert_dusus:^GSPC", source=source, day="2026-12-14") for k, source in enumerate("ABC")]
+    rows.append(row("Boeing explains", event=event, kind="diger", source="D", day="2026-12-15"))
+    assert judge(rows, moment=NOW)[0] == ["Boeing plunges 0"]
+
+
+def test_second_war_story_of_a_topic_needs_more_organisations_also_within_one_scan():
+    rows = [line for day in ("14", "15") for line in story(f"202612{day}-iran-hormuz-blockade", 10, kind="jeopolitik:tehdit",
+                                                           title="Iran Hormuz blockade", day=f"2026-12-{day}")]
+    assert len(judge(rows, moment=NOW)[0]) == 1
+
+
 def test_same_move_headline_carried_by_three_organisations_counts_as_three(tmp_path):
     """Ajans haberi: `collect` aynı başlığı bir kez verir, öbür kuruluşlar yalnız kopyalardan bilinir."""
     title = "Boeing shares plunge 12% after order cancellation"

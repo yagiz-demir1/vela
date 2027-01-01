@@ -225,13 +225,17 @@ def judge(waiting: pd.DataFrame, orgs: dict[str, int], state: dict | None, momen
         marked = part[part["important"] == "1"]
         if marked.empty:
             continue
-        day = marked["date"].max()
-        told = marked[(marked["date"] == day) & marked["type"].str.startswith(MOVES)]
-        copied = (movers or {}).get((event, day), ()) if len(told) else ()
+        told = None  # piyasanın sert oynadığını yeterince kuruluşun yazdığı, konusunda henüz satırı olmayan son gün
+        moving = marked[marked["type"].str.startswith(MOVES)]
+        for day in sorted(set(moving["date"]) - {saved for saved, _ in topic_of(event)["rows"]}, reverse=True):
+            of_day = moving[moving["date"] == day]
+            sources = (*of_day["source"], *(movers or {}).get((event, day), ()))
+            if len({headlines.organisations().get(source, source) for source in sources}) >= MOVE_ORGS:
+                told = of_day
+                break
         economy = marked["_economy"].mean() >= 0.5
         politics = daily_candidates._main_type(marked["type"]).startswith(WAR)
-        again = any(why == "politics" for _, why in topic_of(event)["rows"])
-        if len({headlines.organisations().get(source, source) for source in (*told["source"], *copied)}) >= MOVE_ORGS:
+        if told is not None:
             found.append((3, count(event), event, "move", told))
         elif event in done:
             continue
@@ -239,11 +243,13 @@ def judge(waiting: pd.DataFrame, orgs: dict[str, int], state: dict | None, momen
             found.append((2, count(event), event, "economy", marked[marked["_economy"]]))
         elif economy and (marked["_official"] & ~marked["type"].str.startswith(COMPANY)).any():
             found.append((2, count(event), event, "official", marked[marked["_official"]]))
-        elif politics and count(event) >= (AGAIN_ORGS if again else WAR_ORGS):
+        elif politics and count(event) >= WAR_ORGS:
             found.append((1, count(event), event, "politics", marked))
     for _, _, event, why, part in sorted(found, key=lambda item: (-item[0], -item[1], item[2])):
         day = part["date"].min()  # olayın ilk günü (piyasa hareketinde yalnız o günün başlıkları verilir)
         topic = topic_of(event)
+        if why == "politics" and count(event) < AGAIN_ORGS and any(saved == "politics" for _, saved in topic["rows"]):
+            continue  # konusundan (belki bu taramada) siyasi haber girdi: daha çok kuruluş gerekir
         done.add(event)
         if any(saved == day for saved, _ in topic["rows"]):  # konudan günde bir satır
             continue
