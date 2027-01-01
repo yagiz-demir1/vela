@@ -220,7 +220,7 @@ def test_summary_decisions_and_chance_test_use_all_research_candidates(tmp_path,
     assert by_name["Ortalama üstü"]["chance_p"] > ALPHA and by_name["Ortalama üstü"]["decision"] == "zayıf"  # rastgele veri
     for candidate in summary["candidates"]:
         assert candidate["chance_p"] is None or 0.0 < candidate["chance_p"] <= 1.0
-        assert candidate["decision"] in {"geleceğe bakıyor", "final testine hazır", "zayıf"}
+        assert candidate["decision"] in {"geleceğe bakıyor", "aday", "zayıf"}
 
     # Başka oturumdaki adaylar da sayılır: deneme sayısı arttıkça aynı adayın şans olasılığı azalmaz
     # (eklenenler aynı adayların kopyası ve ölçülemeyenler: çıta da yükselmez).

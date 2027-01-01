@@ -48,7 +48,7 @@ def test_skilled_candidate_is_ready_and_lucky_ones_are_weak(db):
     for seed in range(1, 15):
         store.add_candidate(db, session, f"Rastgele {seed}", "kod", result=result_of(seed))
     rows = {c["id"]: c for c in session_summary(db, session)["candidates"]}
-    assert rows[skilled]["decision"] == "final testine hazır" and rows[skilled]["chance_p"] <= ALPHA
+    assert rows[skilled]["decision"] == "aday" and rows[skilled]["chance_p"] <= ALPHA
     assert rows[skilled]["edge"] > 0.1
     assert [c["decision"] for c in rows.values()].count("zayıf") == 14
 
@@ -132,14 +132,14 @@ def test_decision_waits_until_the_session_ends(db):
     [row] = session_summary(db, session)["candidates"]
     assert row["decision"] == "ölçülüyor" and row["chance_p"] is None
     store.update_session(db, session, "bitti")
-    assert session_summary(db, session)["candidates"][0]["decision"] == "final testine hazır"
+    assert session_summary(db, session)["candidates"][0]["decision"] == "aday"
 
 
 def test_decide_keeps_errors_and_lookahead_first():
     good = {"lookahead": []}
     assert decide(None, "hata", None) == "hata"
     assert decide({"lookahead": ["2020-01-01"]}, None, 0.001) == "geleceğe bakıyor"
-    assert decide(good, None, ALPHA) == "final testine hazır"
+    assert decide(good, None, ALPHA) == "aday"
     assert decide(good, None, ALPHA + 0.001) == decide(good, None, None) == "zayıf"
 
 

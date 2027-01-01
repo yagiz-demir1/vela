@@ -22,7 +22,7 @@ from vela.validation.luck import ALPHA
 ATTEMPT_FACTOR = 2  # hatalı adaylar dahil deneme sınırı = bütçe × 2
 LIGHT_ABOVE = 200  # G-906: bundan çok adaylı oturumun özeti eğrisiz ve ayrıntısız döner (aday tek tek okunur)
 BATCH = 10  # kaynaktan bir seferde istenen aday (G-811)
-DECISIONS = ("hata", "geleceğe bakıyor", "final testine hazır", "zayıf", "ölçülüyor", "ölçülemedi")
+DECISIONS = ("hata", "geleceğe bakıyor", "aday", "zayıf", "ölçülüyor", "ölçülemedi")
 
 
 class Proposer(Protocol):
@@ -169,7 +169,8 @@ def decide(result: dict | None, error: str | None, chance: float | None, running
            waiting: bool = False, smoothed: bool = False) -> str:
     """Adayın kararı (DECISIONS). `chance`: şans testinin p-değeri (ölçülecek fark yoksa None); `running`: oturum sürüyor;
     `waiting`: eski adayın faiz ya da kur verisi şu an alınamadı, sonraki açılışta yeniden denenir;
-    `smoothed`: kod, geçmiş değerleri sonradan değişen bir seri kullanıyor (G-1030, eski adaylar)."""
+    `smoothed`: kod, geçmiş değerleri sonradan değişen bir seri kullanıyor (G-1030, eski adaylar).
+    Şans testini geçen "aday"dır, doğrulanmış değildir: aynı veride çok fikir denemek bu testi yanıltabilir (G-2192)."""
     if error or result is None:
         return "hata"
     if result["lookahead"] or smoothed:
@@ -178,7 +179,7 @@ def decide(result: dict | None, error: str | None, chance: float | None, running
         return "ölçülüyor"
     if waiting:
         return "ölçülemedi"
-    return "final testine hazır" if chance is not None and chance <= ALPHA else "zayıf"
+    return "aday" if chance is not None and chance <= ALPHA else "zayıf"
 
 
 def session_summary(db_path: str, session_id: int, old_cash: OldCash | None = None) -> dict:

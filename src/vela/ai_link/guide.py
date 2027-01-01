@@ -197,7 +197,8 @@ _RESULTS = """Reading results.
 - sharpe_test.p_value: is the Sharpe difference to the benchmark more than noise, for this one test. `deflated_sharpe` (detail): how
   clearly the Sharpe ratio is above the best expected by luck in that many trials (0-1, 0.5 = equal); background only, never a verdict.
 - `luck_p` / `chance.p` is the only luck verdict (see rule 4), `edge_per_year` the yearly return above buy and hold at equal market risk,
-  `walk_forward_windows_beaten` the periods in which it beat buy and hold. decision: "final testine hazır" = passes the luck test,
+  `walk_forward_windows_beaten` the periods in which it beat buy and hold. decision: "aday" = candidate: passes the luck test,
+  not confirmed yet (only a passed final step confirms a strategy; never call anything else confirmed or proven),
   "zayıf" = weak, "geleceğe bakıyor" = looks ahead (invalid), "hata" = error, "ölçülemedi" = could not be measured.
 - `average_of_all_settings`: average over the grid. If only the best setting is good and its neighbours are not, it is luck.
 - `without_best`: result without the five best trades. `regimes` (detail): result in rising, falling and flat markets.

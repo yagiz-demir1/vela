@@ -306,7 +306,7 @@ def test_candidate_table_sorts_by_column_and_keeps_failed_last(app):
 
     app.page.locator("#aday-tablosu thead th", has_text="Karar").click()  # karar: hazır > zayıf > geleceğe bakıyor > hata
     decisions = app.page.locator("#aday-tablosu tbody tr[data-aday] td.karar").all_inner_texts()
-    rank = {"Final testine hazır": 0, "Zayıf": 1, "Geleceğe bakıyor": 2, "Hata": 3}
+    rank = {"Aday": 0, "Zayıf": 1, "Geleceğe bakıyor": 2, "Hata": 3}
     assert [rank[d] for d in decisions] == sorted(rank[d] for d in decisions), decisions
     assert app.problems == []
 

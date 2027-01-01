@@ -84,7 +84,7 @@ def test_forty_candidate_session_finishes_without_network_and_counts_trials_as_s
     assert data["evaluated"] == 40 and data["trials"] == 40
     assert count_trials(db, "gelistirme", source="sablon") == 40
     assert count_trials(db, "gelistirme", source="arastirma") == 0
-    assert {c["decision"] for c in data["candidates"]} <= {"final testine hazır", "zayıf", "geleceğe bakıyor", "hata"}
+    assert {c["decision"] for c in data["candidates"]} <= {"aday", "zayıf", "geleceğe bakıyor", "hata"}
     assert data["session"]["usage"] == {"requests": 0, "usd": 0.0, "unknown": [], "models": {}}
 
 

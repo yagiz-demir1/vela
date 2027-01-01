@@ -6,7 +6,7 @@ import { beats, decimal, percent, tone } from './format.js';
 const FIRST_ROWS = 50; // önce en iyi bu kadar satır; gerisi düğmeyle
 const MIN_NOTES = 5; // daha az değerde "# 1 …, # 2 …" yorumları kodun adımları da olabilir
 const DECISION_CLASSES = {
-  'final testine hazır': 'hazir', 'geleceğe bakıyor': 'ciddi', 'zayıf': 'zayif', hata: 'hata', 'ölçülüyor': 'zayif', 'ölçülemedi': 'zayif',
+  aday: 'hazir', 'geleceğe bakıyor': 'ciddi', 'zayıf': 'zayif', hata: 'hata', 'ölçülüyor': 'zayif', 'ölçülemedi': 'zayif',
 };
 const capital = (text) => text.charAt(0).toLocaleUpperCase('tr-TR') + text.slice(1);
 
