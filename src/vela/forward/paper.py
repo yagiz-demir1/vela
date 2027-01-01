@@ -45,6 +45,7 @@ from vela.data.rates import currency_of
 from vela.data.symbols import display_name, earns_short_interest, get_symbol
 from vela.engine.orders import Orders, fills_by_day, orders_on, run_orders
 from vela.engine.market_rules import block_locked_trades, has_price_limits, locked_days, restrict_shorts, trade_cost_bps
+from vela.engine.rebalancing import single_before_trade
 from vela.engine.shorting import carried_weights, price_factors
 from vela.data.atomic import atomic_write_text
 
@@ -52,7 +53,7 @@ DEFAULT_DIR = Path("veri") / "kagit"
 MAX_SYMBOLS = 100
 MAX_JOBS = 400  # bir kontrolde en çok bu kadar (sembol, gün) hesaplanır; kalan sonraki kontrolde
 LATE_AFTER = timedelta(hours=24)
-COLUMNS = ["takip", "symbol", "date", "position", "close", "prev_date", "prev_close", "recorded_at", "late", "fills", "cost_bps"]
+COLUMNS = ["takip", "symbol", "date", "position", "close", "prev_date", "prev_close", "recorded_at", "late", "fills", "cost_bps", "before_close"]
 UNTESTED = {"costs": "market", "cost_bps": 0.0, "cash": "none", "borrow_bps": 0.0, "shorts": "market", "limits": "none"}  # varsayımsız eski takip
 
 
@@ -191,6 +192,7 @@ def read_journal(tracking_id: int | None = None) -> pd.DataFrame:
     journal["late"] = journal["late"].astype(str).str.lower().isin(["true", "1"])
     journal["fills"] = journal["fills"].fillna("").astype(str) if "fills" in journal else ""  # G-1451'den önceki dosyada yok
     journal["cost_bps"] = pd.to_numeric(journal["cost_bps"]) if "cost_bps" in journal else np.nan  # G-2153'ten önceki dosyada yok
+    journal["before_close"] = pd.to_numeric(journal["before_close"]) if "before_close" in journal else np.nan  # G-2253'ten önceki dosyada yok
     if tracking_id is not None:
         journal = journal[journal["takip"] == tracking_id]
     return journal.sort_values(["takip", "symbol", "date"]).reset_index(drop=True)
@@ -380,6 +382,7 @@ def record_tracking(tracking: dict[str, Any], read_daily: Callable[[str], pd.Dat
             "prev_close": float(prices.at[earlier[-1], "close"]) if len(earlier) else "",
             "recorded_at": recorded_at, "late": now - close_time(symbol, day) > LATE_AFTER,
             "fills": json.dumps(fills, ensure_ascii=False) if fills else "", "cost_bps": "" if costs is None else float(costs[day]),
+            "before_close": float(prices.at[earlier[-2], "close"]) if len(earlier) > 1 else "",  # önceki günün kesinleşmiş değişimi için
         })
     return {"recorded": _append_rows(rows), "errors": errors, "jobs": len(frames), "remaining": remaining}
 
@@ -403,15 +406,19 @@ class Carry(NamedTuple):
     short_interest: bool
 
 
-def daily_growth(positions: np.ndarray, returns: np.ndarray, cost: float | np.ndarray, carry: Carry | None = None) -> np.ndarray:
+def daily_growth(positions: np.ndarray, returns: np.ndarray, cost: float | np.ndarray, carry: Carry | None = None,
+                 ends: np.ndarray | None = None) -> np.ndarray:
     """Gün gün sermaye çarpanı. Pozisyonlar günlerin kapanışında alınır: i. günün getirisi (i-1). günün pozisyonuyla;
-    maliyet değişim kadar. Açığa satışta adet motordaki gibi sabittir (G-1070); nakit ve ödünç de motordaki gibi (G-2153)."""
+    maliyet değişim kadar. Açığa satışta adet motordaki gibi sabittir (G-1070); kısmi alım pozisyonunun dengelenmesi (G-2249), nakit ve
+    ödünç de motordaki gibi (G-2153). `ends`: satırlar gün parçalarıysa günün son parçası mı (`rebalancing.day_ends`)."""
     before, held = carried_weights(np.cumprod(1.0 + returns), positions)
     taken = np.concatenate(([0.0], held[:-1]))
     growth = price_factors(taken, returns)
     if carry is not None:
         used = taken if carry.short_interest else np.abs(np.concatenate(([0.0], positions[:-1])))
         growth = np.where(growth > 0, growth + (1.0 - used) * carry.idle, 0.0)
+    before = single_before_trade(np.asarray(positions, dtype=float), returns[1:], growth[1:], before, ends)
+    if carry is not None:
         growth = growth * np.maximum(1.0 - np.maximum(-taken, 0.0) * carry.borrow, 0.0)
     return growth * np.maximum(1.0 - cost * np.abs(held - before), 0.0)
 
@@ -439,7 +446,8 @@ def order_growth(positions: np.ndarray, returns: np.ndarray, closes: np.ndarray,
         idle, borrow = np.zeros(len(held)), np.zeros(len(held))
         idle[starts], borrow[starts] = carry.idle, carry.borrow
         carry = carry._replace(idle=idle, borrow=borrow)
-    return np.multiply.reduceat(daily_growth(np.array(held), np.array(moves), cost, carry), starts)
+    ends = np.isin(np.arange(1, len(held) + 1), [*starts, len(held)])
+    return np.multiply.reduceat(daily_growth(np.array(held), np.array(moves), cost, carry, ends), starts)
 
 
 def row_fills(rows: pd.DataFrame) -> list[list]:
@@ -452,7 +460,7 @@ def row_fills(rows: pd.DataFrame) -> list[list]:
 def row_growth(rows: pd.DataFrame, resumes: list[str] | tuple, cost: float | np.ndarray, carry: Carry | None = None) -> np.ndarray:
     """Bir sembolün günlük satırlarının sermaye çarpanı (`paper_series`, gün içi dolumlarla)."""
     positions, returns = paper_series(rows, resumes)
-    return order_growth(positions, returns, rows["close"].to_numpy(dtype=float), row_fills(rows), cost, carry)
+    return order_growth(positions, returns, rows["close"].to_numpy(dtype=float) * corrections(rows), row_fills(rows), cost, carry)
 
 
 def row_costs(rows: pd.DataFrame, symbol: str) -> float | np.ndarray:
@@ -492,11 +500,30 @@ def _chain(positions: np.ndarray, returns: np.ndarray, cost: float) -> float:
     return float(np.prod(daily_growth(positions, returns, cost)) - 1.0)
 
 
+def corrections(rows: pd.DataFrame) -> np.ndarray:
+    """Günün kesinleşen kapanışı / o akşam yazılan kapanış (G-2253); düzeltme yoksa ya da bilinmiyorsa 1.
+
+    Borsa kapandıktan hemen sonra okunan kapanış ertesi gün değişebilir (BIST kapanış seansı). Ertesi günün satırı aynı indirmeden
+    önceki iki günün kapanışını da taşır (`prev_close`, `before_close`). Yalnız yakın olan değiştiyse o kapanış düzeltilmiştir. Uzak
+    olan da değiştiyse nedeni temettü, bölünme, sonradan gelen bir gün ya da geç düzeltme olabilir: düzeltme sayılmaz. Satırlar değişmez."""
+    found = np.ones(len(rows))
+    if len(rows) < 2 or "before_close" not in rows:
+        return found
+    close, before, earlier = (pd.to_numeric(rows[name], errors="coerce").to_numpy(dtype=float) for name in ("close", "prev_close", "before_close"))
+    follows = rows["prev_date"].fillna("").astype(str).to_numpy()[1:] == rows["date"].astype(str).to_numpy()[:-1]
+    same = np.isclose(earlier[1:], before[:-1], rtol=1e-6, atol=0.0)
+    with np.errstate(all="ignore"):
+        ratio = before[1:] / close[:-1]
+    found[:-1] = np.where(follows & same & np.isfinite(ratio) & (ratio > 0), ratio, 1.0)
+    return found
+
+
 def paper_series(rows: pd.DataFrame, resumes: list[str] | tuple = ()) -> tuple[np.ndarray, np.ndarray]:
     """Bir sembolün günlük satırlarından (tarih sırası) pozisyonlar ve günlük fiyat getirileri.
 
     Getirinin tabanı: satırdaki önceki kapanış önceki kayıtlı günle aynı günse onun (aynı indirmeden, temettü ve
     bölünme ölçeği tutarlı), değilse önceki kaydın kapanışı (`journal.forward_equity` ile aynı kural).
+    Ertesi gün düzeltilen kapanışın farkı o günün getirisindedir (`corrections`).
 
     `resumes` (sanal portföy, G-1092): takibin yeniden başlatıldığı anlar (`resume_times`). Durdurulmuş arayı kapatan
     satırın (önceki kayıttan sonra, kendi gününde ya da öncesinde bir yeniden başlatma var ve arada kayıtsız gün
@@ -510,7 +537,7 @@ def paper_series(rows: pd.DataFrame, resumes: list[str] | tuple = ()) -> tuple[n
         prev_close = pd.to_numeric(rows["prev_close"], errors="coerce").to_numpy(dtype=float)[1:]
         follows = rows["prev_date"].fillna("").astype(str).to_numpy()[1:] == rows["date"].to_numpy()[:-1]
         base = np.where(follows & np.isfinite(prev_close) & (prev_close > 0), prev_close, base)
-        returns[1:] = closes[1:] / base - 1.0
+        returns[1:] = closes[1:] * corrections(rows)[1:] / base - 1.0
         returns[1:][resumed_rows(rows, resumes)[1:]] = 0.0
     return positions, returns
 

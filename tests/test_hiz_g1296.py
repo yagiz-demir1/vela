@@ -42,10 +42,10 @@ from vela.research import evaluate
 from vela.research.evaluate import evaluate_candidate
 
 
-# ---------- eski kod (G-1295 sonrası vela/metrics/trades.py; G-2129 eklenmiş) ----------
+# ---------- eski kod (G-1295 sonrası vela/metrics/trades.py; G-2129 ve G-2249 eklenmiş) ----------
 
 def reference_drifted(moves: np.ndarray, held: np.ndarray, days: pd.Index) -> np.ndarray:
-    """Çok varlıkta işlemden önceki paylar, satır satır (G-2129); gün içi adımlarda kayma günün son adımına birikir."""
+    """İşlemden önceki paylar, satır satır (G-2129); gün içi adımlarda kayma günün son adımına birikir."""
     before, owed = np.zeros(held.shape), np.zeros(held.shape[1])
     daily = not isinstance(days, pd.DatetimeIndex) or days.is_normalized
     growth = 1.0 + np.sum(held[:-1] * moves, axis=1)
@@ -76,6 +76,9 @@ def reference_net_gains(prices: np.ndarray, held: np.ndarray, days: pd.DatetimeI
         before, carried = before_one[:, None], carried_one[:, None]
     if held.shape[1] > 1:
         before = reference_drifted(moves, held, days)
+    elif held.shape[1] == 1 and len(held) > 1:  # G-2249: tek varlıkta yalnız kısmi alım kayar
+        partial = (before != 0) & (np.vstack([[0.0], held[:-1]]) > 0) & (np.vstack([[0.0], held[:-1]]) < 1)
+        before = np.where(partial, reference_drifted(moves, held, days), before)
     rate = np.broadcast_to(np.asarray(cost_rate, dtype=float), held.shape)
     cost = rate * np.where(kept, np.abs(carried - before), size)
     closing = signs[1:] != signs[:-1]

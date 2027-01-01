@@ -111,7 +111,7 @@ def with_validity(results_db: str, rows: list[dict]) -> list[dict]:
     değişmez. Atölye satırı sembollerini taşır (`symbols`); cevaba girmez, hedef adı onları söylemeyebilir."""
     own = {row["id"]: row.pop("symbols") for row in rows if "symbols" in row}
     old = [row for row in rows if not row.get("app_version") or validity.old_pack(row.get("data_version"))
-           or validity.no_pack(row.get("data_version"))]
+           or validity.no_pack(row.get("data_version")) or validity.before_partial_fix(row)]
     if not old:
         return rows
     lists, macro = load_watchlists(), validity.macro_users(results_db)

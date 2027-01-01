@@ -2,7 +2,8 @@
 
 - "eski": bilinen bir veri düzeltmesi bu testi etkileyebilir; `reasons` hangisi olduğunu yazar,
 - "bilinmiyor": etkilenen bir düzeltme yok, ama kaydın sürüm damgası da (G-2123) yok; ya da kurlu test fiyat paketi olmadan yapıldı.
-Damgalı kayıt program düzeltmelerinden sonradır; yalnız kur düzeltmesinden önceki bir fiyat paketiyle üretildiyse "eski"dir.
+Damgalı kayıt program düzeltmelerinden sonradır; yalnız kur düzeltmesinden önceki bir fiyat paketiyle ya da G-2249'dan önceki
+sürümde kısmi pozisyonla üretildiyse "eski"dir.
 """
 
 import json
@@ -23,6 +24,10 @@ MACRO_NAMES = frozenset(("enflasyon_us", "enflasyon_de", "enflasyon_uk", "reel_u
 FX = "Kur kapanışları 01.01.2027'de düzeldi."
 BIST = "08.02.2023 BIST seansı iptal edilmişti, artık hesaba girmiyor."
 REBALANCING = "Portföy payları her gün eşitlenirken yapılan alım satım maliyetsiz sayılıyordu."  # G-2129
+PARTIAL = "Tek sembolde kısmi pozisyon her gün hedefe çekilirken yapılan alım satım maliyetsiz sayılıyordu."  # G-2249
+# Damga yazan, ama G-2249'dan önceki programlar: yayımlanan 9d93054 ve kaynak koddan çalıştırılabilen ana dal kayıtları.
+FREE_BALANCING = frozenset(("e57c595 249dcc7 6f15cf0 9d93054 2da285e 760e3d0 c4f8b19 13949ab 10dad5b 222e4d1 8f94a6e a0dfa80"
+                            " d8f090c e9a5e2d 7dfb711 82dd0a1 d33845a 3273dac 2b504f9 9401fe0 e3f3b5e 85a5504 957daf7").split())
 MACRO = "Enflasyon, işsizlik ya da büyüme verisi açıklanmadan önce görünüyordu."
 
 
@@ -60,11 +65,25 @@ def old_pack(version: str | None) -> bool:
     return any(part[:1].isdigit() and part[:10] < FX_FIXED_PACK for part in (version or "").split(" → "))
 
 
+def _assumed(row: dict) -> dict:
+    assumed = row.get("assumptions") or {}
+    return json.loads(assumed) if isinstance(assumed, str) else assumed
+
+
 def _paid(row: dict) -> bool:
     """Test maliyetli miydi? Piyasaya göre maliyette yazılan `cost_bps` kullanılmaz."""
-    assumed = row.get("assumptions") or {}
-    assumed = json.loads(assumed) if isinstance(assumed, str) else assumed
-    return bool(row["cost_bps"]) or assumed.get("costs", "fixed") != "fixed"
+    return bool(row["cost_bps"]) or _assumed(row).get("costs", "fixed") != "fixed"
+
+
+def sized(row: dict) -> bool:
+    """Risk kuralı pozisyonu küçültüyor muydu? Kodun kendi verdiği kısmi pozisyon kayıttan anlaşılmaz."""
+    risk = _assumed(row).get("risk") or {}
+    return bool(risk.get("vol_target_pct") or risk.get("risk_pct"))
+
+
+def before_partial_fix(row: dict) -> bool:
+    """Damgalı kayıt, kısmi pozisyonun dengelenmesi maliyetsizken mi üretildi (G-2249)?"""
+    return (row.get("app_version") or "")[:7] in FREE_BALANCING and sized(row)
 
 
 def label(row: dict, symbols: list[str], converted: bool, macro: bool) -> dict | None:
@@ -72,9 +91,14 @@ def label(row: dict, symbols: list[str], converted: bool, macro: bool) -> dict |
 
     `symbols`: testteki semboller, `converted`: sonuç başka para birimine çevrildi, `macro`: `macro_users`'ta."""
     rates = converted or any(symbol.endswith("=X") for symbol in symbols)
+    alone = len(symbols) == 1 or row.get("kind") == "capraz"  # çapraz testte portföy yoktur, her sembol tek başınadır
+    # liste testinin sembol satırları da tek sembol testidir
+    partial = [PARTIAL] if (alone or row.get("kind") == "toplu") and sized(row) and _paid(row) else []
     if row.get("app_version"):
-        if rates and old_pack(row.get("data_version")):
-            return {"state": "eski", "reasons": [FX]}
+        reasons = [FX] if rates and old_pack(row.get("data_version")) else []
+        reasons += partial if before_partial_fix(row) else []
+        if reasons:
+            return {"state": "eski", "reasons": reasons}
         return {"state": "bilinmiyor", "reasons": []} if rates and no_pack(row.get("data_version")) else None
     made = datetime.fromisoformat(row["created_at"])
     made = made if made.tzinfo else made.replace(tzinfo=timezone.utc)
@@ -87,6 +111,7 @@ def label(row: dict, symbols: list[str], converted: bool, macro: bool) -> dict |
         reasons.append(BIST)
     if macro:
         reasons.append(MACRO)
-    if len(symbols) > 1 and _paid(row) and row.get("kind") != "capraz":  # çapraz testte portföy yoktur, her sembol tek başınadır
+    if not alone and _paid(row):
         reasons.append(REBALANCING)
+    reasons += partial
     return {"state": "eski" if reasons else "bilinmiyor", "reasons": reasons}

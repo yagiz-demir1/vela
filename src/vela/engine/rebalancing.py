@@ -1,4 +1,4 @@
-"""Payları hedefe geri çekmenin işlemi (G-2129).
+"""Payları hedefe geri çekmenin işlemi (G-2129, tek varlıkta G-2249).
 
 Portföyün payları her gün hedefte tutulur. Fiyatlar oynayınca pay hedeften kayar; günün kapanışında fark alınır ya da satılır
 ve bu işlem de maliyet öder. Örnek: %50/%50, biri +%10 → paylar %52,4 ve %47,6 olur, sermayenin %4,76'sı işlem görür.
@@ -36,3 +36,15 @@ def weights_before_trade(weights: np.ndarray, price_returns: np.ndarray, growth:
     settled = np.vstack([np.full((1, held.shape[1]), -1), settled[:-1]])
     paid = np.where(settled >= 0, np.take_along_axis(owed, np.maximum(settled, 0), axis=0), 0.0)
     return np.vstack([np.zeros((1, weights.shape[1])), np.where(trades, held + owed - paid, weights[1:])])
+
+
+def single_before_trade(targets: np.ndarray, price_returns: np.ndarray, growth: np.ndarray, before: np.ndarray,
+                        ends: np.ndarray | None = None) -> np.ndarray:
+    """Tek varlıkta işlemden hemen önceki paylar (G-2249): kısmi alım pozisyonu (0 ile 1 arası) portföydeki gibi kayar.
+
+    `before`: kaymasız paylar. Tam alımda, nakitte ve sabit adetli açığa satışta (`carried_weights`) olduğu gibi kalır."""
+    previous = np.concatenate(([0.0], targets[:-1]))
+    partial = (previous > 0) & (previous < 1) & (before != 0)  # 0: sermaye daha önce bitti
+    if not partial.any():
+        return before
+    return np.where(partial, weights_before_trade(targets[:, None], price_returns[:, None], growth, ends)[:, 0], before)

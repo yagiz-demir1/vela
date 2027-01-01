@@ -271,6 +271,8 @@ def test_cross_test_button_counts_the_chosen_symbols(app):
     app.open_workshop("capraz")
     choose_lists(app, {"BIST30", "Emtia"})
     counts = app.page.eval_on_selector_all("#capraz-listeler input:checked", "boxes => boxes.map(b => Number(b.dataset.sayi))")
+    tested = {row["name"]: row["tested"] for row in app.page.evaluate("() => fetch('/api/research/universes').then((r) => r.json())")}
+    assert counts == [tested["BIST30"], tested["Emtia"]] and counts[0] > 30  # G-2251: eski üyeler de denenir
     assert len(counts) == 2 and app.page.inner_text("#capraz-baslat") == f"{sum(counts)} sembolde test et"
     choose_lists(app, set())
     assert app.page.inner_text("#capraz-baslat") == "Çapraz test et"

@@ -35,6 +35,7 @@ def client(db, tmp_path):
 
 
 USD = {"assumptions": {"currency": "USD"}}
+SIZED = {"assumptions": {"risk": {"vol_target_pct": 15}}}
 RULES = [  # (neden, etiketlenen kayıt, aynı kuralın dışında kalan kayıt)
     (validity.FX, entry("EURUSD=X"), entry("EURUSD=X", created_at="2027-01-01T04:00:00+00:00")),
     (validity.FX, entry("SAP.DE", **USD), entry("AAPL", **USD)),
@@ -47,6 +48,9 @@ RULES = [  # (neden, etiketlenen kayıt, aynı kuralın dışında kalan kayıt)
      {**entry("ABD", kind="toplu", detail={"rows": [{"symbol": "AAPL"}, {"symbol": "KO"}]}), "cost_bps": 0}),
     (validity.REBALANCING, {**entry("ABD", kind="toplu", detail={"rows": [{"symbol": "AAPL"}, {"symbol": "KO"}]}),
                             "cost_bps": 0, "assumptions": {"costs": "market"}}, entry("AAPL")),
+    (validity.PARTIAL, entry("AAPL", **SIZED), entry("AAPL", assumptions={"risk": {"stop_pct": 5}})),
+    (validity.PARTIAL, entry("ABD", kind="capraz", detail={"rows": [{"symbol": "AAPL"}, {"symbol": "KO"}]}, **SIZED),
+     {**entry("AAPL", **SIZED), "cost_bps": 0}),
     (validity.MACRO, entry("AAPL", code="return g.enflasyon_us() < 3, None"), entry("AAPL", code="return g.enflasyon_tr() < 3, None")),
 ]
 
@@ -58,6 +62,17 @@ def test_each_rule_labels_only_what_the_correction_touches(client, db, reason, t
     assert rows[first]["validity"] == {"state": "eski", "reasons": [reason]}
     assert rows[second]["validity"] == {"state": "bilinmiyor", "reasons": []}  # damgası yok, bilinen düzeltme de yok
     assert client.get(f"/api/history/{first}").json()["validity"] == rows[first]["validity"]
+
+
+def test_partial_position_measured_by_the_last_release_before_the_fix_is_labelled(client, db):
+    """G-2249: 9d93054 sürümü damga yazıyordu, ama tek sembolde kısmi pozisyonun dengelenmesini maliyetsiz sayıyordu."""
+    before, after = ({"data_version": STAMP["data_version"], "app_version": version} for version in ("9d93054 2027-01-01", "abc1234 2027-01-04"))
+    source = {**before, "app_version": "e57c595 2027-01-01"}  # kaynak koddan çalışan program
+    numbers = [history.record_result(db, row) for row in (entry("AAPL", **SIZED, **before), entry("AAPL", **SIZED, **after), entry("AAPL", **before), entry("AAPL", **SIZED, **source),
+                                                       entry("ABD", kind="toplu", detail={"rows": [{"symbol": "AAPL"}, {"symbol": "KO"}]}, **SIZED, **before))]
+    labelled = {"state": "eski", "reasons": [validity.PARTIAL]}
+    rows = {row["id"]: row.get("validity") for row in client.get("/api/history").json()}
+    assert [rows[number] for number in numbers] == [labelled, None, None, labelled, labelled]
 
 
 def test_stamped_record_has_no_label_and_nothing_else_changes(client, db):

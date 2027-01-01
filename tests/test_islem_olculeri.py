@@ -63,11 +63,11 @@ def test_profit_factor_divides_total_gain_by_total_loss():
 
 def test_net_trade_returns_include_size_and_cost():
     close = series([100, 110, 110, 110, 88, 88])
-    positions = series([0.5, 0, 0, -1, 0, 0])  # yarım alım %10 yükselişte; açığa satış %20 düşüşte
+    positions = series([0.5, 0, 0, -1, 0, 0])  # yarım alım %10 yükselişte (satılan pay %52,4: G-2249); açığa satış %20 düşüşte
     gross = net_trade_returns(close.to_frame("a"), positions.to_frame("a"))
     assert gross == pytest.approx([0.05, 0.20])
     net = net_trade_returns(close.to_frame("a"), positions.to_frame("a"), cost_rate=0.001)
-    assert net == pytest.approx([1.05 * (1 - 0.0005) ** 2 - 1, 1.2 * (1 - 0.001) * (1 - 0.001 * 0.8 / 1.2) - 1], abs=2e-6)
+    assert net == pytest.approx([1.05 * (1 - 0.0005) * (1 - 0.001 * 0.55 / 1.05) - 1, 1.2 * (1 - 0.001) * (1 - 0.001 * 0.8 / 1.2) - 1], abs=2e-6)
 
 
 @pytest.mark.parametrize("seed", range(4))
