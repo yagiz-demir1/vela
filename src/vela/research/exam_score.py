@@ -3,27 +3,29 @@ testin kayıtlı adımlarından ve adayın sonucundan okunur.
 
 | Bölüm | En çok | Kural |
 |---|---|---|
-| Şans | 30 | olasılık en çok %1: 30, %5: 24, %20: 8; geleceğe bakan kod 0 |
+| Şans | 25 | olasılık en çok %1: 25, %5: 20; geçemeyen ve geleceğe bakan kod 0 |
 | Çapraz | 25 | yayılıyor: yendiği pay %50'den %75'e çıkarken 15 → 25; karışık 5; geride 0 |
-| Parametre | 15 | sağlam 15, orta 8, kırılgan 0 |
-| Final | 20 | geçti 20, sınırda 10 |
+| Parametre | 15 | sağlam 15, orta 8, kırılgan ya da al-tut'u yenemeyen 0 |
+| Final | 25 | geçti 25, sınırda 12 |
 | Risk ve maliyet | 10 | iki kat maliyette de al-tut'tan iyi 4, düşüşü daha küçük 3, en iyi 5 işlem olmadan kârlı 3 |
 
-Koşmayan ya da ölçülemeyen adım 0 puandır. Şans testinden kalan en çok 40, çapraz testten kalan en çok 60 alır.
+Koşmayan ya da ölçülemeyen adım 0 puandır. Şans testinden kalan en çok 40, finalden kalan en çok 50, çapraz testten
+kalan en çok 60 alır. Puan hep 100 üzerindendir; final açılmadıysa en çok 75 olur ve yanında yazar (G-2144, G-2156).
 Hatayla ölçülemeyen adım yeniden denenebilir, az sembollü çapraz teste liste eklenebilir: o zamana kadar puan geçicidir.
 """
 
 from vela.validation.cross_symbol import beats
+from vela.validation.luck import ALPHA
 
-CHANCE = ((0.01, 30), (0.05, 24), (0.2, 8))
+CHANCE = ((0.01, 25), (ALPHA, 20))
 PARAM = {"gecti": 15, "orta": 8}
-FINAL = {"gecti": 20, "orta": 10}
+FINAL = {"gecti": 25, "orta": 12}
 CROSS_LOW, CROSS_HIGH = 15, 25
 SHARE_LOW, SHARE_HIGH = 0.5, 0.75
 CROSS_MIXED = 5
 RISK = {"cost": 4, "drawdown": 3, "best": 3}
-MAXIMUM = {"sans": 30, "capraz": CROSS_HIGH, "parametre": 15, "final": 20, "risk": sum(RISK.values())}
-CAPS = {"sans": 40, "capraz": 60}  # küçükten büyüğe: ikisinden de kalan 40'ta kalır
+MAXIMUM = {"sans": 25, "capraz": CROSS_HIGH, "parametre": 15, "final": 25, "risk": sum(RISK.values())}
+CAPS = {"sans": 40, "final": 50, "capraz": 60}  # küçükten büyüğe: birkaçından kalan en küçüğünde kalır
 
 
 def _chance(step: dict) -> int:
@@ -54,6 +56,11 @@ def _checks(result: dict) -> dict[str, bool | None]:
             "best": _better((result.get("without_best") or {}).get("total_return"), 0)}
 
 
+def _missed(step: str, status: str) -> bool:
+    """Açılmayan ya da sınırda kalan final tavan getirmez: strateji ondan kalmamıştır."""
+    return status == "kaldi" if step == "final" else status != "gecti"
+
+
 def score(steps: dict[str, dict], result: dict) -> dict:
     """`{total, raw, cap, provisional, parts}`. `result`: adayın geliştirme sonucu. `cap`: puanı gerçekten indiren tavan `{limit, step}`."""
     checks = _checks(result)
@@ -62,7 +69,7 @@ def score(steps: dict[str, dict], result: dict) -> dict:
               "risk": sum(RISK[name] for name, passed in checks.items() if passed)}
     raw = sum(points.values())
     cap = next(({"limit": limit, "step": step} for step, limit in CAPS.items()
-                if steps[step]["status"] != "gecti" and raw > limit), None)
+                if _missed(step, steps[step]["status"]) and raw > limit), None)
     parts = [{"key": key, "points": points[key], "max": most} for key, most in MAXIMUM.items()]
     parts[-1]["checks"] = checks
     provisional = steps["capraz"]["status"] == "yok" or any(step.get("error") for step in steps.values())

@@ -35,7 +35,7 @@ from vela.results import history
 from vela.results.db import count_finalists
 from vela.ui.saved_strategies import strategy_name, uses_layers
 from vela.validation.cross_symbol import summarize
-from vela.validation.luck import ALPHA, FINAL_N_BOOT, chance_p_values, timing_returns
+from vela.validation.luck import ALPHA, Timing, annual_edge, edge_interval, final_p_value, timing_returns
 from vela.validation.robustness import kept_score, label
 from vela.web.assumptions import Assumptions, native_currency
 from vela.web.batch_api import StrategyBatch
@@ -154,17 +154,16 @@ def _short(values: dict) -> dict:
     return {key: values.get(key) for key in KEPT}
 
 
-def final_chance(result: dict, cash: str) -> float | None:
-    """Final sonucunun tek başına şans olasılığı. Boştaki paranın eğrisi saklanmamış eski finalde (G-885'ten önce) None:
-    faiz beceri sayılırdı."""
+def final_timing(result: dict, cash: str) -> Timing | None:
+    """Final döneminin aynı riskteki al-tut'un üstünde kalan haftalık getirisi. Boştaki paranın eğrisi
+    saklanmamış eski finalde (G-885'ten önce) None: faiz beceri sayılırdı."""
     curves = result.get("curves")
     if not curves:
         return None
     idle = curves.get("cash_equity")
     if cash == "rate" and not idle and not any(note.startswith(NO_INTEREST_NOTE) for note in result.get("notes") or []):
         return None
-    timing = timing_returns(curves["equity"], curves["benchmark_equity"], idle)
-    return None if timing is None else float(chance_p_values([timing], n_boot=FINAL_N_BOOT)[0])
+    return timing_returns(curves["equity"], curves["benchmark_equity"], idle)
 
 
 class ExamRun:
@@ -276,7 +275,10 @@ class ExamRun:
 
         around = [rows[code] for code in codes]
         score = kept_score(measured(self._own()) or 0.0, [measured(row) for row in around])
-        return {"status": exam.ROBUST_STATUS[label(score)], "score": score, "params": code_params(self.code),
+        edges = {number: annual_edge(timing) for number, timing in store.timings(self.db)}
+        ahead = [measured(row) is not None and edges.get(row["id"], 0.0) > 0 for row in (self._own(), *around)]
+        beats = {"own": ahead[0], "near": sum(ahead[1:]), "of": len(around)}
+        return {"status": exam.robust_status(label(score), beats), "score": score, "beats": beats, "params": code_params(self.code),
                 "sharpe": measured(self._own()),
                 "neighbours": [{"params": code_params(row["code"]), "sharpe": measured(row), "error": row["error"]} for row in around]}
 
@@ -320,9 +322,14 @@ class ExamRun:
             self.engine.open_final(self.record["candidate_id"])
             opened = self._own()
         result, finalists = opened["final"], max(1, count_finalists(self.db))
-        p = final_chance(result, self.subject.assumptions["cash"])
-        status, adjusted = exam.final_verdict(result, p, finalists)
-        return {"status": status, "p": p, "adjusted_p": adjusted, "finalists": finalists, "cutoff": result["cutoff"],
+        timing = final_timing(result, self.subject.assumptions["cash"])
+        p = edge = None
+        if timing is not None:
+            p = final_p_value(timing, finalists)
+            low, high = edge_interval(timing)
+            edge = {"year": annual_edge(timing), "low": low, "high": high}
+        status, adjusted = exam.final_verdict(result, p, finalists, edge and edge["year"])
+        return {"status": status, "p": p, "adjusted_p": adjusted, "edge": edge, "finalists": finalists, "cutoff": result["cutoff"],
                 "opened_at": opened["final_at"], "first_date": result["first_date"], "last_date": result["last_date"],
                 "metrics": _short(result["metrics"]), "benchmark": _short(result["benchmark"])}
 

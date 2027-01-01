@@ -78,6 +78,7 @@ const details = {
   ],
   parametre: (step) => (step.neighbours.length ? [
     line('Tablodaki sayılar Sharpe; senin ayarın çerçeveli. En iyi ayar seçilmez.'), neighbourTable(step),
+    ...(step.beats ? [line(`Al-tut'u riske göre yenen komşu ayar: ${step.beats.near} / ${step.beats.of}. Geçmek için senin ayarın ve komşuların en az yarısı yenmeli.`)] : []),
     line(`${step.neighbours.length} komşu ayar deneme sayısına eklendi.`, 'soluk-not'),
   ] : [line('Kodda değiştirilecek sayı yok: bu adım ölçülmez, final için engel de olmaz.')]),
   capraz({ lists, summary }) {
@@ -90,12 +91,13 @@ const details = {
     return [table(['Liste', 'Yendi', 'Ortanca fark'], rows, 'capraz-ozeti'), line(VERDICTS[summary.verdict][0]),
       ...(isMissing(summary.chance) ? [] : [line(`Benzer semboller tek deneme sayılınca şansla çıkma olasılığı ${percent(summary.chance)}.`, 'soluk-not')])];
   },
-  final: ({ metrics, benchmark, adjusted_p: p, finalists, opened_at: opened, first_date: from, last_date: to }) => [
+  final: ({ metrics, benchmark, adjusted_p: p, edge, finalists, opened_at: opened, first_date: from, last_date: to }) => [
     table(['', 'Strateji', 'Al-tut'], [
       row('Getiri', percent(metrics.total_return, true), percent(benchmark.total_return, true)),
       row('Sharpe', decimal(metrics.sharpe), decimal(benchmark.sharpe)),
       row('En büyük düşüş', percent(metrics.max_drawdown, true), percent(benchmark.max_drawdown, true)),
     ], 'final-ozeti'),
+    ...(edge ? [line(`Aynı riskteki al-tut'a göre yıllık fark ${percent(edge.year, true)}; %90 güven aralığı ${percent(edge.low, true)} ile ${percent(edge.high, true)} arası.`)] : []),
     line(`Dönem: ${isoDay(from)} – ${isoDay(to)}`),
     line(`Finale bugüne kadar giren aday: ${finalists}`),
     ...(isMissing(p) ? [] : [line(`Bütün adaylar sayılınca şansla çıkma olasılığı ${percent(p)}; geçmek için en çok %5.`)]),
@@ -152,7 +154,8 @@ function scoreSection() {
     if (!score) return;
     const { rows, cut } = scoreRows(score);
     const total = element('p', 'puan-toplami');
-    total.append(element('b', '', String(score.total)), element('small', '', ' / 100'));
+    total.append(element('b', '', String(score.total)), element('small', '', ' / 100'),
+      ...(exam.steps.final.status === 'acilmadi' ? [' ', element('small', 'final-acilmadi', '· final açılmadı')] : []));
     const list = element('div', 'puan-dokumu');
     list.append(...rows.map(({ name, text, share }) => {
       const item = element('div', 'puan-satiri');
