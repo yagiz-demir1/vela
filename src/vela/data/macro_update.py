@@ -2,7 +2,8 @@
 
 Kullanım: `python -m vela.data.macro_update` (GitHub iş akışı çalıştırır; internete çıkar).
 Katalog (`seriler.csv`) satırlarından `provider` dolu olanlar indirilir. Yayın günü (`published_days`, G-2121): resmî
-açıklama günü `yayin_gunleri.csv`'de varsa o gün; yoksa dönem + `lag_days`, eski dönemlerde `older_lag`.
+açıklama günü `yayin_gunleri.csv`'de varsa o gün; yoksa dönem + `lag_days`, eski dönemlerde `older_lag`. Dosyaya yeni eklenen dönem ayrıca
+ilk indirildiği günden önce olamaz (G-2122).
 
 Kaynaklar (ikisi de anahtar istemez; OECD 06.12.2026'da GitHub makinesinden denendi):
 - `bls`: `code` BLS seri kodu (ör. `CUSR0000SA0`; G-1474). Anahtarsız sürüm istek başına 10 yıl, günde 25 istek verir:
@@ -160,13 +161,25 @@ def published_days(periods: pd.Series, lag_days: int, older_lag: str = "", exact
     return days if exact is None else periods.map(exact).fillna(days)
 
 
+def _first_seen(frame: pd.DataFrame, old: pd.DataFrame | None, today: pd.Timestamp, exact: pd.Series | None) -> pd.Series:
+    """G-2122: resmî günü bilinmeyen dönemin yayın günü, dosyada yazandan; dönem yeni eklendiyse bugünden önce olamaz."""
+    days = frame["published"]
+    if old is None:  # serinin ilk dosyası: geçmişin ne zaman açıklandığını indirme günü göstermez
+        return days
+    seen = frame["period"].map(old.set_index("period")["published"])
+    seen[seen.isna() & (frame["period"] > old["period"].iloc[0])] = today  # sonradan dolan ara dönem de yenidir
+    later = days.where(seen.isna() | (days >= seen), seen)
+    return later if exact is None else days.where(frame["period"].isin(exact.index), later)
+
+
 def parse_source(provider: str, code: str, text: str, lag_days: int) -> pd.DataFrame:
     if provider == "bls":
         return parse_bls_json(text, code, lag_days=lag_days)
     return parse_oecd_csv(text, lag_days=lag_days)
 
 
-def update_all(fetch: Callable[[str, str], str] = fetch_source, folder: str | Path | None = None) -> list[dict]:
+def update_all(fetch: Callable[[str, str], str] = fetch_source, folder: str | Path | None = None,
+               today: str | pd.Timestamp | None = None) -> list[dict]:
     """Katalogdaki serileri günceller. Döner: seri başına `{name, status, rows, first_period, last_period, message}`.
 
     status: "guncellendi" (dosya değişti), "ayni" (değişiklik yok), "hata" (yazılmadı; eski dosya duruyor).
@@ -177,6 +190,7 @@ def update_all(fetch: Callable[[str, str], str] = fetch_source, folder: str | Pa
         raise FileNotFoundError(f"Katalog yok: {catalog_path}")
     catalog = pd.read_csv(catalog_path, dtype=str).fillna("")
     exact = release_days(root)
+    today = pd.Timestamp(today if today is not None else date.today())
     report = []
     for row in catalog.to_dict("records"):
         name, provider, code = row["name"].strip(), row.get("provider", "").strip(), row.get("code", "").strip()
@@ -200,6 +214,7 @@ def update_all(fetch: Callable[[str, str], str] = fetch_source, folder: str | Pa
             if provider == "bls":
                 frame = _with_older_rows(frame, old)
             frame["published"] = published_days(frame["period"], lag_days, row.get("older_lag", ""), exact.get(name))
+            frame["published"] = _first_seen(frame, old, today, exact.get(name))
             if old is not None and len(frame) < len(old):
                 raise ValueError(f"yeni veri eskisinden kısa ({len(frame)} < {len(old)} satır); yazılmadı")
             entry.update(rows=len(frame), first_period=frame["period"].iloc[0].date().isoformat(),
