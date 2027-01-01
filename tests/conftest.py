@@ -6,9 +6,13 @@ results/sonuclar.sqlite dosyasına yazmasın diye varsayılan yol geçici klasö
 
 import os
 
-import pytest
+# Testler çekirdeklere bölünür (`-n auto`); matris çarpımı da her süreçte bütün çekirdekleri isterse birbirini bekletir
+# (kalibrasyon 25 sn yerine 4 sn, G-2190). numpy yüklenmeden önce ayarlanmalı.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
-from helpers import parse_test_part, temporary_paths, part_of_tests
+import pytest  # noqa: E402
+
+from helpers import parse_test_part, temporary_paths, part_of_tests  # noqa: E402
 
 
 def pytest_collection_modifyitems(config, items):
