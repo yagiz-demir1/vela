@@ -12,6 +12,8 @@ yeniden çalıştırılınca değişir.
 depo dosyası (`store.read_prices`) okunurken süzülür. İkinci kaynaktan gelen geçmiş
 gece işinde ayrıca süzülür. Tek gün için takvim kütüphanesi eklenmedi.
 
+Üç test dosyasının uydurma BIST takviminde bu gün vardı; takvim gerçeğe uyduruldu (`INDEX…drop`), beklenen değerler aynı hesapla.
+
 ## Kalan
 `vela.indicators.timeframe` tek başına ilk yüklenince daire oluşuyor (main'de de var): `tests/test_hiz_g1081.py` tek dosya
 olarak çalıştırılamıyor.
