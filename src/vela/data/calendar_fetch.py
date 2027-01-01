@@ -717,7 +717,8 @@ def collect(fetch: Callable[[str], str], today: str, log: Callable[[str], None] 
             try:
                 dates.update(parse_ecb_decisions(fetch(URLS["ecb_kararlar"].format(year=year))))
             except OSError as exc:
-                if year == int(today[:4]):
+                met = any(row["event"] == "ecb_faiz" and f"{year}-01-01" <= row["date"] <= today for row in old)
+                if year == int(today[:4]) and (met or "404" not in str(exc)):  # yılın sayfası ilk karardan sonra açılır
                     raise
                 log(f"uyarı ecb_faiz: {year} karar listesi okunamadı ({exc}); o yılın eski satırları kalır")
         return _check_meetings(sorted(dates), "ECB")
