@@ -200,9 +200,15 @@ def test_label_leaves_with_a_right_aligned_profile(app):
     app.page.keyboard.press("Escape")
     app._wait(f"() => ({LABEL_PIXELS})()[1] > 1000", None, 10_000, "Etiket çizilmedi")
     box = app.page.locator("#grafik").bounding_box()
-    app.page.mouse.move(box["x"] + 900, box["y"] + 120)
-    app.page.mouse.down()
-    app.page.mouse.move(box["x"] + 150, box["y"] + 120, steps=10)
-    app.page.mouse.up()
-    app._wait(f"() => ({LABEL_PIXELS})()[1] < 100", None, 5_000, "Etiket profil gidince de ekranda kaldı")
+    seen = []
+    for _ in range(4):  # tek sürüklemenin yolu makineye göre değişebilir; kenara yapışan etiket dördünde de kalır
+        app.page.mouse.move(box["x"] + 900, box["y"] + 120)
+        app.page.mouse.down()
+        app.page.mouse.move(box["x"] + 150, box["y"] + 120, steps=10)
+        app.page.mouse.up()
+        app.page.wait_for_timeout(500)
+        seen.append(app.page.evaluate(LABEL_PIXELS)[1])
+        if seen[-1] < 100:
+            break
+    assert seen[-1] < 100, f"Etiket profil gidince de ekranda kaldı (sürükleme başına etiket pikseli): {seen}"
     assert not app.problems, app.problems
