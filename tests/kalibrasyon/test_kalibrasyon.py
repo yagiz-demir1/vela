@@ -4,6 +4,7 @@ Sınırlar beklenen sayının 4 standart sapma üstüdür (`most_allowed`); tohu
 
 import sqlite3
 import socket
+import threading
 
 import numpy as np
 import pytest
@@ -58,7 +59,10 @@ def test_sealed_calculation_cannot_open_the_database_files_or_the_network(tmp_pa
     prices = tmp_path / "AAPL.csv"
     prices.write_text("Date,Close\n")
     openers = [lambda: sqlite3.connect(tmp_path / "sonuclar.sqlite"), prices.read_text,
-               lambda: socket.create_connection(("127.0.0.1", 9), timeout=1)]
+               lambda: socket.create_connection(("127.0.0.1", 9), timeout=1),
+               lambda: socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"x", ("127.0.0.1", 9)),
+               lambda: threading.Thread(target=prices.read_text).start(), (tmp_path / "kod.py").touch,
+               lambda: (tmp_path / "kod.py").write_text("x = 1")]
     for opener in openers:
         def peeking(trials, opener=opener):
             opener()

@@ -12,6 +12,7 @@ Elle geniş ölçüm: `python tests/kalibrasyon/laboratuvar.py <dünya sayısı>
 """
 
 import math
+import os
 import sys
 import threading
 from contextlib import contextmanager
@@ -31,6 +32,9 @@ World = Callable[[np.random.Generator], list[Timing]]
 # ---------- mühür ----------
 
 CODE_FILES = (".py", ".pyc", ".so", ".pyd", ".dll")  # geç yüklenen kütüphane dosyaları serbest
+# Yeni iş parçacığı da kapalıdır: mühür yalnız hesabın kendi parçacığını izler, dosyayı başkası açabilirdi.
+FORBIDDEN = ("sqlite3.connect", "socket.connect", "socket.sendto", "socket.sendmsg", "subprocess.Popen",
+             "_thread.start_new_thread", "_thread.start_joinable_thread")
 _sealed_thread: int | None = None
 _hooked = False
 
@@ -38,8 +42,13 @@ _hooked = False
 def _watch(event: str, args: tuple) -> None:
     if _sealed_thread != threading.get_ident():
         return
-    if event in ("sqlite3.connect", "socket.connect", "subprocess.Popen") or (
-            event == "open" and not str(args[0]).endswith(CODE_FILES)):
+    if event == "open":
+        path, mode, flags = args
+        writes = set(mode or "") & set("wax+") or flags & (os.O_WRONLY | os.O_RDWR)
+        allowed = str(path).endswith(CODE_FILES) and not writes
+    else:
+        allowed = event not in FORBIDDEN
+    if not allowed:
         raise RuntimeError(f"Kalibrasyon yalnız sentetik veriyle çalışır: {event} {args[0]}")
 
 
