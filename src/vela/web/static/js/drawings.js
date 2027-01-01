@@ -305,11 +305,17 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     context.stroke();
   }
 
+  /** Sağa yaslı etiket sol kenarda kesilmez; profil tümüyle solda kaldıysa onunla birlikte görünümden çıkar. */
+  function labelX(x0, width, endsAtX) {
+    if (!endsAtX) return x0;
+    return x0 > 0 ? Math.max(0, x0 - width) : x0 - width;
+  }
+
   function label(context, rawText, x0, y, color, background, endsAtX = false) {
     const text = t(rawText); // G-160: tuvale yazılan etiket sayfa çevirisinin dışında kalır
     context.font = LABEL_FONT;
     const width = context.measureText(text).width + 10;
-    const x = endsAtX ? Math.max(0, x0 - width) : x0;
+    const x = labelX(x0, width, endsAtX);
     if (background) {
       context.fillStyle = background;
       context.fillRect(x, y - 15, width, 18);
@@ -322,7 +328,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   function profileLabelY(context, text, x0, endsAtX, area, height) {
     context.font = LABEL_FONT;
     const width = context.measureText(t(text)).width + 10;
-    const left = endsAtX ? Math.max(0, x0 - width) : x0;
+    const left = labelX(x0, width, endsAtX);
     const host = container.getBoundingClientRect();
     const rows = [...container.parentElement.querySelectorAll('.mum-bilgisi > div > span, .gosterge-satiri')]
       .map((row) => row.getBoundingClientRect())

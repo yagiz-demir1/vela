@@ -190,3 +190,19 @@ def test_row_follows_the_real_pane_when_an_earlier_indicator_draws_nothing(app):
       return tops.length >= 3 && Math.abs(top('macd') - tops[1] - 4) <= 2 && Math.abs(top('obv') - tops[2] - 4) <= 2;
     }""", None, 10_000, "Satırlar gerçek bölmesinde değil")
     assert not app.problems, app.problems
+
+
+def test_label_leaves_with_a_right_aligned_profile(app):
+    """Sağa yaslı profil solda görünümden çıkınca etiketi grafiğin kenarında kalmaz."""
+    app.open("#THYAO.IS/1d")
+    draw_profile(app, 300, 600)
+    app.page.click('[data-profil-yonu="sag"]')
+    app.page.keyboard.press("Escape")
+    app._wait(f"() => ({LABEL_PIXELS})()[1] > 1000", None, 10_000, "Etiket çizilmedi")
+    box = app.page.locator("#grafik").bounding_box()
+    app.page.mouse.move(box["x"] + 900, box["y"] + 120)
+    app.page.mouse.down()
+    app.page.mouse.move(box["x"] + 150, box["y"] + 120, steps=10)
+    app.page.mouse.up()
+    app._wait(f"() => ({LABEL_PIXELS})()[1] < 100", None, 5_000, "Etiket profil gidince de ekranda kaldı")
+    assert not app.problems, app.problems
