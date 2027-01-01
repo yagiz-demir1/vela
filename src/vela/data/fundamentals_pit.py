@@ -932,29 +932,38 @@ def _per_bar(price_scale: "float | np.ndarray | None") -> tuple[float | None, np
     return (1.0, price_scale) if isinstance(price_scale, np.ndarray) else (price_scale, None)
 
 
+def _utc_dates(index) -> np.ndarray:
+    """Mumların UTC günü (`datetime64[D]`)."""
+    index = pd.DatetimeIndex(index)
+    return (index.tz_convert("UTC").tz_localize(None) if index.tz is not None else index).to_numpy().astype("datetime64[D]")
+
+
 def on_bars(records: list[dict], prices: pd.DataFrame, price_scale: "float | np.ndarray | None" = 1.0,
-            real_growth: bool = True) -> pd.DataFrame:
+            real_growth: bool = True, bars: pd.DataFrame | None = None) -> pd.DataFrame:
     """Her muma o gün bilinen dönemlerden oranlar (`fin_fk`, `fin_pddd`, …). Bilinmeyen günde NaN.
 
     Mumun günü (UTC tarih) açıklanma gününe eşit ya da sonraysa dönem görünür. Piyasa değeri, pay sayısının geldiği
     dönemin sonundaki (ya da önceki son) mumun ham kapanışı × pay sayısı × o mumdan bugüne düzeltilmiş getiri.
     `price_scale`: fiyat birimini tablo para birimine çevirir (Londra peni → sterlin 0,01; para birimi farklıysa
     `money_scale`'in gün gün kuru, piyasa değeri o günün kuruyla çevrilir); None (kur yok) ya da ham kapanış sütunu yoksa (bölünme sonrası pay sayısı yanlış olur) piyasa değerli oranlar boş.
+    `bars` (G-2265): oranların yazılacağı saatlik mumlar, `prices` ile aynı düzeltmede; ham kapanış ve dönem sonu fiyatı
+    günlük `prices`'tan, oranın fiyatı mumun kendi kapanışından gelir. Gün gün çarpan `bars`'ın mumlarına göredir.
     """
+    bars = prices if bars is None else bars
     # Oranlar önce sayı dizisine yazılır, tablo en sonda bir kez kurulur (G-670: tabloya hücre hücre yazmak
     # 115 dönemde 100 ms sürüyordu; şimdi ~25 ms).
-    out = np.full((len(prices), len(COLUMNS)), np.nan)
-    if prices.empty or not records:
-        return pd.DataFrame(out, index=prices.index, columns=COLUMNS)
+    out = np.full((len(bars), len(COLUMNS)), np.nan)
+    if prices.empty or bars.empty or not records:
+        return pd.DataFrame(out, index=bars.index, columns=COLUMNS)
     records = share_counts.repair_for(records, prices)  # G-1062
-    index = pd.DatetimeIndex(prices.index)
-    days = (index.tz_convert("UTC").tz_localize(None) if index.tz is not None else index).normalize()
+    price_dates = _utc_dates(prices.index)
+    bar_dates = price_dates if bars is prices else _utc_dates(bars.index)
     close = prices["close"].astype(float).to_numpy()
+    bar_close = close if bars is prices else bars["close"].astype(float).to_numpy()
     price_scale, rates = _per_bar(price_scale)
     has_raw = "raw_close" in prices.columns and price_scale is not None
     raw = prices["raw_close"].astype(float).to_numpy() * price_scale if has_raw else close
     change_days = [date.fromisoformat(day) for day in known_days(records)]
-    bar_dates = days.to_numpy().astype("datetime64[D]")
     real_growth = real_growth and price_scale is not None and rates is None
     states = _remembered_states(records, real_growth)
     for i, start in enumerate(change_days):
@@ -968,11 +977,11 @@ def on_bars(records: list[dict], prices: pd.DataFrame, price_scale: "float | np.
         flows, balance = state["flows"], state["balance"]
         rows = np.flatnonzero(mask)
         # Piyasa değeri dayanağı: bilanço dönemi sonundaki son mum (geçmişte; açıklanma ondan sonra)
-        anchor = np.flatnonzero(bar_dates <= np.datetime64(state["balance_end"]))
+        anchor = np.flatnonzero(price_dates <= np.datetime64(state["balance_end"]))
         shares = balance.get("shares")
         if has_raw and len(anchor) and shares and not math.isnan(raw[anchor[-1]]) and close[anchor[-1]] > 0:
             a = anchor[-1]
-            mcap = raw[a] * shares * close[rows] / close[a]
+            mcap = raw[a] * shares * bar_close[rows] / close[a]
             if rates is not None:
                 mcap = mcap * rates[rows]
         else:
@@ -1004,7 +1013,7 @@ def on_bars(records: list[dict], prices: pd.DataFrame, price_scale: "float | np.
         }
         for column, name in enumerate(RATIOS):
             out[rows, column] = values[name]
-    return pd.DataFrame(out, index=prices.index, columns=COLUMNS)
+    return pd.DataFrame(out, index=bars.index, columns=COLUMNS)
 
 
 def coverage(records: list[dict]) -> dict[str, Any]:
@@ -1138,9 +1147,10 @@ ReadFx = Callable[[str], pd.DataFrame]  # kur sembolü (ör. "GBPUSD=X") → gü
 
 
 def money_scale(symbol: str, currency: dict | None, catalog_currency: str | None, prices: pd.DataFrame,
-                read_fx: ReadFx | None) -> "float | np.ndarray | None":
+                read_fx: ReadFx | None, previous_day: bool = False) -> "float | np.ndarray | None":
     """`price_scale`; para birimi farklıysa her muma o günün kuru (G-1242): Londra'da tablosunu dolar ya da euro ile
-    açıklayan şirketler (SHEL, AZN, HSBA…) oranlardan düşüyordu. Her gün yalnız o güne kadarki son kur kullanılır.
+    açıklayan şirketler (SHEL, AZN, HSBA…) oranlardan düşüyordu. Her gün yalnız o güne kadarki son kur kullanılır;
+    saatlik mumda (`previous_day`) bir önceki günün kuru: günün kapanış kuru gün içinde bilinmez (G-2265).
     Kurun okunamadığı ya da tanımlı olmadığı para biriminde (BGEO: lari) None; kur başlamadan önceki günler NaN."""
     scale = price_scale(symbol, currency, catalog_currency)
     if scale is not None or read_fx is None or prices.empty:
@@ -1157,7 +1167,7 @@ def money_scale(symbol: str, currency: dict | None, catalog_currency: str | None
         return None
     if rate is None or rate.empty:
         return None
-    return chart_currency.rate_on(rate, prices.index) * (0.01 if pence else 1.0)
+    return chart_currency.rate_on(rate, prices.index, previous_day) * (0.01 if pence else 1.0)
 
 
 def mentions(*texts: str | None) -> bool:
@@ -1224,10 +1234,12 @@ def _with_ratios(daily: pd.DataFrame, ratios: pd.DataFrame) -> pd.DataFrame:
 
 def attach(symbol: str, daily: pd.DataFrame, is_stock: bool, cache_dir: str | Path | None = None,
            source: Callable | None = None, currency: str | None = None,
-           read_fx: ReadFx | None = None) -> tuple[pd.DataFrame, str | None]:
+           read_fx: ReadFx | None = None, hourly: pd.DataFrame | None = None) -> tuple[pd.DataFrame, str | None]:
     """Günlük tabloya `fin_*` sütunları ve (istenmişse) kapsam notu. Hisse değilse ya da kayıt yoksa sütun eklenmez.
-    `read_fx`: tablosu başka para biriminde olan şirkette kur mumlarını okur (`money_scale`)."""
-    ask = wanted()
+    `read_fx`: tablosu başka para biriminde olan şirkette kur mumlarını okur (`money_scale`). `hourly` verilirse sütunlar
+    bu saatlik mumlara eklenir ve o tablo döner (G-2265); `daily` ham kapanışı ve eski fiyatları verir."""
+    ask, prices = wanted(), daily
+    daily = daily if hourly is None else hourly
     if not is_stock:
         return daily, (f"{symbol} bir hisse değil: finansal oranlar (fk() …) boş, koşul sağlanmaz." if ask else None)
     error = None
@@ -1237,9 +1249,11 @@ def attach(symbol: str, daily: pd.DataFrame, is_stock: bool, cache_dir: str | Pa
         error = str(exc)
         data = load(symbol, cache_dir=cache_dir, refresh=False)
     records = data.get("records") or []
-    scale = money_scale(symbol, data.get("currency"), currency, daily, read_fx) if records else None
+    scale = (money_scale(symbol, data.get("currency"), currency, daily, read_fx, previous_day=hourly is not None)
+             if records else None)
     if records and not daily.empty:
-        daily = _with_ratios(daily, _without_financial_cash(symbol, on_bars(records, daily, scale, current_rows(data))))
+        ratios = on_bars(records, prices, scale, current_rows(data), hourly)
+        daily = _with_ratios(daily, _without_financial_cash(symbol, ratios))
         if scale is None and all(_moneys(symbol, data.get("currency"), currency)):
             daily.attrs[NO_RATE] = True
         if since := comparable_from(records):

@@ -15,7 +15,8 @@ from fastapi import FastAPI, HTTPException, Query, Request
 import vela.data.fundamentals_pit as fundamentals_pit
 from vela.indicators import genislik, registry, relative
 from vela.indicators.companions import BREADTH_INDICATORS, INDEX_INDICATORS, MARKET_SERIES, SECTOR_INDICATORS
-from vela.indicators.timeframe import TIMEFRAME_NAMES, higher_indicator, is_higher
+from vela.indicators.fundamental_ratios import PERCENTILE_TITLES
+from vela.indicators.timeframe import TIMEFRAME_NAMES, align, higher_bars, higher_indicator, is_higher
 from vela.web.candles import (
     HOURLY_TIMEFRAMES,
     check_timeframe,
@@ -27,6 +28,7 @@ from vela.web.custom_indicators_api import custom_definitions, custom_indicator_
 
 # Göstergenin parametresi olmayan sorgu adları.
 FIXED_QUERY = ("symbol", "timeframe", "name", "source_timeframe", "currency", "price_source")
+RATIO_PERCENTILES = frozenset(f"{name}_yuzdelik" for name in PERCENTILE_TITLES)  # fk_yuzdelik, pddd_yuzdelik…
 CASTS = {"int": int, "float": float}
 
 
@@ -51,7 +53,7 @@ def finite_points(times: list[int], values: pd.Series) -> list[dict]:
 
 
 def register_indicator_routes(app: FastAPI, *, read_in_currency: Callable, read_or_download: Callable,
-                              with_fundamentals: Callable, check_own_page: Callable) -> None:
+                              check_own_page: Callable) -> None:
     @app.get("/api/indicators")
     def indicators() -> list[dict]:
         """Kayıtlı göstergeleri ve tanımlarını döndürür (G-078)."""
@@ -116,10 +118,15 @@ def register_indicator_routes(app: FastAPI, *, read_in_currency: Callable, read_
         # Verinin yüklenmesi ve hesaplama
         fundamentals_pit.want(name)  # G-285: finansal oran göstergesi istendiyse veri indirilir
         df, warning = read_candles(symbol, timeframe)  # grafiğin gördüğü mumlarla aynı (G-078, G-340)
-        if timeframe in HOURLY_TIMEFRAMES and fundamentals_pit.mentions(name) and not df.empty:  # G-521: fk_yuzdelik
-            df, _ = with_fundamentals(symbol, df)  # saatlik mumlar günlük depodan geçmez: oranlar burada eklenir
         try:
-            if source_timeframe and timeframe == "1w":
+            if timeframe in HOURLY_TIMEFRAMES and name in RATIO_PERCENTILES:
+                # G-2266: saatlik geçmiş 2 yıl; yüzdelik günlük (ya da seçilen dilimdeki) mumlarda, 10 yıllık geçmişle
+                # hesaplanır ve ertesi günden itibaren okunur: günün kapanışı gün içinde bilinmez.
+                daily_df = read_candles(symbol, "1d")[0]
+                bars = higher_bars(daily_df, source_timeframe) if source_timeframe else daily_df
+                bars.attrs = dict(daily_df.attrs)
+                result_df = align(registry.compute(name, bars, **params), df.index)
+            elif source_timeframe and timeframe == "1w":
                 # Haftalık grafikte aylık değer günlük veriden kurulur (haftalık mumlar ay sınırını aşar),
                 # sonra her haftanın son işlem gününe okunur.
                 daily_df = read_candles(symbol, "1d")[0]
