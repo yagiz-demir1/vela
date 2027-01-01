@@ -163,7 +163,6 @@ def add(folder: str | os.PathLike, rows: pd.DataFrame, *, now=None, complete: bo
             raise Shrunk("arşiv ayı küçülecekti, yazılmadı (" + "; ".join(shrunk) + ")")
     for name in gone:
         del files[name]
-        (folder / name).unlink(missing_ok=True)
     written = []
     for name, path, table, content, _ in changed:
         _write(path, table)
@@ -178,6 +177,8 @@ def add(folder: str | os.PathLike, rows: pd.DataFrame, *, now=None, complete: bo
                 "rows": sum(entry["rows"] for entry in files.values()), "files": dict(sorted(files.items())),
                 **({} if kept is None else {"status": kept})}
     atomic_write_text(folder / MANIFEST, json.dumps(manifest, ensure_ascii=False, indent=1), newline="")
+    for name in gone:  # liste yazıldıktan sonra: yazılamazsa eski liste eksik dosya göstermesin
+        (folder / name).unlink(missing_ok=True)
     return [*written, MANIFEST]
 
 

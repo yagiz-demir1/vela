@@ -146,6 +146,15 @@ def echoes(frame: pd.DataFrame, pool: Iterable[tuple[str, str]], moment: pd.Time
             for source in sorted(sources - {own, ""})]
 
 
+def movers(frame: pd.DataFrame, pool: Iterable[tuple[str, str]], moment: pd.Timestamp) -> dict[tuple[str, str], set[str]]:
+    """(olay, gün) → piyasanın sert oynadığını yazan başlığın aynısını ya da benzerini taşıyan öbür kaynaklar. `collect` aynı
+    başlığı bir kez verir; üç kuruluşun yazdığı hareket tek kuruluş sayılmasın."""
+    found = defaultdict(set)
+    for row in echoes(frame[frame["type"].str.startswith(MOVES).to_numpy(dtype=bool)], pool, moment):
+        found[row["event"], row["date"]].add(row["source"])
+    return dict(found)
+
+
 def _is_market(symbol: str) -> bool:
     """Endeks, emtia, döviz… mi (hisse değil)?"""
     try:
@@ -181,9 +190,10 @@ def _moves(symbols: list[str], day: str, closes: dict[str, pd.Series]) -> tuple[
 
 
 def judge(waiting: pd.DataFrame, orgs: dict[str, int], state: dict | None, moment: pd.Timestamp,
-          prices: Prices) -> tuple[list, list, dict, dict]:
+          prices: Prices, movers: dict[tuple[str, str], set[str]] | None = None) -> tuple[list, list, dict, dict]:
     """2. adım: arşive ne girer. `waiting`: bekleme listesinin satırları (`headline_log.WAITING_FILE`); `orgs`: olay → onu yazan
-    kuruluş sayısı (kaydedilmeyen başlıklar dahil); `state`: önceki taramanın durumu ({"since", "topics", "moves"}).
+    kuruluş sayısı (kaydedilmeyen başlıklar dahil); `state`: önceki taramanın durumu ({"topics", "moves", "done"}); `movers`: aynı adlı
+    fonksiyonun sonucu.
     Döner: (arşive giren satırların etiketleri, listeden çıkan satırların etiketleri, yeni durum, sayılar {added, by_price, removed,
     waiting, no_price, error?}). Sınıflanmamış satır yerinde kalır."""
     topics = event_topics.Topics((state or {}).get("topics"), moment)
@@ -217,10 +227,11 @@ def judge(waiting: pd.DataFrame, orgs: dict[str, int], state: dict | None, momen
             continue
         day = marked["date"].max()
         told = marked[(marked["date"] == day) & marked["type"].str.startswith(MOVES)]
+        copied = (movers or {}).get((event, day), ()) if len(told) else ()
         economy = marked["_economy"].mean() >= 0.5
         politics = daily_candidates._main_type(marked["type"]).startswith(WAR)
         again = any(why == "politics" for _, why in topic_of(event)["rows"])
-        if len({headlines.organisations().get(source, source) for source in told["source"]}) >= MOVE_ORGS:
+        if len({headlines.organisations().get(source, source) for source in (*told["source"], *copied)}) >= MOVE_ORGS:
             found.append((3, count(event), event, "move", told))
         elif event in done:
             continue

@@ -345,6 +345,13 @@ def test_failure_at_the_first_scan_leaves_the_record_in_place_and_is_retried(tmp
     assert _stored(tmp_path).empty and len(_list(tmp_path)) == 3
 
 
+def test_same_move_headline_carried_by_three_organisations_counts_as_three(tmp_path):
+    """Ajans haberi: `collect` aynı başlığı bir kez verir, öbür kuruluşlar yalnız kopyalardan bilinir."""
+    title = "Boeing shares plunge 12% after order cancellation"
+    _scan(tmp_path, {code: [(title, url, day)] for code, [(_, url, day)] in _deal().items()}, pd.Timestamp("2026-12-15 12:00"), lambda symbols: {}, Model(kinds={"boeing": "sert_dusus:^GSPC"}, events={"boeing": "boeing-shares-plunge"}))
+    assert list(_stored(tmp_path)["title"]) == [title]
+
+
 def test_batch_answers_are_judged_from_the_list(tmp_path, monkeypatch):
     """Gerçek taramadaki yol: yeni başlık listede cevabını bekler, cevap gelince karar verilir."""
     from test_causal_wiki_log import Jobs

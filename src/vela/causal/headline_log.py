@@ -1075,7 +1075,7 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     # G-1050: ertelenen yeni satırlar bu taramanın işine girsin diye eski satırlarla birlikte verilir
     old_rows = {**general, NEW_ROWS: held} if deferred and len(held) else general
     changed, touched, redone, answered = _reclassify(old_rows, ask, catalog, codes, moment, name, open_events,  # hata yükseltmez
-                                           whole=len(files) <= len(general), unavailable=unavailable,
+                                           whole=len(files) <= RECENT_FILES, unavailable=unavailable,
                                            halted=bool(model_error), backlog=backlog, skip=skip,
                                            discard=discard)
     removed += answered
@@ -1095,7 +1095,8 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
             _add_traces(folder, headline_rule.echoes(waiting_now, pool, moment), moment)
             everyone = pd.concat([*months, waiting_now], ignore_index=True)
             orgs = dict(zip(everyone["event"], breadth(everyone, _traces(folder)).astype(int), strict=True))
-            new, out, rule, ruled = headline_rule.judge(waiting_now, orgs, rule, moment, prices)
+            new, out, rule, ruled = headline_rule.judge(waiting_now, orgs, rule, moment, prices,
+                                                        headline_rule.movers(waiting_now, pool, moment))
             entered, gone = waiting_now.loc[new].assign(important="1"), waiting_now.loc[out].to_dict("records")
             waiting_now = waiting_now.drop(index=[*new, *out])
         except Exception as error:  # noqa: BLE001 — karar sonraki taramaya kalır, bu taramanın başlıkları kaybolmaz; iş kırmızı biter
