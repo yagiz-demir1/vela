@@ -161,12 +161,20 @@ def final(sharpe, hold=0.5):
 
 
 def test_final_verdict_counts_every_finalist():
-    assert exam.final_verdict(final(1.0), 0.01, 1) == ("gecti", 0.01)
-    assert exam.final_verdict(final(1.0), 0.01, 5) == ("gecti", 0.05)
-    assert exam.final_verdict(final(1.0), 0.01, 7) == ("orta", pytest.approx(0.07))
+    assert exam.final_verdict(final(1.0), 0.01, 1) == ("gecti", 0.02)
+    assert exam.final_verdict(final(1.0), 0.004, 3) == ("gecti", pytest.approx(0.048))
+    assert exam.final_verdict(final(1.0), 0.004, 4) == ("orta", pytest.approx(0.08))
     assert exam.final_verdict(final(1.0), 0.4, 7) == ("orta", 1.0)
     assert exam.final_verdict(final(1.0), None, 1) == ("orta", None)
-    assert exam.final_verdict(final(0.5), 0.01, 1) == ("kaldi", 0.01)
+    assert exam.final_verdict(final(0.5), 0.01, 1) == ("kaldi", 0.02)
+
+
+def test_final_error_stays_below_five_percent_however_many_candidates_enter():
+    """G-2191: avantajsız adayın tek başına olasılığı eşit dağılır; sırayla giren adaylardan en az birinin geçme olasılığı."""
+    draws = np.random.default_rng(0).random((4000, 50))
+    passed = [[exam.final_verdict(final(1.0), p, order)[0] == "gecti" for order, p in enumerate(row, 1)] for row in draws]
+    share = np.any(passed, axis=1).mean()
+    assert 0.02 < share <= 0.05
 
 
 def test_fingerprint_ignores_name_comments_and_layout_but_not_rules_or_settings():

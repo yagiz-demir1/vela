@@ -424,6 +424,7 @@ export const TOPICS = [
       'Şans: bu sonuç bütün denemeler içinde şansla çıkar mıydı? Parametre: ayarlar biraz değişince sonuç duruyor mu?',
       'Çapraz: strateji seçtiğin başka listelerin sembollerinde de al-tut\'u yeniyor mu?',
       'Final: saklanan dönem yalnız burada ve ilk üç adım geçilirse açılır. Geçmeyen adım varsa final okunmaz.',
+      'Finale giren her aday sonrakinin şartını sertleştirir: tek başına şans olasılığı ilk adayda en çok %2,5, üçüncüde %0,42 olmalı.',
       'Sonunda 0–100 puan ve kısa bir rapor çıkar. Puan geçmişi ölçer, geleceği garanti etmez.',
       'Puan: Şans 30, Çapraz 25, Final 20, Parametre 15, Risk ve maliyet 10.',
       'Test durdurulabilir ve kaldığı yerden sürer. Saatlik test ve Risk penceresi kuralı olan sonuç test edilemez.',

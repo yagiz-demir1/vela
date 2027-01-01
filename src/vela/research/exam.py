@@ -57,9 +57,12 @@ def blocking(steps: dict[str, dict]) -> list[str]:
 
 
 def final_verdict(result: dict, p: float | None, finalists: int) -> tuple[str, float | None]:
-    """(durum, finale giren strateji sayısıyla çarpılmış olasılık). Riske göre al-tut'u geçemeyen kalır; geçen ama
-    olasılığı `ALPHA`'nın üstünde kalan sınırdadır ("orta")."""
-    adjusted = None if p is None else min(1.0, p * finalists)
+    """(durum, finale giren stratejiler sayılarak düzeltilmiş olasılık). Riske göre al-tut'u geçemeyen kalır; geçen ama
+    olasılığı `ALPHA`'nın üstünde kalan sınırdadır ("orta").
+
+    Hüküm her aday girdikçe verildiği için çarpan sıra sayısı (j) değil j(j+1)'dir (G-2191): j. adayın payı
+    ALPHA/(j(j+1)) olur ve payların toplamı, finale kaç aday girerse girsin, `ALPHA`'yı aşmaz."""
+    adjusted = None if p is None else min(1.0, p * finalists * (finalists + 1))
     if not beats(result["metrics"]["sharpe"], result["benchmark"]["sharpe"]):
         return "kaldi", adjusted
     return "gecti" if adjusted is not None and adjusted <= ALPHA else "orta", adjusted

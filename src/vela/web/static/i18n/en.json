@@ -5207,6 +5207,7 @@
     "Şans: bu sonuç bütün denemeler içinde şansla çıkar mıydı? Parametre: ayarlar biraz değişince sonuç duruyor mu?": "Luck: could this result come from luck among all trials? Parameter: does it hold when the settings change a little?",
     "Çapraz: strateji seçtiğin başka listelerin sembollerinde de al-tut'u yeniyor mu?": "Cross: does the strategy also beat buy and hold on the symbols of other lists you pick?",
     "Final: saklanan dönem yalnız burada ve ilk üç adım geçilirse açılır. Geçmeyen adım varsa final okunmaz.": "Final: the reserved period opens only here, and only if the first three steps pass. Otherwise it is not read.",
+    "Finale giren her aday sonrakinin şartını sertleştirir: tek başına şans olasılığı ilk adayda en çok %2,5, üçüncüde %0,42 olmalı.": "Every candidate that enters the final makes it stricter for the next: the probability of luck on its own must be at most 2.5% for the first and 0.42% for the third.",
     "Sonunda 0–100 puan ve kısa bir rapor çıkar. Puan geçmişi ölçer, geleceği garanti etmez.": "At the end you get a score from 0 to 100 and a short report. The score measures the past; it guarantees nothing.",
     "Puan: Şans 30, Çapraz 25, Final 20, Parametre 15, Risk ve maliyet 10.": "Score: Luck 30, Cross 25, Final 20, Parameter 15, Risk and cost 10.",
     "Test durdurulabilir ve kaldığı yerden sürer. Saatlik test ve Risk penceresi kuralı olan sonuç test edilemez.": "You can stop the test and resume it later. Hourly tests and results with Risk window rules cannot be tested.",

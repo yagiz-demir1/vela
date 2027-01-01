@@ -5207,6 +5207,7 @@
     "Şans: bu sonuç bütün denemeler içinde şansla çıkar mıydı? Parametre: ayarlar biraz değişince sonuç duruyor mu?": "Zufall: könnte das Ergebnis unter allen Versuchen Zufall sein? Parameter: hält es, wenn man die Werte leicht ändert?",
     "Çapraz: strateji seçtiğin başka listelerin sembollerinde de al-tut'u yeniyor mu?": "Kreuz: schlägt die Strategie Buy & Hold auch bei den Symbolen anderer Listen deiner Wahl?",
     "Final: saklanan dönem yalnız burada ve ilk üç adım geçilirse açılır. Geçmeyen adım varsa final okunmaz.": "Final: der reservierte Zeitraum wird nur hier geöffnet und nur, wenn die ersten drei Schritte bestehen.",
+    "Finale giren her aday sonrakinin şartını sertleştirir: tek başına şans olasılığı ilk adayda en çok %2,5, üçüncüde %0,42 olmalı.": "Jeder Kandidat im Finale macht es für den nächsten strenger: Die Zufallswahrscheinlichkeit allein darf beim ersten höchstens 2,5 % und beim dritten 0,42 % betragen.",
     "Sonunda 0–100 puan ve kısa bir rapor çıkar. Puan geçmişi ölçer, geleceği garanti etmez.": "Am Ende stehen eine Note von 0 bis 100 und ein kurzer Bericht. Sie misst die Vergangenheit und garantiert nichts.",
     "Puan: Şans 30, Çapraz 25, Final 20, Parametre 15, Risk ve maliyet 10.": "Note: Zufall 30, Kreuz 25, Final 20, Parameter 15, Risiko und Kosten 10.",
     "Test durdurulabilir ve kaldığı yerden sürer. Saatlik test ve Risk penceresi kuralı olan sonuç test edilemez.": "Der Test lässt sich anhalten und fortsetzen. Stundentests und Ergebnisse mit Risikoregeln sind nicht prüfbar.",
