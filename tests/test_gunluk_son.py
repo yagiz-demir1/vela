@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-import yaml
 
 from vela.data import daily_recent, daily_series
 
@@ -100,7 +99,7 @@ def test_job_writes_only_the_last_days():
 
 def test_daily_workflow_writes_the_file_the_program_downloads():
     text = (ROOT / ".github" / "workflows" / "ekonomik-takvim.yml").read_text(encoding="utf-8")
-    steps = {step.get("name"): step.get("run", "") for step in yaml.safe_load(text)["jobs"]["yenile"]["steps"]}
+    steps = dict(step.split("\n", 1) for step in text.split("      - name: ")[1:])
     assert "vela.data.daily_recent --file /tmp/takvim/gunluk_seriler.csv" in steps["Günlük serilerin son günleri"]
     assert "origin/kayit/takvim:gunluk_seriler.csv" in steps["Önceki takvimi al"]
     assert "git add gunluk_seriler.csv" in steps["Takvimi veri dalına yaz"]
