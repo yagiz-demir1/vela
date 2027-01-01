@@ -22,8 +22,9 @@ const EXIT_REASONS = {
 };
 export const exitReason = (trade) => EXIT_REASONS[trade.neden] ?? '';
 
-/** `side(trade)`: yönün yazısı; `translate`: metni sayfanın diline çeviren işlev; `language`: "tr", "en" ya da "de". */
-export function tradesCsv(trades, side, translate, language) {
+/** `side(trade)`: yönün yazısı; `translate`: metni sayfanın diline çeviren işlev; `language`: "tr", "en" ya da "de". `currency`: fiyatların
+ * ve getirilerin parası farklıysa ikisi ({price, result}), başlığa yazılır (G-2259). */
+export function tradesCsv(trades, side, translate, language, currency = null) {
   const english = language === 'en';
   const separator = english ? ',' : ';';
   const cell = (value) => {
@@ -33,7 +34,8 @@ export function tradesCsv(trades, side, translate, language) {
   const base = trades.some((trade) => 'saat' in trade) ? [...COLUMNS.slice(0, -1), ['Süre (saat)', number('saat')]] : COLUMNS; // G-1472
   const columns = trades.some((trade) => 'neden' in trade)
     ? [...base, ['Çıkış nedeni', (trade) => translate(exitReason(trade))]] : base;
-  const rows = [['#', translate('Yön'), ...columns.map(([label]) => translate(label))],
+  const money = (label) => (!currency ? '' : / fiyatı$/.test(label) ? ` ${currency.price}` : label.endsWith('(%)') ? ` ${currency.result}` : '');
+  const rows = [['#', translate('Yön'), ...columns.map(([label]) => translate(label) + money(label))],
     ...trades.map((trade, index) => [index + 1, translate(side(trade)), ...columns.map(([, value]) => value(trade))])];
   return `\ufeff${rows.map((row) => row.map(cell).join(separator)).join('\r\n')}\r\n`; // BOM: Excel Türkçe harfleri tanısın
 }

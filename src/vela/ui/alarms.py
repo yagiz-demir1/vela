@@ -22,6 +22,7 @@ import pandas as pd
 
 from vela.engine.orders import SIGNAL, OrderRun, Orders, run_orders
 from vela.indicators.formula import evaluate, parse_formula
+from vela.data.chart_currency import CHART_CURRENCIES
 from vela.data.atomic import atomic_write_text
 from vela.data.deletions import update_deleted
 from vela.data.user_file import read_to_change, read_to_show
@@ -29,8 +30,9 @@ from vela.data.user_file import read_to_change, read_to_show
 DEFAULT_PATH = Path("veri") / "alarmlar.json"
 LOCK = threading.Lock()
 USER = "ben"
-DEFINITION = {"fiyat": ("op", "level"), "kosul": ("formula",), "strateji": ("strategy", "strategy_name")}
-SYNCED = ("symbol", "kind", "op", "level", "formula", "strategy", "strategy_name", "note", "repeat", "active", "created_at")
+DEFINITION = {"fiyat": ("op", "level", "currency"), "kosul": ("formula",), "strateji": ("strategy", "strategy_name")}
+OPTIONAL = {"strategy_name", "currency"}  # strategy_name eski alarmlarda yoktur; currency yalnız çevrilmiş grafikten kurulanda vardır (G-2258)
+SYNCED = ("symbol", "kind", "op", "level", "currency", "formula", "strategy", "strategy_name", "note", "repeat", "active", "created_at")
 
 
 def alarms_path() -> Path:
@@ -63,7 +65,7 @@ def _give_uids(alarms: list[dict[str, Any]]) -> None:
     for alarm in alarms:
         if "uid" in alarm:
             continue
-        fixed = [alarm.get(name) for name in ("user", *SYNCED) if name != "active"]
+        fixed = [alarm.get(name) for name in ("user", *SYNCED) if name not in ("active", "currency")]
         text = json.dumps(fixed, ensure_ascii=False)
         number = 0
         while (uid := hashlib.sha256(f"{number}{text}".encode("utf-8", "surrogatepass")).hexdigest()[:16]) in used:
@@ -115,6 +117,10 @@ def _checked(spec: dict[str, Any]) -> dict[str, Any]:
         if level_val <= 0:
             raise ValueError("Fiyat alarmında seviye 0'dan büyük olmalıdır.")
         alarm.update(op=op, level=level_val)
+        if currency := spec.get("currency"):
+            if currency not in CHART_CURRENCIES:
+                raise ValueError(f"Bilinmeyen para birimi: {currency!r}. Geçerli: {', '.join(CHART_CURRENCIES)}")
+            alarm["currency"] = currency
     elif kind == "kosul":
         formula = spec.get("formula")
         if not formula or not str(formula).strip():
@@ -212,6 +218,7 @@ def current_level(alarm: dict[str, Any], prices: pd.DataFrame) -> float:
     Bölünmede geçmiş fiyatların hepsi yeni ölçeğe çevrilir, kullanıcının yazdığı düzey ise kurulduğu günün ölçeğindedir:
     110 üstü alarmı 2:1 bölünmeden sonra 55 olmalı, yoksa hiç çalmaz (altına alarmı da boşuna çalabilir). Kayıttaki
     düzey değişmez (hesapla eşitlenir); çarpan her kontrolde `raw_close` sütunundan bulunur, sütun yoksa 1'dir.
+    `prices` sembolün kendi parasındadır: çevrilmiş kapanışın orana kattığı kur değişimi bölünme sanılırdı.
     """
     level = float(alarm["level"])
     if "raw_close" not in prices.columns:
@@ -226,6 +233,11 @@ def _price(value: float) -> str:
     """Metindeki fiyat, Türkçe yazımla: 1.234,50; küçük fiyatlarda dört ya da sekiz basamak."""
     decimals = 2 if value >= 10 else 4 if value >= 0.1 else 8
     return f"{value:,.{decimals}f}".translate(str.maketrans(",.", ".,"))
+
+
+def _money(alarm: dict[str, Any]) -> str:
+    """Düzeyin yanına yazılan para birimi; sembolün kendi parasındaysa boş."""
+    return f" {alarm['currency']}" if alarm.get("currency") else ""
 
 
 def _side(side: float) -> str:
@@ -276,7 +288,7 @@ def rule_text(alarm: dict[str, Any]) -> str:
     """Listedeki alarmın metni: ne olunca çalacağı (G-1498). `describe` ise çaldıktan sonraki olayı anlatır."""
     symbol, kind = alarm["symbol"], alarm["kind"]
     if kind == "fiyat":
-        return f"{symbol} kapanışı {alarm['level']:g} {'üstüne çıkınca' if alarm['op'] == 'ustune' else 'altına inince'}"
+        return f"{symbol} kapanışı {alarm['level']:g}{_money(alarm)} {'üstüne çıkınca' if alarm['op'] == 'ustune' else 'altına inince'}"
     if kind == "kosul":
         return f"{symbol}: {alarm['formula']} doğru olunca"
     return f"{symbol}: {alarm.get('strategy_name') or alarm['strategy']} stratejisinin sinyali değişince"
@@ -286,7 +298,7 @@ def has_same(spec: dict[str, Any], user: str = USER) -> bool:
     """Aynı sembol ve kuralla açık bir alarm var mı (not ve tekrar seçeneği sayılmaz, G-1498)."""
     wanted = _checked(spec)
     fields = ("symbol", "kind", *(name for name in DEFINITION[wanted["kind"]] if name != "strategy_name"))
-    return any(alarm.get("active") and all(alarm.get(name) == wanted[name] for name in fields) for alarm in list_alarms(user))
+    return any(alarm.get("active") and all(alarm.get(name) == wanted.get(name) for name in fields) for alarm in list_alarms(user))
 
 
 def describe(alarm: dict[str, Any], level_now: float | None = None, event: str | None = None) -> str:
@@ -300,6 +312,7 @@ def describe(alarm: dict[str, Any], level_now: float | None = None, event: str |
         level_str = f"{level:g}" if isinstance(level, (int, float)) else str(level)
         if level_now is not None and not math.isclose(level_now, level):
             level_str = f"{level_now:g} (bölünmeden önce {level_str})"
+        level_str += _money(alarm)
         if op == "ustune":
             return f"{symbol} kapanışı {level_str} üstüne çıktı"
         if op == "altina":
@@ -456,8 +469,7 @@ def check_synced(uid: str, value: Any) -> dict[str, Any]:
         raise ValueError(f"Geçersiz alarm: {uid!r}")
     alarm = _checked(value)
     allowed = {"symbol", "kind", "note", "repeat", "active", "created_at", *DEFINITION[alarm["kind"]]}
-    # strategy_name eski alarmlarda yoktur
-    if not allowed - {"strategy_name"} <= value.keys() <= allowed or not isinstance(value["active"], bool) or not isinstance(value["created_at"], str):
+    if not allowed - OPTIONAL <= value.keys() <= allowed or not isinstance(value["active"], bool) or not isinstance(value["created_at"], str):
         raise ValueError(f"Geçersiz alarm: {uid!r}")
     datetime.fromisoformat(value["created_at"])
     return {**alarm, "active": value["active"], "created_at": value["created_at"]}

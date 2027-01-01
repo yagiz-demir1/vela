@@ -117,6 +117,7 @@ function readForm() {
     const level = Number($('alarm-seviye').value);
     if (!(level > 0)) throw new Error('Seviye 0\'dan büyük bir sayı olmalı.');
     Object.assign(spec, { op: $('alarm-yon').value, level });
+    if (levelCurrency) spec.currency = levelCurrency;
   } else if (kind === 'kosul') {
     spec.formula = $('alarm-formul').value.trim();
     if (!spec.formula) throw new Error('Koşulu yaz (ör. rsi(close, 14) < 30).');
@@ -127,11 +128,21 @@ function readForm() {
   return spec;
 }
 
+let levelCurrency = ''; // G-2258: seviye grafikte görünen paradadır ('' = sembolün kendi parası)
+
+/** Seviyenin yanında grafiğin parası; para değiştiyse eski paradaki seviye silinir. */
+function followCurrency() {
+  if (state.currency !== levelCurrency) $('alarm-seviye').value = '';
+  levelCurrency = state.currency;
+  $('alarm-para').textContent = levelCurrency ? `(${levelCurrency})` : '';
+}
+
 let prefilled = null; // forma grafikten yazılan sembol: kullanıcı elle başkasını yazdıysa dokunulmaz
 
 function prefill() {
   $('alarm-sembol').value = state.symbol;
   prefilled = state.symbol;
+  followCurrency();
   const last = state.bars.at(-1);
   if (last && !$('alarm-seviye').value) $('alarm-seviye').value = last.close.toFixed(state.decimals ?? 2);
 }
@@ -139,6 +150,7 @@ function prefill() {
 /** G-1194: alarm sekmesi açıkken grafikte başka sembole geçilince form da o sembole geçer (seviye: yeni son kapanış).
  * Eskiden form ilk sembolde kalıyor, alarm yanlış sembole kurulabiliyordu. Elle yazılmış sembol değişmez. */
 export function followChartSymbol() {
+  followCurrency();
   if (prefilled === null || $('alarm-sembol').value.trim().toUpperCase() !== prefilled) return;
   if (state.symbol !== prefilled) { // sembol değişti: mumlar gelmeden (ya da hiç gelmese de) form eski sembolde kalmaz
     $('alarm-sembol').value = state.symbol;

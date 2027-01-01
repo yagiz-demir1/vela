@@ -12,7 +12,7 @@ from vela.engine.backtest import run_backtest
 from vela.engine.orders import DECISION_OF, OrderRun, Orders, distances, halted_run, held_by_day, orders_on, run_orders
 from vela.engine.risk import vol_scale
 from vela.engine.sessions import day_trades, spread_cash
-from vela.ui.workshop import add_excursions, trade_list
+from vela.ui.workshop import add_excursions, measured_bars, trade_list, with_local_prices
 from vela.web.assumptions import Assumptions, HalfDays
 from vela.web.risk_settings import RiskSettings
 
@@ -54,9 +54,12 @@ class OrderSteps:
 
     def trades(self, prices: pd.DataFrame) -> pd.DataFrame:
         """İşlem listesi; en kötü / en iyi nokta, çıkış nedeni (`neden`) ve limitli giriş (`giris_turu`) ile. `prices`:
-        dönemin yerel günlük mumları."""
-        table = add_excursions(trade_list(self.local, self.positions), prices, self.positions, "steps")
-        return day_trades(_with_known_prices(table, prices, self.run.turns), prices.index).assign(neden=[reason or "" for reason in self.run.reasons],
+        dönemin yerel günlük mumları. Getiri ve uçlar ölçüm parasında, fiyatlar yereldir (G-2259)."""
+        bars = measured_bars(prices, prices["close"] * self.rate)
+        table = add_excursions(trade_list(self.measured, self.positions), bars, self.positions, "steps")
+        turns = {i: price * self.rate.at[table["cikis_tarihi"].iloc[i].normalize()] for i, price in self.run.turns.items()}
+        table = with_local_prices(_with_known_prices(table, bars, turns), self.local, self.positions)
+        return day_trades(table, prices.index).assign(neden=[reason or "" for reason in self.run.reasons],
                             giris_turu=["limit" if by_limit else "" for by_limit in self.run.entries])
 
 

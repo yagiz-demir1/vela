@@ -34,7 +34,7 @@ from vela.research.report_parts import equity_parts, listed_trades
 from vela.results import history as results_history
 from vela.results.db import count_trials, log_screen_trials, screen_trials
 from vela.strategies.sandbox import companion_options, run_strategy_code
-from vela.ui.workshop import add_excursions, next_open_fill, trade_list
+from vela.ui.workshop import add_excursions, measured_bars, next_open_fill, trade_list, with_local_prices
 from vela.validation.holdout import holdout_start, split_holdout
 from vela.validation.monte_carlo import monte_carlo
 from vela.validation.sharpe_test import sharpe_diff_test, sharpe_excess_test
@@ -47,6 +47,7 @@ from vela.web.assumptions import (
     half_day_steps,
     limited_positions,
     measure_currency,
+    symbol_currency,
     measured,
     native_currency,
     short_interest_notes,
@@ -500,15 +501,17 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             notes.append(tax_note(net, metrics["annual_return"], bench["annual_return"]))
         if layered:
             trades = layered_trades(account, book.symbol_runs()[body.symbol])
-        else:  # G-1420: en kötü / en iyi nokta listedeki yerel fiyatlarla; net getiri ölçüm parasında, maliyet ve büyüklükle
+        else:  # G-2259: getiri, uçlar ve net getiri ölçüm parasında; giriş ve çıkış fiyatı grafikteki gibi yerel
+            bars_held = measured_bars(prices, close)
             if by_orders:
                 trades = halves.trades(prices)
             elif by_steps:
-                trades = trade_list(halves.local, halves.positions)
-                trades = day_trades(add_excursions(trades, prices, halves.positions, "steps"), prices.index)
+                trades = add_excursions(trade_list(halves.measured, halves.positions), bars_held, halves.positions, "steps")
+                trades = day_trades(with_local_prices(trades, halves.local, halves.positions), prices.index)
             else:
                 execution = body.assumptions.execution
-                trades = add_excursions(trade_list(prices, positions, execution), prices, positions, execution)
+                trades = add_excursions(trade_list(bars_held, positions, execution), bars_held, positions, execution)
+                trades = with_local_prices(trades, prices, positions, execution)
             trades["net_getiri"] = paid_returns(filled, trade_positions, cost_bps, options["borrow_bps"],
                                                 next_open=not (by_steps or by_orders) and execution == "next_open")
         if today:
@@ -587,6 +590,9 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             "equity": series_to_points(equity),
             "benchmark_equity": series_to_points(benchmark),
             "trades": [trade_to_json(row) for row in trades.to_dict("records")],
+            # G-2259: fiyatlar ve getiriler farklı paradaysa hangisi hangisi; aynıysa None
+            "trade_currency": None if layered or close.equals(prices["close"]) else {
+                "price": symbol_currency(body.symbol), "result": measure_currency(body.symbol, body.assumptions)},
             "lookahead": [pd.Timestamp(day).date().isoformat() for day in result["lookahead"]],
             "trials": screen_trials(results_db, body.period),
             "chance": chance,

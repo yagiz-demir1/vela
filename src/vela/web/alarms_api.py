@@ -1,7 +1,7 @@
 """Alarmlar API'si (06.12; kayıt ve tetiklenme `vela.ui.alarms`, G-133).
 
 - `GET /api/alarms`: alarmlar (id sırasıyla, `text` açıklamasıyla) ve okunmamış olay sayısı (`unseen`).
-- `POST /api/alarms`: yeni alarm (`fiyat`: op + level; `kosul`: formula; `strateji`: kayıtlı strateji dosyası).
+- `POST /api/alarms`: yeni alarm (`fiyat`: op + level, çevrilmiş grafikte `currency`; `kosul`: formula; `strateji`: kayıtlı strateji dosyası).
 - `POST /api/alarms/{id}/active` `{"active": bool}`, `DELETE /api/alarms/{id}`.
 - `POST /api/alarms/check`: açık alarmların sembollerinin günlük verisi okunur, yeni tetiklenen günler olay olur.
   Ekran sayfa açıkken birkaç dakikada bir çağırır. Veri gün sonu (Yahoo, gecikmeli): alarm kapanışa göredir;
@@ -19,8 +19,9 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from vela.data import market_close
+from vela.data import chart_currency, market_close
 from vela.data.loader import unfinished_days
+from vela.data.symbols import get_symbol
 from vela.engine.market_rules import restrict_shorts
 from vela.indicators import relative
 from vela.indicators.companions import AlarmLoader
@@ -36,6 +37,7 @@ class AlarmSpec(BaseModel):
     kind: Literal["fiyat", "kosul", "strateji"]
     op: Literal["ustune", "altina"] | None = None
     level: float | None = None
+    currency: Literal["TRY", "USD", "EUR"] | None = None  # düzeyin parası (G-2258); boşsa sembolün kendi parası
     formula: str | None = Field(default=None, max_length=500)
     strategy: str | None = Field(default=None, max_length=120)
     note: str = Field(default="", max_length=200)
@@ -61,6 +63,24 @@ def _finished(prices: pd.DataFrame) -> pd.DataFrame:
     return prices[prices.index < min(waiting)] if waiting else prices
 
 
+def _in_currency(prices: pd.DataFrame, symbol: str, currency: str, read_daily: Callable[[str], pd.DataFrame]) -> pd.DataFrame:
+    """Kesinleşmiş günler grafikteki gibi `currency`ye çevrilmiş (G-2258). Kurun kapanışı da kesinleşmiş olmalıdır: hisse kurdan
+    önce kapanır, gün ortası kurla bakılan gün bir daha bakılmazdı. Kur `STALE_DAYS`ten eskiyse ValueError."""
+    ends = []
+
+    def finished_fx(fx_symbol: str) -> pd.DataFrame:
+        rates = _finished(read_daily(fx_symbol))
+        ends.extend(rates.index[-1:])
+        return rates
+
+    converted, _ = chart_currency.convert(prices, get_symbol(symbol), currency, finished_fx)
+    if not ends or converted.empty:
+        return converted
+    if converted.index[-1] - min(ends) > pd.Timedelta(days=chart_currency.STALE_DAYS):
+        raise ValueError(f"{currency} kuru güncel değil (son gün {min(ends):%Y-%m-%d})")
+    return converted[converted.index <= min(ends)]
+
+
 def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame],
                           prefetch: Callable[[list[str]], None] = lambda symbols: None,
                           check_own_page: Callable[[Request], None],
@@ -77,6 +97,15 @@ def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         check_own_page(request)
         known_symbol(body.symbol)
         spec = body.model_dump(exclude={"created"}, exclude_none=True)
+        if "currency" in spec:
+            info = get_symbol(body.symbol)
+            if body.kind != "fiyat" or (info["currency"] == body.currency and chart_currency.price_scale(info) == 1):
+                del spec["currency"]  # kendi parası: eski sürümler de okuyabilsin
+            else:
+                try:
+                    chart_currency.check_target(info, body.currency)
+                except ValueError as exc:
+                    raise HTTPException(400, str(exc)) from None
         if body.kind == "strateji":
             try:
                 saved = saved_strategies.load_strategy(body.strategy or "")
@@ -135,6 +164,8 @@ def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 prices = _finished(frames[(symbol, need)])
                 # G-1394: bölünme bugünse bütün geçmiş şimdiden yeni ölçekte; bu, bugünün bitmemiş satırından anlaşılır
                 level = alarms.current_level(alarm, frames[(symbol, need)]) if alarm["kind"] == "fiyat" else None
+                if alarm.get("currency"):
+                    prices = _in_currency(prices, symbol, alarm["currency"], read_daily)
                 if prices.empty:
                     raise ValueError("veri yok")
                 positions = events = None

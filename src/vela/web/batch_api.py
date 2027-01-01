@@ -38,7 +38,7 @@ from vela.research.layered import LayeredBook
 from vela.results.db import log_screen_trials, screen_trials
 from vela.strategies.sandbox import run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
-from vela.ui.workshop import excursion_values, next_open_fill
+from vela.ui.workshop import excursion_values, measured_bars, next_open_fill
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost,
                                   limited_positions, measure_currency, measured, portfolio_cost, short_interest_notes, symbol_notes,
                                   usd_window)
@@ -162,7 +162,8 @@ def symbol_row(symbol: str, close: pd.Series, positions: pd.Series, cost_bps: fl
         "beat": beats(sharpe, bench_sharpe),
         **(edge or {}),
         **(_layer_measures(symbol, book) if book is not None else
-           _trade_measures(prices, close, positions, cost_bps, options, stepped) if prices is not None else {}),
+           _trade_measures(prices if stepped is not None else measured_bars(prices, close), close, positions, cost_bps, options, stepped)
+           if prices is not None else {}),
     }
 
 
@@ -174,7 +175,8 @@ def _layer_measures(symbol: str, book: LayeredBook) -> dict:
 
 def _trade_measures(prices: pd.DataFrame, close: pd.Series, positions: pd.Series, cost_bps, options: dict,
                     stepped: OrderSteps | None) -> dict:
-    """G-1460: sembolün işlem ölçüleri, tek testteki işlem listesiyle aynı kurallarla (`strategy_test_api`)."""
+    """G-1460: sembolün işlem ölçüleri, tek testteki işlem listesiyle aynı kurallarla (`strategy_test_api`). `prices`: ölçüm
+    parasındaki mumlar (G-2259); emirli adımlar kendisi çevirir, yerel mumları alır."""
     execution = "close" if stepped is not None else options.get("execution", "close")
     borrow_bps, next_open = options.get("borrow_bps", 0.0), execution == "next_open"
     if stepped is not None:
