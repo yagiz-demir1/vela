@@ -498,13 +498,12 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             fundamentals_pit.want(body.code)  # fk() gibi oran varsa finansal veri indirilir (G-285)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
-        timeframe = bars.chosen(body.timeframe, body.code)
+        timeframe, made = bars.chosen(body.timeframe, body.code), made_with()  # sürüm fiyatlardan önce alınır (G-2123)
         # Endeks listesinde eski üyeler de teste girer (hayatta kalma yanılgısı, 07.12; `web.universe`).
         members = universe(body.universe)
         listed = len(members.symbols) - len(members.former)
         if listed > MAX_SYMBOLS:
             raise HTTPException(400, f"Toplu test en fazla {MAX_SYMBOLS} sembolle yapılır ({body.universe}: {listed}).")
-        made = made_with()  # fiyatlardan önce (G-2123)
         loaded = load_development(read_daily, members.symbols, prefetch,
                                   f"{body.universe} listesindeki hiçbir sembolün verisi yüklenemedi.",
                                   currency=body.assumptions.currency)
