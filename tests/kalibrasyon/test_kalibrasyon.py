@@ -1,15 +1,17 @@
-"""G-2190: kalibrasyon laboratuvarı hatalı şans hesabını yakalar, doğru olanı düşürmez, gerçek veriye dokunmaz.
+"""G-2190, G-2140, G-2143, G-2193: kalibrasyon laboratuvarı hatalı şans hesabını yakalar, doğru olanı düşürmez, gerçek veriye dokunmaz.
 
 Sınırlar beklenen sayının 4 standart sapma üstüdür (`most_allowed`); tohumlar sabit olduğu için testler rastgele düşmez."""
 
 import sqlite3
 import socket
+import tracemalloc
 
 import numpy as np
 import pytest
 
 from laboratuvar import (DEVELOPMENT, VALIDATION, equal_length, false_passes, first_method, interval, mixed_lengths,
-                         most_allowed, rarely_active, sealed, times_found)
+                         most_allowed, rarely_active, sealed, skewed, times_found)
+from vela.validation import luck
 from vela.validation.luck import chance_p_values
 
 MIXED = mixed_lengths(30, 60, 30, 900)
@@ -77,3 +79,65 @@ def test_interval_contains_the_share():
     low, high = interval(5, 100)
     assert low == pytest.approx(0.0215, abs=1e-3) and high == pytest.approx(0.1118, abs=1e-3)
     assert interval(0, 50)[0] == 0
+
+
+# ---------- programın hesabı (G-2140, G-2143, G-2193) ----------
+
+def resampled_p(trials, n_boot=luck.N_BOOT):
+    """Yalnız yeniden örnekleyen hesap: G-885'in hesabının yerini alan parça."""
+    first = min(start for start, _ in trials)
+    weeks = max(start + len(values) for start, values in trials) - first
+    return luck._step_down(trials, luck._resampled(first, weeks, n_boot, luck.BLOCK_WEEKS, 0), n_boot)
+
+
+@pytest.mark.parametrize("world", [MIXED, mixed_lengths(30, 104, 30, 520)])
+def test_mixed_lengths_pass_at_most_about_five_percent(world):
+    assert false_passes(chance_p_values, world, 400) <= most_allowed(400)
+
+
+def test_long_trial_keeps_its_power_next_to_short_ones():
+    """Yalnız blok sayısını düzeltmek gücü %22'ye indiriyordu; ölçek eşitlenince ~%49 (6.000 dünya). G-885'in %61'i fazla
+    geçirmesinden geliyordu."""
+    assert times_found(chance_p_values, mixed_lengths(30, 60, 30, 900, edge=0.08), 1000) >= 450
+
+
+def test_rarely_active_trial_passes_at_most_seven_percent():
+    assert false_passes(chance_p_values, SPARSE, 2000) <= 140
+
+
+def test_skewed_family_passes_at_most_seven_percent():
+    """İşaret çeviren hesap tek başına burada fazla geçirir; iki p'nin büyüğü alındığı için program geçirmez."""
+    assert false_passes(chance_p_values, skewed(520, 60, 0.03), 300) <= 21
+
+
+def test_equal_lengths_lose_at_most_four_points_of_power():
+    world = equal_length(900, 60, edge=0.08)
+    assert times_found(chance_p_values, world, 300) >= times_found(first_method, world, 300) - 12
+
+
+@pytest.mark.parametrize("weeks, count", [(520, 60), (109, 1), (53, 30), (520, 1000)])
+def test_resampling_of_equal_lengths_did_not_change(weeks, count):
+    """Parça parça bellek ve ölçek eşitleme, eşit süreli ailenin p'sini birebir aynı bırakır."""
+    trials = equal_length(weeks, count, edge=0.1)(np.random.default_rng(DEVELOPMENT))
+    np.testing.assert_array_equal(resampled_p(trials), first_method(trials))
+
+
+def test_result_does_not_depend_on_the_chunk_size(monkeypatch):
+    trials = MIXED(np.random.default_rng(DEVELOPMENT))
+    whole = chance_p_values(trials)
+    monkeypatch.setattr(luck, "CHUNK", 7)
+    np.testing.assert_array_equal(chance_p_values(trials), whole)
+
+
+def test_memory_does_not_grow_with_the_number_of_trials():
+    """10.000 deneme × 10.000 tekrar 1.339 MB'tan 300 MB'ın altına iner (elle ölçüldü); burada aynı oran küçük boyda."""
+    def peak(count):
+        trials = equal_length(260, count)(np.random.default_rng(0))
+        tracemalloc.start()
+        try:
+            chance_p_values(trials)
+            return tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+
+    assert peak(2000) < 1.5 * peak(200)
