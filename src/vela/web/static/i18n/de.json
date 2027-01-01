@@ -1,5 +1,6 @@
 {
   "exact": {
+    "Bu bölüm için bilgisayara geçiniz.": "Bitte wechseln Sie für diesen Bereich zu einem Computer.",
     "Ucuz görünenler": "Wirken günstig",
     "Kârlı ve büyüyenler": "Profitabel und wachsend",
     "Yükseliş trendinde olanlar": "Im Aufwärtstrend",
@@ -428,8 +429,9 @@
     "Yalnız başlık, kaynak ve zaman saklanır; arşiv bu bilgisayardadır.": "Gespeichert werden nur Titel, Quelle und Zeit; das Archiv liegt auf diesem Computer.",
     "Arşiv \"Başlıkları güncelle\" ile büyür. Sosyal medya: veri yok.": "Das Archiv wächst mit „Schlagzeilen aktualisieren“. Social Media: keine Daten.",
     "Her başlık bir kez sınıflanır: olay türü, bölge, önem.": "Jede Schlagzeile wird einmal eingeordnet: Ereignisart, Region, Wichtigkeit.",
-    "Piyasayı oynatan ya da en az 3 kuruluşun yazdığı ekonomi ve şirket haberi kalır; öbürleri iki kapanış sonra çıkar.": "Nachrichten, die den Markt bewegt haben, bleiben, ebenso Wirtschafts- und Unternehmensnachrichten von mindestens 3 Organisationen; der Rest wird nach zwei Handelsschlüssen entfernt.",
-    "Kalan olaydan tek başlık durur; satır içi açılmaz.": "Von jedem verbleibenden Ereignis bleibt eine Schlagzeile; Zeilen lassen sich nicht aufklappen.",
+    "Kaydedilenler: piyasayı oynatan haber, en az 5 kuruluşun yazdığı ekonomi ve şirket haberi, resmi ekonomi duyurusu.": "Gespeichert: Nachrichten, die den Markt bewegt haben, von mindestens 5 Organisationen gemeldete Wirtschafts- und Unternehmensnachrichten, offizielle Wirtschaftsmeldungen.",
+    "Savaş haberi için en az 10 kuruluş gerekir.": "Kriegsnachrichten brauchen mindestens 10 Organisationen.",
+    "Aynı konudan günde tek başlık durur; satır içi açılmaz.": "Pro Thema und Tag bleibt eine Schlagzeile; Zeilen lassen sich nicht aufklappen.",
     "Günlük çizim son 90 gündür, haftalık çizim bütün arşiv. 2022'den Kasım 2026'ya kadar olan haberler sonradan seçildi; saatleri yoktur.": "Das Tagesdiagramm zeigt die letzten 90 Tage, das Wochendiagramm das ganze Archiv. Nachrichten von 2022 bis November 2026 wurden nachträglich ausgewählt und haben keine Uhrzeit.",
     "Koşul soldan sağa okunur: zaman dilimi → gösterge → ayar → karşılaştırma.": "Bedingung von links lesen: Zeitrahmen → Indikator → Einstellung → Vergleich.",
     "Karşılaştırma bir sayıyla ya da başka göstergeyle yapılır.": "Verglichen wird mit einer Zahl oder einem anderen Indikator.",

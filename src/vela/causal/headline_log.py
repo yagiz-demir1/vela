@@ -86,9 +86,11 @@ Kurallar:
   olay kimliği, kaynak ve gün `TRACE_FILE`'da tutulur (başlık ve bağlantı yok).
   Fren: yeni başlıkların `FLOOD_SHARE`'inden fazlası filtreye takılırsa (kural bozulmuş olabilir) o taramada elenenler
   eskisi gibi işaretli saklanır ve iş kırmızı biter (`filter_error`): akıştan düşen başlık geri gelmez.
-- Dar kayıt kuralı (G-1980…G-1982; `headline_rule`, `update(prices=...)`, gerçek taramada hep açık): ekonomi ya da şirketle ilgisi
-  görünmeyen başlık modele gitmez ve kaydedilmez; iki kapanış sonra piyasayı oynatmamış ve geniş yazılmamış olay kayıttan
-  çıkar, kalan olaydan tek satır durur. Fiyatı alınamayan olay bekler; fiyatların yarısından çoğu alınamazsa iş kırmızı biter.
+- Kayıt anında süzme (G-1980, G-2220…G-2222; `headline_rule`, `update(prices=...)`, gerçek taramada hep açık): ekonomi ya da
+  şirketle ilgisi görünmeyen başlık modele gitmez. Kalanı aylık genel kayda değil bekleme listesine (`WAITING_FILE`) yazılır:
+  sınıflanmayı ve yeterince kuruluşun yazmasını orada bekler. Kuraldan geçen olaydan tek satır aylık kayda, önemli kayda ve
+  arşive girer; gerisi listeden çıkar, yalnız izi kalır. Liste arşive işlenmez, programda görünmez. Liste dosyası yokken
+  (kuralın ilk çalışması) kayıttaki son ayların satırları da listeye taşınıp aynı kuraldan geçer.
 - Satırlar "YZ çıkarımı"dır: başlıktan türe çeviri yanlış olabilir.
 """
 
@@ -167,6 +169,7 @@ COLUMNS = ("seen_utc", "published_utc", "date", "source", "topic", "region", "ty
            "model", "prompt_version", "event")  # event (G-792): olay kimliği; aynı olayın başlıklarında aynı, yoksa boş
 ALL_PREFIX = "haber-basliklar-"  # genel kayıt (G-786): her başlık, görüldüğü ayın dosyasında
 ALL_COLUMNS = (*COLUMNS, "important")  # important: "1" önemli (önemli kayıtta da var), "0" değil
+WAITING_FILE = ALL_PREFIX + "aday.csv"  # G-2220: bekleme listesi; adı, kayıt dalına yazan iş akışının kalıbına uysun diye böyle
 IMPORTANT_ORGS = 3  # G-819: olayı en az bu kadar farklı kuruluş yazdıysa olay önemlidir (seçim: KARARLAR.md, 19.12)
 ORG_LEVELS = (2, 3, 4)  # `measure_breadth` kuralı bu eşiklerle ölçer
 # Resmi kurumların duyuruları (haber arşivindeki kaynaklar, `news.SOURCES`): kayıtta RSS akışlarıyla birlikte sınıflanır.
@@ -473,7 +476,7 @@ def all_file(month: str) -> str:
 
 
 def _all_files(folder: Path) -> list[Path]:
-    return sorted(folder.glob(f"{ALL_PREFIX}*.csv"))
+    return sorted(folder.glob(f"{ALL_PREFIX}[0-9]*.csv"))  # bekleme listesi (`WAITING_FILE`) kayıt değildir
 
 
 def _append_all(folder: Path, rows: pd.DataFrame) -> None:
@@ -505,9 +508,11 @@ def archive(folder: str | os.PathLike, target: str | os.PathLike, *, allow_shrin
     verilirse bir ay en çok o kadar satır küçülebilir (`headline_archive.Shrunk`)."""
     from vela.causal import headline_archive
 
-    return headline_archive.add(target, archive_rows(folder), complete=bool(_all_files(Path(folder))),
-                                status=scan_health.status(folder), allow_shrink=allow_shrink,
-                                traces=_traces(Path(folder)))
+    traces = pd.concat([_traces(Path(folder)), load(Path(folder) / WAITING_FILE, ALL_COLUMNS)[list(TRACE_COLUMNS)]], ignore_index=True)
+    recent = _all_files(Path(folder))[-RECENT_FILES:]
+    return headline_archive.add(target, archive_rows(folder), complete=bool(recent), status=scan_health.status(folder),
+                                allow_shrink=allow_shrink, traces=traces,
+                                empty=tuple(path.name[len(ALL_PREFIX):-len(".csv")] for path in recent))
 
 
 def breadth(frame: pd.DataFrame, traces: pd.DataFrame | None = None) -> pd.Series:
@@ -950,9 +955,9 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     `discard` (G-1655, G-1656): ön filtrenin elediği ve modelin önemsiz dediği yeni başlıklar kayda yazılmaz; sayıları
     özette `filtered` ve `unimportant`. Yeni başlıkların `FLOOD_SHARE`'inden fazlası elendiyse elenenler yine işaretli
     saklanır ve özete `filter_error` yazılır.
-    `prices` (G-1980…G-1982; sembol listesi → kapanışlar): verilirse dar kayıt kuralı (`headline_rule`) çalışır: ekonomi ya da şirketle
-    ilgisi görünmeyen başlık modele gitmez ve kaydedilmez (özette `not_asked`); iki kapanış sonra piyasayı oynatmamış ve geniş
-    yazılmamış olay kayıttan çıkar, kalandan tek satır durur (`rule`)."""
+    `prices` (sembol listesi → kapanışlar): verilirse kayıt anında süzülür (`headline_rule`): ekonomi ya da şirketle ilgisi
+    görünmeyen başlık modele gitmez (özette `not_asked`), ötekiler bekleme listesine girer ve yalnız kuraldan geçen olay, tek
+    satırla, kayda geçer (`added`, `rule`). Söz listesi okunamazsa hepsi sorulur (`filter_error`)."""
     from vela.causal import headline_rule
 
     folder = Path(folder)
@@ -978,6 +983,14 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     files = _all_files(folder)
     # G-800: son iki ay yetmez; 28.11'de bekleyen başlık 02.01'de (35 gün sonra) üçüncü dosyadadır
     general = {path.name: load(path, ALL_COLUMNS) for path in files[-RECENT_FILES:]}
+    gate = prices is not None  # G-2220: kayıt anında süzme; başlıklar önce bekleme listesine girer
+    moved_in = 0
+    if gate and (folder / WAITING_FILE).is_file():
+        general[WAITING_FILE] = load(folder / WAITING_FILE, ALL_COLUMNS)
+    elif gate:  # ilk çalışma: kayıtta duran satırlar da aynı kuraldan geçsin diye hepsi listeye taşınır
+        listed = pd.concat(general.values(), ignore_index=True) if general else pd.DataFrame(columns=list(ALL_COLUMNS))
+        moved_in = len(listed)
+        general = {**{name: part.iloc[0:0] for name, part in general.items()}, WAITING_FILE: listed}
     known = set(seen["key"])
     if hours > headlines.WINDOW_HOURS:  # geri okunan başlık kayıtta olabilir; görülenler dosyası onu unutmuştur
         known |= {headlines._key(title) for part in general.values() for title in part["title"]}
@@ -1016,7 +1029,10 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     # bu taramada akışlarda duran ve son günlerde görülen (başlık, kaynak) çiftleri
     pool = sorted({(key, source) for key, found in copies.items() for source in found} | set(zip(seen["key"], seen["source"], strict=True)))
     if prices is not None and asked:  # G-1980
-        wanted = headline_rule.worth_asking(asked, pool)
+        try:
+            wanted = headline_rule.worth_asking(asked, pool)
+        except (OSError, ValueError) as error:  # söz listesi yok ya da bozuk: hepsi sorulur, iş kırmızı biter
+            wanted, filter_error = [True] * len(asked), filter_error or f"{type(error).__name__}: {error}"[:300]
         if len(asked) >= FLOOD_MIN and sum(wanted) < headline_rule.ASK_FLOOR * len(asked):
             filter_error = "; ".join(filter(None, (filter_error, f"söz listesi {len(asked)} yeni başlığın yalnız {sum(wanted)} "
                                                    "tanesini seçti; bozulmuş olabilir, hepsi modele gönderildi")))
@@ -1059,7 +1075,7 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
     # G-1050: ertelenen yeni satırlar bu taramanın işine girsin diye eski satırlarla birlikte verilir
     old_rows = {**general, NEW_ROWS: held} if deferred and len(held) else general
     changed, touched, redone, answered = _reclassify(old_rows, ask, catalog, codes, moment, name, open_events,  # hata yükseltmez
-                                           whole=len(files) <= len(general), unavailable=unavailable,
+                                           whole=len(files) <= RECENT_FILES, unavailable=unavailable,
                                            halted=bool(model_error), backlog=backlog, skip=skip,
                                            discard=discard)
     removed += answered
@@ -1068,35 +1084,46 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
         redone["stale"] -= len(held)  # `stale`: önceden bekleyen ya da eski sürüm satır
     model_error = model_error or redone.pop("model_error", "")
     filtered += redone.pop("filtered", 0)
-    # G-1981: iki kapanışı geçen olaylar karara bağlanır
     health = scan_health.load(folder)
-    rule, ruled, gone = health.get("rule") or {"since": stamp, "kept": {}}, {}, []
-    if prices is not None and general:
-        frame = pd.concat({**general, **changed}, names=["file", "row"])
-        labels = []
+    rule, ruled, gone = health.get("rule"), {}, []
+    entered = pd.DataFrame(columns=list(ALL_COLUMNS))
+    if gate:
+        changed = {**general, **changed}
+        waiting_now = pd.concat([changed[WAITING_FILE], stored, held], ignore_index=True)
+        months = [part for file, part in changed.items() if file != WAITING_FILE]
         try:
-            _add_traces(folder, headline_rule.echoes(frame, pool, moment), moment)
-            labels, rule, ruled = headline_rule.settle(frame, breadth(frame, _traces(folder)), rule, moment, prices)
+            _add_traces(folder, headline_rule.echoes(waiting_now, pool, moment), moment)
+            everyone = pd.concat([*months, waiting_now], ignore_index=True)
+            orgs = dict(zip(everyone["event"], breadth(everyone, _traces(folder)).astype(int), strict=True))
+            new, out, rule, ruled = headline_rule.judge(waiting_now, orgs, rule, moment, prices,
+                                                        headline_rule.movers(waiting_now, pool, moment))
+            entered, gone = waiting_now.loc[new].assign(important="1"), waiting_now.loc[out].to_dict("records")
+            waiting_now = waiting_now.drop(index=[*new, *out])
         except Exception as error:  # noqa: BLE001 — karar sonraki taramaya kalır, bu taramanın başlıkları kaybolmaz; iş kırmızı biter
             ruled = {"error": f"{type(error).__name__}: {error}"[:300]}
-        if labels:
-            gone = frame.loc[labels].to_dict("records")
-            touched |= set(_row_key(frame.loc[labels]))
-            files_hit = {label[0] for label in labels}
-            rest = frame.drop(index=labels)
-            changed |= {file: rest[rest.index.get_level_values("file") == file].reset_index(drop=True)[list(ALL_COLUMNS)]
-                        for file in files_hit}
+        if moved_in and "error" in ruled and entered.empty and not gone:  # liste kurulamadı: satırlar aylarında kalır, sonra yeniden denenir
+            moved_in, back = 0, waiting_now[list(ALL_COLUMNS)]
+            by_month = back["seen_utc"].str[:7]
+            changed = {file: part for file, part in changed.items() if file != WAITING_FILE}
+            changed.update({all_file(month): part.reset_index(drop=True) for month, part in back.groupby(by_month) if re.fullmatch(r"\d{4}-\d{2}", month)})
+        else:
+            changed[WAITING_FILE] = waiting_now.reset_index(drop=True)[list(ALL_COLUMNS)]
     if first and len(log):  # önemli kaydın eski satırları genel kayıtta da bulunsun
         _append_all(folder, log.assign(important="1")[list(ALL_COLUMNS)])
     _add_traces(folder, removed + gone, moment)
     for file, part in changed.items():
         _write(part, folder / file)
     if touched:  # önemli kayıt genel kayıtla aynı şeyi söylesin: dokunulan satırlar çıkar, şimdi önemli olanlar girer
-        again = pd.concat(changed.values(), ignore_index=True)
+        again = pd.concat([pd.DataFrame(columns=list(ALL_COLUMNS)), *(part for file, part in changed.items() if file != WAITING_FILE)], ignore_index=True)
         again = again[(again["important"] == "1").to_numpy() & _row_key(again).isin(touched).to_numpy()][list(COLUMNS)]
         log = pd.concat([log[~_row_key(log).isin(touched).to_numpy()], again], ignore_index=True)
         used_model = used_model or (name() if redone["reclassified"] else "")
-    if len(stored) or len(held):
+    if gate:  # arşive yalnız kuraldan geçen satır girer; kalanı bekleme listesinde
+        if moved_in:
+            log, touched = log[~_row_key(log).isin(set(_row_key(listed))).to_numpy()], {*touched, "liste kuruldu"}
+        added = entered[list(COLUMNS)]
+        _append_all(folder, entered)
+    elif len(stored) or len(held):
         _append_all(folder, pd.concat([stored, held], ignore_index=True))
     if len(added):
         log = pd.concat([log, added], ignore_index=True) if len(log) else added
@@ -1117,8 +1144,9 @@ def update(folder: str | os.PathLike, ask: Callable[..., str], *, fetch: news.Fe
         (source.code, source.title, source.max_quiet_days if source.code in (*OFFICIAL, *headlines.TOPIC_FEEDS) else scan_health.PRESS_QUIET_DAYS)
         for source in feeds], report, moment, since)
     # kayıttan bilerek çıkarılan satırlar arşive işlenene kadar birikir (`main`): küçülme koruması onlara takılmasın
-    state["drops"] = int(health.get("drops") or 0) + int(redone.get("dropped") or 0) + len(answered) + len(gone)
-    if prices is not None:
+    # bekleme listesi arşivde olmadığı için ondan çıkan satır sayılmaz; ilk çalışmada kaydın tamamı oraya taşınır
+    state["drops"] = int(health.get("drops") or 0) + int(redone.get("dropped") or 0) + (moved_in if gate else len(answered))
+    if gate:
         state["rule"] = rule
     state["last"] = {"time": stamp, "scanned": len(rows), "new": len(fresh)}  # G-1990: arşiv günlük satırından önce yazılır
     scan_health.save(folder, state)
@@ -1239,15 +1267,14 @@ def main(argv: list[str] | None = None) -> int:
         prefilter.load()
     except (OSError, ValueError) as error:  # kural dosyası yok ya da bozuk: tarama filtresiz sürer, iş kırmızı biter
         skip, filter_error = None, f"{type(error).__name__}: {error}"[:300]
-    prices = headline_rule.read_prices
     try:
         headline_rule.load()
-    except (OSError, ValueError) as error:  # söz listesi yok ya da bozuk: tarama dar kural olmadan sürer, iş kırmızı biter
-        prices, filter_error = None, filter_error or f"{type(error).__name__}: {error}"[:300]
+    except (OSError, ValueError) as error:  # söz listesi yok ya da bozuk: `update` bütün başlıkları sorar, iş kırmızı biter
+        filter_error = filter_error or f"{type(error).__name__}: {error}"[:300]
     try:
         summary = update(folder, proposer.ask if proposer else no_key, model=lambda: proposer.model if proposer else "",
                          unavailable=(QuotaExhausted, Unreachable), window=args.pencere, skip=skip,
-                         discard=True, prices=prices, **backlog)
+                         discard=True, prices=headline_rule.read_prices, **backlog)
         state = summary.get("batch") or {}  # reddedilen gönderim, ölen ya da okunamayan iş: veri yazıldı, sorun görünsün
         code = 1 if summary.get("model_error") or state.get("error") or state.get("dead") or state.get("unread") else 0
     except Exception as error:  # akış ya da model hatası: dosyalar değişmedi; özet yine yazılır

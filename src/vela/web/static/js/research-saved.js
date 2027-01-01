@@ -85,16 +85,18 @@ export async function loadSavedList() {
     const list = element('td', '', item.discovery_name ?? '–');
     list.translate = false;
     const actions = element('td', 'kayit-dugmeleri');
+    const toEditor = smallButton('Editörde aç', async () => {
+      try {
+        openInEditor((await fetchSavedStrategy(item.file)).code);
+      } catch (error) {
+        listStatus(error.message);
+      }
+    });
+    toEditor.dataset.islem = 'editorde-ac'; // G-1484: telefonda gizli, editör orada yok
     actions.append(
       smallButton('Çapraz test', () => openSavedInCrossTest(item.file)),
       smallButton('Takibe al', () => track(item)),
-      smallButton('Editörde aç', async () => {
-        try {
-          openInEditor((await fetchSavedStrategy(item.file)).code);
-        } catch (error) {
-          listStatus(error.message);
-        }
-      }),
+      toEditor,
       smallButton('Sil', async (button) => {
         if (!confirmFirst(button, 'Emin misin?')) return;
         try {
