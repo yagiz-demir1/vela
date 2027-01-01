@@ -99,6 +99,11 @@ def _same_scale(t: np.ndarray, freedom: np.ndarray) -> np.ndarray:
     return np.sign(t) * scale * np.sqrt(freedom * np.log1p(t.astype(np.float64) ** 2 / freedom))
 
 
+def _ratio(top: np.ndarray, error: np.ndarray) -> np.ndarray:
+    """Hatası sıfır olan denemenin (blok toplamlarının hepsi sıfır) puanı 0'dır: NaN öteki denemelerin düzeltmesini de silerdi."""
+    return np.divide(top, error, out=np.zeros(np.broadcast_shapes(top.shape, error.shape)), where=error > 0)
+
+
 # Denemeler ve örneklenecek mi → puanları ve (istenirse) avantajsız örneklemlerdeki puanları (örneklem × deneme).
 Scorer = Callable[[list[Timing], bool], tuple[np.ndarray, "np.ndarray | None"]]
 
@@ -121,7 +126,7 @@ def _resampled(first: int, weeks: int, n_boot: int, block: int, seed: int) -> Sc
         # denemenin hareketsiz haftalarından oluşan örneklem sıfıra yakın hata verip çıtayı bozmasın diye alt sınır var.
         error = np.sqrt(blocks * (sums.astype(np.float64) ** 2).mean(axis=0)) / size
         freedom = np.maximum(size / block - 1, 1)
-        score = _same_scale(mean / error, freedom)
+        score = _same_scale(_ratio(mean, error), freedom)
         if not sampled:
             return score, None
         lengths = _block_sums(known.astype(np.float32), block)  # bloktaki haftaların kaçında veri var
@@ -130,7 +135,7 @@ def _resampled(first: int, weeks: int, n_boot: int, block: int, seed: int) -> Sc
         # Σ(blok toplamı − blok uzunluğu × ortalama)²: veri olmayan bloklar hatayı şişirmez.
         spread = picked @ sums ** 2 - 2 * average * (picked @ (sums * lengths)) + average ** 2 * (picked @ lengths ** 2)
         errors = np.maximum(np.sqrt(np.maximum(spread, 0)) / counts, MIN_ERROR_SHARE * error)
-        return score, _same_scale(average / errors, freedom)
+        return score, _same_scale(_ratio(average, errors), freedom)
 
     return scores
 
@@ -151,7 +156,7 @@ def _sign_flipped(first: int, weeks: int, n_boot: int, block: int, seed: int) ->
 
         def score(totals: np.ndarray) -> np.ndarray:
             left = np.maximum(squares - totals ** 2 / blocks, 1e-12 * squares)
-            return _same_scale(totals / np.sqrt(left), blocks - 1)
+            return _same_scale(_ratio(totals, np.sqrt(left)), blocks - 1)
 
         return score(sums.sum(axis=0)), score(signs @ sums) if sampled else None
 

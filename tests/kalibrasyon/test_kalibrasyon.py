@@ -161,3 +161,13 @@ def test_tied_samples_of_a_sparse_trial_are_counted_whatever_the_family_size(mon
         for copies, chunk in ((2, 200), (5, 200), (5, 2)):
             monkeypatch.setattr(luck, "CHUNK", chunk)
             assert set(chance_p_values([(0, values)] * copies)) == {alone}, (seed, copies, chunk)
+
+
+def test_trial_whose_blocks_sum_to_zero_does_not_help_another_one():
+    """Blok toplamları sıfır olan denemenin puanı 0/0 olmamalı: NaN, öteki denemenin düzeltmesini silip onu geçiriyordu."""
+    sparse, empty = np.zeros(260, np.float32), np.zeros(260, np.float32)
+    sparse[[83, 97, 187, 208]] = 0.01
+    empty[1:3] = 0.01, -0.01
+    alone = chance_p_values([(0, sparse)])[0]
+    together = chance_p_values([(0, sparse), (0, empty)])
+    assert together[0] >= alone > 0.05 and together[1] > 0.5
