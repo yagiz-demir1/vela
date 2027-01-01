@@ -6,6 +6,7 @@ veri deposundan ve KAP'tan hiçbir şey girmez.
 - `build`: günlerin konuları (`news_day.record`). Olağan gün ölçüsü için ilk günden önceki `WARM_UP` gün de okunur; saklanmaz.
 - `write`: sembol ve alan başına bir dosya (`sembol/BA.json.gz`, `alan/tr-banka.json.gz`). Yeniden yazılan gün eskisinin yerine geçer.
   Şirket haberleri yılda en çok yazılan `A_YEAR` ile sınırlıdır; borsa, sektör ve emtia sınırsızdır.
+- `next_day`: günlük işin ilk günü. Paket eski kuralla (`RULE`) yazılmışsa son günler de yeniden seçilir: yanlış haber ekranda kalmasın (G-2230).
 - `missing`: kaynağın haber dosyası olmayan günler.
 - `read`, `read_area`: bir sembolün ya da alanın haberleri, eskiden yeniye.
 
@@ -28,7 +29,7 @@ from datetime import date, datetime, timedelta, timezone
 from functools import partial
 from pathlib import Path
 
-from vela.causal import market_day, news_day
+from vela.causal import market_day, news_day, news_verdicts
 from vela.data import company_names, gdelt_titles, market_names
 from vela.data.atomic import atomic_write_with
 from vela.data.filenames import safe_stem
@@ -37,6 +38,8 @@ from vela.data.gdelt_titles import Headline
 WARM_UP = news_day.WINDOW
 FARTHEST = 60  # olağan gün aranırken en çok bu kadar geri gidilir
 A_YEAR = 40
+RULE = 2  # borsa ve sektör olayının seçim kuralı; değişince okunmamış günler (`news_verdicts.UNTIL` sonrası) yeniden seçilir
+REREAD = 30  # en çok bu kadar gün geriden
 WORKERS = 4
 _SYMBOL = re.compile(r"\^?[A-Za-z0-9=_-]+(?:\.[A-Za-z0-9=_-]+)*")
 Get = Callable[[date], list[Headline]]
@@ -102,7 +105,7 @@ def write(folder: str | Path, records: Iterable[dict]) -> None:
         capped = rows if path.parent.name == "alan" or any("up" in row for row in rows) else _most_written(rows)
         _save(path, sorted(capped, key=lambda row: (row["day"], -row["sites"], row["title"])))
     written = sorted(days.union(_written(folder)))
-    _save(Path(folder) / "durum.json.gz", [{"days": written}])
+    _save(Path(folder) / "durum.json.gz", [{"days": written, "rule": RULE}])
 
 
 def _row(day: str, topic: dict) -> dict:
@@ -135,6 +138,15 @@ def read_area(folder: str | Path, area: str) -> list[dict]:
 
 def last_day(folder: str | Path) -> str | None:
     return max(_written(folder), default=None)
+
+
+def next_day(folder: str | Path, yesterday: date) -> date:
+    """Günlük işin okumaya başlayacağı gün."""
+    after = date.fromisoformat(last_day(folder)) + timedelta(days=1)
+    if _load(Path(folder) / "durum.json.gz")[0].get("rule", 1) == RULE:
+        return after
+    unread = date.fromisoformat(news_verdicts.UNTIL) + timedelta(days=1)
+    return min(after, max(unread, yesterday - timedelta(days=REREAD)))
 
 
 def missing(folder: str | Path) -> list[str]:
@@ -205,7 +217,7 @@ def main(argv: list[str]) -> None:
         write(rest[0], load_records(rest[1:]))
     elif command == "guncelle":
         yesterday = datetime.now(timezone.utc).date() - timedelta(days=1)
-        first = date.fromisoformat(last_day(rest[0])) + timedelta(days=1)
+        first = next_day(rest[0], yesterday)
         if first <= yesterday:
             write(rest[0], build(first, yesterday))
     elif command == "ceyrekler":

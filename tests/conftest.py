@@ -96,6 +96,7 @@ def block_internet_downloads(monkeypatch):
     monkeypatch.setattr("vela.data.loader._fetch_yfinance", _no_internet)
     monkeypatch.setattr("vela.data.binance._get", _no_internet)  # G-1471
     monkeypatch.setattr("vela.data.index_weights._fetch", _no_internet)  # G-1621
+    monkeypatch.setattr("vela.data.daily_recent.download", _no_internet)  # G-2231
     try:
         import yfinance
     except ImportError:

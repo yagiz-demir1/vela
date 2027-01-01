@@ -19,6 +19,7 @@ on:
       - "src/vela/data/calendar_fetch.py"
       - "src/vela/data/calendar_dates.py"
       - "src/vela/data/report_days.py"
+      - "src/vela/data/daily_recent.py"
       - ".github/workflows/ekonomik-takvim.yml"
 
 permissions:
@@ -49,6 +50,7 @@ jobs:
             git fetch -q origin kayit/takvim:refs/remotes/origin/kayit/takvim
             git show origin/kayit/takvim:takvim.csv > /tmp/takvim/takvim.csv 2>/dev/null || true
             git show origin/kayit/takvim:bilanco_gunleri.csv > /tmp/takvim/bilanco_gunleri.csv 2>/dev/null || true
+            git show origin/kayit/takvim:gunluk_seriler.csv > /tmp/takvim/gunluk_seriler.csv 2>/dev/null || true
           fi
           echo "Önceki satır sayısı: $( [ -s /tmp/takvim/takvim.csv ] && tail -n +2 /tmp/takvim/takvim.csv | wc -l || echo 0)"
 
@@ -87,6 +89,15 @@ jobs:
           echo "kod=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
           cat /tmp/bilanco.log >> "$GITHUB_STEP_SUMMARY"
 
+      # G-2231: Piyasa bakışındaki tahvil ve petrol satırları yeni sürümü beklemeden ilerler.
+      - name: Günlük serilerin son günleri
+        id: seriler
+        run: |
+          set +e
+          python -u -m vela.data.daily_recent --file /tmp/takvim/gunluk_seriler.csv 2>&1 | tee /tmp/seriler.log
+          echo "kod=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+          cat /tmp/seriler.log >> "$GITHUB_STEP_SUMMARY"
+
       - name: Takvimi veri dalına yaz
         if: env.YAZ == 'true'
         run: |
@@ -111,6 +122,10 @@ jobs:
             cp /tmp/takvim/bilanco_gunleri.csv bilanco_gunleri.csv
             git add bilanco_gunleri.csv
           fi
+          if [ -s /tmp/takvim/gunluk_seriler.csv ]; then
+            cp /tmp/takvim/gunluk_seriler.csv gunluk_seriler.csv
+            git add gunluk_seriler.csv
+          fi
           git add takvim.csv README.md 2>/dev/null || git add takvim.csv
           if git diff --cached --quiet; then
             echo "Takvimde değişiklik yok." >> "$GITHUB_STEP_SUMMARY"
@@ -122,7 +137,7 @@ jobs:
           echo "Takvim yazıldı; toplam $satir satır." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Okunamayan kaynak ya da eksik veri varsa işi kırmızı göster
-        if: steps.oku.outputs.kod != '0' || steps.bilanco.outputs.kod != '0'
+        if: steps.oku.outputs.kod != '0' || steps.bilanco.outputs.kod != '0' || steps.seriler.outputs.kod != '0'
         run: |
           echo "En az bir kaynak okunamadı ya da veri eksik (ayrıntı 'Kaynakları oku' adımında); okunamayan olayların eski satırları kaldı." >> "$GITHUB_STEP_SUMMARY"
           exit 1
