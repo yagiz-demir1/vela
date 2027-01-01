@@ -13,7 +13,9 @@ adreste yinelenen "Oil prices climb on supply concerns" yeni bir olaydır.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from datetime import date
+from itertools import groupby
 from pathlib import Path
 
 from vela.causal import institution_news, news_verdicts
@@ -21,9 +23,9 @@ from vela.data import institution_names
 
 FILE = "alan-hareketi"
 REPEAT = 14  # gün
+SITE = 5  # başlık
 _UP = r"(?:jump|surg|soar|ris(?:e|es|ing)\b|rose\b|rall(?:y|ies|ied)\b|gain|climb|higher\b|rebound|recover|steig|erhol|yüksel|ralli|(?:edg|inch|tick|creep|crept)\w* up\b)\w*"
 _DOWN = r"(?:fall|fell\b|drop|slid|slump|plung|tumbl|sink|sank\b|crash|lower\b|sell-?off|rout\b|slip|retreat|fäll|brech|rutsch|düş|geril|kayb|(?:edg|inch|tick|creep|crept)\w* down\b)\w*"
-_WAY = re.compile(rf"\b(?:{_UP}|{_DOWN})", re.I)
 # adla yön arasındaki bu sözler: henüz olmamış, olumsuz, yönü tersine çeviren, başka bir adın yönü ya da fiyatın değil miktarın hareketi
 _NOT = (r"(?!(?:could|may|might|will|would|should|won|if|to|set|seen|expected|poised|head|likely|before|steady|flat|unchanged|as|while|when|despite"
         r"|(?:pare|erase|trim|halt|snap|stem|limit)(?:s|d|ed|ing)?|end(?:s|ed)?(?! (?:\w+ )?(?:higher|lower))|paring|erasing|trimm\w+|snapp\w+"
@@ -65,23 +67,24 @@ def sign(area: str, key: str, title: str) -> int:
     return (up - down) * (-1 if area in _NAMES and _NAMES[area][1] else 1)
 
 
-def _plain(title: str) -> str:
-    """Başlığın sonundaki site adı olmadan yazımı; son bölüm yön söylüyorsa başlığın kendi sözüdür ("Fed keeps rates - Dow falls")."""
-    ending = institution_news.ENDING.search(title)
-    return (title if ending is None or _WAY.search(ending[1]) else title[:ending.start()]).casefold()
-
-
 def _republished(rows: list[dict]) -> set[tuple[str, str]]:
-    """Daha önce yayımlanmış haberin sonraki satırları: (gün, başlık)."""
+    """Daha önce yayımlanmış haberin sonraki satırları: (gün, başlık). Başlığın sonundaki bölüm arşivde en az `SITE` başlıkta varsa site adıdır
+    ve karşılaştırılmaz; değilse başlığın kendi sözüdür ("Oil rises - OPEC cuts output")."""
+    lines = sorted({(row["day"], row["title"], row["url"]) for row in rows})
+    endings = Counter(found[1] for title in {title for _, title, _ in lines} if (found := institution_news.ENDING.search(title)))
     found: set[tuple[str, str]] = set()
     last: dict[str, str] = {}
     first: dict[tuple[str, str], str] = {}
-    for day, title, url in sorted({(row["day"], row["title"], row["url"]) for row in rows}):
-        name = _plain(title)
-        before = last.get(name, day)
-        if first.setdefault((name, url), day) < day or before < day and (date.fromisoformat(day) - date.fromisoformat(before)).days <= REPEAT:
-            found.add((day, title))
-        last[name] = day
+    for day, same_day in groupby(lines, key=lambda line: line[0]):
+        today = set()
+        for _, title, url in same_day:
+            ending = institution_news.ENDING.search(title)
+            name = (title[:ending.start()] if ending and endings[ending[1]] >= SITE else title).casefold()
+            today.add(name)
+            near = name in last and (date.fromisoformat(day) - date.fromisoformat(last[name])).days <= REPEAT
+            if first.setdefault((name, url), day) < day or near:
+                found.add((day, title))
+        last |= dict.fromkeys(today, day)  # günün bütün satırlarından sonra: aynı günün ikinci yazımı da önceki güne bakar
     return found
 
 

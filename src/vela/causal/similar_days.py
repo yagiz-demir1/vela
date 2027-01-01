@@ -23,6 +23,7 @@ SMALLER, LARGER = 0.67, 1.5
 FEW = 8
 APART = 5  # aynı şirketin iki örneği, son örnek ile ölçülen gün arasında en az bu kadar işlem günü
 SHIFTS = 500
+AT_ONCE = 50  # kaydırma: kalabalık sektörde bellek şişmesin
 HALF_LIFE = 10  # işlem günü
 BACK_WITHIN, MONTH = 250, 20
 LISTED = 8
@@ -65,10 +66,11 @@ def _after(levels: np.ndarray, rows: np.ndarray, who: np.ndarray, end: int) -> l
         steps = np.unique(np.linspace(0, width - 1, min(SHIFTS, width - 1) + 1).astype(int))  # 0. kaydırma ölçümün kendisidir
         plain = (after - pd.DataFrame(after).median().to_numpy()) / sizes[:len(after)]  # ortanca: tek kriz bütün dönemin olağanını kaydırmasın
         shifted = first + (rows[inside] - first + steps[:, None]) % width
-        pulls = pull(_each_after(plain, shifted, who[inside]))
+        parts = np.array_split(shifted, -(-len(shifted) // AT_ONCE))
+        pulls = np.concatenate([pull(_each_after(plain, part, who[inside])) for part in parts])
         pulls = pulls[np.isfinite(pulls)]
         usual_pull = np.median(pulls[1:])
-        medians = pd.DataFrame(_each_after(after, shifted[1:], who[inside])).median(axis=1)
+        medians = pd.concat([pd.DataFrame(_each_after(after, part, who[inside])).median(axis=1) for part in parts]).iloc[1:]
         found.append({"days": span, "n": len(each), "median": float(np.median(each)), "low": float(np.percentile(each, 25)), "high": float(np.percentile(each, 75)),
                       "worst": float(each.min()), "best": float(each.max()),
                       "wide_low": float(np.percentile(each, 10)), "wide_high": float(np.percentile(each, 90)), "down": float((each < 0).mean()), "usual": float(medians.median()),

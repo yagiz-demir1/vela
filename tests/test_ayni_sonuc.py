@@ -29,8 +29,8 @@ SYMBOLS = ["AAPL", "MSFT"]
 
 def differing(expected: dict, others: dict[str, dict], digits: int | None = None) -> list[tuple[str, str]]:
     """Beklenenden sapan (yer, ölçü) çiftleri; `digits`: o yerin yazdığı anlamlı basamak."""
-    close = {"rel": 1e-9, "abs": 1e-12} if digits is None else {"rel": 0.6 * 10 ** (1 - digits)}
-    return [(place, name) for place, found in others.items() for name in MEASURES if found.get(name) != pytest.approx(expected[name], **close)]
+    wanted = expected if digits is None else {name: float(f"{expected[name]:.{digits}g}") for name in MEASURES}
+    return [(place, name) for place, found in others.items() for name in MEASURES if found.get(name) != pytest.approx(wanted[name], rel=1e-9, abs=1e-12)]
 
 
 def frame(ticker):
@@ -103,5 +103,7 @@ def test_a_place_that_drifts_is_named(name):
     expected = {"total_return": 1.1031341709, "sharpe": 0.2823588, "max_drawdown": -0.3753273, "trades": 142}
     drifted = expected | {name: expected[name] * 1.01}
     assert differing(expected, {"doğru": dict(expected), "sapan": drifted}) == [("sapan", name)]
-    assert differing(expected, {"MCP": {key: float(f"{value:.4g}") for key, value in expected.items()}}, digits=4) == []
-    assert differing(expected, {"MCP": drifted}, digits=4) == [("MCP", name)]
+    rounded = {key: float(f"{value:.4g}") for key, value in expected.items()}
+    assert differing(expected, {"MCP": rounded}, digits=4) == []
+    assert differing(expected, {"MCP": rounded | {name: drifted[name]}}, digits=4) == [("MCP", name)]
+    assert differing(expected, {"MCP": rounded | {"sharpe": 0.2822}}, digits=4) == [("MCP", "sharpe")]  # doğru yuvarlama 0,2824
