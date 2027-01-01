@@ -5189,6 +5189,7 @@
     "Parametre adımından kaldı: komşu ayarların yarısından azı riske göre al-tut'u geçti.": "Failed the parameter step: fewer than half of the neighbouring settings beat buy and hold after adjusting for risk.",
     "Kendi ayarı riske göre al-tut'un gerisinde.": "Its own setting is behind buy and hold after adjusting for risk.",
     "Komşu ayarların çoğu riske göre al-tut'un gerisinde.": "Most neighbouring settings are behind buy and hold after adjusting for risk.",
+    "Kendi ayarın çok az işlem yaptı": "Your setting made too few trades",
     "Kendi ayarın riske göre al-tut'un gerisinde": "Your setting is behind buy & hold after adjusting for risk",
     "Daha çok işlem veren bir listede ya da daha sık sinyal veren bir kuralla yeni aday dene.": "Try a new candidate on a list with more trades or with a rule that signals more often.",
     "Ayar aramak yerine fikri değiştir; değişen kod yeni aday sayılır.": "Change the idea instead of searching for settings; changed code counts as a new candidate.",

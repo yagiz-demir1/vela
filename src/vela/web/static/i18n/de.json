@@ -5189,6 +5189,7 @@
     "Parametre adımından kaldı: komşu ayarların yarısından azı riske göre al-tut'u geçti.": "Parameterschritt nicht bestanden: Weniger als die Hälfte der Nachbareinstellungen schlug Buy & Hold risikobereinigt.",
     "Kendi ayarı riske göre al-tut'un gerisinde.": "Die eigene Einstellung liegt risikobereinigt hinter Buy & Hold.",
     "Komşu ayarların çoğu riske göre al-tut'un gerisinde.": "Die meisten Nachbareinstellungen liegen risikobereinigt hinter Buy & Hold.",
+    "Kendi ayarın çok az işlem yaptı": "Deine Einstellung hat zu wenige Trades ausgelöst",
     "Kendi ayarın riske göre al-tut'un gerisinde": "Deine Einstellung liegt risikobereinigt hinter Buy & Hold",
     "Daha çok işlem veren bir listede ya da daha sık sinyal veren bir kuralla yeni aday dene.": "Einen neuen Kandidaten auf einer Liste mit mehr Trades oder mit häufigeren Signalen testen.",
     "Ayar aramak yerine fikri değiştir; değişen kod yeni aday sayılır.": "Die Idee ändern statt Einstellungen zu suchen; geänderter Code zählt als neuer Kandidat.",

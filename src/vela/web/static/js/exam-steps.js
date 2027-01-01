@@ -19,8 +19,9 @@ const finished = {
     if (lookahead?.length) return 'Geleceğe bakıyor';
     return isMissing(p) ? "Al-tut'tan ayrı bir getirisi yok" : `Şansla çıkma olasılığı ${percent(p)}`;
   },
-  parametre({ score, beats }) {
+  parametre({ score, beats, sharpe }) {
     if (isMissing(score)) return 'Değişecek sayısal ayarı yok';
+    if (beats && !beats.own && sharpe === null) return 'Kendi ayarın çok az işlem yaptı';
     if (beats && !beats.own) return "Kendi ayarın riske göre al-tut'un gerisinde";
     if (beats && 2 * beats.near < beats.of) return `Al-tut'u riske göre yenen komşu ayar: ${beats.near} / ${beats.of}`;
     return `Komşu ayarlarda korunan sonuç: %${score}`;

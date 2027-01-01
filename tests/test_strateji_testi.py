@@ -207,6 +207,12 @@ def test_first_finalists_keep_the_same_probability():
     assert final_p_value(weak, 25) == pytest.approx(final_p_value(weak, 1), rel=0.1)
 
 
+def test_batches_are_pooled_within_each_method():
+    """Parça parça büyük olan yöntemi toplamak p'yi şişirir: bu seride iki yöntem 1 ve 4, karışık toplam 5 aşma verir."""
+    series = 0, np.random.default_rng(3).normal(0, 0.01, 109).astype("f4") + np.float32(0.0049)
+    assert final_p_value(series, 22) == pytest.approx(5 / 60_001)
+
+
 def test_fingerprint_ignores_name_comments_and_layout_but_not_rules_or_settings():
     settings = {"symbols": ["A", "B"], "timeframe": None, "cost_bps": 10.0, "assumptions": None, "former": None, "list": "x"}
     base = exam.fingerprint(MA, settings)

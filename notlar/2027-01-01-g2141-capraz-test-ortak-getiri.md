@@ -22,3 +22,5 @@ Yapay veride ölçüm (40 sembol, 10 yıl; avantajsızda 400, avantajlıda 200 d
 
 ## Kalan
 Biten strateji testlerinin çapraz hükmü eski kuralla kalır ve yeniden koşmaz; aynı strateji ancak kodu ya da ayarı değişince yeniden sınanır.
+
+Aynı öneride, 834 incelemesinden iki küçük düzeltme: final p'sinde aşan örneklemler her yöntemde ayrı toplanır (karışık toplam p'yi biraz şişiriyordu); parametre satırı az işlem yapan ayarı "al-tut'un gerisinde" diye göstermez.
