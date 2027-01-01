@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from vela.ui import watchlists
 from vela.ui.workshop import add_excursions, measured_bars, trade_list
 from vela.web.app import create_app
+from vela.web.assumptions import price_unit
 
 BASE = "http://127.0.0.1:8000"
 OWN = {"Origin": BASE}
@@ -65,6 +66,10 @@ def test_missing_open_is_the_previous_close_at_the_rate_of_the_day(missing):
     held = pd.Series([1.0, 1.0, 1.0], index=days)
     [trade] = add_excursions(trade_list(bars, held, "next_open"), bars, held, "next_open").to_dict("records")
     assert (trade["giris_fiyati"], trade["en_kotu"], trade["en_iyi"]) == (200, 0, 0)
+
+
+def test_london_shares_are_priced_in_pence():
+    assert [price_unit(symbol) for symbol in ("SHEL.L", "^FTSE", "AAPL", "THYAO.IS")] == ["GBp", "GBP", "USD", "TRY"]
 
 
 def test_open_position_row_is_in_the_measured_currency(client):

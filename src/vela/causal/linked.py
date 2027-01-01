@@ -274,9 +274,10 @@ def forecasts(symbol: str, found: dict, last: pd.Timestamp, closes: Mapping[str,
 
     Güçlü bağ ve kısa süre önce gelir: aynı haftalara bakanlardan isabette ilki sayılır. 1 haftanın kalanı sonraki 1 haftada, ötekilerinki sonraki 4 haftada aranır.
 
-    Beklenen, kalandır: `last`tan yazıldığı güne (`made`) kadarki hareket düşülür; kalan olağan oynamadan küçükse tahmin yazılmaz (G-2254). `after`
-    da yazıldığı günden sonrasını ölçer."""
+    Beklenen, kalandır: `last`tan yazılırken bilinen son kapanışa (`seen`) kadarki hareket düşülür; kalan olağan oynamadan küçükse tahmin
+    yazılmaz (G-2254). `after` da `seen`den sonrasını ölçer: kapanıştan önce yazılan tahminde o gün sonuca girer (G-2274)."""
     base, rows = str(last.date()), []
+    seen = max(last, closes[MARKET[country(symbol)]][:made].index[-1])
     if found["until"] != base or (happened := _since(symbol, {name: close[:made] for name, close in closes.items()}, last, found["market_beta"], sector)) is None:
         return rows
     for link in found["links"]:
@@ -288,7 +289,7 @@ def forecasts(symbol: str, found: dict, last: pd.Timestamp, closes: Mapping[str,
                 continue
             rest, count = float(_percent(expected - actual - happened)), SHORT.get(span, SHORT["1m"])
             rows.append({"source": "linked", "symbol": symbol, "sector": sector, "about": {"link": link["name"], "span": span, "weeks": count}, "base": base,
-                         "due": str((last + pd.Timedelta(weeks=count)).date()), "expected": rest, "direction": int(np.sign(rest)), "low": None, "high": None,
+                         "seen": str(seen.date()), "due": str((last + pd.Timedelta(weeks=count)).date()), "expected": rest, "direction": int(np.sign(rest)), "low": None, "high": None,
                          "usual": 0.0, "unit": "%", "claims": True, "market_beta": found["market_beta"]})
     return rows
 
@@ -296,10 +297,11 @@ def forecasts(symbol: str, found: dict, last: pd.Timestamp, closes: Mapping[str,
 def after(one: dict, closes: Mapping[str, pd.Series], last: pd.Timestamp) -> tuple[str, str, float] | None:
     """Tahminin sonucu: sonraki haftalarda borsadan fark, yüzde; borsanın etkisi tahmin günündeki duyarlılıkla çıkarılır.
 
-    Hafta ortasında yazılan tahmin o günün kapanışından ölçülür: önceki günler yazılırken biliniyordu. Sonuç bir kez yazılır: son haftası
+    Hafta ortasında yazılan tahmin yazılırken bilinen son kapanıştan (`seen`) ölçülür; `seen`i olmayan eski kayıt (G-2274'ten önce) yazıldığı
+    günün kapanışından. Sonuç bir kez yazılır: son haftası
     yarım inmiş olabilecek (ondan sonra kapanışı olmayan) ya da o hafta kapanışı olmayan fiyat kullanılmaz; eksik haftanın yerine sonraki hafta sayılmaz."""
     home, base, due = country(one["symbol"]), pd.Timestamp(one["base"]), pd.Timestamp(one["due"])
-    written = max(base, pd.Timestamp(one["made"][:10]))
+    written = max(base, pd.Timestamp(one.get("seen") or one["made"][:10]))
     final = max(written, due - pd.Timedelta(weeks=1)) + pd.Timedelta(days=1)
     closes = {name: pd.concat([close[close.index < base], pd.Series(close[:written].iloc[-1:].to_numpy(), [base][:len(close[:written])]), close[close.index > written]])
               for name, close in closes.items() if len(close) and close.index[-1] > due and len(close[final:due])}

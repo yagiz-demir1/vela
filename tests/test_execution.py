@@ -151,3 +151,14 @@ def test_run_selected_next_open_fills_missing_open(monkeypatch):
     assert res["execution"] == "next_open"
     assert any("açılış" in note for note in res["notes"])
     assert np.isfinite(res["strat_equity"]).all()
+
+
+@pytest.mark.parametrize("held", [[0] * 6, [1] * 6, [1, 0, 0, 0, 0, 0], [0, 1, 1, 1, 1, 1], [0.5] * 6, [0, 0.5, 1, 0.3, 0, 0]])
+@pytest.mark.parametrize("execution", ["close", "next_open"])
+def test_currency_move_counts_once_whenever_the_trade_is(held, execution):
+    """G-2278: yerel fiyat ve faiz değişmiyor, kur üçüncü gün %10 artıyor: nakit de hisse de tam %10 kazanır."""
+    days = pd.bdate_range("2024-01-01", periods=6)
+    rate = pd.Series([1, 1, 1.1, 1.1, 1.1, 1.1], index=days)
+    cash, positions = rate.pct_change().fillna(0.0), pd.Series(held, index=days, dtype=float)
+    result = run_backtest(100 * rate, positions, cash_returns=cash, open_prices=100 * rate, execution=execution)
+    assert result["equity"].iloc[-1] == pytest.approx(1.1)

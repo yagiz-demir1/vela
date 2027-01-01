@@ -193,7 +193,8 @@ def test_unpriced_rest_is_scored_against_the_market():
     start, end, actual = linked.after(week, closes, pd.Timestamp("2026-12-25"))
     assert (start, end) == ("2026-12-18", "2026-12-25")
     assert actual == pytest.approx(100 * np.expm1(0.15 - found["market_beta"] * 0.05)) and found["market_beta"] == pytest.approx(1.2, abs=0.05)
-    _, _, actual = linked.after(week | {"made": "2026-12-22T10:00:00+00:00"}, closes, pd.Timestamp("2026-12-25"))
+    old = {name: value for name, value in week.items() if name != "seen"}  # G-2274'ten önceki kayıt: eski kuralıyla puanlanır
+    _, _, actual = linked.after(old | {"made": "2026-12-22T10:00:00+00:00"}, closes, pd.Timestamp("2026-12-25"))
     assert actual == pytest.approx(100 * np.expm1(0.09 - found["market_beta"] * 0.03))  # salı yazıldı: pazartesi ve salı sayılmaz
     empty = {name: close.drop(close[LAST + pd.Timedelta(days=1):"2026-12-25"].index) for name, close in closes.items()}
     assert linked.after(week, empty, pd.Timestamp("2026-12-25")) is None  # o hafta hiç kapanış yok: sonuç sıfır sayılmaz
@@ -227,6 +228,27 @@ def test_part_that_already_happened_is_not_forecast_again():
     assert week(log / 100 - 0.001) is None and week(log / 100 + 0.1) is None  # kalan, hissenin olağan oynamasından küçük
     assert week(0.04, lost=("^GSPC",)) is None  # borsanın yaptığı bilinmeden ne kadarının olduğu söylenemez
     assert week(0.04, late=("^GSPC",)) is None and week(0.04, late=("JPM",)) is None  # biri bir gün geride
+
+
+def test_move_of_the_day_it_was_written_counts():
+    """G-2274: salı kapanmadan yazılan tahminde salının hareketi ya beklenenden düşülür ya sonuca girer, kaybolmaz."""
+    closes = lagging()
+    found = linked.answer("JPM", closes, {}, None, LAST)
+
+    def written(days):
+        ahead = pd.bdate_range(LAST, periods=days + 1)[1:]
+        seen = {name: pd.concat([close, pd.Series(close.iloc[-1], ahead)]) for name, close in closes.items()}
+        return next(one for one in linked.forecasts("JPM", found, LAST, seen, "2026-12-22", sector=False) if one["about"]["link"] == "oil" and one["about"]["span"] == "1w")
+
+    days = pd.bdate_range(LAST, periods=12)[1:]
+    jump = pd.Series(0.0, days)
+    jump["2026-12-22"] = 0.1  # salı
+    later = {name: pd.concat([close, close.iloc[-1] * np.exp((jump if name == "JPM" else 0 * jump).cumsum())]) for name, close in closes.items()}
+    for known, seen, actual in ((0, "2026-12-18", 0.1), (1, "2026-12-21", 0.1), (2, "2026-12-22", 0.0)):
+        one = written(known)
+        assert one["seen"] == seen
+        result = linked.after(one | {"made": "2026-12-22T10:00:00+00:00"}, later, pd.Timestamp("2026-12-25"))
+        assert result[2] == pytest.approx(100 * np.expm1(actual), abs=1e-9)
 
 
 def test_question_waits_for_its_cause():

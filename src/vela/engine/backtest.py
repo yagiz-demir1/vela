@@ -82,7 +82,7 @@ def run_backtest(
     - "close" (varsayılan): Sinyal ve işlem aynı günün kapanış fiyatından yapılır.
       Sermaye eğrisi 1.0'dan başlar; 0. günde pozisyon alınıyorsa başlangıç maliyeti düşülür.
     - "next_open": Sinyal kapanışta oluşur, işlem ertesi günün açılış fiyatından yapılır.
-      0. günün sermayesi 1'dir. i >= 1. gün için sermaye gece getirisi (s_{i-2} ile), 
+      0. günün sermayesi 1'dir. i >= 1. gün için sermaye gece getirisi (s_{i-2} ile; boştaki paranın getirisi de gecededir),
       açılış işlem maliyeti (|s_{i-1}-s_{i-2}| ile; kısmi alımda kaymasıyla) ve gün içi getiri (s_{i-1} ile) bileşimidir.
     """
     if isinstance(cost_bps, pd.Series):
@@ -178,10 +178,12 @@ def run_backtest(
             ov_ret = open_v[1:] / close_v[:-1] - 1.0
             id_ret = close_v[1:] / open_v[1:] - 1.0
             
-            overnight = 1.0 + pprev_pos[1:] * ov_ret
+            # Nakdin getirisi (faiz ve kur farkı) geceyedir: fiyat da kur farkını gece alır; gün içine yazılsaydı işlem günündeki
+            # kur farkı satışta iki kez sayılır, alışta hiç sayılmazdı (G-2278).
+            overnight = 1.0 + pprev_pos[1:] * ov_ret + (1.0 - np.abs(pprev_pos[1:])) * nakit_v[1:]
             day_rate = cost_rate[1:] if np.ndim(cost_rate) else cost_rate  # açılıştaki işlem o günün değeri
             before = pprev_pos[1:]
-            intraday = 1.0 + prev_pos[1:] * id_ret + (1.0 - np.abs(prev_pos[1:])) * nakit_v[1:]
+            intraday = 1.0 + prev_pos[1:] * id_ret
             held = prev_pos[1:]
             if (pos_v < 0).any():  # fiyat noktaları: c0, o1, c1, o2, c2 …; işlem sadece açılışta
                 points = np.concatenate((close_v[:1], np.column_stack((open_v[1:], close_v[1:])).ravel()))
@@ -189,10 +191,10 @@ def run_backtest(
                 before_all, after = carried_weights(points, targets)
                 held = after[1::2]
                 before = before_all[1::2]
-                overnight = price_factors(after[:-1:2], ov_ret)
-                growth = price_factors(held, id_ret)
-                idle = 1.0 - (held if short_interest else np.abs(prev_pos[1:]))
-                intraday = np.where(growth > 0, growth + idle * nakit_v[1:], 0.0)
+                growth = price_factors(after[:-1:2], ov_ret)
+                idle = 1.0 - (after[:-1:2] if short_interest else np.abs(pprev_pos[1:]))
+                overnight = np.where(growth > 0, growth + idle * nakit_v[1:], 0.0)
+                intraday = price_factors(held, id_ret)
 
             partial = (prev_pos[1:] > 0) & (prev_pos[1:] < 1)
             at_close = 1.0

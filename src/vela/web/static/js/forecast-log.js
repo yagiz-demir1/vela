@@ -26,8 +26,11 @@ export function kindBadge(kind, track) {
 let names; // {symbol: sembol → ad, link: (veri, sembol) → ad}
 let scoredOn = '';
 
+// G-2277: uzun sürelerin hepsi 4 hafta içinde aranır; hangi sürenin kalanı olduğu da yazılır
+const REST = { '1m': 'Son 1 ayın kalanı, 4 haftada', '3m': 'Son 3 ayın kalanı, 4 haftada', '6m': 'Son 6 ayın kalanı, 4 haftada' };
+
 const about = {
-  linked: ({ about: { link, weeks }, symbol }) => [names.link(link, symbol), `${weeks} hafta`],
+  linked: ({ about: { link, span: length, weeks }, symbol }) => [names.link(link, symbol), REST[length] ?? `${weeks} hafta`],
   ask: ({ about: { cause, target, weeks } }) => [`${t(NAMES[cause])} → ${t(NAMES[target] ?? (target === 'stock_rel' ? 'Hisse, borsadan farkı' : 'Hisse'))}`, `${weeks} hafta`],
   similar: ({ about: { days } }) => ['Benzer geçmiş günler', `${days} gün`],
 };
@@ -70,7 +73,7 @@ function draw({ rows, damaged }) {
   box.hidden = !rows.length && !damaged;
   if (box.hidden) return;
   const title = element('h2', '', 'Tahmin kaydı');
-  title.append(tipMark('Her tahmin burada durur, sonradan değişmez. Sonuç, yazıldığı günün kapanışından başlar; bir veriye bağlıysa borsanın etkisi çıkarılır.'));
+  title.append(tipMark('Her tahmin burada durur, sonradan değişmez. Sonuç, yazılırken bilinen son kapanıştan başlar; bir veriye bağlıysa borsanın etkisi çıkarılır.'));
   const nodes = [title];
   if (damaged) nodes.push(element('p', 'nedensel-soluk', `Kayıtta ${damaged} yer sonradan değişmiş ya da eksik; bozuk satırlar sayılmadı.`));
   if (rows.length) nodes.push(table(rows.slice(0, LISTED)));

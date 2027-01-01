@@ -182,6 +182,17 @@ def test_missed_company_story_is_added_when_its_stock_moved_and_leaves_the_list_
     assert judge(boeing(2), {"BA": closes(0.05)})[:2] == ([], [])  # iki kuruluş yetmez
 
 
+def test_story_added_by_price_is_not_added_again_when_more_organisations_write_it():
+    """G-2276"""
+    event = "20261215-aselsan-deal"
+    first = story(event, 3, title="Aselsan sözleşme imzaladı")
+    new, _, state, _ = judge(first, {"ASELS.IS": closes(0.08)})
+    assert len(new) == 1 and state["done"] == [event]
+    later = story(event, 2, title="Aselsan sözleşme imzaladı", day="2026-12-18", first=3)
+    new, left, state, counts = judge(later, {"ASELS.IS": closes(0.08)}, state=state, moment=pd.Timestamp("2026-12-18 12:00"), orgs={event: 5})
+    assert new == left == [] and counts["removed"] == 2 and state["done"] == [event]
+
+
 def test_move_of_a_regional_index_or_of_oil_does_not_add_political_news():
     moved = {symbol: closes(0.05) for symbol in ("^GSPC", "BZ=F", "GC=F")}
     for kind in ("siyaset:secim", "jeopolitik:catisma"):

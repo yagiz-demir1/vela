@@ -167,6 +167,15 @@ def half_days(prices: pd.DataFrame, signal: pd.Series, timing: str, limits_of: s
     return steps, pd.Series(held, index=index), postponed
 
 
+def next_open_steps(close: pd.Series, opens: pd.Series, positions: pd.Series) -> tuple[pd.DataFrame, pd.Series]:
+    """Kapanışta oluşan pozisyonun ertesi günün açılışında işlem gördüğü yarım günlük adımlar: (fiyat `close` sütununda, pozisyon).
+    `opens`: motorun açılışları (`web.assumptions.measured`, eksiği yok)."""
+    days = close.index.normalize()
+    index = pd.DatetimeIndex(np.column_stack([days, days + CLOSE_STEP]).ravel(), name=close.index.name)
+    steps = pd.DataFrame({"close": np.column_stack([opens, close]).ravel()}, index=index)
+    return steps, pd.Series(np.repeat(positions.shift(1).fillna(0.0).to_numpy(dtype=float), 2), index=index)
+
+
 def _reachable(wanted: np.ndarray, blocked_up: np.ndarray, blocked_down: np.ndarray,
                locked: np.ndarray) -> tuple[np.ndarray, int]:
     """Engelli adımda alım (artış) ya da satım (azalış) yapılmaz, önceki pozisyon kalır. `locked`: sayılan engeller."""

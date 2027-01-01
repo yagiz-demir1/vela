@@ -31,12 +31,16 @@ MACRO = "Enflasyon, işsizlik ya da büyüme verisi açıklanmadan önce görün
 RUINED = "Çapraz testte ilk haftasında batan sembol al-tut'la berabere sayılıyordu."  # G-2241
 LAYERED = "Katmanlı stratejide işlem getirileri payları eşitlemenin maliyetini içermiyordu."  # G-2242
 WINDOWS = "12-1 momentum ve trend şablonu günlük olmayan mumda 12 ay yerine 252 muma bakıyordu."  # G-2270
+TURNS = "Başka para biriminde ve faizli ölçümde, ertesi açılışta işlem yapılan günün kur farkı nakitte iki kez ya da hiç sayılmıyordu."  # G-2278
+OPENING = "Tek sembollük araştırma ertesi günün açılışı yerine kapanışıyla ölçülüyordu."  # G-2275
 MINOR = frozenset((REBALANCING, PARTIAL, LAYERED))  # yalnız maliyet: fark küçük
-# Damga yazan, ama G-2270'ten önceki programlar, yeniden eskiye: yayımlanan 9d93054 ve kaynak koddan çalıştırılabilen ana dal kayıtları.
-_STAMPED = ("703dcca 74841e1 d051f83 e57c595 249dcc7 6f15cf0 9d93054 2da285e 760e3d0 c4f8b19 13949ab 10dad5b 222e4d1 8f94a6e"
+# Damga yazan, ama G-2275'ten önceki programlar, yeniden eskiye: yayımlanan 9d93054 ve kaynak koddan çalıştırılabilen ana dal kayıtları.
+_STAMPED = ("17b946b 703dcca 74841e1 d051f83 e57c595 249dcc7 6f15cf0 9d93054 2da285e 760e3d0 c4f8b19 13949ab 10dad5b 222e4d1 8f94a6e"
             " a0dfa80 d8f090c e9a5e2d 7dfb711 82dd0a1 d33845a 3273dac 2b504f9 9401fe0 e3f3b5e 85a5504 957daf7").split()
 # Neden → düzeltmeyi içermeyen damgalı sürümler
-WITHOUT = {WINDOWS: frozenset(_STAMPED), PARTIAL: frozenset(_STAMPED[2:]), RUINED: frozenset(_STAMPED[4:]), LAYERED: frozenset(_STAMPED[4:])}
+WITHOUT = {TURNS: frozenset(_STAMPED), OPENING: frozenset(_STAMPED), WINDOWS: frozenset(_STAMPED[1:]), PARTIAL: frozenset(_STAMPED[3:]),
+           RUINED: frozenset(_STAMPED[5:]), LAYERED: frozenset(_STAMPED[5:])}
+LONGER = "uzun mum"  # neden değil: WINDOWS göstergesi kodda haftalık ya da aylık mumla çağrılıyor (`g.haftalik`)
 # Neden → kodunda aranan adlar
 NAMES = {MACRO: MACRO_NAMES, WINDOWS: frozenset(("momentum_12_1", "trend_sablonu")), LAYERED: frozenset(("spot", "vadeli", "opsiyon"))}
 
@@ -71,6 +75,9 @@ def code_reasons(code: str | None) -> frozenset[str]:
     found = {reason for reason, names in NAMES.items() if names_in(code or "", names)}
     if WINDOWS in found and names_in(code, NAMES[WINDOWS]) == ["momentum_12_1"] and _own_lengths(code):
         found.discard(WINDOWS)
+    if WINDOWS in found and any(isinstance(node, ast.Attribute) and node.attr in NAMES[WINDOWS] and getattr(node.value, "attr", "") in ("haftalik", "aylik")
+                                for node in ast.walk(ast.parse(code.strip()))):
+        found.add(LONGER)
     return frozenset(found)
 
 
@@ -79,9 +86,8 @@ def _own_lengths(code: str) -> bool:
     nodes = list(ast.walk(ast.parse(code.strip())))
     named = [node for node in nodes if "momentum_12_1" in (getattr(node, "attr", None), getattr(node, "id", None))]
     calls = [node for node in nodes if isinstance(node, ast.Call) and node.func in named]
-    return len(calls) == len(named) and all(
-        len(given := [*call.args, *(item.value for item in call.keywords)]) == 2
-        and all(isinstance(value, ast.Constant) and value.value for value in given) for call in calls)
+    lengths = [dict(zip(("long", "short"), call.args)) | {item.arg: item.value for item in call.keywords} for call in calls]
+    return len(calls) == len(named) and all(isinstance(given.get(name), ast.Constant) and given[name].value for given in lengths for name in ("long", "short"))
 
 
 def old_pack(version: str | None) -> bool:
@@ -125,8 +131,11 @@ def label(row: dict, symbols: list[str], converted: bool, code: Collection[str],
     alone = len(symbols) == 1 or row.get("kind") == "capraz"  # çapraz testte portföy yoktur, her sembol tek başınadır
     # liste testinin sembol satırları da tek sembol testidir
     partial = (alone or row.get("kind") == "toplu") and sized(row) and _paid(row)
-    touched = {PARTIAL: partial, RUINED: ruined, LAYERED: LAYERED in code and _paid(row),
-               WINDOWS: WINDOWS in code and _assumed(row).get("timeframe") not in (None, "1d")}
+    at_open = _assumed(row).get("execution") == "next_open"
+    researched = row.get("kind") in (None, "atolye", "parametre")
+    touched = {TURNS: at_open and converted and not researched and _assumed(row).get("cash") == "rate",
+               OPENING: at_open and researched and len(symbols) == 1, PARTIAL: partial, RUINED: ruined, LAYERED: LAYERED in code and _paid(row),
+               WINDOWS: WINDOWS in code and (LONGER in code or _assumed(row).get("timeframe") not in (None, "1d"))}
     calculated = [reason for reason, hit in touched.items() if hit and before_fix(row, reason)]
     if row.get("app_version"):
         reasons = ([FX] if rates and old_pack(row.get("data_version")) else []) + calculated
