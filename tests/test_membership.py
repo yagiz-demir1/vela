@@ -157,7 +157,7 @@ def test_always_long_strategy_equals_buy_and_hold_on_an_index_list(client, assum
                                                   else pytest.approx(row["real_total_return"], rel=1e-9))
     assert result["summary"]["beat"] == 0
     # Fark yoksa çapraz test "geride" demez: eşitlik ne yenme ne yenilmedir
-    assert result["cross"]["verdict"] == "karisik" and result["cross"]["tied"] == result["cross"]["tested"]
+    assert result["cross"]["verdict"] == "karisik" and result["cross"]["beat"] == 0 < result["cross"]["tested"]
     assert result["cross"]["median_excess_return"] == pytest.approx(0, abs=1e-9)
     assert any("al-tut da sadece" in note for note in result["notes"])
 

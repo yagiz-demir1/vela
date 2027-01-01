@@ -62,7 +62,7 @@ def test_idea_goes_to_cross_test_and_discovery_symbols_are_not_counted(app):
     emtia = figures.filter(has_text="Emtia").inner_text()
     assert "Az sembol" in emtia  # bütün semboller keşif evreni: sayıma girmez
     notes = app.page.text_content("#capraz-notlar")
-    assert "fikrin bulunduğu" in notes and "bağımsız deneme" in notes
+    assert "fikrin bulunduğu" in notes and "aynı riskteki al-tut" in notes
     app.page.click("#capraz-sekmeleri [data-liste=Emtia]")
     outcomes = "nodes => nodes.map(n => n.title)"
     assert set(app.page.eval_on_selector_all("#capraz-semboller tbody .tur-noktasi", outcomes)) == {"Keşif sembolü"}

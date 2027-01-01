@@ -24,11 +24,11 @@ def test_everything_passed_is_a_hundred_and_the_parts_add_up():
     result = score(steps(), RESULT)
     assert result["total"] == result["raw"] == 100 and result["cap"] is None
     assert [(part["key"], part["max"]) for part in result["parts"]] == [
-        ("sans", 30), ("capraz", 25), ("parametre", 15), ("final", 20), ("risk", 10)]
+        ("sans", 25), ("capraz", 25), ("parametre", 15), ("final", 25), ("risk", 10)]
     assert score(steps(), RESULT) == result  # aynı sonuç hep aynı puan
 
 
-@pytest.mark.parametrize("p, expected", [(0.01, 30), (0.011, 24), (0.05, 24), (0.051, 8), (0.2, 8), (0.21, 0), (None, 0)])
+@pytest.mark.parametrize("p, expected", [(0.01, 25), (0.011, 20), (0.05, 20), (0.051, 0), (0.2, 0), (None, 0)])
 def test_chance_points(p, expected):
     assert points(score(steps(p=p), RESULT))["sans"] == expected
 
@@ -41,7 +41,7 @@ def test_cross_points(cross, share, expected):
 
 def test_half_points_and_steps_that_did_not_run():
     half = points(score(steps(param="orta", final="orta"), RESULT))
-    assert (half["parametre"], half["final"]) == (8, 10)
+    assert (half["parametre"], half["final"]) == (8, 12)
     none = points(score(steps(param="yok", final="acilmadi"), RESULT))
     assert (none["parametre"], none["final"]) == (0, 0)
     failed = {**steps(), "capraz": {"status": "yok", "error": "veri yok"}}
@@ -65,7 +65,7 @@ def test_strategy_that_fails_the_chance_test_gets_at_most_forty():
     """Getirisi ne kadar yüksek olursa olsun; geleceğe bakan kod da şans testinden kalır."""
     for bad in (steps(p=0.06, final="acilmadi"), steps(p=0.001, lookahead=["2020-01-02"], final="acilmadi")):
         result = score(bad, {**RESULT, "metrics": {"max_drawdown": -0.2, "total_return": 400.0}})
-        assert result["raw"] > 40 and (result["total"], result["cap"]) == (40, {"limit": 40, "step": "sans"})
+        assert result["raw"] == 50 and (result["total"], result["cap"]) == (40, {"limit": 40, "step": "sans"})
     assert points(score(steps(p=0.001, lookahead=["2020-01-02"]), RESULT))["sans"] == 0
 
 
@@ -73,7 +73,16 @@ def test_strategy_that_fails_the_cross_test_gets_at_most_sixty():
     result = score(steps(cross="karisik", final="gecti"), RESULT)
     assert result["raw"] == 80 and (result["total"], result["cap"]) == (60, {"limit": 60, "step": "capraz"})
     low = score(steps(cross="geride", final="acilmadi"), RESULT)
-    assert low["total"] == 55 and low["cap"] is None  # tavana değmeyen puanda tavan yazmaz
+    assert low["total"] == 50 and low["cap"] is None  # tavana değmeyen puanda tavan yazmaz
+
+
+def test_score_is_out_of_a_hundred_whether_the_final_was_opened_or_not():
+    """G-2144, G-2156: açılmayan final 75'te bırakır, sınırda kalan tavan getirmez, kalan en çok 50 alır."""
+    unopened, borderline, failed = (score(steps(final=status), RESULT) for status in ("acilmadi", "orta", "kaldi"))
+    assert (unopened["total"], unopened["cap"]) == (75, None)
+    assert (borderline["total"], borderline["cap"]) == (87, None)
+    assert (failed["raw"], failed["total"], failed["cap"]) == (75, 50, {"limit": 50, "step": "final"})
+    assert score(steps(p=0.06, final="kaldi"), RESULT)["cap"] == {"limit": 40, "step": "sans"}
 
 
 def test_risk_and_cost_points():

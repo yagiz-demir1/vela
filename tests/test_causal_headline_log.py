@@ -1965,7 +1965,7 @@ def test_failed_archive_upload_does_not_trip_the_shrink_guard_at_the_next_scan(t
     real, hours = headline_log.update, iter((4, 8, 12))
     monkeypatch.setattr("vela.research.gemini.GeminiProposer", Proposer)
     monkeypatch.setattr(headline_log, "update", lambda folder, ask, **options: real(folder, ask, **{
-        **options, "fetch": _fetch, "feeds": FEEDS, "today": _later(next(hours))}))
+        **options, "fetch": _fetch, "feeds": FEEDS, "today": _later(next(hours)), "prices": None}))  # süzme: test_causal_headline_rule
 
     def scan(name):
         shutil.copytree(surum, tmp_path / name)  # sürümden indirilen

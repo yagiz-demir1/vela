@@ -19,7 +19,13 @@ const finished = {
     if (lookahead?.length) return 'Geleceğe bakıyor';
     return isMissing(p) ? "Al-tut'tan ayrı bir getirisi yok" : `Şansla çıkma olasılığı ${percent(p)}`;
   },
-  parametre: ({ score }) => (isMissing(score) ? 'Değişecek sayısal ayarı yok' : `Komşu ayarlarda korunan sonuç: %${score}`),
+  parametre({ score, beats, sharpe }) {
+    if (isMissing(score)) return 'Değişecek sayısal ayarı yok';
+    if (beats && !beats.own && sharpe === null) return 'Kendi ayarın çok az işlem yaptı';
+    if (beats && !beats.own) return "Kendi ayarın riske göre al-tut'un gerisinde";
+    if (beats && 2 * beats.near < beats.of) return `Al-tut'u riske göre yenen komşu ayar: ${beats.near} / ${beats.of}`;
+    return `Komşu ayarlarda korunan sonuç: %${score}`;
+  },
   capraz: ({ summary }) => (summary.tested ? `${summary.beat} / ${summary.tested} sembolde al-tut'u yendi` : 'Listelerde yeni sembol yok'),
   final: ({ metrics, benchmark }) => `Getiri ${percent(metrics.total_return, true)}, al-tut ${percent(benchmark.total_return, true)}`,
 };
@@ -41,6 +47,7 @@ export const stepRows = (exam) => Object.entries(STEPS).map(([key, name]) => ({
 
 const CUTS = {
   sans: (raw, limit) => `Toplam ${raw}; şans testini geçemediği için puan en çok ${limit}.`,
+  final: (raw, limit) => `Toplam ${raw}; finalden kaldığı için puan en çok ${limit}.`,
   capraz: (raw, limit) => `Toplam ${raw}; çapraz testi geçemediği için puan en çok ${limit}.`,
 };
 

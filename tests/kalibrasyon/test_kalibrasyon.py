@@ -111,6 +111,18 @@ def test_rarely_active_trial_passes_at_most_seven_percent():
     assert false_passes(chance_p_values, SPARSE, 2000) <= 140
 
 
+@pytest.mark.parametrize("weeks", [60, 109, 520])
+def test_ninety_percent_interval_contains_the_true_edge(weeks):
+    """G-2146: kalın kuyruklu ve haftadan haftaya sürüklenen getiride de."""
+    inside, worlds, edge = 0, 1000, 0.05
+    for number in range(worlds):
+        noise = np.random.default_rng(DEVELOPMENT + number).standard_t(4, weeks) / np.sqrt(2)
+        noise[1:] += 0.15 * noise[:-1]
+        low, high = luck.edge_interval((0, edge / luck.WEEKS_PER_YEAR + 0.02 * noise))
+        inside += low <= edge <= high
+    assert 870 <= inside <= 930
+
+
 def test_skewed_family_passes_at_most_seven_percent():
     """İşaret çeviren hesap tek başına burada fazla geçirir; iki p'nin büyüğü alındığı için program geçirmez."""
     assert false_passes(chance_p_values, skewed(520, 60, 0.03), 300) <= 21

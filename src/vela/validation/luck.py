@@ -28,7 +28,9 @@ MIN_WEEKS = 52  # daha kısa seri ölçülmez
 MIN_VOLATILITY = 0.001  # kalan getirinin yıllık oynaklığı; altı (ör. hep içeride) ölçülecek fark yok demektir
 N_BOOT = 1000
 FINAL_N_BOOT = 10_000  # bir kez verilen final hükmü: p'nin %5 çevresindeki tohum sapması 0,7 yerine 0,2 puan
+FINAL_DRAWS = 100  # finalde çarpan başına örneklem: en küçük düzeltilmiş p yaklaşık %1, sınırın beşte biri
 BLOCK_WEEKS = 5
+Z_90 = 1.6449  # normal dağılımda iki yanlı %90 sınırı
 MIN_ERROR_SHARE = 0.5  # örneklemin standart hatası asıl serininkinin bu payından küçük sayılmaz
 CHUNK = 200  # aynı anda örneklenen deneme (bellek)
 
@@ -77,6 +79,21 @@ def unpack_timing(packed: bytes) -> Timing:
 def annual_edge(timing: Timing) -> float:
     """Aynı piyasa riskindeki al-tut'un üstünde yıllık ortalama getiri (bileşiksiz)."""
     return float(np.nanmean(timing[1])) * WEEKS_PER_YEAR
+
+
+def edge_interval(timing: Timing, block: int = BLOCK_WEEKS) -> tuple[float, float]:
+    """`annual_edge`in %90 güven aralığı (G-2146). Hata, art arda haftaların birlikte oynamasını hesaba katan dairesel blok
+    toplamlarından; t sınırı `_same_scale`in tersinden. Gerçek avantajı içerme oranı ölçüldü: `tests/kalibrasyon/`."""
+    values = np.asarray(timing[1], dtype=np.float64)
+    known = ~np.isnan(values)
+    size, mean = int(known.sum()), float(np.nanmean(values))
+    blocks = max(size / block, 2.0)
+    sums = _block_sums(np.where(known, values - mean, 0.0)[:, None], block)
+    error = np.sqrt(blocks / (blocks - 1) * len(values) / block * (sums ** 2).mean()) / size
+    freedom = blocks - 1
+    scale = (8 * freedom + 1) / (8 * freedom + 3)
+    reach = float(np.sqrt(freedom * np.expm1((Z_90 / scale) ** 2 / freedom)) * error)
+    return (mean - reach) * WEEKS_PER_YEAR, (mean + reach) * WEEKS_PER_YEAR
 
 
 def _block_sums(table: np.ndarray, block: int) -> np.ndarray:
@@ -188,6 +205,15 @@ def _step_down(trials: list[Timing], scores: Scorer, n_boot: int) -> np.ndarray:
     return p
 
 
+def final_p_value(timing: Timing, finalists: int) -> float:
+    """Finale giren tek adayın p'si. Örneklem sayısı adayların çarpanıyla büyür (G-2191): hesaplanabilen en küçük p
+    1/(örneklem + 1)'dir ve j(j+1) ile çarpılınca 22. adaydan sonra kimse geçemezdi. Örneklem `FINAL_N_BOOT`luk parçalarla
+    çekilir (bellek büyümez); aşan örneklemler her yöntemde ayrı toplanır, p yine iki yöntemin büyüğüdür."""
+    parts = max(1, -(-FINAL_DRAWS * finalists * (finalists + 1) // FINAL_N_BOOT))
+    above = sum(_by_method([timing], FINAL_N_BOOT, BLOCK_WEEKS, seed) * (FINAL_N_BOOT + 1) - 1 for seed in range(parts))
+    return float((1 + above.max()) / (parts * FINAL_N_BOOT + 1))
+
+
 def chance_p_values(trials: list[Timing], n_boot: int = N_BOOT, block: int = BLOCK_WEEKS, seed: int = 0) -> np.ndarray:
     """Her denemenin bütün denemelere göre düzeltilmiş p-değeri (tek yönlü: avantaj > 0), `trials` sırasıyla.
 
@@ -195,7 +221,12 @@ def chance_p_values(trials: list[Timing], n_boot: int = N_BOOT, block: int = BLO
     """
     if not trials:
         return np.array([])
+    return _by_method(trials, n_boot, block, seed).max(axis=0)
+
+
+def _by_method(trials: list[Timing], n_boot: int, block: int, seed: int) -> np.ndarray:
+    """p-değerleri, yöntem × deneme: yeniden örnekleme ve işaret çevirme."""
     first = min(start for start, _ in trials)
     weeks = max(start + len(values) for start, values in trials) - first
-    return np.maximum(*(_step_down(trials, method(first, weeks, n_boot, block, seed), n_boot)
-                        for method in (_resampled, _sign_flipped)))
+    return np.array([_step_down(trials, method(first, weeks, n_boot, block, seed), n_boot)
+                     for method in (_resampled, _sign_flipped)])

@@ -1,5 +1,4 @@
-"""Haber arşivinde neyin kalacağı (G-1980…G-1982, Yağız 27.12: "her gün piyasayı etkileyecek 1-2 haber çıkar"; seçtiği kural:
-"Oynatan + geniş ekonomi").
+"""Haber arşivine neyin gireceği (G-1980, G-2220).
 
 **1. Modelden önce (`worth_asking`).** Bir başlık ancak şunlardan biri varsa modele gider: ekonomi ya da şirket sözü
 (`veri/haber/piyasa_sozleri.csv`; yazım kuralı `prefilter`'daki gibi), ön filtrenin koruma kalıbı, tanınan bir şirket adı,
@@ -7,21 +6,22 @@ resmî kurumun ya da emtiayı belirleyen kurumun haberi, benzerini son günlerde
 söz listesinin bilemeyeceği büyük olay içindir (savaş, tutuklama, seçim). Öbürleri kaydedilmez, yalnız sayılır.
 Söz listesi bozulup neredeyse her şeyi elerse (`ASK_FLOOR`) o taramada hepsi modele gider ve iş kırmızı biter.
 
-**2. İki kapanış sonra (`settle`).** Bir olayın başlıkları şunlardan biri varsa kalır, yoksa kayıttan çıkar:
-- adı geçen şirketin hissesi normalinin en az `daily_candidates.MOVED` katı oynadı;
-- ilgili endeks ya da emtia o kadar oynadı ve olayı en az `headline_log.IMPORTANT_ORGS` kuruluş yazdı (ya da resmî kurumun faiz,
-  büyüme gibi bir ekonomi duyurusu). Kuruluş şartı olmasaydı borsanın oynadığı gün her haber kalırdı;
-- petrol ya da altın oynadı ve haber emtiayı belirleyen bir kurumun (IEA, OPEC…; G-1924);
-- olay ekonomi, enerji, ticaret, finans ya da şirket türünde (`BROAD`) ve en az `IMPORTANT_ORGS` kuruluş yazdı.
-Kalan olaydan tek satır tutulur. Çıkan satırların olay kimliği, kaynağı ve günü iz dosyasında durduğu için kuruluş sayısı doğru
-kalır; modele gitmemiş benzer başlıkların kaynakları da sayılır (`echoes`). Olay kapandıktan sonra gelen başlığı yalnız fiyatın
-sonraki günlerde yeniden oynaması kaydettirir. Modelin tür vermediği başlık, adında tanınan şirket yoksa ölçülemez ve çıkar.
+**2. Kayıt anında (`judge`, G-2220).** Sınıflanan önemli başlık
+arşive değil bekleme listesine girer. Kayıt anında fiyatın ne yapacağı bilinmez; ölçü haberin türü ve onu yazan kuruluş sayısıdır.
+Olay şunlardan biri olunca tek satırla arşive geçer, öbür başlıklarından yalnız iz kalır:
+- en az `MOVE_ORGS` kuruluş o gün bir piyasanın sert oynadığını yazdı (fiyat haberin içinde);
+- ekonomi ya da şirket haberi (`ECONOMY`) ve en az `ECONOMY_ORGS` kuruluş yazdı;
+- resmî kurumun ekonomi duyurusu;
+- savaş, gerilim, yaptırım (`WAR`) ve en az `WAR_ORGS` kuruluş yazdı (konusundan böyle bir haber girdiyse `AGAIN_ORGS`).
+Yakın olaylar bir konuda toplanır (`event_topics`); bir konudan günde en çok bir satır girer.
 
-Kural kayıtta duran satırlara da uygulanır (Yağız 27.12: "kalanları çıkaralım"): modelin önemsiz dediği ve kural başlamadan önce
-(`since`) ön filtrenin işaretlediği eski satırlar da çıkar. Kayıttan çıkan satır kayıt dalının geçmişinde durur.
-Silinmeyenler: sınıflanmayı bekleyen satırlar; fiyatı alınamayan ya da kapanışı bekleyen olaylar (sonraki tarama yeniden dener);
-`JUDGE_DAYS`'ten önce görülen satırlar. Fiyatın oynaması haberin onu oynattığı anlamına gelmez: aynı günlerde başka
-haber de vardır.
+**3. İki kapanış sonra.** Girmemiş olay, en az `MOVE_ORGS` kuruluş yazdıysa ve doğrudan söz ettiği piyasa (`_direct`) normalinin
+en az `daily_candidates.MOVED` katı oynadıysa arşive eklenir; emtiayı belirleyen kurumun (IEA, OPEC…; G-1924) haberinde kuruluş
+sayısı aranmaz. Bir hareket tek haber kaydettirir. Oynamadıysa listeden çıkar. Yani fiyat arşivden haber silmez, kaçanı ekler.
+Fiyatın oynaması haberin onu oynattığı anlamına gelmez: aynı günlerde başka haber de vardır.
+
+Sayılar 11.12.2026–01.01.2027 kaydına bakılarak seçildi. G-1981'in kuralı (iki kapanış sonra silme) bununla değişti: o zamana
+kadar her önemli başlık arşivde ayrı satırdı.
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from vela.causal import common, daily_candidates, headline_log, headlines, prefilter
+from vela.causal import common, daily_candidates, event_topics, headline_log, headlines, prefilter
 from vela.data import company_names, event_effect, news, nightly
 from vela.data.symbols import get_symbol
 
@@ -50,9 +50,17 @@ SAME = 0.4  # kuruluş saymak için aranan benzerlik; ölçüm: böyle çiftleri
 ECHO_DAYS = 2
 COMMON_WORD = 400  # bundan çok başlıkta geçen söz benzerlik göstermez
 ASK_FLOOR = 0.15  # yeni başlıkların bundan azı modele gidecekse söz listesi bozulmuş sayılır
-BROAD = ("faiz", "enflasyon", "buyume", "issizlik", "tuketici", "is_guveni", "sert_", "finans", "enerji", "politika:merkez", "ticaret")
 COMPANY = "sirket"
-JUDGE_DAYS = 30  # fiyatı bu kadar günde gelmeyen olay olduğu gibi kalır
+MOVES = ("sert_yukselis:", "sert_dusus:")  # başlığın kendisi piyasanın sert oynadığını söylüyor
+ECONOMY = ("faiz", "enflasyon", "buyume", "issizlik", "tuketici", "is_guveni", "sert_", "finans", "enerji", "politika:merkez", "ticaret", COMPANY)
+WAR = "jeopolitik"
+POLITICS = (WAR, "siyaset", "afet")
+ECONOMY_ORGS = 5
+MOVE_ORGS = 3
+WAR_ORGS = 10
+AGAIN_ORGS = 15  # konusundan siyasi haber zaten girdiyse
+NEAR_DAYS = 2  # bir piyasa hareketi bu kadar gün içinde tek haber kaydettirir
+JUDGE_DAYS = 30  # fiyatı bu kadar günde gelmeyen olay listeden çıkar
 PRICE_DAYS = 200  # normal hareketi ölçecek geçmiş (`daily_candidates.NORMAL` işlem günü) + pay
 PRICE_FAILURES = 0.5  # sembollerin bundan fazlasının fiyatı alınamazsa iş kırmızı biter
 PRICE_MIN = 6  # bundan az sembolde pay söylenmez
@@ -138,6 +146,15 @@ def echoes(frame: pd.DataFrame, pool: Iterable[tuple[str, str]], moment: pd.Time
             for source in sorted(sources - {own, ""})]
 
 
+def movers(frame: pd.DataFrame, pool: Iterable[tuple[str, str]], moment: pd.Timestamp) -> dict[tuple[str, str], set[str]]:
+    """(olay, gün) → piyasanın sert oynadığını yazan başlığın aynısını ya da benzerini taşıyan öbür kaynaklar. `collect` aynı
+    başlığı bir kez verir; üç kuruluşun yazdığı hareket tek kuruluş sayılmasın."""
+    found = defaultdict(set)
+    for row in echoes(frame[frame["type"].str.startswith(MOVES).to_numpy(dtype=bool)], pool, moment):
+        found[row["event"], row["date"]].add(row["source"])
+    return dict(found)
+
+
 def _is_market(symbol: str) -> bool:
     """Endeks, emtia, döviz… mi (hisse değil)?"""
     try:
@@ -146,98 +163,140 @@ def _is_market(symbol: str) -> bool:
         return True
 
 
-def _group(part: pd.DataFrame, orgs: int, reopened: bool) -> dict:
-    """Karar için gerekenler: tür, ilgili semboller, günler. `reopened`: olay daha önce kapandı, bunlar sonradan gelen başlıklar."""
-    marked = part[part["important"] == "1"]
-    base = marked if len(marked) else part
-    kind, region = daily_candidates._main_type(base["type"]), base["region"].mode().iloc[0]
-    economy = kind.startswith(BROAD)
-    body = any(map(headline_log.names_commodity_body, part.to_dict("records")))
-    symbols = daily_candidates._related(kind, region, part["title"].tolist())
-    return {"kind": kind, "days": sorted(set(part["date"])), "body": body, "wide": orgs >= headline_log.IMPORTANT_ORGS,
-            "official": economy and bool(set(base["source"]) & _official()),
-            "broad": not reopened and orgs >= headline_log.IMPORTANT_ORGS and (economy or kind.startswith(COMPANY)),
-            "symbols": list(dict.fromkeys((*symbols, *(daily_candidates.OIL_AND_GOLD if body else ()))))}
-
-
-def _after(day: str) -> str:
-    """`day` gününün haberinden sonraki iki kapanışın ertesi iş günü."""
-    return str(np.busday_offset(np.datetime64(day, "D"), daily_candidates.SESSIONS, roll="forward"))
+def _direct(kind: str, region: str, titles: list[str], body: bool) -> list[str]:
+    """Haberin doğrudan söz ettiği piyasalar: kendi hareketi yazılan sembol, petrol ya da altın kurumu, enerjide petrol, adı geçen
+    şirket. Bölgenin endeksi sayılmaz: her dokuz piyasadan biri zaten rastlantıyla oynar ve o günün her haberini kaydettirirdi."""
+    if kind.startswith(MOVES):
+        return [kind.split(":", 1)[1]]
+    found = [symbol for symbol in daily_candidates._related(kind, region, titles)
+             if not _is_market(symbol) and not kind.startswith(POLITICS)]  # "USS Gerald R. Ford" bir şirket haberi değildir
+    return list(dict.fromkeys((*(daily_candidates.OIL_AND_GOLD if body else ("BZ=F",) if kind.startswith("enerji") else ()), *found)))
 
 
 def _due(day: str, today) -> bool:
     """`day` gününün haberinden sonraki iki kapanış bütün piyasalarda oluşmuş olmalı mı (tatil hariç)?"""
-    return _after(day) <= str(today)
+    return str(np.busday_offset(np.datetime64(day, "D"), daily_candidates.SESSIONS, roll="forward")) <= str(today)
 
 
-def _verdict(group: dict, closes: dict[str, pd.Series]) -> tuple[bool | None, str]:
-    """(kalsın mı, fiyatın en çok oynadığı gün); karar için fiyat eksikse None."""
-    moves, missing = [], False
-    for symbol in group["symbols"]:
-        for day in group["days"]:
-            move = daily_candidates._move(closes[symbol], day) if symbol in closes else (None, False)
-            times, complete = move or (None, False)  # normali ölçecek geçmişi yok (yeni halka arz): ölçülemez, silinmez
-            missing |= times is None or not complete
-            counts = (not _is_market(symbol) or group["wide"] or group["official"]
-                      or (group["body"] and symbol in daily_candidates.OIL_AND_GOLD))
-            if times is not None and times >= daily_candidates.MOVED and counts:
-                moves.append((times, day))
-    if moves:
-        return True, max(moves)[1]
-    if group["broad"]:
-        return True, ""
-    return (None if missing else False), ""
+def _moves(symbols: list[str], day: str, closes: dict[str, pd.Series]) -> tuple[list[tuple[float, str]], bool]:
+    """([(normalin katı, sembol)] sınırı aşanlar; karar için eksik fiyat var mı)."""
+    moved, missing = [], False
+    for symbol in symbols:
+        times, complete = (daily_candidates._move(closes[symbol], day) if symbol in closes else None) or (None, False)
+        missing |= times is None or not complete
+        if times is not None and times >= daily_candidates.MOVED:
+            moved.append((times, symbol))
+    return sorted(moved, reverse=True), missing
 
 
-def settle(frame: pd.DataFrame, orgs: pd.Series, state: dict, moment: pd.Timestamp, prices: Prices) -> tuple[list, dict, dict]:
-    """2. adım. `frame`: genel kaydın satırları; `orgs`: satırın olayını yazan kuruluş sayısı (`headline_log.breadth`).
-    `state`: {"since": kuralın başladığı an, "kept": kalan satır ("görülme zamanı başlık") → [olay, kapanan son günü]}.
-    Döner: çıkacak satırların etiketleri, yeni durum, sayılar {settled (karara bağlanan olay), kept, removed, no_price, error?}."""
-    seen = pd.to_datetime(frame["seen_utc"], errors="coerce", utc=True).dt.tz_localize(None)
-    recent = (seen >= moment - pd.Timedelta(days=JUDGE_DAYS)) & frame["prompt_version"].map(headline_log._current).astype(bool)
-    marked = frame["model"] == prefilter.MARK
-    useless = pd.Series([headline_log._useless(row) for row in frame.to_dict("records")], index=frame.index, dtype=bool)
-    # kuraldan sonra saklanan önemsiz satır (`MAX_ITEMS`'e takılan önemli başlık, emtia kurumu) olağan karardan geçer
-    old = recent & (seen < pd.Timestamp(state["since"]).tz_localize(None)) & (marked | useless)
-    kept = {title: value for title, value in state.get("kept", {}).items()
-            if value[1] >= str((moment - pd.Timedelta(days=2 * JUDGE_DAYS)).date())}
-    titles = frame["seen_utc"] + " " + frame["title"].map(headlines._key)
-    ready = (recent & ~marked & ~old & frame["date"].str.fullmatch(r"\d{4}-\d\d-\d\d") & ~titles.isin(kept))
-    part = frame[ready.to_numpy()].assign(_key=titles[ready.to_numpy()])
-    part = part.assign(_event=part["event"].where(part["event"] != "", "\x00" + part["_key"]))
-    closed = defaultdict(str)  # olay → kapanan son günü
-    for event, day in kept.values():
-        closed[event] = max(closed[event], day)
-    drop, groups = list(frame.index[old.to_numpy()]), {}
-    for event, rows in part.groupby("_event", sort=False):
-        # olay kapandı ve satırı var: ölçülen iki kapanışın içindeki başlık, aynı hareketi ikinci kez saydırmasın
-        late = rows["date"] < (_after(closed[event]) if closed[event] else "")
-        drop += list(rows.index[late.to_numpy()])
-        rows = rows[~late.to_numpy()]
-        if len(rows) and _due(rows["date"].max(), moment.date()):
-            groups[event] = (rows, _group(rows, int(orgs[rows.index].astype(int).max()), event in closed and bool(closed[event])))
-    needed = sorted({symbol for _, group in groups.values() for symbol in group["symbols"]})
-    closes = prices(needed) if needed else {}
-    counts = {"settled": 0, "kept": 0, "removed": 0, "no_price": 0}
-    for event, (rows, group) in groups.items():
-        stays, day = _verdict(group, closes)
-        if stays is None:
-            counts["no_price"] += 1
+def judge(waiting: pd.DataFrame, orgs: dict[str, int], state: dict | None, moment: pd.Timestamp,
+          prices: Prices, movers: dict[tuple[str, str], set[str]] | None = None) -> tuple[list, list, dict, dict]:
+    """2. adım: arşive ne girer. `waiting`: bekleme listesinin satırları (`headline_log.WAITING_FILE`); `orgs`: olay → onu yazan
+    kuruluş sayısı (kaydedilmeyen başlıklar dahil); `state`: önceki taramanın durumu ({"topics", "moves", "done"}); `movers`: aynı adlı
+    fonksiyonun sonucu.
+    Döner: (arşive giren satırların etiketleri, listeden çıkan satırların etiketleri, yeni durum, sayılar {added, by_price, removed,
+    waiting, no_price, error?}). Sınıflanmamış satır yerinde kalır."""
+    topics = event_topics.Topics((state or {}).get("topics"), moment)
+    today = str(moment.date())
+    oldest = str((moment - pd.Timedelta(days=JUDGE_DAYS)).date())
+    moves = {tuple(move) for move in (state or {}).get("moves", []) if move[1] >= oldest}
+    known = waiting["prompt_version"].map(headline_log._current).astype(bool) & waiting["date"].str.fullmatch(r"\d{4}-\d\d-\d\d")
+    rows = waiting[known.to_numpy(dtype=bool)]
+    keys = rows["seen_utc"] + " " + rows["title"].map(headlines._key)
+    rows = rows.assign(_event=rows["event"].where(rows["event"] != "", "\x00" + keys),
+                       _economy=rows["type"].str.startswith(ECONOMY), _official=rows["source"].isin(_official()))
+    groups = dict(list(rows.groupby("_event", sort=False)))
+    important = rows[(rows["important"] == "1") & (rows["event"] != "")].groupby("event")
+    spans = list(zip(important["date"].min().index, important["date"].min(), important["date"].max(), important["title"].agg(list), strict=True))
+    topics.add(sorted(spans, key=lambda item: (item[1], -orgs.get(item[0], 0), item[0])))
+    added, gone, found = [], [], []
+
+    def count(event: str) -> int:
+        return orgs.get(event, 1)
+
+    def topic_of(event: str) -> dict:
+        return topics.where.get(event) or {"rows": []}  # olay anahtarı olmayan resmî duyuru: konusu yok
+
+    done = {event for event in (state or {}).get("done", []) if event in topics.where}  # karara bağlanmış olaylar
+    official = set(rows.loc[rows["_official"], "_event"])
+    for event, part in groups.items():
+        if count(event) < MOVE_ORGS and event not in official:  # hiçbir koşulu sağlayamaz
             continue
-        counts["settled"] += 1
-        best = None
-        if stays:
-            counts["kept"] += 1
-            chosen = rows[rows["date"] == day] if day else rows
-            best = chosen.assign(_main=chosen["type"] == group["kind"]).sort_values(
-                ["important", "_main", "seen_utc"], ascending=[False, False, True], kind="stable").index[0]
-            kept[rows.at[best, "_key"]] = [rows.at[best, "event"], rows["date"].max()]
-        drop += [label for label in rows.index if label != best]
-    counts["removed"] = len(drop)
+        marked = part[part["important"] == "1"]
+        if marked.empty:
+            continue
+        told = None  # piyasanın sert oynadığını yeterince kuruluşun yazdığı, konusunda henüz satırı olmayan son gün
+        moving = marked[marked["type"].str.startswith(MOVES)]
+        for day in sorted(set(moving["date"]) - {saved for saved, _ in topic_of(event)["rows"]}, reverse=True):
+            of_day = moving[moving["date"] == day]
+            sources = (*of_day["source"], *(movers or {}).get((event, day), ()))
+            if len({headlines.organisations().get(source, source) for source in sources}) >= MOVE_ORGS:
+                told = of_day
+                break
+        economy = marked["_economy"].mean() >= 0.5
+        politics = daily_candidates._main_type(marked["type"]).startswith(WAR)
+        if told is not None:
+            found.append((3, count(event), event, "move", told))
+        elif event in done:
+            continue
+        elif economy and count(event) >= ECONOMY_ORGS:
+            found.append((2, count(event), event, "economy", marked[marked["_economy"]]))
+        elif economy and (marked["_official"] & ~marked["type"].str.startswith(COMPANY)).any():
+            found.append((2, count(event), event, "official", marked[marked["_official"]]))
+        elif politics and count(event) >= WAR_ORGS:
+            found.append((1, count(event), event, "politics", marked))
+    for _, _, event, why, part in sorted(found, key=lambda item: (-item[0], -item[1], item[2])):
+        day = part["date"].min()  # olayın ilk günü (piyasa hareketinde yalnız o günün başlıkları verilir)
+        topic = topic_of(event)
+        if why == "politics" and count(event) < AGAIN_ORGS and any(saved == "politics" for _, saved in topic["rows"]):
+            continue  # konusundan (belki bu taramada) siyasi haber girdi: daha çok kuruluş gerekir
+        done.add(event)
+        if any(saved == day for saved, _ in topic["rows"]):  # konudan günde bir satır
+            continue
+        topic["rows"].append([day, why])
+        added.append(part[part["date"] == day].sort_values("seen_utc", kind="stable").index[0])
+    # karar verilen olayın öbür başlıkları: piyasa hareketini yazanlar o gün dursun (kuruluşları sayılacak), gerisi çıkar
+    for event in done & set(groups):
+        part = groups[event]
+        recent = part["type"].str.startswith(MOVES) & (part["date"] >= today)
+        gone += list(part.index[~recent.to_numpy()].difference(added))
+    counts = {"added": len(added), "by_price": 0, "no_price": 0}
+    # iki kapanışı geçen, girmemiş olaylar: doğrudan söz ettiği piyasa oynadıysa girer, oynamadıysa listeden çıkar
+    due = {}
+    for event, part in groups.items():
+        if event in done or not _due(part["date"].max(), today):
+            continue
+        marked = part[part["important"] == "1"]
+        base = marked if len(marked) else part
+        kind = daily_candidates._main_type(base["type"])
+        body = any(map(headline_log.names_commodity_body, part.to_dict("records")))
+        symbols = _direct(kind, base["region"].mode().iloc[0], part["title"].tolist(), body) if body or count(event) >= MOVE_ORGS else []
+        due[event] = (base, symbols)
+    needed = sorted({symbol for _, symbols in due.values() for symbol in symbols})
+    closes = prices(needed) if needed else {}
+    for event in sorted(due, key=lambda item: (-count(item), item)):  # aynı hareketi en çok yazılan haber temsil eder
+        base, symbols = due[event]
+        seen = [(day, *_moves(symbols, day, closes)) for day in sorted(set(base["date"]))]
+        fresh = [(times, day, symbol) for day, moved, _ in seen for times, symbol in moved if (symbol, day) not in moves]
+        if not fresh and any(missing for _, _, missing in seen) and base["date"].max() >= oldest:
+            counts["no_price"] += 1  # fiyatı alınamadı ya da kapanış henüz yok: sonraki taramada yeniden denenir
+            continue
+        if fresh:
+            _, day, symbol = max(fresh)
+            topic = topic_of(event)
+            if not any(saved == day for saved, _ in topic["rows"]):
+                topic["rows"].append([day, "price"])
+                added.append(base[base["date"] == day].sort_values("seen_utc", kind="stable").index[0])
+                counts["by_price"] += 1
+            # aynı iki kapanış: komşu günün haberi aynı hareketi ikinci kez saydırmasın
+            moves |= {(symbol, str((pd.Timestamp(day) + pd.Timedelta(days=step)).date())) for step in range(-NEAR_DAYS, NEAR_DAYS + 1)}
+        gone += list(groups[event].index.difference(added))
+    counts.update(removed=len(gone), waiting=len(waiting) - len(gone) - len(added))
     failed = [symbol for symbol in needed if symbol not in closes]
     if len(needed) >= PRICE_MIN and len(failed) > PRICE_FAILURES * len(needed):
         counts["error"] = f"{len(needed)} sembolün {len(failed)} tanesinin fiyatı alınamadı; o olaylar bekliyor"
-    return drop, {"since": state["since"], "kept": kept}, counts
+    return added, gone, {"topics": topics.state(), "moves": sorted(moves),
+                         "done": sorted(event for event in done if event in topics.where)}, counts
 
 
 def read_prices(symbols: list[str], *, fetch: nightly.Fetch | None = None, now: datetime | None = None) -> dict[str, pd.Series]:

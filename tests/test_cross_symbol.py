@@ -1,114 +1,89 @@
-"""G-540: çapraz test (bir stratejinin başka sembollerde al-tut'u yenip yenmediği; şans ve benzerlik düzeltmesiyle)."""
+"""G-540, G-2141: çapraz test. Başka sembollerin ortak getirisi şansla açıklanabiliyor mu ve üstünlük yaygın mı?"""
 
 import numpy as np
-import pandas as pd
 import pytest
 
-from vela.validation.cross_symbol import approximate_tail, binomial_tail, effective_count, summarize
+from vela.validation.cross_symbol import beats, pooled, summarize
+from vela.validation.luck import annual_edge, timing_returns
+
+WEEKS = 500
 
 
-def rows_from(pairs):
-    """(strateji Sharpe, al-tut Sharpe) çiftlerinden toplu test satırları; getiri farkı Sharpe farkıyla aynı işaretli."""
-    return [{"symbol": f"S{i}", "sharpe": s, "bench_sharpe": b, "total_return": s / 10, "bench_total_return": b / 10,
-             "beat": s > b} for i, (s, b) in enumerate(pairs)]
+def world(seed, edges, similar=0.5, weeks=WEEKS):
+    """Sembol başına haftalık kalan getiri (`edges`: yıllık avantaj) ve satırları; `similar`: ortak hareketin payı."""
+    rng = np.random.default_rng(10_000_000 + seed)
+    noise = np.sqrt(similar) * rng.standard_normal((weeks, 1)) + np.sqrt(1 - similar) * rng.standard_normal((weeks, len(edges)))
+    values = 0.015 * noise + np.array(edges) / 52
+    return rows_of({f"S{i}": (0, values[:, i]) for i in range(len(edges))})
 
 
-def independent_excess(n, days=500, seed=1):
-    rng = np.random.default_rng(seed)
-    index = pd.bdate_range("2018-01-01", periods=days)
-    return pd.DataFrame(rng.normal(0, 0.01, (days, n)), index=index, columns=[f"S{i}" for i in range(n)])
+def rows_of(timings, still=()):
+    rows = [{"symbol": name, "sharpe": 1.0, "bench_sharpe": 0.8, "edge": annual_edge(timing), "total_return": 0.3, "bench_total_return": 0.2}
+            for name, timing in timings.items()]
+    return rows + [{**rows[0], "symbol": name, "edge": 0.0} for name in still], timings
 
 
-def test_binomial_tail_matches_exact_values():
-    assert binomial_tail(10, 10) == pytest.approx(1 / 1024)
-    assert binomial_tail(0, 10, upper=False) == pytest.approx(1 / 1024)
-    assert binomial_tail(5, 10) == pytest.approx(sum(__import__("math").comb(10, k) for k in range(5, 11)) / 1024)
-    assert binomial_tail(0, 0) == 1.0
+def verdicts(worlds, *args, **options):
+    return [summarize(*world(seed, *args, **options))["verdict"] for seed in range(worlds)]
 
 
-def test_effective_count_shrinks_with_similarity():
-    free = independent_excess(20)
-    n_free, rho_free = effective_count(free)
-    assert abs(rho_free) < 0.05 and n_free == pytest.approx(20, rel=0.1)
-
-    common = np.random.default_rng(7).normal(0, 0.01, (500, 1))
-    similar = free * 0.3 + common  # ortak hareket baskın: semboller birbirine çok benzer
-    n_similar, rho_similar = effective_count(similar)
-    assert rho_similar > 0.8
-    assert n_similar < 2  # yirmi sembol, yaklaşık bir-iki bağımsız deneme gibi
-    assert n_similar == pytest.approx(20 / (1 + 19 * rho_similar))
+def test_symbols_that_move_together_can_still_spread():
+    """Eski hesapta ortalama benzerlik 0,22'yi aşınca 40 sembolün 40'ı yenseydi bile hüküm "yayılıyor" olamıyordu."""
+    out = summarize(*world(1, [0.08] * 40))
+    assert out["verdict"] == "yayiliyor" and out["chance"] <= 0.05 and out["share"] >= 0.6
+    assert out["edge"] == pytest.approx(0.08, abs=0.05) and out["tested"] == 40 and out["beat"] == round(40 * out["share"])
 
 
-def test_summary_counts_beats_and_median_excess():
-    rows = rows_from([(1.0, 0.5)] * 14 + [(0.2, 0.6)] * 6)
-    out = summarize(rows, independent_excess(20))
-    assert out["tested"] == 20 and out["beat"] == 14 and out["beat_return"] == 14
-    assert out["share"] == pytest.approx(0.7)
-    assert out["median_excess_return"] == pytest.approx(0.05)  # 14 × +0,05 ve 6 × -0,04: ortanca +0,05
-    assert out["chance_plain"] == pytest.approx(binomial_tail(14, 20))
-    n_eff = out["effective_n"]
-    assert n_eff == pytest.approx(20, rel=0.1)
-    assert out["chance"] == pytest.approx(approximate_tail(0.7 * n_eff, n_eff))
-    assert out["tested_return"] == 20
+def test_rule_without_an_edge_rarely_spreads():
+    assert verdicts(200, [0.0] * 40).count("yayiliyor") <= 14  # en çok %7
 
 
-def test_similar_symbols_make_the_same_share_weaker_evidence():
-    rows = rows_from([(1.0, 0.5)] * 16 + [(0.2, 0.6)] * 4)
-    free = summarize(rows, independent_excess(20))
-    common = np.random.default_rng(7).normal(0, 0.01, (500, 1))
-    tied = summarize(rows, independent_excess(20) * 0.3 + common)
-    assert free["chance"] < 0.05 and free["verdict"] == "yayiliyor"
-    assert tied["chance"] > 0.05 and tied["verdict"] == "karisik"  # aynı oran, ama aslında tek bir bahis gibi
+def test_an_edge_in_a_few_symbols_does_not_carry_the_whole_list():
+    """Dört sembolün çok büyük kazancı ortak getiriyi anlamlı yapar; %60 şartı yine geçirmez."""
+    found = [summarize(*world(seed, [0.9] * 4 + [-0.01] * 36, similar=0.0)) for seed in range(20)]
+    assert all(out["chance"] <= 0.05 for out in found)
+    assert sum(out["verdict"] == "yayiliyor" for out in found) <= 4
 
 
-def test_verdict_when_strategy_mostly_trails_buy_and_hold():
-    rows = rows_from([(0.2, 0.6)] * 17 + [(1.0, 0.5)] * 3)
-    out = summarize(rows, independent_excess(20))
-    assert out["verdict"] == "geride" and out["chance"] < 0.05
+def test_rule_that_loses_almost_everywhere_is_behind():
+    out = summarize(*world(2, [-0.1] * 20))
+    assert out["verdict"] == "geride" and out["share"] < 0.5 and out["edge"] < 0 and out["chance"] > 0.9
 
 
 def test_discovery_symbols_are_reported_but_not_counted():
-    rows = rows_from([(1.0, 0.5)] * 6 + [(0.2, 0.6)] * 4)
-    out = summarize(rows, independent_excess(10), discovery={"S0", "S1", "S2"})
-    assert out["tested"] == 7 and out["beat"] == 3
-    assert out["discovery"] == {"tested": 3, "beat": 3}
+    rows, timings = world(3, [0.5] * 3 + [0.0] * 7, similar=0.0)
+    out = summarize(rows, timings, discovery={"S0", "S1", "S2"})
+    assert out["tested"] == 7 and out["discovery"] == {"tested": 3, "beat": 3} and out["edge"] < 0.1
 
 
 def test_few_symbols_give_no_verdict():
-    out = summarize(rows_from([(1.0, 0.5)] * 4), independent_excess(4))
-    assert out["verdict"] == "az"
+    out = summarize(*world(4, [0.2] * 4))
+    assert out["verdict"] == "az" and out["tested"] == 4
+    assert summarize([], {}) ["verdict"] == "az"
 
 
-def test_missing_sharpe_rows_are_skipped():
-    rows = rows_from([(1.0, 0.5)] * 8) + [{"symbol": "X", "sharpe": None, "bench_sharpe": 0.4, "total_return": None,
-                                           "bench_total_return": 0.1, "beat": False}]
-    out = summarize(rows, independent_excess(8))
-    assert out["tested"] == 8 and out["skipped"] == 1
+def test_unmeasured_rows_are_skipped():
+    rows, timings = world(5, [0.1] * 8)
+    short = {**rows[0], "symbol": "KISA", "edge": None}
+    out = summarize([*rows, short, {**rows[0], "symbol": "UYESIZ", "sharpe": None}], timings)
+    assert out["tested"] == 8 and out["skipped"] == 2
 
 
-def test_normal_tail_is_close_to_exact_and_smooth():
-    assert approximate_tail(14, 20) == pytest.approx(binomial_tail(14, 20), abs=0.01)
-    assert approximate_tail(3, 20, upper=False) == pytest.approx(binomial_tail(3, 20, upper=False), abs=0.01)
-    # Etkin sayı biraz değişince olasılık sıçramaz (yuvarlama yok).
-    assert abs(approximate_tail(0.75 * 2.4, 2.4) - approximate_tail(0.75 * 2.6, 2.6)) < 0.05
+def test_symbols_equal_to_buy_and_hold_count_as_zero():
+    """G-1160: al-tut'un aynısı ne yener ne geride kalır; ortak getiriyi de sulandırır."""
+    rows, timings = world(6, [0.1] * 10)
+    alone, mixed = summarize(rows, timings), summarize(*rows_of(timings, still=[f"E{i}" for i in range(10)]))
+    assert mixed["edge"] == pytest.approx(alone["edge"] / 2) and mixed["tested"] == 20 and mixed["share"] <= 0.5
+    same = summarize([{**rows[0], "symbol": f"E{i}", "edge": 0.0} for i in range(40)], {})
+    assert same["beat"] == 0 and same["verdict"] == "karisik" and same["chance"] is None
 
 
-def test_short_histories_do_not_shrink_the_count():
-    """ρ uzun geçmişli sembollerden ölçülür; 30 sembolün 27'si kısa geçmişli diye sayı 3'e inmez."""
-    excess = independent_excess(30)
-    excess.iloc[:-40, 3:] = np.nan  # 27 sembolün sadece son 40 günü var
-    effective, rho = effective_count(excess)
-    assert rho is not None and effective == pytest.approx(30 / (1 + 29 * max(rho, 0.0)))
-    assert effective > 10  # eskiden uzun geçmişli 3 sütuna inerdi
+def test_old_years_with_few_symbols_weigh_less():
+    start, values = pooled([(0, np.ones(4)), (2, np.ones(2)), (7, np.ones(1))], 3)
+    assert start == 0 and values[[0, 1, 2, 3, 7]] == pytest.approx([1 / 3, 1 / 3, 2 / 3, 2 / 3, 1 / 3]) and np.isnan(values[4:7]).all()
 
 
-def test_equal_rows_are_neither_wins_nor_losses():
-    """G-1160: strateji al-tut'la aynıysa hüküm "geride" olamaz; eşitlikler yarı yarıya sayılır."""
-    same = summarize(rows_from([(0.5, 0.5)] * 40), independent_excess(40) * 0)
-    assert same["beat"] == 0 and same["tied"] == 40 and same["verdict"] == "karisik"
-    # Yuvarlama artığı (1e-15) yenme değildir
-    noise = summarize(rows_from([(0.5 + 1e-15, 0.5)] * 40), independent_excess(40))
-    assert noise["beat"] == 0 and noise["tied"] == 40 and noise["verdict"] == "karisik"
-    # Eşitlikler gerçek farkı gizlemez, ama kanıt da sayılmaz
-    mixed = summarize(rows_from([(0.5, 0.5)] * 5 + [(0.2, 0.6)] * 35), independent_excess(40))
-    assert mixed["tied"] == 5 and mixed["verdict"] == "geride"
+def test_rounding_noise_does_not_beat():
+    assert not beats(0.5 + 1e-15, 0.5) and beats(0.6, 0.5) and not beats(None, 0.5)
+    curve = [{"time": week * 604800, "value": 1 + 0.01 * (week % 7)} for week in range(100)]
+    assert timing_returns(curve, curve) is None  # al-tut'un aynısı: ölçülecek fark yok

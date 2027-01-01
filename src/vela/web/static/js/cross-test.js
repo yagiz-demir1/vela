@@ -1,6 +1,6 @@
 // Çapraz test sayfası (G-540, 12.12; eski "İleri test" sekmesinin yerinde, Strateji fikirleri'nin sağında):
-// seçilen strateji birkaç listenin her sembolünde ayrı test edilir; al-tut'u kaç sembolde yendiği, ortanca fark ve
-// sembollerin benzerliğiyle düzeltilmiş şans olasılığı. Hesap sunucuda (`/api/strategy/batch`, `cross: true`).
+// seçilen strateji birkaç listenin her sembolünde ayrı test edilir; aynı riskteki al-tut'u kaç sembolde yendiği,
+// sembollerin ortak yıllık farkı ve o farkın şansla çıkma olasılığı (G-2141). Hesap sunucuda (`/api/strategy/batch`, `cross: true`).
 // G-1853: liste başına büyük rakam (basınca o listenin sembolleri), nokta şeridi ve sembol tablosu.
 
 import {
@@ -315,23 +315,24 @@ function listFigure({ list, data, error }) {
   return box;
 }
 
-const STRIP = { width: 400, height: 44, reach: 190 }; // reach: 1 Sharpe farkın ortadan uzaklığı; ötesi kenarda durur
-const lead = (item) => (isMissing(item.sharpe) || isMissing(item.bench_sharpe) ? null : item.sharpe - item.bench_sharpe);
+const STRIP = { width: 400, height: 44, reach: 190, edge: 0.2 }; // reach: yılda `edge` farkın ortadan uzaklığı; ötesi kenarda durur
+const lead = (item) => (isMissing(item.sharpe) ? null : item.edge ?? null);
+const wins = (item) => lead(item) > 0;
 
-/** Her sembol bir nokta: ortadaki çizginin sağında strateji, solunda al-tut daha iyi (Sharpe farkı). */
+/** Her sembol bir nokta: ortadaki çizginin sağında strateji, solunda al-tut daha iyi (aynı riskte yıllık fark). */
 function dotStrip({ list, data, discovery }) {
-  const { width, height, reach } = STRIP;
+  const { width, height, reach, edge } = STRIP;
   const strip = svgNode('svg', { viewBox: `0 0 ${width} ${height}`, preserveAspectRatio: 'none', class: 'nokta-seridi', role: 'img' });
   strip.setAttribute('aria-label', `${list}: ${data.cross.beat} / ${data.cross.tested}`);
   strip.append(svgNode('path', { d: `M${width / 2} 0V${height}`, class: 'orta' }));
   data.rows.forEach((item, i) => {
     const difference = lead(item);
     if (difference === null) return;
-    const x = width / 2 + Math.max(-1, Math.min(1, difference)) * reach;
+    const x = width / 2 + Math.max(-1, Math.min(1, difference / edge)) * reach;
     const dot = svgNode('path', { d: `M${x.toFixed(1)} ${8 + ((i * 7) % 29)}h.01`,
-      class: discovery.has(item.symbol) ? 'kesif' : item.beat ? 'yendi' : '' });
+      class: discovery.has(item.symbol) ? 'kesif' : wins(item) ? 'yendi' : '' });
     const title = svgNode('title');
-    title.textContent = `${item.symbol}: Sharpe ${decimal(item.sharpe)}, al-tut ${decimal(item.bench_sharpe)}`;
+    title.textContent = `${item.symbol}: ${percent(difference, true)}`;
     dot.append(title);
     strip.append(dot);
   });
@@ -354,7 +355,7 @@ function summaryRow(result) {
   row.append(name, strip,
     cell(`${cross.beat_return} / ${cross.tested_return}`),
     cell(percent(cross.median_excess_return, true), tone(cross.median_excess_return)),
-    cell(cross.effective_n === null ? '–' : decimal(cross.effective_n)),
+    cell(percent(cross.edge, true), tone(cross.edge)),
     cell(chanceText(cross.chance), 'soluk'));
   return row;
 }
@@ -367,13 +368,6 @@ function notes() {
     if (cross.discovery.tested) {
       items.push(`${list}: fikrin bulunduğu ${cross.discovery.tested} sembol sayılmadı (${cross.discovery.beat} tanesinde al-tut'u yendi).`);
     }
-    if (cross.tied) {
-      items.push(`${list}: ${cross.tied} sembolde strateji al-tut'la aynı sonucu verdi; şans hesabında yarım sayıldı.`);
-    }
-    if (cross.correlation !== null && cross.tested >= 2) {
-      items.push(`${list}: sembollerin günlük farkları ortalama ${decimal(cross.correlation)} korelasyonlu; `
-        + `${cross.tested} sembol yaklaşık ${decimal(cross.effective_n)} bağımsız deneme gibi sayıldı.`);
-    }
     for (const text of (data.notes ?? []).filter(isDefaultStart)) items.push(`${list}: ${text}`);
     for (const text of listWarnings(data)) items.push(`${list}: ${text}`);
   }
@@ -384,8 +378,8 @@ function notes() {
     items.push('Opsiyon primleri tahmindir: ücretsiz geçmiş opsiyon fiyatı yok.');
   }
   if (page.results.some((result) => result.data)) {
-    items.push('Yenme ölçüsü Sharpe (risk başına getiri): al-sat stratejileri çoğu zaman nakitte beklediği için '
-      + 'yükselen piyasada toplam getiride al-tut\'un gerisinde kalabilir.');
+    items.push('Yenme ölçüsü aynı riskteki al-tut\'a göre yıllık farktır: çoğu zaman nakitte bekleyen strateji '
+      + 'yükselen piyasada toplam getiride geride kalsa da yenebilir.');
   }
   return items;
 }
@@ -394,8 +388,8 @@ function notes() {
 function outcomeDot(item, discovery) {
   const found = discovery.has(item.symbol);
   const dot = element('span', `tur-noktasi${found ? ' bos' : ''}`);
-  const text = found ? 'Keşif sembolü' : item.beat ? 'Yendi' : 'Yenemedi';
-  if (item.beat && !found) dot.style.setProperty('--renk', 'var(--yukari)');
+  const text = found ? 'Keşif sembolü' : wins(item) ? 'Yendi' : 'Yenemedi';
+  if (wins(item) && !found) dot.style.setProperty('--renk', 'var(--yukari)');
   dot.title = text;
   dot.setAttribute('role', 'img');
   dot.setAttribute('aria-label', text);
@@ -411,7 +405,7 @@ function symbolRow(item, discovery) {
   for (const node of [symbol, name]) node.translate = false;
   row.append(mark, symbol, name, cell(percent(item.total_return, true), tone(item.total_return)),
     cell(percent(item.bench_total_return, true), 'soluk'), cell(decimal(item.sharpe), 'parlak'),
-    cell(decimal(item.bench_sharpe), 'soluk'), cell(decimal(item.sortino)),
+    cell(decimal(item.bench_sharpe), 'soluk'), cell(percent(lead(item), true), tone(lead(item))), cell(decimal(item.sortino)),
     cell(profitFactorText(item.profit_factor, item.hit_rate)), cell(worstBestText(item), 'soluk'), cell(String(item.trades)));
   row.title = 'Grafikte aç';
   row.addEventListener('click', () => page.onOpenSymbol(item.symbol));
@@ -463,7 +457,7 @@ function render() {
   const symbols = onNotes ? [] : chosenSymbols();
   const shown = page.allRows ? symbols : symbols.slice(0, FIRST_ROWS);
   $('capraz-semboller').tBodies[0].replaceChildren(...(shown.length
-    ? shown.map(({ item, discovery }) => symbolRow(item, discovery)) : [messageRow('Sonuç yok.', 11)]));
+    ? shown.map(({ item, discovery }) => symbolRow(item, discovery)) : [messageRow('Sonuç yok.', 12)]));
   const more = $('capraz-hepsi');
   more.hidden = shown.length === symbols.length;
   more.textContent = `${symbols.length - shown.length} sembol daha`;

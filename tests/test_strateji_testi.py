@@ -17,10 +17,11 @@ from vela.research.evaluate import NO_INTEREST_NOTE
 from vela.results.db import count_trials
 from vela.ui import watchlists
 from vela.ui.saved_strategies import uses_layers
+from vela.validation.luck import FINAL_N_BOOT, chance_p_values, final_p_value
 from vela.validation.robustness import kept_score
 from vela.web.app import create_app
 from vela.web.assumptions import Assumptions
-from vela.web.exam_api import candidate_assumptions, final_chance, read_subject
+from vela.web.exam_api import candidate_assumptions, final_timing, read_subject
 
 OTHERS = ["THYAO.IS", "ASELS.IS", "KCHOL.IS", "SAHOL.IS", "TUPRS.IS", "BIMAS.IS", "EREGL.IS", "SISE.IS"]
 CUTOFF = "2024-01-01"
@@ -161,12 +162,55 @@ def final(sharpe, hold=0.5):
 
 
 def test_final_verdict_counts_every_finalist():
-    assert exam.final_verdict(final(1.0), 0.01, 1) == ("gecti", 0.01)
-    assert exam.final_verdict(final(1.0), 0.01, 5) == ("gecti", 0.05)
-    assert exam.final_verdict(final(1.0), 0.01, 7) == ("orta", pytest.approx(0.07))
+    assert exam.final_verdict(final(1.0), 0.01, 1) == ("gecti", 0.02)
+    assert exam.final_verdict(final(1.0), 0.004, 3) == ("gecti", pytest.approx(0.048))
+    assert exam.final_verdict(final(1.0), 0.004, 4) == ("orta", pytest.approx(0.08))
     assert exam.final_verdict(final(1.0), 0.4, 7) == ("orta", 1.0)
     assert exam.final_verdict(final(1.0), None, 1) == ("orta", None)
-    assert exam.final_verdict(final(0.5), 0.01, 1) == ("kaldi", 0.01)
+    assert exam.final_verdict(final(0.5), 0.01, 1) == ("kaldi", 0.02)
+
+
+def test_final_is_failed_by_the_same_measure_it_is_passed_with():
+    """G-2146: yarı zaman nakitte duran strateji ham Sharpe'ta geride görünse de aynı riskteki al-tut'u geçmiş olabilir."""
+    assert exam.final_verdict(final(0.4), 0.01, 1, edge=0.06) == ("gecti", 0.02)
+    assert exam.final_verdict(final(0.4), 0.3, 1, edge=0.01) == ("orta", 0.6)
+    assert exam.final_verdict(final(1.0), 0.7, 1, edge=-0.01)[0] == "kaldi"
+
+
+@pytest.mark.parametrize("verdict, own, near, expected", [
+    ("sağlam", True, 4, "gecti"), ("sağlam", True, 3, "kaldi"), ("sağlam", False, 8, "kaldi"),
+    ("orta", True, 8, "orta"), ("kırılgan", True, 8, "kaldi")])
+def test_robust_setting_must_also_beat_buy_and_hold(verdict, own, near, expected):
+    """G-2145: kötü ayarın aynı derecede kötü komşuları "sağlam" çıkıyordu."""
+    assert exam.robust_status(verdict, {"own": own, "near": near, "of": 8}) == expected
+
+
+def test_final_error_stays_below_five_percent_however_many_candidates_enter():
+    """G-2191: avantajsız adayın tek başına olasılığı eşit dağılır; sırayla giren adaylardan en az birinin geçme olasılığı."""
+    draws = np.random.default_rng(0).random((4000, 50))
+    passed = [[exam.final_verdict(final(1.0), p, order)[0] == "gecti" for order, p in enumerate(row, 1)] for row in draws]
+    share = np.any(passed, axis=1).mean()
+    assert 0.02 < share <= 0.05
+
+
+@pytest.mark.parametrize("finalists", [1, 22, 40])
+def test_strong_candidate_can_pass_however_many_entered_before(finalists):
+    """Sabit 10.000 örneklemde en küçük p 1/10.001'di: 22. adaydan sonra en güçlü strateji bile geçemezdi."""
+    strong = 0, np.random.default_rng(3).normal(0.02, 0.01, 109)
+    p = final_p_value(strong, finalists)
+    assert exam.final_verdict(final(1.0), p, finalists)[0] == "gecti"
+
+
+def test_first_finalists_keep_the_same_probability():
+    weak = 0, np.random.default_rng(3).normal(0.001, 0.01, 109)
+    assert final_p_value(weak, 1) == pytest.approx(float(chance_p_values([weak], n_boot=FINAL_N_BOOT)[0]))
+    assert final_p_value(weak, 25) == pytest.approx(final_p_value(weak, 1), rel=0.1)
+
+
+def test_batches_are_pooled_within_each_method():
+    """Parça parça büyük olan yöntemi toplamak p'yi şişirir: bu seride iki yöntem 1 ve 4, karışık toplam 5 aşma verir."""
+    series = 0, np.random.default_rng(3).normal(0, 0.01, 109).astype("f4") + np.float32(0.0049)
+    assert final_p_value(series, 22) == pytest.approx(5 / 60_001)
 
 
 def test_fingerprint_ignores_name_comments_and_layout_but_not_rules_or_settings():
@@ -195,7 +239,9 @@ def test_good_strategy_passes_four_steps_in_order(bench):
     assert steps["sans"]["p"] <= 0.05 and steps["sans"]["trials"] >= 3
     assert steps["parametre"]["score"] >= 70 and [n["params"] for n in steps["parametre"]["neighbours"]] == [{"n": 16}, {"n": 24}]
     assert steps["capraz"]["summary"]["tested"] == 8 and [row["list"] for row in steps["capraz"]["lists"]] == ["Diğer"]
+    assert steps["parametre"]["beats"] == {"own": True, "near": 2, "of": 2}
     assert steps["final"]["status"] in ("gecti", "orta") and steps["final"]["finalists"] == 1
+    assert steps["final"]["edge"]["low"] < steps["final"]["edge"]["year"] < steps["final"]["edge"]["high"]
     assert steps["final"]["cutoff"] == CUTOFF and steps["final"]["metrics"]["sharpe"] > steps["final"]["benchmark"]["sharpe"]
     # final verisi en son ve bir kez okundu
     late = [day >= pd.Timestamp(CUTOFF) for day in b.last_dates]
@@ -210,6 +256,14 @@ def test_random_strategy_fails_the_chance_step_and_final_stays_closed(bench):
     assert result["steps"]["capraz"]["status"] == "gecti"  # kalan adım ötekileri durdurmaz
     assert result["steps"]["final"]["status"] == "acilmadi" and "sans" in result["steps"]["final"]["reason"]
     assert not b.saw_final() and count_trials(b.db, "final") == 0
+
+
+def test_losing_setting_fails_the_parameter_step_even_with_losing_neighbours(bench):
+    b = bench()
+    upside_down = MA.replace("return f.close > g.sma(p.n), f.close < g.sma(p.n)", "return f.close < g.sma(p.n), f.close > g.sma(p.n)")
+    steps = b.run(b.candidate(upside_down))["steps"]
+    assert steps["parametre"]["status"] == "kaldi" and steps["parametre"]["beats"] == {"own": False, "near": 0, "of": 2}
+    assert "parametre" in steps["final"]["reason"] and not b.saw_final()
 
 
 def test_strategy_that_fails_elsewhere_does_not_reach_the_final(bench):
@@ -484,10 +538,10 @@ def test_old_final_without_the_idle_cash_curve_has_no_probability():
     curve = [{"time": 604800 * week, "value": 1 + 0.001 * week + 0.01 * (week % 3)} for week in range(100)]
     hold = [{"time": 604800 * week, "value": 1 + 0.01 * (week % 5)} for week in range(100)]
     result = {"curves": {"equity": curve, "benchmark_equity": hold}}
-    assert final_chance(result, "none") is not None
-    assert final_chance(result, "rate") is None
-    assert final_chance({**result, "notes": [NO_INTEREST_NOTE]}, "rate") is not None
-    assert final_chance({"curves": None}, "none") is None
+    assert final_timing(result, "none") is not None
+    assert final_timing(result, "rate") is None
+    assert final_timing({**result, "notes": [NO_INTEREST_NOTE]}, "rate") is not None
+    assert final_timing({"curves": None}, "none") is None
 
 
 def test_a_failed_read_does_not_block_later_searches(bench, monkeypatch):

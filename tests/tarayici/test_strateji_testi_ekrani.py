@@ -23,7 +23,7 @@ PASSED = {
     "capraz": {"status": "gecti", "summary": SUMMARY, "measured": ["SP100", "FTSE100"], "lists": [
         {"list": "SP100", "history_id": 1, "tested": 101, "beat": 67, "median_excess_return": 0.184, "verdict": "yayiliyor"},
         {"list": "FTSE100", "history_id": 2, "tested": 100, "beat": 64, "median_excess_return": 0.112, "verdict": "yayiliyor"}]},
-    "final": {"status": "orta", "p": 0.05, "adjusted_p": 0.35, "finalists": 7, "cutoff": "2024-11-29", "opened_at": "2026-12-28T10:00:00+00:00",
+    "final": {"status": "orta", "p": 0.05, "adjusted_p": 0.35, "edge": {"year": 0.04, "low": -0.061, "high": 0.141}, "finalists": 7, "cutoff": "2024-11-29", "opened_at": "2026-12-28T10:00:00+00:00",
               "first_date": "2024-11-29", "last_date": "2026-11-27",
               "metrics": {"total_return": 0.314, "sharpe": 1.12, "max_drawdown": -0.1},
               "benchmark": {"total_return": 0.279, "sharpe": 0.94, "max_drawdown": -0.2}},
@@ -35,7 +35,7 @@ REPORT = [
     {"key": "ne", "lines": [{"text": "# Fikrim: fiyat 50 günlük ortalamanın üstündeyken içeride", "own": True},
                             {"text": "Geliştirme döneminde günlerin %62 kadarında pozisyondaydı, 46 işlem yaptı."}]},
     {"key": "sonuc", "lines": [{"text": "Puanı 80 / 100."}, {"text": "Geçtiği adımlar: Şans · Parametre · Çapraz"},
-                               {"text": "Final sınırda: al-tut'u geçti ama finale giren 7 aday sayılınca şansla çıkma olasılığı %35."}]},
+                               {"text": "Final sınırda: riske göre al-tut'u geçti ama finale giren 7 aday sayılınca şansla çıkma olasılığı %35."}]},
     {"key": "guclu", "lines": [{"text": "Komşu ayarlarda da çalışıyor: sonuç tek bir sayıya bağlı değil."}]},
     {"key": "zayif", "lines": [{"text": "Final dönemindeki üstünlük şanstan ayırt edilemiyor."}]},
     {"key": "sonraki", "lines": [{"text": "Kodu değiştirmeden sanal takibe al ve yeni veriyi bekle."}]}]
@@ -105,7 +105,7 @@ def test_one_click_runs_the_four_steps_and_shows_the_stored_result_again(app):
     assert "Açılmadı" in app.page.inner_text(f"{STEPS}[data-adim=final]")
     total = int(app.page.inner_text(f"{SCORE_BOX} .puan-toplami b"))
     assert 0 <= total <= (40 if "sans" in failed else 60)
-    assert "0 / 20" in app.page.inner_text(f"{STEPS}[data-adim=final]")  # açılmayan final 0 puan
+    assert "0 / 25" in app.page.inner_text(f"{STEPS}[data-adim=final]")  # açılmayan final 0 puan
     names = app.page.locator(f"{DETAIL} .rapor-sinavlari .sinav-adi").all_text_contents()
     assert "İki kat maliyet" in names and not {"Şans testi", "Komşu ayarlar", "Başka semboller", "Final dönem"} & set(names)
 
