@@ -5,7 +5,8 @@ doğru haberi buldu. Burada başlık, borsanın ya da sektörün fiyatının ad�
 cuts". `sign` o yönün borsaya ya da sektöre etkisidir: tahvil faizi düşünce gayrimenkul yükselir. Sektörün yönünü basın kendi adıyla yazmıyorsa kural yoktur.
 
 `write`: günlük iş, okunmamış günlerin (`news_verdicts.UNTIL` sonrası) başlıklarını kurum paketinin dalında tek küçük dosyaya yazar; program yalnız
-onu indirir ve ancak o günkü pay aynı yönde olağan aralığından çıktıysa gösterir (`news_effects`).
+onu indirir ve ancak o günkü pay aynı yönde olağan aralığından çıktıysa gösterir (`news_effects`). Bazı siteler eski haberi aylarca yeniden
+yayımlar: aynı başlık (sondaki site adı sayılmaz) yalnız arşivde ilk görüldüğü günündür.
 """
 
 from __future__ import annotations
@@ -17,13 +18,13 @@ from vela.causal import institution_news, news_verdicts
 from vela.data import institution_names
 
 FILE = "alan-hareketi"
-_UP = r"(?:jump|surg|soar|ris(?:e|es|ing)\b|rose\b|rall(?:y|ies|ied)\b|gain|climb|higher\b|rebound|recover|steig|erhol|yüksel|ralli)\w*"
-_DOWN = r"(?:fall|fell\b|drop|slid|slump|plung|tumbl|sink|sank\b|crash|lower\b|sell-?off|rout\b|slip|retreat|fäll|brech|rutsch|düş|geril|kayb)\w*"
+_UP = r"(?:jump|surg|soar|ris(?:e|es|ing)\b|rose\b|rall(?:y|ies|ied)\b|gain|climb|higher\b|rebound|recover|steig|erhol|yüksel|ralli|(?:edg|inch|tick|creep|crept)\w* up\b)\w*"
+_DOWN = r"(?:fall|fell\b|drop|slid|slump|plung|tumbl|sink|sank\b|crash|lower\b|sell-?off|rout\b|slip|retreat|fäll|brech|rutsch|düş|geril|kayb|(?:edg|inch|tick|creep|crept)\w* down\b)\w*"
 # adla yön arasındaki bu sözler: henüz olmamış, olumsuz, yönü tersine çeviren, başka bir adın yönü ya da fiyatın değil miktarın hareketi
 _NOT = (r"(?!(?:could|may|might|will|would|should|won|if|to|set|seen|expected|poised|head|likely|before|steady|flat|unchanged|as|while|when|despite"
         r"|(?:pare|erase|trim|halt|snap|stem|limit)(?:s|d|ed|ing)?|end(?:s|ed)?(?! (?:\w+ )?(?:higher|lower))|paring|erasing|trimm\w+|snapp\w+"
         r"|spill|output|production|exports?|imports?|demand|supply|supplies|drilling|inventor\w+|stock(?:pile)?s|tankers?|companies|reserves)\b)")
-_OVER = r"\b(?! (?:fad|fizzl|evaporat|stall|paus|halt|end|snap|hope|fear|revers))"  # yönden sonra: "rally fades"
+_OVER = r"\b(?! (?:fad|fizzl|evaporat|stall|paus|halt|end|snap|hope|fear|revers|chok|falter|sputter|stutter))"  # yönden sonra: "rally fades"
 _STOCKS = r"(?:stocks|shares|markets|equities)"
 _YIELDS = r"(?:treasury|bond) yields|\b10-year yield|\byields"
 _PLAIN = ("fed", "abd_verileri", "abd_yaptirim", "gumruk")  # ülkesini yazmayan "Stocks fall" yalnız bu konularda ABD borsasıdır
@@ -33,7 +34,7 @@ _NAMES = {  # alan → (fiyatın adı, fiyatla sektör ters mi)
     "UK": (rf"\bftse(?: 100)?|\b(?:uk|london|european) {_STOCKS}", False),
     "JP": (rf"\bnikkei(?: 225)?|\basian? {_STOCKS}|\b(?:tokyo|japan\w*(?:'s)?) {_STOCKS}", False),
     "TR": (r"^(?!.*(?:new york|abd|wall|avrupa|asya|londra|kripto)).*\b(?:borsa(?: istanbul)?|bist(?: 100)?)\b", False),
-    "Enerji": (r"\b(?:oil|crude|brent)\b|\benergy stocks", False),
+    "Enerji": (r"(?<!emergency )\b(?:oil|crude|brent)\b|\benergy stocks", False),
     "Madencilik": (r"\b(?:gold|silver|copper)\b", False),
     "Banka": (r"(?:^|[,;:] |\b(?:u\.?s\.?|uk|japan\w*(?:['’]s)?|european|regional|big|and|as) )bank(?:ing)? (?:stocks|shares)", False),  # "First Republic Bank shares" tek bankadır
     "Yarı iletken": (r"\bchip(?:maker)? (?:stocks|shares)", False),
@@ -60,12 +61,21 @@ def sign(area: str, key: str, title: str) -> int:
     return (up - down) * (-1 if area in _NAMES and _NAMES[area][1] else 1)
 
 
+def _plain(title: str) -> str:
+    return institution_news.ENDING.sub("", title).casefold()
+
+
 def write(folder: str | Path) -> None:
     """Kurum paketinin klasörüne `FILE`: okunmamış günlerin, yönü yazan başlıkları; bir başlık bir alanda bir kez."""
     folder, found = Path(folder), {}
-    for key in institution_names.INSTITUTIONS:
-        for row in institution_news.read(folder, key):
-            if row["day"] <= news_verdicts.UNTIL:
+    archive = {key: institution_news.read(folder, key) for key in institution_names.INSTITUTIONS}
+    first: dict[str, str] = {}
+    for rows in archive.values():
+        for row in rows:
+            first[_plain(row["title"])] = min(row["day"], first.get(_plain(row["title"]), row["day"]))
+    for key, rows in archive.items():
+        for row in rows:
+            if row["day"] <= news_verdicts.UNTIL or row["day"] > first[_plain(row["title"])]:
                 continue
             for area in _RULES:
                 if (area == "TR") == (row["language"] == "tr") and (way := sign(area, key, row["title"])):

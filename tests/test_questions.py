@@ -168,6 +168,42 @@ def test_random_series_raise_at_most_five_percent_false_alarms(ahead):
     assert np.mean(np.array(chances) < 0.05) <= 0.075  # 400 denemede %5'in üst sınırı (%99)
 
 
+def shared_calm(seed, cluster):
+    """Yalnız oynaklık dönemi ortak, yönleri ilişkisiz iki seri: kriz haftalarında ikisi de büyük oynar."""
+    g = np.random.default_rng(seed)
+    level = g.normal(0, cluster, len(WEEKS))
+    for i in range(1, len(WEEKS)):
+        level[i] += 0.95 * level[i - 1]
+    both = np.exp(level - level.mean())
+    return pd.Series(3 * both * g.normal(size=len(WEEKS)), WEEKS), pd.Series(2.5 * both * g.normal(size=len(WEEKS)), WEEKS)
+
+
+@pytest.mark.parametrize("cluster", [0, 0.15, 0.25], ids=["sabit", "orta", "güçlü"])
+@pytest.mark.parametrize("ahead", [0, 1, 4])
+def test_shared_volatility_is_not_an_effect(ahead, cluster):
+    """G-2148: düzeltmeden önce kümelenen dünyalarda oran %21–%38'di."""
+    answers = [ask(*shared_calm(seed, cluster), ahead=ahead, size="hard", up=False) for seed in range(300)]
+    assert np.mean([found["chance"] < 0.05 for found in answers if not found["few"]]) <= 0.09
+
+
+@pytest.mark.parametrize("cluster", [0, 0.15, 0.25], ids=["sabit", "orta", "güçlü"])
+@pytest.mark.parametrize("ahead", [0, 1])
+def test_a_planted_effect_is_found_in_every_world(ahead, cluster):
+    found = []
+    for seed in range(100):
+        cause, value = shared_calm(seed, cluster)
+        found.append(ask(cause, value + 0.5 * cause.shift(ahead).fillna(0), ahead=ahead, size="hard", up=False)["chance"] < 0.05)
+    assert np.mean(found) >= 0.8
+
+
+def test_first_week_and_a_still_target_are_measured():
+    cause, value = noise(12), noise(13)
+    cause.iloc[0] = 50  # ilk haftadan önce oynaklık bilinmez
+    assert 0 < ask(cause, value)["chance"] <= 1
+    rare = pd.Series(np.where(np.arange(len(WEEKS)) % 40 == 0, 25.0, 0.0), WEEKS)  # faiz kararı gibi: çoğu hafta hareketsiz
+    assert 0 < ask(cause, rare)["chance"] <= 1 and ask(cause, rare * 0)["chance"] == 1
+
+
 def test_questions_about_later_weeks_stop_before_the_reserved_period():
     cause, value = noise(8), noise(9)
     for ahead in (1, 4):

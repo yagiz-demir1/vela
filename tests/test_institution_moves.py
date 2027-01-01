@@ -22,6 +22,9 @@ from vela.causal import institution_moves, institution_news
     ("TR", "tcmb", "Merkez Bankası kararı sonrası borsa sert düştü", -1),
     ("JP", "abd_verileri", "Tokyo stocks end higher as cooling U.S. CPI eases rate hike concerns", 1),
     ("Gayrimenkul", "fed", "Bond yields hold near highs; 10-year yield falls after Fed", 1),  # ikinci söz kendi adından sonra
+    ("Enerji", "savas", "Oil edges up on Hormuz attacks as US emergency crude falls to lowest on record", 1),  # G-2151: düşen, depodaki miktar
+    ("Madencilik", "abd_verileri", "Gold ticks down as traders weigh U.S. jobs report", -1),
+    ("Gayrimenkul", "boj", "JGB yields inch down as investors await further BOJ policy clues", 1),
 ])
 def test_the_headline_itself_tells_the_move(area, key, title, sign):
     assert institution_moves.sign(area, key, title) == sign
@@ -47,6 +50,9 @@ def test_the_headline_itself_tells_the_move(area, key, title, sign):
     ("Madencilik", "fed", "Gold steady as dollar gains ahead of Fed"),  # yön başka bir adın
     ("Gayrimenkul", "fed", "Treasury yields steady, gold rises after Fed"),
     ("Enerji", "savas", "Oil tops $100, stocks fall on Iran war"),
+    ("US", "abd_verileri", "Stocks rally chokes more than key jobs report"),  # G-2151: yükseliş boğuldu
+    ("Madencilik", "opec", "Oil loses OPEC+ gains, gold rally falters"),
+    ("Enerji", "savas", "Oil ticks up after selloff as talks to end US-Iran war remain uncertain"),  # iki yön
     ("Otomotiv", "gumruk", "Trump tariffs hit carmakers"),  # kuralı olmayan sektör
 ])
 def test_other_headlines_tell_nothing(area, key, title):
@@ -73,6 +79,20 @@ def test_the_file_holds_only_unread_days_once_per_headline(tmp_path):
         ("Enerji", "2026-12-28", "Oil jumps as OPEC+ cuts output again", 1, 4), ("US", "2026-12-28", "Stocks soar on hopes that Fed will slow rate hikes", 1, 3)]
     assert institution_moves.kept("US", rows) == [{name: rows[1][name] for name in ("day", "time", "title", "url", "sites", "sign")}]
     assert institution_moves.kept(None, rows) == []
+
+
+def test_a_republished_headline_belongs_to_its_first_day(tmp_path):
+    """G-2151: aynı eski haber (digbycourier.ca) üç ayrı güne yazılmıştı."""
+    def day(name, *lines):
+        rows = [{"time": f"{name}T10:00", "title": title, "url": f"https://a.test/{place}", "language": "en", "sites": 1} for place, title in enumerate(lines)]
+        return {"day": name, "institutions": {"opec": {"titles": len(rows), "rows": rows}}}
+
+    old, syndicated, fresh = "Asian markets mostly rose as inflation data came in softer", "Oil edges up as attacks stoke concern", "Oil slips on talks"
+    institution_news.write(tmp_path, [day("2025-03-01", old), day("2026-12-28", old, f"{syndicated} - Economic Times"),
+                                      day("2026-12-30", old, f"{syndicated} | Peak Oil News", fresh), day("2026-12-31", old.upper(), fresh)])
+    institution_moves.write(tmp_path)
+    assert [(row["day"], row["title"]) for row in institution_moves.read(tmp_path)] == [
+        ("2026-12-28", f"{syndicated} - Economic Times"), ("2026-12-30", fresh)]
 
 
 def test_the_daily_job_renews_the_file(tmp_path, monkeypatch):
