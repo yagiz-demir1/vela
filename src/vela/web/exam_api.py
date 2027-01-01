@@ -35,7 +35,7 @@ from vela.results import history
 from vela.results.db import count_finalists
 from vela.ui.saved_strategies import strategy_name, uses_layers
 from vela.validation.cross_symbol import summarize
-from vela.validation.luck import ALPHA, chance_p_values, timing_returns
+from vela.validation.luck import ALPHA, FINAL_N_BOOT, chance_p_values, timing_returns
 from vela.validation.robustness import kept_score, label
 from vela.web.assumptions import Assumptions, native_currency
 from vela.web.batch_api import StrategyBatch
@@ -164,7 +164,7 @@ def final_chance(result: dict, cash: str) -> float | None:
     if cash == "rate" and not idle and not any(note.startswith(NO_INTEREST_NOTE) for note in result.get("notes") or []):
         return None
     timing = timing_returns(curves["equity"], curves["benchmark_equity"], idle)
-    return None if timing is None else float(chance_p_values([timing])[0])
+    return None if timing is None else float(chance_p_values([timing], n_boot=FINAL_N_BOOT)[0])
 
 
 class ExamRun:
