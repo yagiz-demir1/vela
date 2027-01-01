@@ -5,7 +5,7 @@ import json
 import numpy as np
 import pandas as pd
 import pytest
-from test_causal_headline_log import Model, _all
+from test_causal_headline_log import Model
 from test_causal_headlines import _feed
 
 from vela.causal import headline_archive, headline_log, headline_rule, prefilter, scan_health
@@ -30,18 +30,28 @@ def row(title, *, event="", kind="siyaset:secim", region="abd", important="1", d
             "seen_utc": seen or f"{day}T10:00:00Z", "model": "m", "prompt_version": headline_log.PROMPT_VERSION, **more}
 
 
-def settle(rows, prices, *, state=None, moment=MOMENT, orgs=None):
-    """→ (kalan başlıklar, durum, sayılar). `prices`: sembol → kapanışlar; `orgs` verilmezse satırlardan sayılır."""
+def judge(rows, prices=None, *, state=None, moment=MOMENT, orgs=None):
+    """→ (arşive giren başlıklar, listede kalan başlıklar, durum, sayılar). `orgs`: olay → kuruluş sayısı; verilmezse satırlardan."""
     frame = pd.DataFrame(rows)
-    count = headline_log.breadth(frame) if orgs is None else pd.Series(str(orgs), index=frame.index)
+    count = dict(zip(frame["event"], headline_log.breadth(frame).astype(int), strict=True)) | (orgs or {})
     asked = []
 
     def read(symbols):
         asked.extend(symbols)
-        return {symbol: prices[symbol] for symbol in symbols if symbol in prices}
+        return {symbol: prices[symbol] for symbol in symbols if symbol in (prices or {})}
 
-    drop, state, counts = headline_rule.settle(frame, count, state or {"since": SINCE, "kept": {}}, moment, read)
-    return list(frame.drop(index=drop)["title"]), state, {**counts, "asked": asked}
+    new, gone, state, counts = headline_rule.judge(frame, count, state, moment, read)
+    assert not set(new) & set(gone)
+    json.dumps(state)  # durum dosyaya yazılır
+    return list(frame.loc[new, "title"]), list(frame.drop(index=[*new, *gone])["title"]), state, {**counts, "asked": asked}
+
+
+def story(event, n, *, kind="sirket:sozlesme", title="Haber", day=DAY, first=0, **more):
+    """`n` kuruluşun aynı olayı yazması."""
+    return [row(f"{title} {k}", event=event, kind=kind, source=f"K{k}", day=day, **more) for k in range(first, first + n)]
+
+
+NOW = pd.Timestamp(f"{DAY} 20:00")  # haber günü: kapanış beklenmez
 
 
 # ---------- 1. adım: modelden önce ----------
@@ -87,123 +97,131 @@ def test_broken_word_file_is_refused(tmp_path):
     assert len(headline_rule.load()) > 100
 
 
-# ---------- 2. adım: iki kapanış sonra ----------
+# ---------- 2. adım: kayıt anında ----------
 
 
-def test_company_story_stays_only_when_its_stock_moved():
-    story = [row("Boeing yöneticisinin skandalı büyüyor", event="20261215-boeing", kind="diger")]
-    assert settle(story, {"BA": closes(0.03)})[0] == ["Boeing yöneticisinin skandalı büyüyor"]
-    assert settle(story, {"BA": closes(-0.03)})[0] == ["Boeing yöneticisinin skandalı büyüyor"]
-    left, _, counts = settle(story, {"BA": closes()})
-    assert left == [] and counts["settled"] == counts["removed"] == 1 and counts["kept"] == 0
+@pytest.mark.parametrize("kind, needed", [
+    ("ticaret:tarife", 5), ("sirket:birlesme", 5), ("enflasyon_yukari:us", 5), ("enerji:arz", 5),
+    ("sert_yukselis:BZ=F", 3), ("jeopolitik:catisma", 10), ("jeopolitik:yaptirim", 10)])
+def test_event_enters_with_one_row_once_enough_organisations_wrote_it(kind, needed):
+    few, enough = (story("20261215-x-event", n, kind=kind) for n in (needed - 1, needed))
+    assert judge(few, moment=NOW)[:2] == ([], [item["title"] for item in few])  # bekleme listesinde durur
+    new, left, _, counts = judge(enough, moment=NOW)
+    assert new == ["Haber 0"] and counts["added"] == 1 and counts["asked"] == []
+    assert left == ([item["title"] for item in enough[1:]] if kind.startswith("sert_") else [])
 
 
-def test_market_move_keeps_only_stories_that_three_organisations_wrote():
-    story = [row(f"Seçim sonucu {name}", event="20261215-secim", source=name) for name in "ABC"]
-    assert len(settle(story, {"^GSPC": closes(0.03)})[0]) == 1
-    assert settle(story[:2], {"^GSPC": closes(0.03)})[0] == []  # borsanın oynadığı gün her haber kalmasın
-    assert settle(story, {"^GSPC": closes()})[0] == []
+@pytest.mark.parametrize("kind", ["afet:dogal", "afet:kaza", "siyaset:protesto", "siyaset:diplomasi", "politika:duzenleme", "diger"])
+def test_news_without_an_economic_side_never_enters_however_many_wrote_it(kind):
+    assert judge(story("20261215-x-event", 30, kind=kind), moment=NOW)[0] == []
 
 
-@pytest.mark.parametrize("kind, stays", [("enflasyon_yukari:us", True), ("enerji:arz", True), ("sirket:birlesme", True),
-                                         ("ticaret:tarife", True), ("siyaset:secim", False), ("jeopolitik:catisma", False)])
-def test_widely_written_economy_and_company_stories_stay_without_a_move(kind, stays):
-    calm = {symbol: closes() for symbol in ("^GSPC", "BZ=F", "GC=F")}
-    story = [row(f"Haber {name}", event="20261215-x", kind=kind, source=name) for name in "ABC"]
-    assert len(settle(story, calm)[0]) == int(stays)
-    assert settle(story[:2], calm)[0] == []
+def test_official_economy_announcement_enters_alone_but_other_official_news_does_not():
+    fed = news.SOURCES["fed"].title
+    assert judge([row("FOMC statement", kind="politika:merkez_bankasi", source=fed)], moment=NOW)[0] == ["FOMC statement"]
+    assert judge([row("Speech on history", kind="diger", source=fed)], moment=NOW)[0] == []
 
 
-def test_commodity_body_and_official_economy_news_stay_when_their_market_moved():
+def test_later_headlines_of_an_event_that_entered_are_dropped():
+    state = judge(story("20261215-x-event", 5), moment=NOW)[2]
+    new, left, again, counts = judge(story("20261215-x-event", 4, first=5, day="2026-12-16"), state=state,
+                                     orgs={"20261215-x-event": 9}, moment=NOW + pd.Timedelta(days=1))
+    assert new == left == [] and counts["removed"] == 4 and again["done"] == ["20261215-x-event"]
+
+
+def test_split_events_of_one_story_give_one_row_a_day():
+    """Model aynı gelişmeye iki anahtar yazdı (31.12.2026, bakır vergisi)."""
+    rows = [*story("20261215-trump-refined-copper-tariff-reaction", 6, kind="ticaret:tarife", title="US copper tariff jolts refined copper"),
+            *story("20261215-us-copper-tariffs-trump", 5, kind="ticaret:tarife", title="Copper jumps after refined copper tariff"),
+            *story("20261215-japan-rate-decision", 5, kind="politika:merkez_bankasi", title="Japonya faiz kararı")]
+    rows += [row(f"Topic{k} town{k} council{k}", event=f"20261215-topic{k}-town{k}", source="A") for k in range(40)]  # günün öbür olayları
+    new, _, state, _ = judge(rows, moment=NOW)
+    assert new == ["US copper tariff jolts refined copper 0", "Japonya faiz kararı 0"]
+    assert sorted(len(topic["events"]) for topic in state["topics"]["topics"])[-2:] == [1, 2]
+
+
+def test_ongoing_story_enters_again_only_when_a_market_moved_or_far_more_organisations_wrote():
+    state = judge(story("20261215-iran-hormuz-blockade", 10, kind="jeopolitik:tehdit", title="Iran Hormuz blockade"), moment=NOW)[2]
+    later = {"state": state, "moment": NOW + pd.Timedelta(days=1)}
+    second = {"kind": "jeopolitik:tehdit", "title": "Iran Hormuz blockade", "day": "2026-12-16"}
+    assert judge(story("20261216-iran-hormuz-blockade-talks", 14, **second), **later)[0] == []
+    assert len(judge(story("20261216-iran-hormuz-blockade-talks", 15, **second), **later)[0]) == 1
+    oil = [row(f"Oil jumps {k}", event="20261215-iran-hormuz-blockade", kind="sert_yukselis:BZ=F", source=f"K{k}", day="2026-12-16") for k in range(3)]
+    assert judge(oil, **later)[0] == ["Oil jumps 0"]
+    assert judge([{**item, "source": "K0"} for item in oil], **later)[0] == []  # tek kuruluşun üç başlığı
+
+
+def test_row_is_the_first_economic_headline_of_the_first_day():
+    event = "20261214-x-event"
+    rows = [*story(event, 3, day="2026-12-15"), row("Siyasi yanı", event=event, day="2026-12-14", seen="2026-12-14T08:00:00Z"),
+            row("Önemsiz", event=event, important="0", kind="sirket:sozlesme", day="2026-12-14", seen="2026-12-14T07:00:00Z"),
+            row("Geç", event=event, kind="sirket:sozlesme", source="B", day="2026-12-14", seen="2026-12-14T12:00:00Z"),
+            row("İlk", event=event, kind="sirket:sozlesme", source="C", day="2026-12-14", seen="2026-12-14T09:00:00Z")]
+    assert judge(rows, moment=NOW)[0] == ["İlk"]
+
+
+def test_unclassified_rows_stay_in_the_list_and_filtered_ones_leave():
+    rows = [row("Boeing bekleyen", prompt_version=headline_log.WAITING, type=""), row("Boeing elenen", model=prefilter.MARK, type="", important="0")]
+    assert judge(rows)[:2] == ([], ["Boeing bekleyen"])
+
+
+# ---------- 3. adım: iki kapanış sonra kaçanı ekler ----------
+
+
+def boeing(n=3, name="20261215-boeing-layoffs", title="Boeing işten çıkarıyor", **more):
+    return story(name, n, title=title, kind="diger", **more)
+
+
+def test_missed_company_story_is_added_when_its_stock_moved_and_leaves_the_list_otherwise():
+    for jump in (0.03, -0.03):
+        new, left, _, counts = judge(boeing(), {"BA": closes(jump)})
+        assert new == ["Boeing işten çıkarıyor 0"] and left == [] and counts["by_price"] == 1
+    new, left, _, counts = judge(boeing(), {"BA": closes()})
+    assert new == left == [] and counts["removed"] == 3
+    assert judge(boeing(2), {"BA": closes(0.05)})[:2] == ([], [])  # iki kuruluş yetmez
+
+
+def test_move_of_a_regional_index_or_of_oil_does_not_add_political_news():
+    moved = {symbol: closes(0.05) for symbol in ("^GSPC", "BZ=F", "GC=F")}
+    for kind in ("siyaset:secim", "jeopolitik:catisma"):
+        new, left, _, counts = judge(story("20261215-x-event", 4, kind=kind), moved)
+        assert new == left == counts["asked"] == []
+    assert judge(story("20261215-x-event", 3, kind="enerji:arz"), moved)[0] == ["Haber 0"]
+
+
+def test_commodity_body_news_is_added_when_oil_or_gold_moved():
     body = [row("IEA sees record oil surplus", kind="yorum:beklenti", important="0", region="dunya")]
-    calm = {"^GSPC": closes(), "GC=F": closes()}
-    assert settle(body, {**calm, "BZ=F": closes(0.03)})[0] and not settle(body, {**calm, "BZ=F": closes()})[0]
-    fed = [row("FOMC statement", kind="politika:merkez_bankasi", source=news.SOURCES["fed"].title)]
-    assert settle(fed, {"^GSPC": closes(0.03)})[0] and not settle(fed, {"^GSPC": closes()})[0]
+    assert judge(body, {"GC=F": closes(), "BZ=F": closes(0.03)})[0] and not judge(body, {"GC=F": closes(), "BZ=F": closes()})[0]
 
 
-def test_one_row_per_event_is_the_first_important_one_of_the_day_that_moved():
-    story = [row("Boeing yarın", event="e", day="2026-12-14", seen="2026-12-14T09:00:00Z"),
-             row("Boeing önemsiz", event="e", important="0", seen="2026-12-15T08:00:00Z"),
-             row("Boeing geç", event="e", source="B", seen="2026-12-15T12:00:00Z"),
-             row("Boeing ilk", event="e", source="C", seen="2026-12-15T09:00:00Z")]
-    left, state, counts = settle(story, {"BA": closes(0.05, "2026-12-16")})  # yalnız 15'inin iki kapanışı içinde
-    assert left == ["Boeing ilk"] and counts["removed"] == 3
-    assert state["kept"] == {"2026-12-15T09:00:00Z boeing ilk": ["e", DAY]}
+def test_one_price_move_adds_only_the_story_most_organisations_wrote():
+    rows = [*boeing(), *boeing(4, "20261215-lufthansa-order", "Boeing siparişi")]
+    new, left, state, _ = judge(rows, {"BA": closes(0.05)})
+    assert new == ["Boeing siparişi 0"] and left == []
+    next_day = boeing(4, "20261216-faa-inspection", "Boeing denetimi", day="2026-12-16")
+    days = pd.Timestamp("2026-12-18 12:00")
+    assert judge(next_day, {"BA": closes(0.05, "2026-12-16")}, state=state, moment=days)[0] == []
+    assert judge(next_day, {"BA": closes(0.05, "2026-12-16")}, moment=days)[0] == ["Boeing denetimi 0"]
 
 
 def test_event_waits_for_two_closes_and_for_a_missing_price():
-    story = [row("Boeing haberi", event="e")]
-    left, _, counts = settle(story, {"BA": closes()}, moment=pd.Timestamp("2026-12-16 23:00"))
-    assert left and counts["settled"] == 0 and counts["asked"] == []  # ikinci kapanış henüz yok
-    left, _, counts = settle(story, {})
-    assert left and counts["no_price"] == 1 and counts["settled"] == 0  # fiyat alınamadı: silinmez
-    left, _, counts = settle(story, {"BA": closes(days=DAYS[DAYS <= DAY])})  # tatil: ikinci kapanış yok
-    assert left and counts["no_price"] == 1
-    friday = [row("Boeing cuma", event="f", day="2026-12-18")]  # cuma ve pazartesi kapanışı beklenir
-    assert settle(friday, {}, moment=pd.Timestamp("2026-12-21 23:00"))[2]["asked"] == []
-    assert settle(friday, {}, moment=pd.Timestamp("2026-12-22 01:00"))[2]["asked"] == ["BA"]
-
-
-def test_waiting_marked_and_very_old_rows_are_never_removed():
-    rows = [row("Boeing bekleyen", prompt_version=headline_log.WAITING, type=""), row("Boeing elenen", model=prefilter.MARK), row("Boeing yeni")]
-    assert settle(rows, {"BA": closes()})[0] == ["Boeing bekleyen", "Boeing elenen"]
-    late = MOMENT + pd.Timedelta(days=headline_rule.JUDGE_DAYS + 1)  # bu kadar bekleyen satır artık karara bağlanmaz
-    assert settle([rows[-1]], {"BA": closes()}, moment=late)[0] == ["Boeing yeni"]
-
-
-def test_stored_rows_from_before_the_rule_are_cleaned_by_the_same_rule():
-    """Yağız 27.12: arşivde duranlardan kurala uymayanlar da çıksın."""
-    old = {"day": "2026-12-11", "seen": "2026-12-11T10:00:00Z"}
-    rows = [row("Boeing oynattı", event="a", **old), row("Boeing'in ikinci başlığı", event="a", source="B", **old),
-            row("Oracle durgun", event="b", **old), row("Nike önemsiz", important="0", **old),
-            row("Nike elenen", model=prefilter.MARK, type="", important="0", **old),
-            row("Oracle yeni önemsiz", important="0", event="c")]
-    prices = {"BA": closes(0.05, "2026-12-11"), "ORCL": closes(), "NKE": closes(0.05, "2026-12-11")}
-    left, state, counts = settle(rows, prices)
-    assert left == ["Boeing oynattı"] and counts["removed"] == 5 and "NKE" not in counts["asked"]
-
-
-def test_later_headlines_of_a_settled_event_stay_only_if_the_price_moved_again():
-    first = [row(f"Boeing anlaşması {name}", event="e", kind="sirket:sozlesme", source=name) for name in "ABC"]
-    left, state, _ = settle(first, {"BA": closes()})
-    assert left == ["Boeing anlaşması A"]
-    calm, days = {"BA": closes(days=pd.bdate_range("2026-08-03", periods=105))}, pd.Timestamp("2026-12-22 12:00")
-    moved = {"BA": closes(0.05, "2026-12-18", pd.bdate_range("2026-08-03", periods=105))}
-    late = [first[0], row("Boeing geç toplanan", event="e", source="D"),  # ölçülen iki kapanışın içindeki başlıklar
-            row("Boeing ertesi gün", event="e", day="2026-12-16", kind="sirket:sozlesme", source="E"),
-            row("Boeing iki gün sonra", event="e", day="2026-12-17", kind="sirket:sozlesme", source="F")]
-    assert settle(late, calm, state=state, orgs=6, moment=days)[0] == ["Boeing anlaşması A"]
-    left, again, _ = settle(late, moved, state=state, orgs=6, moment=days)
-    assert left == ["Boeing anlaşması A", "Boeing iki gün sonra"] and len(again["kept"]) == 2
-    assert settle([late[0], late[3]], calm, state=again, orgs=6, moment=days)[0] == left  # verilen karar geri alınmaz
-
-
-def test_new_row_with_the_title_of_a_kept_row_is_judged_on_its_own():
-    old = row("FOMC statement", kind="politika:merkez_bankasi", source=news.SOURCES["fed"].title, day="2026-12-10")
-    state = settle([old], {"^GSPC": closes(0.05, "2026-12-10")}, state={"since": "2026-12-01T00:00:00Z", "kept": {}})[1]
-    assert len(state["kept"]) == 1
-    again = {**old, "date": DAY, "seen_utc": f"{DAY}T19:00:00Z"}
-    assert settle([again], {"^GSPC": closes()}, state=state)[0] == []
-
-
-def test_important_headline_over_the_cap_is_judged_by_its_price_after_the_rule_started():
-    over = [row("Boeing sınıra takılan", kind="sirket:sozlesme", important="0")]
-    assert settle(over, {"BA": closes(0.05)})[0] == ["Boeing sınıra takılan"] and settle(over, {"BA": closes()})[0] == []
-
-
-def test_dollar_index_counts_as_a_market_and_a_share_without_history_is_not_removed():
-    story = [row(f"Dolar endeksi sert düştü {name}", event="d", kind="sert_dusus:DX-Y.NYB", source=name) for name in "ABC"]
-    assert settle(story[:1], {"DX-Y.NYB": closes(0.05)})[0] == [] and settle(story, {"DX-Y.NYB": closes(0.05)})[0]
-    left, _, counts = settle([row("Boeing haberi")], {"BA": closes(days=DAYS[-40:])})  # normali ölçecek geçmişi yok
-    assert left and counts["no_price"] == 1
+    new, left, _, counts = judge(boeing(), {"BA": closes()}, moment=pd.Timestamp("2026-12-16 23:00"))
+    assert len(left) == 3 and counts["asked"] == []  # ikinci kapanış henüz yok
+    for prices in ({}, {"BA": closes(days=DAYS[DAYS <= DAY])}, {"BA": closes(days=DAYS[-40:])}):  # alınamadı; tatil; geçmişi kısa
+        new, left, _, counts = judge(boeing(), prices)
+        assert new == [] and len(left) == 3 and counts["no_price"] == 1
+    late = MOMENT + pd.Timedelta(days=headline_rule.JUDGE_DAYS + 1)
+    assert judge(boeing(), {}, moment=late)[1] == []  # liste sonsuza dek büyümez
+    friday = boeing(name="20261218-boeing", day="2026-12-18")  # cuma ve pazartesi kapanışı beklenir
+    assert judge(friday, {}, moment=pd.Timestamp("2026-12-21 23:00"))[3]["asked"] == []
+    assert judge(friday, {}, moment=pd.Timestamp("2026-12-22 01:00"))[3]["asked"] == ["BA"]
 
 
 def test_most_prices_unreadable_is_reported():
     names = ("Boeing", "Oracle", "Nike", "Tesla", "Netflix", "Pfizer")
-    rows = [row(f"{name} haberi", event=name) for name in names]
-    assert "6 sembolün 6" in settle(rows, {})[2]["error"]
-    assert "error" not in settle(rows[:3], {})[2]
+    rows = [row(f"{name} haberi", event=f"20261215-{name}", kind="diger", source=source) for name in names for source in "ABC"]
+    assert "6 sembolün 6" in judge(rows, {})[3]["error"]
+    assert "error" not in judge(rows[:9], {})[3]
 
 
 def test_price_reader_returns_finished_closes_and_skips_failing_symbols():
@@ -225,37 +243,106 @@ def test_price_reader_returns_finished_closes_and_skips_failing_symbols():
 # ---------- tarama ----------
 
 
-def _scan(folder, pages, when, prices, model=None):
+def _stored(folder):
+    """Genel kaydın satırları (bekleme listesi hariç)."""
+    return pd.concat([pd.DataFrame(columns=list(headline_log.ALL_COLUMNS)),
+                      *(headline_log.load(path, headline_log.ALL_COLUMNS) for path in headline_log._all_files(folder))], ignore_index=True)
+
+
+def _scan(folder, pages, when, prices, model=None, **options):
     feeds = tuple(news.Source(code, title, "US", url=f"https://{code}.example/rss") for code, title in (("bir", "Bir"), ("iki", "İki"), ("uc", "Üç")))
-    return headline_log.update(folder, model or Model(kinds={"boeing": "sirket:sozlesme"}), today=when, feeds=feeds, discard=True, prices=prices,
+    return headline_log.update(folder, model or Model(kinds={"boeing": "sirket:sozlesme"}), today=when, feeds=feeds, discard=True, prices=prices, **options,
                                fetch=lambda url: _feed(*pages.get(url.split("/")[2].split(".")[0], ())))
 
 
-def test_scan_does_not_ask_or_store_unrelated_headlines_and_removes_quiet_events_after_two_closes(tmp_path):
+def _list(folder):
+    return list(headline_log.load(folder / headline_log.WAITING_FILE, headline_log.ALL_COLUMNS)["title"])
+
+
+DEAL = ("Boeing yeni anlaşma imzaladı", "Boeing dev anlaşmayı duyurdu", "Boeing anlaşması tamam")
+
+
+def _deal(*, day="2026-12-15 09:00", codes=("bir", "iki", "uc")):
+    return {code: [(title, f"https://{code}.example/1", day)] for code, title in zip(codes, DEAL, strict=False)}
+
+
+def _model(**more):
+    return Model(kinds={"boeing": "sirket:sozlesme"}, events={"boeing": "boeing-new-deal", "fed": "fed-rate-hike"}, **more)
+
+
+def test_scan_stores_only_what_passes_the_rule_and_the_archive_never_sees_the_list(tmp_path, monkeypatch):
+    monkeypatch.setattr(headline_rule, "ECONOMY_ORGS", 3)
     kayit, arsiv = tmp_path / "kayit", tmp_path / "arsiv"
-    start = pd.Timestamp("2026-12-15 12:00")
-    pages = {"bir": [("Boeing yeni anlaşma imzaladı", "https://bir.example/1", "2026-12-15 09:00"),
-                     ("Fed faizi artırdı", "https://bir.example/2", "2026-12-15 09:00"),
-                     ("Kayıp çocuk ormanda bulundu", "https://bir.example/3", "2026-12-15 09:00")]}
-    model = Model(kinds={"boeing": "sirket:sozlesme"}, events={"boeing": "boeing-new-deal", "fed": "fed-rate-hike"})
-    before = headline_log.update(kayit, model, today=start - pd.Timedelta(hours=8), feeds=(news.Source("bir", "Bir", "US", url="https://bir.example/rss"),),
-                                 fetch=lambda url: _feed(("Boeing hissesi sert düştü", "https://bir.example/0", "2026-12-14 20:00")), discard=True)
-    assert "rule" not in before and "not_asked" not in before  # kural kapalıyken eski davranış
+    pages = _deal(codes=("bir", "iki"))
+    pages["bir"] += [("Fed faizi artırdı", "https://bir.example/2", "2026-12-15 09:00"),
+                     ("Kayıp çocuk ormanda bulundu", "https://bir.example/3", "2026-12-15 09:00")]
+    model, start = _model(), pd.Timestamp("2026-12-15 12:00")
     first = _scan(kayit, pages, start, lambda symbols: {}, model)
-    assert first["not_asked"] == 1 and first["stored"] == 2 and "Kayıp" not in model.prompts[-1]
-    assert first["rule"] == {"settled": 0, "kept": 0, "removed": 0, "no_price": 0}
-    assert _scan(kayit, pages, start + pd.Timedelta(hours=4), lambda symbols: {}, model)["new"] == 0  # yeniden sorulmaz
+    assert first["not_asked"] == 1 and "Kayıp" not in model.prompts[-1]
+    assert first["added"] == first["rule"]["added"] == 0 and first["rule"]["waiting"] == 3
+    assert len(_list(kayit)) == 3 and not headline_log._all_files(kayit)
     headline_log.archive(kayit, arsiv, allow_shrink=0)
-    prices = {"BA": closes(0.05, "2026-12-14"), "^GSPC": closes(), "GC=F": closes()}
-    done = _scan(kayit, pages, pd.Timestamp("2026-12-17 12:00"), lambda symbols: prices, model)
-    assert done["rule"]["removed"] == 2 and list(_all(kayit)["title"]) == ["Boeing hissesi sert düştü"]
-    assert list(headline_log.load(kayit / headline_log.FILE)["title"]) == ["Boeing hissesi sert düştü"]
-    assert list(headline_log.load(kayit / headline_log.RECENT_FILE)["title"]) == ["Boeing hissesi sert düştü"]
+    assert headline_archive.read(arsiv).empty
+    pages["uc"] = _deal()["uc"]
+    second = _scan(kayit, pages, start + pd.Timedelta(hours=4), lambda symbols: {}, model)
+    assert second["new"] == second["added"] == second["total"] == 1 and _list(kayit) == ["Fed faizi artırdı"]
+    assert list(_stored(kayit)["title"]) == [DEAL[0]] == list(headline_log.load(kayit / headline_log.FILE)["title"])
+    assert list(headline_log.load(kayit / headline_log.RECENT_FILE)["title"]) == [DEAL[0]]
+    headline_log.archive(kayit, arsiv, allow_shrink=0)
+    stored = headline_archive.read(arsiv)
+    assert list(stored["title"]) == [DEAL[0]] and list(stored["orgs"]) == ["3"] and scan_health.load(kayit)["drops"] == 0
     traces = (kayit / headline_log.TRACE_FILE).read_text(encoding="utf-8")
-    assert "boeing-new-deal" in traces and "imzaladı" not in traces
-    drops = scan_health.load(kayit)["drops"]
-    assert drops == 2 and headline_log.archive(kayit, arsiv, allow_shrink=drops)
-    assert headline_archive.read_manifest(arsiv)["rows"] == 1
+    assert "boeing-new-deal" in traces and "duyurdu" not in traces
+    asked = len(model.prompts)
+    assert _scan(kayit, pages, start + pd.Timedelta(hours=8), lambda symbols: {}, model)["new"] == 0 and len(model.prompts) == asked
+
+
+def test_first_scan_with_the_rule_judges_the_rows_already_stored(tmp_path, monkeypatch):
+    """G-2222: birikmiş satırlar da aynı kuraldan geçer."""
+    monkeypatch.setattr(headline_rule, "ECONOMY_ORGS", 3)
+    kayit, arsiv, pages = tmp_path / "kayit", tmp_path / "arsiv", _deal()
+    pages["bir"].append(("Fed faizi artırdı", "https://bir.example/2", "2026-12-15 09:00"))
+    start = pd.Timestamp("2026-12-15 12:00")
+    _scan(kayit, pages, start, None, _model())
+    headline_log.archive(kayit, arsiv, allow_shrink=0)
+    assert len(_stored(kayit)) == headline_archive.read_manifest(arsiv)["rows"] == 4
+    past = tmp_path / "arsiv" / "haber-olaylari-2022-01.parquet"  # elle onaylanan eski aylar kayıtta yoktur, dokunulmaz
+    headline_archive.add(arsiv, pd.DataFrame([row("Eski onaylı haber", day="2022-01-10")]))
+    before = past.read_bytes()
+    done = _scan(kayit, pages, start + pd.Timedelta(hours=4), lambda symbols: {}, _model())
+    assert done["added"] == done["total"] == 1 and list(_stored(kayit)["title"]) == [DEAL[0]] and _list(kayit) == ["Fed faizi artırdı"]
+    headline_log.archive(kayit, arsiv, allow_shrink=scan_health.load(kayit)["drops"])
+    assert sorted(headline_archive.read(arsiv)["title"]) == [DEAL[0], "Eski onaylı haber"] and past.read_bytes() == before
+
+
+def test_archive_follows_the_first_scan_with_the_rule_and_leaves_older_months_alone(tmp_path, monkeypatch):
+    """Arşivde hiçbir satırı kalmayan ay içerik listesinden çıkar; kaydın bilmediği eski aylara dokunulmaz; koruma takılmaz."""
+    kayit, arsiv = tmp_path / "kayit", tmp_path / "arsiv"
+    old = pd.DataFrame([row("Eski onaylı haber", seen="2024-03-05T10:00:00Z", day="2024-03-05")])
+    headline_archive.add(arsiv, old)
+    _scan(kayit, _deal(), pd.Timestamp("2026-12-15 08:00"), None, _model())
+    headline_log.archive(kayit, arsiv)
+    assert headline_archive.read_manifest(arsiv)["rows"] == 4
+    _scan(kayit, _deal(), pd.Timestamp("2026-12-15 12:00"), lambda symbols: {}, _model())
+    with pytest.raises(headline_archive.Shrunk, match="3 satır yerine 0"):
+        headline_log.archive(kayit, arsiv, allow_shrink=2)
+    headline_log.archive(kayit, arsiv, allow_shrink=scan_health.load(kayit)["drops"])
+    assert list(headline_archive.read_manifest(arsiv)["files"]) == ["haber-olaylari-2024-03.parquet"]
+    assert list(headline_archive.read(arsiv)["title"]) == ["Eski onaylı haber"] and headline_archive.verify(arsiv) == []
+
+
+def test_batch_answers_are_judged_from_the_list(tmp_path, monkeypatch):
+    """Gerçek taramadaki yol: yeni başlık listede cevabını bekler, cevap gelince karar verilir."""
+    from test_causal_wiki_log import Jobs
+
+    monkeypatch.setattr(headline_rule, "ECONOMY_ORGS", 3)
+    jobs, live, start = Jobs(), Model(), pd.Timestamp("2026-12-15 12:00")
+    first = _scan(tmp_path, _deal(), start, lambda symbols: {}, live, batch=jobs, defer=True)
+    assert first["waiting"] == first["batch"]["sent"] == 3 and first["stale"] == 0 and len(_list(tmp_path)) == 3
+    jobs.finish("batches/is-1", model=_model())
+    done = _scan(tmp_path, _deal(), start + pd.Timedelta(hours=4), lambda symbols: {}, live, batch=jobs, defer=True)
+    assert done["batch"]["collected"] == 3 and done["added"] == 1 and live.prompts == []
+    assert list(_stored(tmp_path)["title"]) == [DEAL[0]] and _list(tmp_path) == []
 
 
 def test_sources_whose_headline_was_not_asked_still_count_for_the_event(tmp_path):
@@ -269,40 +356,41 @@ def test_sources_whose_headline_was_not_asked_still_count_for_the_event(tmp_path
     pages["uc"] = [("Istanbul mayor arrested in dawn raid", "https://uc.example/1", "2026-12-15 13:00")]
     _scan(tmp_path, pages, pd.Timestamp("2026-12-15 16:00"), lambda symbols: {}, model)
     _scan(tmp_path, pages, pd.Timestamp("2026-12-15 20:00"), lambda symbols: {}, model)
-    rows = _all(tmp_path)
+    rows = headline_log.load(tmp_path / headline_log.WAITING_FILE, headline_log.ALL_COLUMNS)
     assert list(headline_log.breadth(rows, headline_log._traces(tmp_path))) == ["3"] and len(rows) == 1
 
 
-def test_scan_remembers_when_the_rule_started_and_what_it_kept(tmp_path):
-    pages = {"bir": [("Boeing yeni anlaşma imzaladı", "https://bir.example/1", "2026-12-15 09:00")]}
-    start = pd.Timestamp("2026-12-15 12:00")
-    _scan(tmp_path, pages, start, lambda symbols: {})
-    assert scan_health.load(tmp_path)["rule"] == {"since": "2026-12-15T12:00:00Z", "kept": {}}
-    assert _scan(tmp_path, pages, pd.Timestamp("2026-12-17 12:00"), lambda symbols: {"BA": closes(0.05)})["rule"]["kept"] == 1
+def test_state_survives_a_scan_without_the_rule(tmp_path):
+    _scan(tmp_path, _deal(), pd.Timestamp("2026-12-15 12:00"), lambda symbols: {}, _model())
     state = json.loads((tmp_path / scan_health.FILE).read_text(encoding="utf-8"))["rule"]
-    assert state["since"] == "2026-12-15T12:00:00Z" and list(state["kept"]) == ["2026-12-15T12:00:00Z boeing yeni anlasma imzaladi"]
-    headline_log.update(tmp_path, Model(), today=pd.Timestamp("2026-12-17 16:00"), fetch=lambda url: _feed(*pages["bir"]),
-                        feeds=(news.Source("bir", "Bir", "US", url="https://bir.example/rss"),))  # kuralsız tarama durumu silmez
+    assert [topic["events"] for topic in state["topics"]["topics"]] == [["20261215-boeing-new-deal"]]
+    _scan(tmp_path, _deal(), pd.Timestamp("2026-12-15 16:00"), None)
     assert scan_health.load(tmp_path)["rule"] == state
 
 
-def test_failure_while_judging_keeps_the_new_headlines_and_is_reported(tmp_path):
-    pages = {"bir": [("Boeing yeni anlaşma imzaladı", "https://bir.example/1", "2026-12-15 09:00")]}
-    _scan(tmp_path, pages, pd.Timestamp("2026-12-15 12:00"), lambda symbols: {})
-    pages["bir"].append(("Fed faizi artırdı", "https://bir.example/2", "2026-12-17 09:00"))
+def test_failure_while_judging_keeps_the_new_headlines_and_is_reported(tmp_path, monkeypatch):
+    def broken(*args):
+        raise RuntimeError("karar yolu bozuk")
 
-    def broken(symbols):
-        raise RuntimeError("fiyat yolu bozuk")
-
-    summary = _scan(tmp_path, pages, pd.Timestamp("2026-12-17 12:00"), broken)
-    assert "fiyat yolu bozuk" in summary["rule"]["error"] and summary["stored"] == 1 and len(_all(tmp_path)) == 2
+    monkeypatch.setattr(headline_rule, "judge", broken)
+    summary = _scan(tmp_path, _deal(), pd.Timestamp("2026-12-15 12:00"), lambda symbols: {}, _model())
+    assert "karar yolu bozuk" in summary["rule"]["error"] and len(_list(tmp_path)) == 3 and _stored(tmp_path).empty
 
 
 def test_word_list_that_selects_almost_nothing_sends_every_headline_and_reports_it(tmp_path, monkeypatch):
     monkeypatch.setattr(headline_rule, "worth_asking", lambda rows, pool: [k < 2 for k in range(len(rows))])
     pages = {"bir": [(f"Petrol haberi {k}", f"https://bir.example/{k}", "2026-12-15 09:00") for k in range(50)]}
     summary = _scan(tmp_path, pages, pd.Timestamp("2026-12-15 12:00"), lambda symbols: {})
-    assert "yalnız 2" in summary["filter_error"] and summary["not_asked"] == 0 and summary["stored"] == 50
+    assert "yalnız 2" in summary["filter_error"] and summary["not_asked"] == 0 and summary["rule"]["waiting"] == 50
+
+
+def test_unreadable_word_list_asks_every_headline_and_is_reported(tmp_path, monkeypatch):
+    def broken(rows, pool):
+        raise ValueError("söz yok")
+
+    monkeypatch.setattr(headline_rule, "worth_asking", broken)
+    summary = _scan(tmp_path, _deal(), pd.Timestamp("2026-12-15 12:00"), lambda symbols: {}, _model())
+    assert "söz yok" in summary["filter_error"] and len(_list(tmp_path)) == 3
 
 
 def test_main_turns_the_rule_on_logs_its_counts_and_goes_red_when_it_cannot_run(tmp_path, monkeypatch):
@@ -326,7 +414,7 @@ def test_main_turns_the_rule_on_logs_its_counts_and_goes_red_when_it_cannot_run(
         raise ValueError("söz yok")
 
     monkeypatch.setattr(headline_rule, "load", broken)
-    assert headline_log.main(["--klasor", str(tmp_path)]) == 1 and given[-1]["prices"] is None
+    assert headline_log.main(["--klasor", str(tmp_path)]) == 1 and given[-1]["prices"] is headline_rule.read_prices  # söz listesi bozukken de süzülür
     frame = pd.read_csv(tmp_path / scan_health.RUN_FILE, dtype=str, keep_default_na=False)
     assert list(frame["not_asked"]) == ["70", "", ""] and list(frame["removed"]) == ["9", "0", ""]
     assert list(frame["error"]) == ["", "fiyat yok", "ValueError: söz yok"]
