@@ -16,3 +16,6 @@ Ayar penceresinden kaydedilen ya da "hep bu ayarlarla ekle" ile gelen renk deği
 `sayfa.py` yalnız Türkçe "Yükleniyor…" yazısını tanıyordu; öteki dillerde sayfa kurulmadan "hazır" sayılıyor, ilk tıklama
 boşa gidiyordu (`test_english_window_finds_both_names` bir kez düştü; sembol isteği 2,5 sn geciktirilince her seferinde düşer).
 Yükleme ve hacim yazılarının üç dildeki hali tanınır, `test_ready_wait_knows_the_page_language` bunu korur.
+
+`test_old_tab_does_not_leave_its_settings_to_the_next_person` GitHub'da bir kez düştü. Sayfa doğru yenileniyordu; test, yenilenen
+sayfanın bütünüyle yüklenmesini bekliyordu ve bu aşırı yükte 7–15 saniye sürüyor (40 denemede ölçüldü). Artık yenilenmenin başlaması beklenir.
