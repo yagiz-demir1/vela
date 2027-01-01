@@ -43,7 +43,7 @@ from pathlib import Path
 import pandas as pd
 
 from vela.data import fx_close, market_close, old_prices, pack, parquet_file
-from vela.data.loader import own_days
+from vela.data.loader import own_days, real_sessions
 from vela.data.atomic import atomic_write_text, atomic_write_with
 from vela.data.history import DEFAULT_START as START, history_start, lacks_early_years
 from vela.data.quality import clean_prices, without_stray_closes
@@ -285,7 +285,8 @@ def _with_old_prices(out_dir: str | Path, prices: dict[str, pd.DataFrame]
     hata özette görünür ve iş akışını kırmızı yapar. Başıboş kapanışlar da düzelir (G-1067)."""
     prices = {symbol: without_stray_closes(symbol, df) for symbol, df in prices.items()}
     try:
-        return *old_prices.apply(prices, old_prices.read(Path(out_dir) / old_prices.HISTORY_FILE)), ""
+        used, spliced = old_prices.apply(prices, old_prices.read(Path(out_dir) / old_prices.HISTORY_FILE))
+        return {symbol: real_sessions(symbol, df) for symbol, df in used.items()}, spliced, ""  # G-2120: ikinci kaynakta da var
     except Exception as error:
         return prices, {}, f"{type(error).__name__}: {error}"
 
