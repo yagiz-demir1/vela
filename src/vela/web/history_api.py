@@ -23,6 +23,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
+from vela.research import exam
 from vela.research import store as research_store
 from vela.research.chance import latest_chances
 from vela.research.param_grid import code_params, with_params
@@ -158,6 +159,30 @@ def seen_along(results_db: str, origin: str | None) -> set[str]:
         except KeyError:
             break
         origin = record.get("origin")
+    return seen
+
+
+def seen_with(results_db: str, code: str) -> set[str]:
+    """G-2248: aynı kuralların (`exam.idea`: ad, ayar değeri ve yazım fark etmez) daha önce ölçüldüğü semboller, sonuçlar birbirine
+    bağlı olmasa da. Çapraz testler girmez: kendi listeleri yinelenebilsin, elle çıkarılan semboller kalıcı olmasın."""
+    wanted = exam.idea(code)
+    seen: set[str] = set()
+    for number, text in history.codes(results_db, skip="capraz"):
+        if exam.idea(text) == wanted:
+            try:
+                seen.update(seen_symbols({**history.get_result(results_db, number), "detail": history.result_detail(results_db, number)}))
+            except KeyError:  # bu sırada silindi
+                continue
+    matched: set[int] = set()
+    for session_id, text in research_store.measured_codes(results_db):
+        if session_id in matched or exam.idea(text) != wanted:
+            continue
+        matched.add(session_id)
+        try:
+            session = research_store.get_session(results_db, session_id)
+        except KeyError:
+            continue
+        seen.update(session["universe"], session["former"] or [])
     return seen
 
 

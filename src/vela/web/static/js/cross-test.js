@@ -316,7 +316,7 @@ function listFigure({ list, data, error }) {
 }
 
 const STRIP = { width: 400, height: 44, reach: 190, edge: 0.2 }; // reach: yılda `edge` farkın ortadan uzaklığı; ötesi kenarda durur
-const lead = (item) => (isMissing(item.sharpe) ? null : item.edge ?? null);
+const lead = (item) => (isMissing(item.sharpe) && item.total_return !== -1 ? null : item.edge ?? null); // hemen batanın Sharpe'ı yoktur, kaybı vardır
 const wins = (item) => lead(item) > 0;
 
 /** Her sembol bir nokta: ortadaki çizginin sağında strateji, solunda al-tut daha iyi (aynı riskte yıllık fark). */
@@ -366,7 +366,7 @@ function notes() {
     if (!data) continue;
     const { cross } = data;
     if (cross.discovery.tested) {
-      items.push(`${list}: fikrin bulunduğu ${cross.discovery.tested} sembol sayılmadı (${cross.discovery.beat} tanesinde al-tut'u yendi).`);
+      items.push(`${list}: fikrin daha önce denendiği ${cross.discovery.tested} sembol sayılmadı (${cross.discovery.beat} tanesinde al-tut'u yendi).`);
     }
     for (const text of (data.notes ?? []).filter(isDefaultStart)) items.push(`${list}: ${text}`);
     for (const text of listWarnings(data)) items.push(`${list}: ${text}`);

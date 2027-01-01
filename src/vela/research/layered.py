@@ -56,33 +56,53 @@ class LayeredBook:
                   removed: dict[str, tuple[np.ndarray, np.ndarray]] | None = None) -> pd.DataFrame:
         """Portföyün `returns` ve `equity` serisi. `inside`: gün × sembol, o gün sayılıyor mu (fiyatı var, listenin üyesi).
         `removed`: en iyi işlemler olmasaydı; sembol → (hesaptan çıkarılacak günlük getiri, gün × katman o pozisyon yok mu)."""
-        daily, resize = {}, {}
-        for symbol, run in self.symbol_runs(cost_multiple).items():
-            gain, gone = (removed or {}).get(symbol, (None, None))
-            daily[symbol] = self._measured(symbol, run, gain)
-            kept = run.resize if gone is None else np.where(gone, 0.0, run.resize)
-            resize[symbol] = pd.Series(kept.sum(axis=1), index=run.returns.index)
-        table = pd.DataFrame(daily).reindex(index=inside.index, columns=inside.columns).fillna(0.0)
+        runs, table = self.symbol_runs(cost_multiple), self._daily(inside, cost_multiple, removed)
         returns = (table * self._shares(inside)).sum(axis=1)
+        resize = {symbol: run.resize if symbol not in (removed or {}) else np.where(removed[symbol][1], 0.0, run.resize)
+                  for symbol, run in runs.items()}
         # Borsası kapalı günde de pay eşitlenir (portföy motorundaki gibi): son bilinen maliyet
-        rates = pd.DataFrame(resize).reindex(index=inside.index, columns=inside.columns).ffill().fillna(0.0)
-        returns = (1.0 + returns) * (1.0 - self._equalising_cost(inside, table, rates)) - 1.0
+        rates = pd.DataFrame({symbol: pd.Series(resize[symbol].sum(axis=1), run.returns.index) for symbol, run in runs.items()})
+        rates = rates.reindex(index=inside.index, columns=inside.columns).ffill().fillna(0.0)
+        moved, _ = self._equalised(inside, table)
+        returns = (1.0 + returns) * (1.0 - (moved * rates).sum(axis=1)) - 1.0
         if self.cash is not None:
             empty = ~inside.shift(1, fill_value=False).any(axis=1)
             returns = returns.where(~empty | inside.any(axis=1), self.cash)
         return pd.DataFrame({"returns": returns, "equity": (1.0 + returns).cumprod()})
 
-    def _equalising_cost(self, inside: pd.DataFrame, table: pd.DataFrame, rates: pd.DataFrame) -> pd.Series:
-        """Hesapların kayan paylarını kapanışta yeniden eşitlemenin maliyeti, sermayeye oran (G-2129, portföy motorundaki
-        gibi). `table`: hesapların günlük getirisi; `rates`: hesabı büyütüp küçültmenin maliyet oranı
-        (`LayerRun.resize`). Listeye o gün giren ya da çıkan sembolün alım satımı kendi hesabındadır."""
+    def _daily(self, inside: pd.DataFrame, cost_multiple: float = 1.0,
+               removed: dict[str, tuple[np.ndarray, np.ndarray]] | None = None) -> pd.DataFrame:
+        """Hesapların günlük getirisi `inside`ın günlerinde, ölçüm parasında."""
+        daily = {symbol: self._measured(symbol, run, (removed or {}).get(symbol, (None, None))[0])
+                 for symbol, run in self.symbol_runs(cost_multiple).items()}
+        return pd.DataFrame(daily).reindex(index=inside.index, columns=inside.columns).fillna(0.0)
+
+    @staticmethod
+    def _equalised(inside: pd.DataFrame, table: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+        """Kayan payları kapanışta yeniden eşitlemek için hesaplara giren ya da çıkan para (G-2129, portföy motorundaki
+        gibi) ve hesapların eşitlenmiş payı; ikisi de portföyün sermayesine oran. `table`: hesapların günlük getirisi.
+        Listeye o gün giren ya da çıkan sembolün alım satımı kendi hesabındadır."""
         before = inside.shift(1, fill_value=False)
         held = before.div(before.sum(axis=1).replace(0, np.nan), axis=0).fillna(0.0)
         drifted = held * (1.0 + table)
         drifted = drifted.div(drifted.sum(axis=1).where(lambda total: total > 0), axis=0).fillna(0.0)
         target = inside.div(inside.sum(axis=1).replace(0, np.nan), axis=0).fillna(0.0)
-        moved = (target - drifted).abs().where(inside & before, 0.0)
-        return (moved * rates).sum(axis=1)
+        return (target - drifted).abs().where(inside & before, 0.0), target
+
+    def _trade_costs(self, inside: pd.DataFrame | None) -> dict[str, np.ndarray]:
+        """Sembol → gün × katman: eşitlemenin maliyeti, hesabın o günkü sermayesine oran (G-2242). Borsası kapalı günün
+        maliyeti son işlem gününe yazılır. Tek hesap ya da `inside` yoksa eşitleme olmaz: boş."""
+        if inside is None or len(self.accounts) < 2:
+            return {}
+        moved, target = self._equalised(inside, self._daily(inside))
+        part = moved.div(target.where(target > 0)).fillna(0.0)
+        costs = {}
+        for symbol, run in self.symbol_runs().items():
+            days = run.returns.index
+            at = days.searchsorted(inside.index, side="right") - 1
+            own = np.bincount(at[at >= 0], weights=part[symbol].to_numpy()[at >= 0], minlength=len(days))
+            costs[symbol] = own[:, None] * run.resize
+        return costs
 
     def _measured(self, symbol: str, run: LayerRun, removed: np.ndarray | None = None) -> pd.Series:
         """Sembolün hesabının günlük getirisi ölçüm parasında; `removed`: çıkarılacak günlük getiri (yerel parada)."""
@@ -104,17 +124,18 @@ class LayeredBook:
     def trade_count(self) -> int:
         return sum(len(run.trades) for run in self.symbol_runs().values())
 
-    def trade_returns(self) -> list[float]:
-        """Bütün işlemlerin getirisi (`trade_gains`: maliyet ve büyüklük dahil)."""
-        return [gain for run in self.symbol_runs().values() for gain in trade_gains(run)]
+    def trade_returns(self, inside: pd.DataFrame | None = None) -> list[float]:
+        """Bütün işlemlerin getirisi (`trade_gains`: maliyet ve büyüklük dahil; `inside` verilirse payları eşitlemenin de)."""
+        costs = self._trade_costs(inside)
+        return [gain for symbol, run in self.symbol_runs().items() for gain in trade_gains(run, costs.get(symbol))]
 
-    def trade_list(self) -> dict:
+    def trade_list(self, inside: pd.DataFrame | None = None) -> dict:
         """Rapordaki işlem listesi (G-1820, `report_parts.trade_rows` biçiminde); getiri maliyet ve büyüklük dahildir.
         Son gün hâlâ süren işlem açıktır (çıkışı None); son gün kapanan değildir (G-1765)."""
-        rows = []
+        rows, costs = [], self._trade_costs(inside)
         for symbol, run in self.symbol_runs().items():
-            days = run.returns.index
-            for (at, start, end), gain, (worst, _) in zip(run.trades, trade_gains(run), trade_extremes(run)):
+            days, paid = run.returns.index, costs.get(symbol)
+            for (at, start, end), gain, (worst, _) in zip(run.trades, trade_gains(run, paid), trade_extremes(run, paid)):
                 open_ = end == len(days) - 1 and (at, start) in run.stats["open"]
                 rows.append([symbol, days[start].date().isoformat(), None if open_ else days[end].date().isoformat(),
                              int(end - start), finite_or_none(round(float(gain), 6)), finite_or_none(round(worst, 6))])
@@ -122,8 +143,7 @@ class LayeredBook:
         return {"total": len(rows), "net": True, "rows": newest}
 
     def win_rate(self) -> float | None:
-        gains = self.trade_returns()
-        return sum(gain > ZERO_RETURN for gain in gains) / len(gains) if gains else None
+        return _won(self.trade_returns())
 
     def without_best(self, inside: pd.DataFrame) -> dict:
         """G-1012'nin karşılığı: en çok kazandıran işlemlerin katkısı çıkarılınca getiri. Spotta kaçırılan faiz geri eklenir;
@@ -131,19 +151,22 @@ class LayeredBook:
         sayılmaz: o tek bir isabet değil, stratejinin kendisidir."""
         found = []
         for symbol, run in self.symbol_runs().items():
+            still_open, last = set(run.stats["open"]), len(run.returns) - 1
             gains = self._net_contributions(symbol, run)
             totals = np.vstack([np.zeros(gains.shape[1]), np.cumsum(gains, axis=0)])
-            found += [(totals[end + 1, at] - totals[first, at], symbol, at, first, end) for at, first, end in trade_days(run)
-                      if 2 * (end - first) <= len(run.returns)]
+            # Elde tutulan kapanışlar: açılıştan kapanıştan önceki güne; son gün hâlâ açıksa son gün de (o gün de eşitlenir)
+            found += [(totals[end + 1, at] - totals[first, at], symbol, at, first, end,
+                       slice(start, end + (end == last and (at, start) in still_open)))
+                      for (at, first, end), (_, start, _) in zip(trade_days(run), run.trades) if 2 * (end - first) <= len(run.returns)]
         best = [row for row in sorted(found, key=lambda row: -row[0])[:BEST_TRADES] if row[0] > 0]
         report = {"count": BEST_TRADES, "trades": len(found), "total_return": None, "annual_return": None}
         if len(found) <= BEST_TRADES:
             return report
         removed: dict[str, tuple[np.ndarray, np.ndarray]] = {}
-        for _, symbol, at, first, end in best:
+        for _, symbol, at, first, end, held in best:
             run = self.symbol_runs()[symbol]
             out, gone = removed.setdefault(symbol, (np.zeros(len(run.returns)), np.zeros(run.resize.shape, dtype=bool)))
-            gone[first:end, at] = True  # kapanış gününün sonunda pozisyon zaten yok
+            gone[held, at] = True
             out[first:end + 1] += self._net_contributions(symbol, run)[first:end + 1, at]
         metrics = equity_metrics(self.portfolio(inside, removed=removed)["equity"])
         return {**report, **{key: finite_or_none(metrics[key]) for key in ("total_return", "annual_return")}}
@@ -169,25 +192,27 @@ class LayeredBook:
                 inside: pd.DataFrame | None = None) -> dict:
         """`report_details`in işlem ve sembol alanları. Sembol satırında getiri sembolün kendi hesabıdır (faiz ve maliyet
         dahil; ölçüm parasında, sembolün sayıldığı günlerde); piyasada kalma: en az bir katmanın hedefi olan günler, sembolün sayıldığı günlere oranla."""
-        rows, lengths, active = [], [], {}
+        rows, lengths, active, returns, costs = [], [], {}, [], self._trade_costs(inside)
         for symbol, run in self.symbol_runs().items():
-            gains = trade_gains(run)
-            won = int((gains > ZERO_RETURN).sum())
+            gains = trade_gains(run, costs.get(symbol))
+            returns += gains.tolist()
             held = active_days(self.accounts[symbol].legs)
             active[symbol] = pd.Series(held, index=run.returns.index)
             lengths += [end - start for _, start, end in run.trades]
-            rows.append({"symbol": symbol, "trades": len(gains), "win_rate": won / len(gains) if len(gains) else None,
+            rows.append({"symbol": symbol, "trades": len(gains), "win_rate": _won(gains),
                          "strategy": finite_or_none(self._symbol_return(symbol, run, inside)),
                          "buy_hold": buy_hold(symbol, closes[symbol].dropna()),
                          "exposure": float(held.sum() / max(self._counted(symbol, inside).sum(), 1)), "days_held": int(held.sum())})
         return {"exposure": float(pd.DataFrame(active).reindex(closes.index).eq(True).any(axis=1).mean()),
-                "win_rate": self.win_rate(),
+                "win_rate": _won(returns),
                 "avg_hold_days": float(np.mean(lengths)) if lengths else None, "symbols": rows}
 
     def report(self, inside: pd.DataFrame | None = None) -> dict:
         """`layers` alanı: katman satırları (sembollerin ortalaması), teminat çağrıları, en yüksek kaldıraç, opsiyonsuz günler."""
         runs = self.symbol_runs()
-        tables = [layer_report(run, self.accounts[symbol].legs, self._counted(symbol, inside)) for symbol, run in runs.items()]
+        costs = self._trade_costs(inside)
+        tables = [layer_report(run, self.accounts[symbol].legs, self._counted(symbol, inside), costs.get(symbol))
+                  for symbol, run in runs.items()]
         rows = tables[0] if len({tuple(row["kind"] for row in table) for table in tables}) == 1 else []
         rows = [{key: _mean([table[at].get(key) for table in tables]) for key in row} for at, row in enumerate(rows)]
         calls = sorted((day, symbol) for symbol, run in runs.items() for day in run.stats["margin_calls"])
@@ -196,6 +221,11 @@ class LayeredBook:
                 "peak_leverage": max(run.stats["peak_leverage"] for run in runs.values()),
                 "waiting_days": sum(run.stats["waiting"] for run in runs.values()),
                 "ruined": [{"date": run.stats["ruined"], "symbol": symbol} for symbol, run in runs.items() if run.stats["ruined"]]}
+
+
+def _won(gains) -> float | None:
+    """Kazanan işlemlerin payı; işlem yoksa None."""
+    return sum(gain > ZERO_RETURN for gain in gains) / len(gains) if len(gains) else None
 
 
 def _mean(values: list):

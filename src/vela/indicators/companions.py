@@ -18,7 +18,7 @@ import pandas as pd
 
 from vela.data import breadth, yahoo_errors
 from vela.indicators import genislik, relative, sector
-from vela.indicators.timeframe import PERIOD_RULES, higher_bars
+from vela.indicators.periods import PERIOD_RULES
 
 INDEX_INDICATORS = ("goreli_guc", "endeks_fark", "endeks_beta", "endeks_korelasyon")
 # G-1502, G-1692: gösterge → okuduğu semboller
@@ -118,6 +118,8 @@ class StrictLoader:
         if timeframe not in PERIOD_RULES:
             return frame
         if not self.own_bars:
+            from vela.indicators.timeframe import higher_bars  # timeframe → registry → bu modül: başta alınırsa döngü olur
+
             return higher_bars(frame, timeframe)
         known = frame.dropna(subset=["close"])
         weeks = known.groupby(known.index.to_period(PERIOD_RULES[timeframe])).tail(1)

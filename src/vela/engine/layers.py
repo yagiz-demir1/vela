@@ -444,16 +444,20 @@ def trade_days(run: LayerRun) -> list[tuple[int, int, int]]:
     return days
 
 
-def _money(run: LayerRun) -> tuple[np.ndarray, np.ndarray]:
-    """Her günün başındaki sermaye ve katmanların o güne kadar kazandırdığı para (ikisinde de bir satır fazla)."""
+def _money(run: LayerRun, costs: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """Her günün başındaki sermaye ve katmanların o güne kadar kazandırdığı para (ikisinde de bir satır fazla).
+    `costs`: gün × katman, hesabın dışında kapanışta ödenen maliyet (portföyde payları eşitlemek), sermayeye oran."""
     before = np.concatenate([[1.0], run.equity.to_numpy()])  # son öğe: son gün açılan, sayılacak günü olmayan işlem
-    return before, np.vstack([np.zeros(run.contributions.shape[1]), np.cumsum(run.contributions * before[:-1, None], axis=0)])
+    earned = run.contributions * before[:-1, None]
+    if costs is not None:
+        earned[:, :-1] -= costs * before[1:, None]
+    return before, np.vstack([np.zeros(earned.shape[1]), np.cumsum(earned, axis=0)])
 
 
-def trade_extremes(run: LayerRun) -> list[tuple[float, float]]:
+def trade_extremes(run: LayerRun, costs: np.ndarray | None = None) -> list[tuple[float, float]]:
     """İşlem başına (en kötü ≤ 0, en iyi ≥ 0): işlem sürerken `trade_gains` ölçüsündeki getirinin kapanışlardaki ucu (G-1420).
     Opsiyonun gün içi fiyatı bilinmediğinden gün içi uçlar görülmez."""
-    before, money = _money(run)
+    before, money = _money(run, costs)
     ranges = []
     for at, first, end in trade_days(run):
         path = (money[first + 1:end + 2, at] - money[first, at]) / before[first] if first <= end else np.zeros(1)
@@ -461,10 +465,10 @@ def trade_extremes(run: LayerRun) -> list[tuple[float, float]]:
     return ranges
 
 
-def trade_gains(run: LayerRun) -> np.ndarray:
-    """İşlem başına getiri: işlem boyunca kazanılan paranın, ilk günün başındaki sermayeye oranı (maliyetler dahil).
+def trade_gains(run: LayerRun, costs: np.ndarray | None = None) -> np.ndarray:
+    """İşlem başına getiri: işlem boyunca kazanılan paranın, ilk günün başındaki sermayeye oranı (maliyetler dahil; `costs`: `_money`).
     Günlük katkıların düz toplamı değildir: kaldıraçlı uzun işlemde o toplamın işareti bile yanlış olabilir (G-1281)."""
-    before, money = _money(run)
+    before, money = _money(run, costs)
     return np.array([(money[end + 1, at] - money[first, at]) / before[first] if first <= end else 0.0
                      for at, first, end in trade_days(run)])
 
@@ -489,12 +493,14 @@ def active_days(legs: list[Leg]) -> np.ndarray:
     return np.logical_or.reduce([leg.target.to_numpy() != 0 for leg in legs])
 
 
-def layer_report(run: LayerRun, legs: list[Leg], counted: np.ndarray | None = None) -> list[dict]:
+def layer_report(run: LayerRun, legs: list[Leg], counted: np.ndarray | None = None,
+                 costs: np.ndarray | None = None) -> list[dict]:
     """Katman başına tek satır: yıllık katkı, maliyet, prim (ödenen +, alınan −) ve geri gelen; hepsi sermayeye oran.
-    `counted`: sembolün sayıldığı günler (listenin üyesi ya da pozisyonda); yıllık değerler o günlere bölünür."""
+    `counted`: sembolün sayıldığı günler (listenin üyesi ya da pozisyonda); yıllık değerler o günlere bölünür.
+    `costs` (`_money`): yalnız kazanan işlem oranına girer; öteki sayılar hesabın kendisinindir."""
     counted = np.ones(len(run.equity), dtype=bool) if counted is None else counted
     years = max(int(counted.sum()) - 1, 1) / days_per_year(run.equity.index)
-    gains = trade_gains(run)
+    gains = trade_gains(run, costs)
     rows = []
     for at, leg in enumerate(legs):
         own = [gain for gain, trade in zip(gains, run.trades) if trade[0] == at]

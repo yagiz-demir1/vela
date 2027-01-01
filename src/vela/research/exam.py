@@ -10,6 +10,7 @@
 import ast
 import hashlib
 import json
+from functools import lru_cache
 from itertools import product
 
 from vela.research import bars
@@ -76,8 +77,8 @@ def final_verdict(result: dict, p: float | None, finalists: int, edge: float | N
     return "gecti" if adjusted is not None and adjusted <= ALPHA else "orta", adjusted
 
 
-def rules(code: str) -> str:
-    """Kodun yalnız kuralları: yorum, yazım, açıklama metni ve stratejinin adı yok."""
+def rules(code: str, settings: bool = True) -> str:
+    """Kodun yalnız kuralları: yorum, yazım, açıklama metni ve stratejinin adı yok; `settings` yanlışsa ayar değerleri de."""
     tree = ast.parse(code)
     for node in ast.walk(tree):
         if isinstance(node, ast.FunctionDef):
@@ -85,9 +86,22 @@ def rules(code: str) -> str:
                 if isinstance(decorator, ast.Call):
                     decorator.args = decorator.args[1:]  # `@strateji("Ad")`
                     decorator.keywords = [item for item in decorator.keywords if item.arg != "ad"]
+                    for item in decorator.keywords:
+                        if not settings and item.arg == "parametreler" and isinstance(item.value, ast.Dict):
+                            item.value.values = []
         if isinstance(node, (ast.FunctionDef, ast.Module)) and node.body and ast.get_docstring(node) is not None:
             node.body = node.body[1:]
     return ast.dump(tree)
+
+
+@lru_cache(maxsize=8192)  # her listenin testi bütün eski kodlara bakar
+def idea(code: str) -> str:
+    """Aynı fikrin kimliği: ayar değerleri dışında kurallar. Okunamayan kod yalnız kendisiyle aynıdır."""
+    try:
+        text = rules(code, settings=False)
+    except (SyntaxError, ValueError):
+        text = code
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 def fingerprint(code: str, settings: dict) -> str:

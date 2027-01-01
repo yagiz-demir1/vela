@@ -394,7 +394,7 @@ def evaluate_candidate(
     bench["sortino"] = finite_or_none(sortino(benchmark["equity"], sr_base))
     metrics["profit_factor"] = profit_factor(
         once(shared, "trade_returns", lambda: net_trade_returns(traded, weights, trade_cost(), shared=trade_tables))
-        if book is None else book.trade_returns())
+        if book is None else book.trade_returns(counted))
 
     def stats_part() -> dict:
         excess = (strategy["returns"] - benchmark["returns"]).iloc[1:]
@@ -439,7 +439,7 @@ def evaluate_candidate(
             return report_details(traded, weights, positions, strategy["equity"], benchmark["equity"], member,
                                   idle_cash, short_interest)
         return {"yearly": yearly_returns(strategy["equity"], benchmark["equity"]), "drawdown": drawdown_episode(strategy["equity"]),
-                **equity_parts(strategy["equity"]), "trade_list": book.trade_list(),
+                **equity_parts(strategy["equity"]), "trade_list": book.trade_list(counted),
                 **book.details(closes, lambda symbol, close: buy_hold_return(
                     close, None if member is None else np.asarray(member(symbol, close.index), dtype=bool)), counted)}
 

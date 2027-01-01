@@ -606,7 +606,7 @@
             <span id="parametre-secilenler" class="secilen-semboller" aria-label="Seçilen semboller"></span>
           </span>
         </span>
-        <label class="alan">Maliyet <small>bps</small> <input id="parametre-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"></label>
+        <label class="alan">Maliyet <small class="maliyet-birimi">bps</small> <input id="parametre-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"><span class="piyasa-maliyeti" hidden></span></label>
         <label class="alan" title="Al-tut, şans testi, kayan pencere ve maliyet bu günden ölçülür; önceki veri sadece göstergeleri ısıtır. Boşsa test 01.01.1995'te başlar; veri daha geç başlıyorsa verinin ilk gününde.">Başlangıç <input id="parametre-baslangic" class="kucuk-kontrol" type="date" aria-label="Testin başlangıç günü"></label>
         <span class="alan">Varsayımlar <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip" data-varsayim-ozeti></span></span> <button type="button" id="parametre-varsayimlar" class="secenek" data-varsayim-ac title="Strateji panelindeki test varsayımlarıyla aynı seçim">Değiştir</button></span>
       </div>
@@ -645,7 +645,7 @@
     <div class="ayar-baslat">
       <div class="test-ayarlari">
         <span class="alan"><label class="alan">Strateji <select id="capraz-strateji" class="kucuk-kontrol" aria-label="Test edilecek strateji"></select></label><span id="capraz-kesif" hidden></span></span>
-        <label class="alan">Maliyet <small>bps</small> <input id="capraz-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"></label>
+        <label class="alan">Maliyet <small class="maliyet-birimi">bps</small> <input id="capraz-maliyet" class="kucuk-kontrol sayi" type="number" min="0" max="500" step="1" value="10" aria-label="İşlem maliyeti (baz puan)"><span class="piyasa-maliyeti" hidden></span></label>
         <span class="alan">Varsayımlar <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip" data-varsayim-ozeti></span></span> <button type="button" id="capraz-varsayimlar" class="secenek" data-varsayim-ac title="Strateji panelindeki test varsayımlarıyla aynı seçim">Değiştir</button></span>
       </div>
       <button type="button" id="capraz-baslat" class="dugme birincil">Çapraz test et</button>

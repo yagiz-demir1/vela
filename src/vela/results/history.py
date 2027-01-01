@@ -273,6 +273,15 @@ def get_result(db_path: str, id: int) -> dict:
         return {**_as_dict(row), "code": row[18]}
 
 
+def codes(db_path: str, skip: str) -> list[tuple[int, str]]:
+    """Kodu saklanan kayıtların (kimlik, kod) ikilileri; `skip` türündekiler hariç."""
+    if not Path(db_path).is_file():
+        return []
+    with closing(sqlite3.connect(db_path, timeout=30)) as conn:
+        _init_db(conn)
+        return conn.execute("SELECT id, code FROM history WHERE code IS NOT NULL AND kind != ?", (skip,)).fetchall()
+
+
 def result_detail(db_path: str, id: int) -> dict | None:
     """G-1262: kaydın ayrıntısı (eğriler, denetimler); ayrıntı saklanmadan önceki kayıtta None."""
     with closing(sqlite3.connect(db_path, timeout=30)) as conn:

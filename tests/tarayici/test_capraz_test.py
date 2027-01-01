@@ -62,7 +62,7 @@ def test_idea_goes_to_cross_test_and_discovery_symbols_are_not_counted(app):
     emtia = figures.filter(has_text="Emtia").inner_text()
     assert "Az sembol" in emtia  # bütün semboller keşif evreni: sayıma girmez
     notes = app.page.text_content("#capraz-notlar")
-    assert "fikrin bulunduğu" in notes and "aynı riskteki al-tut" in notes
+    assert "fikrin daha önce denendiği" in notes and "aynı riskteki al-tut" in notes
     app.page.click("#capraz-sekmeleri [data-liste=Emtia]")
     outcomes = "nodes => nodes.map(n => n.title)"
     assert set(app.page.eval_on_selector_all("#capraz-semboller tbody .tur-noktasi", outcomes)) == {"Keşif sembolü"}
@@ -94,7 +94,7 @@ def hep(fiyat, gosterge, params):
     with app.page.expect_request(lambda request: request.url.endswith("/api/strategy/batch")) as sent:
         run(app)
     assert sent.value.post_data_json["discovery"] == ["SAP.DE", "GC=F"]
-    assert "fikrin bulunduğu 1 sembol" in app.page.text_content("#capraz-notlar")
+    assert "fikrin daha önce denendiği 1 sembol" in app.page.text_content("#capraz-notlar")
     assert app.problems == []
 
 
@@ -207,3 +207,22 @@ def test_list_comparison_names_the_unmeasurable_strategy_before_testing(app):
     app._wait("() => document.getElementById('karsilastir-hata').textContent !== ''", None, 10_000, "Uyarı gelmedi")
     assert re.match(r"2\. strateji: .*burada ölçülemez", app.page.inner_text("#karsilastir-hata"))
     assert app.page.is_visible("#karsilastir-penceresi") and sent == [] and app.problems == []
+
+
+def test_cost_box_shows_the_cost_that_is_used(app):
+    """G-2245: maliyet piyasaya göreyken kullanılmayan "10 bps" görünmez; sabit maliyette kutu açılır."""
+    for page in ("parametre", "capraz"):
+        app.open()
+        app.open_workshop(page)
+        box = f"#{page}-maliyet"
+        app.page.wait_for_selector(f"label:has({box})")
+        assert app.page.is_disabled(box) and app.page.is_hidden(box)
+        assert "piyasaya göre" in app.page.inner_text(f"label:has({box})")
+        app.page.click(f"#{page}-varsayimlar")
+        app.page.select_option("#varsayim-maliyet", "fixed")
+        app.page.click("#varsayim-tamam")
+        assert app.page.is_enabled(box) and "bps" in app.page.inner_text(f"label:has({box})")
+        app.page.click(f"#{page}-varsayimlar")
+        app.page.select_option("#varsayim-maliyet", "market")
+        app.page.click("#varsayim-tamam")
+    assert app.problems == []

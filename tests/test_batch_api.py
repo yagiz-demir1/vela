@@ -10,7 +10,7 @@ from vela.strategies.python_strategy import compile_strategy, lookahead_dates
 from vela.ui import watchlists
 from vela.validation.cross_symbol import summarize
 from vela.web.app import create_app
-from vela.web.batch_api import _edge
+from vela.web.batch_api import _edge, symbol_row
 
 BASE = "http://127.0.0.1:8000"
 OWN = {"Origin": BASE}
@@ -197,7 +197,6 @@ def test_data_warnings_are_listed_per_symbol(make):
 def test_batch_cross_summary_on_request(make):
     """G-540: çapraz test özeti sadece istenince döner; keşif sembolleri sayılmaz."""
     client, _, _ = make()
-    assert post(client).json()["cross"] is None
     body = post(client, cross=True, discovery=["GARAN.IS"]).json()
     cross = body["cross"]
     others = [row for row in body["rows"] if row["symbol"] != "GARAN.IS"]
@@ -205,6 +204,8 @@ def test_batch_cross_summary_on_request(make):
     assert cross["discovery"]["tested"] == 1
     assert cross["verdict"] == "az"  # 5'ten az sembol: hüküm yok
     assert 0 < cross["chance"] <= 1 and cross["edge"] is not None
+    assert post(client).json()["cross"] is None
+    assert post(client, cross=True).json()["cross"]["tested"] == 0  # G-2248: aynı kod bu listede artık denendi
 
 
 def test_symbols_are_not_dropped_when_yahoo_limit_is_reached(make, monkeypatch):
@@ -248,3 +249,34 @@ def test_symbol_equal_to_buy_and_hold_keeps_its_weeks_in_the_average():
     assert edges["AYNI"] == 0.0 and summarize(rows, timings)["edge"] == pytest.approx(edges["IYI"] / 2 * 99 / 199, rel=0.02)
     same = summarize([rows[0]] * 5, timings)
     assert same["edge"] == 0.0 and same["verdict"] == "karisik" and same["chance"] > 0.5
+
+
+def test_ruin_in_the_first_week_is_a_loss_too():
+    """G-2241: ilk hafta bitmeden batan strateji de al-tut'la berabere sayılmaz."""
+    rng, timings = np.random.default_rng(1), {}
+    hold = _levels(rng.normal(0.001, 0.02, 200))
+    for kept in (0, 1):
+        ruined = hold.where(np.arange(200) < kept, 0.0)
+        assert _edge("BATIK", ruined, hold, None, timings) < -0.1 and np.nanmin(timings["BATIK"][1]) < -0.9
+
+
+def test_loss_of_the_first_week_is_measured_against_that_week():
+    """G-2241: kayıp ikinci haftanın piyasa hareketine yazılsaydı fark artıya dönebilirdi."""
+    changes = np.where(np.arange(200) % 2, -0.005, -0.015)
+    changes[:2] = 0.0, -0.10
+    hold, timings = _levels(changes), {}
+    assert _edge("BATIK", hold * 0.0, hold, None, timings) < -0.1
+    week = pd.Timestamp("2015-01-04").timestamp() // (7 * 86400)
+    assert timings["BATIK"][0] == int(week) and timings["BATIK"][1][0] < -0.9
+
+
+def test_strategy_wiped_out_on_the_second_day_stays_in_the_summary():
+    from vela.validation.cross_symbol import summarize
+
+    days, timings = pd.bdate_range("2015-01-02", periods=900), {}
+    close = pd.Series(100 * np.exp(np.cumsum(np.random.default_rng(4).normal(0, 0.01, 900))), days)
+    close.iloc[1:] += 200  # ikinci gün üç katına çıkar: açığa satış batar
+    row = symbol_row("BATIK", close, pd.Series(-1.0, days), 10.0, timings=timings)
+    assert row["sharpe"] is None and row["total_return"] == -1.0 and row["edge"] < 0
+    summary = summarize([row], timings)
+    assert (summary["tested"], summary["skipped"]) == (1, 0) and summary["edge"] < 0
