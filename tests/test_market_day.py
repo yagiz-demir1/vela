@@ -1,5 +1,7 @@
 """G-1935: borsayı ve sektörü o gün sarsan olay (`vela.causal.market_day`)."""
 
+import time
+
 from vela.causal import market_day
 from vela.data.gdelt_titles import Headline
 
@@ -120,3 +122,11 @@ def test_calendar_names_do_not_take_other_words_with_them():
     assert not set(market_day.words("tr", "Pazarlık hazırlık Bayraktar bayrak")) & market_day._calendar("TR")
     assert set(market_day.words("de", "Feiertage Feiertagen")) <= market_day._calendar("DE")
     assert not {"bayram", "tatil"} & market_day._calendar("TR/Turizm")
+    assert set(market_day.words("tr", "Ağustos ağustosta ağustosun")) == {"agustos"} <= market_day._calendar("TR")
+
+
+def test_crafted_word_does_not_stall_the_count():
+    """Ekler belirsiz bölünür ("ini" = in+i, i+ni): sınırsız tekrar uzun sözde üstel süre tutardı."""
+    start = time.perf_counter()
+    assert market_day.words("tr", "ocak" + "ini" * 24 + "x") == ["ocaki"]
+    assert time.perf_counter() - start < 0.3

@@ -245,7 +245,9 @@ def test_new_year_has_no_decision_list_until_the_first_decision():
             return december_fetch()(url)
         return "ecb_faiz" in cf.collect(fetch, today, log=lambda _: None, old=old)[1]
 
-    decided = [{"id": "ecb_faiz:2027-02-04", "event": "ecb_faiz", "date": "2027-02-04", "actual": "2.75"}]
+    last_year = [{"id": "ecb_faiz:2026-12-17", "event": "ecb_faiz", "date": "2026-12-17", "actual": "2.75"}]
+    decided = last_year + [{"id": "ecb_faiz:2027-02-04", "event": "ecb_faiz", "date": "2027-02-04", "actual": "2.75"}]
     assert refreshed("HTTP Error 404: Not Found", "2027-01-01", decided)
-    assert not refreshed("HTTP Error 503", "2027-01-01")
+    assert not refreshed("HTTP Error 503", "2027-01-01", decided)
+    assert not refreshed("HTTP Error 404: Not Found", "2027-02-10")  # eski dosya yoksa ilk karar geçti mi bilinmez
     assert not refreshed("HTTP Error 404: Not Found", "2027-02-10", decided)

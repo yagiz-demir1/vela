@@ -45,7 +45,7 @@ _DATES = {"tr": "ocak şubat mart nisan mayıs haziran temmuz ağustos eylül ek
 _HOLIDAYS = {"tr": "yılbaşı bayram ramazan arife tatil noel",
              "de": "weihnachten weihnacht ostern karfreitag ostermontag pfingsten pfingstmontag himmelfahrt christi fronleichnam silvester neujahr feiertag feiertage feiertagen weihnachtsfeiertag weihnachtsfeiertage weihnachtsfeiertagen",
              "en": "holiday christmas easter thanksgiving juneteenth"}
-_ENDINGS = r"(?:l[ae]r|[iu]n?|[ae]|[dt][ae]n?|y[aeiu]|n[aeiu]|nd[ae]n?|s[iu]n?|ki)*"  # takvim adının çekim ekleri: "ocakta", "yılbaşında"
+_ENDINGS = r"(?:l[ae]r|[iu]n?|[ae]|[dt][ae]n?|y[aeiu]|n[aeiu]|nd[ae]n?|s[iu]n?|ki){0,4}"  # takvim adının çekim ekleri: "ocakta", "yılbaşında"; sınır: uydurma uzun söz sayımı durdurmasın
 _TR_CALENDAR = re.compile(rf"({'|'.join(sorted(fold(_DATES['tr'] + ' ' + _HOLIDAYS['tr']).split(), key=len, reverse=True))}){_ENDINGS}")
 
 
@@ -71,7 +71,7 @@ def words(language: str, text: str) -> list[str]:
 
 def _short(word: str) -> str:
     """Türkçe sözün ilk harfleri; takvim adı ekinden ayrılıp bütün kalır: "pazartesi" "pazarlık"la, "bayram" "bayrak"la karışmasın."""
-    name = _TR_CALENDAR.fullmatch(word)
+    name = _TR_CALENDAR.fullmatch(word) or _TR_CALENDAR.fullmatch(f"{word}s")  # `terms` "ağustos"un s'sini çoğul eki sanıp atar
     return name[1] if name else word[:TURKISH]
 
 
