@@ -233,3 +233,23 @@ def test_data_version_changes_with_price_content_only(tmp_path):
     prices["AAA"].loc[days[1], "close"] = 2.5
     pack.write(tmp_path, prices, pd.Timestamp("2024-01-07"))
     assert pack_sync.data_version(tmp_path) != later
+
+
+def test_data_version_waits_while_a_new_pack_is_being_put_in_place(tmp_path):
+    """G-2123: dosyalar yerine konurken liste kısa süre yoktur; o anda alınan sürüm "yok" yazılmaz."""
+    import threading
+
+    from vela.data import pack, pack_sync
+
+    prices = pd.DataFrame({"open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0, "raw_close": 1.0},
+                          index=pd.bdate_range("2024-01-01", periods=3, name="date"))
+    pack.write(tmp_path, {"AAPL": prices}, pd.Timestamp("2027-01-04"))
+    text, found = (tmp_path / pack.MANIFEST).read_bytes(), []
+    with pack_sync._SWAP_LOCK:
+        (tmp_path / pack.MANIFEST).unlink()
+        reader = threading.Thread(target=lambda: found.append(pack_sync.data_version(tmp_path)))
+        reader.start()
+        reader.join(0.3)
+        (tmp_path / pack.MANIFEST).write_bytes(text)
+    reader.join(10)
+    assert found[0].startswith("2027-01-04 ")

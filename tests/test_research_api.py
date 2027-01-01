@@ -673,3 +673,22 @@ def test_templates_measured_on_corrected_data_are_tried_again(tmp_path):
     assert codes("XU100.IS") == first["XU100.IS"]  # dönemi 08.02.2023'ü içeriyor
     assert not set(codes("XU100.IS")) & set(first["XU100.IS"])  # düzeltilmiş veriyle ölçülen yeniden denenmez
     assert not set(codes("AAPL")) & set(first["AAPL"])
+
+
+def test_currency_templates_wait_for_the_corrected_pack_before_they_are_tried_again(tmp_path, monkeypatch):
+    """G-2124: kurlu paket düzelmeden yeniden ölçmek aynı yanlış veriyi ölçer; o zamana kadar deneme sayılır."""
+    from vela.data import pack_sync
+
+    versions = {"now": "2026-12-31 aaaaaaaa"}
+    monkeypatch.setattr(pack_sync, "data_version", lambda: versions["now"])
+    client = real_client(tmp_path)
+
+    def codes():
+        response = start(client, universe="", symbols=["EURUSD=X"], source="sablon", request="")
+        assert response.status_code == 200, response.text
+        return [candidate["code"] for candidate in wait_done(client, response.json()["session_id"])["candidates"]]
+
+    first = codes()
+    assert not set(codes()) & set(first)
+    versions["now"] = "2027-01-04 bbbbbbbb"
+    assert codes() == first

@@ -42,11 +42,10 @@ def uses_macro(code: str | None) -> bool:
     return any(name in (code or "") for name in MACRO_NAMES)
 
 
-def old_pack(row: dict) -> bool:
-    """Damgalı kayıt kur düzeltmesinden önceki bir paketle mi üretildi? Test sırasında paket değiştiyse ilki sayılır; paketi
-    olmayan ("yok") kur kapanışını bu programla indirmiştir."""
-    day = (row.get("data_version") or "").split(" ")[0]
-    return day[:1].isdigit() and day < FX_FIXED_PACK
+def old_pack(version: str | None) -> bool:
+    """Bu veri sürümünde (`pack_sync.data_version`) kur düzeltmesinden önceki bir paket var mı? Test sırasında değişen paketlerin
+    hepsine bakılır; paketsiz ("yok") program kur kapanışını kendisi indirir, o doğrudur."""
+    return any(part[:1].isdigit() and part[:10] < FX_FIXED_PACK for part in (version or "").split(" → "))
 
 
 def label(row: dict, symbols: list[str], converted: bool, macro: bool) -> dict | None:
@@ -55,7 +54,7 @@ def label(row: dict, symbols: list[str], converted: bool, macro: bool) -> dict |
     `symbols`: testteki semboller, `converted`: sonuç başka para birimine çevrildi, `macro`: `macro_users`'ta."""
     rates = converted or any(symbol.endswith("=X") for symbol in symbols)
     if row.get("app_version"):
-        return {"state": "eski", "reasons": [FX]} if rates and old_pack(row) else None
+        return {"state": "eski", "reasons": [FX]} if rates and old_pack(row.get("data_version")) else None
     made = datetime.fromisoformat(row["created_at"])
     made = made if made.tzinfo else made.replace(tzinfo=timezone.utc)
     reasons = []

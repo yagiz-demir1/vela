@@ -100,7 +100,7 @@ def with_validity(results_db: str, rows: list[dict]) -> list[dict]:
     """G-2124: damgasız (eski) ve eski fiyat paketiyle üretilmiş kayıtlara `validity` etiketi; kaydın kendisi ve rakamları
     değişmez. Atölye satırı sembollerini taşır (`symbols`); cevaba girmez, hedef adı onları söylemeyebilir."""
     own = {row["id"]: row.pop("symbols") for row in rows if "symbols" in row}
-    old = [row for row in rows if not row.get("app_version") or validity.old_pack(row)]
+    old = [row for row in rows if not row.get("app_version") or validity.old_pack(row.get("data_version"))]
     if not old:
         return rows
     lists, macro = load_watchlists(), validity.macro_users(results_db)

@@ -12,6 +12,7 @@ Kurallar (`results/validity.py`), sürüm damgası (G-2123) olmayan kayıtta:
 Damgalı kayıtta yalnız 1. kural: yeni program, 01.01.2027'den önceki bir fiyat paketiyle çalıştıysa kurlar yine eskidir.
 Atölye denemesinde semboller oturumdan okunur (görünen ad "Kur (12 sembol)" olabilir).
 Hazır şablon taraması, düzeltmenin dokunduğu eski denemeyi "denenmiş" saymaz; aynı fikir düzeltilmiş veriyle yeniden ölçülür.
+Kurlu denemede bunun için düzeltilmiş paketin inmiş olması gerekir; yoksa aynı yanlış kur yeniden ölçülürdü.
 
 "eski veri" sonuç yanlış demek değildir: düzeltme o testi etkileyebilir, ne kadar etkilediği ancak yeniden testle görülür.
 

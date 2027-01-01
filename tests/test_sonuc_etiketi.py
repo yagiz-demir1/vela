@@ -97,13 +97,15 @@ def test_workshop_trial_is_labelled_by_its_symbols_not_by_its_shown_name(client,
 
 def test_new_program_with_an_older_price_pack_still_has_the_wrong_currency_closes(client, db):
     older, changed = {**STAMP, "data_version": "2026-12-31 0a1b2c3d"}, {**STAMP, "data_version": "2026-12-31 0a1b2c3d → 2027-01-04 11112222"}
+    arrived = {**STAMP, "data_version": "yok → 2026-12-31 0a1b2c3d"}
     wrong = [history.record_result(db, {**entry(target, **more), **stamp})
-             for target, more, stamp in (("EURUSD=X", {}, older), ("SAP.DE", USD, older), ("EURUSD=X", {}, changed))]
+             for target, more, stamp in (("EURUSD=X", {}, older), ("SAP.DE", USD, older), ("EURUSD=X", {}, changed),
+                                         ("EURUSD=X", {}, arrived))]
     right = [history.record_result(db, {**entry(target, code="g.reel_usd()", **more), **stamp})
              for target, more, stamp in (("AKBNK.IS", {}, older), ("AAPL", USD, older), ("EURUSD=X", {}, STAMP),
                                          ("EURUSD=X", {}, {**STAMP, "data_version": "yok"}))]
     rows = {row["id"]: row for row in client.get("/api/history").json()}
-    assert [rows[number].get("validity") for number in wrong] == [{"state": "eski", "reasons": [validity.FX]}] * 3
+    assert [rows[number].get("validity") for number in wrong] == [{"state": "eski", "reasons": [validity.FX]}] * 4
     assert [rows[number].get("validity") for number in right] == [None] * 4
 
 

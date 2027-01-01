@@ -477,12 +477,14 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             day = None if cutoff and day and day >= cutoff else day
         if body.source == "sablon":
             converted = not native_currency(symbols, body.assumptions.currency)
+            # G-2124: düzeltilmiş veriyle yeniden ölçülecek denemeler; kur paketi henüz eskiyse yeniden ölçüm de aynı yanlış kuru okur
+            waiting = {validity.FX} if validity.old_pack(pack_sync.data_version()) else set()
             proposer = TemplateProposer(store.tried_codes(
                 results_db, symbols, "sablon", former, tested_from(symbols, body.assumptions), day,
                 lambda cost, stored: same_conditions(body.assumptions, body.cost_bps, stored, cost),
                 own_interest=body.assumptions.cash == "rate" and len({symbol_currency(symbol) for symbol in symbols}) > 1,
-                timeframe=timeframe, corrected=lambda row: bool((validity.label(
-                    row, symbols + (former or []), converted, validity.uses_macro(row["code"])) or {}).get("reasons"))))
+                timeframe=timeframe, corrected=lambda row: bool(set((validity.label(
+                    row, symbols + (former or []), converted, validity.uses_macro(row["code"])) or {}).get("reasons", ())) - waiting)))
         else:
             proposer = {"parametre": ParamGridProposer, "kendi": OwnCodeProposer, "yapay": AiIdeasProposer}[body.source](codes)
         with guard:

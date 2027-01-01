@@ -390,6 +390,9 @@ def data_version(pack_dir: str | Path | None = None) -> str:
     """G-2123: sonuç kaydına yazılan veri sürümü, "<paket günü> <fiyat içeriğinin özeti>"; paket yoksa "yok"."""
     manifest = pack.read_manifest(pack_dir or default_dir())
     if not manifest["files"]:
+        with _SWAP_LOCK:  # dosyalar yerine konurken liste kısa süre yoktur
+            manifest = pack.read_manifest(pack_dir or default_dir())
+    if not manifest["files"]:
         return "yok"
     contents = sorted((name, str(entry.get("content"))) for name, entry in manifest["files"].items())
     return f"{manifest.get('date') or '?'} {hashlib.sha256(repr(contents).encode()).hexdigest()[:8]}"
