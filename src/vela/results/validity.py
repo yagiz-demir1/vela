@@ -41,6 +41,7 @@ _STAMPED = ("17b946b 703dcca 74841e1 d051f83 e57c595 249dcc7 6f15cf0 9d93054 2da
 WITHOUT = {TURNS: frozenset(_STAMPED), OPENING: frozenset(_STAMPED), WINDOWS: frozenset(_STAMPED[1:]), PARTIAL: frozenset(_STAMPED[3:]),
            RUINED: frozenset(_STAMPED[5:]), LAYERED: frozenset(_STAMPED[5:])}
 LONGER = "uzun mum"  # neden değil: WINDOWS göstergesi kodda haftalık ya da aylık mumla çağrılıyor (`g.haftalik`)
+STEPPED = "adımlı"  # neden değil: kodun kendi işlem zamanı, emri ya da katmanı var; günün adımlarında ölçülür
 # Neden → kodunda aranan adlar
 NAMES = {MACRO: MACRO_NAMES, WINDOWS: frozenset(("momentum_12_1", "trend_sablonu")), LAYERED: frozenset(("spot", "vadeli", "opsiyon"))}
 
@@ -48,7 +49,7 @@ NAMES = {MACRO: MACRO_NAMES, WINDOWS: frozenset(("momentum_12_1", "trend_sablonu
 def code_users(db_path: str) -> dict[int | str, set[str]]:
     """Kodu `NAMES`'ten bir ad kullanan, düzeltmeden önceki kayıtlar: kimlik (atölye adayı: "atolye-<aday>") → nedenler; yorum ve
     metin sayılmaz."""
-    uses = "(" + " OR ".join(f"instr(code, '{name}')" for names in NAMES.values() for name in names) + ")"
+    uses = "(" + " OR ".join(f"instr(code, '{name}')" for name in ("zaman", "emir", *(name for names in NAMES.values() for name in names))) + ")"
     before = f"(app_version IS NULL OR substr(app_version, 1, 7) IN ({', '.join(repr(version) for version in _STAMPED)}))"
     queries = (("", f"SELECT id, code FROM history WHERE {before} AND {uses}"),
                ("atolye-", "SELECT c.id, c.code FROM research_candidates c JOIN research_sessions s ON s.id = c.session_id"
@@ -73,21 +74,41 @@ def no_pack(version: str | None) -> bool:
 def code_reasons(code: str | None) -> frozenset[str]:
     """Kodun okuduğu adlara göre onu etkileyebilecek düzeltmeler (`NAMES`)."""
     found = {reason for reason, names in NAMES.items() if names_in(code or "", names)}
-    if WINDOWS in found and names_in(code, NAMES[WINDOWS]) == ["momentum_12_1"] and _own_lengths(code):
-        found.discard(WINDOWS)
-    if WINDOWS in found and any(isinstance(node, ast.Attribute) and node.attr in NAMES[WINDOWS] and getattr(node.value, "attr", "") in ("haftalik", "aylik")
-                                for node in ast.walk(ast.parse(code.strip()))):
-        found.add(LONGER)
+    if WINDOWS in found:
+        own, longer = _window_calls(code)
+        if own:
+            found.discard(WINDOWS)
+        if longer:
+            found.add(LONGER)
+    if names_in(code or "", frozenset(("emir",))) or LAYERED in found or _own_timing(code or ""):
+        found.add(STEPPED)
     return frozenset(found)
 
 
-def _own_lengths(code: str) -> bool:
-    """Her `momentum_12_1` iki uzunluğu da (0'dan büyük sayı) kendi mi yazıyor? Öyleyse hesabı G-2270'te değişmedi."""
+def _window_calls(code: str) -> tuple[bool, bool]:
+    """(`WINDOWS` göstergelerinin hepsi iki uzunluğu da [0'dan büyük sayı] kendi mi yazıyor: hesabı G-2270'te değişmedi,
+    değişenlerden biri haftalık ya da aylık mumda mı)."""
     nodes = list(ast.walk(ast.parse(code.strip())))
-    named = [node for node in nodes if "momentum_12_1" in (getattr(node, "attr", None), getattr(node, "id", None))]
-    calls = [node for node in nodes if isinstance(node, ast.Call) and node.func in named]
-    lengths = [dict(zip(("long", "short"), call.args)) | {item.arg: item.value for item in call.keywords} for call in calls]
-    return len(calls) == len(named) and all(isinstance(given.get(name), ast.Constant) and given[name].value for given in lengths for name in ("long", "short"))
+    named = [node for node in nodes if {getattr(node, "attr", None), getattr(node, "id", None)} & NAMES[WINDOWS]]
+    fixed = set()
+    for call in (node for node in nodes if isinstance(node, ast.Call) and node.func in named):
+        given = dict(zip(("long", "short"), call.args)) | {item.arg: item.value for item in call.keywords}
+        if "momentum_12_1" in (getattr(call.func, "attr", None), getattr(call.func, "id", None)) and all(
+                isinstance(given.get(name), ast.Constant) and given[name].value for name in ("long", "short")):
+            fixed.add(call.func)
+    changed = [node for node in named if node not in fixed]
+    return not changed, any(getattr(getattr(node, "value", None), "attr", "") in ("haftalik", "aylik") for node in changed)
+
+
+def _own_timing(code: str) -> bool:
+    """Kod işlem zamanını kendisi mi seçiyor (`@strateji(zaman="acilis")`; "kapanis" seçilen varsayımla ölçülür)?"""
+    if "zaman" not in code:
+        return False
+    try:
+        nodes = ast.walk(ast.parse(code.strip()))
+    except SyntaxError:
+        return False
+    return any(isinstance(node, ast.keyword) and node.arg == "zaman" and getattr(node.value, "value", None) != "kapanis" for node in nodes)
 
 
 def old_pack(version: str | None) -> bool:
@@ -112,6 +133,12 @@ def sized(row: dict) -> bool:
     return bool(risk.get("vol_target_pct") or risk.get("risk_pct"))
 
 
+def _stepped(row: dict, code: Collection[str]) -> bool:
+    """Günün adımlarında mı ölçüldü (kodun kendi zamanı, emri, katmanı ya da risk penceresinin gün içi emirleri)?"""
+    risk = _assumed(row).get("risk") or {}
+    return STEPPED in code or risk.get("stop_fill") == "intraday" or any(risk.get(name) for name in ("take_pct", "trail_pct", "limit_pct"))
+
+
 def before_fix(row: dict, reason: str) -> bool:
     """Kayıt bu hesap düzeltmesinden (`WITHOUT`) önceki bir programla mı üretildi? Damgasız kayıt hepsinden eskidir."""
     version = row.get("app_version")
@@ -131,10 +158,11 @@ def label(row: dict, symbols: list[str], converted: bool, code: Collection[str],
     alone = len(symbols) == 1 or row.get("kind") == "capraz"  # çapraz testte portföy yoktur, her sembol tek başınadır
     # liste testinin sembol satırları da tek sembol testidir
     partial = (alone or row.get("kind") == "toplu") and sized(row) and _paid(row)
-    at_open = _assumed(row).get("execution") == "next_open"
+    at_open = _assumed(row).get("execution") == "next_open" and not _stepped(row, code)
+    hourly = _assumed(row).get("timeframe") in ("1h", "2h", "4h")
     researched = row.get("kind") in (None, "atolye", "parametre")
     touched = {TURNS: at_open and converted and not researched and _assumed(row).get("cash") == "rate",
-               OPENING: at_open and researched and len(symbols) == 1, PARTIAL: partial, RUINED: ruined, LAYERED: LAYERED in code and _paid(row),
+               OPENING: at_open and researched and not hourly and len(symbols) == 1, PARTIAL: partial, RUINED: ruined, LAYERED: LAYERED in code and _paid(row),
                WINDOWS: WINDOWS in code and (LONGER in code or _assumed(row).get("timeframe") not in (None, "1d"))}
     calculated = [reason for reason, hit in touched.items() if hit and before_fix(row, reason)]
     if row.get("app_version"):

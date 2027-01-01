@@ -251,6 +251,22 @@ def test_move_of_the_day_it_was_written_counts():
         assert result[2] == pytest.approx(100 * np.expm1(actual), abs=1e-9)
 
 
+def test_sector_forecast_waits_for_the_market_close():
+    """Sektörün yazılırken bilinen hareketi sonuca girmesin: borsanın son günü sektörünkinden eskiyse tahmin yazılmaz."""
+    closes = lagging()
+    closes |= {name: closes["JPM"] for name in linked.peers("JPM").members}
+    found = linked.answer("JPM", closes, {}, None, LAST, sector=True)
+    found = found | {"links": [one | {"until": found["until"], "spans": {"1w": {"verdict": "less", "expected": 9.0, "actual": 0.0, "usual": 1.0}}} for one in found["links"][:1]]}
+    day = pd.Series([0.0], pd.bdate_range(LAST, periods=2)[1:])
+
+    def written(late=()):
+        seen = {name: close if name in late else pd.concat([close, day + close.iloc[-1]]) for name, close in closes.items()}
+        return linked.forecasts("JPM", found, LAST, seen, "2026-12-22", sector=True)
+
+    assert [one["seen"] for one in written()] == ["2026-12-21"] and [one["seen"] for one in written(closes)] == ["2026-12-18"]
+    assert written(("^GSPC",)) == []
+
+
 def test_question_waits_for_its_cause():
     days = pd.date_range("2026-10-02", periods=6, freq="W-FRI")
     weeks = pd.DataFrame({"us10y": [9.0, 1.0, 2.0, 8.0, 0.0, 0.0], "reit": [0.0, 0.0, 0.0, 0.0, -2.0, 1.0]}, days)

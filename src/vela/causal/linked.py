@@ -256,11 +256,14 @@ def answer(symbol: str, closes: Mapping[str, pd.Series], yields: Mapping[str, pd
 
 def _since(symbol: str, closes: Mapping[str, pd.Series], last: pd.Timestamp, beta: float, sector: bool) -> float | None:
     """`last` haftasından son kapanışa kadar borsadan fark, logaritmik ×100; yeni kapanış yoksa 0; fark ölçülemiyorsa (biri
-    ötekinden eski) None."""
+    ötekinden eski; sektörde borsa eski) None."""
     market = MARKET[country(symbol)]
     until = closes[market].index[-1]
     if not sector and closes[symbol].index[-1] != until and max(closes[symbol].index[-1], until) > last:
         return None
+    group = peers(symbol)
+    if sector and group and max((closes[name].index[-1] for name in group.members if name in closes), default=until) > max(until, last):
+        return None  # sektörün borsadan yeni hareketi biliniyor ama düşülemiyor
     if until <= last:
         return 0.0
     weeks = table(country(symbol), {name: close[:until] for name, close in closes.items()}, {}, None, last + pd.Timedelta(weeks=1))
