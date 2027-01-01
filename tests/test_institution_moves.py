@@ -23,6 +23,7 @@ from vela.causal import institution_moves, institution_news
     ("JP", "abd_verileri", "Tokyo stocks end higher as cooling U.S. CPI eases rate hike concerns", 1),
     ("Gayrimenkul", "fed", "Bond yields hold near highs; 10-year yield falls after Fed", 1),  # ikinci söz kendi adından sonra
     ("Enerji", "savas", "Oil edges up on Hormuz attacks as US emergency crude falls to lowest on record", 1),  # G-2151: düşen, depodaki miktar
+    ("Enerji", "savas", "Oil jumps as US emergency crude oil falls", 1),
     ("Madencilik", "abd_verileri", "Gold ticks down as traders weigh U.S. jobs report", -1),
     ("Gayrimenkul", "boj", "JGB yields inch down as investors await further BOJ policy clues", 1),
 ])

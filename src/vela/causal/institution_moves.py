@@ -40,7 +40,7 @@ _NAMES = {  # alan → (fiyatın adı, fiyatla sektör ters mi)
     "UK": (rf"\bftse(?: 100)?|\b(?:uk|london|european) {_STOCKS}", False),
     "JP": (rf"\bnikkei(?: 225)?|\basian? {_STOCKS}|\b(?:tokyo|japan\w*(?:'s)?) {_STOCKS}", False),
     "TR": (r"^(?!.*(?:new york|abd|wall|avrupa|asya|londra|kripto)).*\b(?:borsa(?: istanbul)?|bist(?: 100)?)\b", False),
-    "Enerji": (r"(?<!emergency )\b(?:oil|crude|brent)\b|\benergy stocks", False),
+    "Enerji": (r"(?<!emergency )(?<!emergency crude )\b(?:oil|crude|brent)\b|\benergy stocks", False),
     "Madencilik": (r"\b(?:gold|silver|copper)\b", False),
     "Banka": (r"(?:^|[,;:] |\b(?:u\.?s\.?|uk|japan\w*(?:['’]s)?|european|regional|big|and|as) )bank(?:ing)? (?:stocks|shares)", False),  # "First Republic Bank shares" tek bankadır
     "Yarı iletken": (r"\bchip(?:maker)? (?:stocks|shares)", False),
