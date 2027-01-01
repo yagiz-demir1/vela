@@ -3,6 +3,7 @@
 Yalnız açık görevler; yukarıdan aşağıya yapılır, her biri `GOREV_SABLONU.md`'ye uyar. Biten görevin bölümü buradan silinir ve
 metni iş notuna taşınır (`notlar/README.md`); buraya `[x]` yazılmaz. Sohbetten gelen iş buraya yazılmaz, yalnız iş notu olur.
 Bağımlılıkta ("Önce G-0xx bitmeli") burada olmayan görev bitmiş sayılır. 25.12'ye kadar bitenler `arsiv/BACKLOG.md`'de.
+Sırası gelmemiş uzun vadeli maddeler `docs/yol-haritasi.md`'dedir; onay gelmeden buraya görev olarak alınmaz.
 
 ## [ ] G-1034: Yumuşatılmamış güven anketi (G-1030'un devamı)
 
