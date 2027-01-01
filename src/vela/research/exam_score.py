@@ -4,7 +4,7 @@ testin kayıtlı adımlarından ve adayın sonucundan okunur.
 | Bölüm | En çok | Kural |
 |---|---|---|
 | Şans | 25 | olasılık en çok %1: 25, %5: 20; geçemeyen ve geleceğe bakan kod 0 |
-| Çapraz | 25 | yayılıyor: yendiği pay %50'den %75'e çıkarken 15 → 25; karışık 5; geride 0 |
+| Çapraz | 25 | yayılıyor: al-tut'u yendiği sembollerin payı %50'den %75'e çıkarken 15 → 25; karışık 5; geride 0 |
 | Parametre | 15 | sağlam 15, orta 8, kırılgan ya da al-tut'u yenemeyen 0 |
 | Final | 25 | geçti 25, sınırda 12 |
 | Risk ve maliyet | 10 | iki kat maliyette de al-tut'tan iyi 4, düşüşü daha küçük 3, en iyi 5 işlem olmadan kârlı 3 |

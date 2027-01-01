@@ -78,18 +78,20 @@ const details = {
   ],
   parametre: (step) => (step.neighbours.length ? [
     line('Tablodaki sayılar Sharpe; senin ayarın çerçeveli. En iyi ayar seçilmez.'), neighbourTable(step),
-    ...(step.beats ? [line(`Al-tut'u riske göre yenen komşu ayar: ${step.beats.near} / ${step.beats.of}. Geçmek için senin ayarın ve komşuların en az yarısı yenmeli.`)] : []),
+    ...(step.beats ? [line(`Al-tut'u riske göre yenen komşu ayar: ${step.beats.near} / ${step.beats.of}`)] : []),
     line(`${step.neighbours.length} komşu ayar deneme sayısına eklendi.`, 'soluk-not'),
   ] : [line('Kodda değiştirilecek sayı yok: bu adım ölçülmez, final için engel de olmaz.')]),
   capraz({ lists, summary }) {
-    const rows = lists.map(({ list, beat, tested, median_excess_return: gap }) => {
-      const node = row(list, `${beat} / ${tested}`, percent(gap, true));
+    const pooled = summary.edge !== undefined; // G-2141'den önceki testte ortak fark yoktur
+    const gap = (item) => percent(pooled ? item.edge : item.median_excess_return, true);
+    const rows = lists.map((item) => {
+      const node = row(item.list, `${item.beat} / ${item.tested}`, gap(item));
       node.firstChild.translate = false;
       return node;
     });
-    rows.push(row('Birlikte', `${summary.beat} / ${summary.tested}`, percent(summary.median_excess_return, true)));
-    return [table(['Liste', 'Yendi', 'Ortanca fark'], rows, 'capraz-ozeti'), line(VERDICTS[summary.verdict][0]),
-      ...(isMissing(summary.chance) ? [] : [line(`Benzer semboller tek deneme sayılınca şansla çıkma olasılığı ${percent(summary.chance)}.`, 'soluk-not')])];
+    rows.push(row('Birlikte', `${summary.beat} / ${summary.tested}`, gap(summary)));
+    return [table(['Liste', 'Yendi', pooled ? 'Yıllık fark' : 'Ortanca fark'], rows, 'capraz-ozeti'), line(VERDICTS[summary.verdict][0]),
+      ...(isMissing(summary.chance) ? [] : [line(pooled ? `Sembollerin ortak farkının şansla çıkma olasılığı ${percent(summary.chance)}.` : `Benzer semboller tek deneme sayılınca şansla çıkma olasılığı ${percent(summary.chance)}.`, 'soluk-not')])];
   },
   final: ({ metrics, benchmark, adjusted_p: p, edge, finalists, opened_at: opened, first_date: from, last_date: to }) => [
     table(['', 'Strateji', 'Al-tut'], [

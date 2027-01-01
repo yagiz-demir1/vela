@@ -588,10 +588,10 @@ export const TOPICS = [
     text: [
       'Yeri: Strateji atölyesi → Strateji testi; Geriye dönük test, Parametre arama ve Çapraz test alttaki şerittedir.',
       'Aynı kural başka listelerin her sembolünde test edilir.',
-      'Al-tut\'u yenme oranı yazı-turadan anlamlı biçimde yüksek değilse sonuç büyük olasılıkla şanstır.',
+      'Genele yayılıyor: sembollerin ortak getirisi şansla açıklanamıyor (en çok %5) ve sembollerin en az %60\'ı aynı riskteki al-tut\'u yeniyor.',
       'Yalnız geliştirme dönemi; final dönemi harcanmaz.',
       '100 hisse 100 ayrı kanıt değildir: aynı piyasa birlikte hareket eder.',
-      '"Etkin sembol sayısı" bu benzerliği hesaba katar; şans olasılığı onunla hesaplanır.',
+      'Bu yüzden semboller tek tek sayılmaz; hepsinin ortak getirisi tek bir şans testine girer.',
       'Her sembol bir deneme olarak kaydedilir.',
       'Tek sembolde iyi görünen strateji oraya şansla uymuş olabilir.',
     ],

@@ -31,8 +31,8 @@ from vela.engine.risk import halt_on_drawdown
 from vela.engine.sessions import daily_result, spread_cash
 from vela.indicators.coverage import flat_notes, late_notes, roll_notes
 from vela.research import bars
-from vela.research.chance import screen_chance
-from vela.research.evaluate import SKIPPABLE, Member, evaluate_candidate, members_only, portfolio_weights
+from vela.research.chance import cash_curve, screen_chance
+from vela.research.evaluate import SKIPPABLE, Member, evaluate_candidate, members_only, portfolio_weights, weekly_points
 from vela.research.layered import LayeredBook
 from vela.results.db import log_screen_trials, screen_trials
 from vela.strategies.sandbox import run_strategy_code_many
@@ -55,6 +55,7 @@ from vela.web.strategy_support import check_supported
 from vela.web.version import made_with
 import vela.data.fundamentals_pit as fundamentals_pit
 from vela.validation.cross_symbol import beats, summarize as cross_summary
+from vela.validation.luck import MIN_WEEKS, Timing, annual_edge, timing_returns
 
 MAX_SYMBOLS = 900  # en büyük hazır liste: S&P 500 ve fiyatı olan eski üyeleri (G-361, 11.12)
 SUMMARY_KEYS = ("total_return", "sharpe", "max_drawdown")
@@ -69,23 +70,34 @@ class StrategyBatch(BaseModel):
     params: dict | None = None
     assumptions: Assumptions = Assumptions()  # test varsayımları (G-111)
     risk: RiskSettings = RiskSettings()  # zarar kes ve boyut her sembolde; azami düşüş portföy özetinde
-    cross: bool = False  # G-540: çapraz test özeti de dönsün (benzerlik düzeltmeli şans hesabı)
+    cross: bool = False  # G-540: çapraz test özeti de dönsün
     discovery: list[str] = Field(default_factory=list, max_length=5000)  # G-540: fikrin bulunduğu semboller
     origin: str | None = Field(default=None, pattern=ORIGIN_PATTERN)  # G-1262: gönderildiği geçmiş kaydı
     timeframe: Literal["1h", "2h", "4h", "1d", "1w"] | None = None  # G-1772: boşsa kodun kendi mumu; saatlik reddedilir
-    _excess: dict[str, pd.Series] | None = PrivateAttr(default=None)  # G-2020: sunucu içi; çapraz testin günlük farkları buraya
+    _timings: dict[str, Timing] | None = PrivateAttr(default=None)  # G-2020: sunucu içi; çapraz testin haftalık getirileri buraya
 
+
+
+def _edge(symbol: str, strategy: pd.Series, benchmark: pd.Series, cash: pd.Series | None, timings: dict[str, Timing]) -> float | None:
+    """Sembolün aynı riskteki al-tut'a göre yıllık farkı; al-tut'tan ayrışmıyorsa 0, geçmişi kısaysa None."""
+    weekly = weekly_points(strategy)
+    timing = timing_returns(weekly, weekly_points(benchmark), cash_curve(cash))
+    if timing is None:
+        return 0.0 if len(weekly) > MIN_WEEKS else None
+    timings[symbol] = timing
+    return annual_edge(timing)
 
 
 def symbol_row(symbol: str, close: pd.Series, positions: pd.Series, cost_bps: float, options: dict | None = None,
                risk_free: pd.Series | None = None, inflation: float | None = None,
-               excess: dict[str, pd.Series] | None = None, hold: pd.Series | None = None,
+               timings: dict[str, Timing] | None = None, hold: pd.Series | None = None,
                stepped: OrderSteps | None = None, prices: pd.DataFrame | None = None, book: LayeredBook | None = None) -> dict:
     """Bir sembolün satırı: strateji ve al-tut metrikleri (tek sembol testiyle aynı hesap).
 
     close ölçüm para birimindedir; options `run_backtest`'in varsayım seçenekleridir (G-111; nakit faizi dahil).
     risk_free verilirse Sharpe faize göre ölçülür; inflation (dönem enflasyonu) verilirse reel getiriler dolar (G-122).
-    excess verilirse sembolün günlük fazla getirisi (strateji − al-tut) oraya yazılır (G-540 çapraz test).
+    timings verilirse (çapraz test, G-2141) sembolün aynı riskteki al-tut'un üstünde kalan haftalık getirisi oraya yazılır ve
+    satıra yıllık farkı (`edge`) girer.
     hold verilirse al-tut o pozisyonlarla ölçülür (G-1160: endeks listesinde sadece üyelik günleri 1); yoksa hep 1.
     stepped (G-1412): gün içi emirli stratejinin adımları; verilirse strateji onlardan ölçülür.
     book (G-1701): katmanlı stratejinin bu sembollük hesabı; getiri ve işlemler ondan okunur.
@@ -104,8 +116,7 @@ def symbol_row(symbol: str, close: pd.Series, positions: pd.Series, cost_bps: fl
         bench_equity = run_buy_and_hold(close, cost_bps=cost_bps, **options)["equity"]
     else:
         bench_equity = run_backtest(close, hold.loc[close.index], cost_bps=cost_bps, **options)["equity"]
-    if excess is not None:
-        excess[symbol] = (strategy_equity.pct_change().fillna(0.0) - bench_equity.pct_change()).iloc[1:]
+    edge = None if timings is None else {"edge": _edge(symbol, strategy_equity, bench_equity, options.get("cash_returns"), timings)}
     strategy = equity_metrics(strategy_equity, risk_free)
     benchmark = equity_metrics(bench_equity, risk_free)
     sharpe, bench_sharpe = finite_or_none(strategy["sharpe"]), finite_or_none(benchmark["sharpe"])
@@ -127,6 +138,7 @@ def symbol_row(symbol: str, close: pd.Series, positions: pd.Series, cost_bps: fl
         "bench_sharpe": bench_sharpe,
         "bench_sortino": bench_ratio,
         "beat": beats(sharpe, bench_sharpe),
+        **(edge or {}),
         **(_layer_measures(symbol, book) if book is not None else
            _trade_measures(prices, close, positions, cost_bps, options, stepped) if prices is not None else {}),
     }
@@ -216,7 +228,7 @@ class _Layered:
 
 def measure_symbols(body: StrategyBatch, development: dict[str, pd.DataFrame], positions: dict[str, pd.Series],
                     raw_positions: dict[str, pd.Series], errors: dict[str, str],
-                    read_daily: Callable[[str], pd.DataFrame], excess: dict | None,
+                    read_daily: Callable[[str], pd.DataFrame], timings: dict | None,
                     member: Member | None = None, ordered: _Ordered | None = None,
                     layered: _Layered | None = None) -> _Measured:
     """G-111: her sembol kendi ölçüm serisiyle (USD çevrimi, açılış fiyatı); sembol satırları ve portföy özetinin girdisi.
@@ -263,7 +275,7 @@ def measure_symbols(body: StrategyBatch, development: dict[str, pd.DataFrame], p
             if member is not None:
                 inside = member(symbol, development[symbol].index).astype(float)
                 hold = limited_positions(inside, development[symbol], symbol, body.assumptions, locks=locks)[0]
-            row = symbol_row(symbol, close, series, out.costs[symbol], options, risk_free, None, excess, hold,
+            row = symbol_row(symbol, close, series, out.costs[symbol], options, risk_free, None, timings, hold,
                              stepped, window, book)
         except ValueError as exc:  # sembolün verisi ölçülemiyor (ör. sıfır/negatif fiyat): diğerleri sürer
             errors[symbol] = str(exc)
@@ -536,8 +548,8 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         history = development
         development = measured_days  # risk kuralları yukarıda bütün geçmişi gördü (oynaklık ısınsın)
         errors = dict(result.get("errors") or {})
-        excess = body._excess if body._excess is not None else {} if body.cross else None  # G-540, G-2020
-        done = measure_symbols(body, development, positions, raw_positions, errors, read_daily, excess, members.member,
+        timings = body._timings if body._timings is not None else {} if body.cross else None  # G-540, G-2020
+        done = measure_symbols(body, development, positions, raw_positions, errors, read_daily, timings, members.member,
                                ordered, layered)
         rows = done.rows
         if not rows:
@@ -571,9 +583,9 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         start = min(frame.index[0] for frame in development.values()).date().isoformat()
         end = max(frame.index[-1] for frame in development.values()).date().isoformat()
         portfolio_metrics, portfolio_benchmark = portfolio_measures(portfolio, portfolio_info["inflation"] if portfolio_info else None)
-        # G-540: başka sembollerde al-tut'u yenme oranı; keşif sembolleri sayılmaz, benzerlikle düzeltilmiş şans
+        # G-540, G-2141: başka sembollerdeki ortak getiri ve yaygınlığı; keşif sembolleri sayılmaz
         discovery = sorted(set(body.discovery) | seen_along(results_db, body.origin))  # G-1264: kaynak zincirinin sembolleri de
-        cross = cross_summary(rows, pd.DataFrame(excess), set(discovery)) if excess is not None else None
+        cross = cross_summary(rows, timings, set(discovery)) if timings is not None else None
         chance = list_chance(results_db, body, result["params"], members.symbols, timeframe, stored, portfolio["curves"])
         history_id = remember(  # G-117: toplu testin portföy özeti geçmişe yazılır
             results_db, kind="capraz" if body.cross else "toplu", strategy=result["name"], target=body.universe, period="gelistirme",

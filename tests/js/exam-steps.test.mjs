@@ -69,8 +69,9 @@ test('score rows carry the points and why the score was cut', () => {
 });
 
 test('the parameter row says when the setting or its neighbours trail buy and hold', () => {
-  const text = (beats) => stepRows(exam('bitti', { parametre: { status: 'kaldi', score: 95, neighbours: [], ...(beats && { beats }) } }))[1].text;
+  const text = (beats, sharpe = 0.8) => stepRows(exam('bitti', { parametre: { status: 'kaldi', score: 95, neighbours: [], sharpe, ...(beats && { beats }) } }))[1].text;
   assert.equal(text({ own: false, near: 8, of: 8 }), "Kendi ayarın riske göre al-tut'un gerisinde");
+  assert.equal(text({ own: false, near: 8, of: 8 }, null), 'Kendi ayarın çok az işlem yaptı');
   assert.equal(text({ own: true, near: 3, of: 8 }), "Al-tut'u riske göre yenen komşu ayar: 3 / 8");
   assert.equal(text({ own: true, near: 4, of: 8 }), 'Komşu ayarlarda korunan sonuç: %95');
   assert.equal(text(null), 'Komşu ayarlarda korunan sonuç: %95'); // eski sonuç

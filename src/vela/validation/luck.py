@@ -208,10 +208,10 @@ def _step_down(trials: list[Timing], scores: Scorer, n_boot: int) -> np.ndarray:
 def final_p_value(timing: Timing, finalists: int) -> float:
     """Finale giren tek adayın p'si. Örneklem sayısı adayların çarpanıyla büyür (G-2191): hesaplanabilen en küçük p
     1/(örneklem + 1)'dir ve j(j+1) ile çarpılınca 22. adaydan sonra kimse geçemezdi. Örneklem `FINAL_N_BOOT`luk parçalarla
-    çekilir (bellek büyümez); aşan örneklemler toplanır."""
+    çekilir (bellek büyümez); aşan örneklemler her yöntemde ayrı toplanır, p yine iki yöntemin büyüğüdür."""
     parts = max(1, -(-FINAL_DRAWS * finalists * (finalists + 1) // FINAL_N_BOOT))
-    above = sum(float(chance_p_values([timing], n_boot=FINAL_N_BOOT, seed=seed)[0]) * (FINAL_N_BOOT + 1) - 1 for seed in range(parts))
-    return (1 + above) / (parts * FINAL_N_BOOT + 1)
+    above = sum(_by_method([timing], FINAL_N_BOOT, BLOCK_WEEKS, seed) * (FINAL_N_BOOT + 1) - 1 for seed in range(parts))
+    return float((1 + above.max()) / (parts * FINAL_N_BOOT + 1))
 
 
 def chance_p_values(trials: list[Timing], n_boot: int = N_BOOT, block: int = BLOCK_WEEKS, seed: int = 0) -> np.ndarray:
@@ -221,7 +221,12 @@ def chance_p_values(trials: list[Timing], n_boot: int = N_BOOT, block: int = BLO
     """
     if not trials:
         return np.array([])
+    return _by_method(trials, n_boot, block, seed).max(axis=0)
+
+
+def _by_method(trials: list[Timing], n_boot: int, block: int, seed: int) -> np.ndarray:
+    """p-değerleri, yöntem × deneme: yeniden örnekleme ve işaret çevirme."""
     first = min(start for start, _ in trials)
     weeks = max(start + len(values) for start, values in trials) - first
-    return np.maximum(*(_step_down(trials, method(first, weeks, n_boot, block, seed), n_boot)
-                        for method in (_resampled, _sign_flipped)))
+    return np.array([_step_down(trials, method(first, weeks, n_boot, block, seed), n_boot)
+                     for method in (_resampled, _sign_flipped)])
