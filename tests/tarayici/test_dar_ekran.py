@@ -121,7 +121,13 @@ def test_phone_has_no_strategy_code_but_alarms_open(sized, layout):
     box = app.page.evaluate("""() => ['.grafik-alani', '#alt-panel', '.izleme']
       .map((s) => document.querySelector(s).getBoundingClientRect()).flatMap((r) => [r.top, r.bottom])""")
     assert box == sorted(box)  # grafik, alarm, liste alt alta
+    app.page.click("#sekme-alarm")  # aynı düğme kapatır
+    assert app.page.is_hidden("#alt-panel") and app.page.get_attribute("#sekme-alarm", "aria-pressed") == "false"
+    app.page.click("#sekme-alarm")
+    assert app.page.is_visible("#alarm-formu")
     app.page.set_viewport_size({"width": 701, "height": 844})
+    app.page.click("#sekme-alarm")  # geniş ekranda düğme eskisi gibi: alarm açık kalır
+    assert app.page.is_visible("#alarm-formu")
     app.page.click("#sekme-kod")
     assert app.page.is_visible(code)
 

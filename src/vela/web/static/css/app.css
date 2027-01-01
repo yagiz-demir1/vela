@@ -2311,9 +2311,6 @@ button.takvim-satir[aria-expanded="true"] { background: var(--kontrol); }
 @media (max-width: 1000px) {
   .buyuk-rakamlar { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); }
 }
-@media (max-width: 640px) { /* dar ekranda açıklama sayfayı yana taşırmaz: altta tam genişlikte durur */
-  .atolye-sayfasi .soru .soru-metin { position: fixed; inset: auto 12px 64px; z-index: 30; width: auto; max-width: none; }
-}
 /* G-1853: Çapraz test. Listelerin noktası işaret kutusunun kendisidir. */
 .capraz-liste-secimi { display: flex; flex-wrap: wrap; gap: 2px; }
 .capraz-liste-secimi .secenek:has(input:checked) { color: var(--parlak); background: var(--kontrol-ust); }
@@ -2369,7 +2366,8 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
 #portfoy-korelasyon td { width: 100px; }
 /* "Süre" ipucu kısa tabloda kesilmesin: geniş pencerede çerçeve kırpmaz, dar pencerede ipucu altta sabit durur. */
 @media (min-width: 901px) { #bolum-takip { overflow: visible; } }
-@media (max-width: 900px) { #acik-takipler .soru .soru-metin { position: fixed; inset: auto 12px 64px; z-index: 30; width: auto; max-width: none; } }
+/* dar ekranda açıklama sayfayı yana taşırmaz: altta tam genişlikte durur (G-1485: 640 değil 900 pikselden başlar) */
+@media (max-width: 900px) { :is(#acik-takipler, .atolye-sayfasi) .soru .soru-metin { position: fixed; inset: auto 12px 64px; z-index: 30; width: auto; max-width: none; } }
 
 /* G-1888: Finansallar (Ekonomik takvim ve Strateji atölyesi dili): sütun ve kutu yok, bölümler ince çizgiyle ayrılır, sayfa tek parça kayar. */
 #finansallar { display: block; padding: 0 20px 60px; font-size: 14px; line-height: 1.45; font-variant-numeric: tabular-nums; container-type: inline-size; }
