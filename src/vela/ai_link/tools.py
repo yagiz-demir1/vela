@@ -435,7 +435,8 @@ async def _get_result(context: Context, args: ResultArgs) -> dict:
         if args.detail and "hidden" not in answer:
             kept = context.details.get(int(number))
             if kept and shape.same_test(record, kept):
-                answer = {**answer, **kept}
+                # Bellekteki şans testi test günündendir; kayıttaki bütün denemelerle yeniden hesaplanır (G-2147).
+                answer = {**answer, **{key: value for key, value in kept.items() if key != "chance"}}
     if not args.detail:
         answer = shape.brief(answer)
     return {**answer, "code": code} if args.with_code else answer

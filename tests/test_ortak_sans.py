@@ -238,3 +238,20 @@ def test_final_and_old_records_have_no_chance_verdict(make, tmp_path):  # noqa: 
     assert client.get(f"/api/history/{final['history_id']}").json()["chance"] is None
     assert current_chance(str(tmp_path / "yok.sqlite"), None) is None
     assert current_chance(str(tmp_path / "yok.sqlite"), {"notes": []}) is None  # G-2147'den önceki kayıt
+
+
+def test_record_keeps_its_own_verdict_when_the_prices_were_corrected_or_the_trials_cannot_be_read(db):
+    """G-2147: aynı test düzeltilmiş fiyatla yinelenince yeni getirinin şansı eski kayda yazılmaz; bozuk deneme tablosu kaydı kapatmaz."""
+    from vela.web.history_api import current_chance
+
+    identity, *first = curves(1)
+    saved = screen_chance(db, identity, *first)
+    assert current_chance(db, {"chance": dict(saved)}) == saved
+    rerun = screen_chance(db, identity, *curves(2)[1:])
+    assert rerun["id"] == saved["id"] and rerun["edge"] != saved["edge"]
+    assert current_chance(db, {"chance": dict(saved)}) == saved
+    assert current_chance(db, {"chance": dict(rerun)}) == rerun
+    with sqlite3.connect(db) as conn:
+        conn.execute("DROP TABLE screen_timings")
+        conn.execute("CREATE TABLE screen_timings (id INTEGER)")
+    assert current_chance(db, {"chance": dict(rerun)}) == rerun

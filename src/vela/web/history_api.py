@@ -132,7 +132,12 @@ def current_chance(results_db: str, detail: dict | None) -> dict | None:
     saved = (detail or {}).pop("chance", None)  # test günündeki değer cevaba girmez: kayıtta tek hüküm olsun
     if not saved or saved.get("id") is None:
         return saved
-    return latest_chances(results_db, [saved["id"]]).get(saved["id"], saved)
+    try:
+        now = latest_chances(results_db, [saved["id"]]).get(saved["id"])
+    except (sqlite3.Error, OSError):  # kilitli ya da bozuk deneme tablosu kaydın açılmasını engellemesin
+        return saved
+    # Aynı test düzeltilmiş fiyatla yinelenince saklanan getiri değişir (`save_screen_timing`): yeni getirinin şansı bu kaydın değildir.
+    return now if now and now["edge"] == saved["edge"] else saved
 
 
 def seen_along(results_db: str, origin: str | None) -> set[str]:

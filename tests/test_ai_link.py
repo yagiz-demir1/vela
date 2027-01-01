@@ -226,6 +226,14 @@ def test_single_test_is_saved_counted_and_equals_the_same_test_on_screen(assista
     assert answer["metrics"]["sharpe"] == pytest.approx(screen["metrics"]["sharpe"], rel=1e-3)
 
 
+def test_details_give_the_same_chance_verdict_as_the_record_after_more_trials(assistant):
+    """G-2147: bellekteki cevabın test günündeki şansı, kaydın bütün denemelerle ölçülen şansının yerine geçmez."""
+    first = assistant.use("run_test", code=PLAIN, symbols=["^NDX"], variants=[{"n": 80}])
+    assistant.use("run_test", code=PLAIN, symbols=["^NDX"], variants=[{"n": 30}, {"n": 50}])
+    short, full = (assistant.use("get_result", id=str(first["history_id"]), detail=detail) for detail in (False, True))
+    assert full["chance"] == short["chance"] and full["chance"]["trials"] == first["chance"]["trials"] + 2
+
+
 def test_several_symbols_and_settings_in_one_call(assistant):
     answer = assistant.use("run_test", code=PLAIN, symbols=["^NDX", "YOK", "^GSPC"], variants=[{"n": 50}, {"n": 100}])
     rows = rows_of(answer)
