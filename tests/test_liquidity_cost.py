@@ -97,7 +97,7 @@ def test_later_dividends_do_not_raise_past_slippage():
     assert far.sum() > 800 and plain[far].iloc[100:].min() > 6
 
 
-@pytest.mark.parametrize("times", [2, 10, 1.5, 0.1])
+@pytest.mark.parametrize("times", [2, 10, 1.5, 0.1, 1.150001])  # sonuncusu iki kuralın sınırında: bir kez sayılır
 def test_splits_do_not_change_the_dollar_volume(times):
     traded = frame("X", 2e5)
     day = INDEX[700]
@@ -124,6 +124,16 @@ def test_past_slippage_does_not_depend_on_where_the_test_period_ends(dividends, 
     early = effective_cost("KO", 0, liquidity, listed.loc[:"2016-12-30"], lambda symbol: listed)
     pd.testing.assert_series_equal(early, whole.loc[:"2016-12-30"])
     assert early.iloc[100:].min() > 6
+
+
+@pytest.mark.parametrize("share", [0.123, 0.061, pytest.param(0.12, marks=pytest.mark.xfail(
+    strict=True, reason="sınır: 1/(1-0,12) tam 25/22; tek başına fiyattan 25/22 bölünmeden ayrılamaz (en çok %13 fark)"))])
+def test_turnover_before_a_later_dividend_is_the_real_one(share):
+    traded = frame("KO", 2e5)
+    listed = as_listed_today(traded, dividends=[(INDEX[800], share)])
+    early = listed.loc[:INDEX[500]]
+    dollars = traded_close("KO", early, listed) * early["volume"]
+    pd.testing.assert_series_equal(dollars, (traded["close"] * traded["volume"]).loc[early.index], check_names=False)
 
 
 @pytest.mark.parametrize("missed", [0.103, 0.25])

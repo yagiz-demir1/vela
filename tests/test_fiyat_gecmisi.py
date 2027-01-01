@@ -6,6 +6,7 @@ import pytest
 
 from vela.data import breadth, loader, nightly, old_prices, pack, pack_sync, store
 from vela.data import symbols as catalog
+from vela.data.closed_days import CLOSED_DAYS
 from vela.data.loader import FIRST_DAY, STEP_RETURNS, own_days
 from vela.data.quality import clean_prices, fix_stray_close
 
@@ -232,3 +233,50 @@ def test_cancelled_session_in_an_older_pack_does_not_count_in_breadth(tmp_path):
     pack.write(tmp_path, {symbol: halted() for symbol in members}, pd.Timestamp("2023-02-16"))
     assert len(pack_sync.closes(members, tmp_path)) == 3
     assert breadth.members("BIST30", tmp_path).closes.index.tolist() == [HALT[0], HALT[2]]
+
+
+def test_breadth_keeps_a_listed_day_that_has_volume(tmp_path):
+    """Kapanış tablosunda hacim yok: listedeki gün fiyat okuyucusunda nasıl kalıyorsa genişlikte de öyle kalır."""
+    days = pd.DatetimeIndex(["2018-06-14", "2018-06-15", "2018-06-18"])  # 15.06.2018 listede
+    assert days[1] in CLOSED_DAYS["BIST"]
+    traded = halted().set_axis(days).assign(volume=1000.0)
+    members = ["AKBNK.IS", "GARAN.IS", "THYAO.IS"]
+    pack.write(tmp_path, {symbol: traded for symbol in members}, pd.Timestamp("2018-06-19"))
+    assert breadth.members("BIST30", tmp_path).closes.index.tolist() == days.tolist()
+
+
+def holidays(listed, volume=0.0):
+    """Listedeki kapalı günlerin çevresi: o günler önceki kapanışın hacimsiz kopyası, öteki günler gerçek işlem."""
+    days = pd.bdate_range(listed[0] - pd.Timedelta(days=10), listed[-1] + pd.Timedelta(days=10))
+    shut = days.isin(listed)
+    close = pd.Series(50 + np.arange(len(days)) * 0.1, index=days).mask(shut).ffill()
+    return table(close, days, volume=np.where(shut, volume, 1000.0)), shut
+
+
+@pytest.mark.parametrize(("symbols", "year"), [
+    (("AKBNK.IS", "XU100.IS", "LISTEDE-YOK.IS"), 2016), (("7203.T", "^N225"), 2018), (("SAP.DE",), 2003), (("VOD.L",), 2005)])
+def test_copied_rows_on_exchange_holidays_are_removed(symbols, year):
+    """G-2131: kaynak tatil gününe önceki kapanışı yazmış; ortalama ve oynaklık o günleri sayıyordu."""
+    days = CLOSED_DAYS[loader.get_symbol(symbols[0])["exchange"]]
+    prices, shut = holidays(days[days.year == year])
+    for symbol in symbols:
+        kept = own_days(symbol, prices)
+        assert shut.sum() >= 8 and kept.index.equals(prices.index[~shut]), symbol
+        assert kept["close"].pct_change().add(1).prod() == pytest.approx(prices["close"].iloc[-1] / prices["close"].iloc[0])
+        assert own_days(symbol, kept) is kept
+
+
+def test_real_trading_days_are_never_removed_as_holidays():
+    days = CLOSED_DAYS["BIST"]
+    prices, shut = holidays(days[days.year == 2016])
+    halted_stock = prices.assign(volume=0.0)  # borsa açık, hisse işleme kapalı: o günler kalır
+    assert own_days("AKBNK.IS", halted_stock).index.equals(prices.index[~shut])
+    traded, _ = holidays(days[days.year == 2016], volume=5.0)  # hacim varsa listede yanlışlık vardır
+    assert own_days("AKBNK.IS", traded) is traded
+    assert own_days("AAPL", prices) is prices  # başka borsanın tatili
+
+
+def test_listed_holidays_are_unique_weekdays():
+    assert {name: len(days) for name, days in CLOSED_DAYS.items()} == {"BIST": 117, "LSE": 50, "TSE": 124, "XETRA": 44}
+    for name, days in CLOSED_DAYS.items():
+        assert days.is_monotonic_increasing and days.is_unique and (days.dayofweek < 5).all(), name

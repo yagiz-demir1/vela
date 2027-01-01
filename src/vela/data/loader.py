@@ -13,6 +13,7 @@ import pandas as pd
 
 from vela.data import binance, fx_close, market_close, pack_sync, yahoo_errors
 from vela.data.atomic import atomic_write_text, atomic_write_with
+from vela.data.closed_days import CLOSED_DAYS
 from vela.data.filenames import safe_stem
 from vela.data.quality import without_stray_closes
 from vela.data.symbols import get_symbol
@@ -138,15 +139,18 @@ CANCELLED_DAYS = {"BIST": pd.DatetimeIndex(["2023-02-08"])}
 
 
 def real_sessions(ticker: str, df: pd.DataFrame) -> pd.DataFrame:
-    """Borsanın iptal ettiği günler (`CANCELLED_DAYS`) olmadan tablo; öyle bir gün yoksa tablo aynen döner."""
+    """Borsanın iptal ettiği (`CANCELLED_DAYS`) ve kapalı olduğu (`CLOSED_DAYS`, hacimsiz satır; G-2131) günler olmadan tablo;
+    öyle bir gün yoksa tablo aynen döner."""
     try:
         exchange = get_symbol(ticker)["exchange"]
     except KeyError:  # listeden çıkmış eski üye
         exchange = "BIST" if ticker.endswith(".IS") else ""
-    cancelled = CANCELLED_DAYS.get(exchange)
-    if cancelled is None or df.empty:
+    if df.empty or exchange not in CLOSED_DAYS:
         return df
-    wrong = df.index.isin(cancelled)
+    # Hacmi bilinmeyen tabloda (paketin kapanış tablosu) tatil satırı ayrılamaz; paket zaten ayıklanmış yazılır.
+    wrong = df.index.isin(CLOSED_DAYS[exchange]) & ~(df["volume"] > 0).to_numpy() if "volume" in df else np.zeros(len(df), bool)
+    if exchange in CANCELLED_DAYS:
+        wrong |= df.index.isin(CANCELLED_DAYS[exchange])
     return df[~wrong] if wrong.any() else df
 
 

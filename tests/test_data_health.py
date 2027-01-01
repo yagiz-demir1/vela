@@ -9,7 +9,7 @@ from datetime import date
 import numpy as np
 import pandas as pd
 
-from vela.data.health import check_symbols, summarize
+from vela.data.health import HALT_SESSIONS, KNOWN_BREAKS, check_symbols, halted, impossible_days, summarize
 
 TODAY = date(2026, 12, 8)  # salı
 
@@ -146,3 +146,43 @@ def test_failed_update_of_stored_data_is_a_warning_with_the_message():
     row = one({"AAA": frame(end="2026-11-27")}, errors={"AAA": "kaynak cevap vermedi"})["AAA"]
     assert row["level"] == "uyari" and {"guncellenemedi", "eski"} <= kinds(row)
     assert any("kaynak cevap vermedi" in issue["text"] for issue in row["issues"])
+
+
+def market(days, moves, stocks=30):
+    """`stocks` hisse; `moves`: gün → o günkü getiri (hepsinde aynı)."""
+    index = pd.bdate_range(*days)
+    change = pd.Series(0.005, index=index)
+    for day, move in moves.items():
+        change[day] = move
+    close = 50 * (1 + change).cumprod()
+    return {f"H{i}.IS": pd.DataFrame({"close": close * (1 + i / 10), "volume": 1000.0}) for i in range(stocks)}
+
+
+def test_a_cancelled_session_is_seen_as_an_impossible_move():
+    """G-2132: 08.02.2023 iptal edildi ama satırı duruyor; 15.02 açılışı 07.02'den sayılınca hisseler %18 artmış görünür."""
+    halt = market(("2023-01-16", "2023-02-28"), {"2023-02-08": -0.07, "2023-02-15": 0.18})
+    assert impossible_days(halt) == {"2023-02-15": 30}
+    assert impossible_days(dict(list(halt.items())[:20])) == {}  # 20 hisse yetmez: bedelsiz günleri çakışabilir
+    assert impossible_days({}) == {}
+
+
+def test_limit_days_are_not_impossible():
+    assert impossible_days(market(("2023-01-16", "2023-02-28"), {"2023-02-06": -0.10, "2023-02-15": 0.0999})) == {}
+    assert impossible_days(market(("2018-08-01", "2018-08-31"), {"2018-08-10": -0.16})) == {}  # o yıl sınır %20
+    assert impossible_days(market(("2018-08-01", "2018-08-31"), {"2018-08-10": -0.25})) == {"2018-08-10": 30}
+    assert impossible_days(market(("2000-12-01", "2000-12-15"), {"2000-12-05": -0.25})) == {}  # sınır seans başınaydı
+    known = next(iter(KNOWN_BREAKS))
+    assert impossible_days(market(("2020-03-02", "2020-03-31"), {known: -0.3, "2020-03-20": -0.3})) == {"2020-03-20": 30}
+
+
+def test_stocks_without_a_trade_for_more_than_ten_sessions_are_listed():
+    frames = market(("2026-10-01", "2026-12-07"), {}, stocks=10)
+    frames["H1.IS"].loc[frames["H1.IS"].index[-HALT_SESSIONS:], "volume"] = 0.0  # tam on seans: henüz değil
+    frames["H2.IS"].loc[frames["H2.IS"].index[-HALT_SESSIONS - 1:], "volume"] = 0.0
+    frames["H3.IS"] = frames["H3.IS"].iloc[:-15]  # satırı hiç gelmiyor
+    for df in frames.values():  # bütün borsanın kapalı olduğu günler seans sayılmaz
+        df.loc["2026-10-28":"2026-10-30", "volume"] = 0.0
+    frames["H4.IS"] = frames["H4.IS"].iloc[-3:].assign(volume=0.0)  # yeni listelenmiş, daha hiç işlem görmemiş
+    frames["H5.IS"] = frames["H5.IS"].iloc[-12:].assign(volume=0.0)
+    assert halted(frames) == {"H2.IS": HALT_SESSIONS + 1, "H3.IS": 15, "H5.IS": 12}
+    assert halted(dict(list(frames.items())[:2])) == {}

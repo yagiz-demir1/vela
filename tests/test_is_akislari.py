@@ -99,3 +99,29 @@ def test_agents_reads_little_and_writes_one_note_per_job():
     assert "notlar/README.md" in agents and "ILERLEME" not in agents
     skill = (ROOT / ".claude" / "skills" / "vela-calisma" / "SKILL.md").read_text(encoding="utf-8")
     assert "notlar/README.md" in skill and "ILERLEME" not in skill
+
+
+def test_release_is_published_only_from_tested_content():
+    """G-2133: yayımlama adımından hemen önce aynı içeriğin testleri yeşil olmalı; kütüphane listesi sürümde."""
+    text = (ROOT / ".github" / "workflows" / "windows-exe.yml").read_text(encoding="utf-8")
+    steps = re.split(r"\n      - ", text)
+    publish = next(i for i, step in enumerate(steps) if "gh release create" in step)
+    condition = "if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'"
+    assert steps[publish - 1].rstrip().endswith("run: python .github/kontrol/test_edilmis.py")
+    assert condition in steps[publish - 1] and condition in steps[publish]
+    assert "continue-on-error" not in text and re.search(r"^  actions: read", text, re.M)
+    early = next(i for i, step in enumerate(steps) if "test_edilmis.py --basladi" in step)
+    assert early < next(i for i, step in enumerate(steps) if "exe_olustur.py" in step and "run:" in step)
+    assert "pip freeze > paketler.txt" in text and "dist\\paketler.txt --repo" in steps[publish]
+
+
+def test_one_lowest_python_version_and_test_tools_apart():
+    """G-2134: denenen en düşük sürüm 3.12; programın paket listesinde test aracı yok."""
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert 'requires-python = ">=3.12"' in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert "Python 3.12 or newer" in readme and "3.11" not in readme
+    assert "sys.version_info < (3, 12)" in (ROOT / "araclar" / "mac_linux.sh").read_text(encoding="utf-8")
+    listed = {name: re.findall(r"^([a-z0-9-]+)[~>=]", (ROOT / name).read_text(encoding="utf-8"), re.M)
+              for name in ("requirements.txt", "requirements-exe.txt", "requirements-test.txt")}
+    assert "pytest" in listed["requirements-test.txt"]
+    assert not {"pytest", "pytest-xdist", "playwright", "hypothesis"} & {*listed["requirements.txt"], *listed["requirements-exe.txt"]}

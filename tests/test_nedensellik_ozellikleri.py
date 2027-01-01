@@ -99,7 +99,8 @@ def test_strategies_never_change_the_past(name):
     @FEW
     @given(two_futures())
     def check(case):
-        assert same_past(lambda prices: func(prices, **args), case)
+        first, second, cut = case  # örnek parametreler geçerli: bir örneği geri çeviren strateji burada hata verir
+        assert func(first, **args).iloc[:cut].equals(func(second, **args).iloc[:cut])
 
     check()
 

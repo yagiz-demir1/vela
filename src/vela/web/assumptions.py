@@ -95,6 +95,7 @@ def _later_splits(ratio: np.ndarray) -> np.ndarray:
     small = np.flatnonzero((np.abs(step[:, None] / SMALL_BONUS - 1) < EXACT).any(axis=1))
     factor = np.ones(len(ratio))
     factor[at] *= steps
+    small = np.setdiff1d(small, at)  # sınırdaki kat (1,15) iki listede birden olabilir
     factor[small] *= step[small]
     return np.cumprod(factor[::-1])[::-1]
 

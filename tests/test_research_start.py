@@ -16,7 +16,7 @@ LONG = '@strateji(ad="Uzun ortalama")\ndef u(f, g, p):\n    o = g.sma(200)\n    
 def early(ticker, start, end):
     index = pd.bdate_range(start, "2025-12-31", name="date")
     close = 100 + 10 * np.sin(np.arange(len(index)) / 40) + np.arange(len(index)) / 50
-    return pd.DataFrame({"open": close, "high": close, "low": close, "close": close, "volume": 0.0}, index=index)
+    return pd.DataFrame({"open": close, "high": close, "low": close, "close": close, "volume": 1000.0}, index=index)  # hacimsiz satır borsa tatilinde okunmaz (G-2131)
 
 
 @pytest.fixture

@@ -63,7 +63,7 @@ def test_release_carries_only_velmast_exe():
     """G-1540: sürümde ve Artifacts'ta programın eski adlı kopyası yok."""
     workflow = WORKFLOW.read_text(encoding="utf-8")
     release = workflow.split("gh release create", 1)[1].split("\n      - ", 1)[0]
-    assert re.findall(r"dist\\(\S+)", release) == ["Velmast.exe", "BENIOKU.txt", "surum.json"]
+    assert re.findall(r"dist\\(\S+)", release) == ["Velmast.exe", "BENIOKU.txt", "surum.json", "paketler.txt"]
     assert not re.search(r"dist\\(Adiutorius|Vela)\.exe", workflow)
     assert "Velmast.exe -ArgumentList '--test'" in workflow
     assert "Programs\\Velmast\\Velmast.exe" in workflow

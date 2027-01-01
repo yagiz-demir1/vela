@@ -1,4 +1,6 @@
-# Sadece testler için (G-079): tarayıcı testleri. Uygulamayı çalıştırmak için gerekmez.
+# Sadece testler için; uygulamayı çalıştırmak için gerekmez.
+pytest~=9.1
+# Tarayıcı testleri (G-079).
 # Tarayıcı olarak bilgisayardaki Chrome kullanılır (GitHub sunucularında hazır); yoksa: python -m playwright install chromium
 playwright~=1.63.0
 # Testleri işlemci çekirdeklerine bölerek çalıştırır (08.12): `python -m pytest -n auto`. GitHub'daki testler böyle çalışır.
