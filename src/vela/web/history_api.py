@@ -13,7 +13,6 @@ Kayıt başarısız olursa test sonucu yine döner (geçmiş yardımcı bir öze
 """
 
 import logging
-import re
 import sqlite3
 import threading
 from functools import lru_cache
@@ -24,6 +23,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
+from vela.research import exam
 from vela.research import store as research_store
 from vela.research.chance import latest_chances
 from vela.research.param_grid import code_params, with_params
@@ -162,39 +162,26 @@ def seen_along(results_db: str, origin: str | None) -> set[str]:
     return seen
 
 
-def _squeezed(code: str) -> str:
-    return re.sub(r"#.*|\s+", "", code)
-
-
-def _rough(code: str) -> str:
-    """`_same_idea`dan gevşek ve ucuz ölçü: sayılar da yok. Farklıysa kod da farklıdır, ayrıştırmak gerekmez."""
-    return re.sub(r"[-+\d.eE_]", "", _squeezed(code))
-
-
-def _same_idea(code: str) -> str:
-    """Kodun ayar değerleri, yorumları ve boşlukları olmadan hâli."""
-    try:
-        return _squeezed(with_params(code, dict.fromkeys(code_params(code), 0)))
-    except (SyntaxError, ValueError):
-        return _squeezed(code)
-
-
 def seen_with(results_db: str, code: str) -> set[str]:
-    """G-2248: aynı kodun (ayar değerleri ne olursa olsun) daha önce ölçüldüğü semboller, sonuçlar birbirine bağlı olmasa da.
-    Çapraz testlerin kendi listeleri girmez (`seen_symbols`)."""
-    rough, idea = _rough(code), _same_idea(code)
-    same: dict[str, bool] = {}
-
-    def matches(text: str | None) -> bool:
-        if text and text not in same:
-            same[text] = _rough(text) == rough and _same_idea(text) == idea
-        return bool(text) and same[text]
-
+    """G-2248: aynı kuralların (`exam.idea`: ad, ayar değeri ve yazım fark etmez) daha önce ölçüldüğü semboller, sonuçlar birbirine
+    bağlı olmasa da. Çapraz testler girmez: kendi listeleri yinelenebilsin, elle çıkarılan semboller kalıcı olmasın."""
+    wanted = exam.idea(code)
     seen: set[str] = set()
-    for number in [number for number, text in history.codes(results_db) if matches(text)]:
-        seen.update(seen_symbols({**history.get_result(results_db, number), "detail": history.result_detail(results_db, number)}))
-    for session_id in {session_id for session_id, text in research_store.measured_codes(results_db) if matches(text)}:
-        session = research_store.get_session(results_db, session_id)
+    for number, text in history.codes(results_db, skip="capraz"):
+        if exam.idea(text) == wanted:
+            try:
+                seen.update(seen_symbols({**history.get_result(results_db, number), "detail": history.result_detail(results_db, number)}))
+            except KeyError:  # bu sırada silindi
+                continue
+    matched: set[int] = set()
+    for session_id, text in research_store.measured_codes(results_db):
+        if session_id in matched or exam.idea(text) != wanted:
+            continue
+        matched.add(session_id)
+        try:
+            session = research_store.get_session(results_db, session_id)
+        except KeyError:
+            continue
         seen.update(session["universe"], session["former"] or [])
     return seen
 

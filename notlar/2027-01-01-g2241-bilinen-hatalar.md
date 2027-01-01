@@ -17,7 +17,7 @@
 
 ## Karar: keşif sembolleri bütün eski kayıtlardan bulunur (G-2248)
 Önce yalnız "gönder" ile bağlı sonuçların sembolleri çıkarılıyordu (G-1264). Strateji zaten iyi çıktığı sembollerde yeniden
-sınanırsa test yanlışlıkla daha kolay geçer. Ayar değeri, yorum ve boşluk kodu başka yapmaz. Hatayla biten deneme ve çapraz
+sınanırsa test yanlışlıkla daha kolay geçer. Ad, ayar değeri, yorum ve boşluk kodu başka yapmaz. Hatayla biten deneme ve çapraz
 testlerin kendi listeleri sayılmaz; yoksa test yinelenemezdi. Çok denenmiş kodda 5 sembol kalmayıp hüküm çıkmayabilir.
 
 ## Kalan

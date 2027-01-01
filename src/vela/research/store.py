@@ -180,9 +180,12 @@ def tried_codes(db_path: str, universe: list[str], source: str, former: list[str
 
 
 def measured_codes(db_path: str) -> list[tuple[int, str]]:
-    """Sonucu olan adayların (oturum, kod) ikilileri; hatayla bitenler ölçülmemiştir."""
+    """Sonucu olan adayların (oturum, kod) ikilileri; hatayla bitenler ölçülmemiştir. Parametre aramasının adayları yalnız
+    ayar değerinde ayrılır: oturumdan bir kod yeter."""
     with closing(_connect(db_path)) as conn:
-        return [tuple(row) for row in conn.execute("SELECT session_id, code FROM research_candidates WHERE result IS NOT NULL")]
+        return [tuple(row) for row in conn.execute(
+            "SELECT c.session_id, c.code FROM research_candidates c JOIN research_sessions s ON s.id = c.session_id"
+            " WHERE c.result IS NOT NULL GROUP BY c.session_id, CASE WHEN s.source = 'parametre' THEN 0 ELSE c.id END")]
 
 
 def add_candidate(db_path: str, session_id: int, name: str | None, code: str, error: str | None = None,

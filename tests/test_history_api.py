@@ -268,7 +268,7 @@ def test_cross_test_does_not_count_symbols_of_any_earlier_result(client, tmp_pat
     assert answer["discovery"] == ["GARAN.IS", "THYAO.IS"] and answer["cross"]["discovery"]["tested"] == 1
     missing = client.post("/api/strategy/batch", headers=OWN, json={
         "code": MA, "universe": "İkili", "cross": True, "origin": "atolye-999"})
-    assert missing.status_code == 200 and missing.json()["discovery"] == ["GARAN.IS", "THYAO.IS"]  # G-2248: aynı kodun eski testleri
+    assert missing.status_code == 200 and missing.json()["discovery"] == ["GARAN.IS"]  # G-2248: aynı kodun tek testi
 
 
 def test_tests_and_workshop_sessions_carry_data_and_app_version(client, tmp_path, monkeypatch):
@@ -323,26 +323,29 @@ def test_record_names_both_packs_when_the_pack_changes_during_the_test(client, m
 
 
 def test_cross_test_does_not_count_symbols_the_same_code_was_tried_on(client, tmp_path):
-    """G-2248: "gönder" ile bağlanmamış eski denemeler de keşiftir; ayar değeri, yorum ve boşluk kodu başka yapmaz."""
+    """G-2248: "gönder" ile bağlanmamış eski denemeler de keşiftir; ad, ayar değeri, yorum ve boşluk kodu başka yapmaz."""
     from vela.research import store
     from vela.web.history_api import seen_with
 
     db = str(tmp_path / "sonuc.sqlite")
     watchlists.save_watchlist("İkili", ["GARAN.IS", "AKBNK.IS"])
     single(client)  # GARAN.IS, kaynaksız
-    tuned = MA.replace('"n": 20', '"n": 35') + "\n# not\n"
+    tuned = MA.replace('"n": 20', '"n": 35').replace("Ortalama üstü", "Başka ad") + "\n# not\n"
     assert '"n": 35' in tuned
 
-    def cross():
-        answer = client.post("/api/strategy/batch", headers=OWN, json={"code": tuned, "universe": "İkili", "cross": True})
+    def cross(**extra):
+        answer = client.post("/api/strategy/batch", headers=OWN, json={"code": tuned, "universe": "İkili", "cross": True, **extra})
         assert answer.status_code == 200, answer.text
         return answer.json()
 
-    assert cross()["discovery"] == ["GARAN.IS"]
-    assert cross()["discovery"] == ["GARAN.IS"]  # çapraz testin kendi listesi sayılmaz: test yinelenebilir
+    assert cross(discovery=["AKBNK.IS"])["discovery"] == ["AKBNK.IS", "GARAN.IS"]
+    assert cross()["discovery"] == ["GARAN.IS"]  # çapraz testin listesi ve elle çıkarılan sembol kalıcı değildir
     session = store.create_session(db, "x", ["MSFT"], "MSFT", 1, 10.0, source="kendi")
     store.add_candidate(db, session, "Y", MA, error="hata")
     assert seen_with(db, MA) == {"GARAN.IS"}  # hata veren deneme ölçmedi
     store.add_candidate(db, session, "Y", MA, result={"metrics": {}, "benchmark": {}})
     assert seen_with(db, MA) == {"GARAN.IS", "MSFT"}
+    text = MA.replace('"n": 20', '"n": 20, "tip": "a#1"')
+    store.add_candidate(db, store.create_session(db, "x", ["SAP.DE"], "SAP.DE", 1, 10.0), "Z", text, result={"metrics": {}})
+    assert seen_with(db, text.replace("a#1", "b#2")) == {"SAP.DE"}  # yazı ayarı da değerdir, adı değil
     assert seen_with(db, MA.replace("sma", "ema")) == set()
