@@ -133,7 +133,7 @@ def first_method(trials: list[Timing], n_boot: int = N_BOOT, block: int = BLOCK_
     totals = picked @ sums
     error = np.sqrt(blocks * (sums.astype(np.float64) ** 2).mean(axis=0)) / known.sum(axis=0)
     spread = np.maximum(picked @ sums ** 2 - totals ** 2 / blocks, 0)
-    null = totals / counts / np.maximum(np.sqrt(spread) / counts, MIN_ERROR_SHARE * error)
+    null = (totals / counts / np.maximum(np.sqrt(spread) / counts, MIN_ERROR_SHARE * error)).astype(np.float32)
     score = mean / error
     order = np.argsort(-score, kind="stable")
     best = np.maximum.accumulate(null[:, order][:, ::-1], axis=1)[:, ::-1]
