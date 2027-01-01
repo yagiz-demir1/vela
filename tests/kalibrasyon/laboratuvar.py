@@ -44,7 +44,7 @@ def _watch(event: str, args: tuple) -> None:
         return
     if event == "open":
         path, mode, flags = args
-        writes = set(mode or "") & set("wax+") or flags & (os.O_WRONLY | os.O_RDWR)
+        writes = set(mode or "") & set("wax+") or flags & (os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC)
         allowed = str(path).endswith(CODE_FILES) and not writes
     else:
         allowed = event not in FORBIDDEN

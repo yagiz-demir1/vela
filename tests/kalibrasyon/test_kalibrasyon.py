@@ -2,6 +2,7 @@
 
 Sınırlar beklenen sayının 4 standart sapma üstüdür (`most_allowed`); tohumlar sabit olduğu için testler rastgele düşmez."""
 
+import os
 import sqlite3
 import socket
 import threading
@@ -64,7 +65,8 @@ def test_sealed_calculation_cannot_open_the_database_files_or_the_network(tmp_pa
                lambda: socket.create_connection(("127.0.0.1", 9), timeout=1),
                lambda: socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"x", ("127.0.0.1", 9)),
                lambda: threading.Thread(target=prices.read_text).start(), (tmp_path / "kod.py").touch,
-               lambda: (tmp_path / "kod.py").write_text("x = 1")]
+               lambda: (tmp_path / "kod.py").write_text("x = 1"),
+               lambda: os.open(tmp_path / "kod.py", os.O_RDONLY | os.O_CREAT)]
     for opener in openers:
         def peeking(trials, opener=opener):
             opener()
