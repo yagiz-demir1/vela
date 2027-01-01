@@ -8,7 +8,8 @@ import pandas as pd
 import pytest
 
 from vela.data import macro
-from vela.data.macro_update import fetch_source, parse_bls_json, parse_oecd_csv, source_url, update_all
+from vela.data.macro_update import (fetch_source, parse_bls_json, parse_oecd_csv, published_days, release_days,
+                                     source_url, update_all)
 
 TR_CODE = "DSD_PRICES_COICOP2018@DF_PRICES_C2018_ALL/TUR.M.N.CPI.IX._T.N._Z"
 CATALOG = ("name,title,unit,frequency,source,provider,code,lag_days,currency\n"
@@ -51,7 +52,7 @@ def folder(tmp_path):
 
 
 def test_update_writes_series_with_publication_lag(folder):
-    report = update_all(fetch=fake(TEXTS), folder=folder)
+    report = update_all(fetch=fake(TEXTS), folder=folder, today="2025-12-01")
     assert [(e["name"], e["status"], e["rows"], e["first_period"], e["last_period"]) for e in report] == [
         ("cpi_us", "guncellendi", 3, "2025-08-01", "2025-11-01"),      # yayımlanmayan ay atlanır
         ("tufe_tr", "guncellendi", 3, "2026-08-01", "2026-10-01")]     # kaynağı olmayan satır listede yok
@@ -61,7 +62,7 @@ def test_update_writes_series_with_publication_lag(folder):
     tr = macro.load_series("tufe_tr", macro_dir=folder)
     assert tr["period"].tolist() == list(pd.to_datetime(["2026-08-01", "2026-09-01", "2026-10-01"]))  # sıralandı
     assert tr["value"].tolist() == [1646.066, 1676.361, 1719.605]
-    assert [e["status"] for e in update_all(fetch=fake(TEXTS), folder=folder)] == ["ayni", "ayni"]
+    assert [e["status"] for e in update_all(fetch=fake(TEXTS), folder=folder, today="2025-12-01")] == ["ayni", "ayni"]
 
 
 def test_bad_source_keeps_the_old_file_and_other_series_continue(folder):
@@ -197,3 +198,111 @@ def test_repository_macro_files_cover_the_catalog():
     for name in catalog["name"]:
         frame = macro.load_series(name, macro_dir=root)
         assert len(frame) > 40, name
+
+
+# G-2121: değer, resmî açıklama gününden önce görünmez.
+MACRO = Path(__file__).resolve().parents[1] / "veri" / "makro"
+# Gecikmeyle hesaplanan serilerden resmî açıklama günleri (kaynaklar: veri/makro/README.md). Her biri kuralı zorlayan gün.
+OFFICIAL = [
+    ("cpi_uk", "2020-02-01", "2020-03-25"), ("cpi_uk", "2024-02-01", "2024-03-20"), ("cpi_uk", "2024-03-01", "2024-04-17"),
+    ("cpi_de", "2023-01-01", "2023-02-22"),
+    ("issizlik_tr", "2018-12-01", "2019-03-15"), ("issizlik_tr", "2019-01-01", "2019-04-15"), ("issizlik_tr", "2021-12-01", "2022-02-10"),
+    ("issizlik_uk", "2017-10-01", "2018-01-24"), ("issizlik_uk", "2024-01-01", "2024-04-16"),
+    ("issizlik_de", "2024-01-01", "2024-02-29"),
+    ("gsyh_tr", "2014-10-01", "2015-03-31"), ("gsyh_tr", "2015-10-01", "2016-03-31"), ("gsyh_tr", "2018-10-01", "2019-03-11"),
+    ("gsyh_tr", "2019-01-01", "2019-05-31"),
+    ("gsyh_de", "2016-01-01", "2016-05-13"), ("gsyh_de", "2017-01-01", "2017-05-12"), ("gsyh_de", "2020-04-01", "2020-07-30"),
+    ("gsyh_uk", "2023-10-01", "2024-02-15"),
+    ("cpi_us", "2013-09-01", "2013-10-30"), ("cpi_us", "2015-01-01", "2015-02-26"), ("issizlik_us", "2013-09-01", "2013-10-22"),
+    ("gsyh_us", "2018-10-01", "2019-02-28")]
+
+
+@pytest.mark.parametrize("name, period, official", OFFICIAL)
+def test_value_is_not_known_before_the_official_release(name, period, official):
+    frame, day = macro.load_series(name, macro_dir=MACRO).set_index("period"), pd.Timestamp(official)
+    assert frame["published"][period] >= day
+    before = macro.as_of(name, [day - pd.Timedelta(days=1)], macro_dir=MACRO).iloc[0]
+    assert before == frame["value"][frame["published"] < day].iloc[-1]
+    assert frame.index[frame["published"] < day][-1] < pd.Timestamp(period)  # önceki gün eski dönem görünür
+    known = macro.as_of(name, [frame["published"][period]], macro_dir=MACRO).iloc[0]
+    assert known == frame["value"][period]
+
+
+def test_repository_files_follow_the_release_rules():
+    """Dosyadaki hiçbir yayın günü kuralın verdiği günden önce değil; resmî günü bilinen dönemler o günü kullanır."""
+    catalog = pd.read_csv(MACRO / "seriler.csv", dtype=str).fillna("").set_index("name")
+    exact = release_days(MACRO)
+    assert set(exact) <= set(catalog.index) and len(exact["cpi_us"]) > 600 and len(exact["issizlik_us"]) > 600
+    for name, row in catalog.iterrows():
+        frame = macro.load_series(name, macro_dir=MACRO)
+        rule = published_days(frame["period"], int(row["lag_days"]), row["older_lag"], exact.get(name))
+        assert (frame["published"] >= rule).all(), name
+        listed = frame["period"].isin(exact.get(name, pd.Series(dtype="datetime64[ns]")).index)
+        assert (frame["published"][listed] == rule[listed]).all(), name
+
+
+def test_older_lag_and_exact_days():
+    periods = pd.Series(pd.to_datetime(["2002-12-01", "2003-04-01", "2020-12-01", "2021-01-01", "2021-02-01"]))
+    exact = pd.Series([pd.Timestamp("2021-04-20")], index=[pd.Timestamp("2021-02-01")])
+    got = published_days(periods, 75, "2003-04-01:160 2021-01-01:110", exact)
+    assert [(a - b).days for a, b in zip(got, periods)] == [160, 110, 110, 75, 78]
+    assert [(a - b).days for a, b in zip(published_days(periods, 75), periods)] == [75] * 5
+    for wrong in ("2021-01-01", "2021-01-01:-5", "2021-01-01:110 2003-04-01:160", "x:5"):
+        with pytest.raises(ValueError, match="older_lag"):
+            published_days(periods, 75, wrong)
+
+
+def test_update_uses_the_release_rules_for_new_and_kept_rows(folder):
+    """Resmî gün ve eski dönem gecikmesi, hem kaynaktan inen hem dosyada kalan satıra uygulanır."""
+    catalog = CATALOG.replace("lag_days,currency", "lag_days,currency,older_lag").replace(",45,USD\n", ",45,USD,2025-09-01:60\n")
+    (folder / "seriler.csv").write_text(catalog.replace(",45,TRY\n", ",45,TRY,\n").replace(",0,USD\n", ",0,USD,\n"), encoding="utf-8")
+    (folder / "yayin_gunleri.csv").write_text("name,period,published\ncpi_us,2025-09-01,2025-10-24\n", encoding="utf-8")
+    assert [e["status"] for e in update_all(fetch=fake(TEXTS), folder=folder, today="2025-12-01")] == ["guncellendi", "guncellendi"]
+    us = macro.load_series("cpi_us", macro_dir=folder)
+    assert us["published"].tolist() == list(pd.to_datetime(["2025-09-30", "2025-10-24", "2025-12-16"]))
+
+
+# G-2122: dosyaya sonradan eklenen dönem, ilk indirildiği günden önce bilinmiş sayılmaz.
+def test_new_period_is_known_from_the_day_it_was_first_downloaded(folder):
+    """Kaynak geç yayımladıysa (ör. Ekim 2025) tahmini gün yetmez; sonraki indirmeler yazılan günü değiştirmez."""
+    update_all(fetch=fake(TEXTS), folder=folder, today="2025-12-18")
+    days = lambda: macro.load_series("cpi_us", macro_dir=folder)["published"].tolist()  # noqa: E731
+    expected = list(pd.to_datetime(["2025-09-15", "2025-10-16", "2025-12-18"]))  # Kasım: 16.12 tahmindi, 18.12'de indi
+    assert days() == expected
+    revised = {**TEXTS, US_KEY: US.replace("325.063", "325.1")}
+    assert update_all(fetch=fake(revised), folder=folder, today="2026-03-02")[0]["status"] == "guncellendi"  # değer düzeldi
+    assert days() == expected
+    assert update_all(fetch=fake(revised), folder=folder, today="2026-04-06")[0]["status"] == "ayni"
+
+
+def test_first_download_of_a_series_and_official_days_ignore_the_download_day(folder):
+    """Hiç dosyası olmayan serinin geçmişi bugüne yazılmaz; resmî günü bilinen dönem o günü kullanır."""
+    (folder / "yayin_gunleri.csv").write_text("name,period,published\ncpi_us,2025-11-01,2025-12-18\n", encoding="utf-8")
+    update_all(fetch=fake(TEXTS), folder=folder, today="2027-01-04")
+    assert macro.load_series("cpi_us", macro_dir=folder)["published"].iloc[-1] == pd.Timestamp("2025-12-18")
+    assert macro.load_series("tufe_tr", macro_dir=folder)["published"].iloc[-1] == pd.Timestamp("2026-11-15")
+
+
+def test_empty_series_file_is_filled_like_a_first_download(folder):
+    (folder / "tufe_tr.csv").write_text("period,value,published\n", encoding="utf-8")
+    update_all(fetch=fake(TEXTS), folder=folder, today="2027-01-04")
+    assert macro.load_series("tufe_tr", macro_dir=folder)["published"].iloc[-1] == pd.Timestamp("2026-11-15")
+
+
+def test_a_later_rule_moves_a_written_day_only_forward(folder):
+    """Kural sonradan uzarsa eski dönem de uzar; kısalırsa yazılmış gün öne çekilmez."""
+    path = folder / "cpi_us.csv"
+    path.write_text("period,value,published\n2025-08-01,323.364,2025-09-10\n2025-09-01,324.0,2025-11-03\n", encoding="utf-8")
+    update_all(fetch=fake(TEXTS), folder=folder, today="2025-12-01")
+    assert macro.load_series("cpi_us", macro_dir=folder)["published"].tolist() == list(
+        pd.to_datetime(["2025-09-15", "2025-11-03", "2025-12-16"]))
+
+
+def test_a_gap_filled_later_is_new_but_older_history_is_not(folder):
+    """Kaynağın sonradan doldurduğu ara dönem o gün öğrenilmiştir; dosyadan eski yılların eklenmesi öyle değildir."""
+    head = "period,value,published\n2026-08-01,1646.066,2026-09-15\n2026-10-01,1719.605,2026-11-15\n"
+    (folder / "tufe_tr.csv").write_text(head, encoding="utf-8")
+    texts = {**TEXTS, ("oecd", TR_CODE): TR + oecd_row("2026-07", "1600.5")}
+    update_all(fetch=fake(texts), folder=folder, today="2027-01-04")
+    assert macro.load_series("tufe_tr", macro_dir=folder)["published"].tolist() == list(
+        pd.to_datetime(["2026-08-15", "2026-09-15", "2027-01-04", "2026-11-15"]))

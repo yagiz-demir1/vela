@@ -25,7 +25,7 @@ OWN = {"Origin": BASE}
 SHORT = ('@strateji(ad="Ortalama altı", yon="kisa", parametreler={"n": 20})\ndef a(f, g, p):\n'
          '    return f.close < g.sma(p.n), f.close > g.sma(p.n)\n')
 LONG = '@strateji(ad="Ortalama üstü", parametreler={"n": 20})\ndef o(f, g, p):\n    return f.close > g.sma(p.n), f.close < g.sma(p.n)\n'
-INDEX = pd.bdate_range("2016-01-01", "2023-12-29", name="date")
+INDEX = pd.bdate_range("2016-01-01", "2023-12-29", name="date").drop("2023-02-08")  # G-2120: BIST seansı iptal edildi
 
 
 # --- Saf kurallar --------------------------------------------------------------------------------------------

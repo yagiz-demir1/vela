@@ -30,7 +30,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 import vela.ui.watchlists as watchlists
-from vela.data import fundamentals_pit, yahoo_errors
+from vela.data import fundamentals_pit, pack_sync, yahoo_errors
 from vela.data.binance import is_crypto
 from vela.data.history import (DEFAULT_START, EARLY_STARTS, LATE_DAYS, default_test_start, lacks_early_years, shared_history,
                                without_early_years)
@@ -45,6 +45,7 @@ from vela.research.param_map import average_settings, mark_few_trades, param_map
 from vela.research.template_scan import TemplateProposer
 from vela.research.session import final_test, run_session, session_summary
 from vela.research.evaluate import evaluate_candidate, weekly_points
+from vela.results import validity
 from vela.strategies.sandbox import run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
 from vela.validation.holdout import holdout_start
@@ -53,6 +54,7 @@ from vela.web.benchmarks import LIST_INDEX
 from vela.web.history_api import ORIGIN_PATTERN
 from vela.web.portfolio_measure import evaluate_universe, portfolio_cash
 from vela.web.universe import LIMIT_WAIT_SECONDS, final_boundary, member_notes, session_universe, universe
+from vela.web.version import made_with
 
 ABANDONED_AFTER = timedelta(minutes=15)  # G-906: bu süredir ilerlemeyen ve burada çalışmayan oturum yarım kalmıştır
 MAX_PICKED = 50  # G-570: elle seçilen en fazla sembol
@@ -295,9 +297,12 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         except Exception as exc:  # beklenmeyen hata da oturumda görünsün
             store.update_session(results_db, session_id, "hata", str(exc))
         finally:
-            with guard:
-                if active["session"] == session_id:
-                    active.update(session=None, stop=None, thread=None)
+            try:
+                store.note_data(results_db, session_id, pack_sync.data_version())
+            finally:
+                with guard:
+                    if active["session"] == session_id:
+                        active.update(session=None, stop=None, thread=None)
 
     def measure(session_id: int, codes: list[str], stop: threading.Event) -> None:
         """G-2020: kodları çağıranın iş parçacığında ölçer; süren bir arama varsa bitmesini bekler."""
@@ -471,11 +476,15 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             day = default_test_start(symbols + (former or []), native_currency(symbols, body.assumptions.currency))
             day = None if cutoff and day and day >= cutoff else day
         if body.source == "sablon":
+            converted = not native_currency(symbols, body.assumptions.currency)
+            # G-2124: düzeltilmiş veriyle yeniden ölçülecek denemeler; kur paketi henüz eskiyse yeniden ölçüm de aynı yanlış kuru okur
+            waiting = {validity.FX} if validity.old_pack(pack_sync.data_version()) else set()
             proposer = TemplateProposer(store.tried_codes(
                 results_db, symbols, "sablon", former, tested_from(symbols, body.assumptions), day,
                 lambda cost, stored: same_conditions(body.assumptions, body.cost_bps, stored, cost),
                 own_interest=body.assumptions.cash == "rate" and len({symbol_currency(symbol) for symbol in symbols}) > 1,
-                timeframe=timeframe))
+                timeframe=timeframe, corrected=lambda row: bool(set((validity.label(
+                    row, symbols + (former or []), converted, validity.uses_macro(row["code"])) or {}).get("reasons", ())) - waiting)))
         else:
             proposer = {"parametre": ParamGridProposer, "kendi": OwnCodeProposer, "yapay": AiIdeasProposer}[body.source](codes)
         with guard:
@@ -483,7 +492,7 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
                 raise HTTPException(409, "Bir araştırma zaten çalışıyor; önce durdur ya da bitmesini bekle.")
             session_id = store.create_session(results_db, text, symbols, universe_name, budget, body.cost_bps,
                                               assumptions=body.assumptions.model_dump(), source=body.source, former=former,
-                                              start_date=day, origin=body.origin, timeframe=timeframe)
+                                              start_date=day, origin=body.origin, timeframe=timeframe, **made_with())
             stop = threading.Event()
             thread = threading.Thread(target=background, args=(session_id, symbols + (former or []), proposer, stop, codes), daemon=True)
             active.update(session=session_id, stop=stop, thread=thread)

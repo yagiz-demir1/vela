@@ -133,3 +133,12 @@ def test_hourly_result_is_counted_and_stored_as_hourly(client):
     row = client.get(f"/api/history/{after['history_id']}").json()
     assert row["assumptions"]["execution_label"] == "sonraki saatin açılışı"
     assert row["assumptions"]["timeframe"] == "1h"  # ekran bununla günlük testlere göndermeyi kapatır
+
+
+def test_hourly_record_names_both_packs_when_the_pack_changes_during_the_test(client, monkeypatch):  # G-2123
+    from vela.data import pack_sync
+
+    packs = iter(["2026-12-31 aaaaaaaa", "2027-01-04 bbbbbbbb"])
+    monkeypatch.setattr(pack_sync, "data_version", lambda: next(packs))
+    row = client.get(f"/api/history/{run(client, FAST).json()['history_id']}").json()
+    assert row["data_version"] == "2026-12-31 aaaaaaaa → 2027-01-04 bbbbbbbb"

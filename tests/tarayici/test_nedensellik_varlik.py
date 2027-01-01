@@ -37,7 +37,11 @@ def opened(app, found, words, language=None, at=None):
     with app.page.expect_response("**/api/causality/searchable"):
         app.open_workshop("nedensellik")
     pick(app, words, at)
-    app.page.click("#nedensel-sure button:last-child")
+    # Kutular dönem seçilince 120 ms sonra yeniden kurulur: eskileri okunmasın diye seçimle aynı anda kaldırılır.
+    app.page.evaluate("""(cards) => {
+        document.querySelectorAll(cards).forEach((card) => card.remove());
+        document.querySelector('#nedensel-sure button:last-child').click();
+    }""", CARDS)
     app.page.wait_for_selector(CARDS)
     return asked
 
@@ -89,10 +93,10 @@ def test_stock_after_a_commodity_has_both_sections_again(app):
     serve(app, GOLD, answer(events=[]))
     app.page.click("#nedensel-yeni")
     pick(app, "altın")
-    assert app.page.is_hidden('[data-bolum="nedensel-fiyat"]')
+    app.page.wait_for_selector('[data-bolum="nedensel-fiyat"]', state="hidden", timeout=5_000)
     app.page.click("#nedensel-yeni")
     pick(app, "AAPL")
-    assert app.page.is_visible('[data-bolum="nedensel-fiyat"]')
+    app.page.wait_for_selector('[data-bolum="nedensel-fiyat"]', state="visible", timeout=5_000)
 
 
 def test_sector_is_opened_by_its_name(app):

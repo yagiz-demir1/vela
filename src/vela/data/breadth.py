@@ -18,6 +18,7 @@ import numpy as np
 import pandas as pd
 
 from vela.data import membership, pack_sync
+from vela.data.loader import real_sessions
 from vela.data.symbols import load_symbols
 
 DAY_COVERAGE = 0.7  # son 20 günde görülen üye sayısının bu payından azı işlem gördüyse gün sayılmaz (yarım gün, başka tatil)
@@ -81,6 +82,7 @@ def members(index: str, pack_dir: str | Path | None = None) -> Members | None:
         closes = pack_sync.closes(current | set(events.loc[events["index"] == index, "symbol"]), pack_dir)
         if closes is None or closes.empty:
             return None
+        closes = real_sessions(closes.columns[0], closes)  # endeksin üyeleri tek borsadadır (G-2120)
         found = build(index, closes, current, events)
         _MEMO[key] = found
         while len(_MEMO) > MEMO_SIZE:

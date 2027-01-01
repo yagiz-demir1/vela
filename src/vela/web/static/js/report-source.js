@@ -48,6 +48,7 @@ export function runItem(session, candidate) {
     strategy: candidate.name ?? 'Hatalı aday', target: session.universe_name, period: 'gelistirme', cost_bps: session.cost_bps,
     assumptions: { ...session.assumptions, ...(session.timeframe && { timeframe: session.timeframe }) }, params: candidate.code_params ?? {},
     metrics: result?.metrics ?? {}, benchmark: result?.benchmark ?? {}, start: result?.first_date, end: result?.last_date,
+    data_version: session.data_version,
   };
 }
 

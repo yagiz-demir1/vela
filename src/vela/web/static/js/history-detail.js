@@ -4,7 +4,7 @@
 import { fetchHistory } from './api.js';
 import { HOURLY_BARS, withBar } from './bar-line.js';
 import { sendToCrossTest } from './cross-test.js';
-import { decimal } from './format.js';
+import { decimal, isoDay } from './format.js';
 import { element } from './dom.js';
 import { originOf, recordKey } from './history-lists.js';
 import { sendToParamSearch } from './param-search.js';
@@ -84,7 +84,10 @@ export function historySummary(item, tools) {
   report.classList.add('birincil');
   top.append(element('div', 'rapor-dugmeleri'), report);
   const curve = element('div', 'egri-yeri');
-  node.append(top, figures(item), curve, ...removeRow(item, tools));
+  const reasons = (item.validity?.reasons ?? []).map((text) => element('span', '', text));
+  const corrected = element('p', 'soluk-not duzelen-veri'); // G-2124: hangi düzeltme bu testi etkiler
+  corrected.append(...reasons);
+  node.append(top, ...(reasons.length ? [corrected] : []), figures(item), curve, ...removeRow(item, tools));
   let chart = null;
   const ready = readSource(item).then((source) => {
     if (!node.isConnected) return; // bu arada kapandı
@@ -104,6 +107,15 @@ export function historySummary(item, tools) {
 }
 
 let asked = 0; // son istenen rapor: geç gelen eski cevap üstüne yazmasın
+
+/** G-2123: raporu üreten veri paketinin günü; damgasız eski kayıtta "bilinmiyor", geçici adayda (kayıt değil) boş. */
+function dataVersion(item) {
+  const day = item.data_version?.split(' ')[0];
+  const node = element('span', 'soluk-not', day && day !== 'yok' ? `veri: ${isoDay(day)}` : item.validity ? 'veri sürümü bilinmiyor' : '');
+  node.dataset.uc = 'veri';
+  node.dataset.sonra = '';
+  return node;
+}
 
 /** Raporu pencerede açar; pencere açıksa içeriğini o kayda çevirir. */
 export async function showReport(item, tools) {
@@ -131,7 +143,7 @@ export async function showReport(item, tools) {
       const close = button('✕', 'kapat', () => closeReport(), 'Kapat (Esc)');
       close.className = 'rapor-kapat';
       close.setAttribute('aria-label', 'Raporu kapat');
-      line.append(name, about, close);
+      line.append(name, about, dataVersion(item), close);
       const { row, note } = actions(item, source, tools);
       const origin = originLine(item, rows, inside);
       const exam = strategyExam(item, view, tested);

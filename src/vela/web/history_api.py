@@ -4,6 +4,7 @@
   (`kind` "atolye" ya da "parametre", kimlik "atolye-<aday>", `session_id`, `candidate_id`) listeye katılır (G-1190).
 - `GET /api/history/{id}`: tek kayıt: kodu, ayrıntısı (`detail`), deflated Sharpe'ı, testteki parametrelerle kodu
   (`code_used`) ve gördüğü semboller (`seen_symbols`; G-1262, G-1263).
+  İkisinde de eski veriyle üretilmiş kayıt `validity` taşır (G-2124, `results.validity`).
 - `DELETE /api/history/{id}`: siler; sadece kendi sayfamızdan.
 - `POST /api/history/compare` `{"ids": [...]}`: seçilen kayıtlar yan yana, deflated Sharpe ile.
 
@@ -14,6 +15,7 @@ Kayıt başarısız olursa test sonucu yine döner (geçmiş yardımcı bir öze
 import logging
 import sqlite3
 import threading
+from functools import lru_cache
 from pathlib import Path
 from typing import Callable, Literal
 
@@ -23,9 +25,11 @@ from pydantic import BaseModel, Field
 
 from vela.research import store as research_store
 from vela.research.param_grid import code_params, with_params
-from vela.results import history
+from vela.results import history, validity
 from vela.ui.watchlists import load_watchlists
+from vela.web.assumptions import native_currency
 from vela.web.universe import universe
+from vela.web.version import finished_with
 
 MAX_COMPARE = 20
 log = logging.getLogger(__name__)
@@ -44,12 +48,13 @@ class Compare(BaseModel):
 
 
 def remember(results_db: str, *, kind: str, strategy: str, target: str, period: str, cost_bps: float,
-             assumptions: dict, params: dict, metrics: dict, benchmark: dict, start: str, end: str,
+             assumptions: dict, params: dict, metrics: dict, benchmark: dict, start: str, end: str, made: dict,
              code: str | None, equity: pd.Series | None = None, risk_free: pd.Series | None = None,
              origin: str | None = None, cross: dict | None = None, detail: dict | None = None) -> int | None:
     """Sonucu geçmişe yazar ve kaydın numarasını döndürür; yazılamazsa None (test sonucu yine gösterilir).
 
     `risk_free` verilirse deflated Sharpe'ın istatistikleri faizin üstündeki fazla getiriden hesaplanır (G-120).
+    `made`: fiyatlar okunmadan önce alınan `made_with()` (G-2123).
     """
     try:
         return history.record_result(results_db, {
@@ -59,6 +64,7 @@ def remember(results_db: str, *, kind: str, strategy: str, target: str, period: 
             "benchmark": {key: benchmark.get(key) for key in (*BENCHMARK_KEYS, *(key for key in EXTRA_KEYS if key in benchmark))},
             "stats": history.daily_stats(equity, risk_free=risk_free) if equity is not None else None,
             "start": start, "end": end, "code": code, "origin": origin, "cross": cross, "detail": detail,
+            **finished_with(made),
         })
     except Exception:  # disk dolu, kilitli dosya vb.: sonuç ekranda kalsın
         return None
@@ -89,6 +95,35 @@ def seen_symbols(record: dict) -> list[str]:
     if not load_watchlists().get(record["target"]):
         return earlier
     return list(dict.fromkeys([*earlier, *universe(record["target"]).symbols]))
+
+
+@lru_cache(maxsize=2048)
+def measured_symbols(results_db: str, result_id: int, created_at: str) -> tuple[str, ...]:
+    """Liste testinde ölçülen semboller, kaydın ayrıntısından (liste sonradan değişmiş olabilir); eski kayıtta yoksa boş."""
+    detail = history.result_detail(results_db, result_id) or {}
+    return tuple(row["symbol"] for row in detail.get("rows") or [])
+
+
+def with_validity(results_db: str, rows: list[dict]) -> list[dict]:
+    """G-2124: damgasız (eski) ve eski fiyat paketiyle üretilmiş kayıtlara `validity` etiketi; kaydın kendisi ve rakamları
+    değişmez. Atölye satırı sembollerini taşır (`symbols`); cevaba girmez, hedef adı onları söylemeyebilir."""
+    own = {row["id"]: row.pop("symbols") for row in rows if "symbols" in row}
+    old = [row for row in rows if not row.get("app_version") or validity.old_pack(row.get("data_version"))
+           or validity.no_pack(row.get("data_version"))]
+    if not old:
+        return rows
+    lists, macro = load_watchlists(), validity.macro_users(results_db)
+    tested: dict[tuple, tuple[list[str], bool]] = {}  # aynı hedef ve para birimi bir kez çözülür
+    for row in old:
+        known = own.get(row["id"]) or (measured_symbols(results_db, row["id"], row["created_at"])
+                                       if row["kind"] in ("toplu", "capraz") else [row["target"]] if row["kind"] == "tek" else ())
+        key = (tuple(known) or row["target"], row["assumptions"].get("currency") or "local")
+        if key not in tested:
+            symbols = known or lists.get(row["target"]) or [row["target"]]
+            tested[key] = symbols, not native_currency(symbols, key[1])
+        if found := validity.label(row, *tested[key], row["id"] in macro):
+            row["validity"] = found
+    return rows
 
 
 def seen_along(results_db: str, origin: str | None) -> set[str]:
@@ -144,7 +179,7 @@ def register_history_routes(app: FastAPI, *, results_db: str, check_own_page: Ca
         workshop = [row for row in found
                     if (kind is None or row["kind"] == kind) and (strategy is None or row["strategy"] == strategy)
                     and (target is None or row["target"] == target)]
-        return sorted(own + workshop, key=lambda row: row["created_at"], reverse=True)
+        return sorted(with_validity(str(results_db), own + workshop), key=lambda row: row["created_at"], reverse=True)
 
     @app.get("/api/history/storage")
     def history_storage() -> dict:
@@ -175,6 +210,7 @@ def register_history_routes(app: FastAPI, *, results_db: str, check_own_page: Ca
             record = {**history.get_result(results_db, result_id), "detail": history.result_detail(results_db, result_id)}
         except KeyError:
             raise HTTPException(404, f"Kayıt bulunamadı: {result_id}") from None
+        with_validity(str(results_db), [record])
         row = history.comparison(results_db, [result_id])[0]
         return {**record, "deflated_sharpe": row["deflated_sharpe"], "n_trials": row["n_trials"],
                 "code_used": code_as_tested(record), "seen_symbols": seen_symbols(record)}

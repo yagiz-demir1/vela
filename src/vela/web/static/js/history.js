@@ -218,7 +218,8 @@ function openLinked(key) {
 }
 
 /** Adın önünde türün noktası; başka sonuçtan gönderilen testte "↳" (G-1264). Arkasında küçük yazıyla günlük olmayan mum
- * (G-1712), aramadaki ayar sayısı ve atölye denemesinin umut verip vermediği. */
+ * (G-1712), aramadaki ayar sayısı, atölye denemesinin umut verip vermediği ve sonradan düzeltilen veriyle üretildiyse
+ * "eski veri" (G-2124). */
 function strategyCell(item) {
   const cell = element('td', 'sol');
   const box = element('div', 'strateji-adi');
@@ -243,6 +244,11 @@ function strategyCell(item) {
   if (bar && bar !== '1d') box.append(element('small', '', BAR_NAMES[bar]));
   if (item.count > 1) box.append(element('small', '', `${item.count} ayar`));
   if (fromWorkshop(item)) box.append(item.promising ? element('small', 'yukari', 'umut veren') : element('small', '', 'zayıf'));
+  if (item.validity?.state === 'eski') {
+    const mark = element('small', 'uyari', 'eski veri');
+    mark.title = 'Bu testin verisi sonradan düzeldi; nedeni satırın özetinde';
+    box.append(mark);
+  }
   cell.append(box);
   return cell;
 }

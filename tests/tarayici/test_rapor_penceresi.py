@@ -277,3 +277,13 @@ def test_years_name_the_benchmark_they_were_measured_against(history):
     open_detail(history, ROW)
     text = history.page.inner_text(f"{DETAIL} .rapor-govdesi")
     assert "Karşılaştırmadan iyi yıl" in text and "Al-tut'tan iyi yıl" not in text
+
+
+def test_workshop_report_keeps_the_data_version_of_its_session(app):
+    """G-2123: atölyeden açılan rapor da oturumun veri sürümünü taşır (başlıkta veri günü yazar)."""
+    app.open()
+    version = app.page.evaluate("""async () => {
+        const { runItem } = await import('/static/js/report-source.js');
+        return runItem({ id: 1, source: 'kendi', data_version: '2027-01-04 0a1b2c3d' }, { id: 2, name: 'Y' }).data_version;
+    }""")
+    assert version == "2027-01-04 0a1b2c3d"

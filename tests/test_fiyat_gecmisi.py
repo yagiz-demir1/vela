@@ -4,7 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from vela.data import loader, nightly, old_prices, pack, pack_sync
+from vela.data import breadth, loader, nightly, old_prices, pack, pack_sync, store
+from vela.data import symbols as catalog
 from vela.data.loader import FIRST_DAY, STEP_RETURNS, own_days
 from vela.data.quality import clean_prices, fix_stray_close
 
@@ -158,3 +159,66 @@ def test_real_close_is_kept_when_the_range_is_the_wrong_one():
     zero = psh()
     zero.loc["2026-12-21", ["open", "high", "low"]] = 0.0  # aralık yok: yargılanmaz
     assert fix_stray_close(zero)[1] == []
+
+
+HALT = pd.to_datetime(["2023-02-07", "2023-02-08", "2023-02-15"])  # G-2120: borsa 08.02 işlemlerinin hepsini iptal etti
+
+
+def halted():
+    return table([100.0, 93.0, 110.0], HALT)
+
+
+def test_cancelled_session_is_not_a_trading_day_in_istanbul():
+    """15.02.2023'ün baz fiyatı 07.02 kapanışıdır: getiri %10 (fiyat sınırı), iptal edilen günden sayılınca %18,3 idi."""
+    for symbol in ("AKBNK.IS", "XU100.IS", "LISTEDE-YOK.IS"):
+        kept = own_days(symbol, halted())
+        assert kept.index.tolist() == [HALT[0], HALT[2]], symbol
+        assert kept["close"].pct_change().iloc[-1] == pytest.approx(0.10)
+        assert own_days(symbol, kept) is kept  # ikinci kez uygulanınca değişmez
+    for symbol in ("AAPL", "SAP.DE", "USDTRY=X"):
+        same = halted()
+        assert own_days(symbol, same) is same, symbol
+
+
+def test_cancelled_session_is_dropped_from_source_cache_and_night_job(tmp_path):
+    """Kaynaktan yeni inen, eski sürümün önbelleğinde ya da gece dosyasında duran gün aynı şekilde çıkar; paket de onsuz yazılır."""
+    source = lambda ticker, start, end: halted().loc[start:end]  # noqa: E731
+    asked = ("AKBNK.IS", "2023-02-01", "2023-02-16")
+    days = [HALT[0], HALT[2]]
+    cache = tmp_path / "onbellek"
+    assert loader.load_prices(*asked, source=source, cache_dir=str(cache)).index.tolist() == days
+    loader._save_cache_csv(cache / "AKBNK.IS.csv", halted())  # eski sürümün yazdığı önbellek
+    refuse = lambda *_: pytest.fail("önbellekteki aralık yeniden sorulmaz")  # noqa: E731
+    assert loader.load_prices(*asked, source=refuse, cache_dir=str(cache)).index.tolist() == days
+
+    night = tmp_path / "gece"
+    night.mkdir()
+    nightly.write_prices(night / nightly.PRICES_FILE, {"AKBNK.IS": halted()})
+    nightly.run(night, ["AKBNK.IS"], source, today=pd.Timestamp("2023-02-15"))
+    assert nightly.read_prices(night / nightly.PRICES_FILE)["AKBNK.IS"].index.tolist() == days
+    assert pack.read_symbol(night / pack.PACK_DIR, "AKBNK.IS").index.tolist() == days
+
+
+def test_cancelled_session_does_not_come_back_from_the_second_source(monkeypatch):
+    """Borsadan çıkmış hissenin bütün geçmişi ikinci kaynaktan gelir."""
+    gone = next(iter(catalog.DELISTED_BIST))
+    monkeypatch.setattr(old_prices, "read", lambda path: {gone: halted()})
+    used, done, error = nightly._with_old_prices("yok", {gone: halted().iloc[:0]})
+    assert used[gone].index.tolist() == [HALT[0], HALT[2]] and gone in done and error == ""
+
+
+def test_cancelled_session_in_an_older_price_file_is_not_read(tmp_path):
+    """Eski sürümün yazdığı günlük dosya, yenilenene kadar (internet yoksa hep) böyle okunur; işaretleri kaybolmaz."""
+    for symbol in ("AKBNK.IS", "SAP.DE"):
+        store.write_prices(symbol, halted(), root=tmp_path)
+    kept = store.read_prices("AKBNK.IS", root=tmp_path)
+    assert kept.index.tolist() == [HALT[0], HALT[2]] and loader.UNFINISHED in kept.attrs
+    assert store.read_prices("SAP.DE", root=tmp_path).index.tolist() == HALT.tolist()
+
+
+def test_cancelled_session_in_an_older_pack_does_not_count_in_breadth(tmp_path):
+    """Düzeltmeden önce inen paketten okunan endeks genişliği de o günü saymaz."""
+    members = ["AKBNK.IS", "GARAN.IS", "THYAO.IS"]
+    pack.write(tmp_path, {symbol: halted() for symbol in members}, pd.Timestamp("2023-02-16"))
+    assert len(pack_sync.closes(members, tmp_path)) == 3
+    assert breadth.members("BIST30", tmp_path).closes.index.tolist() == [HALT[0], HALT[2]]

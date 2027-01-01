@@ -43,6 +43,7 @@ from vela.web.history_api import ORIGIN_PATTERN, code_as_tested
 from vela.web.layered_measure import layered_assumptions
 from vela.web.research_api import ResearchEngine
 from vela.web.universe import universe
+from vela.web.version import made_with
 
 MAX_LISTS = 5
 KEPT = ("total_return", "sharpe", "max_drawdown")
@@ -236,7 +237,7 @@ class ExamRun:
         session_id = store.create_session(
             self.db, f"Strateji testi: {own.name}", own.symbols, own.list_name, 1 + len(exam.neighbours(self.code)), own.cost_bps,
             assumptions=own.assumptions, source="sinav", former=own.former, start_date=own.start, origin=own.record,
-            timeframe=own.timeframe)
+            timeframe=own.timeframe, **made_with())
         self.record.update(session_id=session_id, candidate_id=None)
         exam_store.update(self.db, self.number, session_id=session_id, candidate_id=None)
 

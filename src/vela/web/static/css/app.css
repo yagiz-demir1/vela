@@ -2202,6 +2202,7 @@ button.takvim-satir[aria-expanded="true"] { background: var(--kontrol); }
 .atolye-sayfasi input[type="checkbox"]:checked::after { content: ""; display: block; width: 8px; height: 4px; margin: 4px; border: solid var(--zemin); border-width: 0 0 2px 2px; transform: rotate(-45deg); }
 .atolye-sayfasi input[type="checkbox"]:focus-visible { outline: 2px solid var(--vurgu); outline-offset: 2px; }
 .atolye-sayfasi input[type="checkbox"]:disabled { opacity: 0.4; cursor: default; }
+.duzelen-veri > span { display: block; }
 #gecmis-tablosu td.tarih { width: 1px; color: var(--soluk); }
 #gecmis-tablosu td.hedef { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 #gecmis-tablosu td.hedef small { color: var(--uyari-yazi); font-size: 12px; }

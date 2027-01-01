@@ -269,3 +269,54 @@ def test_cross_test_does_not_count_symbols_of_any_earlier_result(client, tmp_pat
     missing = client.post("/api/strategy/batch", headers=OWN, json={
         "code": MA, "universe": "İkili", "cross": True, "origin": "atolye-999"})
     assert missing.status_code == 200 and missing.json()["discovery"] == []
+
+
+def test_tests_and_workshop_sessions_carry_data_and_app_version(client, tmp_path, monkeypatch):
+    """G-2123: paket yokken "yok" yazılır; paket gelince günü ve özeti. Damga deneme sayısını değiştirmez."""
+    from vela.data import pack
+    from vela.research import store
+    from vela.web import version
+
+    monkeypatch.setattr(version, "installed_version", lambda: {"sha": "15e88d2", "date": "2027-01-01", "source": "exe"})
+    monkeypatch.setenv("VELA_DEPO_DIR", str(tmp_path / "paketli"))
+    first = single(client)
+    row = client.get("/api/history").json()[0]
+    assert (row["data_version"], row["app_version"]) == ("yok", "15e88d2 2027-01-01")
+    pack.write(tmp_path / "paketli" / pack.PACK_DIR, {"GARAN.IS": source("GARAN.IS", "", "").assign(raw_close=1.0)},
+               pd.Timestamp("2026-12-31"))
+    second = single(client, code=RSI)
+    assert client.get(f"/api/history/{second['history_id']}").json()["data_version"].startswith("2026-12-31 ")
+    assert second["trials"] == first["trials"] + 1
+
+    db = str(tmp_path / "sonuc.sqlite")
+    for stamp in ({}, version.made_with()):
+        session = store.create_session(db, "x", ["GARAN.IS"], "GARAN.IS", 1, 10.0, source="kendi", **stamp)
+        store.add_candidate(db, session, "Y", "kod", result={
+            "metrics": {"total_return": 0.1, "sharpe": 0.5, "trades": 7}, "benchmark": {"total_return": 0.1, "sharpe": 0.4}})
+    stamped, plain = [row for row in client.get("/api/history").json() if row["kind"] == "atolye"]
+    assert stamped["app_version"] == "15e88d2 2027-01-01" and "app_version" not in plain and "data_version" not in plain
+
+
+@pytest.mark.parametrize("kind", ["tek", "toplu"])
+def test_record_names_both_packs_when_the_pack_changes_during_the_test(client, monkeypatch, kind):
+    """G-2123: fiyatlar eski paketten okunup kayıt yeni paket gelince yazılırsa yalnız yeni paket yazılmaz."""
+    from vela.data import pack_sync
+    from vela.web import batch_api, strategy_test_api
+
+    current = {"pack": "2026-12-31 aaaaaaaa"}
+    monkeypatch.setattr(pack_sync, "data_version", lambda: current["pack"])
+    module, name = (strategy_test_api, "run_strategy_code") if kind == "tek" else (batch_api, "load_development")
+    original = getattr(module, name)
+
+    def pack_arrives(*args, **kwargs):
+        done = original(*args, **kwargs)
+        current["pack"] = "2027-01-04 bbbbbbbb"
+        return done
+
+    monkeypatch.setattr(module, name, pack_arrives)
+    if kind == "tek":
+        single(client)
+    else:
+        watchlists.save_watchlist("İkili", ["GARAN.IS", "AKBNK.IS"])
+        assert client.post("/api/strategy/batch", headers=OWN, json={"code": MA, "universe": "İkili", "cost_bps": 10}).status_code == 200
+    assert client.get("/api/history").json()[0]["data_version"] == "2026-12-31 aaaaaaaa → 2027-01-04 bbbbbbbb"

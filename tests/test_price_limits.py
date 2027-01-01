@@ -22,7 +22,7 @@ from vela.web.assumptions import Assumptions
 
 BASE = "http://127.0.0.1:8000"
 OWN = {"Origin": BASE}
-INDEX = pd.bdate_range("2016-01-01", "2023-12-29", name="date")
+INDEX = pd.bdate_range("2016-01-01", "2023-12-29", name="date").drop("2023-02-08")  # G-2120: BIST seansı iptal edildi
 # Sert yükselişin ertesi gün de sürdüğünü varsayan strateji: %9'dan fazla yükselen günün kapanışında alır.
 CHASE = ('@strateji(ad="Sert yükseliş takibi", parametreler={"esik": 1.09})\ndef t(f, g, p):\n'
          '    return f.close > f.close.shift(1) * p.esik, f.close < f.close.shift(1)\n')

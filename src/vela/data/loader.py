@@ -15,6 +15,7 @@ from vela.data import binance, fx_close, market_close, pack_sync, yahoo_errors
 from vela.data.atomic import atomic_write_text, atomic_write_with
 from vela.data.filenames import safe_stem
 from vela.data.quality import without_stray_closes
+from vela.data.symbols import get_symbol
 from vela.data.turn import out_of_turn
 
 
@@ -131,9 +132,28 @@ VOLUME_TOO = {"PCT.L": {"2009-01-02", "2011-04-29", "2011-05-03", "2013-01-02"},
               "AIXA.DE": {"2000-06-14"}, "FRE.DE": {"2001-06-11"}}
 
 
+# G-2120: borsanın bütün işlemlerini sonradan iptal ettiği günler. O günün kapanışından işlem yapılamazdı ve ertesi açılışın
+# baz fiyatı değildir: 15.02.2023'te 259 BIST hissesinden 224'ü 08.02'ye göre %10 sınırını aşar, 07.02'ye göre hiçbiri aşmaz.
+CANCELLED_DAYS = {"BIST": pd.DatetimeIndex(["2023-02-08"])}
+
+
+def real_sessions(ticker: str, df: pd.DataFrame) -> pd.DataFrame:
+    """Borsanın iptal ettiği günler (`CANCELLED_DAYS`) olmadan tablo; öyle bir gün yoksa tablo aynen döner."""
+    try:
+        exchange = get_symbol(ticker)["exchange"]
+    except KeyError:  # listeden çıkmış eski üye
+        exchange = "BIST" if ticker.endswith(".IS") else ""
+    cancelled = CANCELLED_DAYS.get(exchange)
+    if cancelled is None or df.empty:
+        return df
+    wrong = df.index.isin(cancelled)
+    return df[~wrong] if wrong.any() else df
+
+
 def own_days(ticker: str, df: pd.DataFrame) -> pd.DataFrame:
-    """Tablonun `FIRST_DAY`'den önceki günleri atılmış, `STEP_RETURNS` günleri düzeltilmiş hâli; öteki sembollerde tablo
-    aynen döner. İki kez uygulamak bir şey değiştirmez."""
+    """Tablonun `FIRST_DAY`'den önceki ve iptal edilen günleri atılmış, `STEP_RETURNS` günleri düzeltilmiş hâli; öteki
+    sembollerde tablo aynen döner. İki kez uygulamak bir şey değiştirmez."""
+    df = real_sessions(ticker, df)
     first = FIRST_DAY.get(ticker)
     if first is not None and not df.empty and df.index[0] < first:
         df = df[df.index >= first]

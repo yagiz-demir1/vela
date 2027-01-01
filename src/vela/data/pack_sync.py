@@ -386,6 +386,18 @@ def version(pack_dir: str | Path | None = None) -> tuple[str, int] | None:
     return None if stamp is None else (str(pack_dir), stamp)
 
 
+def data_version(pack_dir: str | Path | None = None) -> str:
+    """G-2123: sonuç kaydına yazılan veri sürümü, "<paket günü> <fiyat içeriğinin özeti>"; paket yoksa "yok"."""
+    manifest = pack.read_manifest(pack_dir or default_dir())
+    if not manifest["files"]:
+        with _SWAP_LOCK:  # dosyalar yerine konurken liste kısa süre yoktur
+            manifest = pack.read_manifest(pack_dir or default_dir())
+    if not manifest["files"]:
+        return "yok"
+    contents = sorted((name, str(entry.get("content"))) for name, entry in manifest["files"].items())
+    return f"{manifest.get('date') or '?'} {hashlib.sha256(repr(contents).encode()).hexdigest()[:8]}"
+
+
 def closes(symbols, pack_dir: str | Path | None = None) -> pd.DataFrame | None:
     """Birçok sembolün düzeltilmiş kapanışları (`pack.read_closes`); paket yoksa, eksikse ya da bozuksa None. Okurken paket
     değiştiyse yeniden okunur (`stored` gibi)."""

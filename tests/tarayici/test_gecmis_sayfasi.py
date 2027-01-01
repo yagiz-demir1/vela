@@ -150,3 +150,28 @@ def test_narrow_window_can_scroll_to_the_action_buttons(app):
     for action in ("ac", "sil", "rapor"):
         box = app.page.locator(f"{SUMMARY} button[data-islem={action}]").bounding_box()
         assert box["x"] >= 0 and box["x"] + box["width"] <= 900, action
+
+
+def test_result_made_with_corrected_data_is_marked(app):
+    """G-2124: damgasız BIST kaydı "eski veri" işaretini, nedenini özetinde taşır; damgalı kayıtta işaret yok."""
+    app.open()
+    clear_history(app)
+    run_test(app)
+
+    def older(call):
+        rows = call.fetch().json()
+        rows[0].pop("app_version")
+        rows[0]["validity"] = {"state": "eski", "reasons": ["08.02.2023 BIST seansı iptal edilmişti, artık hesaba girmiyor."]}
+        call.fulfill(json=rows)
+
+    open_history(app, 1)
+    name = f"{ROWS} .strateji-adi"
+    assert "eski veri" not in app.page.inner_text(name)
+    app.page.click("#sayfa-anasayfa")
+    app.page.route("**/api/history*", older)
+    open_history(app, 1)
+    app.page.wait_for_selector(f"{name} small.uyari")
+    assert app.page.inner_text(f"{name} small.uyari") == "eski veri"
+    app.page.locator(ROWS).first.click(position={"x": 300, "y": 8})
+    app.page.wait_for_selector("#gecmis-tablosu .gecmis-ozeti .duzelen-veri")
+    assert app.page.inner_text("#gecmis-tablosu .duzelen-veri").startswith("08.02.2023")
