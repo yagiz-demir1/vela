@@ -5,7 +5,6 @@ import { CHANCE_LIMIT } from './chance-note.js';
 import { VERDICTS } from './cross-verdicts.js';
 import { beats, decimal, isMissing, isoDay, percent, windowsSummary } from './format.js';
 
-const DSR_GOOD = 0.95;
 const MIN_TRADES = 3; // sunucudaki store.MIN_BEST_TRADES
 
 const exam = (name, status, text) => ({ name, status, text });
@@ -26,17 +25,14 @@ function lookaheadExam({ lookahead, smoothed }) {
     : 'Geleceğe bakıyor: ileriki veriyi kullanıyor. Bu sonuç gerçekte elde edilemez.');
 }
 
-function luckExam({ workshop, decision, chance, trials, deflated }) {
+// Tek şans hükmü (G-2147): her kayıtta aynı test (`vela.validation.luck`). Deflated Sharpe başka bir ölçüdür, burada hüküm vermez.
+function luckExam({ decision, chance, trials }) {
   const name = 'Şans testi';
-  if (!workshop) {
-    if (isMissing(deflated)) return exam(name, 'yok', NOT_HERE);
-    return exam(name, verdict(deflated >= DSR_GOOD),
-      `Deflated Sharpe ${decimal(deflated)} (${trials} deneme hesaba katıldı; en az ${decimal(DSR_GOOD)} olmalı)`);
-  }
   if (decision === 'ölçülüyor') return exam(name, 'yok', 'Şans testi arama bitince yapılır (bütün adaylar birlikte ölçülür)');
   if (decision === 'ölçülemedi') {
     return exam(name, 'yok', 'Şans testi yapılamadı: faiz ya da kur verisi alınamadı; sayfa yeniden açılınca denenir');
   }
+  if (chance === undefined) return exam(name, 'yok', 'Bu kayıtta ölçülmemiş.'); // eski kayıt, final dönemi ya da saatlik mum
   if (isMissing(chance)) {
     return exam(name, 'yok', "Şans testi yapılamadı: veri bir yıldan kısa ya da aynı piyasa riskindeki al-tut'tan farkı yok");
   }

@@ -568,7 +568,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             end=prices.index[-1].date().isoformat(), made=made, code=body.code, equity=equity, risk_free=risk_free,
             detail={"curves": {"equity": weekly_points(equity), "benchmark_equity": weekly_points(benchmark)},
                     "lookahead": [pd.Timestamp(day).date().isoformat() for day in result["lookahead"]],
-                    "without_best": without_best, "notes": notes, "benchmark_label": benchmark_label,
+                    "without_best": without_best, "notes": notes, "benchmark_label": benchmark_label, "chance": chance,
                     "yearly": yearly_returns(equity, benchmark), **equity_parts(equity),
                     "trade_list": listed_trades(body.symbol, trades, prices.index)})
         return {

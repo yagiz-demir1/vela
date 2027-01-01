@@ -213,3 +213,28 @@ def test_factor_test_is_in_the_family(make_factor):
     assert response.status_code == 200, response.text
     chance = response.json()["chance"]
     assert 0 < chance["p"] <= 1 and chance["trials"] == 1 == len(screen_timings(str(path)))
+
+
+def test_saved_test_shows_the_one_chance_verdict_with_every_trial_so_far(make):  # noqa: F811
+    """G-2147: geçmişteki kayıt test ekranıyla aynı şans testini okur; sonraki denemeler hesaba girer, ikinci hüküm yoktur."""
+    client = make()[0]
+    shown = single(client)
+    saved = client.get(f"/api/history/{shown['history_id']}").json()
+    assert saved["chance"] == shown["chance"] and shown["chance"]["p"] is not None
+    assert "chance" not in saved["detail"]
+    listed = client.post("/api/strategy/batch", headers=OWN, json={"code": MA_LONG, "universe": "Bankalar"})
+    assert listed.status_code == 200, listed.text
+    later = client.get(f"/api/history/{shown['history_id']}").json()["chance"]
+    record = client.get(f"/api/history/{listed.json()['history_id']}").json()
+    assert later["trials"] == record["chance"]["trials"] == shown["chance"]["trials"] + 1
+    assert record["chance"] == listed.json()["chance"]
+
+
+def test_final_and_old_records_have_no_chance_verdict(make, tmp_path):  # noqa: F811
+    from vela.web.history_api import current_chance
+
+    client = make()[0]
+    final = single(client, period="final")
+    assert client.get(f"/api/history/{final['history_id']}").json()["chance"] is None
+    assert current_chance(str(tmp_path / "yok.sqlite"), None) is None
+    assert current_chance(str(tmp_path / "yok.sqlite"), {"notes": []}) is None  # G-2147'den önceki kayıt

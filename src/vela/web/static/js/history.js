@@ -23,7 +23,6 @@ import { activeList, forgetRecord, refreshLists, renderFavoriteBar, setupFavorit
 const fromWorkshop = (item) => item.kind === 'atolye' || item.kind === 'parametre';
 const PERIODS = { gelistirme: 'Geliştirme', final: 'Final' };
 const MAX_COMPARE = 20;
-const DSR_GOOD = 0.95;
 const DATE_TIME = { dateStyle: 'short', timeStyle: 'short' }; // 10.12: Ayarlar → Saat
 const DAY = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
 
@@ -346,7 +345,7 @@ const COMPARED = [
   ['Al-tut reel', (row) => element('td', tone(row.bench_real_total_return), percent(row.bench_real_total_return, true))],
   ['Sharpe', (row) => element('td', row.beat ? 'iyi' : '', decimal(row.sharpe))],
   ['Al-tut Sharpe', (row) => element('td', '', decimal(row.bench_sharpe))],
-  ['Deflated Sharpe', (row) => element('td', row.deflated_sharpe !== null && row.deflated_sharpe >= DSR_GOOD ? 'iyi' : '', decimal(row.deflated_sharpe))],
+  ['Deflated Sharpe', (row) => element('td', '', decimal(row.deflated_sharpe))],
   ['Sortino', (row) => element('td', '', decimal(row.sortino))], // G-1460; eski kayıtta "–"
   ['Al-tut Sortino', (row) => element('td', '', decimal(row.bench_sortino))],
   ['Kâr faktörü', (row) => element('td', '', profitFactorText(row.profit_factor, row.hit_rate))],
@@ -357,8 +356,8 @@ const COMPARED = [
 
 function dsrNote(rows) {
   const trials = Math.max(...rows.map((row) => row.n_trials));
-  return `Deflated Sharpe: yapılan deneme sayısı (${trials}) hesaba katılınca sonucun gerçek olma olasılığı; `
-    + `${decimal(DSR_GOOD)} ve üstü güçlü. "–": kayıtta günlük istatistik yok (toplu test ve tarama) ya da karşılaştıracak ikinci kayıt yok.`;
+  return `Deflated Sharpe: Sharpe'ın, deneme sayısı (${trials}) hesaba katılınca şansla beklenen en iyi Sharpe'ı ne kadar aştığı (0–1). Bilgidir, hüküm değil: `
+    + `hükmü şans testi verir. "–": kayıtta günlük istatistik yok (toplu test ve tarama) ya da karşılaştıracak ikinci kayıt yok.`;
 }
 
 function renderComparison(rows) {
