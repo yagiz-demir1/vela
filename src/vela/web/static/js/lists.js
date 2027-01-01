@@ -5,25 +5,27 @@
 const isIndexFuture = (s) => s.asset_class === 'endeks' && s.symbol.endsWith('=F');
 
 export const LISTS = [
-  { key: 'BIST30', label: 'BIST 30', match: (s) => s.indices.includes('BIST30') },
-  { key: 'BIST100', label: 'BIST 100', match: (s) => s.indices.includes('BIST100') },
-  { key: 'DAX40', label: 'DAX 40', match: (s) => s.indices.includes('DAX40') },
-  { key: 'MDAX', label: 'MDAX', match: (s) => s.indices.includes('MDAX') },
-  { key: 'NASDAQ100', label: 'NASDAQ 100', match: (s) => s.indices.includes('NASDAQ100') },
+  { key: 'BIST30', label: 'BIST 30', index: 'XU030.IS', match: (s) => s.indices.includes('BIST30') },
+  { key: 'BIST100', label: 'BIST 100', index: 'XU100.IS', match: (s) => s.indices.includes('BIST100') },
+  { key: 'DAX40', label: 'DAX 40', index: '^GDAXI', match: (s) => s.indices.includes('DAX40') },
+  { key: 'MDAX', label: 'MDAX', index: '^MDAXI', match: (s) => s.indices.includes('MDAX') },
+  { key: 'NASDAQ100', label: 'NASDAQ 100', index: '^NDX', match: (s) => s.indices.includes('NASDAQ100') },
   { key: 'SP100', label: 'S&P 100', match: (s) => s.indices.includes('SP100') },
-  { key: 'SP500', label: 'S&P 500', match: (s) => s.indices.includes('SP500') }, // G-361 (11.12)
-  { key: 'FTSE100', label: 'FTSE 100', match: (s) => s.indices.includes('FTSE100') },
-  { key: 'N225', label: 'Nikkei 225', match: (s) => s.indices.includes('N225') },
+  { key: 'SP500', label: 'S&P 500', index: '^GSPC', match: (s) => s.indices.includes('SP500') }, // G-361 (11.12)
+  { key: 'FTSE100', label: 'FTSE 100', index: '^FTSE', match: (s) => s.indices.includes('FTSE100') },
+  { key: 'N225', label: 'Nikkei 225', index: '^N225', match: (s) => s.indices.includes('N225') },
   { key: 'emtia', label: 'Emtia', match: (s) => s.asset_class === 'emtia' },
   { key: 'doviz', label: 'Döviz', match: (s) => s.asset_class === 'doviz' },
   { key: 'endeks', label: 'Endeksler', match: (s) => s.asset_class === 'endeks' && !isIndexFuture(s) },
   { key: 'vadeli', label: 'Vadeli', match: isIndexFuture }, // G-893
   { key: 'tahvil', label: 'Tahvil', match: (s) => s.asset_class === 'tahvil' },
+  { key: 'fon', label: 'Fonlar', match: (s) => s.asset_class === 'fon' }, // G-1570
+  { key: 'kripto', label: 'Kripto', match: (s) => s.asset_class === 'kripto' }, // G-1471
 ];
 
 export const DEFAULT_LIST = 'BIST30';
 
-// G-895 (Yağız 20.12): seçim yapmamış kullanıcıda üstte duran listeler.
+// G-895 (20.12): seçim yapmamış kullanıcıda üstte duran listeler.
 export const DEFAULT_TABS = ['NASDAQ100', 'SP500', 'DAX40', 'FTSE100', 'emtia', 'tahvil'];
 
 /**
@@ -36,9 +38,17 @@ export function tabLists(lists, saved) {
   return { shown, hidden: lists.filter((list) => !shown.includes(list)) };
 }
 
-/** Sembol listesinden hazır listeler: [{key, label, symbols}], LISTS sırasıyla. */
+/**
+ * Sembol listesinden hazır listeler: [{key, label, symbols, head?}], LISTS sırasıyla. `head` (G-1722): endeksin kendisi;
+ * yalnız ekranda listenin başında durur, üyelere (`symbols`) girmez. Veride yoksa (ör. S&P 100) alan boştur.
+ */
 export function buildLists(symbols) {
-  return LISTS.map((list) => ({ key: list.key, label: list.label, symbols: symbols.filter(list.match) }));
+  return LISTS.map((list) => ({
+    key: list.key,
+    label: list.label,
+    symbols: symbols.filter(list.match),
+    head: list.index && symbols.find((s) => s.symbol === list.index),
+  }));
 }
 
 const USER_PREFIX = 'kullanici:';
@@ -65,7 +75,7 @@ export function userLists(apiLists, symbols) {
  */
 export function chooseList(lists, currentKey, symbol) {
   const current = lists.find((list) => list.key === currentKey);
-  if (current && (current.user || current.symbols.some((s) => s.symbol === symbol))) return currentKey;
+  if (current && (current.user || current.head?.symbol === symbol || current.symbols.some((s) => s.symbol === symbol))) return currentKey;
   const owner = lists.find((list) => !list.user && list.symbols.some((s) => s.symbol === symbol));
   if (owner) return owner.key;
   return current ? currentKey : DEFAULT_LIST;
@@ -85,7 +95,7 @@ export function listNameError(name, lists) {
   if (!clean) return 'Listenin adı boş olamaz.';
   if (clean.length > MAX_NAME) return `Listenin adı en fazla ${MAX_NAME} karakter olabilir.`;
   if (clean.includes('/')) return 'Listenin adında "/" olamaz.';
-  if (lists.some((list) => list.user && list.name === clean)) return `Bu adla bir liste var: ${clean}`;
+  if (lists.some((list) => list.user && normalize(list.name) === normalize(clean))) return `Bu adla bir liste var: ${clean}`;
   return null;
 }
 

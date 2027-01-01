@@ -32,7 +32,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from vela.causal import events, headline_log, propose, situation, wiki_log
+from vela.causal import common, events, headline_log, wiki_log
 from vela.data.atomic import atomic_write_text
 
 SETS = {"haber": "haber.csv", "wiki": "wiki.csv"}
@@ -42,7 +42,8 @@ RESULTS_FILE = "tur-dogrulugu.csv"  # kayıt klasöründe: her model ölçümü 
 RESULT_COLUMNS = ("time", "set", "prompt_version", "model", "rows", "exact", "accepted", "unlabelled", "labels")
 CONFUSED = 10  # özette gösterilen en çok karışan (beklenen, verilen) çifti
 JOB = "dogruluk"  # harcama defterindeki iş adı
-MODEL_MINUTES = 10  # Flex cevabı için ayrılan en çok süre (iki set = 5 istek)
+MODEL_MINUTES = 15  # model cevaplarına ayrılan en çok süre (işin sınırı 20 dakikadır)
+MODEL = "gemini-3.8-flash"  # taramanın modeli; yedeğe geçilmez, sürümler aynı modelle karşılaştırılır
 
 
 def load(path: str | os.PathLike) -> pd.DataFrame:
@@ -103,7 +104,7 @@ def _wiki_types(frame: pd.DataFrame, ask: Callable[..., str], catalog: list[dict
     for start in range(0, len(rows), wiki_log.BATCH):
         group = rows[start:start + wiki_log.BATCH]
         items = [{"day": row["date"], "category": row["category"], "text": row["text"]} for row in group]
-        answer = propose.call(ask, wiki_log.build_prompt(items, catalog), wiki_log.schema(codes))
+        answer = common.call(ask, wiki_log.build_prompt(items, catalog), wiki_log.schema(codes))
         for row, label in zip(group, wiki_log.parse_answer(answer, len(group), set(codes)), strict=True):
             row.update(label)
         wiki_log._confirm(ask, group, catalog, codes)  # kayıttaki gibi: nadir türler ikinci kez sorulur (G-818)
@@ -163,8 +164,9 @@ def measure(folder: str | os.PathLike, name: str, ask: Callable[..., str] | None
 
 def main(argv: list[str] | None = None) -> int:
     """GitHub Actions girişi. Çıkış kodu: 0 tamam, 1 bir set daha önce ölçülen en iyi sürümünden düşük ya da ölçülemedi
-    (model hatası, bozuk set), 2 anahtar yok (kayıtlı eski sürümler yine yazılır). İstekler taramadaki gibi Flex
-    katmanında gider; belirteçler `--kayit` klasöründeki harcama defterine (`spend.NEWS_FILE`) `JOB` adıyla yazılır."""
+    (model hatası, bozuk set), 2 anahtar yok (kayıtlı eski sürümler yine yazılır). İstekler Standart
+    katmanda gider (G-1658: Flex üç denemede ölçümü süresinde bitiremedi); belirteçler `--kayit` klasöründeki harcama
+    defterine (`spend.NEWS_FILE`) `JOB` adıyla yazılır."""
     parser = argparse.ArgumentParser(description="Sabit test setiyle haber ve Wikipedia istemlerinin tür doğruluğunu ölçer.")
     parser.add_argument("--set", dest="folder", required=True, help="test setinin klasörü (haber.csv, wiki.csv)")
     parser.add_argument("--tur", choices=tuple(SETS), action="append", help="ölçülecek set (verilmezse ikisi)")
@@ -178,14 +180,14 @@ def main(argv: list[str] | None = None) -> int:
     proposer, ask, code = None, None, 0
     if not args.eski:
         try:
-            proposer = gemini.GeminiProposer(load_keys(), paid_fallback=False, tier=gemini.FLEX,
+            proposer = gemini.GeminiProposer(load_keys(), models=[MODEL], paid_fallback=False,
                                              output_tokens=headline_log.OUTPUT_TOKENS, thinking=headline_log.THINKING,
                                              budget=MODEL_MINUTES * 60)
             ask = wiki_log._Asker(proposer)
         except gemini.QuotaExhausted as error:
             print(f"Gemini anahtarı yok: {error}")
             code = 2
-    stamp = pd.Timestamp(situation.now()).strftime(situation.STAMP)
+    stamp = pd.Timestamp(common.now()).strftime(common.STAMP)
     out: dict = {"time": stamp, "sets": []}
     for name in args.tur or list(SETS):
         try:

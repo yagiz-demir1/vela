@@ -4,7 +4,6 @@ import json
 
 import pandas as pd
 
-from vela.causal import sharp
 from vela.data import kap, news
 
 ROWS = [
@@ -74,18 +73,3 @@ def test_kap_source_is_registered_rare_and_company_kind(monkeypatch):
                                                "published_utc": "2026-11-28T06:05:00Z", "extra": "atılır"}])
     assert source.read(lambda url: b"") == [{"title": "THYAO Finansal Rapor", "url": "https://www.kap.org.tr/tr/Bildirim/9",
                                              "published_utc": "2026-11-28T06:05:00Z"}]
-
-
-def test_kap_headline_is_a_candidate_only_for_its_own_stock():
-    rows = [{"id": "k1", "source": "kap", "title": "THYAO Özel Durum Açıklaması (Genel): sipariş",
-             "url": "https://www.kap.org.tr/tr/Bildirim/1", "published_utc": "2026-11-28T10:00:00Z",
-             "first_seen_utc": "2026-11-28T10:05:00Z"}]
-    start, end = pd.Timestamp("2026-11-27T15:00Z"), pd.Timestamp("2026-11-28T15:00Z")
-    assert [h["id"] for h in sharp.candidate_headlines(rows, start, end, column="close:THYAO.IS")] == ["k1"]
-    assert sharp.candidate_headlines(rows, start, end, column="close:PGSUS.IS") == []
-    assert sharp.candidate_headlines(rows, start, end, column="close:XU100.IS") == []
-    # aynı harfli ABD sembolü: KAP başlığı ona aday olmaz; SEC başlığı da ".IS" sütununa olmaz
-    assert sharp.candidate_headlines(rows, start, end, column="close:THYAO") == []
-    sec = [{**rows[0], "id": "s1", "source": "sec_edgar", "title": "THYAO 8-K: Önemli olay"}]
-    assert sharp.candidate_headlines(sec, start, end, column="close:THYAO.IS") == []
-    assert [h["id"] for h in sharp.candidate_headlines(sec, start, end, column="close:THYAO")] == ["s1"]

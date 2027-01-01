@@ -4,7 +4,8 @@ Fiyatlar ve finansal tablolar sahte (ağa çıkılmaz). Dört banka: ROE'si yük
 "en yüksek ROE" portföyü, eşit ağırlıklı listeyi ve "en düşük ROE" portföyünü geçmeli.
 """
 
-from datetime import date
+import sqlite3
+from datetime import UTC, date, datetime
 
 import numpy as np
 import pandas as pd
@@ -14,6 +15,7 @@ from fastapi.testclient import TestClient
 from vela.data import fundamentals_pit as pit
 from vela.results.db import count_trials
 from vela.ui import watchlists
+from vela.web import factor_api
 from vela.web.app import create_app
 
 BASE = "http://127.0.0.1:8000"
@@ -255,6 +257,14 @@ def current(client, **body):
     return client.post("/api/factor/current", json=payload, headers=OWN)
 
 
+def test_day_is_a_close_only_after_the_market_closed():
+    """G-2114: New York seansı sürerken "28 Aralık kapanışı" yazıyordu."""
+    today, before = pd.Timestamp("2026-12-28"), pd.Timestamp("2026-12-24")
+    frames = {"AAPL": pd.DataFrame({"close": [1.0]}, index=[today]), "SAP.DE": pd.DataFrame({"close": [1.0]}, index=[before])}
+    assert not factor_api.day_closed(frames, today, datetime(2026, 12, 28, 16, 50, tzinfo=UTC))
+    assert factor_api.day_closed(frames, today, datetime(2026, 12, 28, 22, 0, tzinfo=UTC))
+
+
 def test_current_ranking_uses_todays_ratio_and_is_not_a_backtest(make, tmp_path):
     client, db = make()
     response = current(client)
@@ -264,6 +274,7 @@ def test_current_ranking_uses_todays_ratio_and_is_not_a_backtest(make, tmp_path)
     rows = body["rows"]
     assert [row["symbol"] for row in rows] == ["GARAN.IS", "AKBNK.IS", "ISCTR.IS", "YKBNK.IS"]  # iyiden kötüye
     assert [row["rank"] for row in rows] == [1, 2, 3, 4]
+    assert rows[0]["name"] == "Garanti BBVA"
     assert rows[0]["value"] == pytest.approx(16.0) and rows[0]["day"] == "2025-12-31"  # verinin son günü
     assert rows[0]["close"] > 0 and body["day"] == "2025-12-31" and body["direction"] == "yuksek"
     assert rows[0]["period"] == "2023-12-31"  # sahte tabloların son çeyreği (açıklanmış)
@@ -416,3 +427,19 @@ def test_chosen_start_does_not_shorten_the_history_behind_the_score(make):
     assert late["start"] <= "2021-01-08"  # bir yıllık momentum geçmişi aralığın öncesinden okunur
     by_day = {row["day"]: row["best"] for row in whole["history"]}
     assert all(by_day[row["day"]] == row["best"] for row in late["history"] if row["day"] in by_day)
+
+
+def test_finished_result_is_shown_even_if_the_trial_cannot_be_written(make, monkeypatch):
+    """G-1396: sonuç dosyası kilitliyken biten faktör testi kaybolmaz; sayılamadığı not düşülür."""
+    from vela.results import db as results
+
+    client, _ = make()
+    assert post(client).json()["trials"] == 1
+
+    def refuse(path):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(results, "_get_connection", refuse)
+    response = post(client)
+    assert response.status_code == 200, response.text
+    assert response.json()["trials"] is None and results.UNCOUNTED_NOTE in response.json()["notes"]

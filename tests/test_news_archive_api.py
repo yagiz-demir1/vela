@@ -87,6 +87,9 @@ def test_archive_filters_reduce_rows(client):
     assert total(q="ucret") == 1  # Türkçe harf farkı yok
     assert total(since="2026-12-16") == 3 and total(until="2026-12-15") == 2
     assert total(since="2026-12-16", until="2026-12-16") == 2
+    # G-1385: an verilirse gün UTC'ye göre değil o anlar arasıdır (bitiş anı girmez)
+    assert total(since="2026-12-16T08:45:00Z", until="2026-12-16T09:50:00Z") == 1
+    assert total(since="2026-12-16T21:00:00Z") == 1  # yayın saati yoksa görülme saati
     data = client.get("/api/news/archive", params={"limit": 2}).json()
     assert len(data["rows"]) == 2 and data["total"] == 5
     older = client.get("/api/news/archive", params={"limit": 2, "offset": 4}).json()["rows"]  # "Daha eski başlıklar"
@@ -134,7 +137,7 @@ def test_archive_reads_new_file_after_sync(client):
     assert client.get("/api/news/archive").json()["total"] == 5  # içerik listesi değişince önbellek yenilenir
 
 
-# --- 18.12 (Yağız "1 2 4 olunca"): grafikte önemli olay işaretleri ve arşivin özet grafiği -------------------------
+# --- 18.12 (Yağız "1 2 4 olunca"): arşivin özet grafiği -------------------------
 
 MARK_ROWS = [
     archive_row("2026-12-15T08:00:00Z", "2026-12-15T07:30:00Z", "siyaset:secim", "tr", "TR election"),
@@ -146,27 +149,6 @@ MARK_ROWS = [
     archive_row("2026-12-16T11:00:00Z", "2026-12-16T10:30:00Z", "diger", "tr", "Unimportant TR item", important="0"),
     archive_row("2026-12-22T11:00:00Z", "2026-12-22T10:30:00Z", "enerji:arz", "dunya", "OPEC cut"),
 ]
-
-
-def test_marks_show_important_events_of_the_symbols_market(client):
-    write_archive(MARK_ROWS)
-    days = client.get("/api/news/archive/marks", params={"symbol": "THYAO.IS"}).json()["days"]
-    assert [day["date"] for day in days] == ["2026-12-15", "2026-12-22"]  # önemsiz başlık işaret olmaz
-    first = days[0]
-    # Türkiye hissesi: ABD'nin iç haberi yok; Orta Doğu ve dünya geneli var. Aynı olayın iki başlığı tek satır.
-    assert [item["title"] for item in first["items"]] == ["Gaza strikes", "TR election"] or \
-        [item["title"] for item in first["items"]] == ["More Gaza strikes", "TR election"]
-    assert first["count"] == 3 and first["events"] == 2
-    assert all("summary" not in item for item in first["items"])
-    us = client.get("/api/news/archive/marks", params={"symbol": "AAPL"}).json()["days"][0]
-    assert "US election news" in [item["title"] for item in us["items"]]
-    assert "TR election" not in [item["title"] for item in us["items"]]
-    gold = client.get("/api/news/archive/marks", params={"symbol": "GC=F"}).json()["days"][0]  # emtia: bütün bölgeler
-    assert gold["count"] == 4
-
-
-def test_marks_without_archive_are_empty(client):
-    assert client.get("/api/news/archive/marks", params={"symbol": "THYAO.IS"}).json() == {"days": [], "missing": "giris"}
 
 
 def test_summary_counts_important_events_by_type_per_day_and_week(client):
@@ -324,3 +306,93 @@ def test_auto_refresh_syncs_only_an_old_news_archive_and_not_the_price_pack(clie
     monkeypatch.delenv("VELA_VERI_ANAHTARI")
     _auto(client)
     assert len(calls) == 1  # anahtar ve giriş yok
+
+
+def test_day_only_headline_is_listed_at_the_moment_it_was_first_seen(client):
+    """G-1386: ECB'nin saatsiz satırı gece yarısı değil görüldüğü an listelenir; gün süzgeci de onu kullanır."""
+    write_archive([archive_row("2026-12-21T12:34:52Z", "2026-12-21T00:00:00Z", "diger", "avrupa", "Lane speech",
+                               source="ECB basın duyuruları")])
+    got = client.get("/api/news/archive", params={"since": "2026-12-21T05:00:00Z"}).json()
+    assert [row["time"] for row in got["rows"]] == ["2026-12-21T12:34:52Z"]
+
+
+# ---------- G-1900: çizim ve seçenek sayıları listenin süzgeçlerine uyar ----------
+
+
+def _summary(client, **params):
+    data = client.get("/api/news/archive/summary", params=params).json()
+    return data["periods"], {item["code"]: item["counts"] for item in data["series"]}
+
+
+def test_summary_takes_the_list_filters_and_keeps_the_periods_and_the_type_order(client):
+    write_archive(MARK_ROWS)
+    days = ["2026-12-15", "2026-12-22"]
+    assert _summary(client, region="ortadogu") == (days, {"jeopolitik:catisma": [2, 0], "siyaset:secim": [0, 0],
+                                                          "enerji:arz": [0, 0]})
+    assert _summary(client, q="OPEC")[1]["enerji:arz"] == [0, 1]
+    assert sum(sum(counts) for counts in _summary(client, source="Yok")[1].values()) == 0
+    periods, counts = _summary(client, important="0")
+    assert periods == ["2026-12-15", "2026-12-16", "2026-12-22"]
+    assert counts["_diger_turler"] == [0, 1, 0]  # önemsiz satırın türü renkli türlerde yok
+    assert _summary(client, important="0", type="diger")[1]["diger"] == [0, 1, 0]  # seçilen türün kendi serisi
+
+
+def test_summary_matches_the_list_total_for_the_same_filters(client):
+    write_archive(WIDE_ROWS)
+    for params in ({"important": "1"}, {"important": "0"}, {"important": "1", "wide": "1"},
+                   {"important": "0", "region": "ortadogu"}, {"important": "0", "q": "gaza"}):
+        total = client.get("/api/news/archive", params=params).json()["total"]
+        assert sum(client.get("/api/news/archive/summary", params=params).json()["totals"]) == total, params
+
+
+def test_days_follow_the_shown_clock_in_the_chart_and_in_the_list(client):
+    late = archive_row("2026-12-15T23:30:00Z", "2026-12-15T23:30:00Z", "siyaset:secim", "tr", "Late headline")
+    write_archive([late])
+    assert _summary(client)[0] == ["2026-12-15"]
+    assert _summary(client, zone="Europe/Istanbul")[0] == ["2026-12-16"]
+    assert _summary(client, zone="Yok/Yer")[0] == ["2026-12-15"]  # tanınmayan ad hata vermez
+    assert client.get("/api/news/archive", params={"zone": "Europe/Istanbul"}).json()["days"] == {"2026-12-16": 1}
+
+
+def test_option_counts_follow_the_other_filters_but_not_their_own(client):
+    write_archive()
+    data = client.get("/api/news/archive", params={"region": "ortadogu", "source": "Al Jazeera"}).json()
+    assert {item["code"]: item["n"] for item in data["types"]} == {"jeopolitik:catisma": 1}
+    assert {item["code"]: item["n"] for item in data["regions"]} == {"ortadogu": 1}
+    assert {item["code"]: item["n"] for item in data["sources"]} == {"Al Jazeera": 1, "Reuters": 1}
+
+
+def test_list_carries_the_whole_count_of_each_day_and_the_archive_time(client):
+    write_archive()
+    data = client.get("/api/news/archive", params={"limit": 2}).json()
+    assert data["days"] == {"2026-12-17": 1, "2026-12-16": 2}  # sayfada ikincinin yalnız biri var
+    assert data["updated"].startswith("20")
+
+
+def test_summary_axis_keeps_days_without_records(client):
+    """Tarama bütün gün durduysa o gün eksende sıfırla durur; yoksa komşu günler yan yana görünür."""
+    status = {"feeds": [], "gaps": [{"start_utc": "2026-12-15T20:00:00Z", "end_utc": "2026-12-17T21:30:00Z",
+                                     "kind": "eksik", "note": ""}]}
+    rows = [archive_row(f"2026-12-{day}T10:00:00Z", f"2026-12-{day}T10:00:00Z", "siyaset:secim", "tr", f"Vote {day}", important="1")
+            for day in (15, 19)]
+    headline_archive.add(pack_sync.default_dir(), pd.DataFrame(rows), status=status)
+    periods, counts = _summary(client)
+    assert periods == ["2026-12-15", "2026-12-16", "2026-12-17", "2026-12-19"]
+    assert counts["siyaset:secim"] == [1, 0, 0, 1]
+    assert _summary(client, zone="Asia/Tokyo")[0] == [f"2026-12-{day}" for day in (15, 16, 17, 18, 19)]
+    assert _summary(client, period="week")[0] == ["2026-12-14"]
+
+
+def test_news_from_past_years_does_not_squeeze_the_daily_axis(client):
+    """G-1983: 5 yıllık haberler günlük çizimi ezmesin; haftalık çizim ve liste bütün arşivdir."""
+    write_archive([*ROWS, archive_row("2022-02-24T12:00:00Z", "", "jeopolitik:catisma", "rusya_ukrayna", "Russia invades Ukraine")])
+    assert _summary(client)[0][0] >= "2026-09-18"
+    assert _summary(client, period="week")[0][0] == "2022-02-21"
+    assert client.get("/api/news/archive").json()["first"] == "2022-02-24"
+
+
+def test_news_without_a_known_hour_says_so(client):
+    """G-1983: eski haberin yalnız günü bilinir; sayfa uydurma saat yazmasın."""
+    past = archive_row("2022-02-24T12:00:00Z", "", "jeopolitik:catisma", "rusya_ukrayna", "Russia invades Ukraine")
+    write_archive([ROWS[0], past | {"model": headline_archive.PAST}])
+    assert [row["day_only"] for row in client.get("/api/news/archive").json()["rows"]] == [False, True]

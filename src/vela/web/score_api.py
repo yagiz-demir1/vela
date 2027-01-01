@@ -17,7 +17,7 @@ from vela.data.symbols import load_symbols
 from vela.engine.score import (COLUMNS, FINANCIAL_SECTORS, GROUP_POINTS, HEALTH_SERVICES, LOSS_MARGIN, METRICS, MIN_PEERS,
                                NO_GROSS_SECTORS, momentum_12_1, score_table)
 from vela.metrics import finite_or_none
-from vela.web.factor_api import MAX_SYMBOLS, bank_groups, data_notes, data_summary, load_current
+from vela.web.factor_api import MAX_SYMBOLS, bank_groups, data_notes, data_summary, day_closed, load_current
 from vela.web.universe import universe
 
 SHORT = {"fk": "F/K", "pddd": "PD/DD", "fd_favok": "FD/FAVÖK", "piotroski": "Piotroski", "net_marj": "Net marj",
@@ -31,8 +31,8 @@ BANK_NOTE = ("Bankalar enflasyon muhasebesi yapmadığı için temel ölçülerd
              "aralarında karşılaştırıldı.")
 FINANCIAL_NOTE = ("Banka, sigorta ve diğer finans şirketlerinde Brüt kâr/varlık kullanılmadı: varlıklarının çoğu müşteri "
                   "parasıdır. Kalite puanları kalan ölçülerden hesaplandı.")
-HEALTH_NOTE = ("Hastane, sağlık sigortası ve laboratuvar şirketlerinde Brüt kâr/varlık kullanılmadı: çoğu personel ve tazminat "
-               "giderini satış maliyetine yazmaz, brüt kâr olduğundan yüksek görünür.")
+HEALTH_NOTE = ("Hastane, sağlık sigortası ve laboratuvar şirketlerinde Brüt kâr/varlık kullanılmadı: personel "
+               "giderini maliyete yazmazlar, yüksek görünür.")
 
 
 class ScoreRequest(BaseModel):
@@ -101,6 +101,6 @@ def register_score_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             if key not in LOSS_MARGIN and empty > len(wanted) / 2:
                 notes.append(f"{SHORT[key]}: puanlanan {len(wanted)} hissenin {empty} tanesinde veri yok; grubun puanı "
                              "kalan ölçülerden hesaplandı.")
-        return {"universe": body.universe, "day": newest.date().isoformat(), "rows": rows,
+        return {"universe": body.universe, "day": newest.date().isoformat(), "closed": day_closed(frames, newest), "rows": rows,
                 "max": {"toplam": 3 * GROUP_POINTS, "temel": 2 * GROUP_POINTS, "teknik": GROUP_POINTS},
                 "missing": dict(sorted(missing.items())), "veri": data, "notes": notes + data_notes(data)}

@@ -4,6 +4,8 @@ Düzeltilen (veri sağlayıcı hatası olduğu kesin olanlar):
 - Birim kırılması: fiyat bir günde 10'un kuvveti kadar (×100 ve üstü) sıçrar ya da düşer. Ör. THYAO.IS 2005-01-03
   (YTL geçişi, ×981), GBPTRY=X (×1046). Kırılmadan önceki fiyatlar yeni birime çevrilir, adet ters orantılı.
 - Eksik açılış (0 ya da boş; eski BIST verisi): önceki günün kapanışı, ilk günde aynı günün kapanışı.
+- Başıboş kapanış (`fix_stray_close`, G-1067): günün aralığının belirgin dışında, bir önceki ve sonraki kapanıştan da uzak
+  olan kapanış aralığın yakın ucuna çekilir. Ör. PSH.L 21.12.2026: en yüksek 4.000, kapanış 6.113, ertesi gün 3.976.
 - OHLC sınırları: yüksek/düşük, açılış ve kapanışı kapsayacak şekilde genişletilir; 0 ya da negatif düşük düzeltilir.
 
 Sadece bildirilen (gerçek olabilir; değiştirmek sonucu uydurmak olurdu):
@@ -20,10 +22,14 @@ import math
 import numpy as np
 import pandas as pd
 
+from vela.data import symbols as catalog
+
 UNIT_BREAK_RATIO = 100.0  # bir günde en az ×100 ya da ÷100
 UNIT_BREAK_TOLERANCE = 0.15  # log10 oranının tam sayıya uzaklığı (×1046 → 3,02: 1000)
 SUSPICIOUS_RATIO = 3.0
 FLAT_SHARE = 0.20
+STOCK_STRAY_LIMIT = 0.02  # hissede kapanış müzayedesi aralığın bu kadar dışına çıkmaz
+STRAY_LIMIT = 0.05  # başıboş kapanış: vadelilerde uzlaşma fiyatı aralığın %4,6'ya kadar dışında olabiliyor (SI=F 24.08.2011)
 MAX_GAP_DAYS = 30
 PRICES = ["open", "high", "low", "close"]
 
@@ -54,6 +60,46 @@ def _fix_unit_breaks(df: pd.DataFrame, notes: list[str]) -> pd.DataFrame:
         shown = f"×{factor:g}" if factor >= 1 else f"÷{1 / factor:g}"
         notes.append(f"{_day(stamp)}: fiyat birimi değişmiş ({shown}); önceki fiyatlar yeni birime çevrildi.")
     return df
+
+
+def fix_stray_close(df: pd.DataFrame, limit: float = STRAY_LIMIT) -> tuple[pd.DataFrame, list]:
+    """(düzeltilmiş tablo, düzeltilen günler). Aralığın dışındaki kapanış ancak aralığın ucu iki komşu kapanışa da en az iki
+    kat yakınsa hatalı sayılır; yoksa yanlış olan aralıktır (az işlem gören günler) ve kapanış kalır. Son günün sonrası
+    bilinmediği için tek komşuya bakılır ve en az `STRAY_LIMIT` aranır. `limit`: aralığın ucundan uzaklık (log)."""
+    close = df["close"].where(df["close"] > 0)
+    usable = (df["low"] > 0) & (df["high"] >= df["low"])
+    if not (usable & ((close > df["high"]) | (close < df["low"]))).any():
+        return df, []
+    edge = close.clip(df["low"], df["high"]).where(usable)
+    away = np.log(close / edge).abs()
+
+    def nearer(neighbour: pd.Series) -> pd.Series:
+        return 2 * np.log(edge / neighbour).abs() < np.log(close / neighbour).abs()
+
+    known = close.ffill().shift(1), close.bfill().shift(-1)
+    wrong = nearer(known[0]) & ((nearer(known[1]) & (away > limit)) | (known[1].isna() & (away > STRAY_LIMIT)))
+    if not wrong.any():
+        return df, []
+    fixed = df.copy()
+    for column in fixed.columns.intersection(["close", "raw_close"]):
+        fixed[column] = fixed[column].astype(float).where(~wrong, fixed[column] * edge / close)
+    return fixed, list(df.index[wrong])
+
+
+def stray_limit(symbol: str) -> float:
+    """Sembolün başıboş kapanış sınırı: hissede `STOCK_STRAY_LIMIT`; endeks, vadeli, kur ve bilinmeyende `STRAY_LIMIT`."""
+    try:
+        stock = catalog.get_symbol(symbol)["asset_class"] == "hisse"
+    except KeyError:
+        stock = False
+    return STOCK_STRAY_LIMIT if stock else STRAY_LIMIT
+
+
+def without_stray_closes(symbol: str, df: pd.DataFrame) -> pd.DataFrame:
+    """`fix_stray_close`, sembolün sınırıyla; gece işi, veri paketi ve program aynı kuralı kullanır."""
+    if df.empty or not {"high", "low", "close"} <= set(df.columns):
+        return df
+    return fix_stray_close(df, stray_limit(symbol))[0]
 
 
 def _fix_open_and_bounds(df: pd.DataFrame, notes: list[str]) -> pd.DataFrame:
@@ -104,6 +150,10 @@ def clean_prices(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
     if "volume" in cleaned:
         cleaned["volume"] = cleaned["volume"].astype(float)
     cleaned = _fix_unit_breaks(cleaned, notes)
+    cleaned, stray = fix_stray_close(cleaned)
+    if stray:
+        notes.append(f"{len(stray)} günde kapanış günün en düşük–en yüksek aralığının çok dışındaydı (sonuncusu "
+                     f"{_day(stray[-1])}); aralığın ucuna çekildi, en yakın değer kullanıldı.")
     cleaned = _fix_open_and_bounds(cleaned, notes)
     _report(cleaned, notes)
     return cleaned, notes

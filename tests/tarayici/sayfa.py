@@ -56,12 +56,14 @@ class AppPage:
         self.wait_until_ready()
 
     def open_workshop(self, name: str) -> None:
-        """Strateji atölyesinin alt sayfasını açar (06.12): 'gecmis', 'ileri', 'arastirma' ya da 'nedensellik'.
+        """Strateji atölyesinin alt sayfasını açar (06.12): 'gecmis', 'ileri', 'arastirma' ya da 'capraz'.
 
         Alt başlıklar ancak atölye açıkken görünür; atölye son açılan alt sayfayla açılır.
         """
         if not self.page.is_visible("#atolye-sekmeleri"):
             self.page.click("#sayfa-atolye")
+        if name in ("arastirma", "parametre", "capraz") and not self.page.is_visible("#test-sekmeleri"):
+            self.page.click("#sayfa-strateji-testi")  # G-2025: üç test tek başlık altında
         if self.page.get_attribute(f"#sayfa-{name}", "aria-pressed") != "true":
             self.page.click(f"#sayfa-{name}")
         self.wait_for_entrance()

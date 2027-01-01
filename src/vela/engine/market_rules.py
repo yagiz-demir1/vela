@@ -35,6 +35,8 @@ PROFILES: dict[tuple[str, str], dict] = {
     ("*", "endeks"): {"commission": 2.0, "slippage": 3.0, "label": "endeks (fon ya da vadeli)"},
     ("*", "emtia"): {"commission": 2.0, "slippage": 3.0, "label": "vadeli emtia"},
     ("*", "tahvil"): {"commission": 2.0, "slippage": 3.0, "label": "tahvil"},
+    ("*", "kripto"): {"commission": 10.0, "slippage": 2.0, "label": "kripto"},  # Binance spot, indirimsiz: %0,1
+    ("*", "fon"): {"commission": 1.0, "slippage": 4.0, "label": "ABD borsa fonu"},  # G-1570
     ("*", "doviz"): {"commission": 1.0, "slippage": 2.0, "label": "döviz"},
 }
 TRY_FX = {"commission": 5.0, "slippage": 10.0, "label": "TL'li döviz (geniş makas)"}
@@ -127,14 +129,14 @@ def liquidity_slippage(close: pd.Series, volume: pd.Series, usd_per_unit: pd.Ser
 
 
 def uses_liquidity(symbol: str) -> bool:
-    """Hacme göre kayma sadece hisselerde (endeks, döviz, emtia hacmi anlamlı değil).
+    """Hacme göre kayma hissede ve borsa fonunda (G-1570; endeks, döviz, emtia hacmi anlamlı değil).
 
     `.HM` (Hamburg) kodları DAX'ın eski üyeleri: fiyat Hamburg'dan, ama işlem Xetra'daydı; küçük Hamburg hacmi
     büyük şirketi az işlem gören hisse gibi gösterirdi, bu yüzden sabit kayma kullanılır (G-996)."""
     if symbol.upper().endswith(".HM"):
         return False
     market = _market(symbol)
-    return market is not None and market[1] == "hisse"
+    return market is not None and market[1] in ("hisse", "fon")
 
 
 def allow_shorts(symbol: str) -> bool:
@@ -156,16 +158,30 @@ def restrict_shorts(positions: pd.Series, symbol: str) -> tuple[pd.Series, str |
 
 
 # --- Tavan/taban (fiyat marjı) kuralı (G-169, Yağız 11.12) ---------------------------------------------------------
-# BIST hisselerinde günlük fiyat değişimi ±%10 ile sınırlıdır. Kapanış tavandaysa o kapanıştan alım emri çoğu zaman
+# BIST hisselerinde günlük fiyat değişimi sınırlıdır (bugün ±%10; geçmişi aşağıda). Kapanış tavandaysa o kapanıştan alım emri çoğu zaman
 # dolmaz (satıcı yok), tabandaysa satış dolmaz. Motor bunu bilmezse momentum stratejileri iyi görünür. Gerçek veride
 # (BIST 100, 2000–2026) ölçüm: 20 günlük kırılım stratejisinde yıllık getiri ortalama −0,7 puan, sert yükselişi
 # izleyen stratejide −1,9 puan değişti (en kötü sembolde −25); 50/200 ortalama kesişiminde etkisi yok.
 # Veri düzeltilmiş fiyat olduğu için sınır tam %10 değil: %9,5 ve üstü değişim ve kapanışın günün en yükseğinde (tavan)
 # ya da en düşüğünde (taban) olması "kilitli" sayılır. "next_open"da işlem ertesi günün açılışında olduğu için o
 # açılışın tavanda (açılış = en yüksek) ya da tabanda (açılış = en düşük) olmasına bakılır.
+# Sınır tarihe göre değişti (G-1102; Borsa İstanbul duyuruları "Tek seans dönemi" 30.11.2015 ve 2020/20):
+# - 27.11.2015'e kadar seans başına ±%10, baz fiyat önceki seansın ağırlıklı ortalaması: günlük veriden tam bilinemez;
+#   eski yaklaşım (%9,5 ve günün ucunda kapanış) kalır.
+# - 30.11.2015 – 12.03.2020: günlük ±%20, baz önceki kapanış: %10'luk hareket kilit değildir; eşik %19.
+# - 13.03.2020'den beri günlük ±%10: eşik %9,5.
 
 PRICE_LIMIT_MARKETS = {("BIST", "hisse")}
 LIMIT_MOVE = 0.095
+LIMIT_CHANGES = ((pd.Timestamp("2015-11-30"), 0.19), (pd.Timestamp("2020-03-13"), LIMIT_MOVE))  # (ilk gün, eşik)
+
+
+def limit_moves(index: pd.DatetimeIndex) -> pd.Series:
+    """Her işlem günü için "kilitli" sayılan en küçük günlük değişim (o gün geçerli sınıra göre)."""
+    moves = np.full(len(index), LIMIT_MOVE)
+    for first_day, move in LIMIT_CHANGES:
+        moves[index >= first_day] = move
+    return pd.Series(moves, index=index)
 
 
 def has_price_limits(symbol: str) -> bool:
@@ -187,48 +203,71 @@ def locked_days(prices: pd.DataFrame, execution: str = "close") -> tuple[pd.Seri
     """
     if execution not in ("close", "next_open", "next_close", "open"):
         raise ValueError(f"Bilinmeyen execution yöntemi: {execution}")
-    close = prices["close"].astype(float)
-    prev_close = close.shift(1)
-    price = prices["open"].astype(float) if execution in ("next_open", "open") else close
-    top, bottom = prices["high"].astype(float), prices["low"].astype(float)
-    price = price.where(price > 0)  # eksik açılış ölçümde önceki kapanışla doldurulur: kilit sayılmaz
-    move = price / prev_close - 1.0
-    at_top = (price - top).abs() <= 1e-9 * price.abs().clip(lower=1.0)
-    at_bottom = (price - bottom).abs() <= 1e-9 * price.abs().clip(lower=1.0)
-    up = ((move >= LIMIT_MOVE) & at_top).fillna(False)
-    down = ((move <= -LIMIT_MOVE) & at_bottom).fillna(False)
-    if execution in ("next_open", "next_close"):
-        up = up.shift(-1, fill_value=False)
-        down = down.shift(-1, fill_value=False)
-    return up.astype(bool), down.astype(bool)
+    # Sayı dizileriyle (G-1085): aynı hesap tablo işlemleriyle 25 yıllık veride çağrı başına 3,2 ms sürüyordu ve
+    # toplu testte her hisse için dört kez yapılıyor. Boş değerle karşılaştırma yanlış sayılır: kilit değil.
+    close = prices["close"].to_numpy(dtype=float)
+    prev_close = np.concatenate([[np.nan], close[:-1]]) if len(close) else close
+    price = prices["open"].to_numpy(dtype=float) if execution in ("next_open", "open") else close
+    top, bottom = prices["high"].to_numpy(dtype=float), prices["low"].to_numpy(dtype=float)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        price = np.where(price > 0, price, np.nan)  # eksik açılış ölçümde önceki kapanışla doldurulur: kilit sayılmaz
+        move = price / prev_close - 1.0
+        room = 1e-9 * np.maximum(np.abs(price), 1.0)
+        limit = limit_moves(prices.index).to_numpy()  # işlem gününün sınırı (aşağıda sinyal gününe kaydırılır)
+        up = (move >= limit) & (np.abs(price - top) <= room)
+        down = (move <= -limit) & (np.abs(price - bottom) <= room)
+    if execution in ("next_open", "next_close"):  # ertesi günün kilidi sinyal gününe yazılır; son gün kilitli değil
+        up, down = np.append(up[1:], False)[:len(up)], np.append(down[1:], False)[:len(down)]
+    return pd.Series(up, index=prices.index), pd.Series(down, index=prices.index)
+
+
+def _walk_days(target: np.ndarray, up: np.ndarray, down: np.ndarray, first: int) -> tuple[np.ndarray, int]:
+    """`first` gününden sona, gün gün: kilitli günde istenen alım ya da satım yapılmaz, pozisyon önceki hâlinde kalır.
+    `first`ten önce engel yoktur (pozisyon hedefe eşit). Döner: gerçekleşen pozisyonlar ve engellenen gün sayısı."""
+    current, blocked = (float(target[first - 1]) if first else 0.0), 0
+    held = []
+    for wanted, no_buy, no_sell in zip(target[first:].tolist(), up[first:].tolist(), down[first:].tolist()):
+        if (wanted > current and no_buy) or (wanted < current and no_sell):
+            blocked += 1
+        else:
+            current = wanted
+        held.append(current)
+    out = target.copy()
+    out[first:] = held
+    return out, blocked
 
 
 def block_locked_trades(positions: pd.Series, buy_locked: pd.Series, sell_locked: pd.Series) -> tuple[pd.Series, int]:
     """Kilitli günde istenen alım (pozisyon artışı) ya da satım (azalış) yapılmaz; pozisyon önceki hâlinde kalır ve
-    ertesi gün hedefe yeniden gidilir. Döner: gerçekleşen pozisyonlar ve engellenen işlem günü sayısı."""
+    ertesi gün hedefe yeniden gidilir. Döner: gerçekleşen pozisyonlar ve engellenen işlem günü sayısı.
+
+    Günler yalnız ilk engelden sonra tek tek yürünür (G-1085): hiçbir alım ya da satım kilitli güne denk gelmiyorsa
+    (çoğu hisse ve strateji) pozisyonlar olduğu gibi döner."""
     target = positions.to_numpy(dtype=float)
     up = buy_locked.reindex(positions.index, fill_value=False).to_numpy(dtype=bool)
     down = sell_locked.reindex(positions.index, fill_value=False).to_numpy(dtype=bool)
-    out = target.copy()
-    current, blocked = 0.0, 0
-    for i, wanted in enumerate(target):
-        if (wanted > current and up[i]) or (wanted < current and down[i]):
-            blocked += 1
-        else:
-            current = wanted
-        out[i] = current
+    before = np.concatenate([[0.0], target[:-1]]) if len(target) else target  # engel yokken bir önceki günün pozisyonu
+    stuck = np.flatnonzero(((target > before) & up) | ((target < before) & down))
+    out, blocked = _walk_days(target, up, down, int(stuck[0])) if len(stuck) else (target.copy(), 0)
     return pd.Series(out, index=positions.index, name=positions.name), blocked
 
 
-def restrict_price_limits(positions: pd.Series, prices: pd.DataFrame, symbol: str,
-                          execution: str = "close") -> tuple[pd.Series, str | None]:
+def restrict_price_limits(positions: pd.Series, prices: pd.DataFrame, symbol: str, execution: str = "close",
+                          locks: dict | None = None) -> tuple[pd.Series, str | None]:
     """Tavan/taban sınırı olan piyasada kilitli günlerdeki işlemleri erteler; etkilenen gün varsa not döner.
 
     `prices` sembolün yerel fiyatlarıdır (tarihleri pozisyonları kapsar; önceki gün de varsa ilk gün de ölçülür).
+    `locks` (G-1290): aynı `prices` için art arda çağrıların paylaştığı sözlük (işlem anı → kilitli günler); verilirse
+    kilitli günler işlem anı başına bir kez hesaplanır. Başka fiyatlar için aynı sözlük verilmez.
     """
     if not has_price_limits(symbol) or positions.empty:
         return positions, None
-    up, down = locked_days(prices, execution)
+    if locks is None:
+        up, down = locked_days(prices, execution)
+    else:
+        if execution not in locks:
+            locks[execution] = locked_days(prices, execution)
+        up, down = locks[execution]
     limited, blocked = block_locked_trades(positions, up, down)
     if blocked == 0:
         return positions, None

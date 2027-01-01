@@ -6,11 +6,20 @@ from tests.helpers import load_fixture
 
 
 @pytest.mark.parametrize("fixture_name", ["yukselen", "dalgali"])
-def test_fixture_loads_and_row_count(fixture_name):
+def test_fixture_loads_with_increasing_dates_and_price_bounds(fixture_name):
     """Fikstür başarıyla yüklenmeli ve 60 satır içermeli."""
     df = load_fixture(fixture_name)
     assert isinstance(df, pd.DataFrame)
     assert len(df) == 60
+
+    # Tarih indeksi kesinlikle artan sırada olmalı.
+    assert df.index.is_monotonic_increasing
+
+    # Her satırda en düşük <= açılış, kapanış <= en yüksek koşulu sağlanmalı.
+    assert (df["low"] <= df["open"]).all()
+    assert (df["low"] <= df["close"]).all()
+    assert (df["open"] <= df["high"]).all()
+    assert (df["close"] <= df["high"]).all()
 
 
 @pytest.mark.parametrize("fixture_name", ["yukselen", "dalgali"])
@@ -21,23 +30,6 @@ def test_fixture_columns_and_no_missing_values(fixture_name):
     assert list(df.columns) == expected_columns
     assert df.index.name == "date"
     assert df.isna().sum().sum() == 0
-
-
-@pytest.mark.parametrize("fixture_name", ["yukselen", "dalgali"])
-def test_fixture_dates_increasing(fixture_name):
-    """Tarih indeksi kesinlikle artan sırada olmalı."""
-    df = load_fixture(fixture_name)
-    assert df.index.is_monotonic_increasing
-
-
-@pytest.mark.parametrize("fixture_name", ["yukselen", "dalgali"])
-def test_fixture_price_bounds(fixture_name):
-    """Her satırda en düşük <= açılış, kapanış <= en yüksek koşulu sağlanmalı."""
-    df = load_fixture(fixture_name)
-    assert (df["low"] <= df["open"]).all()
-    assert (df["low"] <= df["close"]).all()
-    assert (df["open"] <= df["high"]).all()
-    assert (df["close"] <= df["high"]).all()
 
 
 def test_yukselen_is_strictly_increasing():

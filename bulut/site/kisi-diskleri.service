@@ -1,0 +1,14 @@
+# Kişilerin 5 GB'lık disklerini Docker'dan önce bağlar (G-1350). Kurulum: KURULUM.md. Günlük: journalctl -u kisi-diskleri
+[Unit]
+Description=Sitenin kisi disklerini baglar
+After=local-fs.target
+Before=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/python3 -I /opt/adiutorius/site/kutu_ac.py --bagla
+
+# Requires değil: tek bozuk disk Docker'ı ve bütün siteyi durdurmasın.
+[Install]
+WantedBy=docker.service

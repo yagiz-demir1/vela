@@ -3,11 +3,13 @@
 import os
 from vela.data.loader import load_prices
 from vela.data.cleaning import clean_prices
+from vela.data.symbols import earns_short_interest
 from vela.data.rates import currency_of, load_history, daily_cash_returns
 from vela.data.fx import to_usd
 from vela.strategies import STRATEGIES
 from vela.strategies.registry import get as get_strategy
 from vela.ui.params import build_strategy
+from vela.ui.workshop import next_open_fill
 from vela.strategies.rules import rule_positions
 from vela.engine.backtest import run_backtest, run_buy_and_hold
 from vela.metrics import (
@@ -130,7 +132,8 @@ def run_selected(
         cash_returns=cash_returns, 
         open_prices=open_for_bt, 
         execution=execution,
-        borrow_bps=borrow_bps
+        borrow_bps=borrow_bps,
+        short_interest=earns_short_interest(ticker),
     )
     bench_bt = run_buy_and_hold(
         close_for_bt,
@@ -143,7 +146,8 @@ def run_selected(
 
     t_count = trade_count(positions)
     # İsabet oranı da ölçüm para biriminde: TL'de kârlı bir işlem USD'de zararlı olabilir (G-058 incelemesi).
-    h_rate = hit_rate(close_for_bt, positions)
+    filled = next_open_fill(open_for_bt, close_for_bt) if execution == "next_open" else close_for_bt  # G-1065
+    h_rate = hit_rate(filled, positions)
 
     metrics = {
         "Toplam Getiri": total_return(strat_bt["equity"]),

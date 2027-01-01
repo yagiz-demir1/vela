@@ -180,15 +180,13 @@ def as_text(entries: list[dict]) -> str:
 
 def _system_lines() -> list[str]:
     from vela.data import pack_sync
-    from vela.research.keys import load_keys
 
     pack = pack_sync.status()
     return [f"Sürüm: {_version() or 'bilinmiyor'}",
             f"Sistem: {platform.platform()} ({platform.machine()})",
             f"Python: {platform.python_version()}, {'Windows programı' if getattr(sys, 'frozen', False) else 'kaynak kod'}",
             f"Veri anahtarı kayıtlı mı: {'evet' if pack['anahtar'] else 'hayır'}, veri paketi: {pack['tarih'] or 'yok'}"
-            + (f", son hata: {pack['hata']}" if pack["hata"] else ""),
-            f"Gemini anahtarı kayıtlı mı: {'evet' if any(load_keys().values()) else 'hayır'}"]
+            + (f", son hata: {pack['hata']}" if pack["hata"] else "")]
 
 
 def report_text(now: datetime | None = None) -> str:
@@ -201,7 +199,7 @@ def report_text(now: datetime | None = None) -> str:
         startup = STARTUP_LOG.read_text(encoding="utf-8", errors="replace").splitlines()[-REPORT_LOG_LINES:]
     except OSError:
         startup = []
-    parts = [f"Adiutorius sorun raporu · {(now or datetime.now(UTC)).strftime('%Y-%m-%d %H:%M')} UTC", *system,
+    parts = [f"Velmast sorun raporu · {(now or datetime.now(UTC)).strftime('%Y-%m-%d %H:%M')} UTC", *system,
              "", "=== Kayıtlı hatalar (en yeni önce) ===", as_text(read_entries(REPORT_ENTRIES)) or "Kayıtlı hata yok.",
              "", "=== Açılış günlüğünün sonu ===", "\n".join(startup) or "Günlük yok."]
     return hide_user(redact("\n".join(parts))) + "\n"

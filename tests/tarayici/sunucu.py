@@ -20,6 +20,7 @@ import numpy as np
 import pandas as pd
 import uvicorn
 
+from vela.data.index_info import members as index_members
 from vela.data.symbols import get_symbol
 from vela.web.app import create_app
 
@@ -43,12 +44,15 @@ def fake_source(ticker: str, start, end) -> pd.DataFrame:
 
 
 def fake_hourly_source(ticker: str) -> pd.DataFrame:
-    """`load_hourly` biçiminde sahte saatlik kaynak: 2–5 Kasım 2026, sembolün saat diliminde 10:00–17:00 mumları."""
+    """`load_hourly` biçiminde sahte saatlik kaynak: 2–5 Kasım 2026, sembolün saat diliminde 10:00–17:00 mumları.
+    BTCUSDT'de Haziran 2024'ten beri her saat (G-1472: geliştirme döneminde de saatlik veri olsun)."""
     if ticker in FAILING_SYMBOLS:
         raise ConnectionError(f"{ticker}: sahte saatlik kaynak hatası (test)")
     timezone = get_symbol(ticker)["timezone"]
     index = pd.DatetimeIndex([pd.Timestamp(f"2026-11-0{day} {hour}:00", tz=timezone)
                               for day in range(2, 6) for hour in range(10, 18)])
+    if ticker == "BTCUSDT":
+        index = pd.date_range("2024-06-01", END, freq="h", tz=timezone)
     rng = np.random.default_rng(zlib.crc32((ticker + "_1h").encode("utf-8")))
     base = 100.0 + np.cumsum(rng.normal(0, 0.5, len(index)))
     return pd.DataFrame({
@@ -104,7 +108,7 @@ def fake_financials_source(ticker: str) -> dict:
     }
 
 
-# Araştırma sayfası (G-099) için sahte model: her istekte aynı üç aday (biri geleceğe bakıyor).
+# Bağlı yapay zekânın yazdığı fikirlerin yerine (G-1781): üç aday, biri geleceğe bakıyor.
 RESEARCH_CODES = [
     '@strateji(ad="Ortalama üstü", parametreler={"n": 50})\ndef o(f, g, p):\n'
     '    ort = g.sma(p.n)\n    return f.close > ort, f.close < ort\n',
@@ -115,17 +119,14 @@ RESEARCH_CODES = [
 ]
 
 
-class FakeResearchProposer:
-    """Gemini'nin yerine: ağa çıkmaz, anahtar istemez."""
-
-    model = "sahte model"
-    usage = {}
-
-    def propose(self, request, history, count):
-        return RESEARCH_CODES[:count]
-
-    def cost_summary(self):  # G-808: durum satırındaki "Model istekleri N · tahmini ≈ X ¢"
-        return {"requests": 1, "usd": 0.0123, "unknown": [], "models": {}}
+def fake_index_weights(url: str) -> str:
+    """Endeks ağırlıkları (G-1621): DAX'ın fon dosyası (ilk hisse 41, ötekiler 1'er; toplam 80). Öteki kaynaklar kapalı."""
+    if "portfolioId=251464&" not in url:
+        raise ConnectionError("sahte kaynak kapalı (test)")
+    lines = ['Fund Holdings as of,"Dec 24, 2026"', "Ticker,Name,Asset Class,Weight (%)"]
+    symbols = sorted(row["symbol"] for row in index_members("^GDAXI"))
+    lines += [f"{symbol.removesuffix('.DE')},x,Equity,{41 if at == 0 else 1}" for at, symbol in enumerate(symbols)]
+    return "\n".join([*lines, "EUR,x,Cash,0.4"])
 
 
 def free_port() -> int:
@@ -173,7 +174,7 @@ def fake_events_source(ticker: str) -> dict:
 
 
 def fake_calendar() -> str:
-    """Ekonomik takvim (07.12): bugüne göre iki geçmiş, üç yaklaşan olay; internete çıkılmaz."""
+    """Ekonomik takvim (07.12): bugüne göre üç geçmiş, dört yaklaşan olay; internete çıkılmaz."""
     from datetime import date, timedelta
 
     from vela.data import calendar
@@ -182,63 +183,14 @@ def fake_calendar() -> str:
         return (date.today() + timedelta(days=offset)).isoformat()
 
     return calendar.to_csv([
+        calendar.make_row("fed_faiz", day(-45), time_utc="19:00", actual="3.875", previous="3.875"),
         calendar.make_row("tcmb_faiz", day(-40), time_utc="11:00", actual="36", previous="37"),
         calendar.make_row("us_tufe", day(-20), time_utc="13:30", period="2026-10", actual="3.1", previous="3"),
         calendar.make_row("fed_faiz", day(3), time_utc="19:00", previous="3.875"),
         calendar.make_row("tcmb_faiz", day(5), time_utc="11:00", previous="36"),
         calendar.make_row("uk_tufe", day(9), time_utc="07:00", period="2026-11", previous="3.6"),
+        calendar.make_row("fed_faiz", day(45), time_utc="19:00", previous="3.875"),
     ])
-
-
-def fake_causal_ask(prompt: str) -> str:
-    """Nedensellik sekmesinin sahte modeli (G-146): istemdeki ilk iki sektörden bir zincir önerir."""
-    import json
-    import re
-
-    if "SADECE sınıflamak" in prompt:  # tek soru kutusu (G-424): petrolün sert düşüşü sorulmuş sayılır
-        if "güncel durum" in prompt.split("Soru:")[1].split("\n")[0]:
-            return json.dumps({"mode": "durum", "events": []})
-        return json.dumps({"mode": "olay", "events": ["sert_dusus:BZ=F", "jeopolitik:catisma"]})
-    if "numaralı haber başlıkları" in prompt:  # RSS başlık taraması (G-477): ilk başlık petrol, ikincisi listede yok
-        return json.dumps([{"n": 1, "type": "sert_dusus:BZ=F", "summary": "Petrol fiyatı bir günde sert düştü."},
-                           {"n": 2, "type": "diger", "summary": "Bir şirket yeni fabrika açtı."}])
-    if "sayfa metni" in prompt:  # sayfa teyidi (G-478): okunan ilk haberin özeti sayfadan kesinleşir
-        return json.dumps([{"n": 1, "type": "sert_dusus:BZ=F", "summary": "OPEC kararından sonra petrol bir günde sert düştü."}])
-    if "neden-sonuç zinciri kurmak" in prompt:  # haberden zincir (G-474): iki geçerli, bir geçersiz (süre) zincir
-        premise = prompt.split("Öncül (kullanıcının yazdığı): ")[1].split("\n")[0]
-        series = re.findall(r"- (close:[^ ]+): ", prompt.split("Seriler (kod: ad):")[1].split("Olay türleri")[0])[0]
-        first = {"text": premise, "news": 1 if "Güncel haberler" in prompt else 0, "event": "yok"}
-
-        def chain(steps, direction, days, mechanism):
-            return {"steps": [first, *({"text": text, "news": 0, "event": event} for text, event in steps)],
-                    "prediction": {"series": series, "direction": direction, "days": days}, "mechanism": mechanism}
-
-        return json.dumps({"chains": [
-            chain([("Petrol fiyatı sert düşer", "sert_dusus:BZ=F"), ("Sektörün gelir beklentisi zayıflar", "yok")],
-                  "asagi", 5, "Sahte zincir: gelişme petrolü düşürür, sektör geriler"),
-            chain([("Jeopolitik gerilim yatışır", "jeopolitik:yumusama")], "yukari", 20, "Sahte karşı senaryo"),
-            chain([("Geçersiz süreli zincir", "yok")], "yukari", 7, "Sahte geçersiz zincir")]})
-    if "SADE DİLLE" in prompt:  # sonuç açıklaması (G-154): sayı içermeyen sahte metin denetimden geçer
-        return "Sahte açıklama: neden olduğunda zincir her zamankinden sık gerçekleşti."
-    sectors = re.findall(r"- (close:sektor:[^ ]+) ", prompt)[:2]
-    chain = {"mechanism": "Sahte mekanizma: petrol düşünce sektörler etkilenir",
-             "cause": {"column": "close:BZ=F", "direction": "down"},
-             "steps": [{"column": column, "direction": "down", "lag": [1, 1]} for column in sectors]}
-    if "TEK BİR" in prompt and "close:XU100.IS" in prompt:  # soru çevirisi (G-153): son adım endeksten arındırılır
-        chain["steps"][-1]["market"] = "close:XU100.IS"
-    return "```json\n" + json.dumps([chain]) + "\n```"
-
-
-CAUSAL_STRONG: list[bool] = []  # G-153: sahte modelin hangi çağrıda "güçlü model" istendiği
-
-
-CAUSAL_OPTIONS: list[dict] = []  # G-155: fabrikaya verilen seçenekler (ücretli geçiş vb.)
-
-
-def fake_causal_factory(strong: bool = False, **options):
-    CAUSAL_STRONG.append(strong)
-    CAUSAL_OPTIONS.append(options)
-    return fake_causal_ask
 
 
 def fake_news_refresh(path):
@@ -290,25 +242,6 @@ class RequestCounter:
                 self.active -= 1
 
 
-CAUSAL_SEARCHES: list[str] = []  # G-470: sahte haber aramasına gelen istemler
-
-
-def fake_causal_search(strong: bool = False):
-    """Google aramalı Gemini'nin yerine (G-470): iki gün önceki iki haberi sabit olay türleriyle döndürür."""
-    def search(prompt: str, schema: dict | None = None) -> dict:
-        import json
-        from datetime import UTC, datetime, timedelta
-
-        CAUSAL_SEARCHES.append(prompt)
-        day = (datetime.now(UTC) - timedelta(days=2)).strftime("%Y-%m-%d")
-        items = [{"type": "sert_dusus:BZ=F", "summary": "Petrol fiyatı bir günde sert düştü.", "date": day,
-                  "source": "Sahte Ajans"},
-                 {"type": "sirket:temettu", "summary": "Bir şirket temettü kararı açıkladı.", "date": day, "source": "KAP"}]
-        return {"text": json.dumps(items), "sources": [{"title": "ornek.com", "url": "https://ornek.com/haber"}],
-                "queries": ["bist 100 haber"], "model": "sahte arama"}
-    return search
-
-
 NEWS_FETCHES: list[str] = []  # G-477: sahte RSS okuyucuya gelen adresler
 
 
@@ -336,38 +269,32 @@ def fake_news_fetch(url: str) -> str:
     return f'<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel><title>x</title>{items}</channel></rss>'
 
 
-SCAN_PROMPTS: list[str] = []  # G-650: sahte formül çevirmenine gelen istemler
-
-
-def fake_scan_ask(prompt: str, schema=None) -> str:
-    """Tarayıcı'nın sahte formül çevirmeni (G-650): "boş" geçerse geçersiz formül, yoksa RSI + banka sektörü."""
-    import json
-
-    SCAN_PROMPTS.append(prompt)
-    if "Kullanıcının isteği: boş" in prompt:
-        return json.dumps({"formula": "close + 1", "universe": "", "sector": "", "explanation": "", "unsupported": []})
-    return json.dumps({"formula": "rsi(close, 14) > 0 and volume > 0", "universe": "BIST30", "sector": "Banka",
-                       "explanation": "RSI sıfırın üstünde ve hacim var.", "unsupported": ["yabancı payı"]})
-
-
 class RunningServer:
     """Uygulamayı arka planda (ayrı iş parçacığında) boş bir portta çalıştırır."""
 
-    def __init__(self, store_root):
-        self.port = free_port()
+    def __init__(self, store_root, port: int | None = None):
+        self.store_root = Path(store_root)
+        # Port hemen tutulur ve sunucuya açık soket verilir (G-1804): önce boş port sorulup uygulama kurulurken port
+        # bırakılınca aynı anda çalışan başka bir test süreci onu alabiliyordu ("address already in use").
+        self.socket = socket.socket()
+        self.socket.bind(("127.0.0.1", port or 0))
+        self.port = self.socket.getsockname()[1]
         # Ekrandan yapılan strateji testleri geçici veritabanına yazılır (G-095), depodaki results/ dosyasına değil.
         app = create_app(source=fake_source, store_root=store_root, hourly_source=fake_hourly_source,
                          financials_source=fake_financials_source, results_db=Path(store_root) / "sonuclar.sqlite",
-                         research_proposer=lambda keys: FakeResearchProposer(), forward_fetch=fake_journal,
+                         forward_fetch=fake_journal,
                          calendar_fetch=fake_calendar, events_source=fake_events_source,
-                         paper_clock=lambda: PAPER_CLOCK["now"], causal_ask=fake_causal_factory,
+                         paper_clock=lambda: PAPER_CLOCK["now"],
                          news_refresh=fake_news_refresh, fundamentals_pit_source=fake_pit_source,
-                         causal_search=fake_causal_search, news_fetch=fake_news_fetch,
-                         scan_ask=lambda: fake_scan_ask)
+                         news_fetch=fake_news_fetch,
+                         index_weights_fetch=fake_index_weights)
         self.requests = RequestCounter(app)
         self.server = uvicorn.Server(uvicorn.Config(self.requests, host="127.0.0.1", port=self.port,
-                                                    log_level="warning"))
-        self.thread = threading.Thread(target=self.server.run, daemon=True)
+                                                    log_level="warning",
+                                                    # 27.12: 5 sn (varsayılan) boş kalan bağlantı tam yeni istek
+                                                    # gelirken kapanıyordu (Route.fetch: ECONNRESET)
+                                                    timeout_keep_alive=120))
+        self.thread = threading.Thread(target=self.server.run, args=([self.socket],), daemon=True)
 
     @property
     def url(self) -> str:
@@ -381,6 +308,11 @@ class RunningServer:
                 raise RuntimeError("Sahte veriyle web sunucusu başlamadı.")
             time.sleep(0.05)
         return self
+
+    def forget_daily_prices(self) -> None:
+        """Önceki testlerin depoya yazdığı günlük fiyatları siler (sunucu bütün testlerde aynı)."""
+        for path in (self.store_root / "1d").glob("*.parquet"):
+            path.unlink(missing_ok=True)
 
     def wait_idle(self, quiet: float = 0.05, timeout: float = 5.0) -> None:
         """Süren istek kalmayana ve `quiet` saniye yeni istek gelmeyene kadar bekler (en çok `timeout`).

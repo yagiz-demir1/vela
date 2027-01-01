@@ -22,6 +22,9 @@ Kurallar:
 - Düzeltilmiş fiyatlar her temettü ve bölünmede geriye doğru değişir: son günlerle birlikte önceki
   `OVERLAP_DAYS` gün de indirilir; ortak günlerin kapanışı değişmişse sembolün bütün geçmişi yeniden indirilir.
   Saklanan son gün karşılaştırılmaz (vadeli işlemler gece de işlem görür; o gün kaynakta bitmemiş olabilir).
+- Piyasası henüz kapanmamış gün saklanmaz ve pakete girmez (G-1061): Yahoo gün içinde o anki fiyatı "kapanış" diye
+  verir, akşam satırı boş verirse eldeki yarım mum kalıyordu (22.12: 100 BIST hissesinin 94'ü). Kapanınca sonraki
+  çalışma ekler; o arada program paketten sonraki günleri zaten kaynaktan ister.
 - Hafta sonu tarihli satır cumaya taşınır, cuma zaten varsa atılır (`_weekdays_only`, G-790); saklananlar da.
 - Listeden çıkan sembol dosyadan da çıkar (endeksten çıkan hisseler listede kaldığı için bu sadece silinen satırdır).
 """
@@ -34,16 +37,17 @@ import sys
 from collections import Counter
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pandas as pd
 
-from vela.data import old_prices, pack
+from vela.data import fx_close, market_close, old_prices, pack, parquet_file
 from vela.data.loader import own_days
 from vela.data.atomic import atomic_write_text, atomic_write_with
 from vela.data.history import DEFAULT_START as START, history_start, lacks_early_years
-from vela.data.quality import clean_prices
-from vela.data.symbols import former_bist, is_delisted
+from vela.data.quality import clean_prices, without_stray_closes
+from vela.data.symbols import is_delisted, panel_skip
 
 COLUMNS = ["open", "high", "low", "close", "volume"]
 RAW_CLOSE = "raw_close"  # düzeltilmemiş kapanış (G-620: veri paketi ham fiyatı bundan kurar); kaynak vermezse yok
@@ -112,6 +116,9 @@ def _rescaled(old: pd.DataFrame, fresh: pd.DataFrame) -> bool:
     return bool((change > ADJUST_TOLERANCE).any())
 
 
+KEPT_TAIL_DAYS = 5  # baştan indirme en çok bu kadar saklı son günü korur; daha uzunu kaynağın sildiği bir dönemdir
+
+
 def update_symbol(symbol: str, old: pd.DataFrame, fetch: Fetch, today: pd.Timestamp) -> tuple[pd.DataFrame, str, str]:
     """(yeni tablo, durum, not). Durum: "yeni" (ilk indirme), "guncel" (son günler eklendi),
     "yeniden" (geçmiş değişmiş, baştan indirildi), "degismedi" (kaynakta yeni gün yok: işlem durmuş ya da
@@ -128,6 +135,14 @@ def update_symbol(symbol: str, old: pd.DataFrame, fetch: Fetch, today: pd.Timest
         if not old.empty and fresh.index.min() > old.index.min() + pd.Timedelta(days=SHORT_HISTORY_DAYS):
             return old, "hata", (f"tam indirme kısa döndü ({fresh.index.min():%Y-%m-%d} başlıyor, saklanan "
                                  f"{old.index.min():%Y-%m-%d}); eski geçmiş korundu")
+        # G-1094: kaynağın baştan indirmede vermediği saklı son günler korunur (^GDAXI ve ^NDX 22.12'yi böyle
+        # kaybetti). Yalnız saklı günler yeni geçmişle aynı ölçekteyse: kaynağın son gününde iki kapanış aynı olmalı
+        # (temettü ya da bölünme o günden sonraysa saklı günler eski ölçektedir) ve ham kapanışları eksik olmamalı.
+        tail = old[old.index > fresh.index.max()] if not old.empty else old
+        last = fresh.index.max()
+        same_scale = last in old.index and abs(fresh.loc[last, "close"] / old.loc[last, "close"] - 1) <= ADJUST_TOLERANCE
+        if 0 < len(tail) <= KEPT_TAIL_DAYS and same_scale and (not _has_raw(fresh) or _has_raw(tail)):
+            fresh = pd.concat([fresh, tail]).sort_index()
         return fresh, status, note
 
     old = own_days(symbol, _weekdays_only(old))  # 13.12 öncesi saklanan hafta sonu satırları da temizlenir
@@ -137,6 +152,10 @@ def update_symbol(symbol: str, old: pd.DataFrame, fetch: Fetch, today: pd.Timest
         longer, status, note = full("yeniden", "2000 öncesi yıllar eksikti; baştan yeniden indirildi")
         if status != "hata" and not lacks_early_years(symbol, longer.index.min()):
             return longer, status, note  # olmadıysa bu gece son günler eklenir, eski yıllar yarın yeniden denenir
+    if fx_close.clipped(symbol, old):  # G-1750; olmadıysa bu gece son günler eklenir, geçmiş yarın yeniden denenir
+        whole, status, note = full("yeniden", "kurun hafta sonu öncesi kapanışları eski düzeltmeyleydi; baştan yeniden indirildi")
+        if status != "hata":
+            return whole, status, note
     since = (old.index.max() - pd.Timedelta(days=OVERLAP_DAYS)).strftime("%Y-%m-%d")
     try:
         fresh = own_days(symbol, _normalize(fetch(symbol, since, end)))
@@ -154,6 +173,13 @@ def update_symbol(symbol: str, old: pd.DataFrame, fetch: Fetch, today: pd.Timest
     return combined, "guncel", ""
 
 
+def _closed_days(symbol: str, df: pd.DataFrame, now: datetime) -> pd.DataFrame:
+    """Sondaki bitmemiş günler (piyasası `now` anında kapanmamış) olmadan tablo (G-1061)."""
+    while len(df) and not market_close.is_final(symbol, df.index[-1], now):
+        df = df.iloc[:-1]
+    return df
+
+
 def _has_raw(df: pd.DataFrame) -> bool:
     return RAW_CLOSE in df.columns and bool(df[RAW_CLOSE].notna().any())
 
@@ -164,7 +190,7 @@ def read_prices(path: str | Path, raw: bool = False) -> dict[str, pd.DataFrame]:
     path = Path(path)
     if not path.exists():
         return {}
-    long = pd.read_parquet(path)
+    long = parquet_file.read(path)
     keep = raw and RAW_CLOSE in long.columns
     result = {}
     for symbol, part in long.groupby("symbol", sort=True):
@@ -210,11 +236,16 @@ def _symbol_summary(df: pd.DataFrame, status: str, note: str, today: pd.Timestam
 
 
 def run(out_dir: str | Path, symbols: Iterable[str], fetch: Fetch | None = None,
-        today: pd.Timestamp | None = None, workers: int = WORKERS) -> dict:
-    """Klasördeki fiyat dosyasını günceller, özeti yazar ve döndürür."""
+        today: pd.Timestamp | None = None, workers: int = WORKERS, now: datetime | None = None) -> dict:
+    """Klasördeki fiyat dosyasını günceller, özeti yazar ve döndürür. `now`: bitmemiş günü ayıran an; `today` elle
+    verilip `now` verilmezse o gün bitmiş sayılır (testler, geçmiş gün için çalıştırma)."""
     out_dir = Path(out_dir)
     fetch = fetch or _default_fetch
-    today = pd.Timestamp(today if today is not None else pd.Timestamp.now(tz="UTC").tz_localize(None)).normalize()
+    if now is None and today is None:
+        now = datetime.now(UTC)
+    if today is None and now is not None:
+        today = pd.Timestamp(now.astimezone(UTC).date())
+    today = pd.Timestamp(today).normalize()
     symbols = list(dict.fromkeys(symbols))
     if not symbols:  # sembol listesi okunamadı: saklanan dosyalara dokunulmaz
         return {"date": today.strftime("%Y-%m-%d"), "counts": {}, "failed": [], "stale": [], "symbols": {}}
@@ -223,7 +254,8 @@ def run(out_dir: str | Path, symbols: Iterable[str], fetch: Fetch | None = None,
     def one(symbol: str):
         if is_delisted(symbol):  # G-995: Yahoo'da yok; geçmişi aşağıda `old_prices`'tan gelir
             return symbol, empty_prices(), "kapandi", ""
-        return symbol, *update_symbol(symbol, stored.get(symbol, empty_prices()), fetch, today)
+        df, status, note = update_symbol(symbol, stored.get(symbol, empty_prices()), fetch, today)
+        return symbol, df if now is None else _closed_days(symbol, df, now), status, note
 
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
         results = list(pool.map(one, symbols))
@@ -250,7 +282,8 @@ def run(out_dir: str | Path, symbols: Iterable[str], fetch: Fetch | None = None,
 def _with_old_prices(out_dir: str | Path, prices: dict[str, pd.DataFrame]
                      ) -> tuple[dict[str, pd.DataFrame], dict[str, str], str]:
     """(ikinci kaynakla düzeltilmiş fiyatlar, düzeltilen sembol → sürüm, hata). Dosya bozuksa Yahoo fiyatıyla sürer;
-    hata özette görünür ve iş akışını kırmızı yapar."""
+    hata özette görünür ve iş akışını kırmızı yapar. Başıboş kapanışlar da düzelir (G-1067)."""
+    prices = {symbol: without_stray_closes(symbol, df) for symbol, df in prices.items()}
     try:
         return *old_prices.apply(prices, old_prices.read(Path(out_dir) / old_prices.HISTORY_FILE)), ""
     except Exception as error:
@@ -336,7 +369,7 @@ def prepare(out_dir: str | Path, symbols: Iterable[str], *, fetch: Fetch | None 
             rates_dir=None, macro_dir=None, panel_skip: Iterable[str] = ()) -> dict:
     """Bütün gece: fiyatları günceller (`run`), sonra hizalanmış tabloyu (`panel.PANEL_FILE`) yazar.
 
-    `panel_skip`: hizalanmış tabloya girmeyen semboller (tablo ilişki istatistiğinindir; `former_bist`).
+    `panel_skip`: hizalanmış tabloya girmeyen semboller (tablo ilişki istatistiğinindir; `symbols.panel_skip`).
 
     Tablo kurulamazsa fiyat dosyası yine de yazılmış olur, eski tablo silinir (fiyatlarla uyuşmayan tablo kalmasın);
     özette `panel.error` hatayı söyler. Verilen takvim dosyası yoksa ya da bütün dış seriler boşsa (faiz ve makro
@@ -391,8 +424,9 @@ def main(argv: list[str] | None = None) -> int:
     from vela.data.symbols import load_symbols
 
     listed = load_symbols()
+    listed = listed[listed["asset_class"] != "kripto"]  # G-1471: Binance verisi dağıtılamaz, pakete girmez
     summary = prepare(args.dir, listed["symbol"].tolist(), calendar_path=args.takvim,
-                      rates_dir=args.faiz, macro_dir=args.makro, panel_skip=former_bist(listed))
+                      rates_dir=args.faiz, macro_dir=args.makro, panel_skip=panel_skip(listed))
     print(report(summary))
     return exit_code(summary)
 

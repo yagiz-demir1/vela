@@ -14,6 +14,7 @@ from vela.engine.backtest import run_backtest
 from vela.engine.market_rules import (MAX_SLIPPAGE_BPS, liquidity_slippage, spread_estimate_bps)
 from vela.engine.portfolio import run_portfolio
 from vela.strategies.python_strategy import compile_strategy, lookahead_dates
+from vela.ui import watchlists
 from vela.web.app import create_app
 from vela.web.assumptions import Assumptions, cost_note, effective_cost, portfolio_cost
 
@@ -139,6 +140,8 @@ def test_effective_cost_liquidity_mode():
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("VELA_HOLDOUT_START", "2030-01-01")
+    # Toplu testler hazır BIST30 listesi (45 sembol indirme) yerine dört hisselik listeyle çalışır: ölçülen kural aynı (G-1120).
+    watchlists.save_watchlist("Dörtlü", ["GARAN.IS", "ASELS.IS", "AKBNK.IS", "THYAO.IS"])
 
     def runner(code, frames, params=None, **kwargs):
         strategy = compile_strategy(code)
@@ -170,7 +173,7 @@ def test_single_test_liquidity(client):
 
 
 def test_batch_and_portfolio_accept_liquidity(client):
-    body = {"code": LONG, "universe": "BIST30", "cost_bps": 10, "assumptions": {"costs": "liquidity"}}
+    body = {"code": LONG, "universe": "Dörtlü", "cost_bps": 10, "assumptions": {"costs": "liquidity"}}
     response = client.post("/api/strategy/batch", json=body, headers=OWN)
     assert response.status_code == 200, response.text
     rows = {row["symbol"]: row for row in response.json()["rows"]}

@@ -11,6 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from vela.data.heatmap import sector_group
 from vela.data.symbols import load_symbols
 
 # (anahtar, ad, borsalar): şirketler ve ülke endeksleri borsaya göre ülkeye bağlanır.
@@ -49,6 +50,7 @@ def explorer_tree(symbols_path: str | Path | None = None) -> dict[str, Any]:
         stocks = rows[rows["asset_class"] == "hisse"]
         companies = sorted(
             ({"symbol": r["symbol"], "name": r["name"], "sector": r["sector"] or "Diğer",
+              "group": sector_group(r["sector"]),  # G-1110: ısı haritasındaki geniş sektör
               "indices": [tag for tag in r["indices"] if tag]}
              for r in stocks.to_dict("records")),
             key=lambda item: item["name"].casefold())

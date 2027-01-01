@@ -20,6 +20,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 RECORDING_START = "2026-12-07"
@@ -63,20 +64,58 @@ def load_events(path: str | Path | None = None) -> pd.DataFrame:
     return events.sort_values("date", kind="stable").reset_index(drop=True)
 
 
+Records = tuple[np.ndarray, list[bool], bool]  # sembolün kayıtları, tablo sırasıyla: günler, giriş mi; ilki çıkış mı
+
+
+def records_of(events: pd.DataFrame, index: str) -> dict[str, Records]:
+    """Endeksin kayıtları sembol sembol (G-1086): bütün listenin maskeleri istenirken tablo bir kez süzülür
+    (`member_mask(..., records=...)`)."""
+    own = np.flatnonzero((events["index"] == index).to_numpy())
+    symbols, days = events["symbol"].iloc[own].tolist(), events["date"].to_numpy()[own]
+    entered, left = ((events["change"] == change).to_numpy()[own] for change in ("giris", "cikis"))
+    rows: dict[str, list[int]] = {}
+    for row, symbol in enumerate(symbols):
+        rows.setdefault(symbol, []).append(row)
+    return {symbol: (days[at], entered[at].tolist(), bool(left[at[0]])) for symbol, at in rows.items()}
+
+
+def _apply(mask: np.ndarray, dates, days, entered: list[bool]) -> None:
+    for day, state in zip(days, entered):
+        mask[dates >= day] = state
+
+
 def member_mask(index: str, symbol: str, dates, current: bool, path: str | Path | None = None,
-                events: pd.DataFrame | None = None) -> pd.Series:
-    """Her gün için sembol o gün endeksin üyesi miydi? `current`: bugün üye mi (kaydı yoksa geçmişe uygulanır)."""
+                events: pd.DataFrame | None = None, records: dict[str, Records] | None = None) -> pd.Series:
+    """Her gün için sembol o gün endeksin üyesi miydi? `current`: bugün üye mi (kaydı yoksa geçmişe uygulanır).
+    İlk kayıt çıkışsa ondan önce üyedir, değilse üye değildir; kayıtlar tablo sırasıyla uygulanır (sonraki
+    öncekini ezer).
+
+    G-1086: kayıtlar düz bir doğru/yanlış dizisine uygulanır (önce her kayıt günlük seriye tablo işlemiyle
+    yazılıyordu); `records` (`records_of(events, index)`) verilirse tablo bu sembol için yeniden süzülmez.
+    Sonuç aynıdır (`tests/test_hiz_g1086.py`)."""
     dates = pd.DatetimeIndex(dates)
-    events = load_events(path) if events is None else events
-    own = events[(events["index"] == index) & (events["symbol"] == symbol)]
-    if own.empty:
+    if records is None:
+        events = load_events(path) if events is None else events
+        own = np.flatnonzero((events["index"] == index).to_numpy() & (events["symbol"] == symbol).to_numpy())
+        found = None if not len(own) else (
+            events["date"].to_numpy()[own], (events["change"] == "giris").to_numpy()[own].tolist(),
+            bool(events["change"].iloc[own[0]] == "cikis"))
+    else:
+        found = records.get(symbol)
+    if found is None:
         return pd.Series(bool(current), index=dates)
-    state = own["change"].iloc[0] == "cikis"  # ilk kayıttan önce: kaydın tersi
-    mask = pd.Series(state, index=dates)
+    days, entered, before = found
     naive = dates.tz_localize(None) if dates.tz is not None else dates
-    for day, change in zip(own["date"], own["change"]):
-        mask[naive >= day] = change == "giris"
-    return mask
+    mask = np.full(len(dates), before)
+    direct = days.dtype.kind == "M"  # iki taraf da tarih dizisi: doğrudan karşılaştırılır
+    if direct:
+        try:
+            _apply(mask, naive.to_numpy(), days, entered)
+        except OverflowError:  # birimleri farklı ve yıllar çok uzak: çeviri taşar
+            direct = False
+    if not direct:  # eski yol, günleri pandas karşılaştırır (metin günler de); kayıtlar baştan, aynı sırayla yazılır
+        _apply(mask, naive, pd.Series(days), entered)
+    return pd.Series(mask, index=dates)
 
 
 def former_members(index: str, path: str | Path | None = None, events: pd.DataFrame | None = None,
@@ -99,7 +138,7 @@ def survivorship_note(index: str, start, path: str | Path | None = None) -> str 
     # G-360 (11.12): sapma ölçüldü (vela-veri `olcum/hayatta_kalma.py`, S&P 500 2006–2025 eşit ağırlık): bugünkü
     # üyelerle yıllık %16,5 / Sharpe 0,84; o gün üye olanlarla %11,6 / 0,62; gerçek eşit ağırlıklı fon (RSP) %9,7.
     # Trend stratejisinde 2,8 puan; strateji−al-tut farkında ~2 puan. Her 5 yıllık dilimde 4–6 puan.
-    return (f"{index} üyelik geçmişi {since}'den beri kayıtlı; öncesi için bugünkü üyeler kullanıldı "
+    return (f"{index} üyelik geçmişi {pd.Timestamp(since):%d.%m.%Y} gününden beri kayıtlı; öncesi için bugünkü üyeler kullanıldı "
             "(hayatta kalma yanılgısı: endeksten düşen ya da batan şirketler testte yok). Ölçüm: S&P 500'de "
             "2006–2025 testinde bugünkü üyeler, o gün endekste olanlara göre yılda ~5–7 puan fazla getiri ve ~0,2 "
             "fazla Sharpe gösterdi; strateji ile al-tut farkı da ~2 puan saptı. Bu sonuç büyük olasılıkla olduğundan iyi.")
@@ -113,7 +152,7 @@ def estimate_note(index: str, start) -> str | None:
     start = start.tz_localize(None) if start.tzinfo else start
     if until is None or not pd.Timestamp(HISTORY_START[index]) <= start < pd.Timestamp(until):
         return None
-    return (f"{index} üyeleri {until}'den beri resmî listeden; öncesi tahmin (şirketin halka açık değeri ve işlem hacmi "
+    return (f"{index} üyeleri {pd.Timestamp(until):%d.%m.%Y} gününden beri resmî listeden; öncesi tahmin (şirketin halka açık değeri ve işlem hacmi "
             f"sıralaması). Aynı tahmin sonraki yılların resmî listeleriyle ortalama %{ESTIMATE_OVERLAP[index]} örtüştü.")
 
 

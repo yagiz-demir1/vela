@@ -3,34 +3,42 @@
 
 // Başlık grupları: birkaç sayfa tek başlık altında; alt başlıkları sayfanın üstündeki şeritte durur. Üstteki düğme
 // grubun son açılan alt sayfasını açar.
-// - Strateji atölyesi (Yağız, 06.12): geçmiş, ileri test ve araştırma. G-540 (12.12): ileri test sekmesi kalktı,
+// - Strateji atölyesi (06.12): geçmiş, ileri test ve araştırma. G-540 (12.12): ileri test sekmesi kalktı,
 //   yerine Strateji fikirleri'nin sağında çapraz test. G-830 (19.12): ikisinin arasında parametre arama.
-// - Haberler (Yağız, 07.12): ekonomik takvim; 11.12: başlıklar (resmi duyurular, şirket bildirimleri); G-784 (18.12):
-//   haber arşivi.
-// - Piyasa bakışı (Yağız, 08.12): genel bakış (piyasa özeti), sektör gezgini (G-380) ve veri sağlığı (G-136).
-// - Tarama sistemleri (G-930, Yağız 22.12): Piyasa bakışının sağında; tarayıcı ve faktör testleri.
+//   G-2025 (28.12): bu üçü atölyenin içinde ikinci bir grup: "Strateji testi"; başlıkları alttaki şeritte.
+// - Haberler (07.12): ekonomik takvim; 11.12: başlıklar (resmi duyurular, şirket bildirimleri); G-784 (18.12):
+//   haber arşivi. G-1601 (26.12): en solda olaylar.
+// - Piyasa bakışı (08.12): genel bakış (piyasa özeti), ısı haritası (G-1110), sektör gezgini (G-380) ve veri sağlığı (G-136).
+// - Tarama sistemleri (G-930, 22.12): Piyasa bakışının sağında; tarayıcı ve faktör testleri.
 const GROUPS = {
   atolye: { button: 'sayfa-atolye', nav: 'atolye-sekmeleri', first: 'gecmis', key: 'vela.atolye.sayfa' },
+  test: { button: 'sayfa-strateji-testi', nav: 'test-sekmeleri', first: 'arastirma', key: 'vela.test.sayfa' },
   haberler: { button: 'sayfa-haberler', nav: 'haberler-sekmeleri', first: 'takvim', key: 'vela.haberler.sayfa' },
   piyasa: { button: 'sayfa-piyasa-bakisi', nav: 'piyasa-sekmeleri', first: 'piyasa', key: 'vela.piyasa.sayfa' },
   tarama: { button: 'sayfa-tarama-sistemleri', nav: 'tarama-sekmeleri', first: 'tarayici', key: 'vela.tarama.sayfa' },
 };
 const PAGES = {
-  arastirma: { section: 'arastirma', button: 'sayfa-arastirma', group: 'atolye' },
-  parametre: { section: 'parametre', button: 'sayfa-parametre', group: 'atolye' }, // G-830: parametre arama
-  capraz: { section: 'capraz', button: 'sayfa-capraz', group: 'atolye' }, // G-540: çapraz test (fikirlerin sağında)
+  arastirma: { section: 'arastirma', button: 'sayfa-arastirma', group: 'atolye', inner: 'test' },
+  parametre: { section: 'parametre', button: 'sayfa-parametre', group: 'atolye', inner: 'test' }, // G-830: parametre arama
+  capraz: { section: 'capraz', button: 'sayfa-capraz', group: 'atolye', inner: 'test' }, // G-540: çapraz test (fikirlerin sağında)
+  karma: { section: 'karma', button: 'sayfa-karma', group: 'atolye' }, // G-1430: strateji karması (grafikten taşındı)
+  nedensellik: { section: 'nedensellik', button: 'sayfa-nedensellik', group: 'atolye' }, // G-1791: hisseyi ne oynattı, blok blok
   tarayici: { section: 'tarayici', button: 'sayfa-tarayici', group: 'tarama' },
   faktor: { section: 'faktor', button: 'sayfa-faktor', group: 'tarama' }, // faktör testleri (Tarayıcı'nın sağında)
   gecmis: { section: 'gecmis', button: 'sayfa-gecmis', group: 'atolye' }, // G-117: sonuç geçmişi
   piyasa: { section: 'piyasa', button: 'sayfa-piyasa', group: 'piyasa' }, // 06.12: piyasa özeti; 08.12: Piyasa bakışı → Genel bakış
+  olaylar: { section: 'olaylar', button: 'sayfa-olaylar', group: 'haberler' }, // G-1601: olaylar cetveli
   takvim: { section: 'takvim', button: 'sayfa-takvim', group: 'haberler' }, // 07.12: ekonomik takvim
   basliklar: { section: 'basliklar', button: 'sayfa-basliklar', group: 'haberler' }, // 11.12: haber başlıkları
   'haber-arsivi': { section: 'haber-arsivi', button: 'sayfa-haber-arsivi', group: 'haberler' }, // G-784: haber arşivi
   gezgin: { section: 'gezgin', button: 'sayfa-gezgin', group: 'piyasa' }, // G-380: sektör gezgini
+  'isi-haritasi': { section: 'isi-haritasi', button: 'sayfa-isi-haritasi', group: 'piyasa' }, // G-1110: ısı haritası
   'veri-sagligi': { section: 'veri-sagligi', button: 'sayfa-veri-sagligi', group: 'piyasa' }, // G-136: veri sağlığı
-  nedensellik: { section: 'nedensellik', button: 'sayfa-nedensellik', group: 'atolye' }, // G-146: nedensellik
 };
 const listeners = [];
+
+/** Sayfa bu grupta mı (`inner`: atölyenin içindeki grup)? */
+const belongs = (name, group) => isPage(name) && (PAGES[name].group === group || PAGES[name].inner === group);
 
 /** Açık sayfa: 'arastirma', 'tarayici' ya da null (grafik). */
 export function currentPage() {
@@ -55,9 +63,8 @@ export function showPage(name) {
     if (button) button.setAttribute('aria-pressed', String(key === name));
   }
   // Gruplar: alt başlık şeridi sadece o grubun sayfalarında görünür; son açılan alt sayfa hatırlanır.
-  const group = name ? PAGES[name].group : undefined;
   for (const [key, info] of Object.entries(GROUPS)) {
-    const inside = key === group;
+    const inside = belongs(name, key);
     const nav = document.getElementById(info.nav);
     if (nav) nav.hidden = !inside;
     document.getElementById(info.button)?.setAttribute('aria-pressed', String(inside));
@@ -77,8 +84,8 @@ export function onPageChange(listener) {
   listeners.push(listener);
 }
 
-/** Düğme sayfayı açar; o sayfa açıkken basılırsa sayfa açık kalır (G-853, Yağız 19.12: grafiğe sadece sayfadaki
- * "← Grafik" düğmesi döndürür). `onOpen`: sayfa her açıldığında çalışır. */
+/** Düğme sayfayı açar; o sayfa açıkken basılırsa sayfa açık kalır (G-853, 19.12: grafiğe sadece üst çubuktaki
+ * "Anasayfa" düğmesi döndürür). `onOpen`: sayfa her açıldığında çalışır. */
 export function bindPageButton(name, onOpen) {
   PAGES[name].onOpen = onOpen; // G-106: showPage çağırır; burada ayrıca çağrılmaz (tek basışta iki kez çalışmasın)
   document.getElementById(PAGES[name].button).addEventListener('click', () => {
@@ -91,15 +98,15 @@ export function bindPageButton(name, onOpen) {
 export function bindGroupButton(groupName) {
   const info = GROUPS[groupName];
   document.getElementById(info.button).addEventListener('click', () => {
-    const current = currentPage();
-    if (current && PAGES[current].group === groupName) return; // G-853: grafiğe sadece "← Grafik" döndürür
+    if (belongs(currentPage(), groupName)) return; // G-853: grafiğe sadece "Anasayfa" döndürür
     let last = null;
     try { last = localStorage.getItem(info.key); } catch { /* saklama kapalı */ }
-    showPage(Object.hasOwn(PAGES, last ?? '') && PAGES[last].group === groupName ? last : info.first);
+    showPage(belongs(last, groupName) ? last : info.first);
   });
 }
 
-/** "Strateji atölyesi" düğmesi (06.12). */
+/** "Strateji atölyesi" düğmesi (06.12) ve içindeki "Strateji testi" (G-2025). */
 export function bindWorkshopButton() {
   bindGroupButton('atolye');
+  bindGroupButton('test');
 }

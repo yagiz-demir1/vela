@@ -1,15 +1,14 @@
-"""Strateji paneli (06.12): Dönem, Maliyet ve Varsayımlar sadece işe yaradıkları sekmede görünür.
+"""Strateji paneli (06.12): Mum, Maliyet ve Varsayımlar sadece işe yaradıkları sekmede görünür.
 
 10.12 (Yağız): çubuk sadeleşti. Ayarlar "⚙ Test ayarları ▾" menüsünde; test yapmayan sekmede menü düğmesi de yok.
 İşlemler artık Sonuç sekmesinin içinde.
 """
 
-SETTINGS = {"donem": "label:has(#strateji-donem)", "maliyet": "label:has(#strateji-maliyet)", "varsayim": "#varsayimlar"}
+SETTINGS = {"mum": "label:has(#strateji-mum)", "maliyet": "label:has(#strateji-maliyet)", "varsayim": "#varsayimlar"}
 EXPECTED = {
-    "kod": {"donem", "maliyet", "varsayim"}, "sonuc": {"donem", "maliyet", "varsayim"},
+    "kod": {"mum", "maliyet", "varsayim"}, "sonuc": {"mum", "maliyet", "varsayim"},
     "toplu": {"maliyet", "varsayim"},  # hep geliştirme dönemi (G-844: Tarama sekmesi kalktı)
-    "portfoy": {"maliyet", "varsayim"},
-    "kayitli": set(), "bugun": set(), "alarm": set(),  # test yapmaz
+    "kayitli": set(), "alarm": set(),  # test yapmaz
 }
 
 
@@ -33,7 +32,7 @@ def test_bar_is_simplified_to_one_row(app):
     app.open()
     tabs = app.page.eval_on_selector_all("#alt-panel .alt-sekmeler .alt-sekme",
                                          "es => es.map(e => e.textContent.trim())")
-    assert tabs == ["Kod", "Sonuç", "Kayıtlılar", "Durum", "Toplu test", "Strateji karması", "Karşılaştırma"]  # Alarm sol araç çubuğunda (G-852)
+    assert tabs == ["Kod", "Sonuç", "Kayıtlılar", "Toplu test", "Karşılaştırma"]  # Alarm sol araç çubuğunda (G-852)
     assert app.page.inner_text("#test-ayarlari").startswith("⚙ Geliştirme · ")  # seçili ayarların özeti
     height = app.page.evaluate("() => document.querySelector('#alt-panel .alt-sekmeler').getBoundingClientRect().height")
     assert height < 50  # tek satır (önceden 15 öğe iki satıra kayıyordu)
@@ -43,10 +42,10 @@ def test_bar_is_simplified_to_one_row(app):
     assert app.page.get_attribute("#sekme-kod", "aria-selected") == "false"
     app.strategy_tab("kod")
     assert app.page.get_attribute("#sekme-kod", "aria-selected") == "true"
-    # Dönem değişince özet değişir; menü Dönem seçerken açık kalır
+    # Mum değişince özet değişir; menü seçerken açık kalır
     app.page.click("#test-ayarlari")
-    app.page.select_option("#strateji-donem", "final")
-    assert app.page.inner_text("#test-ayarlari").startswith("⚙ Final · ")
+    app.page.select_option("#strateji-mum", "1w")
+    assert app.page.inner_text("#test-ayarlari").startswith("⚙ Geliştirme · haftalık · ")
     assert app.page.is_visible("#test-ayar-menusu")
-    app.page.select_option("#strateji-donem", "gelistirme")
+    app.page.select_option("#strateji-mum", "1d")
     assert app.problems == []

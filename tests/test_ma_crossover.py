@@ -11,7 +11,7 @@ from vela.strategies.ma_crossover import ma_crossover_positions
 from tests.helpers import load_fixture
 
 
-def test_ma_crossover_returns_series_with_zero_or_one():
+def test_ma_crossover_returns_zero_or_one_and_example_case():
     """ma_crossover_positions fonksiyonu sadece 0 veya 1 değerlerini içeren bir Series döndürmelidir."""
     close = pd.Series([10.0, 11.0, 12.0, 13.0, 14.0, 15.0])
     positions = ma_crossover_positions(close, fast=2, slow=4)
@@ -19,6 +19,12 @@ def test_ma_crossover_returns_series_with_zero_or_one():
     assert isinstance(positions, pd.Series)
     assert len(positions) == len(close)
     assert set(positions.unique()).issubset({0, 1})
+
+    # Örnek girdi kontrolü: sürekli yükselen seri, fast=2, slow=4 -> 4. günden (indis 3) itibaren 1.
+    # İlk 3 gün (indis 0, 1, 2) 0
+    assert (positions.iloc[:3] == 0).all()
+    # 4. günden itibaren (indis 3, 4, 5) 1
+    assert (positions.iloc[3:] == 1).all()
 
 
 def test_ma_crossover_fast_greater_or_equal_slow_raises_value_error():
@@ -67,14 +73,3 @@ def test_ma_crossover_with_yukselen_fixture():
     assert (positions.iloc[:19] == 0).all()
     # 20. günden itibaren (indis >= 19) sürekli yükselen seride fast > slow olacağından hepsi 1 olmalı
     assert (positions.iloc[19:] == 1).all()
-
-
-def test_ma_crossover_example_case():
-    """Örnek girdi kontrolü: sürekli yükselen seri, fast=2, slow=4 -> 4. günden (indis 3) itibaren 1."""
-    close = pd.Series([10.0, 11.0, 12.0, 13.0, 14.0, 15.0])
-    positions = ma_crossover_positions(close, fast=2, slow=4)
-    
-    # İlk 3 gün (indis 0, 1, 2) 0
-    assert (positions.iloc[:3] == 0).all()
-    # 4. günden itibaren (indis 3, 4, 5) 1
-    assert (positions.iloc[3:] == 1).all()

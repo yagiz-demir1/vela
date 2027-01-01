@@ -61,9 +61,6 @@ def test_timeframe_replaces_and_tabs_push(app):
 
 def test_back_and_forward_open_and_close_pages(app):
     app.open()
-    key_requests = []
-    app.page.on("request", lambda request: key_requests.append(request.url) if "/api/research/keys" in request.url else None)
-
     app.open_market("piyasa")
     app.page.wait_for_selector("#piyasa", state="visible")
     app.open_market("tarayici")
@@ -79,17 +76,17 @@ def test_back_and_forward_open_and_close_pages(app):
     app.page.wait_for_selector("#tarayici", state="visible")
     assert app.page.get_attribute("#sayfa-tarayici", "aria-pressed") == "true"
 
-    app.page.click("#tarama-geri")  # sayfayı düğmeyle kapatmak da geçmişe yazılır
+    app.page.click("#sayfa-anasayfa")  # sayfayı düğmeyle kapatmak da geçmişe yazılır
     app.page.wait_for_selector("#tarayici", state="hidden")
     app.open_workshop("arastirma")
     app.page.wait_for_selector("#arastirma", state="visible")
     app.page.go_back()
     app.page.wait_for_selector("#arastirma", state="hidden")
-    opened = len(key_requests)
-    app.page.go_forward()  # geri/ileri ile açılınca da açılış işi çalışır (anahtarlar yeniden okunur)
+    # geri/ileri ile açılınca da açılış işi çalışır (kayıtlı stratejiler yeniden okunur). İstek doğrudan beklenir:
+    # tarayıcının kendi kaydı (performance) ilk 250 dosyada durur.
+    with app.page.expect_request(lambda request: "/api/strategies" in request.url):
+        app.page.go_forward()
     app.page.wait_for_selector("#arastirma", state="visible")
-    app.page.wait_for_function("(n) => performance.getEntriesByType('resource')"
-                               ".filter((e) => e.name.includes('/api/research/keys')).length > n", arg=opened)
     # Atölye (06.12) önce son açılan alt sayfayla (ilk kez: sonuç geçmişi) açılır, sonra araştırmaya geçilir:
     # geri tuşu sırayla sonuç geçmişi, grafik, tarayıcı.
     app.page.go_back()
@@ -119,7 +116,7 @@ def test_reload_keeps_the_open_page(app):
     assert app.page.get_attribute("#sayfa-gecmis", "aria-pressed") == "true"
     app.page.click("#sayfa-gecmis")  # G-853: aynı düğme grafiğe döndürmez
     assert app.page.is_visible("#gecmis")
-    app.page.click("#gecmis-geri")  # "← Grafik" döndürür; yenileyince grafik kalır
+    app.page.click("#sayfa-anasayfa")  # "Anasayfa" döndürür; yenileyince grafik kalır
     app.page.wait_for_selector("#gecmis", state="hidden")
     app.page.reload()
     app.wait_until_ready()

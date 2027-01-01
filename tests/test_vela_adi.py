@@ -1,6 +1,6 @@
 """Programın adı Vela (06.12, Yağız): sayfa, sekme simgesi, masaüstü kısayolu ve Windows programı aynı adı taşır.
 
-12.12: görünen ad Adiutorius (G-413, `test_adiutorius_adi.py`); exe, kısayol ve klasörler de (G-414, `test_adiutorius_windows.py`).
+12.12: görünen ad Velmast (G-413, `test_velmast_adi.py`); exe, kısayol ve klasörler de (G-414, `test_velmast_windows.py`).
 
 Depo `vela` (eski adı `strateji-lab`, GitHub yönlendirir), Python paketi `vela`; kullanıcının kurulum klasörü adı değişmez.
 """
@@ -44,20 +44,20 @@ def test_windows_program_has_the_icon():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     args = module.pyinstaller_args()
-    assert args[args.index("--name") + 1] == "Adiutorius"  # G-414
+    assert args[args.index("--name") + 1] == "Velmast"  # G-414
     assert args[args.index("--icon") + 1].endswith("vela.ico")
     workflow = (ROOT / ".github" / "workflows" / "windows-exe.yml").read_text(encoding="utf-8")
-    assert "Adiutorius.exe -ArgumentList '--test'" in workflow and "StratejiLab.exe" not in workflow
+    assert "Velmast.exe -ArgumentList '--test'" in workflow and "StratejiLab.exe" not in workflow
 
 
 def test_oldest_data_folder_moves_over(tmp_path):
     env = {"LOCALAPPDATA": str(tmp_path)}
-    assert masaustu.data_dir(env) == tmp_path / "Adiutorius"  # G-414
+    assert masaustu.data_dir(env) == tmp_path / "Velmast"  # G-414
     old = tmp_path / "StratejiLab"
     (old / "depo").mkdir(parents=True)
     (old / "depo" / "x.txt").write_text("veri", encoding="utf-8")
     assert masaustu.move_old_data(env) is True
-    assert (tmp_path / "Adiutorius" / "depo" / "x.txt").read_text(encoding="utf-8") == "veri"
+    assert (tmp_path / "Velmast" / "depo" / "x.txt").read_text(encoding="utf-8") == "veri"
     assert not old.exists()
 
 
@@ -65,17 +65,17 @@ def test_old_data_never_overwrites_existing_data(tmp_path):
     env = {"LOCALAPPDATA": str(tmp_path)}
     (tmp_path / "StratejiLab").mkdir()
     (tmp_path / "StratejiLab" / "a.txt").write_text("eski", encoding="utf-8")
-    (tmp_path / "Adiutorius").mkdir()
-    (tmp_path / "Adiutorius" / "a.txt").write_text("yeni", encoding="utf-8")
+    (tmp_path / "Velmast").mkdir()
+    (tmp_path / "Velmast" / "a.txt").write_text("yeni", encoding="utf-8")
     assert masaustu.move_old_data(env) is False
     assert (tmp_path / "StratejiLab" / "a.txt").read_text(encoding="utf-8") == "eski"  # hiçbir şey silinmez
-    assert (tmp_path / "Adiutorius" / "a.txt").read_text(encoding="utf-8") == "yeni"
+    assert (tmp_path / "Velmast" / "a.txt").read_text(encoding="utf-8") == "yeni"
 
 
 def test_user_facing_texts_use_the_new_name():
     for name in ("araclar/windows_benioku.txt",):  # G-414 (kaynak kurulum betikleri G-672'de silindi)
         text = (ROOT / name).read_text(encoding="utf-8-sig")
-        assert "Adiutorius" in text, name
+        assert "Velmast" in text, name
 
 
 def _svg_shapes(svg: str) -> str:

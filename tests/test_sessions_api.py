@@ -9,6 +9,8 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from final_period import open_final
+
 from vela.ui import saved_strategies
 from vela.web.app import create_app
 
@@ -55,7 +57,7 @@ def test_own_code_trades_intraday_and_opens_its_final(client):
     assert candidate["error"] is None and candidate["result"]["timing"] == "gun_ici"
     assert candidate["result"]["lookahead"] == []
     assert any("İşlem zamanı koddan" in note for note in candidate["result"]["notes"])
-    final = client.post(f"/api/research/candidates/{candidate['id']}/final", headers=OWN)
+    final = open_final(client, candidate['id'])
     assert final.status_code == 200, final.text
     assert final.json()["timing"] == "gun_ici" and final.json()["first_date"] >= "2022-01-01"
 

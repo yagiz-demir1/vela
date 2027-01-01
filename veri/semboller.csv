@@ -180,7 +180,7 @@ SRT3.DE,Sartorius (imtiyazlı),dax,XETRA,EUR,hisse,Laboratuvar ekipmanı,MDAX,Eu
 SHA0.DE,Schaeffler,dax,XETRA,EUR,hisse,Otomotiv parçaları,MDAX,Europe/Berlin
 WAF.DE,Siltronic,dax,XETRA,EUR,hisse,Yarı iletken,MDAX,Europe/Berlin
 SAX.DE,Ströer,dax,XETRA,EUR,hisse,Medya,MDAX,Europe/Berlin
-SMHN.DE,SUSS MicroTec,dax,XETRA,EUR,hisse,Yarı iletken ekipmanı,MDAX,Europe/Berlin
+SMHN.DE,SUSS MicroTec,dax,XETRA,EUR,hisse,Yarı iletken ekipmanı,,Europe/Berlin
 TEG.DE,TAG Immobilien,dax,XETRA,EUR,hisse,Gayrimenkul,MDAX,Europe/Berlin
 TLX.DE,Talanx,dax,XETRA,EUR,hisse,Sigorta,MDAX,Europe/Berlin
 TKA.DE,Thyssenkrupp,dax,XETRA,EUR,hisse,Sanayi,MDAX,Europe/Berlin
@@ -199,6 +199,7 @@ WDI.HM,Wirecard (battı),dax,XETRA,EUR,hisse,Finansal hizmetler,,Europe/Berlin
 1COV.HM,Covestro,dax,XETRA,EUR,hisse,Kimya,,Europe/Berlin
 CEC.DE,Ceconomy (eski Metro AG),dax,XETRA,EUR,hisse,Perakende,,Europe/Berlin
 ARO.HM,Arcandor (eski KarstadtQuelle),dax,XETRA,EUR,hisse,Perakende,,Europe/Berlin
+BFSA.DE,Befesa,dax,XETRA,EUR,hisse,Metal sanayi,MDAX,Europe/Berlin
 AAPL,Apple,nasdaq,NASDAQ,USD,hisse,Teknoloji donanım,NASDAQ100;SP100;SP500,America/New_York
 MSFT,Microsoft,nasdaq,NASDAQ,USD,hisse,Yazılım,NASDAQ100;SP100;SP500,America/New_York
 NVDA,NVIDIA,nasdaq,NASDAQ,USD,hisse,Yarı iletken,NASDAQ100;SP100;SP500,America/New_York
@@ -292,14 +293,11 @@ ALAB,Astera Labs,nasdaq,NASDAQ,USD,hisse,Yarı iletken,NASDAQ100,America/New_Yor
 WDAY,Workday,nasdaq,NASDAQ,USD,hisse,Yazılım,NASDAQ100;SP500,America/New_York
 GEHC,GE HealthCare,nasdaq,NASDAQ,USD,hisse,Tıbbi cihaz,NASDAQ100;SP500,America/New_York
 RKLB,Rocket Lab,nasdaq,NASDAQ,USD,hisse,Havacılık ve uzay,NASDAQ100,America/New_York
-ODFL,Old Dominion Freight Line,nasdaq,NASDAQ,USD,hisse,Ulaştırma,NASDAQ100;SP500,America/New_York
-MCHP,Microchip Technology,nasdaq,NASDAQ,USD,hisse,Yarı iletken,NASDAQ100;SP500,America/New_York
-DXCM,DexCom,nasdaq,NASDAQ,USD,hisse,Tıbbi cihaz,NASDAQ100;SP500,America/New_York
 CPRT,Copart,nasdaq,NASDAQ,USD,hisse,Otomotiv hizmetleri,NASDAQ100;SP500,America/New_York
 NBIS,Nebius Group,nasdaq,NASDAQ,USD,hisse,Bulut altyapısı,NASDAQ100,America/New_York
 AXON,Axon Enterprise,nasdaq,NASDAQ,USD,hisse,Savunma ve güvenlik,NASDAQ100;SP500,America/New_York
-CRWV,CoreWeave,nasdaq,NASDAQ,USD,hisse,Bulut altyapısı,NASDAQ100,America/New_York
-ALNY,Alnylam Pharmaceuticals,nasdaq,NASDAQ,USD,hisse,Biyoteknoloji,NASDAQ100,America/New_York
+CRWV,CoreWeave,nasdaq,NASDAQ,USD,hisse,Bulut altyapısı,,America/New_York
+ALNY,Alnylam Pharmaceuticals,nasdaq,NASDAQ,USD,hisse,Biyoteknoloji,,America/New_York
 AAL,American Airlines Group,nasdaq,NASDAQ,USD,hisse,Sanayi,,America/New_York
 BHF,Brighthouse Financial,nasdaq,NASDAQ,USD,hisse,Finansal hizmetler,,America/New_York
 CAR,Avis Budget Group,nasdaq,NASDAQ,USD,hisse,Sanayi,,America/New_York
@@ -332,6 +330,11 @@ WEN,Wendy's Company (The),nasdaq,NASDAQ,USD,hisse,Tüketim,,America/New_York
 XRAY,DENTSPLY SIRONA,nasdaq,NASDAQ,USD,hisse,Sağlık,,America/New_York
 XRX,Xerox Holdings,nasdaq,NASDAQ,USD,hisse,Sanayi,,America/New_York
 ZION,Zions Bancorporation N.A.,nasdaq,NASDAQ,USD,hisse,Finansal hizmetler,,America/New_York
+ANT,Anthropic,nasdaq,NASDAQ,USD,hisse,Yazılım,NASDAQ100,America/New_York
+MDLN,Medline,nasdaq,NASDAQ,USD,hisse,Tıbbi cihaz,NASDAQ100,America/New_York
+GM,General Motors,nasdaq,NASDAQ,USD,hisse,Otomotiv,NASDAQ100;SP100;SP500,America/New_York
+HLT,Hilton Worldwide,nasdaq,NASDAQ,USD,hisse,Turizm,NASDAQ100;SP500,America/New_York
+KMB,Kimberly-Clark,nasdaq,NASDAQ,USD,hisse,Tüketim,NASDAQ100;SP500,America/New_York
 XU100.IS,BIST 100 endeksi,endeksler,BIST,TRY,endeks,,,Europe/Istanbul
 XU030.IS,BIST 30 endeksi,endeksler,BIST,TRY,endeks,,,Europe/Istanbul
 ^GDAXI,DAX endeksi,endeksler,XETRA,EUR,endeks,,,Europe/Berlin
@@ -346,6 +349,42 @@ DX-Y.NYB,Dolar endeksi (DXY),endeksler,ICE,USD,endeks,,,America/New_York
 ^FTSE,FTSE 100 endeksi,endeksler,LSE,GBP,endeks,,,Europe/London
 ^N225,Nikkei 225 endeksi,endeksler,TSE,JPY,endeks,,,Asia/Tokyo
 XBANK.IS,BIST Banka endeksi,endeksler,BIST,TRY,endeks,,,Europe/Istanbul
+^TECDAX,TecDAX endeksi (Almanya teknoloji),endeksler,XETRA,EUR,endeks,,,Europe/Berlin
+^SDAXI,SDAX endeksi (Almanya küçük şirketler),endeksler,XETRA,EUR,endeks,,,Europe/Berlin
+^FCHI,CAC 40 endeksi (Fransa),endeksler,EURONEXT,EUR,endeks,,,Europe/Paris
+^SSMI,SMI endeksi (İsviçre),endeksler,SIX,CHF,endeks,,,Europe/Zurich
+^AEX,AEX endeksi (Hollanda),endeksler,EURONEXT,EUR,endeks,,,Europe/Amsterdam
+^IBEX,IBEX 35 endeksi (İspanya),endeksler,BME,EUR,endeks,,,Europe/Madrid
+FTSEMIB.MI,FTSE MIB endeksi (İtalya),endeksler,MIL,EUR,endeks,,,Europe/Rome
+^STOXX,STOXX Europe 600 endeksi,endeksler,STOXX,EUR,endeks,,,Europe/Berlin
+^IXIC,NASDAQ Composite endeksi,endeksler,NASDAQ,USD,endeks,,,America/New_York
+^SOX,SOX yarı iletken endeksi (ABD),endeksler,NASDAQ,USD,endeks,,,America/New_York
+^GSPTSE,S&P/TSX Composite endeksi (Kanada),endeksler,TSX,CAD,endeks,,,America/Toronto
+^BVSP,Bovespa endeksi (Brezilya),endeksler,B3,BRL,endeks,,,America/Sao_Paulo
+^HSI,Hang Seng endeksi (Hong Kong),endeksler,HKEX,HKD,endeks,,,Asia/Hong_Kong
+000001.SS,Şanghay Bileşik endeksi (Çin),endeksler,SSE,CNY,endeks,,,Asia/Shanghai
+^KS11,KOSPI endeksi (Güney Kore),endeksler,KRX,KRW,endeks,,,Asia/Seoul
+^TWII,TAIEX endeksi (Tayvan),endeksler,TWSE,TWD,endeks,,,Asia/Taipei
+^NSEI,Nifty 50 endeksi (Hindistan),endeksler,NSE,INR,endeks,,,Asia/Kolkata
+^BSESN,BSE Sensex endeksi (Hindistan),endeksler,BSE,INR,endeks,,,Asia/Kolkata
+^AXJO,S&P/ASX 200 endeksi (Avustralya),endeksler,ASX,AUD,endeks,,,Australia/Sydney
+^ATX,ATX endeksi (Avusturya),endeksler,VIE,EUR,endeks,,,Europe/Vienna
+^BFX,BEL 20 endeksi (Belçika),endeksler,EURONEXT,EUR,endeks,,,Europe/Brussels
+^OMX,OMX Stockholm 30 endeksi (İsveç),endeksler,STO,SEK,endeks,,,Europe/Stockholm
+OSEBX.OL,OSEBX endeksi (Norveç),endeksler,OSL,NOK,endeks,,,Europe/Oslo
+^OMXC25,OMX Copenhagen 25 endeksi (Danimarka),endeksler,CPH,DKK,endeks,,,Europe/Copenhagen
+^OMXH25,OMX Helsinki 25 endeksi (Finlandiya),endeksler,HEL,EUR,endeks,,,Europe/Helsinki
+PSI20.LS,PSI endeksi (Portekiz),endeksler,EURONEXT,EUR,endeks,,,Europe/Lisbon
+^FTMC,FTSE 250 endeksi (Birleşik Krallık orta ölçekli),endeksler,LSE,GBP,endeks,,,Europe/London
+^DJT,Dow Jones Taşımacılık endeksi,endeksler,DJI,USD,endeks,,,America/New_York
+^MXX,IPC endeksi (Meksika),endeksler,BMV,MXN,endeks,,,America/Mexico_City
+^STI,Straits Times endeksi (Singapur),endeksler,SGX,SGD,endeks,,,Asia/Singapore
+^KQ11,KOSDAQ endeksi (Güney Kore),endeksler,KRX,KRW,endeks,,,Asia/Seoul
+^NZ50,S&P/NZX 50 endeksi (Yeni Zelanda),endeksler,NZX,NZD,endeks,,,Pacific/Auckland
+^VIX3M,VIX 3 aylık oynaklık endeksi,endeksler,CBOE,USD,endeks,,,America/Chicago
+^MOVE,MOVE tahvil oynaklık endeksi,endeksler,ICE,USD,endeks,,,America/New_York
+^OVX,OVX petrol oynaklık endeksi,endeksler,CBOE,USD,endeks,,,America/Chicago
+^GVZ,GVZ altın oynaklık endeksi,endeksler,CBOE,USD,endeks,,,America/Chicago
 GC=F,Altın (vadeli),emtia,COMEX,USD,emtia,Değerli metal,,America/New_York
 SI=F,Gümüş (vadeli),emtia,COMEX,USD,emtia,Değerli metal,,America/New_York
 PL=F,Platin (vadeli),emtia,NYMEX,USD,emtia,Değerli metal,,America/New_York
@@ -369,6 +408,27 @@ USDCHF=X,USD/CHF,doviz,FX,CHF,doviz,Döviz,,Europe/London
 AUDUSD=X,AUD/USD,doviz,FX,USD,doviz,Döviz,,Europe/London
 USDCAD=X,USD/CAD,doviz,FX,CAD,doviz,Döviz,,Europe/London
 USDCNY=X,USD/CNY,doviz,FX,CNY,doviz,Döviz,,Europe/London
+HKD=X,USD/HKD,doviz,FX,HKD,doviz,Döviz,,Europe/London
+KRW=X,USD/KRW,doviz,FX,KRW,doviz,Döviz,,Europe/London
+TWD=X,USD/TWD,doviz,FX,TWD,doviz,Döviz,,Europe/London
+INR=X,USD/INR,doviz,FX,INR,doviz,Döviz,,Europe/London
+BRL=X,USD/BRL,doviz,FX,BRL,doviz,Döviz,,Europe/London
+NZDUSD=X,NZD/USD,doviz,FX,USD,doviz,Döviz,,Europe/London
+SEK=X,USD/SEK,doviz,FX,SEK,doviz,Döviz,,Europe/London
+NOK=X,USD/NOK,doviz,FX,NOK,doviz,Döviz,,Europe/London
+DKK=X,USD/DKK,doviz,FX,DKK,doviz,Döviz,,Europe/London
+MXN=X,USD/MXN,doviz,FX,MXN,doviz,Döviz,,Europe/London
+ZAR=X,USD/ZAR,doviz,FX,ZAR,doviz,Döviz,,Europe/London
+PLN=X,USD/PLN,doviz,FX,PLN,doviz,Döviz,,Europe/London
+SGD=X,USD/SGD,doviz,FX,SGD,doviz,Döviz,,Europe/London
+EURJPY=X,EUR/JPY,doviz,FX,JPY,doviz,Döviz,,Europe/London
+EURGBP=X,EUR/GBP,doviz,FX,GBP,doviz,Döviz,,Europe/London
+EURCHF=X,EUR/CHF,doviz,FX,CHF,doviz,Döviz,,Europe/London
+EURSEK=X,EUR/SEK,doviz,FX,SEK,doviz,Döviz,,Europe/London
+EURNOK=X,EUR/NOK,doviz,FX,NOK,doviz,Döviz,,Europe/London
+GBPJPY=X,GBP/JPY,doviz,FX,JPY,doviz,Döviz,,Europe/London
+AUDJPY=X,AUD/JPY,doviz,FX,JPY,doviz,Döviz,,Europe/London
+AUDNZD=X,AUD/NZD,doviz,FX,NZD,doviz,Döviz,,Europe/London
 ^IRX,ABD 13 haftalık hazine bonosu getirisi,tahvil,CBOE,USD,tahvil,,,America/Chicago
 ^FVX,ABD 5 yıllık tahvil getirisi,tahvil,CBOE,USD,tahvil,,,America/Chicago
 ^TNX,ABD 10 yıllık tahvil getirisi,tahvil,CBOE,USD,tahvil,,,America/Chicago
@@ -402,7 +462,6 @@ FDX,FedEx,nyse,NYSE,USD,hisse,Lojistik,SP100;SP500,America/New_York
 GD,General Dynamics,nyse,NYSE,USD,hisse,Savunma,SP100;SP500,America/New_York
 GE,GE Aerospace,nyse,NYSE,USD,hisse,Havacılık ve uzay,SP100;SP500,America/New_York
 GEV,GE Vernova,nyse,NYSE,USD,hisse,Enerji ekipmanı,SP100;SP500,America/New_York
-GM,General Motors,nyse,NYSE,USD,hisse,Otomotiv,SP100;SP500,America/New_York
 GS,Goldman Sachs,nyse,NYSE,USD,hisse,Banka,SP100;SP500,America/New_York
 HD,Home Depot,nyse,NYSE,USD,hisse,Perakende,SP100;SP500,America/New_York
 IBM,IBM,nyse,NYSE,USD,hisse,Bilişim hizmetleri,SP100;SP500,America/New_York
@@ -445,7 +504,7 @@ A,Agilent Technologies,nyse,NYSE,USD,hisse,Biyoteknoloji,SP500,America/New_York
 APD,Air Products,nyse,NYSE,USD,hisse,Kimya,SP500,America/New_York
 AKAM,Akamai Technologies,nyse,NYSE,USD,hisse,İş hizmetleri,SP500,America/New_York
 ALB,Albemarle,nyse,NYSE,USD,hisse,Kimya,SP500,America/New_York
-ARE,Alexandria Real Estate Equities,nyse,NYSE,USD,hisse,Gayrimenkul,SP500,America/New_York
+ARE,Alexandria Real Estate Equities,nyse,NYSE,USD,hisse,Gayrimenkul,,America/New_York
 ALGN,Align Technology,nyse,NYSE,USD,hisse,Sağlık,SP500,America/New_York
 ALLE,Allegion,nyse,NYSE,USD,hisse,İş hizmetleri,SP500,America/New_York
 LNT,Alliant Energy,nyse,NYSE,USD,hisse,Elektrik hizmetleri,SP500,America/New_York
@@ -597,7 +656,6 @@ DOC,Healthpeak Properties,nyse,NYSE,USD,hisse,Gayrimenkul,SP500,America/New_York
 HSIC,Henry Schein,nyse,NYSE,USD,hisse,Tıbbi cihaz,SP500,America/New_York
 HSY,Hershey Company (The),nyse,NYSE,USD,hisse,Gıda,SP500,America/New_York
 HPE,Hewlett Packard Enterprise,nyse,NYSE,USD,hisse,Yazılım,SP500,America/New_York
-HLT,Hilton Worldwide,nyse,NYSE,USD,hisse,Turizm,SP500,America/New_York
 HRL,Hormel Foods,nyse,NYSE,USD,hisse,Temel tüketim,SP500,America/New_York
 HST,Host Hotels & Resorts,nyse,NYSE,USD,hisse,Gayrimenkul,SP500,America/New_York
 HWM,Howmet Aerospace,nyse,NYSE,USD,hisse,Sanayi,SP500,America/New_York
@@ -627,7 +685,6 @@ J,Jacobs Solutions,nyse,NYSE,USD,hisse,Sanayi,SP500,America/New_York
 JCI,Johnson Controls,nyse,NYSE,USD,hisse,Sanayi,SP500,America/New_York
 KEY,KeyCorp,nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,America/New_York
 KEYS,Keysight Technologies,nyse,NYSE,USD,hisse,Sanayi,SP500,America/New_York
-KMB,Kimberly-Clark,nyse,NYSE,USD,hisse,Tüketim,SP500,America/New_York
 KIM,Kimco Realty,nyse,NYSE,USD,hisse,Gayrimenkul,SP500,America/New_York
 KMI,Kinder Morgan,nyse,NYSE,USD,hisse,Enerji,SP500,America/New_York
 KKR,KKR & Co.,nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,America/New_York
@@ -655,7 +712,7 @@ MTD,Mettler Toledo,nyse,NYSE,USD,hisse,Biyoteknoloji,SP500,America/New_York
 MGM,MGM Resorts,nyse,NYSE,USD,hisse,Turizm,SP500,America/New_York
 MAA,Mid-America Apartment Communities,nyse,NYSE,USD,hisse,Gayrimenkul,SP500,America/New_York
 MCO,Moody's,nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,America/New_York
-MOS,Mosaic Company (The),nyse,NYSE,USD,hisse,Kimya,SP500,America/New_York
+MOS,Mosaic Company (The),nyse,NYSE,USD,hisse,Kimya,,America/New_York
 MSI,Motorola Solutions,nyse,NYSE,USD,hisse,Ağ ekipmanı,SP500,America/New_York
 MSCI,MSCI,nyse,NYSE,USD,hisse,İş hizmetleri,SP500,America/New_York
 NDAQ,Nasdaq,nyse,NYSE,USD,hisse,Finansal hizmetler,SP500,America/New_York
@@ -882,6 +939,11 @@ VNT,Vontier,nyse,NYSE,USD,hisse,Teknoloji,,America/New_York
 WHR,Whirlpool,nyse,NYSE,USD,hisse,Tüketim,,America/New_York
 WOR,Worthington Enterprises,nyse,NYSE,USD,hisse,Sanayi,,America/New_York
 WU,Western Union Company (The),nyse,NYSE,USD,hisse,Finansal hizmetler,,America/New_York
+LNG,Cheniere Energy,nyse,NYSE,USD,hisse,Enerji,SP500,America/New_York
+ROIV,Roivant Sciences,nyse,NYSE,USD,hisse,Biyoteknoloji,SP500,America/New_York
+ODFL,Old Dominion Freight Line,nyse,NYSE,USD,hisse,Ulaştırma,SP500,America/New_York
+MCHP,Microchip Technology,nyse,NYSE,USD,hisse,Yarı iletken,SP500,America/New_York
+DXCM,DexCom,nyse,NYSE,USD,hisse,Tıbbi cihaz,SP500,America/New_York
 III.L,3i,ftse,LSE,GBP,hisse,Finansal hizmetler,FTSE100,Europe/London
 ABDN.L,Aberdeen Group,ftse,LSE,GBP,hisse,Finansal hizmetler,FTSE100,Europe/London
 ADM.L,Admiral Group,ftse,LSE,GBP,hisse,Sigorta,FTSE100,Europe/London
@@ -907,7 +969,7 @@ BRBY.L,Burberry Group,ftse,LSE,GBP,hisse,Tüketim ürünleri,FTSE100,Europe/Lond
 CNA.L,Centrica,ftse,LSE,GBP,hisse,Enerji,FTSE100,Europe/London
 CCEP.L,Coca-Cola Europacific Partners (Londra),ftse,LSE,GBP,hisse,İçecek,FTSE100,Europe/London
 CCH.L,Coca-Cola HBC,ftse,LSE,GBP,hisse,İçecek,FTSE100,Europe/London
-CPG.L,Compass Group,ftse,LSE,GBP,hisse,Tüketici hizmetleri,FTSE100,Europe/London
+CPG.L,Compass Group,ftse,LSE,USD,hisse,Tüketici hizmetleri,FTSE100,Europe/London
 CCC.L,Computacenter,ftse,LSE,GBP,hisse,Bilişim hizmetleri,FTSE100,Europe/London
 CTEC.L,Convatec,ftse,LSE,GBP,hisse,Tıbbi cihaz,FTSE100,Europe/London
 CRDA.L,Croda International,ftse,LSE,GBP,hisse,Kimya,FTSE100,Europe/London
@@ -929,7 +991,7 @@ HWDN.L,Howdens Joinery,ftse,LSE,GBP,hisse,Perakende,FTSE100,Europe/London
 HSBA.L,HSBC,ftse,LSE,GBP,hisse,Banka,FTSE100,Europe/London
 ICG.L,ICG,ftse,LSE,GBP,hisse,Finansal hizmetler,FTSE100,Europe/London
 IGG.L,IG Group,ftse,LSE,GBP,hisse,Finansal hizmetler,,Europe/London
-IHG.L,IHG Hotels & Resorts,ftse,LSE,GBP,hisse,Turizm,FTSE100,Europe/London
+IHG.L,IHG Hotels & Resorts,ftse,LSE,USD,hisse,Turizm,FTSE100,Europe/London
 IMI.L,IMI,ftse,LSE,GBP,hisse,Makine,FTSE100,Europe/London
 IMB.L,Imperial Brands,ftse,LSE,GBP,hisse,Tütün,FTSE100,Europe/London
 INF.L,Informa,ftse,LSE,GBP,hisse,Medya,FTSE100,Europe/London
@@ -948,7 +1010,7 @@ LSEG.L,London Stock Exchange Group,ftse,LSE,GBP,hisse,Borsa ve finansal hizmetle
 MNG.L,M&G,ftse,LSE,GBP,hisse,Finansal hizmetler,FTSE100,Europe/London
 MKS.L,Marks & Spencer,ftse,LSE,GBP,hisse,Perakende,FTSE100,Europe/London
 MRO.L,Melrose Industries,ftse,LSE,GBP,hisse,Havacılık ve savunma,FTSE100,Europe/London
-MTLN.L,Metlen Energy & Metals,ftse,LSE,GBP,hisse,Enerji ve metal,FTSE100,Europe/London
+MTLN.L,Metlen Energy & Metals,ftse,LSE,EUR,hisse,Enerji ve metal,FTSE100,Europe/London
 NG.L,National Grid,ftse,LSE,GBP,hisse,Elektrik ve gaz dağıtımı,FTSE100,Europe/London
 NWG.L,NatWest Group,ftse,LSE,GBP,hisse,Banka,FTSE100,Europe/London
 NXT.L,Next,ftse,LSE,GBP,hisse,Perakende,FTSE100,Europe/London
@@ -1443,3 +1505,91 @@ YGYO.IS,Yeşil GYO (borsadan çıktı),bist,BIST,TRY,hisse,Gayrimenkul,,Europe/I
 YYAPI.IS,Yeşil Yapı Endüstrisi,bist,BIST,TRY,hisse,İnşaat,,Europe/Istanbul
 YYLGD.IS,Yayla Agro Gıda,bist,BIST,TRY,hisse,Gıda,,Europe/Istanbul
 ZRGYO.IS,Ziraat GYO,bist,BIST,TRY,hisse,Gayrimenkul,,Europe/Istanbul
+BTCUSDT,Bitcoin (USDT),kripto,BINANCE,USD,kripto,,,UTC
+ETHUSDT,Ethereum (USDT),kripto,BINANCE,USD,kripto,,,UTC
+BNBUSDT,BNB (USDT),kripto,BINANCE,USD,kripto,,,UTC
+LTCUSDT,Litecoin (USDT),kripto,BINANCE,USD,kripto,,,UTC
+XRPUSDT,XRP (USDT),kripto,BINANCE,USD,kripto,,,UTC
+ADAUSDT,Cardano (USDT),kripto,BINANCE,USD,kripto,,,UTC
+TRXUSDT,Tron (USDT),kripto,BINANCE,USD,kripto,,,UTC
+LINKUSDT,Chainlink (USDT),kripto,BINANCE,USD,kripto,,,UTC
+DOGEUSDT,Dogecoin (USDT),kripto,BINANCE,USD,kripto,,,UTC
+SOLUSDT,Solana (USDT),kripto,BINANCE,USD,kripto,,,UTC
+SPY,S&P 500 fonu (temettü dahil),fon,NYSE,USD,fon,Endeks,,America/New_York
+QQQ,NASDAQ-100 fonu (temettü dahil),fon,NASDAQ,USD,fon,Endeks,,America/New_York
+EEM,Gelişen ülkeler hisse fonu,fon,NYSE,USD,fon,Ülke,,America/New_York
+EWW,Meksika hisse fonu,fon,NYSE,USD,fon,Ülke,,America/New_York
+EZA,Güney Afrika hisse fonu,fon,NYSE,USD,fon,Ülke,,America/New_York
+EWS,Singapur hisse fonu,fon,NYSE,USD,fon,Ülke,,America/New_York
+THD,Tayland hisse fonu,fon,NYSE,USD,fon,Ülke,,America/New_York
+EIDO,Endonezya hisse fonu,fon,NYSE,USD,fon,Ülke,,America/New_York
+EPOL,Polonya hisse fonu,fon,NYSE,USD,fon,Ülke,,America/New_York
+ECH,Şili hisse fonu,fon,NYSE,USD,fon,Ülke,,America/New_York
+VNM,Vietnam hisse fonu,fon,NYSE,USD,fon,Ülke,,America/New_York
+EPHE,Filipinler hisse fonu,fon,NYSE,USD,fon,Ülke,,America/New_York
+EWM,Malezya hisse fonu,fon,NYSE,USD,fon,Ülke,,America/New_York
+KSA,Suudi Arabistan hisse fonu,fon,NYSE,USD,fon,Ülke,,America/New_York
+ARGT,Arjantin hisse fonu,fon,NYSE,USD,fon,Ülke,,America/New_York
+EIS,İsrail hisse fonu,fon,NYSE,USD,fon,Ülke,,America/New_York
+GREK,Yunanistan hisse fonu,fon,NYSE,USD,fon,Ülke,,America/New_York
+KWEB,Çin internet şirketleri fonu,fon,NYSE,USD,fon,Ülke,,America/New_York
+XLE,ABD enerji sektörü fonu,fon,NYSE,USD,fon,Sektör,,America/New_York
+XLF,ABD finans sektörü fonu,fon,NYSE,USD,fon,Sektör,,America/New_York
+XLK,ABD teknoloji sektörü fonu,fon,NYSE,USD,fon,Sektör,,America/New_York
+XLV,ABD sağlık sektörü fonu,fon,NYSE,USD,fon,Sektör,,America/New_York
+XLI,ABD sanayi sektörü fonu,fon,NYSE,USD,fon,Sektör,,America/New_York
+XLP,ABD temel tüketim sektörü fonu,fon,NYSE,USD,fon,Sektör,,America/New_York
+XLU,ABD kamu hizmetleri sektörü fonu,fon,NYSE,USD,fon,Sektör,,America/New_York
+XLY,ABD dayanıklı tüketim sektörü fonu,fon,NYSE,USD,fon,Sektör,,America/New_York
+XLB,ABD hammadde sektörü fonu,fon,NYSE,USD,fon,Sektör,,America/New_York
+XLC,ABD iletişim sektörü fonu,fon,NYSE,USD,fon,Sektör,,America/New_York
+VNQ,ABD gayrimenkul fonu,fon,NYSE,USD,fon,Sektör,,America/New_York
+IBB,ABD biyoteknoloji fonu,fon,NASDAQ,USD,fon,Sektör,,America/New_York
+KRE,ABD bölgesel bankalar fonu,fon,NYSE,USD,fon,Sektör,,America/New_York
+ITB,ABD konut inşaatı fonu,fon,NYSE,USD,fon,Sektör,,America/New_York
+ITA,ABD savunma ve havacılık fonu,fon,NYSE,USD,fon,Sektör,,America/New_York
+JETS,Havayolu şirketleri fonu,fon,NYSE,USD,fon,Sektör,,America/New_York
+AMLP,ABD boru hattı şirketleri fonu,fon,NYSE,USD,fon,Sektör,,America/New_York
+XME,ABD metal ve madencilik fonu,fon,NYSE,USD,fon,Sektör,,America/New_York
+GDX,Altın madencileri fonu,fon,NYSE,USD,fon,Sektör,,America/New_York
+COPX,Bakır madencileri fonu,fon,NYSE,USD,fon,Sektör,,America/New_York
+URA,Uranyum şirketleri fonu,fon,NYSE,USD,fon,Sektör,,America/New_York
+REMX,Nadir toprak metalleri fonu,fon,NYSE,USD,fon,Sektör,,America/New_York
+LIT,Lityum ve pil şirketleri fonu,fon,NYSE,USD,fon,Sektör,,America/New_York
+TAN,Güneş enerjisi fonu,fon,NYSE,USD,fon,Sektör,,America/New_York
+MOO,Tarım şirketleri fonu,fon,NYSE,USD,fon,Sektör,,America/New_York
+GLD,Altın fonu,fon,NYSE,USD,fon,Emtia,,America/New_York
+SLV,Gümüş fonu,fon,NYSE,USD,fon,Emtia,,America/New_York
+PALL,Paladyum fonu,fon,NYSE,USD,fon,Emtia,,America/New_York
+USO,WTI ham petrol fonu,fon,NYSE,USD,fon,Emtia,,America/New_York
+BNO,Brent ham petrol fonu,fon,NYSE,USD,fon,Emtia,,America/New_York
+UNG,Doğalgaz fonu,fon,NYSE,USD,fon,Emtia,,America/New_York
+UGA,Benzin fonu,fon,NYSE,USD,fon,Emtia,,America/New_York
+CORN,Mısır fonu,fon,NYSE,USD,fon,Emtia,,America/New_York
+WEAT,Buğday fonu,fon,NYSE,USD,fon,Emtia,,America/New_York
+SOYB,Soya fasulyesi fonu,fon,NYSE,USD,fon,Emtia,,America/New_York
+CANE,Şeker fonu,fon,NYSE,USD,fon,Emtia,,America/New_York
+DBA,Tarım ürünleri sepeti fonu,fon,NYSE,USD,fon,Emtia,,America/New_York
+DBB,Sanayi metalleri sepeti fonu,fon,NYSE,USD,fon,Emtia,,America/New_York
+DBC,Geniş emtia sepeti fonu,fon,NYSE,USD,fon,Emtia,,America/New_York
+TLT,ABD 20 yıldan uzun devlet tahvili fonu,fon,NYSE,USD,fon,Tahvil,,America/New_York
+IEF,ABD 7–10 yıllık devlet tahvili fonu,fon,NYSE,USD,fon,Tahvil,,America/New_York
+SHY,ABD 1–3 yıllık devlet tahvili fonu,fon,NYSE,USD,fon,Tahvil,,America/New_York
+BIL,ABD 1–3 aylık hazine bonosu fonu,fon,NYSE,USD,fon,Tahvil,,America/New_York
+TIP,ABD enflasyona endeksli tahvil fonu,fon,NYSE,USD,fon,Tahvil,,America/New_York
+AGG,ABD geniş tahvil piyasası fonu,fon,NYSE,USD,fon,Tahvil,,America/New_York
+MUB,ABD belediye tahvilleri fonu,fon,NYSE,USD,fon,Tahvil,,America/New_York
+LQD,ABD yatırım notlu şirket tahvili fonu,fon,NYSE,USD,fon,Tahvil,,America/New_York
+HYG,ABD yüksek getirili şirket tahvili fonu,fon,NYSE,USD,fon,Tahvil,,America/New_York
+BKLN,ABD değişken faizli şirket kredileri fonu,fon,NYSE,USD,fon,Tahvil,,America/New_York
+PFF,ABD imtiyazlı hisse fonu,fon,NYSE,USD,fon,Tahvil,,America/New_York
+CWB,ABD hisseye dönüştürülebilir tahvil fonu,fon,NYSE,USD,fon,Tahvil,,America/New_York
+EMB,Gelişen ülkeler dolar tahvili fonu,fon,NASDAQ,USD,fon,Tahvil,,America/New_York
+EMLC,Gelişen ülkeler yerel para tahvili fonu,fon,NYSE,USD,fon,Tahvil,,America/New_York
+BNDX,ABD dışı tahvil fonu (kur korumalı),fon,NYSE,USD,fon,Tahvil,,America/New_York
+BWX,ABD dışı devlet tahvili fonu (kur açık),fon,NYSE,USD,fon,Tahvil,,America/New_York
+UUP,Dolar endeksi fonu (faiz dahil),fon,NYSE,USD,fon,Döviz,,America/New_York
+FXY,Japon yeni fonu,fon,NYSE,USD,fon,Döviz,,America/New_York
+VIXY,VIX kısa vadeli fonu,fon,NYSE,USD,fon,Oynaklık,,America/New_York
+BTAL,"Piyasaya ters fon (sakin al, oynak sat)",fon,NYSE,USD,fon,Strateji,,America/New_York
+DBMF,Trend izleyen vadeli fonu,fon,NYSE,USD,fon,Strateji,,America/New_York

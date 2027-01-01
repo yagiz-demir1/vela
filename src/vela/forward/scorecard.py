@@ -3,8 +3,6 @@
 Kaynaklar (hepsi sonradan değiştirilemeyen ileri kayıtlardır; geçmişe bakarak ayar yapılamaz):
 - **Kağıt işlem takipleri** (`forward/paper.py`): kullanıcının kendi stratejileri, maliyet düşülmüş.
 - **Sabit stratejiler** (`forward/journal.py`, G-053): GitHub'ın her gün kaydettiği beş klasik strateji, maliyetsiz.
-- **Nedensellik zincirleri** (`causal/forward.py`): kayıttan sonraki olaylarla; sonuç Nedensellik → Zincir karnesiyle
-  aynı (`causal/chain_card.py`, izlenen bütün zincirlerle şans düzeltmeli): tutuyor/zayıf/tutmuyor/bekliyor (G-206).
 
 Strateji satırının hesabı:
 - Günlük fark = strateji getirisi − al-tut getirisi; aynı gün birden çok sembol varsa ortalaması (eşit ağırlık).
@@ -12,7 +10,7 @@ Strateji satırının hesabı:
   "belirsiz". `MIN_DAYS` iş gününden (≈3 ay) kısa kayıt hüküm almaz: "erken".
 - Çok satır aynı anda değerlendirilince en az birinin şansla "iyi" çıkma ihtimali büyür; bu yüzden aralık hüküm alan
   satır sayısına göre genişler (Bonferroni: %95 yerine 1 − 0,05/K).
-- Günler bağımsız sayılır (günlük getirilerde kayda değer otokorelasyon yok varsayımı); yıllık değer günlük × 252.
+- Günler bağımsız sayılır (günlük getirilerde kayda değer otokorelasyon yok varsayımı); yıllık değer günlük × 252 (kriptoda 365).
 - İsabet: pozisyonda geçen günlerde (önceki günün pozisyonu ≠ 0) kazandıran gün oranı, Wilson aralığıyla (çok
   sembolde örnek sayısı pozisyonlu gün sayısı: aynı günün hareketleri bağımsız değil).
 - Gereken süre (G-1010, `evidence`): 3–6 ay beceriyi kanıtlamaz; iyi bir stratejinin %80 olasılıkla "iyi" çıkması
@@ -31,11 +29,10 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from vela.causal import chain_card
-from vela.causal.step import wilson
 from vela.engine.market_rules import trade_cost_bps
 from vela.forward import paper
-from vela.metrics import finite_or_none
+from vela.forward.journal import final_rows
+from vela.metrics import days_per_year, finite_or_none
 
 MIN_DAYS = 63  # ≈ 3 ay iş günü: HEDEF.md Faz 6 "en az 3–6 ay"
 GOAL_DAYS = 126  # ≈ 6 ay
@@ -43,17 +40,24 @@ ALPHA = 0.05
 YEAR = 252
 GOOD_RATIO = 1.0  # G-1010: "iyi strateji" = al-tut'a yıllık farkı, farkın yıllık oynaklığı kadar (bilgi oranı 1)
 POWER = 0.8  # gereken süre: iyi stratejinin bu olasılıkla "iyi" hükmü aldığı kayıt uzunluğu
-CHAIN_STATUSES = ("tutuyor", "zayif", "tutmuyor", "bekliyor", "hata")
-# Zincir karnesinin sonucu → karnedeki sütun ("erken": kayıttan sonra 30 olay birikmedi)
-CHAIN_COLUMN = {"tutuyor": "tutuyor", "zayif": "zayif", "tutmuyor": "tutmuyor", "erken": "bekliyor", "hata": "hata"}
 
 NOTES = [
     f"Hüküm için en az {MIN_DAYS} iş günü (≈3 ay) gerekir; daha kısa kayıtta getiriler şanstan ayırt edilemez.",
-    "Fark: strateji getirisi − aynı sembolleri alıp tutmak. Aralık %95 güvenle; aynı anda değerlendirilen satır "
-    "sayısı arttıkça genişler (şansla 'iyi' çıkmasın diye).",
+    "Fark: strateji − aynı sembolleri alıp tutmak. Aralık %95; aynı anda değerlendirilen satır arttıkça genişler "
+    "(şans payı).",
     "İsabet: pozisyonda geçen günlerin kaçında kazandırdığı. Yarı yarıya civarı yazı turadan farksızdır.",
     "Kağıt işlemlerde maliyet düşülür; GitHub'daki sabit stratejilerde düşülmez.",
 ]
+
+
+def wilson(hits: int, n: int, z: float = 1.959964) -> tuple[float, float]:
+    """Oranın Wilson güven aralığı (varsayılan %95); örnek yoksa (0, 1)."""
+    if n == 0:
+        return (0.0, 1.0)
+    p = hits / n
+    centre = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return (max(0.0, centre - half), min(1.0, centre + half))
 
 
 def _empty_line() -> dict[str, Any]:
@@ -86,9 +90,11 @@ def line_stats(daily: pd.DataFrame) -> dict[str, Any]:
     n = len(excess)
     result["days"] = n
     result["excess_mean"] = float(excess.mean())
+    result["year"] = days_per_year(pd.DatetimeIndex(excess.index))  # G-1471: kripto her gün işlem görür
     result["excess_se"] = float(excess.std(ddof=1) / math.sqrt(n)) if n > 1 else None
     held = moves[moves["prev_position"] != 0]
-    hits = int((held["prev_position"] * held["price_return"] > 0).sum())
+    gain = held["gain"] if "gain" in held else held["prev_position"] * held["price_return"]
+    hits = int((gain > 0).sum())
     result.update({"hit_days": len(held), "hits": hits})
     if len(held):
         # Aynı gün sembollerin hareketi birbirine bağlı (piyasa birlikte oynar): aralık sembol × gün sayısıyla değil,
@@ -123,8 +129,9 @@ def judge(line: dict[str, Any], family: int) -> dict[str, Any]:
     z = _z(family)
     mean, se = line.get("excess_mean"), line.get("excess_se")
     low = high = None
+    year = line.get("year", YEAR)
     if mean is not None and se is not None:
-        low, high = (mean - z * se) * YEAR, (mean + z * se) * YEAR
+        low, high = (mean - z * se) * year, (mean + z * se) * year
     days = line.get("days") or 0
     if days < MIN_DAYS or low is None:
         verdict = "erken"
@@ -134,7 +141,7 @@ def judge(line: dict[str, Any], family: int) -> dict[str, Any]:
         verdict = "kötü"
     else:
         verdict = "belirsiz"
-    return {**line, "verdict": verdict, "excess_annual": None if mean is None else mean * YEAR,
+    return {**line, "verdict": verdict, "excess_annual": None if mean is None else mean * year,
             "excess_low": low, "excess_high": high, "progress_3m": min(1.0, days / MIN_DAYS),
             "progress_6m": min(1.0, days / GOAL_DAYS)}
 
@@ -142,16 +149,19 @@ def judge(line: dict[str, Any], family: int) -> dict[str, Any]:
 # --- kaynaklar --------------------------------------------------------------------------------------------------
 
 
-def _paper_daily(rows: pd.DataFrame) -> pd.DataFrame:
+def _paper_daily(rows: pd.DataFrame, resumes: list[str] | tuple = ()) -> pd.DataFrame:
     """Kağıt günlüğünden uzun biçim: maliyet backtestle aynı (değişen pozisyon kadar)."""
     parts = []
     for symbol, group in rows.groupby("symbol", sort=False):
-        positions, returns = paper.paper_series(group)
+        positions, returns = paper.paper_series(group, resumes)
         previous = np.concatenate([[0.0], positions[:-1]])
         cost = trade_cost_bps(symbol) / 10_000
-        strat = paper.daily_growth(positions, returns, cost) - 1
+        strat = paper.row_growth(group, resumes, cost) - 1
+        # G-1451: gün içi emirle çıkılan günde kazanç, çıkış fiyatına kadar olandır (maliyetsiz); günün gerisi pozisyonun değildi
+        inside = np.array([bool(fills) for fills in paper.row_fills(group)])
+        gain = np.where(inside, paper.row_growth(group, resumes, 0.0) - 1, previous * returns)
         parts.append(pd.DataFrame({"symbol": symbol, "date": group["date"].to_numpy(), "prev_position": previous,
-                                   "price_return": returns, "strat_return": strat}))
+                                   "price_return": returns, "strat_return": strat, "gain": gain}))
     return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(
         columns=["symbol", "date", "prev_position", "price_return", "strat_return"])
 
@@ -160,7 +170,7 @@ def paper_lines(trackings: list[dict[str, Any]], journal: pd.DataFrame) -> list[
     lines = []
     for tracking in trackings:
         rows = journal[journal["takip"] == tracking["id"]] if not journal.empty else journal
-        line = line_stats(_paper_daily(rows)) if not rows.empty else _empty_line()
+        line = line_stats(_paper_daily(rows, paper.resume_times(tracking))) if not rows.empty else _empty_line()
         lines.append({"kind": "kagit", "id": tracking["id"], "name": tracking["name"], "source": tracking["source"],
                       "active": bool(tracking.get("active")), **line})
     return lines
@@ -173,7 +183,7 @@ def journal_lines(path: Path) -> list[dict[str, Any]]:
     path = Path(path)
     if not path.is_file() or path.stat().st_size == 0:
         return []
-    journal = pd.read_csv(path, dtype={"params": str, "asof": str, "prev_date": str})
+    journal = final_rows(pd.read_csv(path, dtype={"params": str, "asof": str, "prev_date": str}))
     if journal.empty:
         return []
     for column in ("prev_date", "prev_close"):
@@ -193,12 +203,13 @@ def journal_lines(path: Path) -> list[dict[str, Any]]:
                                        "strat_return": paper.daily_growth(positions, returns, 0.0) - 1}))
         frame = pd.concat(parts, ignore_index=True)
         line = line_stats(frame)
-        # Getiri ve al-tut `/api/forward` ile aynı: günlük ortalama sermaye eğrisinin son günü (son gün kaydı
-        # olmayan varlık dışarıda kalır; ekrandaki iki tablo aynı sayıyı gösterir).
+        # Getiri ve al-tut `/api/forward` ile aynı: günlük ortalama sermaye eğrisinin son günü (son günü henüz
+        # yazılmamış varlık son bilinen değeriyle sayılır; ekrandaki iki tablo aynı sayıyı gösterir).
         frame = frame.sort_values(["symbol", "date"])
         for column, key in (("strat_return", "strat_return"), ("price_return", "bench_return")):
             growth = frame[column].where(frame.groupby("symbol").cumcount() > 0, 0.0) + 1
-            curve = growth.groupby(frame["symbol"]).cumprod().groupby(frame["date"]).mean().sort_index()
+            levels = frame.assign(level=growth.groupby(frame["symbol"]).cumprod())
+            curve = levels.pivot_table(index="date", columns="symbol", values="level").sort_index().ffill().mean(axis=1)
             line[key] = float(curve.iloc[-1] - 1)
         line["excess_return"] = line["strat_return"] - line["bench_return"]
         lines.append({"kind": "sabit", "id": strategy, "name": TITLES.get(strategy, strategy), "source": "GitHub",
@@ -215,31 +226,3 @@ def scorecard(trackings: list[dict[str, Any]], paper_journal: pd.DataFrame, jour
              for line in judged]
     return {"lines": clean, "family": family, "min_days": MIN_DAYS, "goal_days": GOAL_DAYS, "notes": NOTES,
             "evidence": evidence(family)}
-
-
-def chain_summary(rows: list[dict[str, Any]], alpha: float = ALPHA) -> dict[str, Any]:
-    """Zincir ileri kaydının kaynağa göre sayımı. `rows`: `causal.forward.check_all` çıktısı.
-
-    G-206: sonuç Nedensellik → Zincir karnesiyle aynı hesaptan (`chain_card.card`): "tutuyor" yazıldığı yönde ve izlenen
-    bütün zincirlerle Benjamini-Hochberg düzeltmesinden geçen; tek başına anlamlı ama geçemeyen "zayif". Oran sadece
-    hükmü verilmiş (tutuyor + zayıf + tutmuyor) kayıtlardan. `text`: karnenin şansla karşılaştırma özeti.
-    """
-    card = chain_card.card([], rows, alpha=alpha)
-    sources: dict[str, dict[str, Any]] = {}
-    for row in card["rows"]:
-        source = str(row.get("source") or "bilinmiyor")
-        item = sources.setdefault(source, {"source": source, "total": 0, **{status: 0 for status in CHAIN_STATUSES}})
-        item["total"] += 1
-        item[CHAIN_COLUMN.get(row["result"], "hata")] += 1
-    out = []
-    for item in sources.values():
-        decided = item["tutuyor"] + item["zayif"] + item["tutmuyor"]
-        item["decided"] = decided
-        if decided:
-            item["rate"] = item["tutuyor"] / decided
-            item["low"], item["high"] = wilson(item["tutuyor"], decided)
-        else:
-            item["rate"] = item["low"] = item["high"] = None
-        out.append(item)
-    out.sort(key=lambda item: -item["total"])
-    return {"sources": out, "total": len(rows), "chance_rate": alpha / 2, "text": card["summary"]["text"]}

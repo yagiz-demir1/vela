@@ -82,8 +82,6 @@ CLASSES = {
     "catisma": {"root": ("18", "19", "20")},  # saldırı, silahlı çatışma, kitlesel şiddet
     "yumusama": {"base": ("087",)},  # ateşkes, askeri gerilimi azaltma, geri çekilme
 }
-CLASS_TITLES = {"protesto": "protesto ve gösteri", "tehdit": "tehdit ve ültimatom", "yaptirim": "yaptırım ve ambargo",
-                "catisma": "silahlı çatışma ve saldırı", "yumusama": "ateşkes ve gerilimi azaltma"}
 # Kapsam: olayın yeri (FIPS ülke kodu). None = bütün dünya.
 SCOPES: dict[str, frozenset[str] | None] = {
     "dunya": None,
@@ -92,15 +90,12 @@ SCOPES: dict[str, frozenset[str] | None] = {
                            "EG"}),
     "rusya_ukrayna": frozenset({"RS", "UP"}),
 }
-SCOPE_TITLES = {"dunya": "Dünya", "tr": "Türkiye", "ortadogu": "Orta Doğu", "rusya_ukrayna": "Rusya–Ukrayna"}
 # Ticaret ve ekonomik baskı (G-747): temel kod (üç hane) ya da tam kod (dört hane).
 TRADE_CLASSES = {
     "baski": {"base": ("163",), "code": ("1312",)},  # yaptırım, ambargo, boykot uygulama; bunlarla tehdit
     "gevseme": {"base": ("085",)},  # ekonomik yaptırımı, boykotu, ambargoyu hafifletme
     "isbirligi": {"base": ("061",)},  # ekonomik işbirliği
 }
-TRADE_TITLES = {"baski": "ekonomik baskı (yaptırım, ambargo, vergi tehdidi)", "gevseme": "ekonomik yaptırımın gevşetilmesi",
-                "isbirligi": "ekonomik işbirliği"}
 EU = frozenset({"EUR", "AUT", "BEL", "BGR", "HRV", "CYP", "CZE", "DNK", "EST", "FIN", "FRA", "DEU", "GRC", "HUN", "IRL",
                 "ITA", "LVA", "LTU", "LUX", "MLT", "NLD", "POL", "PRT", "ROU", "ROM", "SVK", "SVN", "ESP", "SWE"})
 # Çift: (bir taraf, öbür taraf). None = o ülkenin dışındaki herhangi bir ülke (ülkesi yazılmamış taraf sayılmaz).
@@ -110,7 +105,6 @@ PAIRS: dict[str, tuple[frozenset[str], frozenset[str] | None]] = {
     "abd_ab": (frozenset({"USA"}), EU),
     "tr": (frozenset({"TUR"}), None),
 }
-PAIR_TITLES = {"abd": "ABD ile diğer ülkeler", "abd_cin": "ABD–Çin", "abd_ab": "ABD–AB", "tr": "Türkiye ile diğer ülkeler"}
 TRADE_COLUMNS = [f"cift_{pair}_{name}" for pair in PAIRS for name in TRADE_CLASSES]
 BASE_COLUMNS = [f"{scope}_{name}" for scope in SCOPES for name in ("toplam", *CLASSES)]  # G-428 dosyasındaki sayılar
 COUNT_COLUMNS = [*BASE_COLUMNS, *TRADE_COLUMNS]

@@ -158,5 +158,7 @@ def test_deleting_the_account_removes_only_that_persons_data(db):
 
 
 def test_no_key_is_written_in_the_cloud_folder():
-    for path in SQL.parent.iterdir():
+    files = [path for path in SQL.parent.rglob("*") if path.is_file()]  # alt klasörler de (bulut/site, G-1300)
+    assert any(path.parent != SQL.parent for path in files)
+    for path in files:
         assert not re.search(r"sb_(secret|publishable)_\w|eyJ\w{10}", path.read_text(encoding="utf-8")), path.name

@@ -83,6 +83,16 @@ def _price_events(hist: pd.DataFrame | None) -> list[dict[str, Any]]:
     return events
 
 
+def _dividend_yield(hist: pd.DataFrame | None, events: list[dict[str, Any]]) -> float | None:
+    """Son 365 günün temettüsü / son kapanış (G-1244): ikisi aynı birimde (Londra'da peni). Şüpheli tutar varsa None."""
+    close = pd.to_numeric(hist["Close"], errors="coerce").dropna() if hist is not None and "Close" in hist else None
+    if close is None or close.empty or close.iloc[-1] <= 0:
+        return None
+    first = _day(close.index[-1] - pd.Timedelta(days=365))
+    paid = [event for event in events if event["type"] == "temettu" and event["date"] > first]
+    return None if any(event.get("suspect") for event in paid) else float(sum(e["amount"] for e in paid) / close.iloc[-1])
+
+
 def _earnings_events(earn: pd.DataFrame | None, today: date) -> tuple[list[dict[str, Any]], str | None]:
     """Geçmiş bilanço tarihleri ve gelecekteki en yakın tarih."""
     if earn is None or earn.empty:
@@ -102,6 +112,8 @@ def _earnings_events(earn: pd.DataFrame | None, today: date) -> tuple[list[dict[
             "eps_actual": actual,
             "surprise_pct": _num(row.get("Surprise(%)")),
         }
+        if ts.tzinfo and ts.hour:  # gün başı: saat bilinmiyor
+            past[day]["at"] = ts.tz_convert("UTC").strftime("%Y-%m-%dT%H:%M:%SZ")
     return list(past.values()), (min(upcoming) if upcoming else None)
 
 
@@ -114,8 +126,8 @@ def get_corporate_actions(
 ) -> dict[str, Any]:
     """Sembolün temettü, bölünme ve bilanço olayları (tarihe göre sıralı).
 
-    Döner: {symbol, available, currency, events: [{date, type, ...}], next_earnings, warning}.
-    type: "temettu" (amount, yield_pct), "bolunme" (ratio, text), "bilanco" (eps_estimate, eps_actual, surprise_pct).
+    Döner: {symbol, available, currency, events: [{date, type, ...}], next_earnings, warning, dividend_yield (son 12 ay)}.
+    type: "temettu" (amount, yield_pct), "bolunme" (ratio, text), "bilanco" (eps_estimate, eps_actual, surprise_pct; saati biliniyorsa UTC `at`).
     Hisse olmayan varlıklarda kaynak çağrılmaz, `available` False döner.
     """
     info = get_symbol(symbol)
@@ -124,26 +136,38 @@ def get_corporate_actions(
         return {**base, "available": False}
 
     cache_path = Path(cache_dir if cache_dir is not None else ".cache/olaylar") / f"{safe_stem(symbol)}.json"
+    old_format = None  # G-1369: temettü verimi olmayan (G-1244 öncesi) kayıt beklemeden yenilenir
     if cache_path.is_file():
         try:
             age = datetime.now() - datetime.fromtimestamp(cache_path.stat().st_mtime)
             if age < timedelta(days=max_age_days):
-                return json.loads(cache_path.read_text(encoding="utf-8"))
+                cached = json.loads(cache_path.read_text(encoding="utf-8"))
+                if "dividend_yield" in cached:
+                    return cached
+                old_format = cached
         except (OSError, json.JSONDecodeError):
             pass
 
-    raw = (source or _yfinance_source)(symbol)
+    try:
+        raw = (source or _yfinance_source)(symbol)
+    except Exception:
+        if old_format is None:
+            raise
+        return old_format  # kaynağa ulaşılamadı: olaylar yine görünsün
     day = pd.Timestamp(today).date() if today is not None else date.today()
     earnings, next_earnings = _earnings_events(raw.get("earnings"), day)
-    events = _price_events(raw.get("history")) + earnings
+    price_events = _price_events(raw.get("history"))
+    dividend_yield = _dividend_yield(raw.get("history"), price_events)
+    events = price_events + earnings
     order = {"bilanco": 0, "temettu": 1, "bolunme": 2}
     events.sort(key=lambda e: (e["date"], order[e["type"]]))
     warning = None
     if raw.get("earnings_error"):
-        warning = f"Bilanço tarihleri alınamadı ({raw['earnings_error']})."
+        warning = "Bilanço tarihleri kaynaktan alınamadı."  # ham hata metni kullanıcıya gösterilmez (G-1204)
     if raw.get("currency"):
         base["currency"] = raw["currency"]
-    result = {**base, "available": True, "events": events, "next_earnings": next_earnings, "warning": warning}
+    result = {**base, "available": True, "events": events, "next_earnings": next_earnings, "warning": warning,
+              "dividend_yield": dividend_yield}
 
     cache_path.parent.mkdir(parents=True, exist_ok=True)
     cache_path.write_text(json.dumps(result, ensure_ascii=False, allow_nan=False), encoding="utf-8")

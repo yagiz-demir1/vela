@@ -15,11 +15,19 @@ Londra hisseleri peni (GBp) ile fiyatlanır: GBP'ye çevirirken 100'e bölünür
 
 from collections.abc import Callable
 
+import numpy as np
 import pandas as pd
 
 # 1 birim paranın USD değeri: (kur sembolü, ters mi). USD/TRY ters çevrilir (1 TL = 1 / kur dolar).
 FX_SYMBOLS = {"TRY": ("USDTRY=X", True), "EUR": ("EURUSD=X", False), "GBP": ("GBPUSD=X", False),
-              "JPY": ("JPY=X", True)}
+              "JPY": ("JPY=X", True),  # JPY=X: USD/JPY
+              "CHF": ("USDCHF=X", True), "CAD": ("USDCAD=X", True), "CNY": ("USDCNY=X", True),  # G-894
+              # G-1510: yeni ülke endekslerinin paraları (ilk güvenilir gün: `data.history.RELIABLE_STARTS`)
+              "AUD": ("AUDUSD=X", False), "HKD": ("HKD=X", True), "KRW": ("KRW=X", True), "TWD": ("TWD=X", True),
+              "INR": ("INR=X", True), "BRL": ("BRL=X", True),
+              # G-1571
+              "NZD": ("NZDUSD=X", False), "SEK": ("SEK=X", True), "NOK": ("NOK=X", True), "DKK": ("DKK=X", True),
+              "MXN": ("MXN=X", True), "ZAR": ("ZAR=X", True), "PLN": ("PLN=X", True), "SGD": ("SGD=X", True)}
 CHART_CURRENCIES = ("TRY", "USD", "EUR")
 # Kur bu kadar takvim gününden eskiyse "eksik" sayılır (hafta sonu ve kısa tatiller sayılmaz).
 STALE_DAYS = 4
@@ -38,6 +46,8 @@ def check_target(info: dict, target: str) -> None:
         raise ValueError(f"Bilinmeyen para birimi: {target!r}. Geçerli: {', '.join(CHART_CURRENCIES)}")
     if info.get("asset_class") == "doviz":
         raise ValueError("Döviz kurları başka para birimine çevrilmez; Grafik ayarlarında 'Kendi parası'nı seçin.")
+    if info.get("asset_class") == "tahvil":  # G-1096: ^TNX %5,01 getiri kurla çarpılıp "257,86 TRY" görünüyordu
+        raise ValueError("Tahvil getirisi yüzdedir, başka para birimine çevrilmez; Grafik ayarlarında 'Kendi parası'nı seçin.")
     source = info.get("currency")
     if source != "USD" and source not in FX_SYMBOLS:
         raise ValueError(f"{info.get('symbol')}: {source} için kur tanımlı değil.")
@@ -61,11 +71,11 @@ def _usd_rate(currency: str, read_fx: Callable[[str], pd.DataFrame]) -> pd.Serie
     return 1.0 / rate if inverse else rate
 
 
-def _dates(index) -> pd.DatetimeIndex:
-    """Zamanların günü (saat dilimsiz). Saatlik mumlarda UTC günü: izlenen borsalarda yerel günle aynı."""
+def _dates(index, zone: str = "UTC") -> pd.DatetimeIndex:
+    """Zamanların `zone` saatindeki günü (saat dilimsiz)."""
     index = pd.DatetimeIndex(index)
     if index.tz is not None:
-        index = index.tz_convert("UTC").tz_localize(None)
+        index = index.tz_convert(zone).tz_localize(None)
     return index.normalize()
 
 
@@ -101,6 +111,11 @@ def _factor_on(factor: pd.Series, days: pd.DatetimeIndex, previous_day: bool) ->
     return values, stale
 
 
+def rate_on(factor: pd.Series, index) -> np.ndarray:
+    """Her muma `daily_factor` çarpanı: o güne kadarki son değer; kur başlamadan önce NaN (finansal oranlar, G-1242)."""
+    return _factor_on(factor, _dates(index), previous_day=False)[0].to_numpy()
+
+
 def convert(df: pd.DataFrame, info: dict, target: str, read_fx: Callable[[str], pd.DataFrame], *,
             intraday: bool = False) -> tuple[pd.DataFrame, str | None]:
     """Mumları hedef para birimine çevirir: (yeni tablo, not). Not sadece sorun varsa: kurdan önceki mumlar, eksik kur."""
@@ -108,7 +123,8 @@ def convert(df: pd.DataFrame, info: dict, target: str, read_fx: Callable[[str], 
     factor = daily_factor(info, target, read_fx)
     if factor is None or df.empty:
         return df, None
-    values, stale = _factor_on(factor, _dates(df.index), previous_day=intraday)
+    zone = info.get("timezone", "UTC") if intraday else "UTC"  # Sidney 10:00 UTC'de önceki gündür (G-1510)
+    values, stale = _factor_on(factor, _dates(df.index, zone), previous_day=intraday)
     values.index = df.index
     missing = values.isna()
     out = df[~missing.to_numpy()].copy()

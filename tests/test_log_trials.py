@@ -70,7 +70,7 @@ OWN = {"Origin": "http://127.0.0.1:8000"}
 
 
 def test_batch_writes_its_trials_in_one_go(tmp_path, monkeypatch):
-    import vela.web.batch_api as batch_api
+    import vela.results.db as results
 
     database = str(tmp_path / "s.sqlite")
     client = TestClient(create_app(source=source, store_root=tmp_path / "depo", results_db=database),
@@ -81,7 +81,7 @@ def test_batch_writes_its_trials_in_one_go(tmp_path, monkeypatch):
         calls.append(len(trials))
         return log_trials(path, trials)
 
-    monkeypatch.setattr(batch_api, "log_trials", counting)
+    monkeypatch.setattr(results, "log_trials", counting)
     batch = client.post("/api/strategy/batch", json={"code": CODE, "universe": "Emtia"}, headers=OWN)
     assert batch.status_code == 200, batch.text
     assert calls == [9] and len(batch.json()["rows"]) == 9

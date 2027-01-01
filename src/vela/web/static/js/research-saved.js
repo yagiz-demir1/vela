@@ -1,21 +1,26 @@
-// G-771 (Yağız 13.12): Strateji fikirlerinde seçili aday adlandırılıp kaydedilir; kayıtlı stratejiler sayfanın sol
-// tarafında birikir ve oradan Çapraz teste ya da atölyeye gönderilir. Kayıt atölyedeki kayıtlı stratejilerle aynı
+// G-771 (13.12): Geriye dönük testte açılan aday adlandırılıp kaydedilir; kayıtlı stratejiler "Kayıtlı" sekmesinde
+// birikir ve oradan Çapraz teste ya da editöre gönderilir. Kayıt atölyedeki kayıtlı stratejilerle aynı
 // klasördedir (`/api/strategies`). Adayın keşif listesi kodun başına yorum olarak yazılır (sunucu
 // `saved_strategies.discovery_of` aynı biçimi okur): çapraz test o sembolleri sayıma katmaz.
 
 //
-// G-807 (Yağız 18.12): her satırda "Takibe al" stratejiyi keşif listesiyle ya da "Takip listesi"nde seçilen listeyle
-// kağıt işlem kaydına alır (`POST /api/paper`; kayıt arka planda, paper-background.js). Tablonun altında açık
+// G-807 (18.12): her satırda "Takibe al" stratejiyi keşif listesiyle ya da "Takip listesi"nde seçilen listeyle
+// kağıt işlem kaydına alır (`POST /api/paper`; kayıt arka planda, paper-background.js). "Takipte" sekmesinde açık
 // takiplerin özeti ve "Durdur". Eski İleri test ekranı geri gelmez; aynı strateji aynı listede iki kez takibe alınmaz.
 
 import {
   fetchSavedStrategies, fetchSavedStrategy, saveStrategy, deleteSavedStrategy, fetchUniverses, fetchPaper, startPaper,
   setPaperActive,
 } from './api.js';
-import { $, element, confirmFirst, messageRow } from './dom.js';
+import { $, element, confirmFirst, messageRow, tipMark } from './dom.js';
 import { locale } from './i18n.js';
 import { formatPrice, percent, tone, withPercent } from './format.js';
+import { barLabel } from './bar-line.js';
 import { openSavedInCrossTest } from './cross-test.js';
+import { button } from './report-content.js';
+import { showCount, showTab } from './research-tabs.js';
+import { rowSummaries } from './row-summary.js';
+import { paperDetail } from './paper-detail.js';
 
 const HEADER = '# Keşif listesi: ';
 const FORMER = '# Keşifteki eski üyeler: '; // G-1032: çapraz testte sayılmaz, takibe girmez
@@ -29,9 +34,9 @@ export function withDiscovery(code, session) {
   return `${HEADER}${name} | ${session.universe.join(', ')}\n${former}${code}`;
 }
 
-let openInWorkshop = () => {};
-// Çalışan araştırma 2 sn'de bir sağ paneli yeniden çizer: aynı aday seçiliyken yazılan ad, durum yazısı ve üstüne
-// yazma onayı (hangi ad için verildiği) korunur.
+let openInEditor = () => {};
+// Aynı adayın özeti ve raporu ayrı kutulardır: yazılan ad, durum yazısı ve üstüne yazma onayı (hangi ad için
+// verildiği) ikisinde ortaktır.
 const draft = { id: null, name: '', status: '', confirmFor: null };
 
 function listStatus(text) {
@@ -52,26 +57,19 @@ function smallButton(text, onClick) {
   return button;
 }
 
-/** Sol taraftaki "Kayıtlı stratejiler" tablosu (en yeni üstte). */
+/** "Kayıtlı" sekmesinin tablosu (en yeni üstte). */
 export async function loadSavedList() {
   const body = $('kayitli-fikirler').querySelector('tbody');
   let items;
   try {
     items = await fetchSavedStrategies();
   } catch (error) {
-    const row = element('tr');
-    const cell = element('td', 'soluk-not', error.message);
-    cell.colSpan = 4;
-    row.append(cell);
-    body.replaceChildren(row);
+    body.replaceChildren(messageRow(error.message, 4));
     return;
   }
+  showCount('kayitli', items.length);
   if (!items.length) {
-    const row = element('tr');
-    const cell = element('td', 'soluk-not', 'Henüz kayıtlı strateji yok. Bir aday seçip sağdaki "Kaydet"e bas.');
-    cell.colSpan = 4;
-    row.append(cell);
-    body.replaceChildren(row);
+    body.replaceChildren(messageRow('Henüz kayıtlı strateji yok. Bir adayı açıp "Kaydet"e bas.', 4));
     return;
   }
   body.replaceChildren(...items.map((item) => {
@@ -79,15 +77,20 @@ export async function loadSavedList() {
     row.dataset.kayit = item.file;
     const name = element('td', '', item.name);
     name.translate = false;
+    if (item.timeframe && item.timeframe !== '1d') { // G-1774: günlük değilse mumu
+      name.replaceChildren(element('span', '', item.name), ' ', element('span', 'soluk-not', barLabel(item.timeframe)));
+      name.translate = true;
+      name.firstChild.translate = false;
+    }
     const list = element('td', '', item.discovery_name ?? '–');
     list.translate = false;
     const actions = element('td', 'kayit-dugmeleri');
     actions.append(
       smallButton('Çapraz test', () => openSavedInCrossTest(item.file)),
       smallButton('Takibe al', () => track(item)),
-      smallButton('Atölyede aç', async () => {
+      smallButton('Editörde aç', async () => {
         try {
-          openInWorkshop((await fetchSavedStrategy(item.file)).code);
+          openInEditor((await fetchSavedStrategy(item.file)).code);
         } catch (error) {
           listStatus(error.message);
         }
@@ -101,6 +104,7 @@ export async function loadSavedList() {
           listStatus(error.message);
         }
         loadSavedList();
+        loadTrackings(); // G-1150: silinen stratejinin takibinde uyarı görünsün
       }),
     );
     row.append(name, list, element('td', '', savedDay(item.updated_at)), actions);
@@ -120,8 +124,10 @@ async function track(item) {
     const result = await startPaper(list ? { strategy: item.file, universe: list } : { strategy: item.file, discovery: true });
     listStatus(`Takibe alındı: ${result.name} (${result.source}, ${result.symbols.length} sembol). İlk gün kapanıştan sonra yazılır.`);
   } catch (error) {
-    listStatus(error.message);
+    listStatus(error.message); // takip eklenmedi: tablo yeniden çizilirse basılmış "Durdur"un onayı kaybolurdu
+    return;
   }
+  showTab('takip');
   loadTrackings();
 }
 
@@ -148,27 +154,43 @@ function returnCell(value) {
 
 /** G-1010: kaydın uzunluğu / kanıt için gereken süre (yıl). */
 function neededCell(item, evidence) {
-  return element('td', 'sayi', `${formatPrice(item.days / evidence.year_days, 1)} / ${formatPrice(evidence.needed_years, 1)} yıl`);
+  const years = item.days / evidence.year_days;
+  const cell = element('td', 'sure-hucresi');
+  const bar = element('span', 'sure-cubugu');
+  const done = element('i');
+  done.style.width = `${Math.min(100, 100 * years / evidence.needed_years)}%`;
+  bar.append(done);
+  cell.append(bar, element('span', '', `${formatPrice(years, 1)} / ${formatPrice(evidence.needed_years, 1)} yıl`));
+  return cell;
 }
 
 const wholePercent = (share) => withPercent(formatPrice(100 * share, 0));
 
-/** G-1010: tablonun altında gereken sürenin açıklaması; açık takip yoksa boş. */
+/** G-1010: "Süre" başlığındaki "?": gereken sürenin açıklaması. */
 function renderEvidence(evidence) {
-  const lines = evidence ? [`Kanıt için gereken süre yaklaşık ${formatPrice(evidence.needed_years, 1)} yıl: al-tut'u gerçekten geçen iyi `
-    + `bir strateji bile bu sürede ${wholePercent(evidence.power)}, 6 ayda ise sadece ${wholePercent(evidence.chance_6m)} olasılıkla kanıtlanır.`,
-  '"İyi strateji": al-tut\'a yıllık farkı, bu farkın yıllık oynaklığı kadar olan. Daha zayıf bir stratejide süre daha da uzundur.'] : [];
+  const lines = ['1–3 aylık sonuç kanıt değildir.'];
+  if (evidence) {
+    lines.push(`Kanıt için gereken süre yaklaşık ${formatPrice(evidence.needed_years, 1)} yıl: al-tut'u gerçekten geçen iyi `
+      + `bir strateji bile bu sürede ${wholePercent(evidence.power)}, 6 ayda ise sadece ${wholePercent(evidence.chance_6m)} olasılıkla kanıtlanır.`,
+    '"İyi strateji": al-tut\'a yıllık farkı, bu farkın yıllık oynaklığı kadar olan. Daha zayıf bir stratejide süre daha da uzundur.');
+  }
   if (evidence?.family > 1) {
     lines.push(`${evidence.family} takip denendiği için (durdurulanlar dahil) süre uzadı: çok takipten birinin şansla iyi çıkması daha kolaydır.`);
   }
-  $('takip-kanit').replaceChildren(...lines.map((text) => element('p', 'soluk-not', text)));
+  $('takip-kanit').replaceChildren(tipMark(...lines.map((text) => element('span', '', text))));
 }
 
 function trackingRow(item, evidence) {
-  const row = element('tr');
+  const row = element('tr', 'tiklanir');
   row.dataset.takip = String(item.id);
-  const name = element('td', '', item.name);
-  name.translate = false;
+  const name = element('td');
+  const open = element('button', 'satir-adi', item.name);
+  open.type = 'button';
+  open.translate = false;
+  open.title = 'Canlı kaydı aynı günlerin geçmiş testiyle karşılaştırır';
+  name.append(open);
+  if (item.code_note) name.append(element('p', 'takip-uyarisi', item.code_note)); // G-1150: kayıtlı strateji sonradan değişti ya da silindi; takip eski kodla sürer
+  row.addEventListener('click', () => details.toggle(row.dataset.takip));
   const list = element('td', '', item.source);
   list.translate = false;
   const started = element('td', '', savedDay(item.created_at));
@@ -178,6 +200,7 @@ function trackingRow(item, evidence) {
     if (!confirmFirst(button, 'Emin misin?')) return;
     try {
       await setPaperActive(item.id, false);
+      if (details.key() === String(item.id)) details.close();
       listStatus(`Takip durduruldu: ${item.name} (${item.source}). Kayıtlı günler saklanır.`);
     } catch (error) {
       listStatus(error.message);
@@ -185,83 +208,95 @@ function trackingRow(item, evidence) {
     loadTrackings();
   });
   const actions = element('td', 'kayit-dugmeleri');
-  actions.append(stop);
+  actions.addEventListener('click', (event) => event.stopPropagation()); // "Durdur" ayrıntıyı açmaz
+  actions.append(item.active ? stop : element('span', 'soluk-not', 'Durduruldu'));
+  row.classList.toggle('durmus', !item.active);
   row.append(name, list, started, days, returnCell(item.paper_return), returnCell(item.bench_return),
     returnCell(gap), neededCell(item, evidence), actions);
   return row;
 }
 
+// G-1150: satıra basınca canlı kayıt ile geçmiş testin karşılaştırması altında açılır.
+const details = rowSummaries({
+  table: $('acik-takipler'),
+  keyOf: (row) => row.dataset.takip,
+  build: (id) => {
+    const shown = $('acik-takipler').querySelector(`tr[data-takip="${id}"]`).cells[3].textContent;
+    return paperDetail(id, (days) => { if (String(days) !== shown) loadTrackings(); }); // arka planda yeni gün yazılmış
+  },
+});
+
 /** Açık takiplerin özeti (veri okumaz; sadece kayıtlı günlerden). */
 export async function loadTrackings() {
-  const body = $('acik-takipler').querySelector('tbody');
   let items;
   let evidence;
   try {
     const answer = await fetchPaper();
-    items = answer.trackings.filter((item) => item.active);
+    // Gün yazmış durdurulan takip de görünür: gereken süreye sayılır (G-2115)
+    items = answer.trackings.filter((item) => item.active || item.days).sort((a, b) => b.active - a.active);
     ({ evidence } = answer);
   } catch (error) {
     renderEvidence(null);
-    body.replaceChildren(messageRow(error.message, 9));
+    details.draw([messageRow(error.message, 9)]);
     return;
   }
-  body.replaceChildren(...(items.length ? items.map((item) => trackingRow(item, evidence))
+  const open = items.filter((item) => item.active).length;
+  showCount('takip', open);
+  details.draw((items.length ? items.map((item) => trackingRow(item, evidence))
     : [messageRow('Açık takip yok. Kayıtlı bir stratejide "Takibe al"a bas.', 9)]));
-  renderEvidence(items.length ? evidence : null);
+  renderEvidence(open ? evidence : null);
 }
 
-/** Seçili adayın ad kutusu ve "Kaydet" düğmesi; aynı ad varsa ikinci basış üstüne yazar. */
-export function saveRow(candidate, session) {
+/** Üstüne yazma onayı `name` için bekler (null: beklemez); özetteki ve rapordaki düğme aynı şeyi söyler. */
+function askOverwrite(name) {
+  draft.confirmFor = name;
+  for (const save of document.querySelectorAll('[data-islem="kaydet"]')) save.textContent = name === null ? 'Kaydet' : 'Üstüne yaz?';
+}
+
+/** Adayın ad kutusu, "Kaydet" düğmesi ve sonucu; aynı ad varsa ikinci basış üstüne yazar. */
+export function saveControls(candidate, session) {
   if (draft.id !== candidate.id) Object.assign(draft, { id: candidate.id, name: candidate.name ?? '', status: '', confirmFor: null });
-  const hadFocus = document.activeElement?.id === 'aday-kayit-adi';
-  const wrapper = element('div', 'aday-kayit');
-  const input = element('input', 'istek-alani aday-kayit-adi');
-  input.id = 'aday-kayit-adi';
+  const input = element('input', 'aday-kayit-adi');
+  input.type = 'text';
   input.maxLength = 80;
   input.value = draft.name;
   input.setAttribute('aria-label', 'Kaydedilecek ad');
   input.translate = false;
-  const status = element('span', 'soluk-not', draft.status);
-  status.id = 'aday-kayit-durum';
+  const status = element('p', 'soluk-not', draft.status);
+  status.dataset.kayitDurumu = '';
+  status.setAttribute('role', 'status');
   const show = (text) => {
     draft.status = text;
     status.textContent = text;
   };
-  const button = smallButton(draft.confirmFor === null ? 'Kaydet' : 'Üstüne yaz?', async () => {
+  const save = button(draft.confirmFor === null ? 'Kaydet' : 'Üstüne yaz?', 'kaydet', async () => {
     // Üstüne yazma onayı sadece verildiği ad için geçerli; ad değiştiyse yeniden sorulur.
     const overwrite = draft.confirmFor !== null && draft.confirmFor === input.value.trim();
-    draft.confirmFor = null;
-    button.textContent = 'Kaydet';
+    askOverwrite(null);
     try {
       const result = await saveStrategy(withDiscovery(candidate.code, session), overwrite, input.value);
       show(`Kaydedildi: ${result.name}`);
       loadSavedList();
+      loadTrackings();
     } catch (error) {
       if (error.status === 409) {
-        draft.confirmFor = input.value.trim();
-        button.textContent = 'Üstüne yaz?';
+        askOverwrite(input.value.trim());
         show(`${error.message}. Üstüne yazmak için tekrar bas.`);
       } else {
         show(error.message);
       }
     }
   });
-  button.id = 'aday-kaydet';
-  button.disabled = !candidate.result;
+  save.disabled = !candidate.result;
   input.addEventListener('input', () => {
     draft.name = input.value;
-    if (draft.confirmFor !== null) {
-      draft.confirmFor = null;
-      button.textContent = 'Kaydet';
-    }
+    if (draft.confirmFor !== null) askOverwrite(null);
   });
-  wrapper.append(element('span', 'alan-etiketi', 'Ad'), input, button, status);
-  if (hadFocus) requestAnimationFrame(() => input.focus());
-  return wrapper;
+  return { buttons: [input, save], status };
 }
 
 export function setupSavedList(workshop) {
-  openInWorkshop = workshop;
+  openInEditor = workshop;
   $('takip-listesi').addEventListener('change', (event) => {
     try { localStorage.setItem(TRACK_LIST_KEY, event.target.value); } catch { /* seçim bu oturumda geçerli */ }
   });

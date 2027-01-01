@@ -36,6 +36,20 @@ Bugünkü bileşenleri geçmişe uygulamak hayatta kalma yanlılığı yaratır 
   - 09.10.2026: MRNA, WBD yerine girdi.
 - 2026'dan beri her çeyrek (mart, haziran, eylül) ve aralıkta değişebilir.
 
+## Yeni ülke ve sektör endeksleri (24.12.2026, G-1510)
+
+19 endeks ve 5 kur (`HKD=X`, `KRW=X`, `TWD=X`, `INR=X`, `BRL=X`) Yahoo'dan, elle eklendi. Yalnız endeksin fiyatı vardır, üye listesi yoktur.
+SDAX, TecDAX ve Bovespa performans endeksidir (temettü dahil). Ölçüm ve sınırlar: `KARARLAR.md`, 24.12.2026.
+
+## Borsa fonları, yeni endeksler ve kurlar (25.12.2026, G-1570, G-1571)
+
+- **Fonlar** (`asset_class` ve grup `fon`): ABD borsalarındaki 78 fon, Yahoo'dan. Kapanış temettü dahil düzeltilir. `sector` sütunu fonun türüdür (Endeks, Ülke, Sektör, Emtia, Tahvil, Döviz, Oynaklık, Strateji).
+- Petrol, gaz ve tahılda sürekli vadelinin (`CL=F` …) yerine `USO`, `BNO`, `UNG`, `CORN`, `WEAT`, `SOYB` kullanılabilir: sözleşme geçişinin maliyeti fonun fiyatının içindedir.
+- `OSEBX.OL` ve `^NZ50` performans endeksidir (temettü dahil).
+- **Endeksler**: 13 ülke ve ABD endeksi, 4 oynaklık ölçüsü (`^VIX3M`, `^MOVE`, `^OVX`, `^GVZ`; alınıp tutulamaz).
+- **Kurlar**: 8 dolar kuru, 8 çapraz kur. ECB'nin kurlarıyla karşılaştırılıp tek günlük hatalar düzeltilir.
+- Ölçüm, elenenler ve sınırlar: `notlar/2026-12-25-g1570-yeni-araclar.md`.
+
 ## BIST 100, MDAX, S&P 100, FTSE 100, Nikkei 225 (07.12.2026)
 
 Beş liste 07.12.2026'da otomatik güncelleme betiğiyle (aşağıda) ilk kez dolduruldu; kaynak sayfalar o gün
@@ -47,7 +61,8 @@ GitHub'ın sunucusundan okundu. Adlar ve sektörler sonra elle düzeltildi.
 - Yahoo kodları: Londra `KOD.L` (kaynaktaki `BT.A` → `BT-A.L`, `RR.` → `RR.L`), Tokyo `NNNN.T` (harfli kod da var:
   `285A.T`), ABD'de nokta tire olur (`BRK.B` → `BRK-B`).
 - **Londra fiyatları peni cinsindendir** (1 sterlin = 100 peni; Yahoo "GBp" der). Listede para birimi `GBP` yazar;
-  getiri hesabı bundan etkilenmez (oran aynıdır), ama grafikteki fiyat penidir.
+  getiri hesabı bundan etkilenmez (oran aynıdır), ama grafikteki fiyat penidir. Üç hisse sterlinle fiyatlanmaz ve
+  listede kendi parasıyla yazar: `CPG.L` ve `IHG.L` dolar, `MTLN.L` euro (23.12.2026, G-1068).
 - GBP ve JPY için `veri/faiz/` dosyası henüz yok: "boştaki para faiz kazanır" varsayımında bu hisselerde nakit
   getirisi 0 sayılır ve sonuçta not olarak yazılır.
 - Coca-Cola Europacific Partners iki satırdır: `CCEP` (NASDAQ, USD) ve `CCEP.L` (Londra, peni).
@@ -120,12 +135,17 @@ varsa `altyapi/endeks-…` dalında öneri açar (kendiliğinden birleştirilmez
   etiketsiz kalır (07.12'den beri; geçmiş testlerde üye olduğu günlerde kullanılır). Diğer listelerde de böyledir.
 - Yeni bir liste ilk kez doldurulurken "üçte bir" kuralı uygulanmaz (liste henüz kurulu değildir).
 
+- Kripto (24.12.2026): Binance arşivindeki on USDT çifti (`src/vela/data/binance.py`); elle yazılır, haftalık kontrol dokunmaz.
+
 Aşağıdaki bölümü betik yazar; elle değiştirilmez.
 
 <!-- endeks-guncelle:başla -->
 Güncel sayılar: BIST 30 = 30 pay, BIST 100 = 100 pay, DAX 40 = 40 pay, MDAX = 50 pay, NASDAQ-100 = 101 menkul kıymet, S&P 100 = 101 menkul kıymet, S&P 500 = 503 menkul kıymet, FTSE 100 = 100 pay, Nikkei 225 = 225 pay.
 
 Otomatik değişiklikler (en yenisi üstte):
+- 2026-12-21 · NASDAQ-100: +ANT, +MDLN, +GM, +HLT, +KMB, −ODFL, −MCHP, −DXCM, −CRWV, −ALNY (kaynak: Nasdaq duyurusu)
+- 2026-12-21 · MDAX: +BFSA.DE, −SMHN.DE (kaynak: onvista)
+- 2026-12-21 · S&P 500: +LNG, +ROIV, −ARE, −MOS (kaynak: Wikipedia (en))
 - 2026-12-21 · FTSE 100: +AMC.L, −IGG.L (kaynak: Wikipedia (en))
 - 2026-12-11 · S&P 500: ilk doldurma: 351 yeni satır, 152 satıra etiket (kaynak: Wikipedia (en))
 - 2026-12-07 · BIST 100: ilk doldurma: 70 yeni pay (30 pay zaten listedeydi) (kaynak: KAP)

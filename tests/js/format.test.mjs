@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  formatPrice, formatChange, formatVolume, legendParts, priceDecimals, isMissing, percent, decimal, tone, isoDay,
+  formatPrice, formatChange, formatVolume, legendParts, priceDecimals, isMissing, percent, decimal, tone, isoDay, withPercent,
 } from '../../src/vela/web/static/js/format.js';
 
 test('formatPrice: Türkçe ondalık ve binlik ayırıcı', () => {
@@ -102,4 +102,29 @@ test('quoteChangeText: listedeki günlük değişim; tahvil getirisinde puan far
   assert.strictEqual(quoteChangeText(4.4, 0.1, 'tahvil'), '+0,40');
   assert.strictEqual(quoteChangeText(3.6, -0.1, 'tahvil'), '-0,40');
   assert.strictEqual(quoteChangeText(4.4, null, 'tahvil'), '');
+});
+
+test('G-1196: politika faizi sekizlik adımı yuvarlamaz', async () => {
+  const { fedRange, rateText } = await import('../../src/vela/web/static/js/format.js');
+  assert.strictEqual(rateText(4.125), '4,125');
+  assert.strictEqual(rateText(3.875), '3,875');
+  assert.strictEqual(rateText(36), '36,00');
+  assert.strictEqual(fedRange(4.125), '%4–4,25'); // G-2107: Piyasa bakışı da takvim gibi aralığı yazar
+});
+
+test('G-1472: isoDay saatli tarihte saati korur', async () => {
+  const { isoDay } = await import('../../src/vela/web/static/js/format.js');
+  assert.strictEqual(isoDay('2024-11-29 14:00'), '29.11.2024 14:00');
+  assert.strictEqual(isoDay('2024-11-29'), '29.11.2024');
+  assert.strictEqual(isoDay(''), '');
+});
+
+test('eksi yüzde tek biçimde, yuvarlanınca sıfır olan değer işaretsiz (G-1499)', () => {
+  assert.equal(withPercent(formatPrice(-11.8, 1)), '-%11,8');
+  assert.equal(withPercent(42), '%42');
+  assert.equal(withPercent(-6), '-%6');
+  assert.equal(percent(-0.0001), '%0,0');
+  assert.equal(decimal(-0.001), '0,00');
+  assert.equal(formatPrice(-0.2, 0), '0');
+  assert.equal(formatVolume(1155693598.82, 2), '1,16 Mr');
 });

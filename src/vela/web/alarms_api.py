@@ -4,21 +4,29 @@
 - `POST /api/alarms`: yeni alarm (`fiyat`: op + level; `kosul`: formula; `strateji`: kayıtlı strateji dosyası).
 - `POST /api/alarms/{id}/active` `{"active": bool}`, `DELETE /api/alarms/{id}`.
 - `POST /api/alarms/check`: açık alarmların sembollerinin günlük verisi okunur, yeni tetiklenen günler olay olur.
-  Ekran sayfa açıkken birkaç dakikada bir çağırır. Veri gün sonu (Yahoo, gecikmeli): alarm kapanışa göredir.
+  Ekran sayfa açıkken birkaç dakikada bir çağırır. Veri gün sonu (Yahoo, gecikmeli): alarm kapanışa göredir;
+  piyasa kapanmadan o günün fiyatına bakılmaz (G-1066). Stratejide `emir(...)` varsa olay metni ne olduğunu ve konacak
+  seviyeleri yazar (G-1452, `alarms.order_events`); gün içinde çalışan emir de kapanıştan sonra haber verilir.
 - `GET /api/alarms/events`, `POST /api/alarms/events/seen`.
-Değiştiren istekler sadece kendi sayfamızdan (`check_own_page`). Alarmlar bu bilgisayarda kalır
-(`veri/alarmlar.json`; depo herkese açık olduğu için .gitignore'da).
+Değiştiren istekler sadece kendi sayfamızdan (`check_own_page`). Alarmlar
+`veri/alarmlar.json`da durur (depo herkese açık olduğu için .gitignore'da); girişli hesapla eşitlenir (G-982).
 """
 
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from typing import Callable, Literal
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from vela.data import market_close
+from vela.data.loader import unfinished_days
+from vela.engine.market_rules import restrict_shorts
+from vela.indicators import relative
+from vela.indicators.companions import AlarmLoader
 from vela.web.candles import known_symbol
-from vela.strategies.sandbox import run_strategy_code
+from vela.research import bars
+from vela.strategies.sandbox import LAYERS_REFUSED, companion_options, run_strategy_code
 from vela.ui import alarms, saved_strategies
 import vela.data.fundamentals_pit as fundamentals_pit
 
@@ -32,20 +40,34 @@ class AlarmSpec(BaseModel):
     strategy: str | None = Field(default=None, max_length=120)
     note: str = Field(default="", max_length=200)
     repeat: Literal["her_sefer", "bir_kez"] = "her_sefer"
-    created: date | None = None  # alarm bu günden SONRAKİ kapanışlara bakar; verilmezse bugün
+    created: date | None = None  # alarm bu günden SONRAKİ kapanışlara bakar; verilmezse kesinleşmiş son kapanıştan sonrakilere
 
 
 class Active(BaseModel):
     active: bool
 
 
+def now() -> datetime:
+    return datetime.now(UTC)
+
+
 def _with_text(alarm: dict) -> dict:
-    return {**alarm, "text": alarms.describe(alarm)}
+    return {**alarm, "text": alarms.rule_text(alarm)}
+
+
+def _finished(prices: pd.DataFrame) -> pd.DataFrame:
+    """Kapanışı kesinleşmiş günler (G-1066): gün ortası fiyatı alarm çaldırmaz, o gün kontrol edilmiş de sayılmaz."""
+    waiting = unfinished_days(prices)
+    return prices[prices.index < min(waiting)] if waiting else prices
 
 
 def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame],
                           prefetch: Callable[[list[str]], None] = lambda symbols: None,
-                          check_own_page: Callable[[Request], None]) -> None:
+                          check_own_page: Callable[[Request], None],
+                          today: Callable[[], date] = date.today) -> None:
+    def finished_daily(symbol: str) -> pd.DataFrame:
+        return _finished(read_daily(symbol))
+
     @app.get("/api/alarms")
     def alarm_list() -> dict:
         return {"alarms": [_with_text(a) for a in alarms.list_alarms()], "unseen": alarms.unseen_count()}
@@ -60,10 +82,32 @@ def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
                 saved = saved_strategies.load_strategy(body.strategy or "")
             except (KeyError, OSError, ValueError):
                 raise HTTPException(404, f"Kayıtlı strateji bulunamadı: {body.strategy}") from None
+            # G-1283: bu stratejileri alarm kontrolü çalıştıramaz; alarm kurulsa hiç çalmazdı.
+            if saved_strategies.strategy_timing(saved["code"]) != "kapanis":
+                raise HTTPException(400, "Alarm yalnız kapanışta işlem yapan stratejilerle çalışır; bu strateji açılışta, gün "
+                                         "içinde ya da gecelik işlem yapıyor.")
+            if saved_strategies.uses_layers(saved["code"]):
+                raise HTTPException(400, LAYERS_REFUSED)
+            try:  # G-1773: strateji kendi mumunda izlenir
+                weekly = bars.daily_or_weekly(None, saved["code"]) == bars.WEEKLY
+            except ValueError as exc:
+                raise HTTPException(400, str(exc)) from None
+            if weekly and saved_strategies.uses_orders(saved["code"]):
+                raise HTTPException(400, bars.refusal("kapanis", False, True))
             spec["strategy_name"] = saved["name"]
         created = pd.Timestamp(body.created).to_pydatetime() if body.created else None
+
+        def watch_after() -> str | None:
+            """Piyasa bugün henüz kapanmadıysa dün (G-1203): alarm bugünün kapanışını da izler. Kapandıysa None: kuruluş
+            gününden sonrasına bakar. Saate göre karar verilir; veriye göre verilseydi tatil sonrası ilk gün ile eski
+            veri ayırt edilemezdi (G-1285)."""
+            day = today()
+            return None if market_close.is_final(body.symbol, day, now()) else (day - timedelta(days=1)).isoformat()
+
         try:
-            alarm = alarms.add_alarm(spec, now=created)
+            if alarms.has_same(spec):
+                raise HTTPException(409, "Aynı alarm zaten kurulu ve açık.")
+            alarm = alarms.add_alarm(spec, now=created, watch_after=None if created else watch_after)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         return _with_text(alarm)
@@ -79,23 +123,44 @@ def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         for alarm in active:
             symbol = alarm["symbol"]
             try:
-                code = saved_strategies.load_strategy(alarm["strategy"])["code"] if alarm["kind"] == "strateji" else None
+                try:
+                    code = saved_strategies.load_strategy(alarm["strategy"])["code"] if alarm["kind"] == "strateji" else None
+                except (KeyError, FileNotFoundError):  # silinmiş ya da başka bilgisayarda kayıtlı (G-982)
+                    raise ValueError(f"strateji bu bilgisayarda yok: {alarm.get('strategy_name') or alarm['strategy']}") from None
                 # G-285: koşulda ya da stratejide fk() gibi oran varsa bu alarmın sembolü için finansal veri iner
                 # (bayrak sadece bu okumanın bağlamında; fiyat alarmları indirme yapmaz).
                 need = fundamentals_pit.mentions(alarm.get("formula"), code)
                 if (symbol, need) not in frames:
                     frames[(symbol, need)] = fundamentals_pit.run_with(need, read_daily, symbol)
-                prices = frames[(symbol, need)]
+                prices = _finished(frames[(symbol, need)])
+                # G-1394: bölünme bugünse bütün geçmiş şimdiden yeni ölçekte; bu, bugünün bitmemiş satırından anlaşılır
+                level = alarms.current_level(alarm, frames[(symbol, need)]) if alarm["kind"] == "fiyat" else None
                 if prices.empty:
                     raise ValueError("veri yok")
-                positions = None
+                positions = events = None
                 if code is not None:
-                    positions = run_strategy_code(code, prices, live=True)["positions"]
-                triggers = alarms.trigger_dates(alarm, prices, positions)
+                    weekly = bars.daily_or_weekly(None, code) == bars.WEEKLY
+                    run_code = bars.weekly_single(run_strategy_code, live=True) if weekly else run_strategy_code
+                    result = run_code(code, prices, live=True, orders=True,
+                                      **companion_options(code, symbol, finished_daily))
+                    positions = result["positions"]
+                    if result["orders"] is not None:  # G-1452: stop, kâr al, limit
+                        # Açığa satılamayan hissede kısa sinyal nakittir (sanal portföydeki gibi)
+                        positions, _ = restrict_shorts(positions, symbol)
+                        events = alarms.strategy_events(prices, positions, result["orders"], result["fresh"], symbol)
+                if alarm["kind"] == "kosul":  # G-1500: vix(), genislik(), goreli_guc() başka sembolleri okur
+                    prices = prices.copy(deep=False)
+                    prices.attrs.update(symbol=symbol, timeframe="1d")
+                with relative.use_loader(AlarmLoader(finished_daily)):
+                    found = alarms.trigger_dates(alarm, prices, positions, level, events)
+                triggers = alarms.new_dates(alarm, found, level, events)
             except Exception as exc:  # bir sembolün hatası ötekileri durdurmaz
                 errors[symbol] = f"{getattr(exc, 'detail', None) or exc}"
                 continue
-            alarms.record_check(alarm["id"], prices.index[-1].date().isoformat(), triggers)
+            try:
+                alarms.record_check(alarm["id"], prices.index[-1].date().isoformat(), triggers, level, events)
+            except KeyError:  # kontrol sürerken silinmiş alarm
+                continue
             new_events += len(triggers)
         return {"checked": len(active) - len(errors), "new_events": new_events, "errors": errors,
                 "unseen": alarms.unseen_count()}

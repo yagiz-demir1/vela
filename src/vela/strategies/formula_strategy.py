@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 
 from vela.indicators import formula
-from vela.indicators.external_series import refuse_smoothed
+from vela.indicators.external_series import refuse_smoothed, refuse_without_loader
 from vela.strategies.registry import StrategyDef, register
 
 
@@ -28,6 +28,8 @@ def formula_positions(
 
     refuse_smoothed(giris)
     refuse_smoothed(cikis)
+    refuse_without_loader(giris)
+    refuse_without_loader(cikis)
     fn = formula.evaluate
 
     try:

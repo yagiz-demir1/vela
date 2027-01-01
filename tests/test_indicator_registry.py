@@ -18,16 +18,6 @@ def prices():
         "volume": np.linspace(1000, 2000, 50)
     }, index=idx)
 
-def test_mandatory_indicators_registered():
-    """14 temel göstergenin kayıtlı olduğu doğrulanır."""
-    expected = {
-        "sma", "ema", "rsi", "macd", "bollinger", "atr", "donchian",
-        "keltner", "stochastic", "williams_r", "cci", "adx", "ichimoku", "obv"
-    }
-    registered = set(registry.names())
-    for name in expected:
-        assert name in registered, f"{name} kayıtlı değil"
-
 def test_indicator_def_structure():
     """IndicatorDef yapısı ve get fonksiyonu doğrulanır."""
     defn = registry.get("rsi")

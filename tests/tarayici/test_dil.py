@@ -6,6 +6,8 @@ Metinler kodda Türkçe kalır; `js/i18n.js` sayfadaki yazıları `static/i18n/e
 
 import re
 
+from vela.ui import saved_strategies
+
 LANGUAGE_KEY = "vela.dil"
 TURKISH_LETTERS = "çğıöşüÇĞİÖŞÜ"
 
@@ -77,9 +79,9 @@ def test_choosing_english_translates_the_page_and_is_remembered(app):
     app.page.click("#ayarlar")
     assert app.page.inner_text("#ayarlar-baslik") == "Settings"
     rows = app.page.eval_on_selector_all("#ayarlar-liste .ayar-oge:not([hidden]) .ayar-ad", "es => es.map(e => e.innerText)")
-    assert rows == ["Theme", "Language", "Time", "Start screen", "Data", "AI", "News search", "Backup", "Error log", "About", "Guide"]  # G-185, G-186, G-201
-    assert app.page.inner_text("#ayarlar-deger-dil") == "English"
-    assert app.page.inner_text("#ayarlar-deger-tema") == "Dark"
+    assert rows == ["Interface", "Language", "Data", "Integrations", "Details"]  # G-1660
+    assert app.page.eval_on_selector("#ayarlar-dil", "s => s.selectedOptions[0].text") == "English"
+    assert app.page.eval_on_selector("#ayarlar-tema", "s => s.selectedOptions[0].text") == "Dark"
     # Yeniden açılınca da İngilizce
     app.page.reload()
     wait_for_chart(app, "Volume")
@@ -126,9 +128,9 @@ def test_theme_light_is_translated_by_context(app):
     # "Açık" tema seçeneğinde Light'tır (başka yerlerde başka anlamda kullanılır)
     open_in(app, "en")
     app.page.click("#ayarlar")
-    app.page.click("#ayarlar-liste .ayar-oge[data-bolum='tema']")
+    app.page.click("#ayarlar-liste .ayar-oge[data-bolum='arayuz']")
     options = app.page.eval_on_selector_all("#ayarlar-tema option", "os => os.map(o => o.text)")
-    assert options == ["Dark", "Light", "Same as system"]
+    assert options == ["Dark", "Light", "Midnight blue", "Graphite", "Coffee", "Cream", "Ice blue", "Same as system"]
     assert app.problems == []
 
 
@@ -166,11 +168,14 @@ def test_english_strategy_result_shows_no_turkish_text(app):
 
 def test_english_sweep_and_mix_show_no_turkish_text(app):
     open_in(app, "en")
-    app.strategy_tab("portfoy")
+    app.open_workshop("karma")
     app.page.click("#portfoy-test-et")
-    app.page.wait_for_selector("#portfoy-ozet .kart", timeout=90_000)
-    assert turkish_leftovers(app) == []
-    for name in ("kayitli", "alarm", "bugun", "toplu"):
+    app.page.wait_for_selector("#portfoy-ozet .buyuk-rakam", timeout=90_000)
+    for name in ("tablo", "benzerlik", "notlar"):
+        app.page.click(f"#portfoy-sekmeleri [data-bolum={name}]")
+        assert turkish_leftovers(app) == [], name
+    app.page.click("#sayfa-anasayfa")
+    for name in ("kayitli", "alarm", "toplu"):
         app.strategy_tab(name)
         assert turkish_leftovers(app) == [], name
     # G-844: grafik altındaki Tarama kalktı; parametre aramasının sonuçları ve sağlamlık haritası İngilizce
@@ -233,18 +238,20 @@ def test_english_market_overview_and_scanner(app):
     open_in(app, "en")
     app.open_market("piyasa")
     app.page.wait_for_selector("#piyasa-gruplari .piyasa-tablosu tbody tr")
+    app.page.click('#piyasa-grup-sekmeleri button[data-grup="tahvil"]')  # G-1675: faiz kartları bu sekmede
     app.page.wait_for_selector(".faiz-karti .ayrinti")
     assert turkish_leftovers(app) == []
     heads = app.page.eval_on_selector_all(".piyasa-tablosu[data-grup]:first-of-type th", "es => es.map(e => e.innerText)")
-    assert heads[0] in ("Indices", "Currencies", "Commodities", "Bond yields")
-    assert heads[1:9] == ["Name", "Last", "1D", "1W", "1M", "3M", "YTD", "1Y"]
+    assert heads[0:8] == ["Name", "Last", "1D", "1W", "1M", "3M", "YTD", "1Y"]
     assert app.page.locator(".faiz-karti .ad", has_text="Policy rate · Turkey (CBRT)").count() == 1
     app.open_market("tarayici")
-    app.page.click('#tarama-ornekleri button:has-text("Above the 200-day average")')
+    app._wait("() => document.querySelectorAll('#tarama-evren option').length > 0", None, 10_000, "Evren yok")
     app.page.select_option("#tarama-evren", "Emtia")
-    app.page.click("#tarama-baslat")
+    app.page.click("#tarama-gelismis-ac")  # G-2010: adlar ve açıklamalar da İngilizce
+    assert turkish_leftovers(app) == []
+    app.page.click('#tarama-amaclar button:has-text("Rising over the long term")')
     app.page.wait_for_function("() => document.getElementById('tarama-durum').dataset.durum === 'tamam'", timeout=60_000)
-    assert "symbols meet the condition on the last bar" in app.page.inner_text("#tarama-durum")
+    assert "close of" in app.page.inner_text("#tarama-ozet")
     assert turkish_leftovers(app) == []
     assert app.problems == []
 
@@ -267,28 +274,51 @@ def test_english_data_health_page(app):
 def test_english_economic_calendar(app):
     open_in(app, "en")
     app.page.click("#sayfa-haberler")
-    app.page.wait_for_selector("#takvim-yaklasan tbody tr td.gun")
+    app.page.wait_for_selector("#takvim-liste .takvim-satir[data-olay]")
     assert turkish_leftovers(app) == []
-    days = app.page.eval_on_selector_all("#takvim-yaklasan td.gun, #takvim-gecmis td.gun", "es => es.map(e => e.innerText)")
+    days = app.page.eval_on_selector_all("#takvim-liste .takvim-gun", "es => es.map(e => e.innerText).filter(Boolean)")
     assert days and all(day[:3] in ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun") for day in days)
-    periods = app.page.eval_on_selector_all("#takvim-gecmis td.donem", "es => es.map(e => e.innerText)")
+    assert app.page.locator("#takvim .takvim-olay", has_text="Fed rate decision").count() >= 1
+    app.page.click("#takvim-gecmis")
+    periods = app.page.eval_on_selector_all("#takvim-liste .takvim-donem", "es => es.map(e => e.innerText)")
     assert any(period.startswith(("Oct ", "Nov ")) for period in periods)
-    assert app.page.locator("#takvim td.olay", has_text="Fed rate decision").count() >= 1
+    app.page.click("#takvim-liste [data-olay='us_tufe']")
+    assert app.page.inner_text(".takvim-ayrinti-ust a") == "Official page"
+    assert app.page.inner_text(".takvim-ayrinti-ust b") == "3.1%"
+    assert turkish_leftovers(app) == []
     assert app.problems == []
 
 
 def test_english_financials_tab(app):
     open_in(app, "en")
     app.page.goto(app.base_url + "#THYAO.IS/finansallar")
-    app.page.wait_for_selector("#finansal-ozet .kart")
-    assert turkish_leftovers(app) == []
-    assert app.page.locator("#finansal-ozet .kart", has_text="Market cap").count() == 1
+    app.page.wait_for_selector("#egilim-grafik svg")
+    assert app.page.locator("#finansal-ozet .rakam", has_text="Market cap").count() == 1
+    assert app.page.inner_text("#finansal-birim") == "million $"
+    app.page.click("#finansal-tablo .kalem-dugmesi")
+    app.page.click("#karsilastir")
+    app.page.wait_for_selector("#karsilastirma-tablo tbody tr")
+    for key in ("tutar", "marj", "fd_favok", "peg"):  # açık grafiğin yazıları ve "?" ipuçları (kapalıyken de)
+        app.page.click(f'#finansal-ozet [data-grafik="{key}"]')
+        assert turkish_leftovers(app) == []
+        tips = " ".join(app.page.locator("#finansallar .soru-metin").all_text_contents())
+        assert [c for c in tips if c in TURKISH_LETTERS] == [], tips
+    app.page.click('#finansal-para [data-para="kendi"]')
     assert app.page.inner_text("#finansal-birim") == "billion ₺"
+    assert turkish_leftovers(app) == []
     app.page.click('#finansal-kontroller button[data-donem="quarterly"]')
     app.page.wait_for_function("() => /\\d{4} Q[1-4]/.test(document.getElementById('finansal-tablo').innerText)")
     assert turkish_leftovers(app) == []
-    app.page.goto(app.base_url + "#XU100.IS/finansallar")
-    app.page.wait_for_function("() => document.getElementById('finansal-mesaj').innerText === 'No financial statements for an index.'")
+    app.page.goto(app.base_url + "#GC%3DF/finansallar")
+    app.page.wait_for_function("() => document.getElementById('finansal-mesaj').innerText === 'No financial statements for a commodity.'")
+    app.page.goto(app.base_url + "#^GDAXI/finansallar")  # G-1620: endekste finansal yerine bileşenler sayfası
+    app.page.wait_for_function("() => document.getElementById('endeks-kaynak').innerText.startsWith('Weights: holdings')"
+                               " && document.getElementById('endeks-durum').dataset.durum === 'tamam'", timeout=60_000)
+    shown = app.page.eval_on_selector_all("#endeks-sayfasi :not([translate=no])", """es => es.flatMap(e => [e.title ?? '',
+      ...[...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent)])""")
+    for name in sorted(company_names(app), key=len, reverse=True):
+        shown = [text.replace(name, "") for text in shown]
+    assert [text for text in shown if any(c in TURKISH_LETTERS for c in text)] == []
 
 
 def test_english_first_run_guide(fresh_app):
@@ -297,189 +327,17 @@ def test_english_first_run_guide(fresh_app):
     app.page.add_init_script(f"localStorage.setItem('{LANGUAGE_KEY}', 'en')")
     app.open()
     app.page.wait_for_selector("#rehber", state="visible")
-    app.page.wait_for_function("() => document.getElementById('rehber-baslik').textContent === 'Welcome to Adiutorius'")
+    app.page.wait_for_function("() => document.getElementById('rehber-baslik').textContent === 'Welcome to Velmast'")
     assert "not investment advice" in app.page.inner_text("#rehber-metin")
     assert app.page.inner_text("#rehber-gec") == "Skip"
     titles = ("Data: pick a symbol", "First strategy: pick a rule", "First test", "Screener",
               "Strategy workshop: result history", "Strategy workshop: backtest",
-              "Strategy workshop: parameter search", "Strategy workshop: cross test", "How do relationship statistics work?",
-              "Relationship statistics: question and chain")
+              "Strategy workshop: parameter search", "Strategy workshop: cross test")
     for title in titles:
         app.page.click("#rehber-ileri")
         app.page.wait_for_function(f"() => document.getElementById('rehber-baslik').textContent === '{title}'")
         assert not any(c in TURKISH_LETTERS for c in app.page.inner_text("#rehber"))
     assert app.page.inner_text("#rehber-ileri") == "Finish"
-    assert app.problems == []
-
-
-# --- G-160e: nedensellik -------------------------------------------------------------------------------------------------
-
-
-def test_english_causal_page_shows_no_turkish_text(app):
-    from test_nedensellik import BANKA, ENERJI, _write_panel
-
-    # G-427: "vekil ölçü" notu; G-471: büyük hareket; G-472: sonraki günler metinleri de çevrilir
-    _write_panel(geopolitics=True, shake=True, aftermath=True)
-    open_in(app, "en")
-    app.open_workshop("nedensellik")
-    app.page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Data: 2001')")
-    app.page.wait_for_function("() => document.querySelectorAll('#nd-adimlar .nd-adim').length === 2")
-    assert turkish_leftovers(app) == []
-    assert app.page.get_attribute("#nd-tek-hedef-ara", "placeholder") == "search…"  # G-473: listede arama kutusu
-    assert app.page.get_attribute("#nd-tek-hedef-ara", "aria-label") == "Search the list"
-    for question, expected in (("Petrol düşerse BIST 100 ne olur?", "Event effect"), ("BIST 100", "corrected together"),
-                               ("BIST 100 için güncel durum", "News search is off")):  # G-424: soru kutusunun cevapları
-        app.page.fill("#nd-tek-metin", question)
-        app.page.click("#nd-tek-sor")
-        app.page.wait_for_function("(text) => document.querySelector('#nd-tek-sonuc').textContent.includes(text)", arg=expected)
-        for box in app.page.locator("#nd-tek-sonuc details").all():
-            box.locator("summary").click()
-        assert turkish_leftovers(app) == []
-    app.page.fill("#nd-tek-metin", "OPEC petrol üretimini kısıyor")  # G-474: haberden zincir kipinin metinleri
-    app.page.click("#nd-tek-zincir")
-    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('Chain from news')")
-    assert "The predicted series' own move" in app.page.inner_text("#nd-tek-sonuc")  # petrolün kendi hareketi ölçülmez
-    assert "No probability is computed" in app.page.inner_text("#nd-tek-sonuc")
-    assert "logged for the forward test" in app.page.inner_text("#nd-tek-sonuc")  # G-475: tahmin kayda geçer
-    assert "Main prediction" in app.page.inner_text("#nd-tek-sonuc .nd-zincir-kart >> nth=0")
-    assert turkish_leftovers(app) == []
-    app.page.fill("#nd-tek-metin", "BIST 100 için güncel durum")
-    app.page.check("#nd-tek-haber")
-    app.page.click("#nd-tek-sor")  # G-477: varsayılan kaynak RSS başlıkları
-    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('News headlines scanned')")
-    assert "Unreadable sources:" in app.page.inner_text("#nd-tek-sonuc .nd-tek-arama")
-    assert "Headlines scanned: economy 3, politics and world 0." in app.page.inner_text("#nd-tek-sonuc .nd-tek-arama")  # G-481
-    assert "Pages of important headlines read: 1 of 2 pages could be read." in app.page.inner_text("#nd-tek-sonuc .nd-tek-arama")
-    marks = app.page.locator("#nd-tek-sonuc .nd-tek-dayanak")  # G-478: sayfa okundu / sadece başlık
-    assert marks.all_inner_texts() == ["page read", "headline only"]
-    assert "could not be read" in marks.nth(1).get_attribute("title") and "not stored" in marks.nth(0).get_attribute("title")
-    assert turkish_leftovers(app) == []
-    app.page.click("#nd-tek-sor")
-    app.page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('within the last 3 hours')")
-    assert app.page.inner_text("#nd-tek-yeniden") == "Scan again" and turkish_leftovers(app) == []
-    app.page.select_option("#nd-tek-kaynak", "google")  # G-470: Google aramalı cevap, arama zamanı ve "Search again"
-    for expected in ("News search done", "in the last 24 hours"):
-        app.page.click("#nd-tek-sor")
-        app.page.wait_for_function("(text) => document.querySelector('#nd-tek-sonuc').textContent.includes(text)", arg=expected)
-        assert "Search time:" in app.page.inner_text("#nd-tek-sonuc .nd-tek-arama")
-        assert turkish_leftovers(app) == []
-    assert app.page.inner_text("#nd-tek-yeniden") == "Search again"
-    app.page.fill("#nd-tek-metin", "")
-    assert app.page.inner_text("#nd-eski-ac") == "More sections ▾"  # G-480: Zincir içindeki "Advanced" ile karışmaz
-    app.page.click("#nd-eski-ac")  # eski bölümler "More sections" altında
-    app.page.click("#nedensellik .alt-sekme[data-bolum='kayit']")  # G-470: haber kaydı tablosu
-    app.page.wait_for_selector("#nd-haber-kayit table tbody tr")
-    assert "searches logged in total" in app.page.inner_text("#nd-haber-kayit")
-    app.page.wait_for_selector("#nd-zincir-tahmin table tbody tr")  # G-475: zincir tahminleri tablosu
-    predictions = app.page.inner_text("#nd-zincir-tahmin")
-    assert "trading days left" in predictions and "A verdict needs at least 30 main predictions" in predictions
-    assert "No main prediction has reached its horizon yet." in predictions
-    assert turkish_leftovers(app) == []
-    app.page.click("#nedensellik .alt-sekme[data-bolum='zincir']")
-    assert app.page.inner_text("#nd-neden option[value='jeopolitik:gpr_eylem']") == "Geopolitical risk – acts (GPR)"  # G-480
-    app.page.select_option("#nd-neden", "jeopolitik:gpr_eylem")
-    assert app.page.locator("#nd-neden-yon option").all_inner_texts() == ["easing (sharpest 10% fall)", "spike (sharpest 10% rise)",
-                                                                  "both (spike + easing)"]
-    app.page.select_option("#nd-neden", "close:BZ=F")
-    app.page.click("#nd-oto")  # G-371: sade zincir sonucu da çevrilir
-    app.page.wait_for_function("() => document.querySelector('#nd-oto-sonuc').textContent.includes('candidates screened')")
-    assert turkish_leftovers(app) == []
-    app.page.click("#nedensellik .alt-sekme[data-bolum='derin']")  # G-372: derin arama sonucu da çevrilir
-    app.page.click("#nd-derin")
-    app.page.wait_for_function("() => document.querySelector('#nd-derin-sonuc').textContent.includes('Verdicts')", timeout=60000)
-    assert turkish_leftovers(app) == []
-    app.page.click("#nedensellik .alt-sekme[data-bolum='zincir']")
-    app.page.click("#nd-gelismis > summary")
-    steps = app.page.locator("#nd-adimlar .nd-adim")
-    steps.nth(0).locator(".nd-sutun").select_option(ENERJI)
-    steps.nth(0).locator(".nd-yon").select_option("down")
-    steps.nth(1).locator(".nd-sutun").select_option(BANKA)
-    app.page.click("#nd-test")
-    app.page.wait_for_selector("#nd-sonuc .nd-kart")
-    card = app.page.inner_text("#nd-sonuc .nd-kart")
-    assert "2000–2017 (discovery)" in card and "Chance correction" in card and "BIST/Energy" in card
-    assert app.page.inner_text("#nd-sonuc .nd-ozet").startswith("In the discovery period (2000–2017)")
-    for button, result in (("#nd-degisim", "#nd-degisim-sonuc"), ("#nd-ters", "#nd-ters-sonuc"),
-                           ("#nd-ortak", "#nd-ortak-sonuc")):
-        app.page.click(button)
-        app.page.wait_for_selector(f"{result} .nd-kart")
-        assert turkish_leftovers(app) == [], button
-    app.page.click("#nedensellik .alt-sekme[data-bolum='gemini']")
-    app.page.fill("#nd-soru", "Petrol sektörleri nasıl etkiler?")
-    app.page.click("#nd-oner")
-    app.page.wait_for_selector("#nd-oneri-sonuc .nd-kart")
-    assert turkish_leftovers(app) == []  # Gemini'nin yazdığı mekanizma veridir (çevrilmez, sayılmaz)
-    app.page.click("#nedensellik .alt-sekme[data-bolum='sert']")
-    app.page.select_option("#nd-sert-sutun", "close:XU100.IS")
-    app.page.fill("#nd-sert-bas", "2020-01-01")
-    app.page.check("#nd-sert-haber")
-    app.page.click("#nd-sert")
-    app.page.wait_for_selector("#nd-sert-sonuc table tbody tr")
-    sharp = app.page.inner_text("#nd-sert-sonuc")
-    assert "Headlines: 3 new headlines (3 in total) · 2 from the private archive · KAP and NSM were read." in sharp
-    assert "sharp days" in sharp
-    assert turkish_leftovers(app) == []
-    app.page.click("#nedensellik .alt-sekme[data-bolum='soru']")  # G-425: belirgin cevap ileri teste yazılır
-    app.page.fill("#nd-tek-metin", "Petrol düşerse ne olur?")
-    app.page.select_option("#nd-tek-hedef", ENERJI)
-    app.page.click("#nd-tek-sor")
-    # önceki (güncel durum) cevabında da izleme notu olabilir: yeni cevap "Event effect" kipiyle ayırt edilir
-    app.page.wait_for_function("() => ['Event effect', 'tracked in the forward test'].every((text) => document.querySelector('#nd-tek-sonuc').textContent.includes(text))")
-    assert turkish_leftovers(app) == []
-    app.page.click("#nedensellik .alt-sekme[data-bolum='kayit']")
-    app.page.wait_for_selector("#nd-karne table tbody tr")
-    assert "Your chains" in app.page.inner_text("#nd-karne")
-    # tabloda önceki sorulardan büyüklük tahminleri zaten var: yeni yön tahmininin satırı beklenir
-    app.page.wait_for_function("() => document.querySelector('#nd-olay-ileri').textContent.includes('rises less often than usual')")
-    assert "moves big more often than usual" in app.page.inner_text("#nd-olay-ileri")  # G-471: büyüklük tahmini
-    assert "following 1 days" in app.page.inner_text("#nd-olay-ileri")  # G-472: sonraki günler tahmini
-    app.page.wait_for_function("() => document.querySelector('#nd-karne').textContent.includes('Event predictions:')")
-    assert turkish_leftovers(app) == []
-    assert app.problems == []
-
-
-def test_english_causal_sections_show_no_turkish_text(app):
-    """G-479: Sektör / Makro / Hisse bölümlerinin düğmeleri, tabloları ve notları da çevrilir."""
-    from test_nedensellik import _write_panel
-
-    _write_panel()
-    open_in(app, "en")
-    app.open_workshop("nedensellik")
-    page = app.page
-    page.wait_for_function("() => document.querySelector('#nd-veri').textContent.startsWith('Data: 2001')")
-    page.wait_for_function("() => !document.querySelector('#nd-tek-sor').disabled")
-    assert page.locator("#nedensellik .nd-kisim").all_inner_texts() == ["Sector", "Macro", "Stock"]
-    page.click(".nd-kisim[data-kisim='sektor']")
-    page.wait_for_function("() => document.querySelectorAll('#nd-kisim-olay option').length > 1")
-    assert page.locator("#nd-kisim-olay option").first.inner_text() == "Current events (last two weeks and news)"
-    assert "every sector of the market you pick" in page.inner_text("#nd-kisim-aciklama")
-    assert turkish_leftovers(app) == []
-    page.select_option("#nd-kisim-olay", "sert_dusus:BZ=F")
-    page.click("#nd-kisim-goster")
-    page.wait_for_selector("#nd-tek-sonuc .nd-kisim-ozet")
-    text = page.inner_text("#nd-tek-sonuc")
-    assert "1 event types were measured against 2 series: 12 measurements corrected together" in text
-    assert "is not independent evidence" in text
-    assert page.locator("#nd-tek-sonuc .kucuk-baslik").all_text_contents() == ["Clear findings"]
-    assert turkish_leftovers(app) == []
-    page.click(".nd-kisim[data-kisim='makro']")
-    page.select_option("#nd-kisim-olay", "")
-    page.check("#nd-tek-haber")
-    page.click("#nd-kisim-goster")
-    page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('Market indicators')")
-    assert "Scanned news" in page.locator("#nd-tek-sonuc .kucuk-baslik").all_text_contents()
-    assert "Not in the list" in page.inner_text("#nd-tek-sonuc table.nd-kisim-haber")
-    for box in page.locator("#nd-tek-sonuc details").all():
-        box.locator("summary").first.click()
-    assert turkish_leftovers(app) == []
-    page.click(".nd-kisim[data-kisim='hisse']")
-    page.click("#nd-kisim-goster")
-    page.wait_for_function("() => document.querySelector('#nd-durum').textContent.includes('Pick a stock.')")
-    page.select_option("#nd-kisim-hisse", "close:XU100.IS")
-    page.click("#nd-kisim-goster")
-    page.wait_for_function("() => document.querySelector('#nd-tek-sonuc').textContent.includes('Picked in the Stock section')")
-    assert page.locator("#nd-tek-sonuc details", has_text="Every event type that affects this stock").count() == 1
-    assert turkish_leftovers(app) == []
     assert app.problems == []
 
 
@@ -510,26 +368,10 @@ def test_turkish_number_format_is_unchanged(app):
 
 def test_english_numbers_inside_server_text_are_converted(app):
     open_in(app, "en")
-    app.page.evaluate("() => { document.getElementById('durum').textContent = 'Fark testi p = 0,337. İki oran testi, kümelenme düzeltmeli (doğrudan yol olasılığı, önce / sonra; önceki dönem zincir süresi kadar erken biter). Tarih veriye bakılarak seçildiyse p-değeri iyimserdir.'; }")
-    app.page.wait_for_function("() => document.getElementById('durum').textContent.startsWith('Difference test p = 0.337.')")
+    app.page.evaluate("() => { document.getElementById('durum').textContent = 'Al-tut\\'a göre Sharpe farkı 0,12 (p = 0,337): Fark şanstan ayırt edilemiyor.'; }")
+    app.page.wait_for_function("() => document.getElementById('durum').textContent.startsWith('Sharpe difference vs buy & hold 0.12 (p = 0.337): ')")
     app.page.evaluate("() => { document.getElementById('durum').textContent = 'Mumların %12,5\\'i düz (açılış = yüksek = düşük = kapanış): veri seyrek ya da bayat olabilir.'; }")
     app.page.wait_for_function("() => document.getElementById('durum').textContent.startsWith('12.5% of bars are flat')")
-    assert app.problems == []
-
-
-def test_page_tells_the_server_its_language_for_gemini(app):
-    """G-215: English seçiliyse her sunucu isteği `X-Vela-Dil: en` taşır (Gemini İngilizce cevaplar); Türkçede yok."""
-    seen = []
-    app.page.on("request", lambda r: seen.append((r.url, r.headers.get("x-vela-dil"))) if "/api/" in r.url else None)
-    for language, expected in (("en", {"en"}), ("tr", {None})):
-        app.page.goto(app.base_url)
-        app.page.wait_for_load_state("networkidle")  # önceki dildeki sayfanın istekleri bitsin
-        app.page.evaluate("([key, value]) => localStorage.setItem(key, value)", [LANGUAGE_KEY, language])
-        seen.clear()
-        app.page.goto(app.base_url)
-        wait_for_chart(app, {"en": "Volume", "de": "Volumen"}.get(language, "Hacim"))
-        assert any("/api/candles" in url for url, _ in seen)
-        assert {header for _, header in seen} == expected, seen
     assert app.problems == []
 
 
@@ -549,11 +391,7 @@ def test_choosing_german_translates_the_page_and_formats_numbers(app):
     assert app.page.get_attribute("#sembol-ara", "placeholder") == "Symbol suchen"
     app.page.click("#ayarlar")
     assert app.page.inner_text("#ayarlar-baslik") == "Einstellungen"
-    assert app.page.inner_text("#ayarlar-deger-dil") == "Deutsch"
-    # Gemini'ye giden istekler dili bildirir
-    with app.page.expect_request(lambda r: r.url.endswith("/api/symbols")) as request:
-        app.page.evaluate("() => fetch('/api/symbols')")
-    assert request.value.headers.get("x-vela-dil") == "de"
+    assert app.page.eval_on_selector("#ayarlar-dil", "s => s.selectedOptions[0].text") == "Deutsch"
     assert app.problems == []
 
 
@@ -586,12 +424,42 @@ def test_english_headlines_source_names_are_translated(app):
     open_in(app, "en")
     app.page.click("#sayfa-haberler")
     app.page.click("#sayfa-basliklar")
-    app.page.wait_for_function(f"() => document.querySelector('#basliklar-kaynak').options.length === {len(news.SOURCES) + 1}")
     app.page.wait_for_function("() => document.querySelectorAll('#basliklar-tablosu tbody tr[data-kaynak]').length === 4")
-    names = app.page.eval_on_selector_all("#basliklar-kaynak option, #basliklar-tur option", "es => es.map(e => e.textContent)")
+    app.page.click("#basliklar-kaynak")
+    app.page.wait_for_function(f"() => document.querySelectorAll('#basliklar-panel [data-kod]').length === {len(news.SOURCES)}")
+    names = app.page.eval_on_selector_all("#basliklar-panel [data-kod] > span, #basliklar-tur span", "es => es.map(e => e.textContent)")
     assert [name for name in names if any(c in TURKISH_LETTERS for c in name)] == []
     assert "Fed press releases" in names
-    cells = app.page.eval_on_selector_all("#basliklar-tablosu tbody td.soluk-not", "es => es.map(e => e.textContent)")
-    assert [cell for cell in cells if any(c in TURKISH_LETTERS for c in cell)] == []
+    cells = app.page.eval_on_selector_all("#basliklar-tablosu tbody td.kaynak", "es => es.map(e => e.textContent)")
+    assert len(cells) == 4 and [cell for cell in cells if any(c in TURKISH_LETTERS for c in cell)] == []
+    app.page.click('[data-baslik-gorunumu="kaynaklar"]')  # G-1990
+    app.page.wait_for_selector("#kaynak-tablosu tr[data-kod]")
     assert turkish_leftovers(app) == []
+    assert app.problems == []
+
+
+def test_english_and_german_order_alarm_events_show_no_turkish_text(app):
+    """G-1452: emirli stratejinin alarm olayı (seviyeler, dolan emir) sunucudan Türkçe gelir, sayfada çevrilir."""
+    saved = saved_strategies.save_strategy(
+        '@strateji(ad="Order demo")\ndef d(f, g, p):\n    ust = f.close > g.sma(5)\n'
+        '    return ust, ~ust, emir(stop=2, kar_al=3, takip=2.5, limit=1, limit_gun=3)\n')["file"]
+    open_in(app, "en")
+    status = app.page.evaluate("""async (strategy) => (await fetch('/api/alarms', {method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({symbol: 'AAPL', kind: 'strateji', strategy, created: '2026-06-01'})})).status""", saved)
+    assert status == 200
+    app.page.click("#sekme-alarm")
+    app.page.click("#alarm-kontrol")
+    app.page.wait_for_function("() => document.getElementById('alarm-olaylari').innerText.includes('limit buy filled')")
+    text = app.page.inner_text("#alarm-olaylari")
+    limit_only = "AAPL: Order demo stratejisi · limitli alım emri 99,00 · 5 işlem günü bekler"  # süreyle biten metin
+    app.page.evaluate("(text) => { document.getElementById('durum').textContent = text; }", limit_only)
+    app.page.wait_for_function("() => document.getElementById('durum').textContent === "
+                               "'AAPL: Order demo strategy · limit buy order 99.00 · valid for 5 trading days'", timeout=5_000)
+    assert "AAPL: Order demo strategy" in text and "if filled, trailing stop 2.5%" in text and "valid for 3 trading days" in text
+    assert turkish_leftovers(app) == []
+    open_in(app, "de")
+    app.page.click("#sekme-alarm")
+    app.page.wait_for_function("() => document.getElementById('alarm-olaylari').innerText.includes('Limit-Kauf ausgeführt')")
+    assert not re.search("[çğışÇĞİŞ]|limitli|kapanışta|dolarsa", app.page.inner_text("#alarm-olaylari"))
     assert app.problems == []

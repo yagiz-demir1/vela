@@ -1,4 +1,4 @@
-"""Araştırma ajanı için Gemini önericisi (G-098): istek ve geçmişten aday Python stratejileri ister.
+"""Gemini istemcisi (G-098): sunucudaki haber sınıflaması kullanır (`vela.causal`). Kullanıcının programı G-1781'den beri çağırmaz.
 
 Günlük kota dolunca sıradaki modele, ücretsiz
 modeller bitince ücretli anahtara geçilir (Yağız, 05.12). Ücretli kredi bitince `QuotaExhausted`. Hiçbir mesajda
@@ -12,7 +12,6 @@ import re
 import time
 import urllib.error
 import urllib.request
-from contextvars import ContextVar
 from datetime import date
 
 import vela.indicators.builtin  # noqa: F401  (göstergeler kayıt sistemine eklenir)
@@ -20,17 +19,10 @@ from vela.research import cost
 from vela.data.fundamentals_pit import RATIOS
 from vela.indicators import registry
 from vela.indicators.external_series import SMOOTHED_SERIES
-from vela.strategies.sandbox import ALLOWED_IMPORTS, FORBIDDEN_NAMES
 
 API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 DEFAULT_MODELS = ["gemini-3.8-flash", "gemini-3-flash-preview", "gemini-3.7-flash", "gemini-3.5-flash"]
 DEFAULT_PAID_MODEL = "gemini-3.8-flash"
-# Güçlü model (G-153, Yağız 10.12): sadece ücretli anahtarla; `VELA_GUCLU_MODEL` ile değişir. Ücretsiz kotası yok.
-DEFAULT_STRONG_MODEL = "gemini-3.1-pro-preview"
-# G-811 (Yağız 18.12): istek başına 10 aday; önerme isteğinde düşünme "low" (reddeden modelde düzeysiz) ve 10 kod sığsın
-# diye daha geniş çıktı sınırı. Cevap yine sınırda kesilirse grup ikiye bölünüp yeniden sorulur (`propose`).
-PROPOSE_THINKING = "low"
-PROPOSE_OUTPUT_TOKENS = 16384
 BILLING_WORDS = ("billing", "prepay", "credit")
 # G-800: aylık harcama sınırı dolan proje her modelde ayrıntısız 429 döner ("... exceeded its monthly spending cap
 # ... manage your project spend cap"); beklemekle geçmez.
@@ -54,28 +46,6 @@ FLEX_WORDS = ("service_tier", "service tier", "servicetier", "flex")  # katmanı
 SERVER_MARGIN = 5  # `X-Server-Timeout` istemcinin bekleme süresinden bu kadar kısa: sunucu önce vazgeçsin
 BUDGET_MIN = 30  # süre bütçesinden bundan az kaldıysa yeni istek gönderilmez
 LATE = "Flex cevabı {seconds} saniyede gelmedi; yeniden sorulmadı, iş bekliyor."
-CODE_BLOCK = re.compile(r"```(?:python|py)?[ \t]*\n(.*?)```", re.S)
-
-# Cevap dili (G-215, Yağız 11.12): arayüz English seçiliyse Gemini'nin yazdığı metinler de İngilizce gelir. Sayfa dili
-# her istekte `X-Vela-Dil` başlığıyla gönderir; `vela.web.answer_language` onu isteğin süresince buraya yazar.
-# `GeminiProposer` kurulurken dili alır (arka plandaki araştırma iş parçacığı da kurulduğu isteğin dilinde sürer).
-# Türkçede istek hiç değişmez: istemler zaten Türkçe cevap ister.
-ANSWER_LANGUAGE: ContextVar[str] = ContextVar("vela_answer_language", default="tr")
-LANGUAGES = ("tr", "en", "de")
-ENGLISH_RULE = ("The user reads the app in English. Write every human-readable text in your answer (reasons, "
-                "mechanisms, explanations, summaries, code comments) in English, even where the prompt asks for "
-                "Turkish. Keep JSON keys, column names, symbols, ids and code exactly as given. Write numbers in "
-                "English style (decimal point, percent sign after the number, e.g. 15.9%) and without thousands "
-                "separators.")
-# G-450 (Yağız 12.12): Almanca arayüzde Gemini Almanca yazar; sayılar Almanca biçimde (ondalık virgül, "15,9 %").
-GERMAN_RULE = ("The user reads the app in German (Deutsch). Write every human-readable text in your answer (reasons, "
-               "mechanisms, explanations, summaries, code comments) in German, even where the prompt asks for "
-               "Turkish. Use standard German finance terms (Backtest, Rendite, Drawdown, Sharpe-Ratio, KGV, "
-               "Kausalität). Keep JSON keys, column names, symbols, ids and code exactly as given. Write numbers in "
-               "German style (decimal comma, a space and the percent sign after the number, e.g. 15,9 %) and "
-               "without thousands separators.")
-# Dil → (istemdeki "Türkçe" yerine yazılan, sistem talimatı)
-LANGUAGE_RULES = {"en": ("İngilizce (English)", ENGLISH_RULE), "de": ("Almanca (Deutsch)", GERMAN_RULE)}
 
 
 class QuotaExhausted(RuntimeError):
@@ -91,11 +61,6 @@ class Unreachable(ModelError):
     ulaşmakta. Haber taraması bunu "model yok" sayar ve başlıkları bekletir (G-800)."""
 
 
-def extract_codes(text: str) -> list[str]:
-    """Cevaptaki kod bloklarından `@strateji` içerenler."""
-    return [block.strip() for block in CODE_BLOCK.findall(text) if "@strateji" in block]
-
-
 def indicator_guide() -> str:
     """Kayıtlı göstergelerin kısa tarifi: çağrı biçimi, varsayılanlar ve çıktılar."""
     lines = []
@@ -109,69 +74,6 @@ def indicator_guide() -> str:
         result = "seri" if len(outputs) == 1 else f"tablo; sütunlar: {', '.join(outputs)}"
         lines.append(f"- g.{name}({params}) → {result}" + (f"  ({definition.title})" if definition.title else ""))
     return "\n".join(lines)
-
-
-FORMAT = '''Kod biçimi (başka biçim kabul edilmez):
-
-```python
-@strateji(ad="Kısa açıklayıcı ad", parametreler={"pencere": 20}, yon="uzun")
-def kurallar(f, g, p):
-    ort = g.sma(p.pencere)
-    giris = f.close > ort
-    cikis = f.close < ort
-    return giris, cikis
-```
-
-- f: fiyatlar (f.open, f.high, f.low, f.close, f.volume; günlük pandas serileri). f.close temettü ve bölünmeye göre düzeltilmiştir; o gün işlem gören fiyat seviyesi gerekirse (ör. "fiyat 100'ün üstünde") f.raw_close.
-- g: göstergeler (aşağıdaki liste; fiyat tablosundan hesaplanır, parametreler sırayla ya da adıyla verilir).
-- p: parametreler (`parametreler` sözlüğündeki adlarla, ör. p.pencere).
-- Fonksiyon (giriş, çıkış) döndürür: ikisi de fiyatla aynı uzunlukta True/False (bool) pandas serisi.
-  Giriş günü pozisyon açılır, çıkış günü kapanır; ikisi aynı gün True ise giriş geçerlidir.
-- yon: "uzun" (alım) ya da "kisa" (açığa satış).
-- İzinli içe aktarmalar: {imports}. Yasak adlar: {forbidden}.
-- Geleceğe bakma yasak: shift(-1) gibi ileri kaydırma, center=True pencere, bütün seriyi kullanan ölçek (ör. tüm
-  verinin ortalaması) kullanma. Her gün sadece o güne kadarki veriyi kullan. Bu, ayrıca otomatik test edilir.
-'''
-
-
-def _history_lines(history: list[dict]) -> str:
-    if not history:
-        return "Henüz aday yok."
-    lines = []
-    for number, item in enumerate(history, 1):
-        if item.get("error"):
-            lines.append(f"{number}. HATA ({item.get('name') or 'adsız'}): {item['error']}")
-            continue
-        lines.append(
-            f"{number}. {item['name']}: Sharpe {item['sharpe']}, toplam getiri {item['total_return']} "
-            f"(al-tut {item['benchmark_return']}), işlem {item['trades']}, kayan pencerede al-tut'tan iyi "
-            f"{item['windows_beaten']}" + (", GELECEĞE BAKIYOR (geçersiz)" if item.get("lookahead") else ""))
-    return "\n".join(lines)
-
-
-def build_prompt(request: str, history: list[dict], count: int, conditions: str = "") -> str:
-    """Modelin göreceği istem (Türkçe). `conditions`: test koşulları (işlem zamanı, nakit faizi…); boşsa yazılmaz."""
-    condition_text = f"Test koşulları:\n{conditions}\n\n" if conditions else ""
-    guide = FORMAT.replace("{imports}", ", ".join(ALLOWED_IMPORTS)).replace("{forbidden}", ", ".join(FORBIDDEN_NAMES))
-    return f"""Sen bir nicel strateji araştırmacısısın. Kullanıcının araştırma isteğine uygun, günlük veride işlem yapan
-alım-satım stratejileri yazıyorsun. Her strateji bir varlık evreninde eşit ağırlıklı portföy olarak, eşit ağırlıklı
-al-tut'la karşılaştırılır; sadece geliştirme döneminde test edilir. Çok deneme yapıldığı için sonuçlar şans
-testiyle elenir: az sayıda, gerekçesi olan, birbirinden farklı fikirler dene; parametre ince ayarıyla aynı fikri
-tekrarlama.
-
-Araştırma isteği: {request}
-
-{condition_text}{guide}
-Kullanılabilir göstergeler:
-{indicator_guide()}
-
-Şimdiye kadarki adaylar ve sonuçları:
-{_history_lines(history)}
-
-Görev: Bu sonuçlardan öğrenerek {count} yeni ve birbirinden farklı strateji yaz. Hatalı adaylardaki hatayı
-tekrarlama. Her stratejiyi ayrı bir ```python bloğunda ver; bloğun ilk satırı fikri anlatan tek satırlık bir # yorum
-olsun. Bloklar dışında kısa açıklama yazabilirsin.
-"""
 
 
 def _classify_quota(body: str) -> tuple[bool, float]:
@@ -213,13 +115,10 @@ def _text(data: dict) -> str:
 
 
 class GeminiProposer:
-    """`Proposer` (G-097): Gemini'den aday kodlar ister.
+    """Gemini'ye istem gönderir (`ask`).
 
     keys: `load_keys()` sonucu. models: ücretsiz anahtarla denenecek modeller (sırayla). paid_model: ücretli
     anahtarla kullanılan model. opener ve sleep testlerde değiştirilir.
-
-    strong=True (G-153, "Güçlü model (ücretli)"): bütün istekler ücretli anahtarla güçlü modele gider
-    (`strong_model`, yoksa `VELA_GUCLU_MODEL`, yoksa `DEFAULT_STRONG_MODEL`); ücretsiz modele düşülmez.
 
     tier (G-814): isteklerin katmanı (`FLEX`); verilmezse alan gönderilmez (Standart). budget: ilk istekten itibaren
     modele ayrılan saniye; her isteğin bekleme süresi kalanla sınırlanır, `BUDGET_MIN`'den az kalınca istek gönderilmez
@@ -228,33 +127,17 @@ class GeminiProposer:
     """
 
     def __init__(self, keys: dict, models: list[str] | None = None, paid_model: str | None = None,
-                 opener=urllib.request.urlopen, sleep=time.sleep, *, strong: bool = False,
-                 strong_model: str | None = None, paid_fallback: bool = True, language: str | None = None,
-                 search: bool = False, output_tokens: int | None = None, thinking: str | None = None,
+                 opener=urllib.request.urlopen, sleep=time.sleep, *, paid_fallback: bool = True,
+                 output_tokens: int | None = None, thinking: str | None = None,
                  tier: str | None = None, budget: float | None = None, clock=time.monotonic):
         if not keys.get("free"):
-            raise QuotaExhausted("Gemini anahtarı yok: Ayarlar → Yapay zeka bölümünden gir.")
-        self._strong = strong
-        self._search = search
-        self._grounding: dict = {}
+            raise QuotaExhausted("Gemini anahtarı yok (GEMINI_API_KEY).")
         self.last: dict = {}  # son cevabın bitiş nedeni ve belirteç sayıları (kesilmiş cevabı teşhis için)
-        if search and not keys.get("paid"):  # G-421: Google araması ücretsiz anahtarda yok
-            raise QuotaExhausted("Güncel haber araması ücretli anahtar ister: anahtarlar.env dosyasına "
-                                 "GEMINI_UCRETLI_API_KEY yaz.")
-        if search and not strong:
-            self._routes = [(paid_model or DEFAULT_PAID_MODEL, keys["paid"], True)]
-        elif strong:
-            if not keys.get("paid"):
-                raise QuotaExhausted("Güçlü model ücretli anahtar ister: anahtarlar.env dosyasına "
-                                     "GEMINI_UCRETLI_API_KEY yaz ya da \"Güçlü model\" kutusunu kapat.")
-            model = strong_model or os.environ.get("VELA_GUCLU_MODEL", "").strip() or DEFAULT_STRONG_MODEL
-            self._routes = [(model, keys["paid"], True)]
-        else:
-            env_models = [m.strip() for m in os.environ.get("VELA_ARASTIRMA_MODELLERI", "").split(",") if m.strip()]
-            default = FLEX_MODELS if tier == FLEX else DEFAULT_MODELS
-            self._routes = [(model, keys["free"], False) for model in (models or env_models or default)]
-            if keys.get("paid") and paid_fallback:  # G-155: döngüde varsayılan kapalı
-                self._routes.append((paid_model or DEFAULT_PAID_MODEL, keys["paid"], True))
+        env_models = [m.strip() for m in os.environ.get("VELA_ARASTIRMA_MODELLERI", "").split(",") if m.strip()]
+        default = FLEX_MODELS if tier == FLEX else DEFAULT_MODELS
+        self._routes = [(model, keys["free"], False) for model in (models or env_models or default)]
+        if keys.get("paid") and paid_fallback:  # G-155: döngüde varsayılan kapalı
+            self._routes.append((paid_model or DEFAULT_PAID_MODEL, keys["paid"], True))
         self._route = 0
         self._no_json: set[str] = set()  # G-168: JSON şemasını reddeden modeller (düz istemle çalışır)
         # G-788: uzun cevaplı işler (başlık kaydı) çıktı sınırını ve düşünme düzeyini kendisi verir. Düşünme belirteçleri
@@ -270,9 +153,6 @@ class GeminiProposer:
         # G-808: cevap gelen istekler, model (ve anahtar) bazında: {etiket: {"model", "paid", "requests", "input",
         # "output", "thoughts"}}. Maliyet `cost_summary`'de fiyat tablosundan (`vela.research.cost`).
         self.tokens: dict[str, dict] = {}
-        self.conditions = ""  # test koşulları; araştırma başlarken oturumun varsayımlarından yazılır
-        language = language or ANSWER_LANGUAGE.get()
-        self.language = language if language in LANGUAGES else "tr"  # G-215: cevap dili
 
     @property
     def model(self) -> str:
@@ -282,13 +162,6 @@ class GeminiProposer:
 
     def _next_route(self) -> None:
         self._route += 1
-        if self._route >= len(self._routes) and self._strong:
-            raise QuotaExhausted(f"Güçlü model ({self._routes[0][0]}) şu an kullanılamıyor: ücretli kotası doldu ya "
-                                 "da model adı artık yok (VELA_GUCLU_MODEL ile değiştirilebilir). \"Güçlü model\" "
-                                 "kutusunu kapatıp ücretsiz modelle deneyebilirsin.")
-        if self._route >= len(self._routes) and self._search:
-            raise QuotaExhausted(f"Haber araması yapılamadı: {self._routes[0][0]} ücretli anahtarla kullanılamıyor "
-                                 "(kota dolmuş ya da model adı değişmiş olabilir).")
         if self._route >= len(self._routes):
             raise QuotaExhausted("Gemini'nin günlük ücretsiz kotası doldu ve ücretli anahtar yok; araştırma "
                                  "yarın devam edebilir.")
@@ -301,23 +174,14 @@ class GeminiProposer:
             raise QuotaExhausted("Gemini projesinin aylık harcama sınırı doldu; istek gönderilmiyor. Sınır Google AI "
                                  "Studio'nun Spend sayfasından (aistudio.google.com/spend) yönetilir.") from None
 
-    def _payload(self, prompt: str, schema: dict | None, model: str, thinking: str | None = None,
-                 output_tokens: int | None = None) -> bytes:
+    def _payload(self, prompt: str, schema: dict | None, model: str) -> bytes:
         # Gemini 3 için önerilen sıcaklık varsayılan 1,0'dır (G-168): `temperature` gönderilmez.
-        # Düşünme de bu sınıra sayılır (G-153, G-788). `thinking`/`output_tokens`: bu istek için (G-811).
-        base = 32768 if self._strong else 8192
-        thinking = self._thinking or thinking
+        # Düşünme de bu sınıra sayılır (G-153, G-788).
         body = request_body(prompt, None if model in self._no_json else schema,
-                            output_tokens=self._output_tokens or max(base, output_tokens or 0),
-                            thinking=None if model in self._no_thinking else thinking)
-        if self._search:  # G-421: Google aramasıyla temellendirme (Gemini 3'te JSON şemasıyla birlikte kullanılabilir)
-            body["tools"] = [{"google_search": {}}]
+                            output_tokens=self._output_tokens or 8192,
+                            thinking=None if model in self._no_thinking else self._thinking)
         if self._tier:  # G-814: verilmezse alan gönderilmez (Standart)
             body["service_tier"] = self._tier
-        if self.language in LANGUAGE_RULES:  # G-215/G-450: istemdeki "Türkçe gerekçe" talimatı seçili dille çelişmesin
-            name, rule = LANGUAGE_RULES[self.language]
-            body["contents"][0]["parts"][0]["text"] = prompt.replace("Türkçe", name)
-            body["systemInstruction"] = {"parts": [{"text": rule}]}
         return json.dumps(body).encode("utf-8")
 
     def _left(self) -> float:
@@ -339,10 +203,8 @@ class GeminiProposer:
             raise Unreachable(f"Flex katmanı isteği kabul etmedi ({reason}); tam fiyata düşülmedi, iş bekliyor.") from None
         self._sleep(wait)
 
-    def _generate(self, prompt: str, schema: dict | None = None, thinking: str | None = None,
-                  output_tokens: int | None = None) -> str:
+    def _generate(self, prompt: str, schema: dict | None = None) -> str:
         self.last = {}
-        thinking = self._thinking or thinking
         flex, shed = self._tier == FLEX, 0
         if self._started is None:
             self._started = self._clock()
@@ -350,7 +212,7 @@ class GeminiProposer:
             if self._route >= len(self._routes):
                 raise QuotaExhausted("Kullanılabilir Gemini modeli kalmadı.")
             model, key, paid = self._routes[self._route]
-            payload = self._payload(prompt, schema, model, thinking, output_tokens)
+            payload = self._payload(prompt, schema, model)
             timeout = self._timeout()
             headers = {"Content-Type": "application/json", "x-goog-api-key": key}
             if flex:
@@ -365,7 +227,6 @@ class GeminiProposer:
                 with self._opener(request, timeout=timeout) as response:
                     data = json.load(response)
                 candidate = (data.get("candidates") or [{}])[0] or {}
-                self._grounding = candidate.get("groundingMetadata") or {}
                 counts = data.get("usageMetadata") or {}
                 self.last = {"finish": candidate.get("finishReason", ""), "tokens": counts.get("candidatesTokenCount"),
                              "thoughts": counts.get("thoughtsTokenCount")}
@@ -399,7 +260,7 @@ class GeminiProposer:
                     raise QuotaExhausted("Ücretli Gemini kredisi bitti; araştırma durdu.") from None
                 # Model bu düşünme düzeyini kabul etmedi: düzeysiz tekrar. JSON şemasından önce bakılır: hata metni
                 # ikisini birlikte anabilir, şema boşuna kapanmasın.
-                if (error.code == 400 and thinking and model not in self._no_thinking
+                if (error.code == 400 and self._thinking and model not in self._no_thinking
                         and "thinking" in detail.lower()):
                     self._no_thinking.add(model)
                     continue
@@ -455,34 +316,7 @@ class GeminiProposer:
                 "usd": None if unknown else total, "unknown": sorted(set(unknown)), "models": models}
 
     def ask(self, prompt: str, schema: dict | None = None) -> str:
-        """İstemi gönderir, cevap metnini döndürür (nedensellik önerisi, G-144); kota ve yeniden deneme aynı.
+        """İstemi gönderir, cevap metnini döndürür (haber sınıflaması); kota ve yeniden deneme aynı.
 
         `schema` verilirse cevap JSON modunda o şemaya göre istenir (G-168); model reddederse düz istem."""
         return self._generate(prompt, schema)
-
-    def search(self, prompt: str, schema: dict | None = None) -> dict:
-        """Google aramalı istek (G-421; `search=True` ile kurulmuş olmalı). Döner: {"text", "sources": [{"title",
-        "url"}] (aramanın döndürdüğü sayfalar; yinelenen ve http olmayan atılır), "queries": yapılan aramalar,
-        "model"}. Kaynak listesi boşsa model arama yapmadan cevap vermiştir."""
-        if not self._search:
-            raise ModelError("Bu Gemini bağlantısı arama için kurulmadı (search=True gerekir).")
-        text = self._generate(prompt, schema)
-        sources, seen = [], set()
-        for chunk in self._grounding.get("groundingChunks") or []:
-            web = (chunk or {}).get("web") or {}
-            url = str(web.get("uri") or "")
-            if url.startswith(("https://", "http://")) and url not in seen:
-                seen.add(url)
-                sources.append({"title": str(web.get("title") or ""), "url": url})
-        queries = [str(q) for q in self._grounding.get("webSearchQueries") or []]
-        return {"text": text, "sources": sources, "queries": queries, "model": self.model}
-
-    def propose(self, request: str, history: list[dict], count: int) -> list[str]:
-        """`count` aday kodu. Cevap çıktı sınırında kesildiyse (MAX_TOKENS) kesik cevap atılır, grup ikiye bölünüp
-        yeniden sorulur (G-788 yöntemi, G-811): aday kaybolmaz. Tek adaylık kesik cevapta gelen kod kullanılır."""
-        text = self._generate(build_prompt(request, history, count, self.conditions), thinking=PROPOSE_THINKING,
-                              output_tokens=PROPOSE_OUTPUT_TOKENS)
-        if self.last.get("finish") != "MAX_TOKENS" or count <= 1:
-            return extract_codes(text)
-        half = count // 2
-        return self.propose(request, history, half) + self.propose(request, history, count - half)

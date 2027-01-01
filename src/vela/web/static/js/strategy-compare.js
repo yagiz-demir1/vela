@@ -1,31 +1,25 @@
 // Strateji karşılaştırması (G-131): seçilen stratejiler aynı listede sırayla toplu test edilir (POST
 // /api/strategy/batch; her biri Geçmiş'e yazılır, her strateji × sembol bir deneme sayılır). Sonuç strateji × sembol
 // tablosudur: hücre = stratejinin Sharpe'ı − al-tut Sharpe'ı. Eski Streamlit karşılaştırma sayfasının karşılığı.
-// 07.12 (Yağız isteği): aynı pencere strateji panelindeki "Karşılaştır…" ile seçili sembolde de açılır
+// 07.12 (istek): aynı pencere strateji panelindeki "Karşılaştır…" ile seçili sembolde de açılır
 // (POST /api/strategy/compare): stratejiler ve al-tut aynı dönemde, aynı maliyet, varsayım ve risk kurallarıyla yan
 // yana; al-tut'un Sharpe'ını geçemeyen strateji elenir. Tablo Sonuç sekmesinde, eğriler aynı grafikte.
 
 import {
-  fetchSavedStrategies, fetchSavedStrategy, fetchStrategyTemplates, postStrategyBatch, postStrategyCompare,
+  fetchSavedStrategies, fetchSavedStrategy, fetchStrategyTemplates, fetchRefusal, postStrategyBatch, postStrategyCompare,
 } from './api.js';
 import { decimal, isoDay, percent, tone } from './format.js';
-import { $, card, element, setBoxStatus } from './dom.js';
+import { HOURLY_BARS, barLabel, barsLabel } from './bar-line.js';
+import { $, card, element, setBoxStatus, resultNote } from './dom.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
 import { getRisk, riskLabel } from './risk.js';
+import { PROFIT_FACTOR_HINT, SORTINO_HINT, WORST_BEST_HINT, WORST_BEST_LABEL, profitFactorText } from './trade-measures.js';
 import { comparisonTable } from './compare-table.js';
 
 const MAX_STRATEGIES = 8;
 const PERIOD_NAMES = { gelistirme: 'Geliştirme', final: 'Final' };
-const NOTES = {
-  toplu: 'Seçilen her strateji Toplu test sekmesindeki listede ayrı ayrı toplu test edilir (geliştirme dönemi, aynı '
-    + 'varsayımlar, maliyet ve risk kuralları). Her strateji × sembol bir deneme sayılır; her stratejinin portföy özeti '
-    + 'Geçmiş\'e yazılır. Tabloda hücre: stratejinin Sharpe\'ı eksi o sembolü alıp tutmanın Sharpe\'ı.',
-  tek: 'Seçilen stratejiler grafikteki sembolde, seçili dönemde, aynı maliyet, varsayımlar ve risk kurallarıyla '
-    + 'test edilir ve al-tut ile yan yana konur. Al-tut\'un Sharpe\'ını geçemeyen strateji elenir. Her strateji bir '
-    + 'deneme sayılır ve Geçmiş\'e yazılır.',
-};
 const compare = {
-  getCode: () => '', getCost: () => 10, onOpenSymbol: () => {}, getSymbol: () => '', getPeriod: () => 'gelistirme',
+  getCode: () => '', getCost: () => 10, onOpenSymbol: () => {}, getSymbol: () => '',
   showComparison: () => {}, running: false, mode: 'toplu',
 };
 
@@ -45,7 +39,6 @@ function option(value, label, checked = false) {
 
 async function openDialog(mode) {
   compare.mode = mode;
-  $('karsilastir-not').textContent = NOTES[mode];
   const error = $('karsilastir-hata');
   error.textContent = '';
   let templates = [];
@@ -104,7 +97,8 @@ function renderMatrix(universe, results) {
     for (const item of diffs) {
       const cell = element('td', item.diff === undefined ? '' : tone(item.diff), item.diff === undefined ? '–' : decimal(item.diff, true));
       if (item.diff !== undefined && item.diff === best && results.length > 1) cell.classList.add('en-iyi');
-      if (item.row) cell.title = `Getiri ${percent(item.row.total_return, true)} (al-tut ${percent(item.row.bench_total_return, true)}), Sharpe ${decimal(item.row.sharpe)}`;
+      if (item.row) cell.title = `Getiri ${percent(item.row.total_return, true)} (al-tut ${percent(item.row.bench_total_return, true)}), Sharpe ${decimal(item.row.sharpe)}, `
+        + `Sortino ${decimal(item.row.sortino)}, kâr faktörü ${profitFactorText(item.row.profit_factor, item.row.hit_rate)}`;
       tr.append(cell);
     }
     tbody.append(tr);
@@ -114,16 +108,16 @@ function renderMatrix(universe, results) {
   $('toplu-tablosu').hidden = true;
   const first = results[0];
   $('toplu-baslik').textContent = `Karşılaştırma · ${universe} · Geliştirme dönemi ${isoDay(first.start)} – ${isoDay(first.end)} · `
-    + `${compare.getCost()} bps · ${assumptionsLabel(first.assumptions)} · günlük`;
+    + `${compare.getCost()} bps · ${assumptionsLabel(first.assumptions)} · ${barsLabel(results.map((result) => result.timeframe))}`;
   $('toplu-ozet').replaceChildren(...results.map((result) => card(result.name,
     `${result.summary.beat}/${result.summary.tested} · ${percent(result.summary.portfolio.total_return, true)}`,
     tone(result.summary.portfolio.total_return))));
   const last = results[results.length - 1];
   $('toplu-notlar').replaceChildren(
-    element('p', 'not', 'Hücre: stratejinin Sharpe\'ı eksi o sembolü alıp tutmanın Sharpe\'ı (pozitif: al-tut\'tan iyi); altı çizili: '
-      + 'o sembolde en iyisi. Kartlar: al-tut\'tan iyi olduğu sembol sayısı ve eşit ağırlıklı portföy getirisi.'),
+    element('p', 'not', 'Hücre: stratejinin Sharpe\'ı eksi al-tut (artı: daha iyi); altı çizili: en iyisi. '
+      + 'Kartlar: geçtiği sembol sayısı ve portföy getirisi.'),
     element('p', 'not', `Her stratejinin portföy özeti Geçmiş sayfasına yazıldı. Final dönemi (${isoDay(last.cutoff)} ve sonrası) `
-      + `kullanılmadı. Ekrandan yapılan geliştirme denemesi: ${last.trials}; deneme arttıkça şans eseri iyi sonuç bulma olasılığı artar.`),
+      + `kullanılmadı. Ekrandan yapılan geliştirme denemesi: ${last.trials ?? '?'}; deneme arttıkça şans eseri iyi sonuç bulma olasılığı artar.`),
     ...(results.some((result) => result.lookahead)
       ? [element('p', 'uyari-kutusu ciddi', 'Uyarı: en az bir strateji gelecekteki veriye bakıyor; onun sonuçları geçersizdir.')] : []),
   );
@@ -144,7 +138,9 @@ function renderSingle(result) {
   const head = element('thead');
   const headRow = element('tr');
   const titles = { Reel: 'Enflasyondan arındırılmış getiri', Düşüş: 'En büyük düşüş',
-    p: 'Al-tut\'a göre Sharpe farkının p değeri: 0,05\'ten küçükse fark şanstan ayırt edilebiliyor' };
+    Sortino: SORTINO_HINT, 'Kâr faktörü': PROFIT_FACTOR_HINT, [WORST_BEST_LABEL]: WORST_BEST_HINT,
+    p: 'Al-tut\'a göre Sharpe farkının p değeri: 0,05\'ten küçükse fark şanstan ayırt edilebiliyor',
+    'Şans olasılığı': 'Şans olasılığı %5\'in üstündeki aday zayıf sayılır.' };
   for (const column of columns) {
     const th = element('th', '', column);
     if (titles[column]) th.title = titles[column];
@@ -159,6 +155,8 @@ function renderSingle(result) {
       const className = index === 2 ? tone(row.tone) : '';
       tr.append(element('td', className, text));
     });
+    if (row.bar && row.bar !== '1d') tr.cells[0].append(' ', element('span', 'soluk-not', barLabel(row.bar))); // G-1774
+    if (!row.title) tr.cells[0].title = row.cells[0]; // dar pencerede kısalan ad ve parametreler
     body.append(tr);
   }
   table.replaceChildren(caption, head, body);
@@ -175,10 +173,10 @@ function renderSingle(result) {
   summary.append(cards);
   const notes = $('strateji-notlar');
   notes.replaceChildren(
-    element('p', 'not', 'Sonuç: stratejinin Sharpe\'ı al-tut\'unkinden büyükse "Geçti", değilse "Elendi". Geçmek '
-      + 'tek başına yeterli değil: p değeri 0,05\'ten büyükse fark şanstan ayırt edilemiyor.'),
-    ...result.notes.map((text) => element('p', 'not', text)),
-    element('p', 'uyari-kutusu', `Bu dönemde ekrandan ${result.trials} deneme yapıldı. Ne kadar çok strateji denenirse `
+    element('p', 'not', 'Sharpe\'ı al-tut\'tan büyükse "Geçti", değilse "Elendi". Geçmek yetmez: p 0,05\'ten '
+      + 'büyükse fark şans olabilir.'),
+    ...result.notes.map(resultNote),
+    element('p', 'uyari-kutusu', `Bu dönemde ekrandan ${result.trials ?? '?'} deneme yapıldı. Ne kadar çok strateji denenirse `
       + 'en iyi görünenin şans olma ihtimali o kadar artar.'),
   );
   if (result.rows.some((row) => row.verdict === 'gecersiz')) {
@@ -200,7 +198,7 @@ async function runSingle(values) {
     const strategies = [];
     for (const value of values) strategies.push({ code: await codeFor(value) });
     const result = await postStrategyCompare({
-      symbol, strategies, period: compare.getPeriod(), cost_bps: compare.getCost(), assumptions: getAssumptions(),
+      symbol, strategies, cost_bps: compare.getCost(), assumptions: getAssumptions(),
       risk: getRisk(),
     });
     renderSingle(result);
@@ -237,15 +235,29 @@ async function run(event) {
     error.textContent = 'Önce Toplu test sekmesinde bir liste seç.';
     return;
   }
+  // G-1700: ölçülemeyen strateji yarıda değil, hiçbiri test edilmeden söylenir.
+  const codes = [];
+  try {
+    for (const value of values) {
+      const code = await codeFor(value);
+      const refused = await fetchRefusal(code, 'toplu', getRisk());
+      if (refused !== null) throw new Error(refused);
+      codes.push(code);
+    }
+  } catch (problem) {
+    error.textContent = `${codes.length + 1}. strateji: ${problem.message}`;
+    return;
+  }
+  if (compare.running) return;
   $('karsilastir-penceresi').close();
   compare.running = true;
   const buttons = [$('toplu-karsilastir'), $('toplu-test-et')];
   for (const button of buttons) button.disabled = true;
   const results = [];
   try {
-    for (const [index, value] of values.entries()) {
+    for (const [index, code] of codes.entries()) {
       setStatus(`${index + 1}/${values.length}: ${universe} listesinde test ediliyor…`, 'calisiyor');
-      results.push(await postStrategyBatch(await codeFor(value), universe, compare.getCost(), getAssumptions(), getRisk()));
+      results.push(await postStrategyBatch(code, universe, compare.getCost(), getAssumptions(), getRisk()));
     }
     renderMatrix(universe, results);
     setStatus(`${results.length} strateji karşılaştırıldı.`, 'tamam');
@@ -258,10 +270,13 @@ async function run(event) {
   }
 }
 
-export function setupStrategyCompare({ getCode, getCost, onOpenSymbol, getSymbol, getPeriod, showComparison }) {
-  Object.assign(compare, { getCode, getCost, onOpenSymbol, getSymbol, getPeriod, showComparison });
+export function setupStrategyCompare({ getCode, getCost, onOpenSymbol, getSymbol, showComparison }) {
+  Object.assign(compare, { getCode, getCost, onOpenSymbol, getSymbol, showComparison });
   $('toplu-karsilastir').addEventListener('click', () => openDialog('toplu'));
-  $('strateji-karsilastir').addEventListener('click', () => openDialog('tek'));
+  $('strateji-karsilastir').addEventListener('click', () => {
+    if (HOURLY_BARS.includes($('strateji-mum').value)) setSingleStatus('Karşılaştırma saatlik mumla çalışmaz; Test ayarlarında mumu Günlük ya da Haftalık seç.', 'hata');
+    else openDialog('tek');
+  });
   $('karsilastir-formu').addEventListener('submit', run);
   $('karsilastir-iptal').addEventListener('click', () => $('karsilastir-penceresi').close());
 }

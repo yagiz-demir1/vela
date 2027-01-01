@@ -55,7 +55,7 @@ def by_end(records, kind="Q"):
     return {r["end"]: r for r in records if r["kind"] == kind}
 
 
-def test_quarters_direct_and_from_cumulative():
+def test_quarters_direct_and_from_cumulative_and_available_day_after_first_filing():
     quarters = by_end(sec.records(company()))
     assert quarters["2023-03-31"]["values"]["revenue"] == 100  # ilk başvurulan rakam (105 değil)
     assert quarters["2023-06-30"]["values"]["revenue"] == 120  # doğrudan 3 aylık
@@ -64,16 +64,14 @@ def test_quarters_direct_and_from_cumulative():
     assert [quarters[e]["values"]["net_income"] for e in ("2023-03-31", "2023-06-30", "2023-09-30", "2023-12-31")] \
         == [10, 15, 20, 25]
 
-
-def test_tag_change_is_followed():
-    assert by_end(sec.records(company()))["2024-03-31"]["values"]["revenue"] == 130
-
-
-def test_available_is_day_after_latest_first_filing():
-    quarters = by_end(sec.records(company()))
+    # available is day after latest first filing
     assert quarters["2023-03-31"]["available"] == "2023-05-02"
     assert quarters["2023-12-31"]["available"] == "2024-02-02"  # 10-K ile
     assert quarters["2023-03-31"]["basis"] == "sec_basvuru"
+
+
+def test_tag_change_is_followed():
+    assert by_end(sec.records(company()))["2024-03-31"]["values"]["revenue"] == 130
 
 
 def test_balance_items_ebitda_debt_and_shares():
@@ -421,3 +419,250 @@ def test_blank_equity_does_not_fall_back_to_an_older_period():
     assert pit.state_at([old, *new], day)["balance"]["equity"] is None
     yahoo = [{"end": "2016-12-31", "kind": "A", "available": "2017-02-02", "basis": "tahmini", "values": {"equity": 91}}]
     assert pit.state_at(pit.merge_records([old, *new], yahoo), day)["balance"]["equity"] == 91
+
+
+# ---------- G-1072: kiralama yükümlülükleri borcun içinde ----------
+
+def debt_company(end, year, **balance):
+    start = f"{int(end[:4]) - 1}{end[4:]}"
+    filed = f"{year}-08-01"
+    begin = (pd.Timestamp(start) + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
+    data = {tag: usd(fact(None, end, value, filed, "10-K")) for tag, value in balance.items()}
+    data["Revenues"] = usd(fact(begin, end, 1000, filed, "10-K"))
+    return {"facts": {"us-gaap": data}}
+
+
+def test_microsoft_debt_includes_finance_and_operating_leases():
+    """Gerçek rakamlar (10-K, 30.06.2025, milyon $): borç 43.151, finansal kiralama 46.172, faaliyet kiralaması 22.861."""
+    data = debt_company("2025-06-30", 2025, LongTermDebtNoncurrent=40152, LongTermDebtCurrent=2999, FinanceLeaseLiability=46172,
+                        FinanceLeaseLiabilityNoncurrent=43000, FinanceLeaseLiabilityCurrent=3172, OperatingLeaseLiability=22861,
+                        OperatingLeaseLiabilityNoncurrent=17437, OperatingLeaseLiabilityCurrent=5424)
+    values = by_end(sec.records(data), "A")["2025-06-30"]["values"]
+    assert values["total_debt"] == 112184 and values["operating_lease"] == 22861
+
+
+def test_lease_parts_are_summed_and_never_counted_twice():
+    parts = debt_company("2025-01-31", 2025, LongTermDebtNoncurrent=100, OperatingLeaseLiabilityNoncurrent=30,
+                         OperatingLeaseLiabilityCurrent=5, CapitalLeaseObligationsNoncurrent=8, CapitalLeaseObligationsCurrent=2)
+    values = by_end(sec.records(parts), "A")["2025-01-31"]["values"]
+    assert values["total_debt"] == 145 and values["operating_lease"] == 35
+    inside = debt_company("2025-01-31", 2025, LongTermDebtAndCapitalLeaseObligations=100, FinanceLeaseLiability=10)
+    assert by_end(sec.records(inside), "A")["2025-01-31"]["values"]["total_debt"] == 100  # etiket kiralamayı içeriyor
+    same = debt_company("2025-01-31", 2025, LongTermDebt=100, LongTermDebtAndCapitalLeaseObligations=100, FinanceLeaseLiability=10)
+    assert by_end(sec.records(same), "A")["2025-01-31"]["values"]["total_debt"] == 100
+    only_lease = debt_company("2025-01-31", 2025, OperatingLeaseLiability=30)
+    values = by_end(sec.records(only_lease), "A")["2025-01-31"]["values"]
+    assert values["total_debt"] is None and values["operating_lease"] is None  # borç başka etikette olabilir
+
+
+def test_yearly_lease_is_carried_into_the_quarters():
+    """Kiralamayı (ya da kısa vadeli parçasını) sadece yıllık raporda veren şirkette borç her çeyrek inip çıkmaz."""
+    data = company()
+    gaap = data["facts"]["us-gaap"]
+    gaap["LongTermDebt"] = usd(*(fact(None, end, 100, filed) for end, filed in
+                                 (("2022-12-31", "2023-02-01"), ("2023-03-31", "2023-05-01"), ("2023-06-30", "2023-08-01"))))
+    gaap["FinanceLeaseLiability"] = usd(fact(None, "2022-12-31", 30, "2023-02-01", "10-K"))
+    gaap["OperatingLeaseLiabilityCurrent"] = usd(fact(None, "2022-12-31", 5, "2023-02-01", "10-K"))
+    gaap["OperatingLeaseLiabilityNoncurrent"] = usd(fact(None, "2022-12-31", 20, "2023-02-01", "10-K"),
+                                                    fact(None, "2023-06-30", 25, "2023-08-01"))
+    values = {end: row["values"] for end, row in by_end(sec.records(data)).items()}
+    short = {end: item[0] for end, item in sec._instants(sec._facts(data, sec.SHORT_DEBT_TAGS), sec.SHORT_DEBT_TAGS).items()}
+    q1, q2 = pd.Timestamp("2023-03-31").date(), pd.Timestamp("2023-06-30").date()
+    assert values["2023-03-31"]["total_debt"] == 155 + short.get(q1, 0) and values["2023-03-31"]["operating_lease"] == 25
+    assert values["2023-06-30"]["total_debt"] == 160 + short.get(q2, 0) and values["2023-06-30"]["operating_lease"] == 30
+
+
+def test_financials_tab_drops_the_old_definition_from_the_cache(tmp_path):
+    from vela.data import fundamentals
+
+    path = tmp_path / "MSFT_annual.json"
+    for version, fresh in ((sec.RECORDS_VERSION, True), (sec.RECORDS_VERSION - 1, False), (None, False)):
+        path.write_text(json.dumps({"source": "SEC", "growth": {}, "detail": {}, "sec_version": version,
+                                    "card_version": fundamentals.CARD_VERSION}), encoding="utf-8")
+        assert fundamentals._cache_state(path, "MSFT", 7)[1] is fresh
+
+
+def test_lease_filed_later_is_not_seen_early():
+    data = debt_company("2025-06-30", 2025, LongTermDebt=100, OperatingLeaseLiability=30)
+    data["facts"]["us-gaap"]["OperatingLeaseLiability"] = usd(fact(None, "2025-06-30", 30, "2026-08-01", "10-K"))
+    record = by_end(sec.records(data), "A")["2025-06-30"]
+    assert record["values"]["total_debt"] == 100 and "late" not in record
+
+
+def lease_records(with_lease):
+    def record(end, available, debt, lease):
+        values = {"revenue": 1000, "net_income": 100, "ebitda": 200, "gross_profit": 400, "operating_cash_flow": 150,
+                  "equity": 500, "cash": 50, "shares": 1000, "total_assets": 2000, "current_assets": 300,
+                  "current_liabilities": 200, "total_debt": debt, "operating_lease": lease}
+        return {"end": end, "kind": "A", "available": available, "basis": "sec_basvuru", "values": values}
+    return [record("2018-12-31", "2019-02-02", 300, None),
+            record("2019-12-31", "2020-02-02", 290 + (100 if with_lease else 0), 100 if with_lease else None)]
+
+
+def test_ratios_use_the_right_debt():
+    """Borç/özkaynak kiralamayı katar; FD/FAVÖK (kira FAVÖK'ten düşülmüş) ve Piotroski (2019 sıçraması) faaliyet kiralamasız."""
+    index = pd.bdate_range("2019-01-02", "2020-06-30")
+    close = pd.Series(1.0, index=index)
+    prices = pd.DataFrame({"open": close, "high": close, "low": close, "close": close, "volume": 1.0, "raw_close": close})
+    plain, leased = (pit.on_bars(lease_records(flag), prices).iloc[-1] for flag in (False, True))
+    assert plain["fin_borc_ozk"] == pytest.approx(0.58) and leased["fin_borc_ozk"] == pytest.approx(0.78)
+    assert plain["fin_fd_favok"] == leased["fin_fd_favok"] == pytest.approx((1000 + 290 - 50) / 200)
+    assert plain["fin_piotroski"] == leased["fin_piotroski"]
+    shown = {ratio: pit.inputs_on_last_bar(lease_records(True), prices, ratio=ratio) for ratio in ("borc_ozk", "piotroski")}
+    assert shown["borc_ozk"]["toplam_borc"] == 390 and shown["piotroski"]["toplam_borc"] == 290
+    assert shown["borc_ozk"]["net_borc"] == 240
+
+
+def test_merging_with_yahoo_keeps_the_lease_item():
+    ours = lease_records(True)
+    yahoo = [{"end": "2019-12-31", "kind": "A", "available": "2020-02-02", "basis": "yahoo", "values": {"revenue": 1000}}]
+    assert pit.merge_records(ours, yahoo)[-1]["values"]["operating_lease"] == 100
+
+
+def test_financials_tab_uses_the_same_rule(monkeypatch):
+    from vela.data import fundamentals
+
+    monkeypatch.setattr(sec, "_CIK", {})
+
+    flows, balances = {"ebitda": 200}, {"equity": 500, "total_debt": 390, "cash": 50}
+    with_lease = fundamentals._table_ratios(flows, balances, 1000, 100)
+    assert with_lease["debt_to_equity"] == pytest.approx(0.78) and with_lease["ev_to_ebitda"] == pytest.approx(6.2)
+    raw = sec.tables("MSFT", get=lambda url: json.dumps(
+        debt_company("2025-06-30", 2025, LongTermDebt=100, OperatingLeaseLiability=30) if "companyfacts" in url
+        else {"0": {"cik_str": 1, "ticker": "MSFT", "title": "x"}}))
+    assert raw["balance_annual"].loc[fundamentals.OPERATING_LEASE_ROW].iloc[-1] == 30
+
+
+# ---------- G-1073: uzun vadeli kısmı okunamayan borç bütün borç sanılmaz ----------
+
+def test_short_part_alone_is_not_the_debt():
+    for tags in ({"ShortTermBorrowings": 731}, {"CommercialPaper": 5}, {"LongTermDebtCurrent": 23},
+                 {"LongTermDebtAndCapitalLeaseObligationsCurrent": 23}):
+        record = by_end(sec.records(debt_company("2025-09-30", 2025, OperatingLeaseLiability=30, **tags)), "A")["2025-09-30"]
+        assert record["values"]["total_debt"] is None and record["debt_unknown"]
+        assert record["values"]["operating_lease"] == 30  # borç Yahoo'dan dolarsa içindeki kiralama bilinir
+    for tags in ({}, {"ShortTermBorrowings": 0}):  # borç etiketi yok ya da 0: Piotroski borçsuz sayar
+        nothing = by_end(sec.records(debt_company("2025-09-30", 2025, **tags)), "A")["2025-09-30"]
+        assert nothing["values"]["total_debt"] is None and "debt_unknown" not in nothing
+
+
+def test_a_small_debt_tag_does_not_hide_the_balance_sheet_debt():
+    """Gerçek veri (G-1074): Marriott 30.09.2026 borcu 17,7 yerine 1,1 milyar $ çıkıyordu."""
+    whole = {"LongTermDebtAndCapitalLeaseObligations": 16326, "LongTermDebtAndCapitalLeaseObligationsCurrent": 409,
+             "FinanceLeaseLiability": 131}
+    for small in ("LongTermDebt", "LongTermDebtNoncurrent"):
+        record = by_end(sec.records(debt_company("2025-09-30", 2025, **whole, **{small: 20})), "A")["2025-09-30"]
+        assert record["values"]["total_debt"] == 16735  # finansal kiralama zaten içinde
+    close = by_end(sec.records(debt_company("2025-09-30", 2025, **whole, LongTermDebt=16500)), "A")["2025-09-30"]
+    assert close["values"]["total_debt"] == 16631  # küçük fark seçimi değiştirmez
+
+
+def test_parts_filed_later_neither_delay_nor_reveal():
+    data = debt_company("2024-06-30", 2024, LongTermDebtNoncurrent=1000)
+    late = usd(fact(None, "2024-06-30", 23, "2025-08-01", "10-K"))
+    data["facts"]["us-gaap"]["LongTermDebtCurrent"] = late
+    record = by_end(sec.records(data), "A")["2024-06-30"]
+    assert record["values"]["total_debt"] == 1000 and "late" not in record
+    only = debt_company("2024-06-30", 2024)
+    only["facts"]["us-gaap"]["ShortTermBorrowings"] = late
+    records = sec.records(only)
+    flag = lambda day: pit.state_at(records, pd.Timestamp(day).date())["debt_unknown"]  # noqa: E731
+    assert not flag("2025-07-01") and flag("2025-08-02")
+
+
+def test_long_debt_in_one_tag_family_and_current_part_in_the_other():
+    values = lambda **tags: by_end(sec.records(debt_company("2025-09-30", 2025, **tags)), "A")["2025-09-30"]["values"]  # noqa: E731
+    assert values(LongTermDebtCurrent=23, LongTermDebtAndCapitalLeaseObligations=1000, FinanceLeaseLiability=9)["total_debt"] == 1023
+    assert values(LongTermDebtNoncurrent=1000)["total_debt"] == 1000
+    whole = "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities"
+    assert values(**{whole: 1000, "LongTermDebtCurrent": 23, "FinanceLeaseLiability": 9})["total_debt"] == 1000
+
+
+def debt_record(end, debt, unknown=False):
+    return {"end": end, "kind": "Q", "available": end, "basis": "sec_basvuru", **({"debt_unknown": True} if unknown else {}),
+            "values": {"revenue": 1.0, "equity": 100.0, "total_debt": debt, "operating_lease": 5.0 if debt else None}}
+
+
+def test_partial_debt_uses_the_last_full_debt_for_a_year():
+    day = pd.Timestamp("2026-10-15").date()
+    recent = pit.state_at([debt_record("2025-12-31", 50.0), debt_record("2026-09-30", None, True)], day)["balance"]
+    assert recent["total_debt"] == 50 and recent["financial_debt"] == 45
+    old = pit.state_at([debt_record("2024-12-31", 50.0), debt_record("2026-09-30", None, True)], day)["balance"]
+    assert old["total_debt"] is None and old["financial_debt"] is None
+    gap = [debt_record("2025-03-31", 50.0), debt_record("2025-12-31", None, True), debt_record("2026-09-30", None)]
+    assert pit.state_at(gap, day)["balance"]["total_debt"] is None  # yaş en yeni dönemden sayılır
+
+
+def test_an_old_unreadable_period_does_not_mark_later_years():
+    rows = [debt_record("2011-03-31", None, True), debt_record("2025-09-30", None), debt_record("2026-09-30", None)]
+    assert not pit.state_at(rows, pd.Timestamp("2026-10-15").date())["debt_unknown"]
+    assert pit.state_at(rows[:1], pd.Timestamp("2011-05-01").date())["debt_unknown"]
+
+
+def test_old_partial_debt_is_removed_on_refresh():
+    new, old = [debt_record("2026-09-30", None, True)], [debt_record("2026-09-30", 0.7)]
+    assert pit.merge_records(new, pit._without_stale(new, old))[0]["values"]["total_debt"] is None
+    ready = [debt_record("2026-09-30", 0.7)]  # eski kuralla kurulmuş gece paketi yeni kaydı bozmaz
+    assert pit.merge_records([debt_record("2026-09-30", None, True)], ready)[0]["values"]["total_debt"] is None
+    yahoo = {**debt_record("2026-09-30", 100.0), "basis": "yahoo"}
+    yahoo["values"]["operating_lease"] = None
+    ours = debt_record("2026-09-30", None, True)
+    ours["values"]["operating_lease"] = 30.0
+    merged = pit.merge_records([ours], [yahoo])
+    assert merged[0]["values"]["total_debt"] == 100 and pit._financial_debt(merged) == 70
+
+
+# ---------- G-1094: net kârı yalnız "adi pay sahiplerine düşen" etiketiyle veren şirketler ----------
+
+def test_net_income_is_read_from_the_common_stockholders_tag():
+    """TGT 2013–2017, TMO 2014–2023, EW, PAYX: gelir tablosunda NetIncomeLoss yok (SEC verisi, 23.12)."""
+    gaap = {"Revenues": usd(fact(*YEAR, 500, "2017-02-01", "10-K")),
+            "NetIncomeLossAvailableToCommonStockholdersBasic": usd(fact(*YEAR, 68, "2017-02-01", "10-K"))}
+    values, late = year_values({"facts": {"us-gaap": gaap}})
+    assert values["net_income"] == 68 and not late
+
+
+def test_own_net_income_tag_wins_when_filed_the_same_day():
+    values, _ = year_values(annual(NetIncomeLossAvailableToCommonStockholdersBasic=66))  # imtiyazlı temettü düşülmüş
+    assert values["net_income"] == 70
+
+
+def test_common_stockholders_tag_fills_a_year_whose_minority_share_is_unknown():
+    """PCG: toplam kâr var, azınlık payı ayrılamıyor; adi pay sahiplerine düşen kâr zaten ana ortaklığındır."""
+    gaap = {"Revenues": usd(fact(*YEAR, 500, "2017-02-01", "10-K")),
+            "ProfitLoss": usd(fact(*YEAR, 80, "2017-02-01", "10-K")),
+            "MinorityInterest": usd(fact(None, YEAR[1], 40, "2017-02-01", "10-K")),
+            "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest": usd(fact(None, YEAR[1], 400, "2017-02-01", "10-K")),
+            "NetIncomeLossAvailableToCommonStockholdersBasic": usd(fact(*YEAR, 68, "2017-02-01", "10-K"))}
+    record = by_end(sec.records({"facts": {"us-gaap": gaap}}), "A")["2016-12-31"]
+    assert record["values"]["net_income"] == 68 and "net_income" not in (record.get("unsplit") or {})
+
+
+def test_common_tag_gives_the_day_when_both_tags_agree_and_never_the_amount_when_they_differ():
+    same = annual(NetIncomeLoss=(70, "2018-02-01"), NetIncomeLossAvailableToCommonStockholdersBasic=70)
+    values, late = year_values(same)
+    assert values["net_income"] == 70 and "net_income" not in late  # ilk 10-K gününden beri biliniyor
+    differs = annual(NetIncomeLoss=(80, "2018-02-01"), NetIncomeLossAvailableToCommonStockholdersBasic=68)
+    values, late = year_values(differs)
+    assert values["net_income"] == 80 and late["net_income"] == "2018-02-02"  # imtiyazlı temettü düşülmüş tutar yazılmaz
+
+
+def test_capital_spending_written_as_a_negative_number_still_reduces_free_cash_flow():
+    """G-1201: bazı şirketler yatırım harcaması etiketini eksi yazmış (WMB 2007: −2,868 mr); serbest nakit akışı
+    işletme nakit akışı + harcama çıkıyordu."""
+    values, _ = year_values(annual(NetCashProvidedByUsedInOperatingActivities=65,
+                                   PaymentsToAcquirePropertyPlantAndEquipment=-12))
+    assert (values["operating_cash_flow"], values["capex"], values["free_cash_flow"]) == (65, -12, 53)
+
+
+def test_last_quarter_capex_is_the_nine_month_average_when_the_annual_report_counts_less():
+    """G-1201: INTU yıllık raporda harcamayı dar tanımlar (74) ama 9 aylık birikim 100: yıl − 9 ay eksi ödeme olur."""
+    def flow(tag, nine, year):
+        return usd(fact("2016-01-01", "2016-09-30", nine, "2016-11-01"), fact(*YEAR, year, "2017-02-01", "10-K"))
+    data = {"facts": {"us-gaap": {"Revenues": flow("r", 300, 500), "NetIncomeLoss": flow("n", 40, 70),
+                                  "NetCashProvidedByUsedInOperatingActivities": flow("o", 60, 90),
+                                  "PaymentsToAcquirePropertyPlantAndEquipment": flow("c", 100, 74)}}}
+    last = by_end(sec.records(data))["2016-12-31"]["values"]
+    assert last["operating_cash_flow"] == 30 and last["capex"] == pytest.approx(-100 / 3)
+    assert last["free_cash_flow"] == pytest.approx(30 - 100 / 3)
+    assert by_end(sec.records(data), "A")["2016-12-31"]["values"]["capex"] == -74

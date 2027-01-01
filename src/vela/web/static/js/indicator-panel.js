@@ -1,14 +1,20 @@
 // Grafikteki göstergeler (G-081) ve gösterge ayarları penceresi (G-104). G-110'da app.js'den ayrıldı.
 // Göstergeler state.indicators'ta durur; seçim tarayıcıda saklanır (vela.gostergeler).
-// 08.12 (Yağız): menü gruplu, en üstte "Kendin yap", altında arama kutusu; ek göstergeler (vela/indicators/extra.py).
+// G-1435…G-1438: yöne göre renk, gizleme, seviyeler, fiyat kaynağı, varsayılanım (hesapları indicator-style.js'de).
+// 08.12: menü gruplu, en üstte "Kendin yap", altında arama kutusu; ek göstergeler (vela/indicators/extra.py).
 
 import { HistogramSeries, LineSeries, LineType } from '../vendor/lightweight-charts.standalone.production.mjs';
-import { formatPrice } from './format.js';
+import { formatPrice, formatVolume } from './format.js';
 import { fetchIndicators, fetchIndicatorData } from './api.js';
 import {
-  alignToBars, indicatorLabel, paneLayout, defaultParams, validateParams, outputStyle, paramLabel, outputLabel,
-  sourceSuffix, LINE_WIDTHS, STEP_INDICATORS,
+  alignToBars, indicatorLabel, paneLayout, defaultParams, validateParams, paramLabel, outputLabel,
+  sourceSuffix, LINE_WIDTHS, STEP_INDICATORS, BREADTH_INDICATORS, dateInputValue, isDateParam, startParams,
 } from './indicators.js';
+import {
+  LINE_STYLES, MAX_PANELS, PRICE_SOURCES, bandFill, cleanExtras, coloredPoints, colorModes, compactLook, fillPair,
+  levelsOf, levelsText, lineLook, parseLevels, readPreset, rowColors, usesOwnColor, withAlpha, writePreset,
+} from './indicator-style.js';
+import { buildIndicatorWindow } from './indicator-menu.js';
 import { SOURCE_TIMEFRAMES, isHigherTimeframe } from './timeframes.js';
 import { state } from './state.js';
 import { $, span, setStatus } from './dom.js';
@@ -16,6 +22,12 @@ import { $, span, setStatus } from './dom.js';
 let chart = null; // setupIndicatorPanel verir
 
 // --- Göstergeler (G-081) ----------------------------------------------------
+
+const LARGE = 1e6; // alt paneldeki büyük birikimli değerler (OBV, PVT, Klinger) hacim gibi kısa yazılır (G-1496)
+
+function valueText(def, value) {
+  return def?.display === 'panel' && Math.abs(value) >= LARGE ? formatVolume(value, 2) : formatPrice(value, state.decimals);
+}
 
 export function renderIndicatorLegend(index) {
   const list = $('gosterge-listesi');
@@ -29,6 +41,17 @@ export function renderIndicatorLegend(index) {
       row.className = 'gosterge-satiri';
       row.dataset.id = ind.id;
       row.append(span('etiket', ''), span('degerler', ''));
+      const eye = document.createElement('button');
+      eye.type = 'button';
+      eye.className = 'gosterge-ayar gosterge-goz';
+      eye.dataset.goster = ind.name;
+      eye.onclick = (e) => {
+        e.stopPropagation();
+        ind.hidden = !ind.hidden;
+        saveIndicators();
+        updateIndicators();
+      };
+      row.append(eye);
       const gear = document.createElement('button');
       gear.type = 'button';
       gear.className = 'gosterge-ayar';
@@ -57,49 +80,67 @@ export function renderIndicatorLegend(index) {
   for (const ind of state.indicators) {
     const row = list.querySelector(`[data-id="${ind.id}"]`);
     if (!row) continue;
-    row.querySelector('.etiket').textContent = indicatorLabel(ind.def, ind.params)
-      + sourceSuffix(ind.source, state.timeframe, isHigherTimeframe);
-    // Her çıktının değeri kendi çizgi rengiyle yazılır (G-104).
+    // Ad ayrı metin parçasıdır: adında parantez olan gösterge ("Emir bloğu (order block)") ayarlarıyla birlikte çevrilemezdi.
+    const name = indicatorLabel(ind.def);
+    row.querySelector('.etiket').replaceChildren(name, indicatorLabel(ind.def, ind.params).slice(name.length)
+      + sourceSuffix(ind.source, state.timeframe, isHigherTimeframe));
+    row.classList.toggle('gizli-gosterge', Boolean(ind.hidden));
+    const eye = row.querySelector('.gosterge-goz');
+    eye.textContent = ind.hidden ? '◌' : '◉';
+    eye.title = ind.hidden ? 'Göster' : 'Gizle';
+    // Her çıktının değeri kendi çizgi rengiyle yazılır (G-104); yöne göre renkte o mumun rengiyle (G-1435).
     const values = [];
-    if (ind.data && index >= 0 && index < ind.data.length) {
+    if (!ind.hidden && ind.data && index >= 0 && index < ind.data.length) {
       const bar = ind.data[index];
       (ind.def?.outputs || []).forEach((col, i) => {
+        const look = lineLook(ind.def, ind.style, col, i);
+        if (look.hidden) return;
         const v = bar[col];
-        const value = span('', Number.isFinite(v) ? formatPrice(v, state.decimals) : '–');
-        value.style.color = outputStyle(ind.def, ind.style, col, i).color;
+        const value = span('', Number.isFinite(v) ? valueText(ind.def, v) : '–');
+        value.style.color = ind.colors?.[col]?.[index] ?? look.color;
         if (values.length) values.push(document.createTextNode(' '));
         values.push(value);
       });
     }
+    if (ind.empty && !ind.hidden) values.splice(0, values.length, 'bu sembolde veri yok');
     row.querySelector('.degerler').replaceChildren(...values);
   }
 }
 
-/** Aynı gösterge iki kez eklenmesin: ad, parametreler ve kaynak zaman dilimi (08.12) birlikte. */
+/** Aynı gösterge iki kez eklenmesin: ad, parametreler, kaynak zaman dilimi (08.12) ve fiyat kaynağı (G-1437) birlikte. */
 // Kaynak grafikten büyük değilse etkisizdir (sunucu grafiğin kendi mumlarını kullanır): karşılaştırmada boş sayılır.
-function sameIndicator(ind, name, params, source) {
+function sameIndicator(ind, name, params, source, priceSource) {
   const effective = (s) => (isHigherTimeframe(s, state.timeframe) ? s : '');
   return ind.name === name && JSON.stringify(ind.params) === JSON.stringify(params)
-    && effective(ind.source) === effective(source);
+    && effective(ind.source) === effective(source) && (ind.priceSource || '') === (priceSource || '');
 }
+
+// Gizlenenler de sayılır: yeniden gösterilince sınır aşılmasın.
+const panelIndicatorCount = () => state.indicators.filter((ind) => ind.def?.display === 'panel').length;
 
 export async function addIndicator(name, params = null) {
   const def = state.indicatorDefs.get(name);
   if (!def) return;
-  const currentParams = params || defaultParams(def);
+  const preset = params ? null : readPreset(name); // G-1438: kendi varsayılanı
+  const currentParams = params || validateParams(def, preset?.params).params
+    || startParams(def, state.bars.at(-1)?.time);
+  const extras = cleanExtras(def, preset);
 
-  if (state.indicators.some((i) => sameIndicator(i, name, currentParams, ''))) return;
+  if (state.indicators.some((i) => sameIndicator(i, name, currentParams, extras.source, extras.priceSource))) return;
 
-  const { panelCount } = paneLayout(state.indicators);
-  if (def.display === 'panel' && panelCount >= 3) {
-    setStatus('En fazla 3 panel bölmesi eklenebilir.', true);
+  if (def.display === 'panel' && panelIndicatorCount() >= MAX_PANELS) {
+    setStatus(`En fazla ${MAX_PANELS} panel bölmesi eklenebilir.`, true);
     return;
   }
 
-  const ind = { id: Math.random().toString(36).slice(2), name, params: currentParams, def, data: null, series: [] };
+  const ind = {
+    id: Math.random().toString(36).slice(2), name, params: currentParams, ...extras, def, data: null, series: [],
+  };
   state.indicators.push(ind);
   saveIndicators();
   await updateIndicators();
+  // G-1501: günü seçilen gösterge eklenince takvim hemen açılır.
+  if (!params && !preset && Object.values(def.params || {}).some(isDateParam)) openIndicatorSettings(ind);
 }
 
 function removeIndicator(id) {
@@ -111,14 +152,85 @@ function removeIndicator(id) {
   updateIndicators();
 }
 
+// G-982: grafiğe eklenmiş ama kodu bu bilgisayarda olmayan (onay bekleyen) kendi göstergeleri. Seçim bilgisayarlar arasında
+// eşitlendiği için kayıttan düşmezler; kod eklenince çizilirler.
+let absent = [];
+
+// Parametreler dışındaki ayarlar; sadece seçilmiş olanlar yazılır.
+const extrasOf = (i) => ({
+  ...(i.style ? { style: i.style } : {}), ...(i.source ? { source: i.source } : {}),
+  ...(i.priceSource ? { priceSource: i.priceSource } : {}), ...(i.levels ? { levels: i.levels } : {}),
+  ...(i.fill === false ? { fill: false } : {}),
+});
+
+const selectionOf = (i) => ({
+  name: i.name, params: i.params, ...(i.hidden ? { hidden: true } : {}), ...extrasOf(i),
+});
+
 function saveIndicators() {
-  const data = state.indicators.map((i) => ({
-    name: i.name, params: i.params, ...(i.style ? { style: i.style } : {}), ...(i.source ? { source: i.source } : {}),
-  }));
-  localStorage.setItem('vela.gostergeler', JSON.stringify(data));
+  const data = state.indicators.map(selectionOf);
+  localStorage.setItem('vela.gostergeler', JSON.stringify([...data, ...absent]));
+}
+
+/** Verisi hazır göstergenin çizgilerini, dolgusunu ve seviyelerini çizer. */
+function drawIndicator(ind, paneIndex) {
+  const closes = state.bars.map((bar) => bar.close);
+  const levels = levelsOf(ind);
+  const drawn = new Map();
+  ind.def.outputs.forEach((col, i) => {
+    const look = lineLook(ind.def, ind.style, col, i);
+    if (look.hidden) return;
+    const isHist = col === 'hist' || col === 'histogram';
+    const dots = look.lineStyle === 'daire';
+    const steps = !isHist && (isHigherTimeframe(ind.source, state.timeframe) || STEP_INDICATORS.has(ind.name));
+    const s = chart.addSeries(isHist ? HistogramSeries : LineSeries, {
+      color: look.color, lineWidth: look.lineWidth, // ayar penceresinden ya da varsayılan (G-104)
+      ...(isHist ? {} : {
+        lineStyle: dots ? 0 : Number(look.lineStyle), lineVisible: !dots, pointMarkersVisible: dots,
+        ...(dots ? { pointMarkersRadius: look.lineWidth } : {}),
+      }),
+      // Haftalık/aylık değer dönem boyunca sabit: basamaklı çizgi (08.12).
+      ...(steps ? { lineType: LineType.WithSteps } : {}),
+      priceFormat: { type: 'custom', formatter: (p) => valueText(ind.def, p) },
+    }, paneIndex);
+    s.setData(coloredPoints(ind.data, col, look, closes, levels, isHist || dots || steps));
+    if (look.mode) ind.colors[col] = rowColors(ind.data, col, look, closes, levels);
+    ind.series.push(s);
+    drawn.set(col, { series: s, look });
+  });
+  const first = ind.series[0];
+  if (!first) return;
+
+  const pair = ind.fill === false ? null : fillPair(ind.name);
+  if (pair) {
+    const [top, bottom] = pair;
+    const colorOf = (col) => lineLook(ind.def, ind.style, col, ind.def.outputs.indexOf(col)).color;
+    const middle = ind.def.outputs.find((col) => col === 'mid' || col === 'orta');
+    const points = ind.data.filter((row) => Number.isFinite(row[top]) && Number.isFinite(row[bottom]))
+      .map((row) => ({ time: row.time, top: row[top], bottom: row[bottom] }));
+    const host = drawn.get(top)?.series ?? first;
+    host.attachPrimitive(bandFill(chart, host, points, withAlpha(colorOf(middle ?? top), 0.1),
+      withAlpha(colorOf(middle ?? bottom), 0.1)));
+  }
+  for (const level of levels) {
+    first.createPriceLine({ price: level, color: '#787b86', lineWidth: 1, lineStyle: 2, axisLabelVisible: true });
+  }
+}
+
+let updateRun = 0; // yeni bir çizim başlayınca eskisi, beklediği cevap gelse de çizmez (ör. veri inerken gizlenen gösterge)
+
+/** Eski mumların göstergelerini grafikten kaldırır; verileri yeni mumlarla yeniden istenir (G-1490). */
+export function clearIndicators() {
+  updateRun += 1; // süren çizim eski mumlara aittir
+  for (const ind of state.indicators) {
+    ind.series.forEach((s) => { try { chart.removeSeries(s); } catch (e) {} });
+    ind.series = [];
+    ind.data = null;
+  }
 }
 
 export async function updateIndicators() {
+  const run = ++updateRun;
   const { layout, totalPanes } = paneLayout(state.indicators);
   const grafik = $('grafik');
   if (grafik) grafik.dataset.bolmeSayisi = totalPanes.toString();
@@ -126,49 +238,33 @@ export async function updateIndicators() {
   for (const ind of state.indicators) {
     ind.series.forEach((s) => { try { chart.removeSeries(s); } catch (e) {} });
     ind.series = [];
+    ind.colors = {};
+    if (ind.hidden) continue; // G-1436
     const paneIndex = layout.get(ind.id) || 0;
 
     try {
-      if (!ind.data || ind.symbol !== state.symbol || ind.timeframe !== state.timeframe
-          || ind.currency !== state.currency) {
+      if (!ind.data) { // sembol, zaman dilimi ya da para birimi değişince clearIndicators boşaltır
         const result = await fetchIndicatorData(ind.name, state.symbol, state.timeframe, ind.params, ind.source,
-          state.currency);
+          state.currency, ind.priceSource);
+        if (run !== updateRun) return;
         // Kendi göstergelerinde (06.12) çıktı adları ancak kod çalışınca bilinir: cevaptan alınır.
         if (Array.isArray(result.outputs)) ind.def.outputs = result.outputs;
+        if (result.note) setStatus(`${ind.def.title}: ${result.note}`); // G-1500: geçmiş üyeler bilinmiyor
         ind.data = alignToBars(result.series, state.bars.map((bar) => bar.time));
-        ind.symbol = state.symbol;
-        ind.timeframe = state.timeframe;
-        ind.currency = state.currency;
+        // Ör. dövizde işlem hacmi yoktur: hacim göstergesinin bölmesi boş kalır, nedeni yazılır (G-1496).
+        ind.empty = !ind.data.some((row) => ind.def.outputs.some((col) => Number.isFinite(row[col])));
       }
 
-      ind.def.outputs.forEach((col, i) => {
-        const isHist = col === 'hist' || col === 'histogram';
-        const type = isHist ? HistogramSeries : LineSeries;
-        const options = {
-          ...outputStyle(ind.def, ind.style, col, i), // renk ve kalınlık: ayar penceresinden ya da varsayılan (G-104)
-          // Haftalık/aylık değer dönem boyunca sabit: basamaklı çizgi (08.12).
-          ...((isHigherTimeframe(ind.source, state.timeframe) || STEP_INDICATORS.has(ind.name)) && !isHist
-            ? { lineType: LineType.WithSteps } : {}),
-          priceFormat: { type: 'custom', formatter: (p) => formatPrice(p, state.decimals) },
-        };
-        const s = chart.addSeries(type, options, paneIndex);
-        s.setData(ind.data.filter((d) => Number.isFinite(d[col])).map((d) => ({ time: d.time, value: d[col] })));
-        ind.series.push(s);
-      });
-
-      if (ind.def.levels && ind.def.levels.length > 0) {
-        ind.def.levels.forEach((level) => {
-          ind.series[0].createPriceLine({
-            price: level, color: '#787b86', lineWidth: 1, lineStyle: 2, axisLabelVisible: true,
-          });
-        });
-      }
+      drawIndicator(ind, paneIndex);
     } catch (error) {
+      if (run !== updateRun) return;
       console.error(`Gösterge hatası (${ind.name}):`, error);
-      setStatus(ind.def.custom ? `${ind.def.title}: ${error.message}` : `${ind.def.title} verisi alınamadı.`, true);
+      setStatus(ind.def.custom || BREADTH_INDICATORS.has(ind.name) ? `${ind.def.title}: ${error.message}` : `${ind.def.title} verisi alınamadı.`, true);
     }
     renderIndicatorLegend(state.bars.length - 1);
   }
+  // Çok panelde fiyat grafiği ezilmesin: 6 panelde bile yüksekliğin ~%40'ı onundur (G-1436).
+  chart.panes()[0]?.setStretchFactor(Math.max(2, 0.7 * (totalPanes - 1)));
   renderIndicatorLegend(state.bars.length - 1); // gösterge kalmadıysa da liste boşalsın
 }
 
@@ -179,6 +275,7 @@ function setupIndicatorMenu() {
 
   const close = () => { menu.style.display = 'none'; };
   const open = () => {
+    menu.style.setProperty('--gm-ust', `${Math.round(btn.getBoundingClientRect().bottom) + 4}px`);
     menu.style.display = 'block';
     const search = $('gosterge-ara');
     if (search) {
@@ -207,25 +304,41 @@ export function setCustomEditorOpener(open) {
   openCustomEditor = open;
 }
 
-// 08.12 (Yağız): menü gruplu; "Kendin yap" en üstte, altında arama kutusu. Yeni gösterge buraya da eklenir.
+// 08.12: menü gruplu; "Kendin yap" en üstte, altında arama kutusu. Yeni gösterge buraya da eklenir.
 // 11.12 (G-200): ikinci paket gruplara dağıtıldı; pivot için "Destek ve direnç" grubu. G-230: üçüncü paket.
-const GROUPS = [
+export const INDICATOR_GROUPS = [
   ['Hareketli ortalamalar', ['sma', 'ema', 'wma', 'hma', 'dema', 'tema', 'vwma', 'kama', 'alma', 'zlema', 'mcginley',
-    't3', 'mavilim']], // G-600: topluluk göstergeleri
-  ['Trend', ['supertrend', 'psar', 'adx', 'aroon', 'ichimoku', 'chandelier', 'linreg', 'vortex', 'chop', 'ott', 'hott', 'lott']],
+    't3', 'mavilim', 'smma', 'alligator', 'zarf', 'ema_serit', // G-600: topluluk göstergeleri
+    'vidya', 'mama']], // G-1691
+  ['Trend', ['supertrend', 'psar', 'adx', 'aroon', 'ichimoku', 'chandelier', 'linreg', 'vortex', 'chop', 'ott', 'hott', 'lott',
+    'atr_stop', 'trend_sablonu', 'r_kare', 'chande_kroll', 'heikin_ashi', 'halftrend',
+    'super_smoother']], // G-1581
   ['Momentum', ['rsi', 'stoch_rsi', 'macd', 'stochastic', 'williams_r', 'cci', 'roc', 'momentum', 'awesome', 'zscore',
     'ppo', 'trix', 'ultimate', 'coppock', 'fisher', 'elder', 'crsi', 'goreli_guc', 'sektor_rsi_fark', 'sektor_getiri_fark', // G-630
-    'rvi', 'macd_dema']],
-  ['Hacim', ['obv', 'mfi', 'cmf', 'vwap', 'ad', 'chaikin_osc', 'force']],
+    'rvi', 'macd_dema', 'stc', 'tsi', 'kst', 'cmo', 'wavetrend', 'verimlilik',
+    'clenow', 'momentum_12_1', 'qqe', 'laguerre_rsi', 'dpo', 'bop', 'sharpe_kayan', 'mevsimsellik',
+    'rsi_uyumsuzluk', 'macd_uyumsuzluk', 'kdj', 'elder_impulse', 'ortalama_uzaklik', 'takvim']], // G-1690, G-1691
+  // G-1580: mumların birbirine göre yeri
+  ['Fiyat yapısı', ['ibs', 'piyasa_yapisi', 'deger_boslugu', 'td_sayim', 'ayi_mum',
+    'emir_blogu', 'likidite_avi', 'bosluk', 'dar_mum', 'seri']], // G-1690
+  // G-1500, G-1502: tek sembolün fiyatında olmayan bilgi
+  ['Piyasanın geneli', ['genislik', 'yukselen_dusen', 'mcclellan', 'yeni_zirve_dip', 'endeks_beta', 'endeks_korelasyon',
+    'vix', 'getiri_egrisi', 'vix_vade', 'move_endeksi', 'kredi_istahi', 'bakir_altin', 'dolar_endeksi']], // G-1692
+  ['Hacim', ['obv', 'mfi', 'cmf', 'vwap', 'vwap_gun', 'vwap_zirve_dip', 'ad', 'chaikin_osc', 'force', 'goreli_hacim', 'eom', 'pvt', 'klinger',
+    'pvo', 'hacim_orani', 'nvi', 'pvi', 'vwap_bant', 'islem_tutari']],
   ['Oynaklık ve kanallar', ['bollinger', 'keltner', 'donchian', 'atr', 'stddev', 'bollinger_b', 'bollinger_width',
-    'squeeze', 'hv', 'ulcer']],
-  ['Destek ve direnç', ['pivot']],
+    'squeeze', 'hv', 'ulcer', 'atr_yuzde', 'yang_zhang', 'mass', 'dusus', 'wvf', 'oynaklik_yuzdelik']],
+  ['Destek ve direnç', ['pivot', 'fraktal', 'onceki_donem', 'hacim_seviyeleri', 'fibonacci', 'camarilla', 'cpr']],
   ['Topluluk göstergeleri', ['most', 'boga_mum', 'ekosistem', 'endeks_fark', 'trend_cizgisi', 'trend_kirilimi', // G-601
     'oto_trend', 'oto_trend_kirilimi', 'pozitif_uyumsuzluk', // 12.12 (G-602)
     'puan_sistemi', 'oscp', 'stoch_yavas', 'smi', 'pmo']], // G-603
   // 11.12: dış seriler (o gün bilinen değer; enflasyon yayın gününden itibaren)
   ['Faiz ve enflasyon', ['faiz_try', 'faiz_usd', 'faiz_eur', 'enflasyon_tr', 'enflasyon_us', 'enflasyon_de',
     'enflasyon_uk', 'reel_try', 'reel_usd', 'reel_eur']],
+  // G-1473: günlük resmî seriler (günün değeri ertesi mumda)
+  ['Tahvil getirisi ve petrol', ['getiri_usd_2', 'getiri_usd_10', 'getiri_usd_30', 'getiri_eur_2', 'getiri_eur_10',
+    'getiri_eur_30', 'getiri_de_2', 'getiri_de_10', 'getiri_de_30',
+    'getiri_jp_2', 'getiri_jp_10', 'getiri_jp_30', 'petrol_wti', 'petrol_brent']],
   // G-285: finansal oranlar (her güne o gün açıklanmış dönemlerden; hisselerde)
   ['Finansal oranlar', ['fk', 'pddd', 'fd_favok', 'net_marj', 'favok_marj', 'roe', 'borc_ozk', 'satis_buyume',
     'kar_buyume', 'roa', 'brut_marj', 'brut_varlik', 'fcf_verim', 'peg', 'cari_oran', 'piotroski', 'altman_z']],
@@ -240,6 +353,8 @@ export function foldText(text) {
   return String(text ?? '').toLocaleLowerCase('tr').replace(/[çğıöşüâîû]/g, (ch) => FOLD[ch] ?? ch);
 }
 
+let refreshIndicatorWindow = () => {};
+
 /** Menüyü süzer: eşleşen gösterge düğmeleri kalır, boş kalan grup başlığı gizlenir. Döner: görünen ilk düğme. */
 function filterIndicatorMenu(query) {
   const menu = $('gosterge-menusu');
@@ -250,9 +365,7 @@ function filterIndicatorMenu(query) {
     button.hidden = !show;
     if (show && !first) first = button;
   }
-  for (const group of menu.querySelectorAll('.menu-grup')) {
-    group.hidden = ![...group.querySelectorAll('button[data-gosterge]')].some((b) => !b.hidden);
-  }
+  refreshIndicatorWindow();
   const empty = menu.querySelector('.menu-bos');
   if (empty) empty.hidden = first !== null;
   return first;
@@ -265,6 +378,7 @@ function renderIndicatorMenu() {
     b.type = 'button';
     b.className = className;
     b.textContent = text;
+    b.title = text; // dar sütunda "…" ile kısalan ad
     b.onclick = () => {
       menu.style.display = 'none';
       onClick();
@@ -278,16 +392,6 @@ function renderIndicatorMenu() {
     b.dataset.arama = foldText(`${def.title} ${def.name} ${(def.outputs || []).join(' ')} ${groupTitle}`);
     return b;
   };
-  const group = (title, buttons) => {
-    const box = document.createElement('div');
-    box.className = 'menu-grup';
-    const heading = document.createElement('div');
-    heading.className = 'menu-grup-basligi';
-    heading.textContent = title;
-    box.append(heading, ...buttons);
-    return box;
-  };
-
   const write = item('✎ Kendin yap…', () => openCustomEditor?.(), 'menu-ozel');
   write.id = 'gosterge-yaz';
   write.title = 'Kendi göstergeni Python ile yaz';
@@ -316,25 +420,27 @@ function renderIndicatorMenu() {
   const byName = new Map(defs.filter((def) => !def.custom).map((def) => [def.name, def]));
   const sections = [];
   const custom = defs.filter((def) => def.custom);
-  if (custom.length) sections.push(group('Kendi göstergelerim', custom.map((def) => entry(def, 'kendi', '★ '))));
+  if (custom.length) sections.push({ title: 'Kendi göstergelerim', buttons: custom.map((def) => entry(def, 'kendi', '★ ')) });
   const placed = new Set();
-  for (const [title, names] of GROUPS) {
+  for (const [title, names] of INDICATOR_GROUPS) {
     const buttons = names.filter((name) => byName.has(name)).map((name) => { placed.add(name); return entry(byName.get(name), title); });
-    if (buttons.length) sections.push(group(title, buttons));
+    if (buttons.length) sections.push({ title, buttons });
   }
   const rest = defs.filter((def) => !def.custom && !placed.has(def.name)).map((def) => entry(def, 'Diğer'));
-  if (rest.length) sections.push(group('Diğer', rest));
+  if (rest.length) sections.push({ title: 'Diğer', buttons: rest });
 
   const empty = document.createElement('div');
   empty.className = 'menu-bos';
   empty.textContent = 'Gösterge bulunamadı.';
   empty.hidden = true;
 
-  menu.replaceChildren(write, search, ...sections, empty);
+  refreshIndicatorWindow = buildIndicatorWindow(menu, { search, write, sections, empty });
+  refreshIndicatorWindow();
 }
 
-/** Gösterge tanımlarını yeniden okur (kendi göstergesi kaydedilince ya da silinince, 06.12). */
-export async function reloadIndicatorDefs() {
+/** Gösterge tanımlarını yeniden okur (kendi göstergesi kaydedilince ya da silinince, 06.12).
+ * `synced`: değişiklik hesaptan geldi; kodu kalkan gösterge grafikten iner ama seçimde kalır (onay bekliyor olabilir). */
+export async function reloadIndicatorDefs({ synced = false } = {}) {
   const list = await fetchIndicators().catch(() => null);
   if (!Array.isArray(list)) return;
   state.indicatorDefs = new Map(list.map((d) => [d.name, d]));
@@ -343,12 +449,19 @@ export async function reloadIndicatorDefs() {
     const def = state.indicatorDefs.get(ind.name);
     if (def) {
       ind.def = def;
+      ind.params = validateParams(def, ind.params).params || defaultParams(def);
       ind.data = null; // kod değişmiş olabilir
+    } else if (synced) {
+      ind.series.forEach((s) => { try { chart.removeSeries(s); } catch (e) {} });
+      state.indicators = state.indicators.filter((other) => other !== ind);
+      absent.push(selectionOf(ind));
     } else {
       removeIndicator(ind.id); // silindi
     }
   }
+  addSaved(absent.splice(0));
   renderIndicatorMenu();
+  document.dispatchEvent(new Event('vela:gosterge-listesi')); // rule-form.js: koşul listeleri yenilenir (G-1641)
   await updateIndicators();
 }
 
@@ -375,15 +488,115 @@ function sourceRow(def, source) {
   return [settingsRow('Zaman dilimi', select)];
 }
 
-function fillIndicatorSettings(def, params, style, source = '') {
+const select = (options, value, data = {}) => {
+  const box = document.createElement('select');
+  box.append(...options.map(([code, label]) => new Option(label, code)));
+  box.value = value;
+  Object.assign(box.dataset, data);
+  return box;
+};
+
+const colorInput = (value, data, label) => {
+  const input = document.createElement('input');
+  input.type = 'color';
+  input.value = value;
+  Object.assign(input.dataset, data);
+  input.setAttribute('aria-label', label);
+  return input;
+};
+
+/** G-1437: kapanışa bakan göstergelerde fiyat kaynağı. */
+function priceSourceRow(def, priceSource) {
+  if (!def.price_source) return [];
+  const box = select(PRICE_SOURCES, priceSource || '');
+  box.id = 'gosterge-ayar-fiyat';
+  return [settingsRow('Fiyat kaynağı', box)];
+}
+
+/** Bir çizginin görünüm satırları: göster, renk, kalınlık, çizgi türü; altında renk kuralı ve iki rengi (G-1435). */
+function lookRows(def, style, col, i) {
+  const look = lineLook(def, style, col, i);
+  const name = outputLabel(col, def.name);
+  const isHist = col === 'hist' || col === 'histogram';
+  const row = document.createElement('div');
+  row.className = 'gorunum-satiri';
+  const title = document.createElement('label');
+  const shown = document.createElement('input');
+  shown.type = 'checkbox';
+  shown.checked = !look.hidden;
+  shown.dataset.gorunur = col;
+  title.append(shown, span('', name));
+  const own = colorInput(look.color, { renk: col }, `${name} rengi`);
+  row.append(title, own);
+  if (!isHist) {
+    const width = select(LINE_WIDTHS.map((w) => [String(w), `${String(w).replace('.', ',')} px`]), String(look.lineWidth),
+      { kalinlik: col });
+    width.setAttribute('aria-label', `${name} kalınlığı`);
+    const line = select(LINE_STYLES, look.lineStyle, { cizgi: col });
+    line.setAttribute('aria-label', `${name} çizgi türü`);
+    row.append(width, line);
+  }
+  const rule = document.createElement('div');
+  rule.className = 'gorunum-satiri renk-kurali';
+  const mode = select(colorModes(def, col, (other) => outputLabel(other, def.name)), look.mode, { kural: col });
+  mode.setAttribute('aria-label', `${name} renk kuralı`);
+  const up = colorInput(look.up, { yukari: col }, `${name} yükseliş rengi`);
+  const down = colorInput(look.down, { asagi: col }, `${name} düşüş rengi`);
+  const sync = () => {
+    up.hidden = down.hidden = mode.value === '';
+    own.style.visibility = usesOwnColor(mode.value) ? '' : 'hidden'; // yeri kalır, satır kaymaz
+  };
+  mode.addEventListener('change', sync);
+  sync();
+  rule.append(span('', 'Renk kuralı'), mode, up, down);
+  return [row, rule];
+}
+
+/** Formdaki görünüm seçimleri: `{çıktı: stil}`. */
+function readLooks(def, form) {
+  const value = (key, col) => form.querySelector(`[data-${key}="${CSS.escape(col)}"]`)?.value;
+  return Object.fromEntries(def.outputs.map((col, i) => [col, compactLook(def, {
+    color: value('renk', col), lineWidth: Number(value('kalinlik', col)), lineStyle: value('cizgi', col),
+    mode: value('kural', col), up: value('yukari', col), down: value('asagi', col),
+    hidden: !form.querySelector(`[data-gorunur="${CSS.escape(col)}"]`).checked,
+  }, col, i)]));
+}
+
+/** Seviyeler ve bant dolgusu (sadece ilgili göstergede). */
+function extraRows(def, extras) {
+  const rows = [];
+  if (def.display === 'panel') {
+    const levels = document.createElement('input');
+    levels.type = 'text';
+    levels.id = 'gosterge-ayar-seviyeler';
+    levels.value = levelsText(extras.levels ?? def.levels);
+    levels.title = 'Yatay çizgiler; sayıları noktalı virgülle ayır. Boş bırakırsan çizilmez.';
+    rows.push(settingsRow('Seviyeler', levels));
+  }
+  if (fillPair(def.name)) {
+    const fill = document.createElement('input');
+    fill.type = 'checkbox';
+    fill.id = 'gosterge-ayar-dolgu';
+    fill.checked = extras.fill !== false;
+    rows.push(settingsRow('Çizgilerin arasını boya', fill));
+  }
+  return rows;
+}
+
+function fillIndicatorSettings(def, params, extras = {}) {
   const paramBox = $('gosterge-ayar-parametreler');
   const specs = Object.entries(def.params || {});
   const paramTitle = document.createElement('legend');
   paramTitle.textContent = 'Parametreler';
-  paramBox.replaceChildren(paramTitle, ...sourceRow(def, source), ...specs.map(([key, spec]) => {
+  paramBox.replaceChildren(paramTitle, ...sourceRow(def, extras.source), ...priceSourceRow(def, extras.priceSource), ...specs.map(([key, spec]) => {
     const input = document.createElement('input');
-    input.type = 'number';
     input.dataset.param = key;
+    if (isDateParam(spec)) {
+      input.type = 'date';
+      input.value = dateInputValue(params?.[key]);
+      return settingsRow('Başlangıç günü', input);
+    }
+    input.type = 'number';
     if (spec.min !== undefined) input.min = String(spec.min);
     if (spec.max !== undefined) input.max = String(spec.max);
     input.step = spec.step !== undefined ? String(spec.step) : 'any';
@@ -394,28 +607,16 @@ function fillIndicatorSettings(def, params, style, source = '') {
 
   const styleTitle = document.createElement('legend');
   styleTitle.textContent = 'Görünüm';
-  $('gosterge-ayar-stil').replaceChildren(styleTitle, ...def.outputs.map((col, i) => {
-    const current = outputStyle(def, style, col, i);
-    const color = document.createElement('input');
-    color.type = 'color';
-    color.dataset.renk = col;
-    color.value = current.color;
-    color.setAttribute('aria-label', `${outputLabel(col, def.name)} rengi`);
-    if (col === 'hist' || col === 'histogram') return settingsRow(outputLabel(col, def.name), color);
-    const width = document.createElement('select');
-    width.dataset.kalinlik = col;
-    width.setAttribute('aria-label', `${outputLabel(col, def.name)} kalınlığı`);
-    width.append(...LINE_WIDTHS.map((w) => new Option(`${String(w).replace('.', ',')} px`, String(w))));
-    width.value = String(current.lineWidth);
-    return settingsRow(outputLabel(col, def.name), color, width);
-  }));
+  $('gosterge-ayar-stil').replaceChildren(styleTitle, ...def.outputs.flatMap((col, i) => lookRows(def, extras.style, col, i)),
+    ...extraRows(def, extras));
   $('gosterge-ayar-hata').textContent = '';
 }
 
 function openIndicatorSettings(ind) {
   settingsTarget = ind;
   $('gosterge-ayar-baslik').textContent = ind.def.title || ind.name;
-  fillIndicatorSettings(ind.def, ind.params, ind.style, ind.source);
+  fillIndicatorSettings(ind.def, ind.params, ind);
+  $('gosterge-ayar-kaydet').checked = readPreset(ind.name) !== null;
   $('gosterge-ayarlari').showModal();
   $('gosterge-ayarlari').querySelector('input')?.focus();
 }
@@ -435,18 +636,30 @@ async function applyIndicatorSettings() {
   }
   const key = JSON.stringify(params);
   const source = $('gosterge-ayar-kaynak')?.value || '';
-  if (state.indicators.some((other) => other !== ind && sameIndicator(other, ind.name, params, source))) {
+  const priceSource = $('gosterge-ayar-fiyat')?.value || '';
+  const levels = parseLevels($('gosterge-ayar-seviyeler')?.value);
+  if (levels === null) {
+    $('gosterge-ayar-hata').textContent = 'Seviyeler sayı olmalı; en çok 8 seviyeyi noktalı virgülle ayır.';
+    return;
+  }
+  if (state.indicators.some((other) => other !== ind && sameIndicator(other, ind.name, params, source, priceSource))) {
     $('gosterge-ayar-hata').textContent = 'Bu ayarlarla aynı gösterge zaten var.';
     return;
   }
-  const style = {};
-  for (const input of form.querySelectorAll('[data-renk]')) style[input.dataset.renk] = { color: input.value };
-  for (const select of form.querySelectorAll('[data-kalinlik]')) style[select.dataset.kalinlik].lineWidth = Number(select.value);
-  // Parametre ya da zaman dilimi değişti: veri yeniden alınır.
-  if (JSON.stringify(ind.params) !== key || (ind.source || '') !== source) ind.data = null;
+  // Parametre, zaman dilimi ya da fiyat kaynağı değişti: veri yeniden alınır.
+  if (JSON.stringify(ind.params) !== key || (ind.source || '') !== source || (ind.priceSource || '') !== priceSource) {
+    ind.data = null;
+  }
   ind.params = params;
   ind.source = source || undefined;
-  ind.style = style;
+  ind.priceSource = priceSource || undefined;
+  // Gizli açılan kendi göstergesinin çizgileri henüz bilinmez (kod çalışmadı): kayıtlı görünümü korunur.
+  ind.style = { ...ind.style, ...readLooks(ind.def, form) };
+  const ownLevels = ind.def.display === 'panel' && levelsText(levels) !== levelsText(parseLevels(levelsText(ind.def.levels)));
+  ind.levels = ownLevels ? levels : undefined;
+  ind.fill = $('gosterge-ayar-dolgu')?.checked === false ? false : undefined;
+  // G-1438: işaretliyse bu gösterge bundan sonra bu ayarlarla eklenir; işaret kalkarsa fabrika ayarına dönülür.
+  writePreset(ind.name, $('gosterge-ayar-kaydet').checked ? { params, ...extrasOf(ind) } : null);
   $('gosterge-ayarlari').close();
   saveIndicators();
   await updateIndicators();
@@ -459,40 +672,43 @@ function setupIndicatorSettings() {
   });
   $('gosterge-ayar-iptal').addEventListener('click', () => $('gosterge-ayarlari').close());
   $('gosterge-ayar-varsayilan').addEventListener('click', () => {
-    if (settingsTarget) fillIndicatorSettings(settingsTarget.def, defaultParams(settingsTarget.def), null, '');
+    if (settingsTarget) fillIndicatorSettings(settingsTarget.def, defaultParams(settingsTarget.def));
   });
   $('gosterge-ayarlari').addEventListener('close', () => { settingsTarget = null; });
 }
 
 // --- Başlangıç ------------------------------------------------------------------
 
-function restoreIndicators() {
-  const saved = localStorage.getItem('vela.gostergeler');
-  if (saved) {
-    try {
-      const savedList = JSON.parse(saved);
-      if (Array.isArray(savedList)) {
-        let panelCount = 0;
-        for (const item of savedList) {
-          const def = state.indicatorDefs.get(item.name);
-          if (def) {
-            if (def.display === 'panel') {
-              if (panelCount >= 3) continue;
-              panelCount++;
-            }
-            // Kayıtlı parametre geçersizse (ör. eski sürümden) varsayılana dönülür.
-            const params = validateParams(def, item.params || {}).params || defaultParams(def);
-            state.indicators.push({
-              id: Math.random().toString(36).slice(2), name: item.name,
-              params, style: item.style && typeof item.style === 'object' ? item.style : undefined,
-              source: ['1w', '1mo'].includes(item.source) && !def.custom ? item.source : undefined,
-              def, data: null, series: [],
-            });
-          }
-        }
+/** Kayıtlı seçimi grafiğe ekler; en çok MAX_PANELS alt panel. */
+function addSaved(items) {
+  let panelCount = panelIndicatorCount();
+  for (const item of items) {
+    const def = state.indicatorDefs.get(item?.name);
+    if (!def) {
+      if (String(item?.name).startsWith('ozel:')) absent.push(item);
+      continue;
+    }
+    if (def.display === 'panel') {
+      if (panelCount >= MAX_PANELS) {
+        if (def.custom) absent.push(item);
+        continue;
       }
-    } catch (e) {}
+      panelCount++;
+    }
+    // Kayıtlı parametre geçersizse (ör. eski sürümden) varsayılana dönülür.
+    const params = validateParams(def, item.params || {}).params || defaultParams(def);
+    state.indicators.push({
+      id: Math.random().toString(36).slice(2), name: item.name,
+      params, ...cleanExtras(def, item), hidden: item.hidden === true, def, data: null, series: [],
+    });
   }
+}
+
+function restoreIndicators() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('vela.gostergeler') ?? 'null');
+    if (Array.isArray(saved)) addSaved(saved);
+  } catch (e) {}
 }
 
 /** Gösterge tanımlarını yükler, menüyü ve ayar penceresini kurar, tarayıcıda saklı seçimi geri getirir. */

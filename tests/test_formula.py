@@ -90,3 +90,8 @@ def test_invalid_calls_raise_value_error_at_parse(text):
 def test_unknown_column_raises_value_error(prices):
     with pytest.raises(ValueError, match="sütun"):
         formula.evaluate('macd(column="yok")', prices)
+
+
+def test_argument_count_is_written_once_when_it_is_fixed():  # G-1374
+    with pytest.raises(ValueError, match=r"^rsi 2 argüman alır"):
+        formula.parse_formula("rsi(14) > 3")

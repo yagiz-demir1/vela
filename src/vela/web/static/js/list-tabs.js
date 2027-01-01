@@ -27,6 +27,12 @@ export function addTab(key) {
   if (keys && !keys.includes(key)) saveTabs([...keys, key]);
 }
 
+/** Silinen listenin anahtarı kayıtlı seçimde kalmaz (G-1204). */
+export function removeTab(key) {
+  const keys = savedTabs();
+  if (keys?.includes(key)) saveTabs(keys.filter((item) => item !== key));
+}
+
 function listButton(list) {
   const button = element('button', list.user ? 'kullanici-listesi' : '', list.label); // kendi listelerim ayrı görünür (08.12)
   button.type = 'button';

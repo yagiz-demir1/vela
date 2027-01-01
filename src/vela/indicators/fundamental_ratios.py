@@ -56,14 +56,15 @@ def _make_percentile(name: str):
     output = name + "_yuzdelik"
 
     def compute(prices: pd.DataFrame) -> pd.DataFrame:
-        from vela.scan.valuation import history_percentile  # döngüsel içe aktarma olmasın
+        from vela.scan.valuation import COMPARABLE_FROM, regime_percentile  # döngüsel içe aktarma olmasın
 
         if column not in prices.columns:
             values = pd.Series(np.nan, index=prices.index)
         else:
             per_year = bars_per_year(prices.index)
-            values = history_percentile(prices[column].astype(float), window=round(10 * per_year),
-                                        min_history=max(2, round(per_year)))
+            # G-1202: enflasyon muhasebesi öncesi ve sonrası ayrı karşılaştırılır (ucuzluk analiziyle aynı sonuç)
+            values = regime_percentile(prices[column].astype(float), prices.attrs.get(COMPARABLE_FROM),
+                                       window=round(10 * per_year), min_history=max(2, round(per_year)))
         return pd.DataFrame({output: values.to_numpy()}, index=prices.index)
     return compute
 

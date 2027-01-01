@@ -1,9 +1,9 @@
-// Veri sağlığı sayfası (G-136, Yağız 08.12): bir listedeki sembollerin verisinde sessiz hatalar.
+// Veri sağlığı sayfası (G-136, 08.12): bir listedeki sembollerin verisinde sessiz hatalar.
 // Denetim sunucuda (vela.data.health); sayfa sadece listeyi seçtirir ve sonucu tabloya yazar.
 
 import { fetchDataHealth, fetchUniverses } from './api.js';
 import { isoDay } from './format.js';
-import { $, element, setBoxStatus } from './dom.js';
+import { $, element, setBoxStats, setBoxStatus, statBox } from './dom.js';
 import { bindPageButton, showPage } from './pages.js';
 
 const LABELS = { tamam: 'Tamam', bilgi: 'Bilgi', uyari: 'Uyarı', hata: 'Hata' };
@@ -92,7 +92,8 @@ async function check() {
     lastRows = data.rows;
     render();
     const { tamam, bilgi, uyari, hata } = data.summary;
-    setStatus(`${data.universe}: ${data.rows.length} sembol · hata ${hata} · uyarı ${uyari} · bilgi ${bilgi} · tamam ${tamam}`,
+    setBoxStats('saglik-durum', [data.universe, statBox('Sembol', data.rows.length), statBox('Hata', hata, 'hata'),
+      statBox('Uyarı', uyari, 'uyari'), statBox('Bilgi', bilgi), statBox('Tamam', tamam, 'tamam')],
       hata ? 'hata' : uyari ? 'uyari' : 'tamam');
   } catch (error) {
     if (current !== request) return;
@@ -102,7 +103,6 @@ async function check() {
 
 export function setupHealthPage({ onOpenSymbol } = {}) {
   openSymbol = onOpenSymbol ?? (() => {});
-  $('saglik-geri').addEventListener('click', () => showPage(null));
   $('saglik-denetle').addEventListener('click', check);
   $('saglik-sorunlu').addEventListener('change', render);
   // Açılınca liste yüklenir ve depodaki veri hemen denetlenir (indirme yok; hızlı).

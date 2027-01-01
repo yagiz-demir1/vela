@@ -1,7 +1,7 @@
 """Depo düzeni koruma testleri: temizlik turlarında silinenler geri gelmez, görev listesi kısa kalır, bölünen
 modüller tek yerde kayıtlıdır (G-671, G-672, G-710, G-711, G-712, G-714, G-715, G-717).
 
-Program artık sadece `Adiutorius.exe` olarak kurulur; geliştirme `araclar/gelistirme_kurulum.sh` ile yapılır.
+Program artık sadece `Velmast.exe` olarak kurulur; geliştirme `araclar/gelistirme_kurulum.sh` ile yapılır.
 """
 
 from __future__ import annotations
@@ -45,13 +45,12 @@ STALE_NAMES = (
     "INCELEME.md", "baslat_web", "baslat.ps1", "kaldir.bat", "kaldir.py", "kur.ps1", "kisayol_olustur",
     "guncelle.py", "windows-kurulum", "stratlab", "python -m vela.run ", "vela.run import", "make_report",
 )
-# `kur.bat` ayrı: Adiutorius.exe eski kaynak kurulum klasörünü (diskte duran) bu dosyadan tanır ve verisini taşır.
+# `kur.bat` ayrı: Velmast.exe eski kaynak kurulum klasörünü (diskte duran) bu dosyadan tanır ve verisini taşır.
 KUR_BAT_ALLOWED = {"src/vela/web/masaustu_guncelle.py", "tests/test_masaustu_guncelle.py"}
-# Geçmiş kayıtları ve ajanın değiştiremediği dosyalar taranmaz.
-NOT_SCANNED = {"BACKLOG.md", "BACKLOG_ARSIV.md", "ILERLEME.md", "KARARLAR.md", "KARARLAR_ARSIV.md", "YOL_HARITASI.md", "HEDEF.md",
-               "AGENTS.md", "DERSLER.md", "tests/test_depo_duzeni.py"}
+# Geçmiş kayıtları (`arsiv/`, `notlar/`) ve bu dosya taranmaz.
+NOT_SCANNED = {"tests/test_depo_duzeni.py"}
 SCANNED_SUFFIXES = {".py", ".js", ".json", ".html", ".css", ".md", ".yml", ".txt", ".sh", ".toml", ".ps1", ".bat"}
-# Adı benzeyen ama silinmeyen dosyalar: endeks listeleri ve Adiutorius.exe'nin kendi güncellemesi.
+# Adı benzeyen ama silinmeyen dosyalar: endeks listeleri ve Velmast.exe'nin kendi güncellemesi.
 OTHER_FILES = ("endeks_guncelle.py", "masaustu_guncelle.py")
 
 
@@ -60,7 +59,7 @@ def scanned_files() -> list[Path]:
     for path in ROOT.rglob("*"):
         relative = path.relative_to(ROOT).as_posix()
         if (not path.is_file() or path.suffix not in SCANNED_SUFFIXES or relative in NOT_SCANNED
-                or relative.startswith((".git/", ".cache/", "results/", "veri/", "node_modules/", "venv/", "htmlcov/", "build/", "dist/"))
+                or relative.startswith(("arsiv/", "notlar/", ".git/", ".cache/", "results/", "veri/", "node_modules/", "venv/", "htmlcov/", "build/", "dist/"))
                 or "__pycache__" in relative or ".egg-info" in relative or "/.venv/" in f"/{relative}"):
             continue
         found.append(path)
@@ -102,7 +101,7 @@ def test_readme_installs_the_windows_program():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert readme.count("## Installation") == 1 and "## Uninstall" in readme
     install = readme.split("## Installation", 1)[1].split("\n## ", 1)[0]
-    assert "Adiutorius.exe" in install and "releases/latest" in install
+    assert "Velmast.exe" in install and "releases/latest" in install
     assert "Python" not in install.replace("You do not need to install Python or anything else", "")
 
 
@@ -158,13 +157,14 @@ def headings(name: str) -> list[tuple[str, str]]:
 
 
 def test_backlog_holds_only_open_tasks():
-    """Biten (`[x]`) görevler `BACKLOG_ARSIV.md`'ye taşınır: her çalışmanın başında okunan `BACKLOG.md` kısa kalır."""
-    assert headings("BACKLOG.md") == []
-    assert "Durma noktası" not in (ROOT / "BACKLOG.md").read_text(encoding="utf-8")
+    """Biten görev `BACKLOG.md`'den silinir, metni iş notuna taşınır (`notlar/README.md`): `BACKLOG.md` kısa kalır."""
+    text = (ROOT / "BACKLOG.md").read_text(encoding="utf-8")
+    assert re.findall(r"(?m)^(?:## |- )\[x\].*", text) == []
+    assert "Durma noktası" not in text
 
 
 def test_archive_keeps_every_moved_task_once():
-    titles = headings("BACKLOG_ARSIV.md")
+    titles = headings("arsiv/BACKLOG.md")
     numbers = [number for number, _ in titles]
     assert len(MOVED) == 60 and set(MOVED) <= set(numbers)  # taşınan hiçbir görev kaybolmadı
     assert "G-160" in numbers and numbers.count("G-360") == 2
@@ -172,13 +172,70 @@ def test_archive_keeps_every_moved_task_once():
     assert len(set(titles)) == len(titles)  # aynı görev iki kez taşınmamış
 
 
+# ---------- 25.12: her iş kendi not dosyasını ekler; ortak dosyaya satır eklenmez (açık öneriler çakışmasın) ----------
+
+NOTE_NAME = re.compile(r"\d{4}-\d{2}-\d{2}(-[a-z0-9]+)+\.md")
+NOTE_LIMIT = 4000  # karakter; test listesi ve ayrıntılı ölçüm öneri açıklamasına yazılır
+# Her çalışmada okunan dosyaların üst sınırı (karakter). Sınır aşılırsa metni kısalt, sınırı büyütme.
+GUIDE_LIMITS = {"AGENTS.md": 5000, "CLAUDE.md": 1500, "HEDEF.md": 11000, "DERSLER.md": 4000, "KARARLAR.md": 1500,
+                "notlar/README.md": 2500, ".claude/skills/vela-calisma/SKILL.md": 6500}
+
+
+def job_notes() -> list[Path]:
+    return sorted(path for path in (ROOT / "notlar").iterdir() if path.name != "README.md")
+
+
+def note_numbers(text: str) -> set[str]:
+    """Notun ilk satırındaki (`# G-1536, G-1537 · …`) görev numaraları."""
+    return set(re.findall(r"G-\d+", text.split("\n", 1)[0]))
+
+
+def test_job_notes_follow_the_format():
+    notes = job_notes()
+    assert notes
+    wrong = []
+    for path in notes:
+        text = path.read_text(encoding="utf-8")
+        if not NOTE_NAME.fullmatch(path.name):
+            wrong.append(f"{path.name}: ad `YYYY-AA-GG-g1536-kisa-konu.md` biçiminde değil")
+        if not text.startswith("# "):
+            wrong.append(f"{path.name}: ilk satır `# ` başlığı değil")
+        if re.search(r"G-\d+\s*…", text.split("\n", 1)[0]):
+            wrong.append(f"{path.name}: başlıkta numara aralığı var; her numarayı yaz")
+        if len(text) > NOTE_LIMIT:
+            wrong.append(f"{path.name}: {len(text)} karakter, en çok {NOTE_LIMIT}")
+    assert wrong == []
+
+
+def test_shared_logs_do_not_come_back():
+    """Bütün işlerin aynı dosyanın sonuna satır eklediği düzen, her birleştirmede öteki önerileri çakıştırıyordu."""
+    assert [name for name in ("ILERLEME.md", "KARARLAR_ARSIV.md", "BACKLOG_ARSIV.md") if (ROOT / name).exists()] == []
+    decisions = (ROOT / "KARARLAR.md").read_text(encoding="utf-8")
+    assert "\n## " not in decisions, "Karar KARARLAR.md'ye değil, işin notuna yazılır (notlar/README.md)"
+    assert "notlar/" in decisions and "arsiv/KARARLAR.md" in decisions
+
+
+def test_archive_is_frozen():
+    """Arşive ekleme yapılmaz: 25.12.2026'dan sonraki kayıt `notlar/` altındadır."""
+    counts = {name: len(re.findall(pattern, (ROOT / "arsiv" / name).read_text(encoding="utf-8")))
+              for name, pattern in (("KARARLAR.md", r"(?m)^## "), ("ILERLEME.md", r"(?m)^- "), ("BACKLOG.md", r"(?m)^## \[x\] "))}
+    assert counts == {"KARARLAR.md": 359, "ILERLEME.md": 698, "BACKLOG.md": 465}
+
+
+@pytest.mark.parametrize("name, limit", GUIDE_LIMITS.items())
+def test_guides_stay_short(name, limit):
+    size = len((ROOT / name).read_text(encoding="utf-8"))
+    assert size <= limit, f"{name}: {size} karakter (sınır {limit}); bu dosya her çalışmada okunur, kısalt"
+
+
 # ---------- G-714: görevi biten kabul testi kendini atlamaz ----------
 
 def test_finished_acceptance_tests_do_not_skip():
     """Kabul testi görevden önce yazılır ve kod yokken kendini atlar (`GOREV_SABLONU.md`). Görev bitince atlama
     kalırsa ileride modül bozulduğunda (ör. içe aktarma hatası) test sessizce atlanır, hata görünmez."""
-    text = "".join((ROOT / name).read_text(encoding="utf-8") for name in ("BACKLOG.md", "BACKLOG_ARSIV.md"))
-    done = set(re.findall(r"(?m)^## \[x\] (G-\d+)", text))
+    archive = (ROOT / "arsiv" / "BACKLOG.md").read_text(encoding="utf-8")
+    done = set(re.findall(r"(?m)^## \[x\] (G-\d+)", archive))
+    done.update(*(note_numbers(path.read_text(encoding="utf-8")) for path in job_notes()))
     files = sorted((ROOT / "tests" / "kabul").glob("test_kabul_g*.py"))
     assert files
     skipping = [path.name for path in files
@@ -196,11 +253,6 @@ SPLIT_ROUTES = {
     ("GET", "/api/watchlists"), ("PUT", "/api/watchlists/{name}"), ("DELETE", "/api/watchlists/{name}"),
     ("GET", "/api/drawings"), ("PUT", "/api/drawings"),  # chart_data_api
     ("GET", "/api/strategy/periods"), ("POST", "/api/strategy/test"),  # strategy_test_api
-    # causal_event_api
-    ("GET", "/api/causal/events"), ("POST", "/api/causal/effect"), ("POST", "/api/causal/stock-view"),
-    ("POST", "/api/causal/ask"), ("GET", "/api/causal/sections"), ("POST", "/api/causal/sections"),
-    ("POST", "/api/causal/analog"), ("GET", "/api/causal/news-log"), ("POST", "/api/causal/situation"),
-    ("GET", "/api/causal/situation/budget"), ("POST", "/api/causal/situation/budget"),
 }
 
 
@@ -211,9 +263,21 @@ def test_split_routes_are_registered_once(tmp_path):
     assert max(routes.values()) == 1  # aynı yol iki modülde tanımlanmadı
 
 
-@pytest.mark.parametrize("name, limit", [("app.py", 400), ("causal_api.py", 400), ("causal_event_api.py", 250)])
+@pytest.mark.parametrize("name, limit", [("app.py", 400)])
 def test_register_functions_stay_short(name, limit):
     """Yeni yollar `register_*_routes` modüllerine eklenir; tek bir fonksiyon bütün uygulamayı taşımaz."""
     tree = ast.parse((WEB / name).read_text(encoding="utf-8"))
     longest = max(node.end_lineno - node.lineno + 1 for node in tree.body if isinstance(node, ast.FunctionDef))
     assert longest < limit
+
+
+# ---------- 23.12: aynı adlı iki test dosyası bütün testleri birlikte çalıştırmayı düşürür ----------
+
+
+def test_test_file_names_are_unique():
+    """Test klasörlerinde `__init__.py` yok: pytest aynı adlı ikinci dosyayı toplayamaz ve hiçbir test çalışmaz.
+
+    Önerilerde görünmez (tarayıcı testleri ayrı makinede çalışır); günlük endeks iş akışı hepsini birlikte çalıştırır.
+    """
+    names = Counter(path.name for path in (ROOT / "tests").rglob("test_*.py"))
+    assert [name for name, count in names.items() if count > 1] == []

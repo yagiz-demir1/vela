@@ -38,7 +38,7 @@ def copy(tmp_path):
     def run(*arguments, **env):
         log.write_text("")
         result = subprocess.run(["bash", str(root / "araclar" / "mac_linux.sh"), *arguments], cwd=tmp_path, text=True,
-                                capture_output=True, env={**os.environ, "ADIUTORIUS_PYTHON": str(python),
+                                capture_output=True, env={**os.environ, "VELMAST_PYTHON": str(python),
                                                           "KAYIT": str(log), **env})
         return result, log.read_text().splitlines()
     return root, run
@@ -77,6 +77,6 @@ def test_old_python_is_refused_with_a_way_out(copy, tmp_path):
 
 def test_readme_shows_the_command_and_both_systems_are_tried_on_github():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "bash vela/araclar/mac_linux.sh" in readme and "~/.local/share/Adiutorius" in readme
+    assert "bash vela/araclar/mac_linux.sh" in readme and "~/.local/share/Velmast" in readme
     workflow = (ROOT / ".github" / "workflows" / "mac-linux.yml").read_text(encoding="utf-8")
     assert "macos-latest" in workflow and "ubuntu-latest" in workflow and "araclar/mac_linux.sh --test" in workflow

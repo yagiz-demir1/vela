@@ -4,6 +4,8 @@ Sahte sunucunun verisi 2023-01-02 … 2026-11-27; testlerde final sınırı kaya
 dönemi 2023-01 … 2024-11. Kod gerçekten ayrı süreçte çalışır (G-093), bu yüzden beklemeler uzun.
 """
 
+import re
+
 LOOKAHEAD_CODE = '''@strateji(ad="Yarını bilen")
 def yarin(f, g, p):
     yarin = f.close.shift(-1)
@@ -72,17 +74,6 @@ def test_lookahead_is_warned(app):
     assert app.problems == []
 
 
-def test_final_period_warns_before_and_reports_after(app):
-    app.open()
-    assert not app.page.is_visible("#final-uyarisi")
-    app.reveal("#strateji-donem")
-    app.page.select_option("#strateji-donem", "final")
-    assert app.page.is_visible("#final-uyarisi") and "Final" in app.page.inner_text("#final-uyarisi")
-    run_test(app)
-    assert "final" in app.page.inner_text("#strateji-ozet").lower()
-    assert app.problems == []
-
-
 def test_date_range_setting_shows_defaults_and_limits_the_test(app):
     """G-395: Test ayarlarında tarih aralığı; altında sembolün varsayılan dönemleri ve aşırı uyum uyarısı."""
     app.open()
@@ -119,6 +110,27 @@ def test_date_range_setting_shows_defaults_and_limits_the_test(app):
     assert app.page.input_value("#test-baslangic") == "" and app.page.input_value("#test-bitis") == ""
     assert app.page.input_value("#test-siniri") == ""
     assert "tarih aralığı" not in app.page.inner_text("#test-ayar-ozet")
+    assert app.problems == []
+
+
+def test_settings_say_when_older_years_are_left_out(app):
+    """G-1162: 1987'den başlayan endekste varsayılan 1995'tir; ayar eski ilk günü de yazar ve seçtirir."""
+    span = {"start": "1995-01-02", "end": "2024-11-28"}
+    app.page.route("**/api/strategy/periods?*", lambda route: route.fulfill(json={
+        "symbol": "THYAO.IS", "development": span, "final": None, "cutoff": "2024-11-29", "first_day": "1987-12-30"}))
+    app.open()
+    app.reveal("#test-baslangic")
+    older = app.page.locator("#test-araligi-eski")
+    older.wait_for(state="visible")
+    assert "Veri 30.12.1987 gününde başlıyor" in older.inner_text()
+    assert "geliştirme 02.01.1995 – 28.11.2024" in app.page.inner_text("#test-araligi-varsayilan")
+    assert app.page.get_attribute("#test-baslangic", "min") == "1987-12-30"
+    app.page.unroute("**/api/strategy/periods?*")
+    app.open()  # verisi 1995'ten sonra başlayan sembolde satır yok
+    app.reveal("#test-baslangic")
+    app._wait("() => document.getElementById('test-araligi-varsayilan').textContent.includes('Varsayılan (THYAO.IS)')",
+              None, 20_000, "Varsayılan dönem notu gelmedi")
+    assert not older.is_visible()
     assert app.problems == []
 
 
@@ -242,7 +254,7 @@ def test_batch_test_shows_every_symbol_and_opens_the_chart(app):
     assert "Ortalama kesişimi" in app.page.inner_text("#toplu-baslik") and "Emtia" in app.page.inner_text("#toplu-baslik")
     sharpes = app.page.eval_on_selector_all(BATCH_ROWS, "(rows) => rows.map((row) => Number(row.dataset.sharpe))")
     assert sharpes == sorted(sharpes, reverse=True)  # Sharpe'a göre büyükten küçüğe
-    assert len(app.page.locator(f"{BATCH_ROWS} >> nth=0").locator("td").all()) == 9  # G-122: "Reel" sütunu
+    assert len(app.page.locator(f"{BATCH_ROWS} >> nth=0").locator("td").all()) == 12  # G-122: "Reel"; G-1460: Sortino, kâr faktörü, en kötü / en iyi
 
     symbol = rows.nth(1).get_attribute("data-sembol")
     rows.nth(1).click()  # satır o sembolün grafiğini açar; sekme açık kalır
@@ -442,6 +454,18 @@ def test_single_test_notes_show_deflated_sharpe(app):
     assert "Deflated Sharpe" in notes and "denemeye göre" in notes
 
 
+def test_single_test_notes_show_the_shared_luck_test(app):
+    """G-960: bütün denemelerle şans olasılığı ve hesaba giren deneme sayısı Notlar'da yazar; tekrar yeni deneme değildir."""
+    def counted() -> int:
+        run_single(app)
+        notes = app.page.inner_text("#strateji-notlar")
+        return int(re.search(r"Şansla çıkma olasılığı %[\d,]+ \((\d+) deneme hesaba katıldı; en çok %5,0 olmalı\)", notes)[1])
+
+    app.open()
+    first = counted()
+    assert first >= 1 and counted() == first
+
+
 MANY_TRADES_CODE = '''@strateji(ad="Kısa ortalama", parametreler={"n": 5})
 def k(f, g, p):
     return f.close > g.sma(p.n), f.close < g.sma(p.n)
@@ -480,7 +504,7 @@ def test_report_download_after_a_test(app):
     with app.page.expect_download() as info:
         app.page.click("#rapor-indir")
     download = info.value
-    assert download.suggested_filename.startswith("vela-rapor-")
+    assert download.suggested_filename.startswith("velmast-rapor-")
     assert download.suggested_filename.endswith("-THYAO.IS-" + download.suggested_filename[-13:-3] + ".md")
     text = open(download.path(), encoding="utf-8").read()
     assert text.startswith("# ")
@@ -490,46 +514,32 @@ def test_report_download_after_a_test(app):
     assert app.problems == []
 
 
-def test_final_look_count_is_shown_and_grows_after_a_final_run(app):
-    """G-912: final seçilince şimdiye kadar kaç kez bakıldığı yazar; final testinden sonra sayı artar."""
+def test_trades_download_as_csv_and_measures_agree_with_it(app):
+    """G-1420, G-1421: kâr faktörü indirilen listedeki net getirilerden yeniden hesaplanabilir."""
     app.open()
-    app.reveal("#strateji-donem")
-    app.page.select_option("#strateji-donem", "final")
-    app._wait("() => /\\d+ kez bakıldı/.test(document.getElementById('final-bakis').textContent)",
-              None, 20_000, "Final bakış sayısı gelmedi")
-    before = int(app.page.inner_text("#final-bakis").split("şimdiye kadar ")[1].split(" kez")[0])
+    app.strategy_tab("sonuc")
+    assert app.page.is_disabled("#islem-csv")
     run_test(app)
-    app._wait(f"() => document.getElementById('final-bakis').textContent.includes('şimdiye kadar {before + 1} kez')",
-              None, 20_000, "Final testinden sonra sayı artmadı")
+    app.strategy_tab("sonuc")
+    with app.page.expect_download() as info:
+        app.page.click("#islem-csv")
+    assert info.value.suggested_filename.startswith("velmast-islemler-") and info.value.suggested_filename.endswith(".csv")
+    raw = open(info.value.path(), encoding="utf-8").read()
+    assert raw.startswith("\ufeff#;Yön;Giriş tarihi;")
+    rows = [line.split(";") for line in raw.lstrip("\ufeff").splitlines()]
+    assert len(rows) - 1 == app.page.locator("#islem-tablosu tbody tr").count()
+    values = {name: [float(row[at].replace(",", ".")) for row in rows[1:]] for at, name in enumerate(rows[0])
+              if name.endswith("(%)")}
+    for worst, gain, best in zip(values["En kötü nokta (%)"], values["Getiri (%)"], values["En iyi nokta (%)"]):
+        assert worst <= gain + 1e-6 and gain <= best + 1e-6 and worst <= 0 <= best
+    net = values["Net getiri (%)"]
+    lost = -sum(value for value in net if value < 0)
+    measures = dict(app.page.eval_on_selector_all(
+        "#strateji-metrikler tbody tr", "rows => rows.map(r => [r.children[0].textContent, r.children[1].textContent])"))
+    expected = f"{sum(value for value in net if value > 0) / lost:.2f}".replace(".", ",") if lost else "zararlı işlem yok"
+    assert measures["Kâr faktörü"] == expected
+    assert measures["Sortino"] != "–"
     assert app.problems == []
-
-
-def test_final_look_warning_gets_stronger_at_the_limit(app):
-    app.open()
-    app.page.route("**/api/strategy/final-looks", lambda route: route.fulfill(json={"count": 10, "limit": 10}))
-    app.reveal("#strateji-donem")
-    app.page.select_option("#strateji-donem", "final")
-    app.page.wait_for_selector("#final-bakis", state="visible")
-    assert "sınıra ulaştı" in app.page.inner_text("#final-bakis")
-    app.page.select_option("#strateji-donem", "gelistirme")
-    assert not app.page.is_visible("#final-bakis")
-
-
-def test_late_final_look_answer_does_not_overwrite_the_newer_count(app):
-    app.open()
-    waiting = []
-    app.page.route("**/api/strategy/final-looks", lambda route: waiting.append(route))
-    app.reveal("#strateji-donem")
-    for period in ("final", "gelistirme", "final"):  # iki istek: eski ve yeni
-        app.page.select_option("#strateji-donem", period)
-    app.page.wait_for_timeout(300)
-    old, new = waiting
-    new.fulfill(json={"count": 12, "limit": 10})
-    app.page.wait_for_selector("#final-bakis", state="visible")
-    with app.page.expect_response("**/api/strategy/final-looks"):
-        old.fulfill(json={"count": 3, "limit": 10})
-    app.page.wait_for_timeout(200)
-    assert "şimdiye kadar 12 kez" in app.page.inner_text("#final-bakis")
 
 
 def test_best_trades_note_says_what_the_result_depends_on(app):
@@ -550,3 +560,128 @@ def test_best_trades_note_says_what_the_result_depends_on(app):
     assert notes[3]["text"] == ("En iyi 5 işlem olmasaydı toplam getiri +%40,0 olurdu (asıl sonuç +%50,0, işlem sayısı "
                                 "40).")
     assert app.problems == []
+
+
+# --- G-1100: vergi ve yıllık fon gideri (varsayılan kapalı) ---------------------------------------
+
+def test_tax_and_fund_cost_are_off_by_default_and_reported_when_set(app):
+    app.open()
+    bodies = []
+    app.page.on("request", lambda request: bodies.append(request.post_data_json)
+                if request.method == "POST" and "/api/strategy/test" in request.url else None)
+    run_single(app)
+    assert "tax" not in bodies[-1]  # varsayılan: kapalı
+    assert "Vergi" not in app.page.inner_text("#strateji-notlar")
+
+    app.reveal("#varsayimlar")
+    app.page.click("#varsayimlar")
+    app.page.wait_for_selector("#varsayim-penceresi", state="visible")
+    assert app.page.input_value("#varsayim-vergi") == "0"
+    app.page.fill("#varsayim-vergi", "26.375")
+    app.page.fill("#varsayim-muaf", "30")
+    app.page.fill("#varsayim-fon", "0.2")
+    app.page.click("#varsayim-tamam")
+    app.page.wait_for_selector("#varsayim-penceresi", state="hidden")
+    assert "vergi" in app.page.inner_text("#varsayimlar")
+
+    run_single(app)
+    assert bodies[-1]["tax"] == {"tax_pct": 26.375, "exempt_pct": 30, "fund_cost_pct": 0.2}
+    assert "tax_pct" not in bodies[-1]["assumptions"]  # öteki ekranların varsayımları değişmez
+    assert "Vergi" in app.page.inner_text("#strateji-notlar")
+    assert "vergi %26,375" in app.page.inner_text("#strateji-ozet .baslik")
+
+    app.page.reload()  # seçim hatırlanır
+    app.open()
+    app.reveal("#varsayimlar")
+    app.page.click("#varsayimlar")
+    assert app.page.input_value("#varsayim-vergi") == "26.375"
+    app.page.fill("#varsayim-vergi", "80")  # sınırın dışı: pencere kapanmaz
+    app.page.click("#varsayim-tamam")
+    assert "Vergi oranı" in app.page.inner_text("#varsayim-hata")
+    app.page.fill("#varsayim-vergi", "")
+    app.page.locator("#varsayim-vergi").press_sequentially("1e")  # okunamayan yazı 0 sayılıp vergi sessizce kapanmaz
+    app.page.click("#varsayim-tamam")
+    assert app.page.is_visible("#varsayim-penceresi") and "Vergi oranı" in app.page.inner_text("#varsayim-hata")
+
+
+def test_buy_and_hold_annual_values_are_filled(app):
+    """G-1372: sonuç tablosunda al-tut'un yıllık getirisi ve oynaklığı da yazar ("—" değil)."""
+    app.open()
+    run_test(app)
+    app.strategy_tab("sonuc")
+    rows = {cells[0]: cells[1:] for cells in app.page.eval_on_selector_all(
+        "#strateji-metrikler tr", "rows => rows.map(r => [...r.children].map(c => c.textContent.trim()))")}
+    for name in ("Yıllık getiri", "Yıllık oynaklık"):
+        assert "%" in rows[name][1], rows[name]
+
+
+HOURLY_CODE = '''@strateji(ad="Saatlik ortalama")
+def k(f, g, p):
+    ust = f.close > g.sma(20)
+    return ust, ~ust
+'''
+
+
+def test_strategy_keeps_its_candle_when_saved_and_opened(app):
+    """G-1774: haftalık ölçülen strateji haftalık kaydedilir; açılınca mum yeniden seçilir, satırı olmayan kod günlüktür."""
+    app.open("#AAPL/1d")
+    app.page.fill("#strateji-kodu", HOURLY_CODE)
+    app.reveal("#strateji-mum")
+    app.page.select_option("#strateji-mum", "1w")
+    assert "haftalık" in app.page.inner_text("#test-ayar-ozet")
+    run_test(app)
+    assert app.page.inner_text("#strateji-ozet .baslik").endswith("· haftalık")
+    assert "haftanın son işlem gününün kapanışında" in app.page.inner_text("#strateji-notlar")
+    app.page.click("#strateji-kaydet")
+    app.page.wait_for_function("() => document.getElementById('strateji-durum').textContent.startsWith('Kaydedildi')")
+    saved = app.page.evaluate("async () => { const [item] = await (await fetch('/api/strategies')).json();"
+                              " return (await fetch('/api/strategies/' + item.file)).json(); }")
+    assert saved["code"].startswith("# Mum: 1w\n")
+    app.page.select_option("#strateji-mum", "1d", force=True)
+    app.strategy_tab("kayitli")
+    app.page.click("#kayitli-tablosu button[data-islem=ac]")
+    app.page.wait_for_function("() => document.getElementById('strateji-mum').value === '1w'")
+    assert app.page.input_value("#strateji-kodu") == saved["code"]
+    app.page.fill("#strateji-kodu", HOURLY_CODE)
+    app.reveal("#strateji-mum")
+    app.page.select_option("#strateji-mum", "1d")
+    app.strategy_tab("kayitli")
+    app.page.click("#kayitli-tablosu button[data-islem=ac]")
+    app.page.wait_for_function("() => document.getElementById('strateji-mum').value === '1w'")
+    app.page.focus("#strateji-kodu")
+    app.page.keyboard.press("Control+z")
+    assert app.page.input_value("#strateji-kodu") == HOURLY_CODE
+    assert app.page.input_value("#strateji-mum") == "1d"  # geri gelen kodun mumu
+    app.reveal("#strateji-mum")
+    app.page.select_option("#strateji-mum", "1d")
+    assert "# Mum" not in app.page.input_value("#strateji-kodu")  # kod ile seçim ayrı şey söylemez
+    app.page.fill("#strateji-kodu", saved["code"])
+    assert app.page.input_value("#strateji-mum") == "1w"
+    assert app.problems == []
+
+
+def test_hourly_test_runs_for_crypto_and_explains_itself_elsewhere(app):
+    """G-1472: Test ayarlarında mum boyu; kriptoda saatli işlem listesi, hissede nedeni yazan ret."""
+    app.open("#BTCUSDT/1d")
+    app.page.fill("#strateji-kodu", HOURLY_CODE)
+    app.reveal("#strateji-mum")
+    app.page.select_option("#strateji-mum", "1h")
+    assert "saatlik" in app.page.inner_text("#test-ayar-ozet")
+    run_test(app)
+    header = app.page.inner_text("#strateji-ozet .baslik")
+    assert "BTCUSDT" in header and "sonraki saatin açılışı" in header and header.endswith("· saatlik"), header
+    app.strategy_tab("sonuc")
+    head = app.page.inner_text("#islem-tablosu thead")
+    assert "Süre (saat)" in head and "Gün" not in head
+    assert ":00" in app.page.inner_text("#islem-tablosu tbody tr:first-child")
+    app.page.click("#strateji-karsilastir")
+    assert "saatlik mumla çalışmaz" in app.page.inner_text("#strateji-durum")
+    assert not app.page.is_visible("#karsilastir-penceresi")
+    assert app.problems == []
+
+    app.open("#THYAO.IS/1d")  # kod ve mum seçimi kalır
+    app.legend()
+    app.strategy_tab("kod")
+    run_test(app)
+    assert "sadece kripto" in app.page.inner_text("#strateji-durum")
+    assert only_strategy_request_failed(app.problems), app.problems

@@ -68,8 +68,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from vela.causal import events, headline_log, prefilter, propose, situation
-from vela.data import pack, wiki_events
+from vela.causal import common, events, headline_log, prefilter
+from vela.data import pack, parquet_file, wiki_events
 from vela.data.atomic import atomic_write_text, atomic_write_with
 
 PROMPT_VERSION = "2"  # 2 (G-823): siber saldırı ve beklenti/yorum türleri, tür kuralları (`headline_log.TYPE_RULES`)
@@ -148,7 +148,7 @@ def schema(codes: list[str]) -> dict:
 
 def build_prompt(items: list[dict], catalog: list[dict]) -> str:
     codes = "\n".join(f"- {row['type']}: {row['title']}" for row in catalog)
-    codes += f"\n- {events.OTHER}: {situation.OTHER_TITLE}"
+    codes += f"\n- {events.OTHER}: {common.OTHER_TITLE}"
     titles = "\n".join(f"{number}. [{item['day']}, {item['category'] or '-'}] {item['text'][:TEXT_LIMIT]}"
                        for number, item in enumerate(items, start=1))
     regions = ", ".join(f"{code} ({title})" for code, title in headline_log.REGIONS.items())
@@ -160,7 +160,7 @@ def parse_answer(text: str, count: int, codes: set[str]) -> list[dict]:
     """Model cevabı → `count` maddenin her biri için `{type, region, important}`. Geçerli satırı olmayan madde
     etiketsizdir (`type` boş). Bilinmeyen bölge "diger"; `important` "1" / "0". Aynı numaranın ilk satırı geçerlidir."""
     labels: dict[int, dict] = {}
-    for item in situation._items(text):
+    for item in common.items(text):
         if not isinstance(item, dict) or type(item.get("n")) is not int or not 1 <= item["n"] <= count:
             continue
         if item["n"] in labels:
@@ -215,7 +215,7 @@ def _confirm(ask: Callable[..., str], rows: list[dict], catalog: list[dict], cod
     if not rare:
         return
     items = [{"day": row["date"], "category": row["category"], "text": row["text"]} for row in rare]
-    second = parse_answer(propose.call(ask, build_prompt(items, catalog), schema(codes)), len(items), set(codes))
+    second = parse_answer(common.call(ask, build_prompt(items, catalog), schema(codes)), len(items), set(codes))
     missing = sum(1 for label in second if not label["type"])
     if missing:
         raise ValueError(f"ikinci soruda {len(items)} maddenin {missing} tanesi etiketlenmedi")
@@ -227,7 +227,7 @@ def _confirm(ask: Callable[..., str], rows: list[dict], catalog: list[dict], cod
 def _classify(ask: Callable[..., str], items: list[dict], catalog: list[dict], codes: list[str]) -> list[dict]:
     """Eşzamanlı yol: sorulacak maddeleri tek model çağrısıyla sınıflar (`_rows`); nadir tür alanlar ikinci kez
     sorulur (`_confirm`)."""
-    answer = propose.call(ask, build_prompt(_asked(items), catalog), schema(codes))
+    answer = common.call(ask, build_prompt(_asked(items), catalog), schema(codes))
     rows = _rows(items, answer, codes, str(getattr(ask, "model", "") or ""))
     _confirm(ask, rows, catalog, codes)
     return rows
@@ -249,7 +249,7 @@ def _checked(folder: Path, name: str, entry: dict) -> pd.DataFrame:
     path = folder / name
     if not path.is_file() or _sha(path) != entry.get("sha256"):
         raise Corrupt(f"{name}: dosya yok ya da özeti listeyle tutmuyor")
-    return pd.read_parquet(path)[list(COLUMNS)].astype(str)
+    return parquet_file.read(path)[list(COLUMNS)].astype(str)
 
 
 def verify(folder: str | os.PathLike) -> list[str]:
@@ -291,7 +291,7 @@ def repair(folder: str | os.PathLike) -> list[str]:
         if entry and entry.get("sha256") == _sha(path):
             continue
         try:
-            table = pd.read_parquet(path)[list(COLUMNS)].astype(str)
+            table = parquet_file.read(path)[list(COLUMNS)].astype(str)
         except Exception as error:  # noqa: BLE001 — bozuk dosyanın hatası türüne göre ayrılmaz
             raise Corrupt(f"{path.name}: dosya okunamıyor ({type(error).__name__})") from error
         manifest["files"][path.name] = _entry(path, table)
@@ -545,7 +545,7 @@ def _submit_second(root: Path, manifest: dict, state: dict, client, catalog: lis
             out["error"] = f"{type(error).__name__}: {error}"[:300]
             return
         state["jobs"].append({"name": name, "model": client.model, "prompt_version": PROMPT_VERSION, "groups": listed,
-                              "round": 2, "sent": pd.Timestamp(situation.now()).strftime(situation.STAMP)})
+                              "round": 2, "sent": pd.Timestamp(common.now()).strftime(common.STAMP)})
         _write_jobs(root, state)
         out["jobs"] += 1
         out["names"].append(name)
@@ -650,7 +650,7 @@ def submit(folder: str | os.PathLike, client, *, text: Callable[[str], str] | No
             out["error"] = f"{type(error).__name__}: {error}"[:300]
             break
         state["jobs"].append({"name": name, "model": client.model, "prompt_version": PROMPT_VERSION, "groups": listed,
-                              "sent": pd.Timestamp(situation.now()).strftime(situation.STAMP)})
+                              "sent": pd.Timestamp(common.now()).strftime(common.STAMP)})
         _write_jobs(root, state)
         out["jobs"] += 1
         out["names"].append(name)
@@ -797,7 +797,7 @@ def _batch_run(root: Path, key: str | None, args: argparse.Namespace) -> int:
     finally:  # toplama ya da gönderme yarıda kesilse de cevabı okunan (ücretlenen) istekler deftere girer
         root.mkdir(parents=True, exist_ok=True)
         spent = spend.account(root / spend.WIKI_FILE, "wikipedia", [batch.tokens(client.model, used)],
-                              pd.Timestamp(situation.now()).strftime(situation.STAMP), others=args.harcama,
+                              pd.Timestamp(common.now()).strftime(common.STAMP), others=args.harcama,
                               cap=args.sinir)
     summary.update(spent)
     (root / SUMMARY_FILE).write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -866,7 +866,7 @@ def main(argv: list[str] | None = None) -> int:
     finally:  # çalışma yarıda kesilse de cevap gelen (ücretlenen) istekler deftere girer
         root.mkdir(parents=True, exist_ok=True)
         spent = spend.account(root / spend.WIKI_FILE, "wikipedia", [proposer.tokens for proposer in made],
-                              pd.Timestamp(situation.now()).strftime(situation.STAMP), others=args.harcama,
+                              pd.Timestamp(common.now()).strftime(common.STAMP), others=args.harcama,
                               cap=args.sinir)
     summary.update(spent)
     (root / SUMMARY_FILE).write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")

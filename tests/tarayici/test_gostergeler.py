@@ -1,5 +1,7 @@
 """G-081: Göstergeler menüsü ve grafikte göstergeler tarayıcı testleri."""
 
+import pandas as pd
+
 
 def test_indicator_menu_interactions(app):
     app.open()
@@ -40,27 +42,27 @@ def test_add_price_indicator_sma(app):
 
 def test_indicator_persistence_and_max_panels(app):
     app.open()
-    # 3 panel göstergesi ekle
-    indicators = ["rsi", "macd", "atr", "stochastic"]
-    for i in range(3):
+    # 6 panel göstergesi ekle (G-1436: sınır 3'ten 6'ya çıktı)
+    indicators = ["rsi", "macd", "atr", "cci", "mfi", "roc", "stochastic"]
+    for i in range(6):
         app.page.click("#gostergeler")
         app.page.click(f'button[data-gosterge="{indicators[i]}"]')
         app.page.wait_for_timeout(500)
 
-    app.page.wait_for_function("() => document.getElementById('grafik').dataset.bolmeSayisi === '4'")
+    app.page.wait_for_function("() => document.getElementById('grafik').dataset.bolmeSayisi === '7'")
     
-    # 4. panel göstergesini eklemeyi dene, hata mesajı gelmeli
+    # 7. panel göstergesini eklemeyi dene, hata mesajı gelmeli
     app.page.click("#gostergeler")
-    app.page.click(f'button[data-gosterge="{indicators[3]}"]')
-    app.page.wait_for_function("() => document.getElementById('durum').innerText.includes('En fazla 3 panel')")
-    assert app.page.locator("#grafik").get_attribute("data-bolme-sayisi") == "4"
+    app.page.click(f'button[data-gosterge="{indicators[6]}"]')
+    app.page.wait_for_function("() => document.getElementById('durum').innerText.includes('En fazla 6 panel')")
+    assert app.page.locator("#grafik").get_attribute("data-bolme-sayisi") == "7"
 
     # Sayfayı yenile, göstergeler durmalı
     app.page.reload()
     app.wait_until_ready()
     app.page.wait_for_function("() => document.getElementById('gosterge-listesi').innerText.includes('(14)')")
     assert "(14)" in app.page.inner_text("#gosterge-listesi")
-    assert app.page.locator("#grafik").get_attribute("data-bolme-sayisi") == "4"
+    assert app.page.locator("#grafik").get_attribute("data-bolme-sayisi") == "7"
     assert app.problems == []
 
 
@@ -97,8 +99,11 @@ def legend_has(app, text):
 
 
 def value_color(app, row=0):
-    return app.page.locator("#gosterge-listesi .gosterge-satiri").nth(row).locator(".degerler span").first.evaluate(
-        "(el) => getComputedStyle(el).color")
+    # Değerler her çizimde yeniden kurulur: bulma ve okuma tek adımda yapılır, yoksa sayfadan kalkmış öğenin rengi boş okunur.
+    return app.page.wait_for_function("""(row) => {
+        const value = document.querySelectorAll('#gosterge-listesi .gosterge-satiri')[row]?.querySelector('.degerler span');
+        return value && getComputedStyle(value).color;
+    }""", arg=row).json_value()
 
 
 def test_indicator_settings_change_params_and_color(app):
@@ -191,9 +196,9 @@ def test_menu_starts_with_custom_button_and_search_filters(app):
     app.open()
     app.page.click("#gostergeler")
     app.page.wait_for_selector("#gosterge-menusu", state="visible")
-    # İlk öğe "Kendin yap", hemen altında arama kutusu, arama odakta.
-    first = app.page.locator("#gosterge-menusu > *").first
-    assert first.get_attribute("id") == "gosterge-yaz"
+    # G-1685: üst satırda arama kutusu ile "Kendin yap", arama odakta.
+    head = app.page.locator("#gosterge-menusu .gm-ust")
+    assert head.locator("#gosterge-ara, #gosterge-yaz").count() == 2
     assert app.page.evaluate("() => document.activeElement?.id") == "gosterge-ara"
     names = menu_names(app)
     for name in ("sma", "rsi", "supertrend", "psar", "mfi", "stoch_rsi", "aroon", "hma", "vwma", "cmf"):
@@ -201,9 +206,12 @@ def test_menu_starts_with_custom_button_and_search_filters(app):
     assert app.page.locator("#gosterge-menusu .menu-grup-basligi").count() >= 4  # gruplar
 
     app.page.fill("#gosterge-ara", "süper")  # Türkçe harf, büyük-küçük fark etmez
-    assert menu_names(app) == ["supertrend"]
+    assert menu_names(app) == ["supertrend", "super_smoother"]  # Enter ilkini ekler; ikincisi G-1581
     app.page.fill("#gosterge-ara", "hacim")  # grup adı da aranır
-    assert set(menu_names(app)) == {"obv", "mfi", "cmf", "vwma", "vwap", "ad", "chaikin_osc", "force",
+    assert set(menu_names(app)) == {"obv", "mfi", "cmf", "vwma", "vwap", "vwap_gun", "vwap_zirve_dip", "ad", "chaikin_osc", "force",
+                                    "goreli_hacim", "eom", "pvt", "klinger",  # G-1440
+                                    "pvo", "hacim_orani", "nvi", "pvi",  # G-1582
+                                    "vwap_bant", "islem_tutari", "hacim_seviyeleri",  # G-1690, G-1691
                                     "ekosistem", "puan_sistemi"}  # G-200, G-230; G-601/G-603: puanların hacim parçası
     app.page.fill("#gosterge-ara", "ortalama")
     filtered = menu_names(app)
@@ -292,7 +300,8 @@ def test_second_indicator_pack_is_in_the_menu_and_draws(app):
     for name in SECOND_PACK:
         assert name in names
     app.page.fill("#gosterge-ara", "destek")
-    assert menu_names(app) == ["pivot"]
+    assert menu_names(app) == ["pivot", "fraktal", "onceki_donem",  # fraktal: G-1440, onceki_donem: G-1580
+                               "hacim_seviyeleri", "fibonacci", "camarilla", "cpr"]  # G-1690
     app.page.fill("#gosterge-ara", "")
     app.page.click('button[data-gosterge="pivot"]')
     app.page.wait_for_function("() => document.getElementById('gosterge-listesi').innerText.includes('Pivot')")
@@ -332,7 +341,7 @@ def test_relative_strength_opens_as_sub_panel(app):
     app.page.click("#gostergeler")
     app.page.wait_for_selector("#gosterge-menusu", state="visible")
     app.page.fill("#gosterge-ara", "endekse")
-    assert menu_names(app) == ["goreli_guc", "endeks_fark"]  # G-601: endekse göre getiri farkı da
+    assert menu_names(app) == ["goreli_guc", "endeks_beta", "endeks_fark"]  # G-601: getiri farkı, G-1502: beta
     app.page.click('button[data-gosterge="goreli_guc"]')
     app.page.wait_for_function("() => document.getElementById('grafik').dataset.bolmeSayisi === '2'")
     app.page.wait_for_function("() => document.getElementById('gosterge-listesi').innerText.includes('göreli güç')")
@@ -387,3 +396,253 @@ def test_macro_series_open_as_sub_panel(app):
         assert app.problems == []
     finally:
         series.unlink(missing_ok=True)
+
+
+# --- 24.12 (Yağız): yöne göre renk, ek ayarlar ve dördüncü paket (G-1435…G-1440) --------------------------
+
+
+def pick(app, name):
+    app.page.click("#gostergeler")
+    app.page.click(f'button[data-gosterge="{name}"]')
+    app.page.wait_for_selector(f'button[data-ayar="{name}"]')
+    # Menüden seçince fare grafiğin üstünde kalabilir: değerler imlecin mumunu gösterir ve ⚙ düğmesinin yeri
+    # imleç çekilince kayar. Fareyi kenara al, düğme yerinde dursun.
+    app.page.mouse.move(0, 0)
+
+
+def saved_indicators(app):
+    return app.page.evaluate("() => JSON.parse(localStorage.getItem('vela.gostergeler'))")
+
+
+def test_tillson_is_green_when_rising_and_red_when_falling(app):
+    app.open()
+    pick(app, "t3")
+    app.page.wait_for_function("() => /\\d/.test(document.querySelector('#gosterge-listesi .degerler').innerText)")
+    assert value_color(app) in ("rgb(31, 174, 99)", "rgb(242, 54, 69)")
+    app.page.click('button[data-ayar="t3"]')
+    assert app.page.input_value(f'{DIALOG} select[data-kural="t3"]') == "yon"
+    app.page.fill(f'{DIALOG} input[data-yukari="t3"]', "#0000ff")
+    app.page.fill(f'{DIALOG} input[data-asagi="t3"]', "#0000ff")
+    app.page.click("#gosterge-ayar-tamam")
+    app.page.wait_for_selector(DIALOG, state="hidden")
+    app.page.wait_for_function("() => getComputedStyle(document.querySelector('#gosterge-listesi .degerler span'))"
+                               ".color === 'rgb(0, 0, 255)'")
+    app.page.click('button[data-ayar="t3"]')
+    app.page.select_option(f'{DIALOG} select[data-kural="t3"]', "")  # özellik kapanınca çizginin kendi rengi
+    app.page.click("#gosterge-ayar-tamam")
+    app.page.wait_for_function("() => getComputedStyle(document.querySelector('#gosterge-listesi .degerler span'))"
+                               ".color === 'rgb(41, 98, 255)'")
+    assert app.problems == []
+
+
+def test_indicator_can_be_hidden_without_removing_it(app):
+    app.open()
+    pick(app, "rsi")
+    app.page.wait_for_function("() => document.getElementById('grafik').dataset.bolmeSayisi === '2'")
+    app.page.click('button[data-goster="rsi"]')
+    app.page.wait_for_function("() => document.getElementById('grafik').dataset.bolmeSayisi === '1'")
+    app.page.reload()
+    app.wait_until_ready()
+    assert saved_indicators(app)[0]["hidden"] is True
+    app.page.click('button[data-goster="rsi"]')
+    app.page.wait_for_function("() => document.getElementById('grafik').dataset.bolmeSayisi === '2'")
+    assert app.problems == []
+
+
+def test_levels_price_source_and_single_lines_are_saved(app):
+    app.open()
+    pick(app, "macd")
+    app.page.click('button[data-ayar="macd"]')
+    app.page.uncheck(f'{DIALOG} input[data-gorunur="signal"]')
+    app.page.select_option(f'{DIALOG} select[data-cizgi="macd"]', "2")
+    app.page.fill("#gosterge-ayar-seviyeler", "x")
+    app.page.click("#gosterge-ayar-tamam")
+    app.page.wait_for_function("() => document.getElementById('gosterge-ayar-hata').innerText.includes('sayı olmalı')")
+    app.page.fill("#gosterge-ayar-seviyeler", "-1,5; 1,5")
+    with app.page.expect_response(lambda r: "/api/indicator?" in r.url and "price_source=hlc3" in r.url) as answer:
+        app.page.select_option("#gosterge-ayar-fiyat", "hlc3")
+        app.page.click("#gosterge-ayar-tamam")
+    assert answer.value.ok
+    app.page.wait_for_function("() => document.querySelectorAll('#gosterge-listesi .degerler span').length === 2")
+    saved = saved_indicators(app)[0]
+    assert saved["levels"] == [-1.5, 1.5] and saved["priceSource"] == "hlc3"
+    assert saved["style"]["signal"]["hidden"] is True and saved["style"]["macd"]["lineStyle"] == "2"
+    app.page.reload()
+    app.wait_until_ready()
+    app.page.click('button[data-ayar="macd"]')
+    assert app.page.input_value("#gosterge-ayar-seviyeler") == "-1.5; 1.5"
+    assert app.page.input_value("#gosterge-ayar-fiyat") == "hlc3"
+    assert app.problems == []
+
+
+def test_own_default_is_used_for_the_next_added_indicator(app):
+    app.open()
+    add_sma(app)
+    app.page.click('button[data-ayar="sma"]')
+    app.page.fill(f'{DIALOG} input[data-param="window"]', "55")
+    app.page.check("#gosterge-ayar-kaydet")
+    app.page.click("#gosterge-ayar-tamam")
+    legend_has(app, "(55)")
+    app.page.click('button[data-kaldir="sma"]')
+    app.page.wait_for_selector('button[data-ayar="sma"]', state="detached")
+    add_sma(app)
+    legend_has(app, "(55)")
+    app.page.click('button[data-ayar="sma"]')  # işaret kalkınca fabrika ayarı
+    app.page.uncheck("#gosterge-ayar-kaydet")
+    app.page.click("#gosterge-ayar-tamam")
+    app.page.wait_for_selector(DIALOG, state="hidden")
+    app.page.click('button[data-kaldir="sma"]')
+    app.page.wait_for_selector('button[data-ayar="sma"]', state="detached")
+    add_sma(app)
+    legend_has(app, "(20)")
+    assert app.problems == []
+
+
+def test_fourth_indicator_pack_is_in_the_menu_and_draws(app):
+    app.open()
+    app.page.click("#gostergeler")
+    app.page.wait_for_selector("#gosterge-menusu", state="visible")
+    assert {"smma", "alligator", "zarf", "ema_serit", "atr_stop", "fraktal", "stc", "tsi", "kst", "cmo", "wavetrend",
+            "verimlilik", "goreli_hacim", "eom", "pvt", "klinger", "atr_yuzde", "yang_zhang", "mass",
+            "dusus"} <= set(menu_names(app))
+    app.page.keyboard.press("Escape")
+    for name in ("ema_serit", "atr_stop", "ichimoku", "bollinger", "psar", "wavetrend"):
+        pick(app, name)
+    app.page.wait_for_function(
+        "() => [...document.querySelectorAll('#gosterge-listesi .degerler')].length === 6"
+        " && [...document.querySelectorAll('#gosterge-listesi .degerler')].every((el) => /\\d/.test(el.innerText))")
+    assert app.problems == []
+
+
+def test_vwap_from_a_day_opens_its_calendar_and_breadth_explains_a_missing_pack(app):
+    """G-1501: gösterge eklenince takvim açılır, seçilen gün etikette yazar. G-1500: paket yoksa nedeni yazılır."""
+    app.open()
+    app.page.click("#gostergeler")
+    app.page.wait_for_selector("#gosterge-menusu", state="visible")
+    assert {"genislik", "yukselen_dusen", "mcclellan", "yeni_zirve_dip", "vwap_gun", "vwap_zirve_dip", "endeks_beta",
+            "endeks_korelasyon", "vix", "getiri_egrisi"} <= set(menu_names(app))
+    app.page.click('button[data-gosterge="vwap_gun"]')
+    day = app.page.wait_for_selector('#gosterge-ayarlari[open] input[data-param="baslangic"]')
+    assert day.get_attribute("type") == "date" and day.input_value()
+    last = app.page.evaluate("async () => (await import('./static/js/state.js')).state.bars.at(-20).time")
+    chosen = pd.Timestamp(last, unit="s")
+    day.fill(f"{chosen:%Y-%m-%d}")
+    app.page.click('#gosterge-ayar-formu button[type="submit"]')
+    app.page.wait_for_function(
+        "(text) => document.getElementById('gosterge-listesi').innerText.toLowerCase().includes(text)", arg=f"{chosen:%d.%m.%Y}")
+    app.page.mouse.move(2, 2)  # fare grafikteyse o mumun değeri (seçilen günden önce boş) yazar
+    app.page.wait_for_function("() => /\\d/.test(document.querySelector('#gosterge-listesi .degerler').innerText)")
+    pick(app, "genislik")
+    app.page.wait_for_function("() => document.getElementById('durum').textContent.includes('paket bu bilgisayarda yok')")
+    assert [text for text in app.problems if "400" not in text and "Gösterge hatası (genislik)" not in text] == []
+
+
+def test_sixth_indicator_pack_is_in_the_menu_and_draws(app):
+    """G-1580…G-1582: 25 gösterge menüde; fiyat üstünde ve alt panelde çizilir, değerleri yazar."""
+    app.open()
+    app.page.click("#gostergeler")
+    app.page.wait_for_selector("#gosterge-menusu", state="visible")
+    assert {"ibs", "onceki_donem", "deger_boslugu", "piyasa_yapisi", "td_sayim", "ayi_mum", "heikin_ashi", "clenow",
+            "r_kare", "momentum_12_1", "trend_sablonu", "super_smoother", "chande_kroll", "qqe", "laguerre_rsi", "dpo",
+            "bop", "wvf", "oynaklik_yuzdelik", "sharpe_kayan", "mevsimsellik", "pvo", "nvi", "pvi",
+            "hacim_orani"} <= set(menu_names(app))
+    app.page.keyboard.press("Escape")
+    for name in ("chande_kroll", "super_smoother", "qqe", "pvo", "piyasa_yapisi", "wvf"):
+        pick(app, name)
+    app.page.wait_for_function(
+        "() => [...document.querySelectorAll('#gosterge-listesi .degerler')].length === 6"
+        " && [...document.querySelectorAll('#gosterge-listesi .degerler')].every((el) => /\\d/.test(el.innerText))")
+    assert app.problems == []
+
+
+def test_seventh_indicator_pack_is_in_the_menu_draws_and_feeds_own_conditions(app):
+    """G-1690…G-1692: 25 gösterge menüde ve koşul formunda; fiyat üstünde ve alt panelde çizilir."""
+    pack = {"rsi_uyumsuzluk", "macd_uyumsuzluk", "hacim_seviyeleri", "vwap_bant", "fibonacci", "camarilla", "cpr",
+            "likidite_avi", "emir_blogu", "bosluk", "dar_mum", "halftrend", "kdj", "vidya", "mama", "elder_impulse",
+            "ortalama_uzaklik", "seri", "islem_tutari", "takvim", "vix_vade", "move_endeksi", "kredi_istahi",
+            "bakir_altin", "dolar_endeksi"}
+    app.open()
+    app.page.click("#gostergeler")
+    app.page.wait_for_selector("#gosterge-menusu", state="visible")
+    assert pack <= set(menu_names(app))
+    app.page.keyboard.press("Escape")
+    shown = app.page.evaluate("""async () => {
+        const { CHART_ONLY_INDICATORS } = await import('/static/js/indicators.js');
+        const { INDICATOR_GROUPS } = await import('/static/js/indicator-panel.js');
+        return INDICATOR_GROUPS.flatMap(([, names]) => names).filter((name) => !CHART_ONLY_INDICATORS.has(name));
+    }""")
+    assert pack <= set(shown) and len(shown) == len(set(shown))
+    for name in ("hacim_seviyeleri", "vwap_bant", "halftrend", "kdj", "rsi_uyumsuzluk", "takvim"):
+        pick(app, name)
+    app.page.wait_for_function(
+        "() => [...document.querySelectorAll('#gosterge-listesi .degerler')].length === 6"
+        " && [...document.querySelectorAll('#gosterge-listesi .degerler')].every((el) => /\\d/.test(el.innerText))")
+    assert app.problems == []
+
+
+def box(app, selector):
+    return app.page.locator(selector).first.bounding_box()
+
+
+def test_indicator_window_is_large_with_a_category_list(app):
+    """G-1685, G-1686, G-1687: büyük pencere; solda simgeli kategoriler, tıklayınca sağdaki liste o bölüme atlar."""
+    app.open()
+    app.page.click("#gostergeler")
+    window = box(app, "#gosterge-menusu")
+    assert window["width"] >= 900 and window["height"] >= 500
+    sides = app.page.locator("#gosterge-menusu .gm-kategori:visible")
+    groups = app.page.locator("#gosterge-menusu .menu-grup:visible")
+    assert sides.count() == groups.count() >= 10
+    assert app.page.locator("#gosterge-menusu .gm-kategori svg").count() == sides.count()
+    assert "active" in sides.first.get_attribute("class")
+
+    for title in ("Makro", "Hacim"):
+        side = app.page.locator("#gosterge-menusu .gm-kategori", has_text=title)
+        side.click()
+        app.page.wait_for_function(
+            "(title) => document.querySelector('.gm-kategori.active')?.textContent.includes(title)", arg=title)
+        heading = app.page.locator("#gosterge-menusu .menu-grup-basligi", has_text=title)
+        assert heading.bounding_box()["y"] >= box(app, "#gosterge-menusu .gm-liste")["y"] - 1
+        assert heading.is_visible()
+        assert app.page.is_visible("#gosterge-menusu")
+    assert abs(heading.bounding_box()["y"] - box(app, "#gosterge-menusu .gm-liste")["y"]) < 20
+
+    # Elle sona kaydırınca kısa son bölüm işaretlenir.
+    app.page.evaluate("() => { const l = document.querySelector('.gm-liste'); l.scrollTop = 0; }")
+    app.page.wait_for_function("() => document.querySelector('.gm-kategori.active') === document.querySelector('.gm-kategori')")
+    app.page.evaluate("() => { const l = document.querySelector('.gm-liste'); l.scrollTop = l.scrollHeight; }")
+    app.page.wait_for_function("() => document.querySelector('.gm-kategori.active') === document.querySelector('.gm-yan').lastElementChild")
+    # Aramada eşleşmesi olmayan kategori soldan da gizlenir, sayılar eşleşenleri gösterir.
+    app.page.fill("#gosterge-ara", "süper")
+    assert sides.count() == 1
+    assert sides.first.locator(".gm-sayi").inner_text() == "2"
+    app.page.fill("#gosterge-ara", "")
+    assert sides.count() == groups.count() >= 10
+    assert app.problems == []
+
+
+def test_indicator_window_fits_a_small_screen(app):
+    """G-1688: küçük pencerede taşmaz, liste kaydırılır."""
+    app.page.set_viewport_size({"width": 640, "height": 480})
+    app.open()
+    app.page.click("#gostergeler")
+    window = box(app, "#gosterge-menusu")
+    assert window["x"] >= 0 and window["x"] + window["width"] <= 640
+    assert window["y"] >= 0 and window["y"] + window["height"] <= 480
+    assert app.page.evaluate("() => { const l = document.querySelector('.gm-liste'); "
+                             "return l.scrollHeight > l.clientHeight && l.scrollWidth <= l.clientWidth; }")
+    app.page.click("#gosterge-menusu button[data-gosterge='sma']")
+    app.page.wait_for_selector("#gosterge-menusu", state="hidden")
+    assert app.problems == []
+
+
+def test_name_with_a_parenthesis_is_translated_on_the_chart(app):
+    """G-1690: "Emir bloğu (order block) (5)" İngilizcede Türkçe kalıyordu."""
+    app.page.add_init_script("localStorage.setItem('vela.dil', 'en')")
+    app.open()
+    # Hazır denetimi Türkçe "Yükleniyor…" yazısına bakar, İngilizcede erken döner: menü kurulunca devam edilir.
+    app.page.wait_for_selector('button[data-gosterge="emir_blogu"]', state="attached")
+    pick(app, "emir_blogu")
+    app.page.wait_for_function(
+        "() => document.querySelector('#gosterge-listesi .etiket')?.textContent.trim() === 'Order block (5)'")
+    assert app.problems == []

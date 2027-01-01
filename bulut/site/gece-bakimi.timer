@@ -1,0 +1,9 @@
+[Unit]
+Description=Sitenin gece guncellemesi ve yedegi (zamanlayici)
+
+[Timer]
+OnCalendar=*-*-* 02:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

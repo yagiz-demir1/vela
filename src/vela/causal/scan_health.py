@@ -16,13 +16,16 @@ Bu modül üç küçük dosyayı kayıt klasöründe (gizli deponun `kayit/haber
     yenilenmiş, aradaki başlıklar kaçmış olabilir (tarama aralığı o akışa yetmiyor). Ölçülen son okumaların en az
     yarısında (en az `OVERFLOW_READS` ölçüm) görülürse.
   Dosyadaki `drops`: kayıttan bilerek çıkarılan (`headline_log._reclassify`) ve henüz arşive işlenmemiş satır sayısı;
-  arşivin küçülme koruması (`headline_archive.Shrunk`) bu kadarına izin verir, arşiv yazılınca sıfırlanır.
+  arşivin küçülme koruması (`headline_archive.Shrunk`) bu kadarına izin verir, arşiv yazılınca sıfırlanır. `sent`
+  (G-1656): son yazılan içerik listesinin özeti ve kullanılan izin; o arşiv sürüme yüklenememişse izin geri gelir.
+  `rule` (G-1981): dar kayıt kuralının başladığı an ve kalmasına karar verilen satırlar (`headline_rule.settle`).
 - `haber-bosluklar.csv`: kaydın eksik olduğu dönemler (`note_gap`). İki tamamlanan tarama arası `GAP_HOURS`'u aşarsa
   satır eklenir. O dönemin başlıkları kayıtta eksiktir (akış listesinden düşenler geri gelmez): olay sayan
   istatistik bu günleri ayırmalı ya da işaretlemelidir. 15-18.12.2026 kesintisi (`KNOWN_GAPS`) dosyaya elle yazılır.
 - `haber-tarama-gunlugu.csv`: tarama başına bir satır (`log_run`); hata veren tarama da iz bırakır.
 
-Programın gösterebileceği özet `status`: sorunlu kaynaklar ve boşluklar. `headline_log.archive` bunu arşivin içerik
+Programın gösterebileceği özet `status`: sorunlu kaynaklar, boşluklar, bütün kaynakların okuma geçmişi ve son taramaların
+sayıları (G-1990, Başlıklar → Kaynaklar). `headline_log.archive` bunu arşivin içerik
 listesine (`haber-olaylari-icerik.json`, `status` anahtarı) yazar; program listeyi veri paketiyle zaten indirir.
 """
 
@@ -36,12 +39,13 @@ from pathlib import Path
 
 import pandas as pd
 
-from vela.causal import situation
+from vela.causal import common
 from vela.data.atomic import atomic_write_text
 
 FILE = "haber-kaynak-sagligi.json"
 GAP_FILE = "haber-bosluklar.csv"
 RUN_FILE = "haber-tarama-gunlugu.csv"
+RUNS_SHOWN = 60  # programa giden son tarama sayısı (4 saatte bir: 10 gün)
 HISTORY = 30  # kaynak başına saklanan son okuma sonucu (4 saatte bir tarama: 5 gün)
 DOWN_HOURS = 24
 FLAKY_READS = 12  # bundan az okumada hata oranı söylenmez
@@ -58,11 +62,13 @@ GAP_COLUMNS = ("start_utc", "end_utc", "kind", "note")
 KNOWN_GAPS = (("2026-12-15T23:01:32Z", "2026-12-18T12:23:51Z", "eksik",
                "Gemini harcama sınırı kesintisi: tarama başlık saklamadı; başlıkların yaklaşık %30'u sonradan yakalandı"),)
 RUN_COLUMNS = ("time", "status", "window_hours", "scanned", "new", "stored", "waiting", "added", "reclassified", "failed",
-               "error", "tier", "model_seconds")  # son ikisi G-814: isteklerin katmanı ve modelde geçen saniye
+               "error", "tier", "model_seconds",  # bu ikisi G-814: isteklerin katmanı ve modelde geçen saniye
+               "filtered", "unimportant",  # G-1655, G-1656: kaydedilmeyen başlık sayısı (ön filtre; model önemsiz dedi)
+               "not_asked", "removed")  # G-1980, G-1981: modele gitmeyen; iki kapanış sonra kayıttan çıkan
 
 
 def _stamp(moment) -> str:
-    return pd.Timestamp(moment).strftime(situation.STAMP)
+    return pd.Timestamp(moment).strftime(common.STAMP)
 
 
 def _moment(text) -> pd.Timestamp | None:
@@ -142,7 +148,8 @@ def step(state: dict, feeds, report: dict[str, dict], now, previous: pd.Timestam
                 entry["over"] = (entry["over"] + ("1" if full and pd.Timestamp(oldest) > previous else "0"))[-HISTORY:]
         entry["status"] = _judge(entry, now, int(quiet_days))
         out[code] = entry
-    return {"time": _stamp(now), "drops": int(state.get("drops") or 0), "feeds": out}
+    return {"time": _stamp(now), "drops": int(state.get("drops") or 0),
+            **{key: state[key] for key in ("sent", "rule") if state.get(key)}, "feeds": out}
 
 
 def problems(state: dict) -> list[dict]:
@@ -202,21 +209,50 @@ def note_gap(folder: str | os.PathLike, previous: pd.Timestamp | None, now, *, w
 def log_run(folder: str | os.PathLike, summary: dict) -> None:
     """Tarama özetinden günlüğe bir satır. Durum: `hata` (tarama yarıda kaldı, dosyalar değişmedi), `bekliyor` (model
     kullanılamadı ya da batch gönderimi reddedildi; başlıklar sınıflanmadan saklandı, G-800, G-1050), `tamam`.
-    `error`: tarama, model, batch ya da arşiv hatası."""
+    `error`: tarama, model, batch, arşiv ya da ön filtre hatası."""
     path = Path(folder) / RUN_FILE
     try:
         rows = list(csv.DictReader(io.StringIO(path.read_text(encoding="utf-8"))))
     except OSError:
         rows = []
     refused = summary.get("model_error") or (summary.get("batch") or {}).get("error")
-    error = str(summary.get("error") or refused or summary.get("archive_error") or "")
+    error = str(summary.get("error") or refused or summary.get("archive_error")
+                or summary.get("filter_error") or (summary.get("rule") or {}).get("error") or "")
     failed = summary.get("failed")
     row = {column: summary.get(column, "") for column in RUN_COLUMNS}
+    row["removed"] = (summary.get("rule") or {}).get("removed", "")
     row.update(status="hata" if summary.get("error") else "bekliyor" if refused else "tamam",
                failed=len(failed) if isinstance(failed, dict) else "", error=" ".join(error.split())[:200])
     _write_rows(path, RUN_COLUMNS, [*({column: old.get(column) or "" for column in RUN_COLUMNS} for old in rows), row])
 
 
+def feeds(state: dict) -> list[dict]:
+    """Bütün kaynaklar, listedeki sırayla: {code, title, status, reads, last_ok, fresh, since, detail}. `reads`: son
+    `HISTORY` okuma, eskiden yeniye ("1" okundu, "0" hatalı); `since` ve `detail` `problems` ile aynıdır."""
+    trouble = {row["code"]: row for row in problems(state)}
+    return [{"code": code, **{key: entry[key] for key in ("title", "status", "reads", "last_ok", "fresh")},
+             **{key: trouble.get(code, {}).get(key, "") for key in ("since", "detail")}}
+            for code, entry in (state.get("feeds") or {}).items()]
+
+
+def runs(folder: str | os.PathLike, state: dict) -> list[dict]:
+    """Tamamlanan son `RUNS_SHOWN` tarama, eskiden yeniye: {time, scanned, new}. Süren tarama günlüğe en sonda yazıldığı
+    için durum dosyasındaki sayısı (`last`) eklenir."""
+    try:
+        rows = list(csv.DictReader(io.StringIO((Path(folder) / RUN_FILE).read_text(encoding="utf-8"))))
+    except OSError:
+        rows = []
+    done = [{"time": row["time"], **{key: int(row.get(key) or 0) for key in ("scanned", "new")}}
+            for row in rows if row.get("time") and row.get("status") != "hata"]
+    last = state.get("last")
+    if last and all(row["time"] != last["time"] for row in done):
+        done.append(last)
+    return done[-RUNS_SHOWN:]
+
+
 def status(folder: str | os.PathLike) -> dict:
-    """Programın gösterebileceği özet: {"feeds": sorunlu kaynaklar (`problems`), "gaps": boşluklar}."""
-    return {"feeds": problems(load(folder)), "gaps": gaps(folder)}
+    """Programın gösterebileceği özet: {"feeds": sorunlu kaynaklar (`problems`), "gaps": boşluklar}; tarama sağlığı
+    yazılmışsa ayrıca "sources" (`feeds`) ve "runs" (`runs`)."""
+    state = load(folder)
+    out = {"feeds": problems(state), "gaps": gaps(folder)}
+    return {**out, "sources": feeds(state), "runs": runs(folder, state)} if state.get("feeds") else out

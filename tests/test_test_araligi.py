@@ -90,7 +90,7 @@ def test_varsayilan_donemler(client):
     response = client.get("/api/strategy/periods", params={"symbol": "GARAN.IS"})
     assert response.status_code == 200
     assert response.json() == {"symbol": "GARAN.IS", "development": {"start": "2016-01-01", "end": "2021-12-31"},
-                               "final": {"start": "2022-01-03", "end": "2023-12-29"}, "cutoff": CUTOFF}
+                               "final": {"start": "2022-01-03", "end": "2023-12-29"}, "cutoff": CUTOFF, "first_day": "2016-01-01"}
 
 
 def test_varsayilan_donemler_bilinmeyen_sembol(client):

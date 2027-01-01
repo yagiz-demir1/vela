@@ -24,7 +24,7 @@ def set_stored(app, key, value):
 
 def open_section(app):
     app.page.click("#ayarlar")
-    app.page.click("#ayarlar-liste .ayar-oge[data-bolum='acilis']")
+    app.page.click("#ayarlar-liste .ayar-oge[data-bolum='arayuz']")
     app.page.wait_for_selector(".ayar-icerik[data-bolum='acilis']", state="visible")
 
 
@@ -106,8 +106,7 @@ def test_going_back_to_last_screen_mode(app):
     app.page.select_option("#ayarlar-acilis", "sabit")
     app.page.select_option("#ayarlar-acilis", "son")
     assert not app.page.is_visible("#ayarlar-acilis-kaydet")
-    app.page.click("#ayarlar-geri")
-    assert app.page.inner_text("#ayarlar-deger-acilis") == "Son kaldığım yer"
+    assert app.page.input_value("#ayarlar-acilis") == "son"
     app.page.click("#ayarlar-kapat")
     app.page.evaluate("() => { location.hash = '#THYAO.IS/1d'; }")
     app.wait_for_legend("THYAO.IS")

@@ -18,10 +18,11 @@ import pandas as pd
 from fastapi import HTTPException
 
 import vela.ui.watchlists as watchlists
-from vela.data import yahoo_errors
+from vela.data import closing, yahoo_errors
 from vela.data import membership
-from vela.data.history import shared_history
+from vela.data.history import warm_start
 from vela.data.symbols import get_symbol
+from vela.data.turn import taking_turns
 from vela.research.evaluate import Member
 from vela.validation.holdout import holdout_start
 from vela.web.assumptions import native_currency
@@ -54,12 +55,13 @@ class Universe:
         if self.index is None:
             return None
         known: dict[tuple, pd.Series] = {}
+        records = membership.records_of(self.events, self.index)  # tablo liste başına bir kez süzülür (G-1086)
 
         def member(symbol: str, dates: pd.DatetimeIndex) -> pd.Series:
             key = (symbol, dates.asi8.tobytes())
             if key not in known:
                 known[key] = membership.member_mask(self.index, symbol, dates, current=symbol in self.current,
-                                                    events=self.events)
+                                                    records=records)
             return known[key]
 
         return member
@@ -111,6 +113,8 @@ def member_notes(members: Universe, tested, development: dict[str, pd.DataFrame]
 
 def read_frame(read: Callable[[str], pd.DataFrame], symbol: str) -> tuple[pd.DataFrame | None, str | None]:
     """(veri, hata). Okunamazsa (None, neden); boş veride (boş tablo, "Veri yüklenemedi.")."""
+    if closing.begun():  # G-1393: kalan sembolleri beklemeden durur; eksik listeyle sonuç da kaydedilmez
+        raise HTTPException(503, "Program kapanıyor.")
     try:
         frame = read(symbol)
     except Exception as exc:  # indirilemeyen sembol atlanır; cevapta nedeniyle listelenir
@@ -130,6 +134,8 @@ class Development:
     failed: dict[str, str]  # okunamayan sembol → neden
     late: dict[str, str]  # bütün verisi final döneminde olan sembol (ör. yeni halka arz) → neden
     warnings: dict[str, list[str]]  # sembol → veri temizliğinin notları (`data.quality`)
+    start: pd.Timestamp | None = None  # testin ilk günü (G-1162, G-1531); öncesi göstergeleri ısıtır. None: verinin ilk günü
+    start_note: str | None = None  # sonuçta yazan açıklaması
 
 
 def load_development(read: Callable[[str], pd.DataFrame], symbols: list[str],
@@ -140,7 +146,8 @@ def load_development(read: Callable[[str], pd.DataFrame], symbols: list[str],
         prefetch(list(symbols))
     if workers > 1:
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            results = list(pool.map(lambda symbol: read_frame(read, symbol), symbols))
+            # G-1082: işçiler hesabı sırayla yapar (aynı anda pandas işi birbirini bekletir), kaynağı birlikte bekler
+            results = list(pool.map(taking_turns(lambda symbol: read_frame(read, symbol)), symbols))
     else:
         results = [read_frame(read, symbol) for symbol in symbols]
     frames, failed, warnings = {}, {}, {}
@@ -153,7 +160,6 @@ def load_development(read: Callable[[str], pd.DataFrame], symbols: list[str],
             frames[symbol] = frame
     if not frames:
         raise HTTPException(502, empty_message)
-    frames = shared_history(frames, native_currency(frames, currency))  # G-1033
     boundary = final_boundary(frames)
     development, late = {}, {}
     for symbol, frame in frames.items():
@@ -163,7 +169,8 @@ def load_development(read: Callable[[str], pd.DataFrame], symbols: list[str],
                             f"dönemi {boundary.date().isoformat()} tarihinde bitti.")
         else:
             development[symbol] = part
-    return Development(frames, development, boundary, failed, late, warnings)
+    start, start_note = warm_start(development, frames, native_currency(frames, currency))
+    return Development(frames, development, boundary, failed, late, warnings, start, start_note)
 
 
 def survivorship_text(index: str, since: pd.Timestamp, events: pd.DataFrame | None, tested, current: set[str]) -> str | None:

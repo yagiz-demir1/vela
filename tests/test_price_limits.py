@@ -16,8 +16,9 @@ from vela.engine.backtest import run_backtest
 from vela.engine.market_rules import block_locked_trades, has_price_limits, locked_days, restrict_price_limits
 from vela.metrics import equity_metrics
 from vela.strategies.python_strategy import compile_strategy, lookahead_dates
+from vela.ui import watchlists
 from vela.web.app import create_app
-from vela.web.assumptions import Assumptions, describe_for_model
+from vela.web.assumptions import Assumptions
 
 BASE = "http://127.0.0.1:8000"
 OWN = {"Origin": BASE}
@@ -28,7 +29,7 @@ CHASE = ('@strateji(ad="Sert yükseliş takibi", parametreler={"esik": 1.09})\nd
 
 
 def days(n):
-    return pd.bdate_range("2020-01-01", periods=n)
+    return pd.bdate_range("2021-01-01", periods=n)  # G-1102: günlük sınırın %10 olduğu yıllar (13.03.2020 sonrası)
 
 
 def candles(rows):
@@ -100,8 +101,6 @@ def test_restrict_price_limits_note_and_markets():
 
 def test_server_default_is_old_behaviour():
     assert Assumptions().limits == "none"
-    assert "Tavan/taban" in describe_for_model(Assumptions(limits="market"), 10)
-    assert "Tavan/taban" not in describe_for_model(Assumptions(), 10)
 
 
 # --- Web ------------------------------------------------------------------------------------------------------
@@ -126,6 +125,8 @@ def source(ticker, start, end):
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("VELA_HOLDOUT_START", "2030-01-01")  # bütün veri geliştirme dönemi
+    # Toplu testler hazır BIST30 listesi (45 sembol indirme) yerine dört hisselik listeyle çalışır: ölçülen kural aynı (G-1120).
+    watchlists.save_watchlist("Dörtlü", ["GARAN.IS", "ASELS.IS", "AKBNK.IS", "THYAO.IS"])
 
     def runner(code, frames, params=None, **kwargs):
         strategy = compile_strategy(code)
@@ -172,24 +173,18 @@ def test_single_test_ignores_limits_elsewhere(client):
     assert not any("tavan" in note for note in limited["notes"])
 
 
-def test_batch_applies_limits(client):
-    body = {"code": CHASE, "universe": "BIST30", "cost_bps": 10, "assumptions": {"limits": "market"}}
-    response = client.post("/api/strategy/batch", json=body, headers=OWN)
-    assert response.status_code == 200, response.text
-    result = response.json()
+def test_batch_rows_and_portfolio_summary_apply_limits(client):
+    def batch(**assumptions):
+        body = {"code": CHASE, "universe": "Dörtlü", "cost_bps": 10, "assumptions": assumptions}
+        response = client.post("/api/strategy/batch", json=body, headers=OWN)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    result = batch(limits="market")
     row = next(row for row in result["rows"] if row["symbol"] == "GARAN.IS")
     assert row["sharpe"] == pytest.approx(expected_sharpe("GARAN.IS", True))
     assert any("Tavan/taban" in note for note in result["notes"])
-
-
-def test_portfolio_summary_applies_limits(client):
-    def total(**assumptions):
-        body = {"code": CHASE, "universe": "BIST30", "cost_bps": 10, "assumptions": assumptions}
-        response = client.post("/api/strategy/batch", json=body, headers=OWN)
-        assert response.status_code == 200, response.text
-        return response.json()["summary"]["portfolio"]["total_return"]
-
-    assert total(limits="market") != pytest.approx(total())
+    assert result["summary"]["portfolio"]["total_return"] != pytest.approx(batch()["summary"]["portfolio"]["total_return"])
 
 
 def test_next_close_and_missing_open():
@@ -220,3 +215,45 @@ def test_portfolio_flag_uses_next_close():
 def test_unlisted_bist_stock_still_has_limits():
     assert has_price_limits("YENIHISSE.IS")
     assert not has_price_limits("XUYENI.IS")
+
+
+# --- G-1102: sınır tarihe göre (30.11.2015'e kadar seans başına %10, 12.03.2020'ye kadar günlük %20, sonra %10) ---
+
+def limit_day(day: str, move: float, execution: str = "close") -> tuple[bool, bool]:
+    """Önceki gün 100; `day` günü `move` kadar oynayıp en yükseğinde (ya da en düşüğünde) kapanıyor ve öyle açılıyor.
+    Döner: o günün (ya da "next_…"te bir önceki sinyal gününün) alım ve satım kilidi."""
+    index = pd.DatetimeIndex([pd.Timestamp(day) - pd.offsets.BDay(1), pd.Timestamp(day)])
+    price = 100 * (1 + move)
+    prices = pd.DataFrame({"open": [100, price], "high": [101, max(price, 100)], "low": [99, min(price, 100)],
+                           "close": [100, price], "volume": 1000.0}, index=index)
+    up, down = locked_days(prices, execution)
+    row = 0 if execution.startswith("next") else 1
+    return bool(up.iloc[row]), bool(down.iloc[row])
+
+
+def test_ten_percent_move_is_not_a_lock_while_the_daily_limit_was_twenty_percent():
+    assert limit_day("2015-11-30", 0.10) == (False, False)  # günlük %20'nin ilk günü
+    assert limit_day("2018-06-01", 0.10) == (False, False)
+    assert limit_day("2020-03-12", -0.10) == (False, False)  # %20'nin son günü
+    assert limit_day("2020-03-13", 0.10) == (True, False)  # %10'un ilk günü (duyuru 2020/20)
+    assert limit_day("2020-03-13", -0.10) == (False, True)
+    assert limit_day("2026-12-01", 0.10) == (True, False)
+
+
+def test_twenty_percent_move_is_a_lock_in_the_twenty_percent_years():
+    assert limit_day("2018-06-01", 0.20) == (True, False)
+    assert limit_day("2018-06-01", -0.20) == (False, True)
+    assert limit_day("2018-06-01", 0.185) == (False, False)  # eşik %19
+
+
+def test_before_single_session_the_old_ten_percent_approximation_stays():
+    # 27.11.2015'e kadar sınır seans başına %10'du (baz: önceki seansın ortalaması); günlük veriden tam bilinemez.
+    assert limit_day("2015-11-27", 0.10) == (True, False)
+    assert limit_day("2010-05-03", -0.10) == (False, True)
+
+
+def test_next_day_fills_use_the_limit_of_the_trading_day():
+    # Sinyal 12.03.2020'de (%20 günü), işlem 13.03.2020'de (%10 günü): o günün sınırı geçerli.
+    assert limit_day("2020-03-13", 0.10, "next_open") == (True, False)
+    assert limit_day("2020-03-13", 0.10, "next_close") == (True, False)
+    assert limit_day("2020-03-12", 0.10, "next_open") == (False, False)

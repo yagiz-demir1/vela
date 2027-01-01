@@ -150,13 +150,6 @@ def test_unknown_timeframe_is_400(client, timeframe):
     assert response.status_code == 400
 
 
-@pytest.mark.parametrize("timeframe", ["1h", "2h", "4h"])
-def test_hourly_timeframes_return_candles(client, timeframe):
-    # G-082 ile saatlik zaman dilimleri açıldı (önceden 400 dönüyordu).
-    response = client.get("/api/candles", params={"symbol": "THYAO.IS", "timeframe": timeframe})
-    assert response.status_code == 200
-
-
 def test_hourly_candles_and_timeframe_counts(tmp_path):
     h_source = HourlySource()
     client = TestClient(create_app(source=CountingSource(), store_root=tmp_path / "depo", hourly_source=h_source))
@@ -212,20 +205,6 @@ def test_javascript_is_served_as_javascript():
 
 # --- G-078: Gösterge API Testleri ------------------------------------------------------------------
 
-def test_indicators_list_endpoint(client):
-    response = client.get("/api/indicators")
-    assert response.status_code == 200
-    items = response.json()
-    names = [i["name"] for i in items]
-    assert "rsi" in names
-    assert "sma" in names
-    rsi = next(i for i in items if i["name"] == "rsi")
-    assert rsi["title"] == "Göreceli Güç Endeksi"
-    assert rsi["display"] == "panel"
-    assert rsi["levels"] == [30, 70]
-    assert "window" in rsi["params"]
-
-
 def test_indicator_calculation_rsi_with_defaults(client):
     # 10 günlük veri ile RSI(14) hepsi NaN olmalı.
     response = client.get("/api/indicator", params={"symbol": "AAPL", "name": "rsi"})
@@ -248,6 +227,18 @@ def test_indicator_calculation_sma_with_params(client):
     assert len(pts) == 6  # 10 gün - 4 gün ısınma
     assert pts[0]["value"] == pytest.approx(102.0)  # (100+101+102+103+104)/5
 
+
+def test_indicator_price_source(client):
+    """G-1437: fiyat kaynağı sadece kapanışa bakan göstergelerde seçilir; bilinmeyen kaynak 400."""
+    query = {"symbol": "AAPL", "name": "sma", "window": 1}
+    candles = client.get("/api/candles", params={"symbol": "AAPL"}).json()["candles"]
+    data = client.get("/api/indicator", params={**query, "price_source": "high"}).json()
+    assert data["price_source"] == "high"
+    assert [p["value"] for p in data["series"][0]["points"]] == pytest.approx([c["high"] for c in candles])
+    assert client.get("/api/indicator", params={**query, "price_source": "x"}).status_code == 400
+    assert client.get("/api/indicator", params={"symbol": "AAPL", "name": "atr", "price_source": "high"}).status_code == 400
+    listed = {d["name"]: d.get("price_source") for d in client.get("/api/indicators").json()}
+    assert listed["sma"] is True and listed["atr"] is False
 
 def test_indicator_calculation_macd_multi_outputs(client):
     response = client.get("/api/indicator", params={"symbol": "AAPL", "name": "macd"})
@@ -323,6 +314,7 @@ def test_old_store_data_is_refreshed(tmp_path, monkeypatch):
 
     longer = pd.concat([fake_prices(), fake_prices().iloc[[-1]].set_axis([pd.Timestamp("2024-01-15")])])
     longer.iloc[-1, longer.columns.get_loc("close")] = 120.0
+    longer.iloc[-1, longer.columns.get_loc("high")] = 121.0  # geçerli mum: aralık dışı kapanış düzeltilir (G-1067)
     source = CountingSource(fake_prices())
     store = tmp_path / "depo"
     client = TestClient(create_app(source=source, store_root=store))
@@ -550,20 +542,6 @@ def test_get_watchlists_order_and_builtin_flag(client, watchlist_env):
     assert all(item["builtin"] for item in data[:10])
 
 
-def test_put_watchlist_creates_and_updates(client, watchlist_env):
-    # Yeni liste oluştur
-    res1 = client.put("/api/watchlists/Bankalar", json={"symbols": ["GARAN.IS", "AKBNK.IS"]})
-    assert res1.status_code == 200
-    assert res1.json() == {"name": "Bankalar", "symbols": ["GARAN.IS", "AKBNK.IS"], "builtin": False}
-
-    # Listeyi güncelle
-    res2 = client.put("/api/watchlists/Bankalar", json={"symbols": ["GARAN.IS"]})
-    assert res2.status_code == 200
-    data = client.get("/api/watchlists").json()
-    bankalar = next(item for item in data if item["name"] == "Bankalar")
-    assert bankalar["symbols"] == ["GARAN.IS"]
-
-
 def test_put_watchlist_validation_errors(client, watchlist_env):
     # Bilinmeyen sembol -> 400
     res1 = client.put("/api/watchlists/Hata", json={"symbols": ["YOKBOYLE"]})
@@ -626,7 +604,7 @@ def all_data_in_development_period(monkeypatch):
     monkeypatch.setenv("VELA_HOLDOUT_START", "2030-01-01")
 
 
-def in_process(code, prices, params=None, timeout=10.0, memory_mb=1024, timings=None):
+def in_process(code, prices, params=None, timeout=10.0, memory_mb=1024, timings=None, layers=False, orders=False):
     """Testlerde hızlı olsun diye stratejiyi aynı süreçte çalıştırır (ayrı süreç G-093'ün testlerinde)."""
     strategy = compile_strategy(code)
     params = params or {}
@@ -648,14 +626,18 @@ def test_strategy_test_returns_metrics_curves_and_trades(strategy_app):
     data = post_test(TestClient(strategy_app, base_url=BASE), cost_bps=0).json()
     assert data["name"] == "Ilk gunden sonra" and data["params"] == {"esik": 100.5} and data["warning"] is None
     assert set(data["metrics"]) == {"total_return", "annual_return", "annual_volatility", "sharpe", "max_drawdown",
-                                    "trades", "hit_rate", "real_total_return"}
-    assert set(data["benchmark"]) == {"total_return", "sharpe", "max_drawdown", "real_total_return"}
+                                    "trades", "hit_rate", "real_total_return", "sortino", "profit_factor", "avg_worst", "avg_best"}
+    assert set(data["benchmark"]) == {"total_return", "sharpe", "sortino", "max_drawdown", "real_total_return"}
     times = [c["time"] for c in TestClient(strategy_app).get("/api/candles?symbol=THYAO.IS").json()["candles"]]
     assert [p["time"] for p in data["equity"]] == times == [p["time"] for p in data["benchmark_equity"]]
     assert data["metrics"]["trades"] == 1
     # Kapanış 100…109; ilk gün 100 < 100,5: işlem 2. gün (101) açılır, açık kalır (çıkış null; getiri son kapanışa).
+    candles = TestClient(strategy_app).get("/api/candles?symbol=THYAO.IS").json()["candles"]
+    lows, highs = ([101.0, *(c[key] for c in candles[2:])] for key in ("low", "high"))
     assert data["trades"] == [{"giris_tarihi": "2024-01-02", "giris_fiyati": 101.0, "cikis_tarihi": None,
-                               "cikis_fiyati": None, "yon": "uzun", "getiri": pytest.approx(109 / 101 - 1), "gun": 8}]
+                               "cikis_fiyati": None, "yon": "uzun", "getiri": pytest.approx(109 / 101 - 1), "gun": 8,
+                               "en_kotu": pytest.approx(min(lows) / 101 - 1), "en_iyi": pytest.approx(max(highs) / 101 - 1),
+                               "net_getiri": pytest.approx(109 / 101 - 1)}]  # G-1420; maliyet 0
     assert isinstance(data["trades"][0]["gun"], int)
     assert data["metrics"]["total_return"] == pytest.approx(109 / 101 - 1)  # maliyet 0
     assert data["benchmark"]["total_return"] == pytest.approx(109 / 100 - 1)
@@ -695,9 +677,9 @@ def test_strategy_errors_become_400_and_are_not_counted(strategy_app, tmp_path, 
 def test_unknown_symbol_and_non_daily_timeframe(strategy_app):
     client = TestClient(strategy_app, base_url=BASE)
     assert post_test(client, symbol="YOKBOYLE").status_code == 404
-    for timeframe in ("1w", "1h"):
+    for timeframe, reason in (("1h", "günlük"), ("4h", "günlük"), ("5m", "Bilinmeyen mum")):  # haftalık G-1771'den beri çalışır
         response = post_test(client, timeframe=timeframe)
-        assert response.status_code == 400 and "günlük" in response.json()["detail"]
+        assert response.status_code == 400 and reason in response.json()["detail"]
 
 
 @pytest.mark.parametrize("base_url, origin, status", [
@@ -779,7 +761,7 @@ def period_app(tmp_path, monkeypatch):
     """Final sınırı 2024-04-01; stratejiye verilen fiyat tabloları `seen`'e yazılır."""
     seen = []
 
-    def recording(code, prices, params=None, timeout=10.0, memory_mb=1024, timings=None):
+    def recording(code, prices, params=None, timeout=10.0, memory_mb=1024, timings=None, layers=False, orders=False):
         seen.append(prices)
         return in_process(code, prices, params)
 

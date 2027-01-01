@@ -5,7 +5,7 @@ geçmiş başlıkları sunmaz, o yüzden arşiv ne kadar erken başlarsa o kadar
 çalıştırır; iş akışı ve arşiv gizli `yagiz-demir1/vela-veri` deposunun `kayit/haberler` dalındadır.
 
 Kurallar:
-- Sadece resmi kurumların RSS/Atom akışları (merkez bankaları, enerji idaresi). Yalnızca başlık, bağlantı, yayın
+- Sadece resmi kurumların RSS/Atom akışları (merkez bankaları; enerji, tarım, ilaç, ticaret ve rekabet kurumları). Yalnızca başlık, bağlantı, yayın
   zamanı saklanır; metin saklanmaz (uygulama ileride topluluğa açılacak: başkasının içeriği dağıtılmaz).
 - Arşive sadece eklenir: bir satır ilk görüldüğü gibi kalır (başlık sonradan değişse de). `first_seen_utc` satırın
   ilk görüldüğü an: yayın zamanı olmayan ya da geriye tarihlenen duyuruda "o gün biliniyor muydu" buna göre sorulur.
@@ -31,12 +31,14 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from html import unescape
 from html.entities import name2codepoint
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
+from vela.data import tls
 from vela.data.atomic import atomic_write_text
 
 COLUMNS = ("id", "source", "title", "url", "published_utc", "first_seen_utc")
@@ -67,10 +69,11 @@ class Source:
     url: str = ""
     reader: Callable[[Fetch], list[dict]] | None = None
     default: bool = True  # False: sadece açıkça istenince okunur (`--kaynak`; çok istek atan kaynaklar)
+    zone: str = ""  # akış zamanı saat dilimi yazmadan veriyorsa kurumun saat dilimi (G-1535)
     allow_empty: bool = False  # True: boş sonuç hata değil (izlenen şirketlerin bildirimi olmayan hafta sonu, tatil)
 
     def read(self, fetch: Fetch) -> list[dict]:
-        raw = self.reader(fetch) if self.reader else parse_feed(fetch(self.url))
+        raw = self.reader(fetch) if self.reader else parse_feed(fetch(self.url), zone=self.zone)
         items = []
         for item in raw:
             title, url = _clean_title(str(item.get("title") or "")), str(item.get("url") or "").strip()
@@ -107,6 +110,22 @@ def kind_of(code: str) -> str:
     return source.kind if source else "resmi"
 
 
+def company_of(code: str, title: str) -> str:
+    """Şirket bildirimi başlığının sembolü (büyük harf): ilk kelime. KAP başlığı ".IS" eki olmadan başlar."""
+    first = str(title or "").split(" ", 1)[0].upper()
+    return f"{first}.IS" if code == "kap" and first else first
+
+
+DAY_ONLY = frozenset({"ecb"})  # G-1386: bazı satırlarında saat yok, sadece gün var (gece yarısı yazılır)
+
+
+def published(row: dict) -> str:
+    """Satırın yayın zamanı; yoksa ya da kaynak sadece günü verdiyse "" (o zaman ilk görülme anı kullanılır).
+    `source` kaynağın kodu ya da (haber olay kaydındaki gibi) adıdır."""
+    value = row.get("published_utc") or ""
+    return "" if row.get("source") in (*DAY_ONLY, *(SOURCES[code].title for code in DAY_ONLY)) and value.endswith("T00:00:00Z") else value
+
+
 def default_sources() -> list[str]:
     """Kaynak verilmeden okunanlar (uygulamadaki "Başlıkları güncelle" ve saatlik arşiv)."""
     return [code for code, source in SOURCES.items() if source.default]
@@ -133,16 +152,12 @@ def _nsm_reader(fetch: Fetch) -> list[dict]:
     return nsm.read()
 
 
-def has_kind(kind: str) -> bool:
-    return any(source.kind == kind for source in SOURCES.values())
-
-
 SOURCES: dict[str, Source] = {}
 for _source in (
     # PPK yılda ~8 karar: 60 gün; günlük yayın yapan EIA: 10 gün.
-    Source("tcmb_basin", "TCMB basın duyuruları", "TR", max_quiet_days=30,
+    Source("tcmb_basin", "TCMB basın duyuruları", "TR", max_quiet_days=30, zone="Europe/Istanbul",
            url="https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Bottom+Menu/Diger/RSS/Basin+Duyurulari"),
-    Source("tcmb_ppk", "TCMB PPK kararları", "TR", max_quiet_days=60,
+    Source("tcmb_ppk", "TCMB PPK kararları", "TR", max_quiet_days=60, zone="Europe/Istanbul",
            url="https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Bottom+Menu/Diger/RSS/PPK+Kararlari"),
     Source("fed", "Fed basın duyuruları", "US", url="https://www.federalreserve.gov/feeds/press_all.xml"),
     Source("ecb", "ECB basın duyuruları", "EA", url="https://www.ecb.europa.eu/rss/press.html"),
@@ -150,6 +165,17 @@ for _source in (
     Source("boj", "Bank of Japan yenilikler", "JP", url="https://www.boj.or.jp/en/rss/whatsnew.xml"),
     Source("eia", "ABD Enerji Bilgi İdaresi (EIA) günlük", "US", max_quiet_days=10,
            url="https://www.eia.gov/rss/todayinenergy.xml"),
+    # G-1920: sektör ve emtia için belirleyici kurumlar. Kullanım koşulları okundu (iş notu): ABD kurumları kamu malı, AB
+    # Komisyonu CC BY 4.0, EMA ve FAO kaynak gösterilerek, BIS ticari olmayan kullanımda serbest.
+    Source("bis", "BIS ve Basel Komitesi duyuruları", "CH", max_quiet_days=45, url="https://www.bis.org/doclist/all_pressrels.rss"),
+    Source("fao", "FAO (BM Gıda ve Tarım Örgütü)", "IT", max_quiet_days=30, url="https://www.fao.org/feeds/fao-newsroom-rss"),
+    Source("ab_komisyon", "Avrupa Komisyonu duyuruları", "EA",  # `pagesize` yoksa akış son 10 duyuruyu verir: yoğun günde yetmez
+           url="https://ec.europa.eu/commission/presscorner/api/rss?language=en&pagesize=50"),
+    Source("fda", "ABD Gıda ve İlaç Dairesi (FDA)", "US",
+           url="https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/press-releases/rss.xml"),
+    Source("ema", "Avrupa İlaç Ajansı (EMA)", "EA", max_quiet_days=30, url="https://www.ema.europa.eu/en/news.xml"),
+    Source("ustr", "ABD Ticaret Temsilciliği (USTR)", "US", url="https://ustr.gov/rss.xml"),
+    Source("beyaz_saray", "Beyaz Saray başkanlık kararları", "US", url="https://www.whitehouse.gov/presidential-actions/feed/"),
 ):
     register(_source)
 # ABD şirket bildirimleri (KAP'ın ABD karşılığı): ~170 şirket = ~170 istek; ayrı ve seyrek çalışır (`--kaynak sec_edgar`).
@@ -210,11 +236,19 @@ def _html_entities(data: bytes) -> bytes:
     return re.sub(rb"&([A-Za-z][A-Za-z0-9]*);", replace, data)
 
 
-def _utc(value: str) -> str:
-    """RFC 822 (RSS 2.0) ya da ISO 8601 (Atom, RSS 1.0) → `YYYY-AA-GGTSS:DD:SSZ`; okunamazsa boş."""
+# TCMB akışı ay adını Türkçe yazıyor (G-1244), saat dilimini hiç yazmıyor (G-1535, `Source.zone`): "11 Ara 2025 14:00:00".
+TURKISH_DATES = {"Oca": "Jan", "Şub": "Feb", "Mar": "Mar", "Nis": "Apr", "May": "May", "Haz": "Jun", "Tem": "Jul", "Ağu": "Aug", "Eyl": "Sep",
+                 "Eki": "Oct", "Kas": "Nov", "Ara": "Dec"}
+TURKISH_MONTH = re.compile(r"(?<=\d )(" + "|".join(TURKISH_DATES) + r")\w*(?= \d)")
+
+
+def _utc(value: str, zone: str = "") -> str:
+    """RFC 822 (RSS 2.0) ya da ISO 8601 (Atom, RSS 1.0) → `YYYY-AA-GGTSS:DD:SSZ`; okunamazsa boş. `zone`: zamanda dilim
+    yazmıyorsa sayılacak saat dilimi."""
     value = value.strip()
     if not value:
         return ""
+    value = TURKISH_MONTH.sub(lambda found: TURKISH_DATES[found[1]], value)
     try:
         moment = parsedate_to_datetime(value)
     except (TypeError, ValueError, IndexError):
@@ -222,9 +256,21 @@ def _utc(value: str) -> str:
             moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
         except ValueError:
             return ""
+    if moment.tzinfo is None and zone:
+        moment = moment.replace(tzinfo=ZoneInfo(zone))
     if moment.tzinfo is None:  # saat dilimi yazmayan zaman yanlış saate düşer; first_seen_utc yeter
         return ""
     return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _entry_utc(published: str, updated: str, zone: str) -> str:
+    """Atom öğesinin yayın zamanı. Dilimsiz akışta (TCMB) 00:00:00 "saat girilmedi" demektir: haber gerçekte akşam çıkmış
+    olabilir, gece yarısı yazılırsa saatler önce biliniyormuş gibi görünür. Aynı günün güncelleme saati kullanılır; o da yoksa boş."""
+    published, updated = published.strip(), updated.strip()
+    if zone and published.endswith(" 00:00:00"):
+        same_day = updated.rsplit(" ", 1)[0] == published.rsplit(" ", 1)[0] and updated != published
+        return _utc(updated, zone) if same_day else ""
+    return _utc(published or updated, zone)
 
 
 def _clean_title(raw: str) -> str:
@@ -232,7 +278,7 @@ def _clean_title(raw: str) -> str:
     return title[:MAX_TITLE]
 
 
-def parse_feed(data: bytes | str) -> list[dict]:
+def parse_feed(data: bytes | str, *, zone: str = "") -> list[dict]:
     """RSS 2.0, RSS 1.0 (RDF) ya da Atom → [{"title", "url", "published_utc"}]; akış değilse `ValueError`.
 
     Bayt verilirse karakter kodlaması XML bildiriminden okunur (ISO-8859-1, Shift_JIS akışları bozulmaz).
@@ -253,13 +299,13 @@ def parse_feed(data: bytes | str) -> list[dict]:
         if name == "item":
             title = _clean_title(_text(element, "title"))
             url = _rss_link(element)
-            published = _utc(_text(element, "pubDate") or _text(element, "date"))
+            published = _utc(_text(element, "pubDate") or _text(element, "date"), zone)
         elif name == "entry":
             title = _clean_title(_text(element, "title"))
             links = [child for child in element if _local(child.tag) == "link"]
             preferred = [link for link in links if link.get("rel", "alternate") == "alternate"] or links
             url = (preferred[0].get("href") or "").strip() if preferred else ""
-            published = _utc(_text(element, "published") or _text(element, "updated"))
+            published = _entry_utc(_text(element, "published"), _text(element, "updated"), zone)
         else:
             continue
         if title and url:
@@ -271,19 +317,46 @@ def row_id(source: str, url: str) -> str:
     return hashlib.sha1(f"{source}|{url}".encode("utf-8")).hexdigest()[:16]
 
 
+RETIMED = frozenset({"sec_edgar"})  # G-1053: yayın zamanı yeniden okununca düzeltilen kaynaklar (kaynağın kendi kaydı)
+
+
+TURKEY_OFFSET = timedelta(hours=3)
+LATE_TIMED = frozenset({"tcmb_ppk", "tcmb_basin"})  # G-1244: yayın zamanı eskiden okunamadığı için boş kalan satırlar doldurulur
+
+
+def retimed(row: dict, published: str) -> dict:
+    """`RETIMED` kaynağın satırı daha erken yayın zamanıyla (kopya); yoksa satırın kendisi. Sadece geriye çekilir: hata
+    zamanı ileri kaydırıyordu, eski kodla yazılmış bir arşiv kopyası düzelmiş zamanı geri bozmasın. `LATE_TIMED` kaynağın boş zamanı doldurulur."""
+    if row.get("source") in LATE_TIMED and published and not row.get("published_utc"):
+        return {**row, "published_utc": published}
+    old, new = _moment(row.get("published_utc")), _moment(published)
+    if row.get("source") in LATE_TIMED and old and new and old - new == TURKEY_OFFSET:
+        return {**row, "published_utc": published}  # G-1535: Türkiye saati UTC diye yazılmış eski satır
+    if row.get("source") in RETIMED and published and published < (row.get("published_utc") or ""):
+        return {**row, "published_utc": published}
+    return row
+
+
 def merge(old: list[dict], new: Iterable[dict], *, now: str) -> list[dict]:
-    """Eski satırlar aynen; daha önce görülmemiş (kaynak, bağlantı) çiftleri sona eklenir. Satırda `key` varsa
-    bağlantı yerine o kullanılır (bütün satırları aynı bağlantıya giden kaynak)."""
+    """Eski satırlar aynen (tek istisna: `RETIMED` kaynağın düzelen yayın zamanı); daha önce görülmemiş (kaynak,
+    bağlantı) çiftleri sona eklenir. Satırda `key` varsa bağlantı yerine o kullanılır (bütün satırları aynı bağlantıya
+    giden kaynak)."""
     rows = list(old)
-    seen = {row["id"] for row in rows}
+    seen = {row["id"]: index for index, row in enumerate(rows)}
     for item in new:
         key = row_id(item["source"], item.get("key") or item["url"])
         if key in seen:
+            rows[seen[key]] = retimed(rows[seen[key]], item.get("published_utc", ""))
             continue
-        seen.add(key)
+        seen[key] = len(rows)
         rows.append({"id": key, "source": item["source"], "title": item["title"], "url": item["url"],
                      "published_utc": item.get("published_utc", ""), "first_seen_utc": now})
     return rows
+
+
+def safe_url(url: str) -> str:
+    """Sadece http(s) bağlantısı geçer: akıştan gelen `javascript:` gibi adres sayfada çalışmasın."""
+    return url if str(url).lower().startswith(("http://", "https://")) else ""
 
 
 def load(path: str | Path) -> list[dict]:
@@ -311,7 +384,7 @@ def default_fetch(url: str) -> bytes:
         headers = {"User-Agent": sec_edgar.user_agent(), "Accept": "application/json, */*"}
         sec_edgar.GATE.wait()
     request = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310 (sabit resmi adresler)
+    with tls.open_url(request, timeout=30) as response:  # sabit resmi adresler
         data = response.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise ValueError("akış çok büyük")
@@ -338,7 +411,7 @@ def run(path: str | Path, *, fetch: Fetch | None = None, now: str | None = None,
             continue
         found.extend({"source": code, **item} for item in items)
     rows = merge(old, found, now=now)
-    if len(rows) != len(old) or not Path(path).is_file():
+    if rows != old or not Path(path).is_file():
         save(rows, path)
     return {"time": now, "new": len(rows) - len(old), "total": len(rows), "items": counts, "failed": failed,
             "sources": len(codes), "health": source_health(rows, now=now, sources=codes)}

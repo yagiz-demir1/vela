@@ -30,10 +30,10 @@ const WIDE = [
 test('hazır listeler: sıra, adlar ve üyeler', () => {
   const lists = buildLists(SYMBOLS);
   assert.deepEqual(lists.map((l) => l.label), ['BIST 30', 'BIST 100', 'DAX 40', 'MDAX', 'NASDAQ 100', 'S&P 100',
-    'S&P 500', 'FTSE 100', 'Nikkei 225', 'Emtia', 'Döviz', 'Endeksler', 'Vadeli', 'Tahvil']);
+    'S&P 500', 'FTSE 100', 'Nikkei 225', 'Emtia', 'Döviz', 'Endeksler', 'Vadeli', 'Tahvil', 'Fonlar', 'Kripto']);
   assert.deepEqual(lists.map((l) => l.symbols.map((s) => s.symbol)),
     [['THYAO.IS', 'ISCTR.IS'], ['THYAO.IS', 'ISCTR.IS'], ['SAP.DE'], [], ['INTC', 'AAPL'], [], [], [], [],
-      ['GC=F'], ['USDTRY=X'], ['XU100.IS'], [], ['^TNX']]);
+      ['GC=F'], ['USDTRY=X'], ['XU100.IS'], [], ['^TNX'], [], []]);
   assert.equal(DEFAULT_LIST, 'BIST30');
 });
 
@@ -158,4 +158,22 @@ test('tabLists: varsayılan altı liste, kayıtlı seçim ve silinmiş liste (G-
   assert.deepEqual(labels([]), []);
   const { shown, hidden } = tabLists(lists, ['tahvil']);
   assert.equal(shown.length + hidden.length, lists.length);
+});
+
+test('listNameError: büyük-küçük harf farkı yeni ad sayılmaz (G-1374)', () => {
+  const lists = [{ name: 'Gecici10', user: true }, { name: 'Favoriler', user: true }];
+  assert.equal(listNameError('gecici10', lists), 'Bu adla bir liste var: gecici10');
+  assert.equal(listNameError('FAVORİLER', lists), 'Bu adla bir liste var: FAVORİLER');
+  assert.equal(listNameError('Gecici1', lists), null);
+});
+
+test('G-1722: endeks listesinin başında endeksin kendisi; üyelere girmez, basınca liste değişmez', () => {
+  const lists = buildLists(SYMBOLS);
+  const by = (key) => lists.find((list) => list.key === key);
+  assert.equal(by('BIST100').head.symbol, 'XU100.IS');
+  assert.ok(!by('BIST100').symbols.some((s) => s.symbol === 'XU100.IS'));
+  assert.equal(by('BIST30').head, undefined); // XU030.IS bu veride yok: satır çıkmaz
+  assert.equal(by('emtia').head, undefined);
+  assert.equal(chooseList(lists, 'BIST100', 'XU100.IS'), 'BIST100');
+  assert.equal(chooseList(lists, 'BIST30', 'XU100.IS'), 'endeks');
 });

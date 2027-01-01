@@ -214,3 +214,38 @@ def test_source_added_later_is_judged_from_its_own_first_read():
     health = news.source_health(rows, now=NOW, sources=["tcmb_ppk"])
     assert health["tcmb_ppk"]["status"] == "sessiz"
     assert health["tcmb_ppk"]["newest_utc"] == "2025-03-20T16:49:57Z"
+
+
+def test_sec_filing_time_is_corrected_when_it_is_read_again_other_rows_never_change():
+    """G-1053: SEC zamanı yanlış (4–5 saat ileri) yazılmış eski satır, aynı bildirim yeniden okununca düzelir."""
+    def item(source, published, title="A"):
+        return {"source": source, "title": title, "url": "https://x/" + source, "published_utc": published}
+
+    old = news.merge([], [item("sec_edgar", "2026-12-23T03:19:32Z"), item("fed", "2026-12-22T10:00:00Z")], now=NOW)
+    before = [dict(row) for row in old]
+    later = news.merge(old, [item("sec_edgar", "2026-12-22T22:19:32Z", "A (yeni ad)"),
+                             item("fed", "2026-12-22T09:00:00Z")], now="2026-12-23T06:00:00Z")
+    assert later == [{**before[0], "published_utc": "2026-12-22T22:19:32Z"}, before[1]]  # başlık, ilk görülme aynı
+    assert old == before  # verilen liste yerinde değiştirilmez
+    assert news.merge(later, [item("sec_edgar", "")], now=NOW) == later  # okunamayan zaman eskisini silmez
+
+
+def test_run_saves_a_corrected_sec_time_even_without_new_rows(tmp_path, monkeypatch):
+    from vela.data import sec_edgar
+
+    path = tmp_path / "haberler.csv"
+    filing = {"title": "AAPL 8-K: Önemli olay", "url": "https://sec/1", "published_utc": "2026-12-23T03:19:32Z"}
+    monkeypatch.setattr(sec_edgar, "read", lambda fetch: [filing])
+    news.run(path, now=NOW, sources=["sec_edgar"])
+    monkeypatch.setattr(sec_edgar, "read", lambda fetch: [{**filing, "published_utc": "2026-12-22T22:19:32Z"}])
+    summary = news.run(path, now=NOW, sources=["sec_edgar"])
+    assert summary["new"] == 0
+    assert [row["published_utc"] for row in news.load(path)] == ["2026-12-22T22:19:32Z"]
+
+
+def test_feed_quirks_of_the_added_institutions_are_read():
+    """G-1920: FAO akışı BOM ile başlar ve saati "12:00:00 Z" yazar; FDA "EST" yazar."""
+    page = ('\ufeff<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel><item><title>Food Price Index</title>'
+            '<link>https://x/1</link><description /><pubDate>Fri, 04 Dec 2026 12:00:00 Z</pubDate></item><item><title>Approval</title>'
+            '<link>https://x/2</link><pubDate>Fri, 18 Dec 2026 17:34:36 EST</pubDate></item></channel></rss>').encode("utf-8")
+    assert [row["published_utc"] for row in news.parse_feed(page)] == ["2026-12-04T12:00:00Z", "2026-12-18T22:34:36Z"]

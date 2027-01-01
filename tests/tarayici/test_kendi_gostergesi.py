@@ -77,3 +77,25 @@ def test_write_try_save_and_draw(app):
     app.page.wait_for_function("(sel) => ![...document.querySelectorAll(sel)].some(r => r.innerText.includes('Kanal'))",
                                arg=LEGEND)
     assert [p for p in app.problems if "400" not in p] == []
+
+
+def test_hidden_custom_indicator_keeps_its_saved_colors(app):
+    """G-1436: gizli açılan kendi göstergesinin çizgi adları bilinmez; ayar penceresi kayıtlı görünümü silmemeli."""
+    app.open()
+    clear_custom(app)
+    app.open()
+    open_editor(app)
+    app.page.fill("#gosterge-kodu", KANAL)
+    app.page.click("#gosterge-editor-kaydet")
+    status_is(app, "tamam")
+    style = {"ust": {"color": "#ff0000", "lineWidth": 3}}
+    app.page.evaluate("(style) => localStorage.setItem('vela.gostergeler', JSON.stringify("
+                      "[{ name: 'ozel:kanal', params: { n: 10 }, style, hidden: true }]))", style)
+    app.page.reload()
+    app.wait_until_ready()
+    app.page.click(f'{LEGEND} [data-ayar="ozel:kanal"]')
+    app.page.fill('#gosterge-ayar-parametreler input[data-param="n"]', "20")
+    app.page.click("#gosterge-ayar-tamam")
+    saved = app.page.evaluate("() => JSON.parse(localStorage.getItem('vela.gostergeler'))")[0]
+    assert saved["params"] == {"n": 20} and saved["style"] == style and saved["hidden"] is True
+    clear_custom(app)

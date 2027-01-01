@@ -1,4 +1,4 @@
-// G-640 (Yağız, 12.12): grafiği büyütme. Sol araç çubuğundaki düğme üst çubuğu, alt menü çubuklarını,
+// G-640 (12.12): grafiği büyütme. Sol araç çubuğundaki düğme üst çubuğu, alt menü çubuklarını,
 // strateji panelini ve sembol listesini gizler; grafik pencereyi doldurur (araç çubuğu kalır).
 // Aynı düğme ya da Esc geri döner. Esc'ye basıldığında açık menü/panel, seçili çizim aracı ya da seçili çizim
 // varsa Esc önce onları kapatır (onların kendi işleyicileri); büyütme ancak sonraki Esc'de kapanır.

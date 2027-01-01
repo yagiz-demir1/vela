@@ -18,16 +18,16 @@ Teknik göstergeleri, piyasalar ve şirketler arasındaki temel neden-sonuç ili
   - **Test motoru (sabit kod):** her hipotezi ve sinyali veriyle doğrular; her çalıştırmada aynı sonucu verir.
   - **Karar motoru (sabit kod):** sadece doğrulanmış sinyalleri, testle belirlenmiş ağırlıklarla birleştirir; risk sınırları burada.
   - Ajanın ürettiği bir skor (ör. haberin bir hisse için olumluluk derecesi) karar motoruna ancak diğer sinyaller gibi girer; ağırlığı ileriye dönük testle belirlenir.
-  - Bu yön testlerle değişebilir; değişiklik `KARARLAR.md`'ye gerekçesiyle yazılır.
+  - Bu yön testlerle değişebilir; değişiklik gerekçesiyle iş notuna yazılır (`notlar/`).
 - Faz 1–2 bu hedefin temelidir: veri, backtest ve aşırı uyum korumaları olmadan hiçbir ağırlık ya da ilişki doğrulanamaz. Bu yüzden önce onlar biter.
 
 ## Kim kullanacak
 
-Depo sahibi ve davet ettiği birkaç arkadaşı. Hesapla giriş yapılan özel bir site olur; herkese açık değildir (2026-11-29, `KARARLAR.md`). Kodu Python'u temel seviyede bilen biri inceleyecek:
+Depo sahibi ve davet ettiği birkaç arkadaşı. Hesapla giriş yapılan özel bir site olur; herkese açık değildir (2026-11-29, `arsiv/KARARLAR.md`). Kodu Python'u temel seviyede bilen biri inceleyecek:
 
 - Kod basit ve açık olmalı; açıklayıcı isimler kullanılmalı.
 - Her modülün başında ne yaptığını anlatan kısa bir açıklama olmalı.
-- Kod içindeki isimler İngilizce; açıklamalar, raporlar ve arayüz metinleri Türkçe.
+- Kod içindeki isimler İngilizce; açıklamalar ve kaynaktaki arayüz metinleri Türkçe (sözlükle İngilizce ve Almancaya çevrilir; varsayılan dil İngilizce).
 
 ## İlkeler
 
@@ -45,7 +45,6 @@ Depo sahibi ve davet ettiği birkaç arkadaşı. Hesapla giriş yapılan özel b
 - **Kapsam:** Borsa İstanbul, DAX, NASDAQ hisseleri ve endeksleri; altın ve petrol (Brent, WTI). Günlük veri.
   - 2026-11-29'dan beri: BIST 30, DAX 40 ve NASDAQ-100'ün bütün bileşenleri, başka emtialar (gümüş, doğalgaz, bakır, tarım) ve ana dövizler (USD/TRY, EUR/TRY, EUR/USD…).
   - Grafik ve strateji için 1, 2 ve 4 saatlik mumlar da var. Ücretsiz kaynakta saatlik veri son ~2 yılla sınırlı.
-- **Faz 1'deki çekirdek evren:** her piyasadan 5 büyük hisse, 3 endeks (XU100, DAX, NASDAQ-100) ve 3 emtia (altın, WTI, Brent). Tam endeks bileşenleri (BIST 30, DAX 40, NASDAQ-100) Faz 2'de eklenir.
 - **Veri kaynağı:** araştırma için yfinance (kişisel kullanım). Veri erişimi tek bir modülde toplanır, böylece kaynak sonradan değiştirilebilir.
 - **Önbellek:** indirilen veri yerelde saklanır; aynı veri tekrar indirilmez.
 - **Testler internete çıkmaz;** `tests/fixtures/` altındaki örnek verilerle çalışır.
@@ -57,7 +56,7 @@ Depo sahibi ve davet ettiği birkaç arkadaşı. Hesapla giriş yapılan özel b
 
 ## Arayüz hedefi (2026-11-29)
 
-TradingView benzeri tek ekran. Yağız taslağı onayladı; ayrıntılar `KARARLAR.md`'de.
+TradingView benzeri tek ekran; ayrıntılar `arsiv/KARARLAR.md`'de (2026-11-29).
 
 - **Grafik:** mum grafiği; zaman dilimleri 1s, 2s, 4s, 1G, 1H, 1A; sol üstte mum bilgisi yazıyla, sağda boydan boya fiyat ölçeği.
 - **Çizim araçları:** solda trend çizgisi, yatay çizgi, Fibonacci oranları, ölçüm ve diğerleri.
@@ -72,36 +71,22 @@ TradingView benzeri tek ekran. Yağız taslağı onayladı; ayrıntılar `KARARL
 
 Fazlar sırayla yapılır. Bir fazın bitme şartı sağlanmadan sonrakine geçilmez.
 
-### Faz 1 – Çekirdek (ilk sürüm)
+### Faz 1–2 – Çekirdek, kayıt ve karşılaştırma (bitti)
 
-- **Veri katmanı:** indirme, önbellek, temizlik (eksik günler, bölünme ve temettü düzeltmesi).
-- **Gösterge kütüphanesi:** SMA, EMA, RSI, MACD, Bollinger bantları, ATR.
-- **Backtest motoru:** günlük; sinyal → pozisyon → getiri; komisyon ve spread. Önce tek varlık, sonra çok varlık.
-- **Metrikler:** toplam ve yıllık getiri, volatilite, Sharpe oranı, en büyük düşüş, işlem sayısı, isabet oranı, al-tut farkı.
-- **Klasik stratejiler (5 adet):** hareketli ortalama kesişimi, RSI ortalamaya dönüş, 12-1 momentum, Bollinger kırılımı, MACD sinyali.
-- **Rapor:** her test için Markdown rapor.
-- **Arayüz:** Streamlit ile tek sayfa: strateji ve varlık seç, testi çalıştır, sonucu gör.
+Veri katmanı, göstergeler, backtest motoru, metrikler, klasik stratejiler, strateji ve sonuç kaydı, karşılaştırma, parametre
+taraması. Kalıcı aşırı uyum korumaları:
 
-**Bitme şartı:** 5 strateji çekirdek evrendeki bütün varlıklarda test edilebiliyor, sonuçlar raporlanıyor, arayüzden görülebiliyor ve bütün testler yeşil.
-
-### Faz 2 – Kayıt ve karşılaştırma
-
-- **Strateji kaydı:** her strateji için bir kart: ad, kaynak, hipotez, kurallar, parametreler, eklenme tarihi.
-- **Sonuç veritabanı (SQLite):** her çalıştırma saklanır.
-- **Karşılaştırma tablosu** ve arayüzde bir sayfası.
-- **Aşırı uyum korumaları:**
-  - Ayrılmış dönem: son 2 yıl sadece onaylanmış final testinde kullanılır.
-  - Kayan pencere testi (walk-forward).
-  - Çok sayıda deneme yapıldığında başarı eşiğini yükselten düzeltme (deflated Sharpe).
-  - En az işlem sayısı şartı.
-- **Parametre taraması.**
+- Ayrılmış dönem: son dönem sadece onaylanmış final testinde kullanılır.
+- Kayan pencere testi (walk-forward).
+- Çok sayıda deneme yapıldığında başarı eşiğini yükselten düzeltme (deflated Sharpe).
+- En az işlem sayısı şartı.
 
 ### Faz 3 – Fikir ve nedensellik girişi
 
 - Arayüzden elle strateji kartı girişi.
 - **Nedensellik kartı:** neden → sonuç, beklenen yön, beklenen gecikme, mekanizma (neden böyle olmalı), kaynak.
 - **Kaynak tarama:** akademik çalışma özetleri (ör. arXiv q-fin) → model strateji ya da nedensellik kartı taslağı çıkarır → insan onaylar → görev olarak `BACKLOG.md`'ye eklenir.
-- Planlayıcı (`PLANLAYICI.md`) sonuçlara bakarak yeni deneyler önerir.
+- Araştırma ajanı sonuçlara bakarak yeni deneyler önerir.
 
 ### Faz 4 – Nedensellik katmanı
 
@@ -132,22 +117,10 @@ Fazlar sırayla yapılır. Bir fazın bitme şartı sağlanmadan sonrakine geçi
 - Gerçek emir gönderen kod (Faz 7 dışında hiçbir zaman, ajan tarafından hiçbir zaman).
 - Başkasına sinyal yayınlama ya da satma.
 - Herkese açık site, açık kayıt, ödeme sistemi. Davetli arkadaşlar dışında kullanıcı yoktur.
-- Ücretli veri ya da servis (karar `KARARLAR.md`'ye yazılmadan).
+- Ücretli veri ya da servis (karar iş notuna yazılmadan).
 
 ## Teknik tercihler
 
-- Python 3.12, pandas, numpy, pytest.
-- Arayüz:
-  - FastAPI arka uç ve derleme adımı olmayan web ön yüzü (HTML, CSS, JavaScript modülleri, Lightweight Charts).
-  - Eski Streamlit arayüzü, web uygulaması aynı işleri yapana kadar kalır.
-- Klasör yapısı:
-  - `src/stratlab/data/` – veri katmanı
-  - `src/stratlab/indicators/` – göstergeler
-  - `src/stratlab/engine/` – backtest motoru
-  - `src/stratlab/metrics/` – metrikler
-  - `src/stratlab/strategies/` – stratejiler
-  - `src/stratlab/reports/` – raporlar
-  - `src/stratlab/ui/` – eski arayüz (Streamlit)
-  - `src/stratlab/web/` – web uygulaması (API ve `static/` altında ön yüz)
-  - `tests/` – testler, `tests/fixtures/` – örnek veri
+- Python 3.12, pandas, numpy, pytest. Kod `src/vela/`, testler `tests/`, örnek veri `tests/fixtures/`.
+- FastAPI arka uç ve derleme adımı olmayan web ön yüzü (HTML, CSS, JavaScript modülleri, Lightweight Charts).
 - Kurulum: `bash araclar/gelistirme_kurulum.sh`. Testler: `python -m pytest`.

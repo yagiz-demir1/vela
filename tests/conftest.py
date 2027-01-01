@@ -38,9 +38,6 @@ def temporary_results_db(tmp_path, monkeypatch):
     (tmp_path / "test_cache").mkdir(exist_ok=True)
     # G-045: testlerdeki kısa sahte veride sabit final sınırı (2024-11-29) yerine kayan 2 yıl kullanılır.
     monkeypatch.setenv("VELA_HOLDOUT_START", "")
-    # G-740: nedensellik testlerinin sahte verisi 2001–2024 arası; bulma/doğrulama ayrımı onlarda 2018-01-01 kalır
-    # (varsayılan 2024-11-29 o veride doğrulamayı boşaltırdı). Ayrımı deneyen testler bu değişkeni siler.
-    monkeypatch.setenv("VELA_NEDENSELLIK_AYRIM", "2018-01-01")
     # G-098: testler gerçek Gemini anahtarlarını görmez (ortam değişkeni ya da depodaki anahtarlar.env).
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_UCRETLI_API_KEY", raising=False)
@@ -62,10 +59,27 @@ def fresh_yahoo_limit(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def program_not_closing():
+    """Program kapanışını deneyen test sonrakilerin toplu indirmesini durdurmaz (G-1393)."""
+    from vela.data import closing
+
+    closing.reset()
+    yield
+    closing.reset()
+
+
+@pytest.fixture(autouse=True)
 def no_real_account_project(monkeypatch):
     """Testler gerçek Supabase projesine gidemez (G-981); hesap testleri sahte sunucunun adresini kendileri verir."""
     monkeypatch.setattr("vela.sync.account.PROJECT_URL", "")
     monkeypatch.setattr("vela.sync.account.PUBLISHABLE_KEY", "")
+
+
+@pytest.fixture(autouse=True)
+def turkish_launcher(monkeypatch):
+    """G-1356: program yazıları varsayılan olarak İngilizce; eski testler Türkçe metni denetler. Dili deneyen testler
+    (tests/test_varsayilan_dil.py) kendi dilini seçer."""
+    monkeypatch.setattr("vela.web.launcher_language._current", "tr")
 
 
 @pytest.fixture(autouse=True)
@@ -76,6 +90,8 @@ def block_internet_downloads(monkeypatch):
     Gerçek indirme yolunu test eden test, fonksiyonu kendi içinde monkeypatch ile yeniden değiştirebilir.
     """
     monkeypatch.setattr("vela.data.loader._fetch_yfinance", _no_internet)
+    monkeypatch.setattr("vela.data.binance._get", _no_internet)  # G-1471
+    monkeypatch.setattr("vela.data.index_weights._fetch", _no_internet)  # G-1621
     try:
         import yfinance
     except ImportError:

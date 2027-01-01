@@ -115,3 +115,52 @@ def test_second_session_on_the_same_universe_skips_codes_already_tried(tmp_path,
     done = store.create_session(db, "Hazır şablonlar", list(frames), "Deneme", 3, 10.0, source="sablon")
     run_session(db, done, TemplateProposer(every), frames, runner=in_process)
     assert store.get_session(db, done)["message"] == "Bu evrende denenmemiş şablon varyasyonu kalmadı."
+
+
+def test_codes_are_tried_again_when_the_conditions_change(tmp_path, frames):  # G-1404
+    from vela.web.assumptions import Assumptions
+    from vela.web.research_api import same_conditions
+    db = str(tmp_path / "sonuc.sqlite")
+    fixed = Assumptions(costs="fixed", cash="none")
+    session = store.create_session(db, "Hazır şablonlar", list(frames), "Deneme", 3, 10.0, source="sablon",
+                                   assumptions=fixed.model_dump())
+    run_session(db, session, TemplateProposer(), frames, runner=in_process)
+
+    def tried(assumptions, cost):
+        return store.tried_codes(db, list(frames), "sablon",
+                                 same_conditions=lambda bps, stored: same_conditions(assumptions, cost, stored, bps))
+
+    assert len(tried(fixed, 10.0)) == 3
+    assert tried(fixed, 25.0) == set()
+    assert tried(fixed.model_copy(update={"cash": "rate"}), 10.0) == set()
+    assert tried(fixed.model_copy(update={"currency": "USD"}), 10.0) == set()
+
+    failed = store.create_session(db, "Hazır şablonlar", list(frames), "Deneme", 1, 10.0, source="sablon",
+                                  assumptions=fixed.model_dump())
+
+    def broken(code, frames):
+        raise ValueError("süre doldu")
+    run_session(db, failed, TemplateProposer(tried(fixed, 10.0)), frames, runner=broken)
+    error = store.list_candidates(db, failed)[0]
+    assert error["error"] and error["code"] not in tried(fixed, 10.0)  # hatayla biten yeniden denenir
+
+
+def test_typed_cost_matters_only_with_fixed_cost():  # G-1404
+    from vela.web.assumptions import Assumptions
+    from vela.web.research_api import same_conditions
+    market, fixed = Assumptions(costs="market"), Assumptions(costs="fixed")
+    assert same_conditions(market, 10.0, market.model_dump(), 25.0)
+    assert not same_conditions(fixed, 10.0, fixed.model_dump(), 25.0)
+    assert not same_conditions(fixed, 10.0, None, 10.0)  # varsayımı bilinmeyen eski oturum
+
+
+def test_mixed_currency_results_of_the_old_interest_rule_are_measured_again(tmp_path):  # G-1400
+    db = str(tmp_path / "sonuc.sqlite")
+    session = store.create_session(db, "Hazır şablonlar", ["^NDX", "XU100.IS"], "Deneme", 2, 10.0, source="sablon")
+    store.add_candidate(db, session, "eski", "ESKİ", result={"details": {"symbols": []}})
+    store.add_candidate(db, session, "yeni", "YENİ", result={"details": {"symbols": [], "symbols_cash": True}})
+
+    def tried(own_interest):
+        return store.tried_codes(db, ["^NDX", "XU100.IS"], "sablon", same_conditions=lambda cost, stored: True, own_interest=own_interest)
+
+    assert tried(True) == {"YENİ"} and tried(False) == {"ESKİ", "YENİ"}

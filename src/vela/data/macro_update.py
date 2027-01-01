@@ -1,10 +1,12 @@
-"""Makro serileri kaynaktan (FRED, OECD) indirip `veri/makro/` altına yazar (G-118).
+"""Makro serileri kaynaktan (BLS, OECD) indirip `veri/makro/` altına yazar (G-118).
 
 Kullanım: `python -m vela.data.macro_update` (GitHub iş akışı çalıştırır; internete çıkar).
 Katalog (`seriler.csv`) satırlarından `provider` dolu olanlar indirilir; `published = dönem + lag_days`.
 
-Kaynaklar (ikisi de anahtar istemez; 06.12.2026'da GitHub makinesinden denendi):
-- `fred`: `code` FRED seri kodu (ör. `CPIAUCSL`).
+Kaynaklar (ikisi de anahtar istemez; OECD 06.12.2026'da GitHub makinesinden denendi):
+- `bls`: `code` BLS seri kodu (ör. `CUSR0000SA0`; G-1474). Anahtarsız sürüm istek başına 10 yıl, günde 25 istek verir:
+  son 10 yıl istenir, daha eskisi dosyadan aynen kalır (BLS mevsimsel düzeltmeyi yalnız son 5 yılda değiştirir). FRED
+  kullanılmaz: şartları içeriği saklamayı yasaklıyor.
 - `oecd`: `code` = `<veri akışı>/<anahtar>` (ör. `DSD_PRICES@DF_PRICES_ALL/DEU.M.N.CPI.IX._T.N._Z`); kurum
   `OECD.SDD.TPS`, sürüm 1.0. Başka kurumdaki akış için `<kurum>,<veri akışı>,<sürüm>/<anahtar>` (G-352: GSYH
   `OECD.SDD.NAD`, güven endeksleri `OECD.SDD.STES`). Çeyreklik dönem (`2026-Q3`) çeyreğin ilk günü olur. Türkiye için COICOP 2018 akışı kullanılır: eski akışta (COICOP 1999) Türkiye 2025-12'de bitiyor.
@@ -19,7 +21,9 @@ Bir serinin hatası diğerlerini durdurmaz; biri bile başarısızsa çıkış k
 
 import csv
 import io
+import json
 import sys
+from datetime import date
 from pathlib import Path
 from typing import Callable
 
@@ -27,12 +31,13 @@ import pandas as pd
 
 from vela.data import download, macro
 
-FRED_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={code}"
+BLS_URL = "https://api.bls.gov/publicAPI/v1/timeseries/data/"
+BLS_YEARS = 10  # anahtarsız sürümün bir istekteki sınırı
 OECD_URL = "https://sdmx.oecd.org/public/rest/data/{flow}/{key}?format=csvfile"
 OECD_DEFAULT = "OECD.SDD.TPS,{flow},1.0"  # kurum ve sürüm yazılmamışsa (TÜFE akışları)
-PROVIDERS = ("fred", "oecd")
+PROVIDERS = ("bls", "oecd")
 # Kendini tanıtan ajan adı ve Accept başlığı. İkisi de gerekli (06.12.2026'da GitHub makinesinden ölçüldü):
-# OECD Python'ın varsayılan ajan adına 403 veriyor; FRED Accept başlığı olmayan kısa ajan adını cevapsız bırakıyor.
+# OECD Python'ın varsayılan ajan adına 403 veriyor.
 HEADERS = {"User-Agent": "vela/1.0 (+https://github.com/yagiz-demir1/vela)", "Accept": "text/csv"}
 # OECD çıktısında tek seri beklenir: bu sütunların hepsi bütün satırlarda aynı olmalı (iki seri karışmasın).
 OECD_SERIES_COLUMNS = ("REF_AREA", "FREQ", "METHODOLOGY", "MEASURE", "UNIT_MEASURE", "EXPENDITURE", "ADJUSTMENT",
@@ -43,8 +48,8 @@ OECD_SERIES_COLUMNS = ("REF_AREA", "FREQ", "METHODOLOGY", "MEASURE", "UNIT_MEASU
 
 
 def source_url(provider: str, code: str) -> str:
-    if provider == "fred":
-        return FRED_URL.format(code=code)
+    if provider == "bls":
+        return BLS_URL
     if provider == "oecd":
         flow, separator, key = code.partition("/")
         if not separator or not flow or not key:
@@ -61,16 +66,37 @@ def source_url(provider: str, code: str) -> str:
 
 def fetch_source(provider: str, code: str) -> str:
     """Kaynaktan serinin CSV metni. Geçici hatada birkaç kez dener."""
-    return download.fetch_text(source_url(provider, code), HEADERS, label=f"{provider} kaynağı")
+    url, headers, body = source_url(provider, code), HEADERS, None
+    if provider == "bls":
+        year = date.today().year
+        headers = {**HEADERS, "Accept": "application/json", "Content-Type": "application/json"}
+        body = json.dumps({"seriesid": [code], "startyear": str(year - BLS_YEARS + 1), "endyear": str(year)}).encode()
+    return download.fetch_text(url, headers, label=f"{provider} kaynağı", data=body)
 
 
-def normalize_fred_header(text: str) -> str:
-    """FRED'in eski çıktısında ilk sütun `DATE` idi; yenisinde `observation_date`. İkisi de kabul edilir."""
-    first, _, rest = text.partition("\n")
-    columns = first.strip().split(",")
-    if columns and columns[0].strip().upper() == "DATE":
-        columns[0] = "observation_date"
-    return ",".join(columns) + "\n" + rest
+def parse_bls_json(text: str, code: str, lag_days: int) -> pd.DataFrame:
+    """BLS API cevabı → `period,value,published` tablosu. Yıllık ortalama (M13) ve yayımlanmamış ay ("-") atlanır."""
+    try:
+        answer = json.loads(text)
+        found = [item for item in answer["Results"]["series"] if item["seriesID"] == code]
+        rows = [(f"{row['year']}-{row['period'][1:]}-01", float(row["value"])) for item in found for row in item["data"]
+                if "M01" <= row["period"] <= "M12" and row["value"].strip() != "-"]
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError(f"BLS çıktısı beklenen biçimde değil: {text[:200]!r}") from exc
+    if answer.get("status") != "REQUEST_SUCCEEDED":  # ör. günlük istek sınırı
+        raise ValueError(f"BLS isteği yerine getirmedi: {answer.get('status')} {answer.get('message')}")
+    frame = pd.DataFrame(sorted(rows), columns=["period", "value"])
+    frame["period"] = pd.to_datetime(frame["period"])
+    frame["value"] = frame["value"].astype(float)
+    frame["published"] = frame["period"] + pd.Timedelta(days=lag_days)
+    return frame
+
+
+def _with_older_rows(frame: pd.DataFrame, old: pd.DataFrame | None) -> pd.DataFrame:
+    """Kaynağın verdiği son yılların önüne dosyadaki daha eski satırlar."""
+    if old is None or old["period"].iloc[-1] < frame["period"].iloc[0]:
+        raise ValueError("dosyada bu yıllardan önceki değerler yok; seri eksik kalırdı, yazılmadı")
+    return pd.concat([old[old["period"] < frame["period"].iloc[0]], frame], ignore_index=True)
 
 
 def parse_oecd_csv(text: str, lag_days: int) -> pd.DataFrame:
@@ -107,9 +133,9 @@ def parse_oecd_csv(text: str, lag_days: int) -> pd.DataFrame:
     return frame
 
 
-def parse_source(provider: str, text: str, lag_days: int) -> pd.DataFrame:
-    if provider == "fred":
-        return macro.parse_fred_csv(normalize_fred_header(text), lag_days=lag_days)
+def parse_source(provider: str, code: str, text: str, lag_days: int) -> pd.DataFrame:
+    if provider == "bls":
+        return parse_bls_json(text, code, lag_days=lag_days)
     return parse_oecd_csv(text, lag_days=lag_days)
 
 
@@ -134,7 +160,7 @@ def update_all(fetch: Callable[[str, str], str] = fetch_source, folder: str | Pa
             if provider not in PROVIDERS:
                 raise ValueError(f"bilinmeyen kaynak: {provider!r}")
             lag_days = int(row.get("lag_days") or 0)
-            frame = parse_source(provider, fetch(provider, code), lag_days)
+            frame = parse_source(provider, code, fetch(provider, code), lag_days)
             if frame.empty:
                 raise ValueError("kaynak boş veri döndürdü")
             if (frame["value"] <= 0).any():
@@ -143,6 +169,8 @@ def update_all(fetch: Callable[[str, str], str] = fetch_source, folder: str | Pa
                 old = macro.load_series(name, macro_dir=root)
             except KeyError:
                 old = None
+            if provider == "bls":
+                frame = _with_older_rows(frame, old)
             if old is not None and len(frame) < len(old):
                 raise ValueError(f"yeni veri eskisinden kısa ({len(frame)} < {len(old)} satır); yazılmadı")
             entry.update(rows=len(frame), first_period=frame["period"].iloc[0].date().isoformat(),

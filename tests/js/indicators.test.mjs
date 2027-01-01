@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import {
   alignToBars, indicatorLabel, paneLayout, defaultParams, validateParams, outputStyle, paramLabel, LINE_WIDTHS,
-  outputLabel,
+  outputLabel, dateInputValue, startParams,
 } from '../../src/vela/web/static/js/indicators.js';
 
 test('indicatorLabel formatting', () => {
@@ -130,4 +130,17 @@ test('sourceSuffix: haftalık/aylık kaynak etikette görünür, etkisizse gör�
   assert.equal(sourceSuffix('1mo', '1d', isHigherTimeframe), ' · Aylık');
   assert.equal(sourceSuffix('1w', '1w', isHigherTimeframe), '');
   assert.equal(sourceSuffix(undefined, '1d', isHigherTimeframe), '');
+});
+
+test('tarih parametresi (G-1501): takvim kutusu, sayı ve etiket', () => {
+  const VWAP = { name: 'vwap_gun', title: 'VWAP', outputs: ['vwap_gun'],
+    params: { baslangic: { type: 'int', min: 0, max: 21001231, default: 0, format: 'tarih' } } };
+  assert.strictEqual(dateInputValue(20260115), '2026-01-15');
+  assert.strictEqual(dateInputValue(0), '');
+  assert.deepStrictEqual(validateParams(VWAP, { baslangic: '2026-01-15' }).params, { baslangic: 20260115 });
+  assert.deepStrictEqual(validateParams(VWAP, { baslangic: '' }).params, { baslangic: 0 });
+  assert.strictEqual(indicatorLabel(VWAP, { baslangic: 20260115 }), 'VWAP (15.01.2026)');
+  assert.strictEqual(indicatorLabel(VWAP, { baslangic: 0 }), 'VWAP');
+  assert.deepStrictEqual(startParams(VWAP, Date.UTC(2026, 11, 23) / 1000), { baslangic: 20260624 });
+  assert.deepStrictEqual(startParams(SMA, 0), { window: 20 });
 });

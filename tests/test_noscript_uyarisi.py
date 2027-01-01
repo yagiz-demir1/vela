@@ -70,7 +70,7 @@ def test_noscript_contains_static_english_message():
     assert len(parser.paragraphs) == 1
     attrs, text = parser.paragraphs[0]
     assert attrs.get("translate") == "no"
-    assert "Adiutorius" in text
+    assert "Velmast" in text
     assert "JavaScript" in text
     assert "enabled" in text
     assert "Vela" not in text

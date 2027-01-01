@@ -66,6 +66,7 @@ def user_data(tmp_path):
     env_path("VELA_ALARM_DOSYASI").write_text('{"alarmlar": [1]}', encoding="utf-8")
     env_path("VELA_CIZIM_DOSYASI").write_text('{"THYAO.IS": []}', encoding="utf-8")
     env_path("VELA_IZLEME_DOSYASI").write_text('{"Benim": ["THYAO.IS"]}', encoding="utf-8")
+    env_path("VELA_BLOK_NOT_DOSYASI").write_text('{"PLD": [{"day": "2024-04-17"}]}', encoding="utf-8")
     journal = env_path("VELA_ILERI_DOSYASI")
     journal.parent.mkdir(parents=True, exist_ok=True)
     journal.write_text("tarih,deger\n2026-12-01,1\n", encoding="utf-8")
@@ -89,7 +90,7 @@ def test_backup_contains_user_data_settings_and_manifest_but_no_keys_or_lock_fil
         settings = json.loads(archive.read("ayarlar.json"))
     assert {"veri/stratejiler/ortalama.py", "veri/stratejiler/kart.json", "veri/gostergeler/benim.py",
             "veri/kagit/takipler.json", "veri/nedensellik/denemeler.jsonl", "veri/alarmlar.json",
-            "veri/cizimler.json", "veri/izleme_listeleri.json", "veri/ileri/gunluk.csv",
+            "veri/cizimler.json", "veri/izleme_listeleri.json", "veri/blok_notlari.json", "veri/ileri/gunluk.csv",
             "veri/sonuclar.sqlite"} <= names
     assert not any(name.endswith(".kilit") for name in names)
     assert not any("anahtar" in name for name in names)  # API anahtarı yedeğe girmez
@@ -278,3 +279,42 @@ def test_too_big_upload_is_refused_by_its_declared_size(user_data, monkeypatch):
     monkeypatch.setattr(backup, "MAX_UPLOAD_BYTES", 10)
     client = TestClient(small_app(user_data), base_url=BASE)
     assert client.post("/api/yedek/yukle?ad=b.zip", content=b"x" * 100, headers=OWN).status_code == 400
+
+
+def test_backup_bigger_than_the_upload_limit_can_be_restored(user_data, monkeypatch):
+    """G-1397: programın kendi yedeği ne kadar büyük olursa olsun geri yüklenir; veritabanı belleğe alınmaz."""
+    path = backup.create_backup(SETTINGS, results_db=user_data)
+    monkeypatch.setattr(backup, "MAX_TOTAL_BYTES", 100)
+    monkeypatch.setattr(backup, "MAX_ENTRIES", 1)
+    read = zipfile.ZipFile.read
+
+    def small_only(archive, name, pwd=None):
+        assert "sonuclar.sqlite" not in str(name)
+        return read(archive, name, pwd)
+
+    monkeypatch.setattr(zipfile.ZipFile, "read", small_only)
+    make_database(user_data, 7)
+    backup.restore_backup(path.name, results_db=user_data, current_settings={})
+    assert database_rows(user_data) == 3
+
+
+def test_big_uploaded_backup_is_accepted_but_a_zip_bomb_is_not(user_data, monkeypatch):
+    data = backup.create_backup(SETTINGS, results_db=user_data).read_bytes()
+    monkeypatch.setattr(backup, "MAX_TOTAL_BYTES", 100)
+    assert backup.save_upload(data, "baska-pc.zip").is_file()
+    bomb = io.BytesIO()
+    with zipfile.ZipFile(bomb, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("veri/stratejiler/x.py", "0" * 5_000_000)
+        archive.writestr("manifest.json", json.dumps({"uygulama": "Vela", "bicim": 1, "icerik": {"stratejiler": 1}}))
+    with pytest.raises(backup.BackupError, match="çok büyük"):
+        backup.save_upload(bomb.getvalue(), "bomba.zip")
+
+
+def test_restore_that_does_not_fit_on_the_disk_changes_nothing(user_data, monkeypatch):
+    path = backup.create_backup(SETTINGS, results_db=user_data)
+    make_database(user_data, 7)
+    full = backup.shutil.disk_usage(path.parent)._replace(free=1000)
+    monkeypatch.setattr(backup.shutil, "disk_usage", lambda folder: full)
+    with pytest.raises(backup.BackupError, match="boş yer yok"):
+        backup.restore_backup(path.name, results_db=user_data, current_settings={})
+    assert database_rows(user_data) == 7

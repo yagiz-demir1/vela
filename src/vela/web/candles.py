@@ -3,6 +3,7 @@
 13.12 (G-711): `app.py`'den ayrıldı; `vela.web.app` bu adları geriye uyum için yeniden verir.
 """
 
+import numpy as np
 import pandas as pd
 from fastapi import HTTPException
 
@@ -34,17 +35,34 @@ def clean_candles(df: pd.DataFrame) -> pd.DataFrame:
 
     `/api/candles` ve göstergeler (`/api/indicator`) aynı mumları kullanır; böylece göstergenin her noktası bir
     mumun zamanına denk gelir (G-078).
+
+    G-1087: depodaki tablo çoğunlukla zaten temizdir; her düzeltme sadece gerekince çalışır (önce her çağrıda tablonun
+    beş kopyası çıkıyordu) ve sütunlar konumla seçilir (her sembolün yeni sütun indeksinde etiket aramak kopyadan
+    pahalıydı). Sonuç eski koşulsuz yolla aynıdır (`tests/test_hiz_g1087.py`).
     """
     prices = ["open", "high", "low", "close"]
-    extra = ["raw_close"] if "raw_close" in df.columns else []  # düzeltilmemiş kapanış (11.12): f.raw_close
-    extra += [c for c in df.columns if str(c).startswith("fin_")]  # finansal oranlar (G-284): fk() …
-    data = df[prices + ["volume"] + extra].astype(float)
+    names = list(df.columns)
+    extra = ["raw_close"] if "raw_close" in names else []  # düzeltilmemiş kapanış (11.12): f.raw_close
+    extra += [c for c in names if str(c).startswith("fin_")]  # finansal oranlar (G-284): fk() …
+    columns = prices + ["volume"] + extra
+    where = {name: position for position, name in enumerate(names)}
+    known = len(where) == len(names) and df.columns.nlevels == 1  # adlar tekil: sonuçta sütun konumları belli
+    data = (df.take([where[name] for name in columns], axis=1) if known else df[columns]).astype(float)
     index = pd.DatetimeIndex(data.index)
     index = index.tz_localize("UTC") if index.tz is None else index.tz_convert("UTC")
     data.index = index
-    data = data[~data.index.duplicated(keep="last")].sort_index()
-    data = data.replace([float("inf"), float("-inf")], float("nan")).dropna(subset=prices)
-    data["volume"] = data["volume"].fillna(0.0)
+    if not (index.is_monotonic_increasing and index.is_unique):
+        data = data[~data.index.duplicated(keep="last")].sort_index()
+    # Konumlar belliyse (fiyatlar 0–3, hacim 4) kalan adımlar sadece gereken tabloda çalışır; değilse hep çalışır.
+    values = data.to_numpy() if known else None
+    if values is None or np.isinf(values).any():
+        data = data.replace([float("inf"), float("-inf")], float("nan"))
+        values = data.to_numpy() if known else None
+    empty = None if values is None else np.isnan(values[:, :len(prices) + 1])
+    if empty is None or empty[:, :len(prices)].any():
+        data = data.dropna(subset=prices)
+    if empty is None or empty[:, len(prices)].any():
+        data["volume"] = data["volume"].fillna(0.0)
     return data
 
 

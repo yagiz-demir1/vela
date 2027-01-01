@@ -45,7 +45,8 @@ dosyaya ver. `git add -A`'dan önce `git status` bak. Görüntüleri `/mnt/proje
 ## 4. Öneri (PR) ve birleştirme
 
 1. Dal: thread'in verdiği `claude/...` dalı. Birleşmiş dalı zorla yazma; yeni `claude/<konu>-<zaman>` dalı aç.
-2. `BACKLOG.md`/`ILERLEME.md`/`KARARLAR.md` kurallarını `AGENTS.md`'deki gibi uygula (ILERLEME'ye 1-2 satır).
+2. Her öneri `notlar/` altına bir yeni dosya ekler (`notlar/README.md`); ilerleme ve karar aynı nottadır. `KARARLAR.md`'ye,
+   `arsiv/`'e ya da `BACKLOG.md`'ye biten iş yazma: ortak dosyaya eklenen satır bütün açık önerileri çakıştırır.
 3. GitHub'daki testler yeşilken birleştirme kartından önce `/code-review` becerisini çalıştır, bulguları düzelt.
 4. Yağız'a kart: "Evet, birleştir ve yayımla" / "Evet, sürüm çıkarmadan birleştir" / "Bekle".
 5. Birleştirme (squash): `gh api -X PUT repos/yagiz-demir1/vela/pulls/<n>/merge -f merge_method=squash -f commit_title="<başlık> (#<n>)"`.
@@ -61,4 +62,4 @@ dosyaya ver. `git add -A`'dan önce `git status` bak. Görüntüleri `/mnt/proje
 - Grafiğe eklenen yeni katmanlar varsayılan olarak kapalı gelir; düğmeyle açılır, seçim saklanır.
 - Şirket adları kısaltılır ("…"), alt satıra kaydırılmaz.
 - Uygulama açılış hızı (~24 sn) şimdilik konu değil; istemedikçe uğraşma.
-- Gemini kodlama ajanı ve kaynak koddan Windows kurulumu 13.12'de silindi (G-672, bkz. KARARLAR.md); geri getirme.
+- Gemini kodlama ajanı ve kaynak koddan Windows kurulumu 13.12'de silindi (G-672, bkz. `arsiv/KARARLAR.md`); geri getirme.

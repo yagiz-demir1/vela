@@ -28,7 +28,7 @@ kötü N hisseyi eşit ağırlıkla tut, dönem başında yeniden dengele; liste
 import hashlib
 import re
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Callable, Literal
 
 import numpy as np
@@ -37,24 +37,29 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 import vela.data.fundamentals_pit as fundamentals_pit
-from vela.data import membership
+from vela import site_mode
+from vela.data import market_close, membership
+from vela.data.history import shared_history
 from vela.data.symbols import load_symbols
+from vela.data.turn import taking_turns
 from vela.engine.factor import (binomial_chance, equal_targets, ranked, rebalance_days, run_rebalanced, selections,
                                 yearly_edge)
-from vela.engine.portfolio import align_closes
+from vela.engine.mixed_cash import earned, with_slots
+from vela.engine.portfolio import align_closes, equal_weight
 from vela.engine.score import measures_on, score_history
 from vela.metrics import finite_or_none
+from vela.research.chance import screen_chance
 from vela.research.evaluate import weekly_points
-from vela.results.db import count_trials, log_trial
-from vela.web.assumptions import Assumptions, cost_note, measured, portfolio_cost
-from vela.web.benchmarks import market_index
+from vela.results.db import log_screen_trials, screen_trials
+from vela.web.assumptions import Assumptions, cost_note, measured, native_currency, portfolio_cost
+from vela.web.benchmarks import list_index, market_index
 from vela.web.portfolio_measure import measured_frame, period_cash, period_inflation, portfolio_currencies, summary_metrics
 from vela.web.real_returns import real_return
 from vela.web.universe import load_development, read_frame, survivorship_text, universe
 
 MAX_SYMBOLS = 700  # S&P 500 ve eski üyeleri sığsın
 MAX_N = 100  # S&P 500'ün beşte biri
-READ_WORKERS = 8  # finansal tablolar sembol başına ayrı istek: aynı anda okunur
+READ_WORKERS = 8  # finansal tablolar sembol başına ayrı istek: aynı anda beklenir (hesap sırayla, `data/turn.py`)
 LOWER_IS_BETTER = {"fk", "pddd", "fd_favok", "borc_ozk"}  # ucuzluk ve borç: küçük olan iyi sayılır
 LOSS_EMPTY = {"fk", "fd_favok"}  # zarar (ya da negatif FAVÖK) varken oran yok
 FEW_PERIODS = 24
@@ -228,9 +233,12 @@ def data_summary(warnings: dict[str, list[str]], symbols, closes: pd.DataFrame, 
 
 def data_notes(data: dict) -> list[str]:
     notes = []
-    if not data["paket"]["anahtar"]:
-        notes.append("Bu bilgisayar veri paketine bağlı değil (giriş yapılmadı): fiyatlar ve "
-                     "finansallar canlı kaynaklardan geldi; paketi kullanan bilgisayardaki sonuçtan farklı çıkabilir.")
+    if not data["paket"]["anahtar"] and site_mode.address() is not None:
+        notes.append("Veri paketi sunucuda okunamıyor; canlı kaynaklar kullanıldı, sonuç farklı olabilir. Programı "
+                     "yöneten kişiye haber ver.")
+    elif not data["paket"]["anahtar"]:
+        notes.append("Bilgisayar veri paketine bağlı değil (giriş ya da onay yok); canlı kaynaklar kullanıldı, "
+                     "sonuç paketliden farklı olabilir.")
     if data["yahoo"]:
         shown = ", ".join(data["yahoo"][:10]) + (" …" if len(data["yahoo"]) > 10 else "")
         notes.append(f"{len(data['yahoo'])} hissenin finansalları Yahoo'dan geldi (yaklaşık son 4 yıl; öncesinde "
@@ -252,8 +260,8 @@ def load_current(symbols: list[str], read_daily: Callable[[str], pd.DataFrame], 
     Okunamayan ve son verisi `STALE_DAYS` günden eski hisse veriye girmez. Hiçbiri okunamazsa 502."""
     prefetch(symbols)
     with ThreadPoolExecutor(max_workers=READ_WORKERS) as pool:
-        results = list(pool.map(lambda s: read_frame(
-            lambda symbol: fundamentals_pit.run_with(True, read_daily, symbol), s), symbols))
+        results = list(pool.map(taking_turns(lambda s: read_frame(  # G-1082: hesap sırayla, kaynak beklemesi birlikte
+            lambda symbol: fundamentals_pit.run_with(True, read_daily, symbol), s)), symbols))
     frames = {s: f for s, (f, reason) in zip(symbols, results) if not reason}
     missing = {s: reason for s, (f, reason) in zip(symbols, results) if reason}
     if not frames:
@@ -262,6 +270,12 @@ def load_current(symbols: list[str], read_daily: Callable[[str], pd.DataFrame], 
     for symbol in [s for s, f in frames.items() if (newest - f.index[-1]).days > STALE_DAYS]:
         missing[symbol] = f"Son verisi {_day(frames.pop(symbol).index[-1])} tarihinde: güncel değil."
     return frames, missing, newest
+
+
+def day_closed(frames: dict[str, pd.DataFrame], newest: pd.Timestamp, now: datetime | None = None) -> bool:
+    """Listenin en yeni gününün kapanışı kesinleşti mi; seans sürerken gelen son fiyat kapanış değildir (G-2114)."""
+    now = now or datetime.now(UTC)
+    return all(market_close.is_final(symbol, newest, now) for symbol, frame in frames.items() if frame.index[-1] == newest)
 
 
 def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], results_db: str,
@@ -290,15 +304,16 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         if len(symbols) > MAX_SYMBOLS:
             raise HTTPException(400, f"Güncel sıralama en fazla {MAX_SYMBOLS} sembolle yapılır ({len(symbols)}).")
         frames, missing, newest = load_current(symbols, read_daily, prefetch)
+        titles = load_symbols().set_index("symbol")["name"]
         rows, warnings = [], {}
         for symbol, frame in frames.items():
             warnings[symbol] = list(frame.attrs.get("veri_uyarilari", []))
             last = frame.index[-1]
             value = frame[column].iloc[-1] if column in frame else np.nan
             if not np.isfinite(value):
-                missing[symbol] = "Bu oran bugün yok (finansal veri yok ya da zarar/negatif)."
+                missing[symbol] = fundamentals_pit.why_missing(symbol, frame, body.factor)
                 continue
-            rows.append({"symbol": symbol, "value": float(value), "day": _day(last),
+            rows.append({"symbol": symbol, "name": str(titles.get(symbol, symbol)), "value": float(value), "day": _day(last),
                          "close": finite_or_none(frame["close"].iloc[-1]),
                          "period": last_period(symbol, last.date()),  # oranın dayandığı son bilanço dönemi
                          "inputs": ratio_inputs(symbol, frame, body.factor)})  # G-871: oranın girdileri
@@ -313,7 +328,7 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         data = data_summary(warnings, frames.keys(), closes, values)
         return {"factor": body.factor, "title": fundamentals_pit.RATIOS[body.factor][0],
                 "unit": fundamentals_pit.RATIOS[body.factor][1], "direction": direction, "n": body.n,
-                "universe": body.universe, "day": _day(newest), "rows": rows,
+                "universe": body.universe, "day": _day(newest), "closed": day_closed(frames, newest), "rows": rows,
                 "best": names[:body.n], "worst": ranked(ratio, not lower_better, groups)[:body.n] if groups else names[::-1][:body.n],
                 "missing": dict(sorted(missing.items())), "veri": data, "notes": bank_note(groups, names) + data_notes(data)}
 
@@ -336,7 +351,8 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         loaded = load_development(lambda symbol: fundamentals_pit.run_with(True, read_daily, symbol), symbols, prefetch,
                                   "Hiçbir sembolün verisi yüklenemedi.", workers=READ_WORKERS,
                                   currency=body.assumptions.currency)
-        development, range_note = _cut_to_range(loaded.development, body.start, body.end, loaded.boundary)
+        development, range_note = _cut_to_range(shared_history(
+            loaded.development, native_currency(loaded.frames, body.assumptions.currency)), body.start, body.end, loaded.boundary)
 
         # 3) Ölçüm para birimindeki kapanışlar.
         notes: list[str] = [range_note] if range_note else []
@@ -367,8 +383,9 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         alive = pd.DataFrame({s: (days >= f.index[0]) & (trade_days <= f.index[-1])
                               for s, f in measured_frames.items()}, index=days)[closes.columns]
         if index:
+            records = membership.records_of(events, index)  # tablo bir kez süzülür (G-1086)
             members = pd.DataFrame({s: membership.member_mask(index, s, days, current=s in current,
-                                                              events=events).to_numpy() for s in closes.columns},
+                                                              records=records).to_numpy() for s in closes.columns},
                                    index=days)
         else:
             members = pd.DataFrame(True, index=days, columns=closes.columns)
@@ -407,6 +424,8 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         cash_returns, risk_free, cash_notes, cash_frames = period_cash(measured_frames, window.index, body.assumptions,
                                                                        read_daily)
         notes += cash_notes
+        slots = equal_weight(window)
+        cash_returns, risk_free = earned(with_slots(cash_returns, slots)), earned(with_slots(risk_free, slots))
         sharpe_base = risk_free if risk_free is not None else cash_returns
         runs = {key: run_rebalanced(window, weights, cost_bps=costs, cash_returns=cash_returns)
                 for key, weights in targets.items()}
@@ -416,7 +435,7 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
             parts[key] = {"metrics": summary_metrics(result["equity"], sharpe_base),
                           "turnover": float(np.mean(turnover)) / 2 if turnover else 0.0,  # tek yön, dengeleme başına
                           "curve": weekly_points(result["equity"])}
-        bench = _index_curve(window, measured_frames, body.assumptions, read_daily, sharpe_base, notes)
+        bench = _index_curve(window, measured_frames, body.assumptions, read_daily, sharpe_base, notes, body.universe)
         if bench is not None:
             parts["index"] = bench
 
@@ -449,8 +468,8 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
             notes.append(text)
         if body.assumptions.currency != "local":
             notes.append(f"Sonuçlar {body.assumptions.currency} bazında; oranlar yerel tablolardan.")
-        notes.append("Pozisyonlar iki dengeleme arasında kendi fiyatıyla büyür; borsadan çıkan hisse son fiyatında "
-                     "bekler ve sonraki dengelemede satılır. Açığa satış ve tavan/taban kuralı yok.")
+        notes.append("Pozisyonlar dengelemeler arasında kendi fiyatıyla büyür; çıkan hisse sonraki dengelemede "
+                     "satılır. Açığa satış ve tavan/taban yok.")
         real_info, real_note = period_inflation(window.index, cash_frames or measured_frames, body.assumptions)
         inflation = real_info["inflation"] if real_info else None
         for part in parts.values():
@@ -462,9 +481,12 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         notes += data_notes(data)
 
         first_day, last_day = _day(window.index[0]), _day(window.index[-1])
-        log_trial(results_db, {"ticker": body.universe, "strategy": f"faktor:{body.factor}",
-                               "params": {"yon": direction, "n": body.n, "siklik": body.every},
-                               "start": first_day, "end": last_day, "period": "gelistirme", "source": "ekran"})
+        notes += log_screen_trials(results_db, [{
+            "ticker": body.universe, "strategy": f"faktor:{body.factor}",
+            "params": {"yon": direction, "n": body.n, "siklik": body.every},
+            "start": first_day, "end": last_day, "period": "gelistirme", "source": "ekran"}])
+        chance = screen_chance(results_db, {**body.model_dump(), "direction": direction, "symbols": sorted(symbols)}, parts["best"]["curve"],
+                               parts["all"]["curve"], cash_returns)  # G-960
         last = picks.index[-1]
         latest_names = sorted(set(picks.at[last, "best"]) | set(picks.at[last, "worst"]))
         history = [{"day": _day(day), "best": row["best"], "worst": row["worst"], "eligible": int(row["eligible"])}
@@ -482,27 +504,37 @@ def register_factor_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
             "range": {"start": body.start and body.start.isoformat(), "end": body.end and body.end.isoformat()},
             "cost_bps": body.cost_bps, "assumptions": body.assumptions.model_dump(),
             "notes": notes, "errors": errors, "failed": loaded.failed, "veri": data,
-            "trials": count_trials(results_db, "gelistirme", source="ekran"),
+            "chance": chance,
+            "trials": screen_trials(results_db, "gelistirme"),
         }
 
 
 def _index_curve(window: pd.DataFrame, measured_frames: dict, assumptions: Assumptions,
-                 read_daily: Callable[[str], pd.DataFrame], sharpe_base, notes: list[str]) -> dict | None:
-    """Listenin piyasasının ana endeksi (al-tut, maliyetsiz), aynı günlerde ve aynı ölçüm parasında; yoksa None."""
+                 read_daily: Callable[[str], pd.DataFrame], sharpe_base, notes: list[str],
+                 universe_name: str = "") -> dict | None:
+    """Listenin endeksi, yoksa piyasasının ana endeksi (al-tut, maliyetsiz), aynı günlerde ve aynı ölçüm parasında."""
     sample = portfolio_currencies(measured_frames, assumptions)[2]
-    symbol = market_index(sample)
-    if symbol is None:
+    # Listenin kendi endeksi okunamaz ya da geç başlarsa piyasanın ana endeksine dönülür (G-1170 öncesindeki kıyas).
+    candidates = list(dict.fromkeys(s for s in (list_index(universe_name, sample), market_index(sample)) if s))
+    close, symbol, failed = None, None, []
+    for symbol in candidates:
+        try:
+            frame = read_daily(symbol)
+            frame = frame[frame.index <= window.index[-1]]
+            series = measured(frame, symbol, assumptions, read_daily).close
+        except Exception as exc:
+            failed.append(f"Endeks ({symbol}) karşılaştırması yapılamadı: {getattr(exc, 'detail', None) or exc}")
+            continue
+        series = series.reindex(series.index.union(window.index)).ffill().reindex(window.index)
+        if series.isna().iloc[0]:
+            failed.append(f"Endeks ({symbol}) verisi test başlangıcını kapsamıyor; karşılaştırılmadı.")
+            continue
+        close = series
+        break
+    notes.extend(failed)
+    if close is None:
         return None
-    try:
-        frame = read_daily(symbol)
-        frame = frame[frame.index <= window.index[-1]]
-        close = measured(frame, symbol, assumptions, read_daily).close
-    except Exception as exc:
-        notes.append(f"Endeks ({symbol}) karşılaştırması yapılamadı: {getattr(exc, 'detail', None) or exc}")
-        return None
-    close = close.reindex(close.index.union(window.index)).ffill().reindex(window.index)
-    if close.isna().iloc[0]:
-        notes.append(f"Endeks ({symbol}) verisi test başlangıcını kapsamıyor; karşılaştırılmadı.")
-        return None
+    if failed:
+        notes.append(f"Karşılaştırma {symbol} ile yapıldı.")
     equity = close / close.iloc[0]
     return {"symbol": symbol, "metrics": summary_metrics(equity, sharpe_base), "curve": weekly_points(equity)}

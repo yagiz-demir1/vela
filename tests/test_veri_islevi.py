@@ -8,7 +8,6 @@ from pathlib import Path
 
 import pytest
 
-from vela.causal import headline_log
 from vela.data import finansal_gece, news_sync, pack_sync, private_repo
 
 SOURCE = Path("bulut/veri.ts")
@@ -25,6 +24,11 @@ globalThis.Deno = {
 };
 globalThis.fetch = async (url, options) => {
   calls.push({ url, headers: options.headers });
+  if (url.startsWith("https://proje.example/rest/")) {
+    const own = url.endsWith("/uyeler?select=onayli&kullanici=eq.u1") && options.headers.Authorization === "Bearer iyi";
+    if (!own || setup.approvalFails) return new Response("{}", { status: 500 });
+    return new Response(JSON.stringify(setup.members ?? [{ onayli: true }]));
+  }
   if (url.startsWith("https://proje.example/")) {
     const ok = options.headers.Authorization === "Bearer iyi" && options.headers.apikey === "acik";
     return new Response(ok ? '{"id": "u1"}' : "{}", { status: ok ? 200 : 403 });
@@ -77,6 +81,14 @@ def test_nobody_reads_without_a_valid_sign_in(run):
     assert github == []  # depoya hiç gidilmedi
 
 
+@pytest.mark.parametrize(("setup", "expected"), [
+    ({"members": [{"onayli": False}]}, [403, {"code": "onay_yok"}]), ({"members": []}, [403, {"code": "onay_yok"}]),
+    ({"members": [{"onayli": "true"}]}, [403, {"code": "onay_yok"}]), ({"approvalFails": True}, [502, {"code": "depo"}])])
+def test_account_that_is_not_approved_gets_nothing(run, setup, expected):
+    answers, github = run(ask(LISTING), ask("releases/assets/5"), ask("contents/haberler.csv?ref=kayit/haberler"), **setup)
+    assert answers == [expected] * 3 and github == []
+
+
 def test_only_the_files_the_program_needs_can_be_asked_for(run):
     paths = ["contents/.github/workflows/gece-veri.yml?ref=main", "contents/haberler.csv?ref=main", "releases/assets/12/../../..",
              "../vela/contents/README.md", "releases/assets/1\n", "", None, ["releases/assets/1"], {"a": 1}]
@@ -87,8 +99,8 @@ def test_only_the_files_the_program_needs_can_be_asked_for(run):
 
 def test_every_address_the_program_downloads_is_allowed(run):
     urls = [pack_sync.RELEASE_URL, news_sync.ARCHIVE_URL, finansal_gece.PREPARED_URL,
-            *[headline_log.REMOTE_URL.format(name=name)
-              for name in (headline_log.SUMMARY_FILE, headline_log.RECENT_FILE, headline_log.FILE)]]
+            *[f"{private_repo.REPO}contents/{name}?ref=kayit/haber-olaylari"  # G-1604: yalnız eski sürümler indirir
+              for name in ("haber-olay-ozet.json", "haber-olaylari-son.csv", "haber-olaylari.csv")]]
     answers, github = run(*[ask(url.removeprefix(private_repo.REPO)) for url in urls],
                           body={"assets": [], "download_url": "https://indir.example/x?token=1"})
     assert [status for status, _ in answers] == [200] * len(urls)

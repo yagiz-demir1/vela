@@ -18,23 +18,20 @@ Gerçek emir gönderilmez; bunlar strateji testinin hesap seçenekleridir (çeki
   tavanda olan günde alım, tabanda olan günde satım yapılamaz; işlem ertesi güne kalır, `market_rules`).
 """
 
-from typing import Callable, Literal, NamedTuple
+from typing import Callable, Iterable, Literal, NamedTuple
 
 import numpy as np
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
 
+from vela.data.binance import HINDSIGHT
 from vela.data.cash import cash_series
+from vela.data.chart_currency import FX_SYMBOLS
 from vela.data.rates import currency_of
-from vela.data.symbols import get_symbol
-from vela.engine.sessions import TIMING_TEXTS, half_days, usable_opens
+from vela.data.symbols import VOLATILITY_INDEXES, earns_short_interest, get_symbol
+from vela.engine.sessions import TIMING_TEXTS, half_days
 from vela.engine.market_rules import (cost_profile, describe_cost, liquidity_slippage, restrict_price_limits,
                                      restrict_shorts, trade_cost_bps, uses_liquidity)
-
-# 1 birim yerel paranın USD değeri: (kur sembolü, ters mi). USD/TRY ters çevrilir (1 TL = 1 / kur dolar).
-FX_SYMBOLS = {"TRY": ("USDTRY=X", True), "EUR": ("EURUSD=X", False), "GBP": ("GBPUSD=X", False),
-              "JPY": ("JPY=X", True),  # JPY=X: USD/JPY
-              "CHF": ("USDCHF=X", True), "CAD": ("USDCAD=X", True), "CNY": ("USDCNY=X", True)}  # G-894
 
 
 class Assumptions(BaseModel):
@@ -58,51 +55,9 @@ class Measure(NamedTuple):
     notes: list[str]
 
 
-def describe_for_model(assumptions: Assumptions, cost_bps: float) -> str:
-    """Araştırmada modele verilen istemde test koşulları (madde madde, Türkçe).
-
-    Model adayları bu koşullara göre tasarlasın: ör. faizli hesapta sürekli piyasada kalan strateji faizi kaçırır.
-    """
-    lines = []
-    if assumptions.execution == "next_open":
-        lines.append("- İşlem zamanı: sinyal günün kapanışıyla hesaplanır, pozisyon bir gün sonra değişir "
-                     "(aynı gün kapanışında işlem yapılamaz).")
-    else:
-        lines.append("- İşlem zamanı: sinyal günün kapanışında işlem yapılır.")
-    if assumptions.cash == "rate":
-        lines.append("- Boştaki para: piyasada olmayan para politika faizini kazanır (TRY'de yüksek) ve Sharpe faizin "
-                     "üstündeki getiriye göre ölçülür. Sürekli piyasada kalan strateji bu faizi kaçırır.")
-    else:
-        lines.append("- Boştaki para: getiri kazanmaz; Sharpe faiz düşülmeden ölçülür.")
-    if assumptions.currency != "local":
-        lines.append(f"- Para birimi: sonuçlar {assumptions.currency}'ye çevrilerek ölçülür (her gün o günün kuruyla); "
-                     "sinyaller yerel fiyattan hesaplanır.")
-    else:
-        lines.append("- Para birimi: sonuçlar her sembolün kendi para biriminde ölçülür.")
-    if assumptions.costs == "market":
-        lines.append("- İşlem maliyeti: sembolün piyasasına göre komisyon ve kayma (ör. BIST hissesi 20, ABD hissesi 5 "
-                     "baz puan) her alım ve satımda.")
-    elif assumptions.costs == "liquidity":
-        lines.append("- İşlem maliyeti: sembolün piyasasına göre komisyon ve kayma (ör. BIST hissesi 20, ABD hissesi 5 "
-                     "baz puan); az işlem gören hissede kayma hacme göre artar (ör. günde 1 milyon $ işlem gören "
-                     "hissede ~40, en çok 300 baz puan). Sık alım satım küçük hissede pahalıdır.")
-    else:
-        lines.append(f"- İşlem maliyeti: her alım ve satımda işlem tutarının {cost_bps:g} baz puanı.")
-    if assumptions.shorts == "market":
-        lines.append("- Açığa satış: BIST hisselerinde yapılamaz (kısa pozisyon nakitte bekler).")
-    if assumptions.limits == "market":
-        lines.append("- Tavan/taban: BIST hisselerinde fiyat günün sınırında (±%10) kilitliyse o gün alım (tavanda) ya da "
-                     "satım (tabanda) yapılamaz; işlem ertesi güne kalır.")
-    if assumptions.borrow_bps:
-        lines.append("- Açığa satışın ödünç maliyeti portföy hesabına girmez.")
-    lines.append("- Sonuç ayrıca enflasyondan arındırılarak (reel getiri) raporlanır; karar şans testiyle, aynı "
-                 "piyasa riskindeki al-tut'a göre verilir.")
-    return "\n".join(lines)
-
-
 def liquidity_cost(symbol: str, prices: pd.DataFrame, currency: str,
                    read_daily: Callable[[str], pd.DataFrame] | None) -> "float | pd.Series":
-    """Hacme göre maliyet (G-310): hissede günlük seri (komisyon + hacme göre kayma [+ vergi]), diğerlerinde sabit.
+    """Hacme göre maliyet (G-310): hissede ve fonda günlük seri (komisyon + hacme göre kayma [+ vergi]), diğerlerinde sabit.
 
     `prices`: `close` ve `volume` sütunları; kapanış `currency` cinsinden (dolar hacmi için kur çevrilir).
     Kur okunamazsa ya da hacim yoksa piyasanın sabit değeri (seri değil).
@@ -123,7 +78,7 @@ def liquidity_cost(symbol: str, prices: pd.DataFrame, currency: str,
             return trade_cost_bps(symbol)
         fx = 1.0 / fx if inverse else fx
         rate = fx.reindex(fx.index.union(prices.index)).ffill().reindex(prices.index)  # o güne kadarki son kur
-        if symbol.upper().endswith(".L"):  # Yahoo Londra hisselerini peni (GBp) ile verir: hacim 100 kat büyük çıkmasın
+        if currency == "GBP" and symbol.upper().endswith(".L"):  # Yahoo sterlinli Londra hisselerini peni (GBp) ile verir
             rate = rate / 100.0
     slip = liquidity_slippage(prices["close"], prices["volume"], rate, float(profile["slippage"]))
     return slip + float(profile["commission"]) + float(profile.get("tax", 0.0))
@@ -194,19 +149,20 @@ def allowed_positions(positions: pd.Series, symbol: str, assumptions: Assumption
 
 
 def limited_positions(positions: pd.Series, prices: pd.DataFrame, symbol: str, assumptions: Assumptions, *,
-                      portfolio: bool = False) -> tuple[pd.Series, str | None]:
+                      portfolio: bool = False, locks: dict | None = None) -> tuple[pd.Series, str | None]:
     """"market"te tavan/taban kilitli günlerdeki alım ya da satım ertesi güne kalır (not döner; G-169).
 
     `prices`: sembolün yerel fiyatları (USD'ye çevrilmeden; sınır yerel fiyatın günlük değişimine göredir).
     `portfolio`: portföy hesabı "ertesi gün açılışı"nda pozisyonu bir gün geciktirip kapanıştan doldurur; kilit de
     ertesi günün kapanışına bakar.
+    `locks`: aynı `prices` ile art arda çağrılar aynı sözlüğü verirse kilitli günler bir kez hesaplanır (G-1290).
     """
     if assumptions.limits != "market":
         return positions, None
     execution = assumptions.execution
     if portfolio and execution == "next_open":
         execution = "next_close"
-    return restrict_price_limits(positions, prices, symbol, execution)
+    return restrict_price_limits(positions, prices, symbol, execution, locks)
 
 
 def symbol_currency(symbol: str) -> str:
@@ -273,9 +229,10 @@ def usd_window(prices: pd.DataFrame, symbol: str, assumptions: Assumptions,
     if target == local or prices.empty:
         return prices, None
     needed = [FX_SYMBOLS[c][0] for c in (local, target) if c != "USD" and c in FX_SYMBOLS]
-    # Sabit 1 olan tek durum: kur çifti tam yerel para ile ölçüm parası arasında (ör. USDTRY=X USD'de, EURUSD=X EUR'da).
+    # Sabit 1 olan tek durum: kur çifti tam yerel para ile ölçüm parası arasında (ör. USDTRY=X USD'de, EURUSD=X EUR'da,
+    # çapraz kurda EURJPY=X EUR'da).
     # Üçüncü parada (USDTRY=X EUR'da) çevrilen seri öbür kur gibi oynar; anlamlıdır (inceleme 11.12).
-    if "USD" in (local, target) and symbol in needed:
+    if ("USD" in (local, target) and symbol in needed) or symbol == f"{target}{local}=X":
         raise ValueError(f"{symbol} kurunun kendisi; {target} bazında ölçülünce sabit 1 olur (anlamsız). "
                          "Para birimi olarak 'yerel'i seçin.")
     starts = []
@@ -349,8 +306,43 @@ def measured(prices: pd.DataFrame, symbol: str, assumptions: Assumptions,
     if assumptions.cash == "rate":
         cash = cash_series(prices.index, symbol_currency(symbol), target, usd_per_unit=rate)
         options["cash_returns"], risk_free = cash["idle"], cash["risk_free"]
+        options["short_interest"] = earns_short_interest(symbol)  # G-1038
         notes += cash["notes"]
     return Measure(close, options, risk_free, notes)
+
+
+TOTAL_RETURN_INDEXES = {"^GDAXI", "^MDAXI", "^SDAXI", "^TECDAX", "^BVSP", "OSEBX.OL", "^NZ50"}  # temettüyü içeren endeksler; öbürleri sadece fiyat
+
+
+def short_interest_notes(positions: dict[str, pd.Series], assumptions: Assumptions) -> list[str]:
+    """G-1038: açığa satışı vadeliyle yapılmış sayılan sembol varsa sonucun notları (faiz kapalıysa yok)."""
+    if assumptions.cash != "rate":
+        return []
+    shorted = [symbol for symbol, series in positions.items() if earns_short_interest(symbol) and (series < 0).any()]
+    if not shorted:
+        return []
+    notes = ["Endeks ve emtiada açığa satış vadeliyle yapılmış sayıldı: teminat ve satış tutarı da faiz kazandı."]
+    if any(get_symbol(symbol)["asset_class"] == "endeks" and symbol not in TOTAL_RETURN_INDEXES for symbol in shorted):
+        notes.append("Fiyat endeksinde temettü hesapta yok: açığa satış yılda yaklaşık temettü oranı kadar olduğundan iyi görünür.")
+    return notes
+
+
+def symbol_notes(symbols: Iterable[str], fx_note: bool = True) -> list[str]:
+    """G-1572: sembolün kendisinden gelen, sonucu okurken bilinmesi gereken sınırlar. `fx_note=False`: vadeli testte kurun
+    faizi kendi notunda yazar (`layered_measure`)."""
+    symbols = list(symbols)
+    notes = []
+    fx = [symbol for symbol in symbols if fx_note and symbol.endswith("=X")]
+    if fx:
+        notes.append(f"Döviz: tutulan paranın faizi hesapta yok; {', '.join(fx[:3])} testinde yüksek faizli parayı almak "
+                     "olduğundan kötü, satmak iyi görünür.")
+    if gauges := [symbol for symbol in symbols if symbol in VOLATILITY_INDEXES]:
+        notes.append(f"{', '.join(gauges)} bir oynaklık ölçüsüdür, alınıp satılamaz: bu getiri gerçekte elde edilemez "
+                     "(vadelisi ve fonu, ör. VIXY, çok farklı davranır). Göstergede kullanılabilir.")
+    if chosen := [symbol for symbol in symbols if symbol in HINDSIGHT]:
+        notes.append(f"{', '.join(chosen)} bugün büyük olduğu bilinen paralardan seçildi; geçmiş al-tut getirisi bu yüzden "
+                     "olduğundan parlak görünür.")
+    return notes
 
 
 def cost_free_note(free: float, paid: float) -> str:
@@ -374,12 +366,13 @@ def half_day_steps(prices: pd.DataFrame, close: pd.Series, signal: pd.Series, sy
                    assumptions: Assumptions, history: pd.DataFrame) -> HalfDays:
     """`prices`: dönemin yerel mumları, `history`: sembolün kesilmemiş yerel mumları, `close`: ölçülen kapanış. Adımlar o
     günün çevrim oranıyla çarpılır (gün içi kur değişimi ölçülmez)."""
+    seen: dict = {}  # adımlar kurulurken süzgeçten geçen açılışlar (G-1298): pay için süzgeç yeniden çalışmaz
     local, positions, postponed = half_days(prices, signal, timing,
-                                            symbol if assumptions.limits == "market" else None, history)
+                                            symbol if assumptions.limits == "market" else None, history, seen)
     rate = np.repeat((close / prices["close"]).to_numpy(dtype=float), 2)
     note = (f"{symbol}: tavan/taban kuralı: {postponed} işlem kilitli açılışta ya da kapanışta yapılamadı; bir sonraki "
             "fırsata kaldı.") if postponed else None
-    skipped = float(usable_opens(history).reindex(prices.index).isna().mean())
+    skipped = float(seen["opens"].isna().mean())
     return HalfDays(local.mul(rate, axis=0), local, positions, note, skipped)
 
 

@@ -25,7 +25,7 @@ WRITE = "/rest/v1/rpc/kayitlari_yaz"
 PAGE = 200  # bir istekte alınan kayıt
 BATCH_RECORDS, BATCH_BYTES = 200, 1_000_000  # bir istekte gönderilen
 ROUNDS = 4  # göndermeye çalışırken bulut değişirse yeniden alınıp gönderilir
-OWNED = ("liste", "cizim")  # kullanıcının kendi emeği; ayarlar her kurulumda kendiliğinden oluşur, tek başına sayılmaz
+OWNED = ("liste", "cizim", "alarm", "gosterge", "strateji")  # kullanıcının kendi emeği; ayarlar her kurulumda kendiliğinden oluşur, tek başına sayılmaz
 
 
 @dataclass
@@ -40,6 +40,7 @@ class Engine:
     def __init__(self, account: Account):
         self.account = account
         self._lock = threading.Lock()  # aynı anda tek tur
+        self._retried = False  # bekletilen kayıtlar program açılınca bir kez denenir: yeni sürüm onları tanıyor olabilir
         self._refused: dict[tuple[str, str], tuple[str, str]] = {}  # reddedilen kayıt → (metni, nedeni)
 
     def linked(self) -> bool:
@@ -90,6 +91,15 @@ class Engine:
                 raise AccountError("Bu bilgisayardaki veri henüz bu hesaba bağlanmadı.")
             return self._sync(user, result or Result())
 
+    def decide(self, kind: str, key: str, version: int, accept: bool, result: Result) -> Result:
+        """Gelen kodla ilgili kararı uygular ve bir tur yapar (`records.decide`)."""
+        user = self._user()
+        with self._lock:
+            if records.linked_user() != user:
+                raise AccountError("Bu bilgisayardaki veri henüz bu hesaba bağlanmadı.")
+            result.alinan += records.decide(kind, key, version, accept)
+            return self._sync(user, result)
+
     def _user(self) -> str:
         user = self.account.user()
         if user is None:
@@ -97,6 +107,9 @@ class Engine:
         return user
 
     def _sync(self, user: str, result: Result) -> Result:
+        if not self._retried:
+            self._apply([], result)
+            self._retried = True
         for _ in range(ROUNDS):
             self._pull_new(user, result)
             if records.pending_changes().lost:  # dosyası kaybolan kayıtlar aynı sürümle yeniden alınır
@@ -134,18 +147,23 @@ class Engine:
         rows = self._pull_rows(user, since, "tur,anahtar,deger,silindi,surum")
         if not rows and not since:
             return
-        applied = records.apply_remote([RemoteRecord(row["tur"], row["anahtar"], row["deger"], row["silindi"], row["surum"])
-                                        for row in rows])
-        result.alinan += applied["uygulanan"]
-        result.cakisan += applied["cakisan"]
+        self._apply([RemoteRecord(row["tur"], row["anahtar"], row["deger"], row["silindi"], row["surum"]) for row in rows],
+                    result)
         if rows:
             self._retry_full()
             records.set_last_pulled(max(records.last_pulled(), rows[-1]["surum"]))
+
+    @staticmethod
+    def _apply(rows: list[RemoteRecord], result: Result) -> None:
+        applied = records.apply_remote(rows)
+        result.alinan += applied["uygulanan"]
+        result.cakisan += applied["cakisan"]
 
     def _push(self, user: str, result: Result) -> bool:
         """Bekleyen değişiklikleri gönderir. False: bulut bu arada değişmiş, önce yeniden alınmalı."""
         pending = records.pending_changes()
         result.reddedilen = [(kind, key, "kayitlar_deger") for kind, key in pending.too_large]
+        result.reddedilen += [(kind, key, "kod") for kind, key in pending.unusable]
         waiting = []
         for change in pending.changes:
             text = records.record_text(change.value)

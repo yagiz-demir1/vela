@@ -10,6 +10,7 @@ import pytest
 import vela.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayda girer)
 from vela.forward.journal import DEFAULT_PARAMS
 from vela.strategies.python_strategy import compile_strategy, lookahead_dates
+from vela.strategies.rule_code import rules_to_code
 from vela.strategies.sandbox import check_code
 from vela.strategies.templates import GROUPS, TEMPLATES, render_code, template_list
 from vela.ui.params import build_strategy
@@ -105,3 +106,24 @@ def test_texts_do_not_read_as_investment_advice():
         text = " ".join([item["title"], item["description"], item["how"], item["weak"]]).lower()
         for word in ("tavsiye", "garanti", "kazandırır", "al sinyali", "sat sinyali"):
             assert word not in text, (item["key"], word)
+
+
+@pytest.fixture(scope="module")
+def uneven_prices():
+    """Mumların boyu günden güne değişir: "bugün hariç" kanal gibi ayrıntılar da fark ettirir."""
+    rng = np.random.default_rng(11)
+    n = 3000
+    close = 100 * np.exp(np.cumsum(rng.normal(0.0003, 0.018, n)))
+    high, low = 1 + np.abs(rng.normal(0, 0.01, (2, n)))
+    return pd.DataFrame({"open": close, "high": close * high, "low": close / low, "close": close,
+                         "volume": rng.uniform(500, 2000, n)}, index=pd.bdate_range("2010-01-01", periods=n))
+
+
+@pytest.mark.parametrize("item", TEMPLATES, ids=[t["key"] for t in TEMPLATES])
+def test_rules_give_the_same_positions_as_the_code(item, uneven_prices):
+    """G-1642: "Kalıplarla backtest"te forma yazılan koşullar, kalıbın koduyla günü gününe aynıdır."""
+    code = rules_to_code(item["title"], item["rules"]["entry"], item["rules"]["exit"])
+    check_code(code)
+    got = compile_strategy(code).positions(uneven_prices)
+    assert got.any()
+    pd.testing.assert_series_equal(got, compile_strategy(item["code"]).positions(uneven_prices), check_names=False)

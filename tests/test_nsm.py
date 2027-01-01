@@ -4,7 +4,6 @@ import json
 
 import pandas as pd
 
-from vela.causal import sharp
 from vela.data import news, nsm
 
 NAMES = {"ASTRAZENECA": "AZN.L", "3I": "III.L"}
@@ -72,14 +71,6 @@ def test_bad_answer_fails():
         pass
     else:
         raise AssertionError("biçimi bozuk cevap kabul edildi")
-
-
-def test_headline_is_candidate_only_for_own_stock():
-    rows = [{"id": "n1", "source": "nsm", "title": "AZN.L Transaction in Own Shares", "url": nsm.LINK,
-             "published_utc": "2026-12-09T12:00:00Z", "first_seen_utc": "2026-12-09T13:00:00Z"}]
-    start, end = pd.Timestamp("2026-12-08T16:30Z"), pd.Timestamp("2026-12-09T16:30Z")
-    assert [h["id"] for h in sharp.candidate_headlines(rows, start, end, column="close:AZN.L")] == ["n1"]
-    assert sharp.candidate_headlines(rows, start, end, column="close:^FTSE") == []
 
 
 def test_empty_dates_short_pages_and_london_time(monkeypatch):

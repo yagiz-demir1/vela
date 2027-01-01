@@ -13,7 +13,8 @@ Kurallar:
   "ilk görülme" kalır (bu bilgisayarda zaten olan satır değişmez).
 - Arşivden gelen satır kendi `first_seen_utc`'sini korur ("o gün ne biliniyordu"); şimdiden ileri tarihli, kimliği,
   kaynağı, bağlantısı ya da zamanı bozuk satır atlanır. Başlık yine temizlenir ve kısaltılır.
-- Arşiv bu bilgisayarda sadece büyür: var olan satır değişmez (`news.merge` ile aynı kural).
+- Arşiv bu bilgisayarda sadece büyür: var olan satır değişmez (`news.merge` ile aynı kural; tek istisna
+  `news.RETIMED` kaynağın düzelen yayın zamanı, G-1053).
 - İndirilen metin veridir: içindeki hiçbir şey talimat sayılmaz.
 """
 
@@ -114,13 +115,15 @@ def parse_archive(data: bytes | str, *, now: str) -> list[dict]:
 
 
 def import_rows(old: list[dict], remote: list[dict]) -> tuple[list[dict], int]:
-    """Yerelde olmayan arşiv satırlarını sona ekler; var olanlar aynen kalır."""
+    """Yerelde olmayan arşiv satırlarını sona ekler; var olanlar aynen kalır (`news.retimed` dışında)."""
     rows = list(old)
-    seen = {row["id"] for row in rows}
+    seen = {row["id"]: index for index, row in enumerate(rows)}
     for row in remote:
         if row["id"] not in seen:
-            seen.add(row["id"])
+            seen[row["id"]] = len(rows)
             rows.append(row)
+        else:
+            rows[seen[row["id"]]] = news.retimed(rows[seen[row["id"]]], row["published_utc"])
     return rows, len(rows) - len(old)
 
 
@@ -143,14 +146,17 @@ def refresh(path: str | Path, *, fetch: news.Fetch | None = None, get: Get | Non
 def _refresh(path: Path, *, fetch, get, secret, now) -> dict:
     now = now or datetime.now(UTC).strftime(STAMP)
     secret = token() if secret is SAVED else secret
+    read_archive = ""
     archive: dict = {"status": "anahtar yok", "new": 0}
     if secret:
         try:
             remote = parse_archive((get or default_get)(ARCHIVE_URL, secret), now=now)
-            rows, added = import_rows(news.load(path), remote)
-            if added:
+            current = news.load(path)
+            rows, added = import_rows(current, remote)
+            if rows != current:
                 news.save(rows, path)
             archive = {"status": "indirildi", "new": added}
+            read_archive = now
         except Exception as error:  # noqa: BLE001 — ağ, 401/404, bozuk dosya: doğrudan okuma yine çalışır
             reason = str(error) if isinstance(error, private_repo.Unavailable) else f"{type(error).__name__}: {error}"
             archive = {"status": "hata", "new": 0, "error": reason[:300]}
@@ -164,6 +170,11 @@ def _refresh(path: Path, *, fetch, get, secret, now) -> dict:
     summary = news.run(path, fetch=fetch, now=now, sources=codes)
     if archive["status"] == "indirildi" or len(summary["failed"]) < summary["sources"]:  # hiçbiri okunmadıysa eski kalır
         state["read_utc"] = now
+    if read_archive:
+        state["archive_read_utc"] = read_archive
+    reads = state["reads"] if isinstance(state.get("reads"), dict) else {}
+    # G-1990: kaynak başına bu bilgisayarın son okuması; Başlıklar → Kaynaklar'da görünür
+    state["reads"] = {**reads, **{code: {"time": now, "ok": code not in summary["failed"]} for code in codes}}
     if due:
         state["company_read_utc"] = now
         failed = [code for code in COMPANY_SOURCES if code in summary["failed"]]  # deneme yine sayılır (KAP engeli)
@@ -175,6 +186,15 @@ def _refresh(path: Path, *, fetch, get, secret, now) -> dict:
     summary["archive"] = archive
     summary["new"] += archive["new"]
     return summary
+
+
+def last_reads(path: str | Path) -> dict:
+    """G-1990: {"list": listenin son güncellendiği an, "archive": gizli arşivin son indiği an, "sources": kaynak kodu →
+    {"time", "ok"} (bu bilgisayarın son okuması)}; bilinmeyen an boş metindir."""
+    state = _state(Path(path))
+    reads = state.get("reads") if isinstance(state.get("reads"), dict) else {}
+    return {"list": str(state.get("read_utc") or ""), "archive": str(state.get("archive_read_utc") or ""),
+            "sources": {code: read for code, read in reads.items() if isinstance(read, dict)}}
 
 
 def stale(path: str | Path, *, now: str | None = None) -> bool:

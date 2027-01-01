@@ -33,7 +33,7 @@ Seyrek seri (`SPARSE`): Türkiye'de 2000'den beri günde ortalama 0,25 olay vard
 sıfırdır; "son bir yılın uç dilimi" kuralı 3 can kayıplı günü de sıçrama sayar (gerçek veride 189 sıçrama gününün
 118'inde can kaybı 10'dan azdı). GDELT'teki kuralla (günde 2 olaydan az → tabloya girmez) Türkiye serisi dosyada durur
 ama hizalı tabloya ve olay türlerine girmez. Aynı sorunun hafifi sakin dönemlerde öteki serilerde de vardır
-(Rusya–Ukrayna 2014 öncesi ve 2016–2021): olay kütüphanesi günlük can kaybı `MIN_DEATHS`'ten az olan günü olay saymaz.
+(Rusya–Ukrayna 2014 öncesi ve 2016–2021).
 
 Zamanlama uyarısı: değer **olay gününe** hizalıdır ama o gün bilinen değer **değildir**. Can kaybı sayıları haftalar
 ya da aylar sonra derlenir ve düzeltilir; aday dosyalar bir ay, kesin dosya bir yıla kadar geç gelir. Bu yüzden seri
@@ -80,11 +80,9 @@ SCOPES: dict[str, frozenset[int] | None] = {
     "ortadogu": frozenset({630, 645, 651, 652, 660, 663, 666, 670, 678, 680, 690, 692, 694, 696, 698}),
     "rusya_ukrayna": frozenset({365, 369}),
 }
-SCOPE_TITLES = {"dunya": "Dünya", "tr": "Türkiye", "ortadogu": "Orta Doğu", "rusya_ukrayna": "Rusya–Ukrayna"}
 FILE_COLUMNS = [f"{scope}_{part}" for scope in SCOPES for part in ("olay", "olu")]
 SPARSE = frozenset({"tr"})  # dosyada durur, hizalı tabloya girmez (modül açıklaması)
 PANEL_SCOPES = tuple(scope for scope in SCOPES if scope not in SPARSE)
-MIN_DEATHS = 10  # olay kütüphanesi: günlük can kaybı bundan azsa sıçrama günü olay sayılmaz (`events.library`)
 PANEL_PREFIX = "jeopolitik:ucdp_"
 
 

@@ -4,7 +4,7 @@ tepki verir, seçili buton üzerine gelince seçili görünümünü kaybetmez.""
 import pytest
 
 PAGES = [
-    ("atolye", "arastirma"), ("atolye", "capraz"), ("market", "piyasa"), ("market", "gezgin"),
+    ("atolye", "arastirma"), ("atolye", "capraz"), ("market", "piyasa"), ("market", "gezgin"), ("market", "isi-haritasi"),
     ("tarama", "tarayici"), ("haberler", "takvim"),
 ]
 ANIMATION = "el => getComputedStyle(el).animationName"
@@ -15,6 +15,8 @@ def open_group_page(app, group, name):
     button = {"atolye": "#sayfa-atolye", "market": "#sayfa-piyasa-bakisi", "tarama": "#sayfa-tarama-sistemleri",
               "haberler": "#sayfa-haberler"}[group]
     app.page.click(button)
+    if not app.page.is_visible(f"#sayfa-{name}"):  # G-2025: testler atölyenin içinde ikinci başlıkta
+        app.page.click("#sayfa-strateji-testi")
     app.page.click(f"#sayfa-{name}")
     app.page.wait_for_selector(f"#{name}", state="visible")
 
@@ -38,8 +40,9 @@ def test_sub_heading_bar_and_bottom_tab_content_animate(app):
     app.open()
     app.page.click("#sayfa-atolye")
     assert app.page.eval_on_selector("#atolye-sekmeleri", ANIMATION) == "adiBarAc"
-    app.page.click("#sayfa-arastirma")
-    app.page.click("#arastirma-geri")
+    app.page.click("#sayfa-strateji-testi")
+    assert app.page.eval_on_selector("#test-sekmeleri", ANIMATION) == "adiBarAc"
+    app.page.click("#sayfa-anasayfa")
     app.strategy_tab("sonuc")
     assert app.page.eval_on_selector("#alt-sonuc", ANIMATION) == "adiGorunurAc"
     assert app.problems == []

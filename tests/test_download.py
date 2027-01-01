@@ -55,9 +55,9 @@ def test_gives_up_after_three_attempts_with_the_address_in_the_message(net):
 
 def test_label_replaces_the_address_in_the_message(net):
     net["answers"] = [OSError("x")] * 3
-    with pytest.raises(OSError, match=r"^fred kaynağı okunamadı \(3 deneme\): x$"):
-        macro_update.fetch_source("fred", "CPIAUCSL")
-    assert "CPIAUCSL" in net["calls"][0][0]
+    with pytest.raises(OSError, match=r"^bls kaynağı okunamadı \(3 deneme\): x$"):
+        macro_update.fetch_source("bls", "CUSR0000SA0")
+    assert "api.bls.gov" in net["calls"][0][0]
 
 
 def test_bad_bytes_fail_unless_the_caller_tolerates_them(net):

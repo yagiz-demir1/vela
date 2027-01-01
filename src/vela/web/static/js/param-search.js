@@ -1,23 +1,29 @@
-// Parametre arama sekmesi (G-830, Yağız 19.12 "kurduğumuz stratejinin değerlerini istediğimiz aralıklarla değiştirerek
+// Parametre arama sekmesi (G-830, 19.12 "kurduğumuz stratejinin değerlerini istediğimiz aralıklarla değiştirerek
 // ideal sayıları bulalım"; Strateji fikirleri ile Çapraz test arasında). Kayıtlı strateji (ya da editördeki kod)
 // seçilir, koddaki sayı parametreleri için başlangıç/bitiş/adım yazılır; her kombinasyon araştırma oturumunda bir aday
 // olarak (`source: "parametre"`, G-829) seçilen sembollerde test edilir. Sonuçlar parametre sütunlarıyla, Sharpe'a
-// göre sıralı; "Raporu aç" adayı Strateji fikirlerinde açar (rapor, kaydet, final, çapraz test orada).
+// göre sıralı; satır özetini açar (G-1852), "Raporu aç" ayarın raporunu büyüyen pencerede (G-1823); kaydetme
+// "Atölyede aç"la.
 // G-844: grafik altındaki Tarama sekmesi kaldırıldı; sağlamlık haritası ve sağlam bölge burada (param-map.js).
-// G-1011: haritanın üstünde en iyi ayar, bütün ayarların ortalaması ve al-tut yan yana.
+// G-1011: ayarların altında en iyi ayar, bütün ayarların ortalaması ve al-tut yan yana.
 
+import { defaultRange, valueCount } from './param-range.js';
 import {
   fetchSavedStrategies, fetchSavedStrategy, fetchResearchSessions, fetchResearch, startResearch, stopResearch,
   postCodeParams, fetchParamLimits, postParamSteps,
 } from './api.js';
-import { percent, decimal, isoDay } from './format.js';
+import { percent, decimal, isoDay, tone } from './format.js';
 import { locale } from './i18n.js';
-import { $, element, messageRow } from './dom.js';
-import { bindPageButton, onPageChange, showPage } from './pages.js';
+import { $, element, messageRow, splitDataWarning, statusItem, tipMark, warningSign } from './dom.js';
+import { historySummary, showReport } from './history-detail.js';
+import { bindPageButton, currentPage, onPageChange, showPage } from './pages.js';
 import { getAssumptions } from './assumptions.js';
 import { createSymbolPicker } from './research-symbols.js';
-import { openResearchCandidate } from './research.js';
-import { renderAverage, renderParamMap } from './param-map.js';
+import { paramsText, renderParamMap, renderSearchFigures } from './param-map.js';
+import { runItem } from './report-source.js';
+import { rowSummaries } from './row-summary.js';
+import { changingParams, decisionCell, orderRuns, reportButton } from './search-runs.js'; // G-1595: ortak tablo parçaları
+import { sentFields, showSent } from './sent-test.js';
 import { onProgress, watchSearch, durationText } from './param-progress.js';
 
 // G-906: sınırlar ve süre payları sunucudan okunur (`param_grid`); okunamazsa sınırı sunucu uygular, tahmin gösterilmez.
@@ -26,43 +32,21 @@ const UZUN_ARAMA_DK = 5; // tahmini bundan uzun aramada onay
 const FIRST_ROWS = 500; // tabloda önce en iyi bu kadar satır; gerisi düğmeyle
 const POLL_MS = 2000;
 const POLL_REST = 10; // büyük aramada sonuçlar, okunup çizilme süresinin bu katı arayla yenilenir (ilerleme her 2 sn)
+const MAX_DOTS = 40; // değer sayısının yanındaki noktalar
 const EDITOR = '__editor__';
+const SENT = '__gonderilen__'; // G-1263: Sonuç geçmişinden gönderilen kod
 const CHOICE_KEY = 'vela.parametre.strateji';
 const STATUS_NAMES = { calisiyor: 'çalışıyor', bitti: 'bitti', durduruldu: 'durduruldu', hata: 'hata' };
-const DECISION_CLASSES = {
-  'final testine hazır': 'hazir', 'geleceğe bakıyor': 'ciddi', 'zayıf': 'zayif', hata: 'hata', 'ölçülüyor': 'zayif', 'ölçülemedi': 'zayif',
-};
-
-const capital = (text) => text.charAt(0).toLocaleUpperCase('tr-TR') + text.slice(1);
 const symbols = createSymbolPicker('parametre', () => updateEstimate());
 const page = {
   code: '', params: {}, sessionId: null, data: null, pollTimer: null, token: 0, getEditorCode: () => '',
-  limits: null, combos: 0, allRows: false, // G-906
+  limits: null, combos: 0, allRows: false, extra: null, // G-906; extra: haritadan açılan ayar
   progress: null, // G-906: süren aramanın son ilerlemesi (param-progress.js)
+  sent: null, takeSent: false, // G-1263
   previous: false, // G-905: gösterilen sonuç bu sayfada başlatılmadı (formdaki seçimle ilgisi olmayabilir)
 };
 
 // --- Parametreler ------------------------------------------------------------------
-
-/** Başlangıçtan bitişe (dahil) değer sayısı; geçersizse 0. */
-export function valueCount(start, stop, step) {
-  if (![start, stop, step].every(Number.isFinite) || step <= 0 || start > stop) return 0;
-  return Math.floor((stop - start) / step + 1e-9) + 1;
-}
-
-/** Varsayılan aralık: değerin yarısından bir buçuk katına (eksi değerde tersi), ~5 değer; tam sayılar tam sayı kalır,
- * pozitif tam sayı 1'in altına inmez. Sıfırda tek değer (0…0). */
-export function defaultRange(value) {
-  const whole = Number.isInteger(value);
-  let low = Math.min(value / 2, value * 1.5);
-  let high = Math.max(value / 2, value * 1.5);
-  if (whole) {
-    low = value > 0 ? Math.max(1, Math.round(low)) : Math.round(low);
-    high = Math.max(low, Math.round(high));
-  }
-  const step = whole ? Math.max(1, Math.round((high - low) / 4)) : Number(((high - low) / 4).toPrecision(2));
-  return { start: Number(low.toPrecision(6)), stop: Number(high.toPrecision(6)), step: step > 0 ? step : 1 };
-}
 
 function numberInput(field, value) {
   const input = element('input', 'kucuk-kontrol sayi');
@@ -80,7 +64,7 @@ function renderParams() {
   if (!names.length) {
     body.replaceChildren(messageRow(page.code
       ? 'Bu stratejide sayı parametresi yok: kodda parametreler={"n": 20} gibi bir sözlük olmalı.'
-      : 'Bir strateji seç: sayı parametreleri burada listelenir.', 7));
+      : 'Bir strateji seç: sayı parametreleri burada listelenir.', 8));
     updateCount();
     return;
   }
@@ -104,7 +88,7 @@ function renderParams() {
       cell.append(numberInput(field, range[field]));
       return cell;
     });
-    row.append(useCell, nameCell, element('td', '', String(value)), ...cells, element('td', 'deger-sayisi', ''));
+    row.append(useCell, nameCell, element('td', 'soluk', String(value)), ...cells, element('td', 'deger-sayisi', ''), element('td', 'deger-noktalari'));
     return row;
   }));
   updateCount();
@@ -132,7 +116,7 @@ function estimateSeconds() {
 
 function updateEstimate() {
   const seconds = estimateSeconds();
-  $('parametre-sure').textContent = seconds === null ? '' : `Tahmini süre: ${durationText(seconds)}`;
+  $('parametre-sure').textContent = seconds === null ? '' : durationText(seconds);
   $('parametre-cok').hidden = page.combos <= BIG_SEARCH;
 }
 
@@ -180,6 +164,8 @@ function updateCount() {
     const range = ranges[row.dataset.param];
     const count = range ? valueCount(range.start, range.stop, range.step) : 1;
     const cell = row.querySelector('.deger-sayisi');
+    for (const input of row.querySelectorAll('input[type="number"]')) input.disabled = !range;
+    row.querySelector('.deger-noktalari').replaceChildren(...Array.from({ length: Math.min(count, count > maxValues ? 0 : MAX_DOTS) }, () => element('i')));
     cell.textContent = range ? String(count) : 'sabit';
     cell.classList.toggle('asim', count > maxValues);
     if (!range) continue;
@@ -196,10 +182,11 @@ function updateCount() {
   else if (!total) label.textContent = page.code ? 'En az bir parametre işaretle.' : '';
   else if (total > maxCombos) label.textContent = `Toplam ${number(total)} kombinasyon, en çok ${number(maxCombos)}.`;
   else if (crowded) label.textContent = `Bir parametre en çok ${number(maxValues)} değer alabilir.`;
-  else label.textContent = `Kombinasyon: ${total} (her biri bir deneme)`;
+  else label.textContent = '';
   const valid = !problem && !crowded && total > 0 && total <= maxCombos;
   $('parametre-adim-oner').hidden = Boolean(problem) || !(crowded || total > maxCombos);
   $('parametre-baslat').disabled = !valid;
+  $('parametre-baslat').textContent = valid ? `${number(total)} ayarı dene` : 'Aramayı başlat';
   page.combos = valid ? total : 0;
   updateEstimate();
 }
@@ -208,18 +195,22 @@ function updateCount() {
 
 async function loadStrategies() {
   const select = $('parametre-strateji');
-  const previous = select.value || (() => { try { return localStorage.getItem(CHOICE_KEY); } catch { return null; } })();
+  const previous = (select.value !== SENT || page.sent ? select.value : '') || (() => { try { return localStorage.getItem(CHOICE_KEY); } catch { return null; } })();
   const items = await fetchSavedStrategies().catch(() => []);
   const editor = element('option', '', 'Editördeki kod (grafiğin altındaki strateji paneli)');
   editor.value = EDITOR;
-  select.replaceChildren(editor, ...items.map((item) => {
+  const sent = page.sent ? [element('option', '', page.sent.label)] : [];
+  for (const option of sent) Object.assign(option, { value: SENT, translate: false });
+  select.replaceChildren(editor, ...sent, ...items.map((item) => {
     const option = element('option', '', item.name);
     option.value = item.file;
     option.translate = false;
     return option;
   }));
-  if (previous && [...select.options].some((o) => o.value === previous)) select.value = previous;
+  if (page.sent && page.takeSent) select.value = SENT;
+  else if (previous && [...select.options].some((o) => o.value === previous)) select.value = previous;
   else if (items.length) select.value = items[0].file;
+  page.takeSent = false;
   await chooseStrategy();
 }
 
@@ -228,11 +219,13 @@ let chooseTurn = 0; // 19.12: sayfa açılırken yükleme ile kullanıcının se
 async function chooseStrategy() {
   const turn = ++chooseTurn;
   const value = $('parametre-strateji').value;
-  try { localStorage.setItem(CHOICE_KEY, value); } catch { /* seçim bu oturumda geçerli */ }
+  if (value !== SENT) {
+    try { localStorage.setItem(CHOICE_KEY, value); } catch { /* seçim bu oturumda geçerli */ }
+  }
   let code = '';
   let params = {};
   try {
-    code = value === EDITOR ? page.getEditorCode() : (await fetchSavedStrategy(value)).code;
+    code = value === SENT ? page.sent.code : value === EDITOR ? page.getEditorCode() : (await fetchSavedStrategy(value)).code;
   } catch (error) {
     if (turn === chooseTurn) setStatus(error.message, 'hata');
   }
@@ -251,15 +244,27 @@ async function chooseStrategy() {
   renderParams();
 }
 
-// --- Çalıştırma ve sonuçlar --------------------------------------------------------------
+/** G-1263: gönderilen strateji seçiliyse nereden geldiği görünür; sembolleri, maliyeti ve günü o sonuçtan gelir. */
+const chosenSent = () => ($('parametre-strateji').value === SENT ? page.sent : null);
+const syncSent = () => showSent('parametre', chosenSent(), { onCancel: dropSent, fill: symbols.choose });
 
-function statusItem(label, value, translate = true) {
-  const item = element('span', '', `${label}: `);
-  const strong = element('strong', '', value);
-  strong.translate = translate; // strateji adı ve evren adı veri: çevrilmez
-  item.append(strong);
-  return item;
+function dropSent() {
+  page.sent = null;
+  // Liste sunucudan yeniden gelene kadar da seçilemez; boş kalan seçim saklanan stratejiye döner (loadStrategies).
+  const select = $('parametre-strateji');
+  select.querySelector(`option[value="${SENT}"]`)?.remove();
+  select.value = '';
+  showSent('parametre', null);
+  loadStrategies();
 }
+
+export function sendToParamSearch(sent) {
+  Object.assign(page, { sent, takeSent: true });
+  if (currentPage() === 'parametre') openPage(); // rapor bu sayfadan açılmıştı
+  else showPage('parametre');
+}
+
+// --- Çalıştırma ve sonuçlar --------------------------------------------------------------
 
 function setStatus(text, kind) {
   const status = $('parametre-durum');
@@ -305,21 +310,77 @@ function renderStatus() {
   const live = running && page.progress?.session_id === session.id ? page.progress : null;
   $('parametre-baslat').hidden = running;
   $('parametre-durdur').hidden = !running;
-  const items = [
-    statusItem('Durum', STATUS_NAMES[session.status] ?? session.status),
-    statusItem('Kombinasyon', `${running ? Math.max(live?.done ?? 0, candidates.length) : page.data.evaluated} / ${session.budget}`),
-    ...(live && live.seconds_left !== null ? [statusItem('Kalan süre', durationText(live.seconds_left))] : []),
-    statusItem('Arama', session.request.replace(/^Parametre arama: /, ''), false),
-    statusItem('Evren', session.universe_name, false),
-  ];
-  if (page.data.period) items.push(statusItem('Dönem', `${isoDay(page.data.period.start)} – ${isoDay(page.data.period.end)}`));
-  if (session.message) items.push(element('span', '', session.message));
+  $('parametre-sure').hidden = running;
+  const progress = `${running ? Math.max(live?.done ?? 0, candidates.length) : page.data.evaluated} / ${session.budget}`;
+  const { period } = page.data;
+  const name = session.request.replace(/^Parametre arama: /, '');
+  const shown = [];
+  const data = (text) => Object.assign(element('span', '', text), { translate: false });
+  if (running) {
+    $('parametre-durdur').replaceChildren('Durdur', element('span', 'sayi', progress));
+    shown.push(element('span', '', progress));
+    if (live && live.seconds_left !== null) shown.push(statusItem('Kalan süre', durationText(live.seconds_left)));
+  } else {
+    shown.push(data(name), element('span', '', session.universe_name));
+    if (period) shown.push(data(`${period.start.slice(0, 4)}–${period.end.slice(0, 4)}`));
+  }
+  const details = [statusItem('Durum', STATUS_NAMES[session.status] ?? session.status), statusItem('Kombinasyon', progress),
+    statusItem('Arama', name, false), statusItem('Evren', session.universe_name)];
+  if (session.start_date) details.push(statusItem('Başlangıç günü', `${isoDay(session.start_date)} (önceki veri sadece göstergeleri ısıttı)`));
+  if (period) details.push(statusItem('Dönem', `${isoDay(period.start)} – ${isoDay(period.end)}`));
+  for (const text of period?.missing ?? []) { // G-1161, G-1520
+    shown.push(warningSign(text));
+    details.push(statusItem(...splitDataWarning(text)));
+  }
+  if (session.message) (session.status === 'bitti' ? details : shown).push(element('span', '', session.message));
   const previous = page.previous && !running; // hâlâ süren arama güncel sayılır
-  if (previous) items.unshift(element('span', 'onceki-arama', 'Önceki arama'));
+  if (previous) shown.unshift(element('span', 'onceki-arama', 'Önceki arama'));
   const status = $('parametre-durum');
-  status.replaceChildren(...items);
+  status.replaceChildren(...shown, tipMark(...details));
   status.classList.toggle('onceki', previous);
   status.dataset.durum = session.status;
+}
+
+const summaries = rowSummaries({
+  table: $('parametre-sonuclar'),
+  keyOf: (row) => row.dataset.aday,
+  build: (id) => {
+    const candidate = page.data?.candidates.find((item) => String(item.id) === id);
+    return candidate ? historySummary(runItem(page.data.session, candidate), tools) : null;
+  },
+});
+
+/** Özetin ve raporun sayfadan istedikleri (history-detail.js). */
+const tools = {
+  fail: (error) => setStatus(error.message, 'hata'),
+  source: ({ candidate_id: id }) => {
+    const row = $('parametre-sonuclar').querySelector(`tr[data-aday="${id}"]`); // arama sürerken tablo yeniden çizilir
+    if (!row) return null;
+    return summaries.key() === String(id) ? [row, summaries.node()] : [row];
+  },
+};
+
+/** Haritanın hücresine basınca o ayarın özeti tabloda açılır. */
+function openCell({ target }) {
+  const at = target.closest('td[data-params]')?.dataset.params;
+  if (!at) return;
+  const names = changingParams(page.data.candidates);
+  const found = page.data.candidates.find((run) => paramsText(Object.fromEntries(names.map((name) => [name, run.code_params?.[name]]))) === at);
+  if (!found || summaries.key() === String(found.id)) return;
+  summaries.close(false);
+  page.extra = String(found.id); // ilk satırların dışındaysa o da çizilir
+  render();
+  summaries.show(page.extra);
+}
+
+/** Ayarın sütunu; ilki satırı klavyeyle de açan düğmedir. */
+function paramCell(text, opens) {
+  const cell = element('td', 'parametre-degeri');
+  cell.translate = false;
+  const inner = element(opens ? 'button' : 'span', opens ? 'satir-adi' : '', text);
+  if (opens) inner.type = 'button';
+  cell.append(inner);
+  return cell;
 }
 
 function render() {
@@ -327,20 +388,17 @@ function render() {
   const { session, candidates } = page.data;
   const running = session.status === 'calisiyor';
   // Parametre sütunları: bu oturumda değişen sayı parametreleri (adayların kodundan; hatalı adaylarda da görünür)
-  const values = candidates.map((c) => c.code_params ?? {});
-  const names = Object.keys(values[0] ?? {}).filter((name) => new Set(values.map((v) => v[name])).size > 1);
+  const names = changingParams(candidates);
   const head = $('parametre-sonuclar').querySelector('thead tr');
   const fixed = ['Sharpe', "Al-tut'a fark", 'Kayan pencere', 'Şans olasılığı', 'İşlem', 'Karar', ''];
   head.replaceChildren(...names.map((name) => {
-    const th = element('th', '', name);
+    const th = element('th', 'parametre-degeri', name);
     th.translate = false;
     return th;
   }), ...fixed.map((text) => element('th', '', text)));
-  // G-844: 3'ten az işlemli kombinasyon (nakit faiziyle yüksek Sharpe gösterebilir) en iyi sayılmaz: işlemlilerin altında
-  const rank = (c) => (c.result ? (c.few_trades ? 1 : 0) : 2);
-  const ordered = [...candidates].sort((a, b) => rank(a) - rank(b)
-    || (b.result?.metrics.sharpe ?? -Infinity) - (a.result?.metrics.sharpe ?? -Infinity));
-  const shown = page.allRows ? ordered : ordered.slice(0, FIRST_ROWS);
+  const ordered = orderRuns(candidates);
+  const kept = [page.extra, summaries.key()];
+  const shown = page.allRows ? ordered : ordered.filter((run, i) => i < FIRST_ROWS || kept.includes(String(run.id)));
   const more = $('parametre-hepsi');
   more.hidden = shown.length === ordered.length;
   more.textContent = `İlk ${FIRST_ROWS} gösteriliyor; ${ordered.length} satırın hepsini göster`;
@@ -349,38 +407,31 @@ function render() {
     const row = element('tr');
     row.dataset.aday = String(candidate.id);
     const result = candidate.result;
+    const id = String(candidate.id);
+    row.className = 'tiklanir';
+    row.addEventListener('click', () => summaries.toggle(id));
     const excess = result ? result.metrics.total_return - result.benchmark.total_return : null;
-    const open = element('button', 'dugme kucuk-dugme', 'Raporu aç');
-    open.type = 'button';
-    open.title = 'Geriye dönük testte bu kombinasyonun raporunu aç: kaydet, final ve çapraz test oradan';
-    open.addEventListener('click', () => openResearchCandidate(page.sessionId, candidate.id));
     const action = element('td');
-    action.append(open);
-    const error = element('td', 'karar hata', 'Hata');
-    if (candidate.error) error.title = candidate.error;
-    const trades = result?.metrics.trades;
-    let decision = result ? element('td', `karar ${DECISION_CLASSES[candidate.decision] ?? ''}`, capital(candidate.decision)) : error;
-    if (candidate.few_trades) {
-      row.dataset.islemYok = '1';
-      decision = element('td', 'karar zayif', trades ? `Çok az işlem (${trades})` : 'İşlem yok');
-      decision.title = "3'ten az işlem: Sharpe'ı anlamlı değil (para nakitte faiz kazanmış olabilir); en iyi sayılmaz";
-    }
+    action.append(reportButton((event) => {
+      event.stopPropagation(); // satırın özeti açılıp kapanmasın
+      showReport(runItem(session, candidate), tools).catch(tools.fail);
+    }));
+    if (candidate.few_trades) row.dataset.islemYok = '1';
     row.append(
-      ...names.map((name) => element('td', 'parametre-degeri', String(params[name] ?? '–'))),
+      ...names.map((name, i) => paramCell(String(params[name] ?? '–'), i === 0)),
       element('td', '', result ? decimal(result.metrics.sharpe) : '–'),
-      element('td', '', percent(excess, true)),
+      element('td', tone(excess), percent(excess, true)),
       element('td', '', windowsText(result)),
       element('td', '', percent(candidate.chance_p)),
-      element('td', '', result ? String(trades) : '–'),
-      decision,
+      element('td', '', result ? String(result.metrics.trades) : '–'),
+      decisionCell(candidate),
       action,
     );
     return row;
   });
   const columns = names.length + fixed.length;
-  $('parametre-sonuclar').querySelector('tbody').replaceChildren(...(rows.length ? rows
-    : [messageRow(running ? 'Kombinasyonlar test ediliyor…' : 'Sonuç yok.', columns)]));
-  renderAverage($('parametre-ortalama'), page.data.param_average);
+  summaries.draw(rows.length ? rows : [messageRow(running ? 'Kombinasyonlar test ediliyor…' : 'Sonuç yok.', columns)]);
+  renderSearchFigures($('parametre-ortalama'), page.data.param_average, page.data.param_map);
   renderParamMap($('parametre-harita'), page.data.param_map);
 }
 
@@ -404,11 +455,14 @@ async function start() {
       ranges: chosenRanges(),
       ...target,
       cost_bps: Number.isFinite(cost) && cost >= 0 ? cost : 10,
+      ...($('parametre-baslangic').value && { start: $('parametre-baslangic').value }), // G-1037
       assumptions: getAssumptions(),
+      ...sentFields(chosenSent()),
     });
     page.sessionId = sessionId;
     page.previous = false;
     page.allRows = false;
+    page.extra = null;
     watchSearch();
     await refresh();
   } catch (error) {
@@ -420,6 +474,7 @@ async function start() {
 
 async function openPage() {
   await Promise.all([symbols.load(), loadStrategies(), fetchParamLimits().then((limits) => { page.limits = limits; }).catch(() => {})]);
+  syncSent();
   updateCount();
   if (page.sessionId === null) {
     const sessions = await fetchResearchSessions().catch(() => []);
@@ -448,9 +503,9 @@ export function setupParamSearchPage({ getEditorCode }) {
     else if (ended && page.data.session.status === 'calisiyor') refresh(); // bitti: son sonuçlar beklemeden
   });
   $('parametre-adim-oner').addEventListener('click', suggestSteps);
+  $('parametre-harita').addEventListener('click', openCell);
   $('parametre-hepsi').addEventListener('click', () => { page.allRows = true; render(); });
-  $('parametre-geri').addEventListener('click', () => showPage(null));
-  $('parametre-strateji').addEventListener('change', chooseStrategy);
+  $('parametre-strateji').addEventListener('change', () => { syncSent(); chooseStrategy(); });
   $('parametre-baslat').addEventListener('click', start);
   $('parametre-durdur').addEventListener('click', () => {
     if (page.sessionId !== null) stopResearch(page.sessionId).catch((error) => setStatus(error.message, 'hata'));

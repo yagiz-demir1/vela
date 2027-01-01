@@ -1,4 +1,5 @@
-// "veri" işlevi (Supabase Edge Function, G-983): giriş yapmış kişiye gizli veri deposundan süreli indirme bağlantısı verir.
+// "veri" işlevi (Supabase Edge Function, G-983): giriş yapmış ve onaylanmış kişiye gizli veri
+// deposundan süreli indirme bağlantısı verir. Onay: `uyeler` tablosu (002_uyeler.sql, G-1130).
 // Kurulum: KURULUM.md. Depo anahtarı sadece burada, VERI_DEPOSU_ANAHTARI gizli değerinde durur; hiçbir cevaba girmez.
 // Tür yazılmaz: aynı dosyayı testler Node ile çalıştırır.
 
@@ -17,14 +18,23 @@ const FILES = new Set([
 const answer = (status, body) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
-/** Jetonu hesap sunucusuna sorar: silinmiş ya da kapatılmış hesap da burada elenir. */
+/** Kişinin kendi jetonuyla Supabase isteği. */
+const supabase = (path, request) => fetch(Deno.env.get("SUPABASE_URL") + path, {
+  headers: { Authorization: request.headers.get("Authorization"), apikey: request.headers.get("apikey") ?? "" },
+});
+
+/** Jetonu hesap sunucusuna sorar: silinmiş ya da kapatılmış hesap da burada elenir. Dönen: kişinin kimliği ya da null. */
 async function signedIn(request) {
-  const token = request.headers.get("Authorization") ?? "";
-  if (!token.startsWith("Bearer ")) return false;
-  const reply = await fetch(`${Deno.env.get("SUPABASE_URL")}/auth/v1/user`, {
-    headers: { Authorization: token, apikey: request.headers.get("apikey") ?? "" },
-  });
-  return reply.ok && Boolean((await reply.json()).id);
+  if (!(request.headers.get("Authorization") ?? "").startsWith("Bearer ")) return null;
+  const reply = await supabase("/auth/v1/user", request);
+  return (reply.ok && (await reply.json()).id) || null;
+}
+
+/** Onay okunamazsa hata: dosya verilmez. */
+async function approved(request, user) {
+  const reply = await supabase(`/rest/v1/uyeler?select=onayli&kullanici=eq.${user}`, request);
+  if (!reply.ok) throw new Error("onay okunamadı");
+  return (await reply.json())[0]?.onayli === true;
 }
 
 const github = (path, key) => fetch(REPO + path, {
@@ -55,7 +65,9 @@ function failure(reply) {
 
 async function handle(request) {
   if (request.method !== "POST") return answer(405, { code: "yontem" });
-  if (!(await signedIn(request))) return answer(401, { code: "giris_yok" });
+  const user = await signedIn(request);
+  if (!user) return answer(401, { code: "giris_yok" });
+  if (!(await approved(request, user))) return answer(403, { code: "onay_yok" });
   const { yol } = await request.json().catch(() => ({}));
   const asset = typeof yol === "string" && ASSET.test(yol);
   if (!asset && yol !== LISTING && !FILES.has(yol)) return answer(403, { code: "izin_yok" });

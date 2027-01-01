@@ -10,17 +10,18 @@ from typing import Callable, Protocol
 
 import pandas as pd
 
+from vela.indicators.coverage import flat_notes, late_notes, roll_notes
 from vela.indicators.external_series import refuse_smoothed, smoothed_series_in
 from vela.research import store
 from vela.research.chance import OldCash, chances
 from vela.research.evaluate import evaluate_candidate
-from vela.results.db import log_trial
+from vela.results.db import log_trial, screen_timing_mark
 from vela.strategies.sandbox import run_strategy_code_many
 from vela.validation.luck import ALPHA
 
 ATTEMPT_FACTOR = 2  # hatalı adaylar dahil deneme sınırı = bütçe × 2
 LIGHT_ABOVE = 200  # G-906: bundan çok adaylı oturumun özeti eğrisiz ve ayrıntısız döner (aday tek tek okunur)
-BATCH = 10  # istek başına aday (G-811: 5'ten 10'a; araştırma formunda 5–10)
+BATCH = 10  # kaynaktan bir seferde istenen aday (G-811)
 DECISIONS = ("hata", "geleceğe bakıyor", "final testine hazır", "zayıf", "ölçülüyor", "ölçülemedi")
 
 
@@ -48,19 +49,43 @@ def candidate_brief(candidate: dict) -> dict:
 
 
 def _measure(evaluator: Callable, frames: dict, run: dict, positions: dict, cost_bps, history: dict) -> dict:
-    """Adayın hesabı; açılışla işlem yapan stratejide (G-970) işlem zamanı ve kesilmemiş mumlar (`history`) da verilir."""
+    """Adayın hesabı; açılışla işlem yapan stratejide (G-970) işlem zamanı, katmanlı stratejide (G-1220) katmanlar ve
+    ikisinde de kesilmemiş mumlar (`history`) verilir."""
     timing = run.get("timing", "kapanis")
+    if run.get("hours"):  # saatlik mumda çalışan strateji (G-1711)
+        return evaluator(frames, positions, cost_bps, hours=run["hours"], history=history)
+    if run.get("orders"):  # gün içi emirler (G-1411)
+        result = evaluator(frames, positions, cost_bps, timing=timing, history=history, orders=run["orders"], fresh=run["fresh"])
+        return result if timing == "kapanis" else {**result, "timing": timing}
+    if run.get("legs"):
+        return evaluator(frames, positions, cost_bps, legs=run["legs"], history=history)
     if timing == "kapanis":
         return evaluator(frames, positions, cost_bps)
     return {**evaluator(frames, positions, cost_bps, timing=timing, history=history), "timing": timing}
 
 
+def _since(frames: dict[str, pd.DataFrame], positions: dict[str, pd.Series], day: str) -> tuple[dict, dict]:
+    """`day` ve sonrasının fiyatları ve pozisyonları; o günden sonra verisi olmayan sembol düşer."""
+    first = pd.Timestamp(day)
+    kept = {s: df[df.index >= first] for s, df in frames.items() if (df.index >= first).any()}
+    return kept, {s: positions[s].loc[kept[s].index] for s in kept if s in positions}
+
+
 def _evaluate_code(code: str, frames: dict, cost_bps: float, runner: Callable,
-                   evaluator: Callable = evaluate_candidate) -> tuple[str, dict]:
+                   evaluator: Callable = evaluate_candidate, start: str | None = None) -> tuple[str, dict]:
+    """Kod bütün `frames`'te çalışır; `start` (G-1037) verilirse sonuç o günden ölçülür, öncesi göstergeleri ısıtır."""
     run = runner(code, frames)
-    result = _measure(evaluator, frames, run, run["positions"], cost_bps, frames)
+    if start is None:
+        result = _measure(evaluator, frames, run, run["positions"], cost_bps, frames)
+    else:
+        measured, positions = _since(frames, run["positions"], start)
+        result = _measure(evaluator, measured, run, positions, cost_bps, frames)
+        result["warm_from"] = min(df.index[0] for df in frames.values()).date().isoformat()
     lookahead = sorted({pd.Timestamp(day).date().isoformat() for days in run["lookahead"].values() for day in days})
     # conversion_errors (G-123): ölçüm para birimine çevrilemeyen semboller; kodun hata verdikleriyle birlikte gösterilir.
+    if missing := (late_notes(run.get("late_series"), result["first_date"]) + flat_notes(frames, result["first_date"])
+                   + roll_notes(frames)):
+        result["missing"] = missing
     result.update({"params": run["params"], "direction": run["direction"], "lookahead": lookahead,
                    "symbol_errors": {**run["errors"], **result.pop("conversion_errors", {})}})
     return run["name"], result
@@ -73,9 +98,9 @@ def _record_usage(db_path: str, session_id: int, proposer) -> None:
         store.set_usage(db_path, session_id, summary())
 
 
-# Deneme kaydında kendi adıyla sayılan aday kaynakları (G-809 şablon, G-828 kendi kodu, G-829 parametre arama);
-# Gemini "arastirma" sayılır.
-OWN_TRIAL_SOURCES = ("sablon", "kendi", "parametre")
+# Deneme kaydında kendi adıyla sayılan aday kaynakları (G-809 şablon, G-828 kendi kodu, G-829 parametre arama, G-2020 strateji testi);
+# bağlı yapay zekânın fikirleri (G-1781) ve eski Gemini oturumları "arastirma" sayılır.
+OWN_TRIAL_SOURCES = ("sablon", "kendi", "parametre", "sinav")
 
 
 def final_source(session_source: str | None) -> str:
@@ -94,7 +119,7 @@ def run_session(db_path: str, session_id: int, proposer: Proposer, frames: dict[
     session = store.get_session(db_path, session_id)
     budget, cost_bps = session["budget"], session["cost_bps"]
     history = [candidate_brief(c) for c in store.list_candidates(db_path, session_id)]
-    # G-809: deneme kaydının kaynağı; şablon taraması "sablon", dil modeli "arastirma" (eski ad korunur)
+    # G-809: deneme kaydının kaynağı; şablon taraması "sablon", yapay zekâ "arastirma" (eski ad korunur)
     trial_source = getattr(proposer, "source", None) or "arastirma"
     evaluated = sum(1 for c in history if not c["error"])
     attempts = len(history)
@@ -117,7 +142,7 @@ def run_session(db_path: str, session_id: int, proposer: Proposer, frames: dict[
                     return
                 attempts += 1
                 try:
-                    name, result = _evaluate_code(code, frames, cost_bps, runner, evaluator)
+                    name, result = _evaluate_code(code, frames, cost_bps, runner, evaluator, session["start_date"])
                 except ValueError as exc:  # derleme, kural ya da çalışma hatası: kaydedilir, sayılmaz
                     store.add_candidate(db_path, session_id, None, code, error=str(exc))
                     history.append(candidate_brief({"name": None, "code": code, "error": str(exc), "result": None}))
@@ -176,7 +201,7 @@ def session_summary(db_path: str, session_id: int, old_cash: OldCash | None = No
         decision = decide(result, candidate["error"], chance["p"], running, candidate["id"] in waiting, bool(smoothed))
         candidates.append({**candidate, "chance_p": chance["p"], "edge": chance["edge"], "decision": decision,
                            "smoothed": smoothed})
-    return {"session": session, "candidates": candidates, "trials": store.trial_count(db_path),
+    return {"session": session, "candidates": candidates, "trials": store.trial_count(db_path) + screen_timing_mark(db_path)[0],
             "evaluated": sum(1 for c in candidates if c["result"])}
 
 
@@ -195,10 +220,9 @@ def final_test(db_path: str, candidate_id: int, frames: dict[str, pd.DataFrame],
     refuse_smoothed(candidate["code"])
     boundary = pd.Timestamp(cutoff)
     run = runner(candidate["code"], frames)
-    final_frames = {s: df[df.index >= boundary] for s, df in frames.items() if (df.index >= boundary).any()}
+    final_frames, positions = _since(frames, run["positions"], cutoff)
     if not final_frames:
         raise ValueError(f"Final döneminde ({cutoff} ve sonrası) veri yok.")
-    positions = {s: run["positions"][s].loc[final_frames[s].index] for s in final_frames if s in run["positions"]}
     session = store.get_session(db_path, candidate["session_id"])
     result = _measure(evaluator, final_frames, run, positions, session["cost_bps"], frames)  # geliştirme dönemiyle aynı varsayımlar (G-123)
     result["symbol_errors"] = {**run["errors"], **result.pop("conversion_errors", {})}

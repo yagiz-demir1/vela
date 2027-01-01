@@ -62,9 +62,9 @@ def test_select_symbols():
     assert set(select_symbols(group="nyse")) - former == us - set(nasdaq_group)  # 07.12; S&P 500 11.12
     assert "AAPL" in nasdaq_group
 
-    # Borsa süzgeci (DAX ve MDAX hisseleri + ^GDAXI ve ^MDAXI endeksleri; MDAX 07.12'de eklendi)
+    # Borsa süzgeci (DAX ve MDAX hisseleri + ^GDAXI, ^MDAXI, G-1510 ile ^SDAXI ve ^TECDAX)
     dax_exchange = [s for s in select_symbols(exchange="XETRA") if s not in former]  # G-362: eski DAX üyeleri hariç
-    assert len(dax_exchange) == len(select_symbols(index="DAX40")) + len(select_symbols(index="MDAX")) + 2 == 92
+    assert len(dax_exchange) == len(select_symbols(index="DAX40")) + len(select_symbols(index="MDAX")) + 4 == 94
     assert {"^GDAXI", "^MDAXI"} <= set(dax_exchange)
     assert "^GDAXI" in dax_exchange
 
@@ -136,7 +136,7 @@ def test_validation_errors(tmp_path):
 
     # 4. Geçersiz varlık sınıfı
     p4 = tmp_path / "invalid_class.csv"
-    rows = base_header + "A,N,g,e,USD,kripto,s,i,z\n"
+    rows = base_header + "A,N,g,e,USD,tablo,s,i,z\n"  # kripto 24.12'den beri geçerli (G-1471)
     p4.write_text(rows, encoding="utf-8")
     with pytest.raises(ValueError, match="Geçersiz varlık sınıfı"):
         load_symbols(path=p4)

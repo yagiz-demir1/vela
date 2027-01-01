@@ -13,6 +13,8 @@ avantajı yoksa en az birinin geçme olasılığı en çok yaklaşık `ALPHA`'d�
 maliyeti ölçmez. Tohum sabittir: aynı girdi aynı sonucu verir.
 """
 
+import struct
+
 import numpy as np
 
 ALPHA = 0.05
@@ -56,6 +58,15 @@ def timing_returns(equity: list[dict], benchmark: list[dict], cash: list[dict] |
     values = np.full(weeks[-1] - weeks[1] + 1, np.nan, dtype=np.float32)
     values[weeks[1:] - weeks[1]] = rest
     return int(weeks[1]), values
+
+
+def pack_timing(timing: Timing | None) -> bytes:
+    """Haftalık getiri → ikili kayıt (ilk hafta + float32 değerler); ölçülemeyen deneme boş kayıttır."""
+    return b"" if timing is None else struct.pack("<i", timing[0]) + timing[1].astype("<f4").tobytes()
+
+
+def unpack_timing(packed: bytes) -> Timing:
+    return struct.unpack_from("<i", packed)[0], np.frombuffer(packed, "<f4", offset=4)
 
 
 def annual_edge(timing: Timing) -> float:

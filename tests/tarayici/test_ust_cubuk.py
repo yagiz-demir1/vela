@@ -1,13 +1,13 @@
 """G-853 (Yağız 19.12): üst çubuk ve alt başlık düğmelerine açıkken yeniden basmak grafiğe döndürmez; sayfa açık kalır.
-Grafiğe sadece sayfadaki "← Grafik" düğmesi (ve tarayıcının geri tuşu) döndürür."""
+Grafiğe sadece üst çubuktaki "Anasayfa" düğmesi (ve tarayıcının geri tuşu) döndürür."""
 
 import pytest
 
 GROUPS = [
-    ("#sayfa-atolye", "#atolye-sekmeleri", "#gecmis", "#gecmis-geri"),
-    ("#sayfa-haberler", "#haberler-sekmeleri", "#takvim", "#takvim-geri"),
-    ("#sayfa-piyasa-bakisi", "#piyasa-sekmeleri", "#piyasa", "#piyasa-geri"),
-    ("#sayfa-tarama-sistemleri", "#tarama-sekmeleri", "#tarayici", "#tarama-geri"),
+    ("#sayfa-atolye", "#atolye-sekmeleri", "#gecmis", "#sayfa-anasayfa"),
+    ("#sayfa-haberler", "#haberler-sekmeleri", "#takvim", "#sayfa-anasayfa"),
+    ("#sayfa-piyasa-bakisi", "#piyasa-sekmeleri", "#piyasa", "#sayfa-anasayfa"),
+    ("#sayfa-tarama-sistemleri", "#tarama-sekmeleri", "#tarayici", "#sayfa-anasayfa"),
 ]
 
 
@@ -24,7 +24,7 @@ def test_group_button_pressed_again_keeps_the_page(app, button, nav, section, ba
     assert app.page.is_visible(section) and app.page.is_visible(nav)
     assert app.page.get_attribute(button, "aria-pressed") == "true"
     assert open_page(app) != ""
-    app.page.click(back)  # grafiğe sadece "← Grafik" döndürür
+    app.page.click(back)  # grafiğe sadece "Anasayfa" döndürür
     app.page.wait_for_selector("#grafik", state="visible")
     assert open_page(app) == "" and app.page.is_hidden(nav)
     assert app.problems == []
@@ -39,7 +39,7 @@ def test_sub_page_button_pressed_again_keeps_the_page(app):
     assert app.page.get_attribute("#sayfa-arastirma", "aria-pressed") == "true"
     app.page.click("#sayfa-capraz")  # başka alt sayfaya geçiş eskisi gibi
     app.page.wait_for_selector("#capraz", state="visible")
-    app.page.click("#capraz-geri")
+    app.page.click("#sayfa-anasayfa")
     app.page.wait_for_selector("#grafik", state="visible")
     assert open_page(app) == ""
     assert app.problems == []
@@ -52,7 +52,7 @@ def test_scan_systems_group_sits_right_of_market_view_with_scanner_and_factor_te
     assert top.index("sayfa-tarama-sistemleri") == top.index("sayfa-piyasa-bakisi") + 1
     names = "bs => bs.map(b => b.textContent)"
     assert app.page.eval_on_selector_all("#tarama-sekmeleri button", names) == ["Tarayıcı", "Faktör testleri"]
-    assert app.page.eval_on_selector_all("#piyasa-sekmeleri button", names) == ["Genel bakış", "Sektör gezgini",
+    assert app.page.eval_on_selector_all("#piyasa-sekmeleri button", names) == ["Genel bakış", "Isı haritası", "Sektör gezgini",
                                                                                 "Veri sağlığı"]
     assert app.problems == []
 

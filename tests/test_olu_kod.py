@@ -21,25 +21,18 @@ SRC = ROOT / "src"
 
 # Modül adı ya da "modül:ad" → neden. Boş kalması hedeflenir.
 IZINLI = {
-    # Nedensellik motoru başka bir çalışmada geliştiriliyor; bağlanınca kullanılacak.
-    "vela.causal.step:run_step": "nedensellik adım adım çalıştırıcı (geliştiriliyor)",
-    "vela.causal.sharp:known_causes": "nedensellik bilinen nedenler (geliştiriliyor)",
     # Gece veri hazırlığı: iş akışı gizli vela-veri deposunda (python -m vela.data.nightly).
     "vela.data.nightly": "gece veri hazırlığı (iş akışı vela-veri'de)",
     # G-882: veri karnesi; gece veri hazırlığı (`nightly.prepare`) yazar, komut satırından da okunur.
     "vela.data.readiness": "veri karnesi (gece veri hazırlığından, iş akışı vela-veri'de)",
     # G-780: haber olay kaydı; iş akışı gizli vela-veri deposunda (python -m vela.causal.headline_log).
     "vela.causal.headline_log": "haber olay kaydı (iş akışı vela-veri'de)",
-    # G-785: olay kütüphanesi paketi; gece iş akışının son adımı (python -m vela.causal.event_pack).
-    "vela.causal.event_pack": "olay kütüphanesi paketi (iş akışı vela-veri'de)",
-    # G-787: önceden hesaplanmış olay etkileri; haftalık iş akışı (python -m vela.causal.effect_pack).
-    "vela.causal.effect_pack": "olay etkileri tablosu (iş akışı vela-veri'de)",
     # G-798: Wikipedia güncel olaylar kaydı; iş akışı gizli vela-veri deposunda (python -m vela.causal.wiki_log).
     "vela.causal.wiki_log": "Wikipedia olay kaydı (iş akışı vela-veri'de)",
+    # G-1602: Olaylar listesine yeni olay önerisi; aynı iş akışının son adımı (python -m vela.causal.event_suggestions).
+    "vela.causal.event_suggestions": "yeni olay önerisi (iş akışı vela-veri'de)",
     # G-817: tür doğruluğu ölçümü; elle başlatılan iş akışı gizli vela-veri deposunda (python -m vela.causal.accuracy).
     "vela.causal.accuracy": "tür doğruluğu ölçümü (iş akışı vela-veri'de)",
-    # Hizalı tablo (nedensellik altyapısı): doldurulmuş kapanış, nedensellik testleri bağlanınca kullanılacak.
-    "vela.data.panel:asof_close": "hizalı tablo yardımcısı (nedensellik altyapısı)",
     # Komut satırı aracı: README ve testler belgeliyor (python -m vela.experiments.run).
     "vela.experiments.run": "deney komut satırı aracı",
     # Sabitler (G-242): testlerin sözleşme olarak okuduğu listeler.
@@ -51,13 +44,12 @@ IZINLI = {
 }
 # G-1001: sayfanın çağırmadığı ama bilerek duran sunucu yolları → neden.
 IZINLI_YOLLAR = {
+    "/api/hesap/oturum": "sitenin kapısı çağırır (vela.gate.link, G-1326)",
     "/api/karne": "ileri test karnesi: ekranı G-540'ta kalktı (Yağız: veriyi sakla), biriken kayıtlar bununla ölçülür",
-    "/api/karne/zincirler": "ileri test karnesi (G-540)",
     "/api/forward": "ileri test günlüğünün özeti (G-540)",
-    "/api/causal/events": "ilişki istatistiği; 25.12'deki çalışmada ele alınacak",
-    "/api/causal/effect": "ilişki istatistiği; 25.12'deki çalışmada ele alınacak",
-    "/api/causal/stock-view": "ilişki istatistiği; 25.12'deki çalışmada ele alınacak",
-    "/api/causal/analog": "ilişki istatistiği; 25.12'deki çalışmada ele alınacak",
+    "/api/news/candidates": "günün kısa haber listesi: yapay zekâ bağlantısı okur (`news_today`, G-1611)",
+    "/api/strategy/chances": "önceki testlerin güncel şans olasılığı: yapay zekâ bağlantısı okur (`run_test`, G-960)",
+    "/api/strategy/final-looks": "final dönemine bakış sayısı: yapay zekâ bağlantısı okur (`overview`); ekranı G-2021'de kalktı",
 }
 JS = SRC / "vela" / "web" / "static" / "js"
 
@@ -95,7 +87,8 @@ def _imports(name: str, path: Path, mods: dict[str, Path]) -> set[str]:
 
 
 def _outside_texts() -> list[str]:
-    paths = [ROOT / "README.md", *ROOT.glob("*.bat"), *(ROOT / "araclar").rglob("*.*"), *(ROOT / ".github").rglob("*.*")]
+    paths = [ROOT / "README.md", *ROOT.glob("*.bat"), *(ROOT / "araclar").rglob("*.*"), *(ROOT / ".github").rglob("*.*"),
+             *(ROOT / "bulut").rglob("*.*")]  # sunucuda çalıştırılan komutlar (G-1315)
     texts = []
     for path in paths:
         if path.is_file() and path.suffix in {".md", ".bat", ".py", ".ps1", ".sh", ".yml", ".yaml", ".txt"}:
@@ -108,6 +101,7 @@ def test_every_module_is_reachable_from_an_entry_point():
     outside = "\n".join(_outside_texts())
     entries = {name for name in mods if re.search(rf"\b{re.escape(name)}\b", outside)}
     entries |= {"vela", "vela.web.masaustu"}  # paket kökleri ve exe giriş dosyası
+    entries |= {f"{name}.__main__" for name in entries}  # `python -m paket`
     seen, stack = set(), [name for name in entries if name in mods]
     while stack:
         name = stack.pop()
@@ -223,3 +217,40 @@ def test_every_server_route_is_called_by_the_page():
     assert len(routes) > 100
     dead = {route for route in routes if not re.search(re.escape(route.split("{")[0].rstrip("/")) + r"(?![\w-])", page)}
     assert dead == set(IZINLI_YOLLAR), "Sayfanın çağırmadığı yollar (ya da artık çağrılan / silinen istisnalar)"
+
+
+def test_every_import_is_used():
+    """Modülün içe aktarıp kendisi hiç kullanmadığı ad kalmasın (G-1293).
+
+    Başka bir modül ya da test adı bu modül üzerinden okuyorsa (`modül.AD`, `from modül import AD`, "vela.x.modül.AD")
+    ya da satırda `# noqa: F401` varsa içe aktarma kalır. Paket kökleri (`__init__.py`) dışarıya ad sunar: bakılmaz."""
+    mods = _modules()
+    sources = {name: path.read_text(encoding="utf-8") for name, path in mods.items()}
+    tests = [path.read_text(encoding="utf-8") for path in sorted((ROOT / "tests").rglob("*.py"))]
+    everything = "\n".join([*sources.values(), *_outside_texts(), *tests])
+    dead = []
+    for name, text in sorted(sources.items()):
+        if mods[name].name == "__init__.py":
+            continue
+        tree, lines = ast.parse(text), text.splitlines()
+        used = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
+        used |= {node.value for node in ast.walk(tree)  # __all__, getattr(modül, "ad")
+                 if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.isidentifier()}
+        for node in ast.walk(tree):  # tırnak içinde yazılmış tür: "pd.Series | MixedCash"
+            for quoted in (getattr(node, "annotation", None), getattr(node, "returns", None)):
+                if isinstance(quoted, ast.Constant) and isinstance(quoted.value, str):
+                    used |= {inner.id for inner in ast.walk(ast.parse(quoted.value, mode="eval")) if isinstance(inner, ast.Name)}
+        short = name.rsplit(".", 1)[-1]
+        for node in tree.body:
+            if not isinstance(node, (ast.Import, ast.ImportFrom)) or getattr(node, "module", None) == "__future__":
+                continue
+            if "noqa: F401" in "\n".join(lines[node.lineno - 1:node.end_lineno]):
+                continue
+            for alias in node.names:
+                bound = alias.asname or alias.name.split(".")[0]
+                if bound in used or (isinstance(node, ast.Import) and "." in alias.name and not alias.asname):
+                    continue  # `import paket.modül`: modülü yüklemek için yazılır (ör. göstergeleri kaydeder)
+                if not re.search(rf"\b{re.escape(short)}\.{re.escape(bound)}\b"
+                                 rf"|from {re.escape(name)} import [^\n]*\b{re.escape(bound)}\b", everything):
+                    dead.append(f"{name}:{bound} (satır {node.lineno})")
+    assert dead == [], f"İçe aktarılıp kullanılmayan adlar: {dead}"

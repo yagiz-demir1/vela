@@ -1,4 +1,4 @@
-"""Masaüstü başlatıcısı (Adiutorius.exe): veri klasörü, ortam ayarları, port seçimi ve kendi kendini deneme."""
+"""Masaüstü başlatıcısı (Velmast.exe): veri klasörü, ortam ayarları, port seçimi ve kendi kendini deneme."""
 
 import os
 from pathlib import Path
@@ -9,8 +9,8 @@ from vela.web import masaustu
 
 
 def test_data_folder_is_under_localappdata_on_windows(tmp_path):
-    assert masaustu.data_dir({"LOCALAPPDATA": str(tmp_path)}, home=Path("/ev")) == tmp_path / "Adiutorius"
-    assert masaustu.data_dir({}, home=tmp_path) == tmp_path / ".local" / "share" / "Adiutorius"
+    assert masaustu.data_dir({"LOCALAPPDATA": str(tmp_path)}, home=Path("/ev")) == tmp_path / "Velmast"
+    assert masaustu.data_dir({}, home=tmp_path) == tmp_path / ".local" / "share" / "Velmast"
 
 
 def test_environment_points_every_relative_path_to_the_data_folder(tmp_path, monkeypatch):
@@ -50,7 +50,7 @@ def test_self_test_starts_the_server_and_checks_page_and_api(tmp_path, monkeypat
         monkeypatch.delenv(key, raising=False)
     monkeypatch.chdir(tmp_path)
     assert masaustu.main(["--test"]) == 0
-    assert (tmp_path / "Adiutorius").is_dir()
+    assert (tmp_path / "Velmast").is_dir()
     os.chdir(tmp_path)  # başka testler etkilenmesin
 
 
@@ -133,7 +133,8 @@ def test_build_script_bundles_page_files_and_symbols_and_leaves_out_streamlit():
     built = {"surum.json"}  # derleme sırasında yazılır (write_version)
     assert all(source.exists() for source in sources if source.name not in built), sources
     assert {source.name for source in sources} == {"static", "semboller.csv", "endeks_degisiklikleri.csv", "surum.json",
-                                                  "faiz", "makro", "jeopolitik"}  # jeopolitik: G-427
+                                                  "faiz", "makro", "jeopolitik", "bildirimler",  # jeopolitik: G-427
+                                                  "bilanco_gunleri.csv"}
     assert (sources[0] / "index.html").exists() or (sources[1] / "index.html").exists()
     excluded = {args[i + 1] for i, a in enumerate(args) if a == "--exclude-module"}
     assert {"streamlit", "plotly", "duckdb"} <= excluded  # duckdb: G-181, kullanılmıyor (45 MB)
@@ -154,6 +155,7 @@ def test_build_writes_the_release_tag_into_the_program(tmp_path, monkeypatch):
 
 
 def test_self_test_can_also_check_real_candles_for_one_symbol(monkeypatch):
+    monkeypatch.delenv("VELA_FAIZ_DIR")  # deneme stratejisi depodaki faiz dosyalarını okur (G-1310)
     # --canli SEMBOL: Windows derlemesi gerçek Yahoo verisini de dener. Burada ağ yok: sahte sunucu cevabı.
     answers = {
         "http://x/": b'<div id="grafik"></div>',
@@ -267,7 +269,7 @@ def test_launches_after_install_and_update_use_the_independent_env():
     source = Path(masaustu.__file__).read_text(encoding="utf-8")
     assert source.count("env=independent_env(os.environ, bundle)") == 1  # güncelleme sonrası açılış
     assert "child_env = independent_env(os.environ, bundle)" in source  # kurulum sonrası açılış
-    assert "_hidden([str(target)], env=child_env)" in source
+    assert "_hidden([str(target)], env=child_env, cwd=target.parent)" in source
 
 
 def test_waiting_stops_at_once_when_the_server_answers_with_an_error():
@@ -298,7 +300,7 @@ def test_waiting_stops_at_once_when_the_server_answers_with_an_error():
 def test_github_tries_the_real_install_path():
     root = Path(masaustu.__file__).resolve().parents[3]
     workflow = (root / ".github" / "workflows" / "windows-exe.yml").read_text(encoding="utf-8")
-    assert 'VELA_KURULUM_TESTI: "1"' in workflow and r"Programs\Adiutorius\Adiutorius.exe" in workflow
+    assert 'VELA_KURULUM_TESTI: "1"' in workflow and r"Programs\Velmast\Velmast.exe" in workflow
     assert "VELA_KURULUM_TESTI" in Path(masaustu.__file__).read_text(encoding="utf-8")
 
 
@@ -327,3 +329,23 @@ def test_geopolitical_risk_data_comes_from_the_bundle(tmp_path, monkeypatch):
     assert env["VELA_JEOPOLITIK_DIR"] == str(bundle / "veri" / "jeopolitik")
     root = Path(masaustu.__file__).resolve().parents[3]
     assert "veri/jeopolitik" in (root / "araclar" / "exe_olustur.py").read_text(encoding="utf-8")
+
+
+def test_company_filings_come_from_the_bundle(tmp_path, monkeypatch):
+    """G-1614: ABD şirketlerinin beş yıllık bildirim listesi de pakette; yoksa blokların kaynağı exe'de bulunamazdı."""
+    monkeypatch.chdir(tmp_path)
+    bundle = tmp_path / "paket"
+    (bundle / "veri" / "bildirimler").mkdir(parents=True)
+    env: dict[str, str] = {}
+    masaustu.prepare_environment(tmp_path / "v", bundle, env)
+    assert env["VELA_BILDIRIM_DIR"] == str(bundle / "veri" / "bildirimler")
+    root = Path(masaustu.__file__).resolve().parents[3]
+    assert "veri/bildirimler" in (root / "araclar" / "exe_olustur.py").read_text(encoding="utf-8")
+
+
+def test_self_test_runs_a_strategy_in_the_sandbox(monkeypatch):
+    """G-1310: `--test` exe'nin içinde bir strateji de çalıştırır; alt sürecin kilidi modül yüklemeyi engellememeli."""
+    monkeypatch.delenv("VELA_FAIZ_DIR")  # depodaki gerçek faiz dosyaları
+    assert masaustu.strategy_works()
+    monkeypatch.setattr(masaustu, "STRATEGY_TRIAL", "x = 1")
+    assert not masaustu.strategy_works()

@@ -1,28 +1,49 @@
-// Ayarlar (10.12, Yağız): üst çubuğun sağındaki dişli düğmesi bu pencereyi açar.
+// Ayarlar (10.12): üst çubuğun sağındaki dişli düğmesi bu pencereyi açar.
 // Çıkış: sadece masaüstü uygulamasında (Vela.exe penceresi, pywebview) görünür; tarayıcıda program kapatılamaz.
 import { $ } from './dom.js';
+import { isoDay } from './format.js';
 import {
-  checkForUpdate, clearErrorLog, createBackup, deleteGeminiKey, fetchBackups, fetchDataRefresh, fetchErrorLog, fetchErrorText, fetchGeminiKey, fetchSearchBudget, fetchVersion, saveSearchLimit,
-  openBackupFolder, openErrorFolder, restoreBackup, saveGeminiKey, saveProblemReport, startDataRefresh, uploadBackup,
+  checkForUpdate, clearErrorLog, createBackup, fetchBackups, fetchAiLink, fetchAiPrograms, fetchDataRefresh, fetchErrorLog, fetchErrorText, fetchVersion,
+  openBackupFolder, openErrorFolder, restoreBackup, saveProblemReport, startDataRefresh, switchAiLink, switchAiProgram, uploadBackup,
 } from './api.js';
 import { ZONES, clockSettings, formatMoment, setClockSettings } from './clock.js';
-import { THEMES, setTheme, themeChoice } from './theme.js';
+import { THEMES, setTheme, themeChoice, LINE_COLORS, lineColorChoice, setLineColor } from './theme.js';
 import { openAccountSection, refreshAccount, setupAccount } from './account.js';
 import { setupStartScreenSettings } from './start-screen.js';
 import { LANGUAGES, languageChoice, setLanguage } from './i18n.js';
 
 export function versionText(info) {
-  if (!info?.sha) return 'Adiutorius · sürüm bilinmiyor';
+  if (!info?.sha) return 'Velmast · sürüm bilinmiyor';
   const date = info.date ? info.date.split('-').reverse().join('.') : '';
-  return `Adiutorius · sürüm ${date} (${info.sha})`.replace(' ()', '');
+  return `Velmast · sürüm ${date} (${info.sha})`.replace(' ()', '');
 }
 
 const UPDATE_TEXT = {
-  guncel: () => 'Adiutorius güncel.',
+  guncel: () => 'Velmast güncel.',
   ulasilamadi: () => 'GitHub\'a ulaşılamadı; internet bağlantısını kontrol et.',
   kaynak: () => 'Kaynak koddan çalışıyor: güncelleme git ile yapılır.',
-  yeni: (answer) => `Yeni sürüm var (${answer.surum}). Adiutorius'u kapatıp yeniden açınca kendiliğinden kurulur.`,
+  yeni: (answer) => `Yeni sürüm var (${answer.surum}). Velmast'ı kapatıp yeniden açınca kendiliğinden kurulur.`,
 };
+
+// G-1270: kurulmamış yeni sürüm sorulmadan görünür. Program açılışta kendini günceller; buraya düşen ya kurulamamıştır
+// (`neden`) ya da program açıkken çıkmıştır. Kapatılınca sayfa yenilenene kadar geri gelmez.
+const UPDATE_EVERY = 6 * 3600 * 1000;
+function showWaitingUpdate() {
+  checkForUpdate().then((answer) => {
+    if (answer.durum !== 'yeni') return;
+    $('surum-bandi-metin').textContent = answer.neden
+      ? `Yeni sürüm kurulamadı: ${answer.neden}. Programı kapat, yeni sürümü indirip aç.` : UPDATE_TEXT.yeni(answer);
+    $('surum-bandi-indir').hidden = !answer.neden;
+    if (answer.indir) $('surum-bandi-indir').href = answer.indir; // adres sayfaya yazılmaz (G-1338)
+    $('surum-bandi').hidden = false;
+  }).catch(() => {}); // internet yok: Ayarlar → Hakkında'daki düğme söyler
+}
+
+export function setupWaitingUpdate() {
+  const timer = setInterval(showWaitingUpdate, UPDATE_EVERY);
+  $('surum-bandi-kapat').addEventListener('click', () => { clearInterval(timer); $('surum-bandi').hidden = true; });
+  showWaitingUpdate();
+}
 
 function exitAvailable() {
   return typeof window.pywebview?.api?.cikis === 'function';
@@ -30,6 +51,7 @@ function exitAvailable() {
 
 function showExit() {
   $('ayarlar-cikis').hidden = !exitAvailable();
+  $('ayarlar-kaldirma').hidden = typeof window.pywebview?.api?.kaldir !== 'function'; // G-1275: sadece kurulu programda
 }
 
 async function runUpdateCheck() {
@@ -54,9 +76,10 @@ let dataTimer = null;
 // G-621: veri paketinin durumu (tarih, sembol, boyut; anahtar yoksa ya da indirilemediyse nedeni).
 function packText(info) {
   if (!info) return '';
+  if (!info.tarih && info.anahtar_yeri === 'site') return 'Veri paketi sunucuda okunamıyor; veriler canlı kaynaklardan geliyor. Programı yöneten kişiye haber ver.';
   if (!info.tarih) return info.anahtar ? `Veri paketi henüz inmedi${info.hata ? `: ${info.hata}` : ''}` : 'Veri paketi kapalı: giriş yapılmadı';
   const size = (info.bayt / 1e6).toFixed(0);
-  const text = `Veri paketi: ${info.tarih} · ${info.sembol} sembol · ${size} MB`;
+  const text = `Veri paketi: ${isoDay(info.tarih)} · ${info.sembol} sembol · ${size} MB`;
   return info.hata ? `${text} · ${info.hata}` : text;
 }
 
@@ -80,50 +103,148 @@ function showDataState(state) {
 
 // G-983: veri paketi hesapla iner; giriş yoksa (ve eskiden kaydedilmiş anahtar da yoksa) uyarı.
 function showDataAccess(info) {
-  $('ayarlar-paket-hesap').hidden = info?.anahtar_yeri !== 'hesap';
-  $('ayarlar-paket-uyari').hidden = !info || Boolean(info.anahtar);
+  $('ayarlar-paket-hesap').hidden = info?.anahtar_yeri !== 'hesap' || info.onay;
+  $('ayarlar-paket-uyari').hidden = !info || info.anahtar || info.onay || info.anahtar_yeri === 'site';
+  $('ayarlar-paket-onay').hidden = !info?.onay;
 }
 
-// G-920: Gemini anahtarı. Araştırma sayfası açıksa 'vela:gemini-anahtari' olayıyla kilidini yeniler.
-function showGeminiState(state) {
-  $('ayarlar-deger-yapay').textContent = state.var ? 'Anahtar kayıtlı' : 'Anahtar yok';
-  $('ayarlar-gemini-sil').hidden = state.yer !== 'dosya';
-  // Ortam değişkeni dosyadan önce okunur: buraya yazılan anahtar kullanılmazdı.
-  const fixed = state.yer === 'ortam';
-  $('ayarlar-gemini-anahtari').disabled = fixed;
-  $('ayarlar-gemini-kaydet').disabled = fixed;
-  if (fixed) $('ayarlar-gemini-durum').textContent = 'Anahtar bu bilgisayarın GEMINI_API_KEY ortam değişkeninden okunuyor; buradan değiştirilemez.';
-  $('ayarlar-gemini-anahtari').placeholder = state.var ? 'Anahtar kayıtlı (değiştirmek için yenisini yapıştır)' : 'AIza…';
+// G-1550, G-1780: yapay zeka bağlantısı. Site kipinde yolu yoktur; alanı da gizlidir.
+const aiLink = { link: { acik: false, kurulum: [], son: null }, programs: [], byHand: false };
+const PROGRAM_TEXT = { bagli: 'Bağlı', eski: 'Adres değişti; yeniden bağla.', var: 'Bu bilgisayarda bulundu', yok: 'Bu bilgisayarda yok' };
+const DOWNLOAD_PAGES = {
+  'Claude Code': 'https://code.claude.com/docs/en/setup',
+  Codex: 'https://developers.openai.com/codex/cli',
+  'Gemini CLI': 'https://geminicli.com/docs/get-started/installation/',
+  Cursor: 'https://cursor.com/download',
+};
+
+/** `actions`: [yazı, işlev ya da açılacak adres] */
+function aiRow(name, note, actions, { on = false, big = false, translate = false } = {}) {
+  const row = document.createElement('div');
+  row.className = big ? 'yz-satir buyuk' : 'yz-satir';
+  const label = document.createElement('div');
+  const title = document.createElement('div');
+  title.className = on ? 'yz-ad acik' : 'yz-ad';
+  title.textContent = name;
+  title.translate = translate;
+  const detail = document.createElement('div');
+  detail.className = 'soluk-not';
+  detail.textContent = note;
+  label.append(title, detail);
+  row.append(label, ...actions.map(([text, run]) => {
+    const isLink = typeof run === 'string';
+    const button = document.createElement(isLink ? 'a' : 'button');
+    button.className = 'dugme';
+    button.textContent = text;
+    if (isLink) Object.assign(button, { href: run, target: '_blank', rel: 'noopener' });
+    else {
+      button.type = 'button';
+      button.addEventListener('click', run);
+    }
+    return button;
+  }));
+  return row;
 }
 
-let geminiRequest = 0; // kaydetme ya da silme başlayınca önceki okumanın cevabı atılır
-function refreshGeminiState() {
-  const mine = ++geminiRequest;
-  return fetchGeminiKey().then((state) => { if (mine === geminiRequest) showGeminiState(state); })
-    .catch(() => { if (mine === geminiRequest) $('ayarlar-deger-yapay').textContent = ''; });
+// G-1783: bağlı olanlar büyük ve üstte; hiçbiri bağlı değilse hepsi aynı büyüklükte.
+function drawAiLink() {
+  const { link, programs, byHand } = aiLink;
+  const linked = link.acik ? programs.filter((item) => ['bagli', 'eski'].includes(item.durum)) : [];
+  const rest = programs.filter((item) => !linked.includes(item));
+  const lastUse = link.son ? `Son kullanım: ${moment(link.son.an)} (${link.son.arac})` : '';
+  // Bağlantı hangi programın kullandığını bilmez: tek kayıt varsa son kullanım onundur.
+  const onlyByHand = byHand && !linked.length && lastUse !== '';
+  const linkedNote = (state) => (state === 'bagli' && lastUse && linked.length === 1 && !byHand ? lastUse : PROGRAM_TEXT[state]);
+  const connected = linked.map(({ ad, durum }) => aiRow(ad, linkedNote(durum), [
+    ...(durum === 'eski' ? [['Yeniden bağla', () => connectProgram(ad)]] : []),
+    ['Bağlantıyı kes', () => disconnectProgram(ad)],
+  ], { on: durum === 'bagli', big: true }));
+  const others = rest.map(({ ad, durum }) => (durum === 'yok'
+    ? aiRow(ad, PROGRAM_TEXT.yok, [['İndir', DOWNLOAD_PAGES[ad]]])
+    : aiRow(ad, PROGRAM_TEXT.var, [['Bağla', () => connectProgram(ad)]])));
+  const another = aiRow('Başka bir program', onlyByHand ? lastUse : 'Metni kopyalayıp kendin eklersin', [
+    ['Metni göster', showSetupText],
+    ...(byHand ? [[linked.length ? 'Tüm bağlantıları kes' : 'Bağlantıyı kes', closeAiLink]] : []),
+  ], { on: onlyByHand, big: onlyByHand, translate: true });
+  $('ayarlar-baglanti-programlar').replaceChildren(...connected, ...(onlyByHand ? [another, ...others] : [...others, another]));
+  if (!link.acik) hideSetupText();
 }
 
-function setupGeminiKey() {
-  const status = $('ayarlar-gemini-durum');
-  const busy = (on) => { for (const id of ['ayarlar-gemini-kaydet', 'ayarlar-gemini-sil']) $(id).disabled = on; };
-  const change = (request, done, failed) => {
-    ++geminiRequest;
-    busy(true);
-    return request.then((state) => {
-      busy(false);
-      $('ayarlar-gemini-anahtari').value = '';
-      status.textContent = done;
-      showGeminiState(state);
-      document.dispatchEvent(new CustomEvent('vela:gemini-anahtari'));
-    }).catch((error) => { busy(false); status.textContent = `${failed}: ${error.message}`; });
-  };
-  $('ayarlar-gemini-kaydet').addEventListener('click', () => {
-    const value = $('ayarlar-gemini-anahtari').value.trim();
-    if (!value) { status.textContent = 'Önce anahtarı yapıştır.'; return; }
-    status.textContent = 'Anahtar denetleniyor…';
-    change(saveGeminiKey(value), 'Anahtar kaydedildi; "Yapay zekayla" kullanılabilir.', 'Kaydedilemedi');
-  });
-  $('ayarlar-gemini-sil').addEventListener('click', () => change(deleteGeminiKey(), 'Anahtar silindi.', 'Silinemedi'));
+function hideSetupText() {
+  $('ayarlar-baglanti-kurulum').hidden = true;
+  $('ayarlar-baglanti-metin').textContent = '';
+}
+
+function openSetupText(name) {
+  const { kurulum } = aiLink.link;
+  const choice = $('ayarlar-baglanti-program');
+  choice.replaceChildren(...kurulum.map((item) => new Option(item.ad)));
+  const show = () => showAiSetup(kurulum.find((item) => item.ad === choice.value) ?? { metin: '' });
+  choice.onchange = show;
+  choice.value = name;
+  show();
+  $('ayarlar-baglanti-kurulum').hidden = false;
+  $('ayarlar-baglanti-kurulum').scrollIntoView({ block: 'nearest' });
+}
+
+function showAiSetup(item) {
+  $('ayarlar-baglanti-metin').textContent = item.metin;
+  let step = "1. Metni kopyala. 2. Bir terminale (PowerShell) yapıştır ve Enter'a bas. 3. Yapay zeka programında yeni bir oturum aç. Velmast açıkken çalışır.";
+  if (item.dosya) step = `1. Metni kopyala. 2. ${item.dosya} dosyasına ekle (dosya yoksa oluştur). 3. Programı yeniden başlat. Velmast açıkken çalışır.`;
+  else if (!item.kaldir) step = '1. Metni kopyala. 2. Aşağıdaki adresi yapay zeka programının MCP ayarlarına ekle. 3. Programı yeniden başlat. Velmast açıkken çalışır.';
+  $('ayarlar-baglanti-adim').textContent = step;
+}
+
+let aiRequest = 0; // değişiklik başlayınca önceki okumanın cevabı atılır
+async function readAiLink() {
+  const mine = ++aiRequest;
+  const [link, state] = await Promise.all([fetchAiLink(), fetchAiPrograms()]);
+  if (mine !== aiRequest) return;
+  Object.assign(aiLink, { link, programs: state.programlar, byHand: state.elle });
+  drawAiLink();
+}
+
+const aiStatus = (text) => { $('ayarlar-baglanti-durum').textContent = text; };
+
+function refreshAiLink() {
+  if (onSite()) return;
+  aiStatus('');
+  hideSetupText();
+  readAiLink().catch((error) => aiStatus(error.message));
+}
+
+/** `request` bitince alan yeniden okunur; o sırada düğmeler basılmaz. Döner: başarılı mı. */
+async function changeAiLink(request, done = '') {
+  for (const button of $('ayarlar-baglanti-programlar').querySelectorAll('button')) button.disabled = true;
+  aiStatus('');
+  let failure = '';
+  try {
+    await request();
+    hideSetupText();
+  } catch (error) {
+    failure = error.message;
+  }
+  await readAiLink().catch((error) => { failure ||= error.message; drawAiLink(); });
+  aiStatus(failure || done);
+  return !failure;
+}
+
+async function connectProgram(name) {
+  const done = await changeAiLink(() => switchAiProgram(name, true), `${name} bağlandı. Orada yeni bir oturum aç; Velmast açıkken çalışır.`);
+  if (done || !aiLink.programs.some((item) => item.ad === name && item.durum !== 'yok')) return;
+  const reason = $('ayarlar-baglanti-durum').textContent; // dosyaya yazılamadı: metin elle eklenir
+  if (await changeAiLink(() => switchAiLink(true, false), reason)) openSetupText(name);
+}
+
+const disconnectProgram = (name) => changeAiLink(() => switchAiProgram(name, false), `${name} bağlantısı kesildi.`);
+const closeAiLink = () => changeAiLink(() => switchAiLink(false), 'Bağlantı kapalı.');
+
+async function showSetupText() {
+  if (await changeAiLink(() => switchAiLink(true))) openSetupText('MCP');
+}
+
+function setupAiLink() {
+  $('ayarlar-baglanti-kopyala').addEventListener('click', () => copyText('ayarlar-baglanti-metin', 'ayarlar-baglanti-durum', 'Metin panoya kopyalandı.'));
 }
 
 function refreshDataState() {
@@ -144,11 +265,6 @@ export function errorCountText(total) {
   return total ? `${total} kayıt` : 'Kayıt yok';
 }
 
-function showErrorCount() {
-  fetchErrorLog().then((answer) => { $('ayarlar-deger-hatalar').textContent = errorCountText(answer.toplam); })
-    .catch(() => { $('ayarlar-deger-hatalar').textContent = ''; });
-}
-
 async function refreshErrors() {
   const status = $('ayarlar-hata-durum');
   const text = $('ayarlar-hata-metin');
@@ -166,20 +282,22 @@ async function refreshErrors() {
   }
 }
 
+async function copyText(sourceId, statusId, done) {
+  try {
+    await navigator.clipboard.writeText($(sourceId).textContent);
+    $(statusId).textContent = done;
+  } catch {
+    // Pano izni yoksa metni seçili bırak: Ctrl+C ile kopyalanır.
+    const range = document.createRange();
+    range.selectNodeContents($(sourceId));
+    window.getSelection().removeAllRanges();
+    window.getSelection().addRange(range);
+    $(statusId).textContent = 'Panoya yazılamadı; metin seçildi, Ctrl+C ile kopyala.';
+  }
+}
+
 function setupErrorLog() {
-  $('ayarlar-hata-kopyala').addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText($('ayarlar-hata-metin').textContent);
-      $('ayarlar-hata-durum').textContent = 'Kayıt panoya kopyalandı.';
-    } catch {
-      // Pano izni yoksa metni seçili bırak: Ctrl+C ile kopyalanır.
-      const range = document.createRange();
-      range.selectNodeContents($('ayarlar-hata-metin'));
-      window.getSelection().removeAllRanges();
-      window.getSelection().addRange(range);
-      $('ayarlar-hata-durum').textContent = 'Panoya yazılamadı; metin seçildi, Ctrl+C ile kopyala.';
-    }
-  });
+  $('ayarlar-hata-kopyala').addEventListener('click', () => copyText('ayarlar-hata-metin', 'ayarlar-hata-durum', 'Kayıt panoya kopyalandı.'));
   $('ayarlar-hata-rapor').addEventListener('click', () => {
     saveProblemReport().then((answer) => { $('ayarlar-hata-durum').textContent = `Rapor kaydedildi: ${answer.dosya}`; })
       .catch((error) => { $('ayarlar-hata-durum').textContent = error.message; });
@@ -228,9 +346,12 @@ function confirmRestore(show) {
   $('ayarlar-yedek-geri').hidden = show;
 }
 
+const onSite = () => document.documentElement.dataset.kip === 'web'; // G-1300: orada yedek kapalı
+
 let backupRequest = 0; // sadece en son isteğin cevabı listeyi yazar (önceki yavaş cevap yeni listeyi ezmesin)
 
 async function refreshBackups(select = null) {
+  if (onSite()) return;
   const request = ++backupRequest;
   try {
     const answer = await fetchBackups();
@@ -242,7 +363,6 @@ async function refreshBackups(select = null) {
       confirmRestore(false); // açık onay başka yedeğe geçmesin
     }
     $('ayarlar-yedek-geri').disabled = !answer.yedekler.length;
-    $('ayarlar-deger-yedek').textContent = answer.yedekler.length ? `Son: ${moment(answer.yedekler[0].zaman)}` : 'Yedek yok';
     if (!$('ayarlar-yedek-durum').textContent) $('ayarlar-yedek-durum').textContent = `Klasör: ${answer.klasor}`;
   } catch (error) {
     if (request === backupRequest) $('ayarlar-yedek-durum').textContent = `Yedekler okunamadı: ${error.message}`;
@@ -307,6 +427,10 @@ function setupTheme() {
   select.replaceChildren(...THEMES.map(([code, name]) => new Option(name, code)));
   select.value = themeChoice();
   select.addEventListener('change', () => setTheme(select.value));
+  const line = $('ayarlar-cizgi-rengi');
+  line.replaceChildren(...LINE_COLORS.map(([code, name]) => new Option(name, code)));
+  line.value = lineColorChoice();
+  line.addEventListener('change', () => setLineColor(line.value));
 }
 
 // G-160: dil değişince sayfa yeniden yüklenir (bütün yazılar baştan, seçilen dilde).
@@ -331,85 +455,38 @@ function setupClock() {
   show();
 }
 
-// G-424: Ayarlar → Haber araması (Nedensellik sorularındaki Google aramasının aylık sınırı ve sayacı).
-export function searchBudgetText(state) {
-  return `Bu ay ${state.used} / ${state.limit} arama kullanıldı; ${state.left} kaldı.`;
-}
-
-function showSearchBudget(state, fillInput = true) {
-  $('ayarlar-deger-arama').textContent = `${state.used} / ${state.limit}`;
-  if (fillInput) $('ayarlar-arama-sinir').value = state.limit;
-  const status = $('ayarlar-arama-durum');
-  status.textContent = searchBudgetText(state);
-  status.classList.toggle('nd-uyari', Boolean(state.warning));
-  if (state.warning) status.textContent += ' Sınıra yaklaşıldı.';
-}
-
-function refreshSearchBudget(fillInput = true) {
-  return fetchSearchBudget().then((state) => showSearchBudget(state, fillInput))
-    .catch(() => { $('ayarlar-deger-arama').textContent = ''; });
-}
-
-function setupSearchBudget() {
-  $('ayarlar-arama-kaydet').addEventListener('click', () => {
-    const text = $('ayarlar-arama-sinir').value.trim();
-    const limit = Number(text);
-    if (text === '' || !Number.isInteger(limit) || limit < 0 || limit > 100000) { // boş kutu 0 sayılmaz
-      $('ayarlar-arama-durum').textContent = 'Sınır 0 ile 100000 arasında tam sayı olmalı.';
-      return;
-    }
-    saveSearchLimit(limit).then((state) => showSearchBudget(state))
-      .catch((error) => { $('ayarlar-arama-durum').textContent = `Kaydedilemedi: ${error.message}`; });
-  });
-}
-
-// Satır değerleri: listede seçili olan görünür (ör. "Tema   Koyu ›").
-function showRowValues() {
-  const option = (id) => $(id).selectedOptions[0]?.textContent ?? '';
-  $('ayarlar-deger-tema').textContent = option('ayarlar-tema');
-  $('ayarlar-deger-dil').textContent = option('ayarlar-dil');
-  $('ayarlar-deger-acilis').textContent = option('ayarlar-acilis');
-  const hours = $('ayarlar-saat-bicimi').value === '12' ? '12 saat' : '24 saat';
-  $('ayarlar-deger-saat').textContent = `${option('ayarlar-saat-dilimi')} · ${hours}`;
-}
-
-// Listeyle bölüm arasında geçiş; section adı yoksa liste.
+// Menüde seçilen grubun bölümleri sağda birlikte açılır (G-1660). `name` grup ya da bölüm adıdır.
 function showSection(name) {
   const dialog = $('ayarlar-penceresi');
-  const section = name ? dialog.querySelector(`.ayar-icerik[data-bolum="${name}"]`) : null;
-  for (const item of dialog.querySelectorAll('.ayar-icerik')) item.hidden = item !== section;
-  $('ayarlar-liste').hidden = Boolean(section);
-  $('ayarlar-geri').hidden = !section;
-  $('ayarlar-baslik').textContent = section ? section.dataset.baslik : 'Ayarlar';
-  if (!section) {
-    showRowValues();
-    showErrorCount();
-    refreshBackups();
-    refreshSearchBudget(false);
-    refreshGeminiState();
-    refreshAccount();
-  }
-  if (name === 'hesap') openAccountSection();
-  if (name === 'arama') refreshSearchBudget();
-  if (name === 'veri') refreshDataState();
-  if (name === 'yapay') { $('ayarlar-gemini-durum').textContent = ''; refreshGeminiState(); }
-  if (name === 'hatalar') refreshErrors();
-  if (name === 'yedek') {
+  const group = dialog.querySelector(`.ayar-icerik[data-bolum="${name}"]`)?.dataset.grup ?? name;
+  for (const item of dialog.querySelectorAll('.ayar-icerik')) item.hidden = item.dataset.grup !== group;
+  for (const row of dialog.querySelectorAll('.ayar-oge[data-bolum]')) row.toggleAttribute('aria-current', false);
+  const row = dialog.querySelector(`.ayar-oge[data-bolum="${group}"]`);
+  row.setAttribute('aria-current', 'page');
+  $('ayarlar-bolum-baslik').textContent = row.querySelector('.ayar-ad').dataset.baslik;
+  dialog.querySelector('.ayar-govde').scrollTop = 0;
+  if (group === 'hesap') openAccountSection();
+  if (group === 'veri') {
+    refreshDataState();
     confirmRestore(false);
     $('ayarlar-yedek-durum').textContent = '';
     refreshBackups();
   }
-  if (name === 'hakkinda') {
+  if (group === 'entegrasyon') refreshAiLink();
+  if (group === 'detay') {
+    refreshErrors();
     fetchVersion().then((info) => { $('ayarlar-surum').textContent = versionText(info); })
-      .catch(() => { $('ayarlar-surum').textContent = 'Adiutorius · sürüm bilinmiyor'; });
+      .catch(() => { $('ayarlar-surum').textContent = 'Velmast · sürüm bilinmiyor'; });
   }
 }
 
-/** Ayarlar penceresini açar; `section` verilirse o bölümle (G-914). */
-export function openSettings(section = null) {
+/** Ayarlar sayfasını açar; `section` verilirse o bölümle (G-914). */
+export function openSettings(section = 'arayuz') {
   showExit();
+  if (section !== 'hesap') refreshAccount(); // menüdeki Hesap satırı görünsün
   showSection(section);
   $('ayarlar-penceresi').showModal();
+  document.querySelector('#ayarlar-liste [aria-current]').focus();
 }
 
 export function setupSettings() {
@@ -419,19 +496,19 @@ export function setupSettings() {
   setupStartScreenSettings(); // G-922
   setupErrorLog();
   setupBackup();
-  setupSearchBudget();
-  setupGeminiKey();
+  setupAiLink();
   setupAccount(); // G-942
+  $('dogum-bildirimi-yaz').addEventListener('click', () => { $('dogum-bildirimi').hidden = true; openSettings('hesap'); }); // G-1536
   $('ayarlar').addEventListener('click', () => openSettings());
   for (const row of document.querySelectorAll('#ayarlar-liste .ayar-oge[data-bolum]')) {
     row.addEventListener('click', () => showSection(row.dataset.bolum));
   }
-  $('ayarlar-geri').addEventListener('click', () => showSection(null));
   $('ayarlar-veri-guncelle').addEventListener('click', startRefresh);
   window.addEventListener('pywebviewready', showExit);
   showExit();
   $('ayarlar-cikis').addEventListener('click', () => {
     if (exitAvailable()) window.pywebview.api.cikis();
   });
+  $('ayarlar-kaldir').addEventListener('click', () => window.pywebview.api.kaldir());
   $('ayarlar-guncelleme').addEventListener('click', runUpdateCheck);
 }

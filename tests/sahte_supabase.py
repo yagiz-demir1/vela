@@ -14,6 +14,10 @@ class FakeSupabase:
     def __init__(self, database=None):
         self.database = database  # `gecici_postgres.Database`: tablo istekleri orada, gerçek kurallarla çalışır
         self.users = {"ayse@example.com": {"id": "u-ayse", "password": "gizli-sifre"}}
+        self.waiting: set[str] = set()  # onay bekleyen kimlikler (G-1130)
+        self.birthdays: dict[str, str | None] = {}  # kimlik → doğum tarihi (G-1536); burada olmayan kişinin tarihi vardır
+        self.site_users: set[str] = set()  # siteye girebilen kimlikler (G-1315)
+        self.confirm_email = False  # panelde "Confirm email" açık: hesap açılır, oturum verilmez
         self.refresh: dict[str, str] = {}  # geçerli yenileme jetonu → e-posta
         self.access: dict[str, str] = {}
         self.calls: list[tuple[str, dict]] = []
@@ -74,18 +78,38 @@ class FakeSupabase:
             if not user or user["password"] != body["password"]:
                 return 400, {"code": 400, "error_code": "invalid_credentials", "msg": "Invalid login credentials"}
             return 200, self._tokens(body["email"])
+        if path == "/auth/v1/signup":
+            if body["email"] in self.users:
+                return 422, {"code": 422, "error_code": "user_already_exists", "msg": "User already registered"}
+            user = {"id": f"{len(self.users):08x}-0000-4000-8000-00000000000a", "password": body["password"]}
+            self.users[body["email"]] = user
+            self.waiting.add(user["id"])
+            self.birthdays[user["id"]] = None
+            return 200, {"id": user["id"], "email": body["email"]} if self.confirm_email else self._tokens(body["email"])
         if path == "/auth/v1/token?grant_type=refresh_token":
             email = self.refresh.pop(body["refresh_token"], None)
             if email is None:
                 return 400, {"code": 400, "error_code": "refresh_token_not_found", "msg": "Invalid Refresh Token"}
             return 200, self._tokens(email)
+        if path == "/rest/v1/rpc/site_izni":  # G-1315: jetonsuz sorulur, yalnız evet ya da hayır döner
+            return 200, body["kisi"] in self.site_users
         if email is None:
             return 401, {"code": "PGRST301", "message": "JWT expired"}
         if path == "/auth/v1/logout?scope=local":
             self.refresh = {token: owner for token, owner in self.refresh.items() if owner != email}
             return 204, None
         if path == "/functions/v1/veri":
+            if self.users[email]["id"] in self.waiting:
+                return 403, {"code": "onay_yok"}
             return self.private_error or self._private(body["yol"])
+        if path == "/rest/v1/uyeler?select=onayli,dogum":
+            user = self.users[email]["id"]
+            return 200, [{"onayli": user not in self.waiting, "dogum": self.birthdays.get(user, "1990-05-04")}]
+        if path == "/rest/v1/rpc/dogum_yaz":
+            user = self.users[email]["id"]
+            if self.birthdays.get(user, "1990-05-04") is None:
+                self.birthdays[user] = body["tarih"]
+            return 204, None
         if self.database and path.startswith("/rest/v1/kayitlar?"):
             query = dict(parse_qsl(path.partition("?")[2]))
             return 200, self._select(self.users[email]["id"], query)

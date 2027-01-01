@@ -9,6 +9,7 @@ import { $, confirmFirst, setBoxStatus } from './dom.js';
 import { state } from './state.js';
 import { addIndicator, reloadIndicatorDefs, setCustomEditorOpener } from './indicator-panel.js';
 import { locale } from './i18n.js';
+import { localCode } from './code-notes.js';
 
 const TEMPLATE = `@gosterge(ad="Yumuşak RSI", parametreler={"n": 14, "yumusatma": 3}, panel="alt", seviyeler=[30, 70])
 def yumusak_rsi(f, g, p):
@@ -16,7 +17,7 @@ def yumusak_rsi(f, g, p):
     return g.rsi(p.n).rolling(p.yumusatma).mean()
 `;
 
-const editor = { file: null };
+const editor = { file: null, code: '' }; // code: dosyadan okunan hâli
 
 function setStatus(text, kind) {
   setBoxStatus('gosterge-editor-durum', text, kind);
@@ -41,7 +42,7 @@ function showFile(file) {
 
 async function openSaved(file) {
   if (!file) {
-    $('gosterge-kodu').value = TEMPLATE;
+    $('gosterge-kodu').value = localCode(TEMPLATE);
     showFile(null);
     setStatus('');
     return;
@@ -49,6 +50,7 @@ async function openSaved(file) {
   try {
     const item = await fetchCustomIndicator(file);
     $('gosterge-kodu').value = item.code;
+    editor.code = $('gosterge-kodu').value;
     showFile(file);
     setStatus('');
   } catch (error) {
@@ -94,6 +96,7 @@ async function save(button) {
       saved = await saveCustomIndicator(code, true);
     }
     showFile(saved.file);
+    editor.code = $('gosterge-kodu').value;
     await fillSaved(saved.file);
     await reloadIndicatorDefs();
     await addIndicator(`ozel:${saved.file}`);
@@ -116,15 +119,28 @@ async function remove(button) {
   }
 }
 
-async function openEditor() {
+/** G-982: hesaptan gelen `files` değişti; editörde açık olan eski kod yenisinin üstüne yazılmasın. */
+export async function refreshEditor(files) {
   await fillSaved(editor.file ?? '');
-  if (!$('gosterge-kodu').value) $('gosterge-kodu').value = TEMPLATE;
+  if (!files.includes(editor.file)) return;
+  if ($('gosterge-kodu').value === editor.code) {
+    const { file } = editor;
+    await openSaved([...$('gosterge-editor-kayitli').options].some((option) => option.value === file) ? file : '');
+  } else {
+    setStatus('Bu gösterge başka bilgisayarda değişti. Kaydedersen onun yerine buradaki kod geçer.', 'hata');
+  }
+}
+
+/** Editörü açar: gösterge menüsünden ve koşul formundaki "Yeni gösterge yaz"dan (G-1641). */
+export async function openIndicatorEditor() {
+  await fillSaved(editor.file ?? '');
+  if (!$('gosterge-kodu').value) $('gosterge-kodu').value = localCode(TEMPLATE);
   $('gosterge-editoru').showModal();
   $('gosterge-kodu').focus();
 }
 
 export function setupCustomIndicatorEditor() {
-  setCustomEditorOpener(openEditor);
+  setCustomEditorOpener(openIndicatorEditor);
   $('gosterge-editor-kayitli').addEventListener('change', (event) => openSaved(event.target.value));
   $('gosterge-editor-dene').addEventListener('click', tryCode);
   $('gosterge-editor-kapat').addEventListener('click', () => $('gosterge-editoru').close());

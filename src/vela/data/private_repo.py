@@ -13,6 +13,7 @@ from typing import Protocol
 from urllib.parse import urlsplit
 
 REPO = "https://api.github.com/repos/yagiz-demir1/vela-veri/"
+NOT_APPROVED = "Hesabın onay bekliyor: Ayarlar → Hesap'taki kodu programı sana veren kişiye gönder."
 ACCOUNT = "hesap"  # `news_sync.token` anahtar yerine bunu dönerse indirme hesapla yapılır
 
 

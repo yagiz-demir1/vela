@@ -21,6 +21,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from vela.data.symbols import FINANCIAL_SECTORS
+
 GROUP_POINTS = 23
 METRICS = {  # ölçü → (grup, düşük olan iyi mi)
     "fk": ("ucuzluk", True), "pddd": ("ucuzluk", True), "fd_favok": ("ucuzluk", True),
@@ -30,9 +32,7 @@ METRICS = {  # ölçü → (grup, düşük olan iyi mi)
 }
 MIN_METRICS = {"ucuzluk": 2, "kalite": 1, "teknik": 1}  # bankalarda FD/FAVÖK, çoğu zaman Piotroski yok
 LOSS_MARGIN = {"fk": "net_marj", "fd_favok": "favok_marj"}  # oran boşken bu marj eksiyse neden zarardır
-# Varlıklarının çoğu müşteri parası: brüt kâr / varlık verimlilik göstermez (22.12 verisi: LSEG %1, CME %3).
-FINANCIAL_SECTORS = {"Banka", "Sigorta", "Finansal hizmetler", "Borsa ve finansal hizmetler", "Aracı kurum",
-                     "Yatırım ortaklığı", "Finansal teknoloji"}
+# `FINANCIAL_SECTORS`: varlıklarının çoğu müşteri parası, brüt kâr / varlık verimlilik göstermez (22.12 verisi: LSEG %1, CME %3).
 # Hastane, sağlık sigortası, laboratuvar: çoğu tazminat ve personel giderini satış maliyetine yazmaz, brüt kâr olduğundan
 # çok yüksek görünür (22.12 verisi: UNH brüt marj %88, faaliyet marjı %5).
 HEALTH_SERVICES = "Sağlık hizmetleri"
@@ -53,46 +53,41 @@ def momentum_12_1(close: pd.Series) -> float:
     return float(close.iloc[-1 - MONTH] / close.iloc[-1 - YEAR] - 1) * 100
 
 
-def _places(values: pd.Series, lower_better: bool) -> pd.Series:
-    """Değerlerin 0 (en kötü) – 1 (en iyi) sırası; eşitler aynı yeri paylaşır. Boş değer boş kalır."""
-    count = values.notna().sum()
-    if count < 2:
-        return pd.Series(np.nan, index=values.index)
-    return (values.rank(ascending=not lower_better) - 1) / (count - 1)
+def _places(values: pd.Series, keys: np.ndarray, lower_better: bool) -> tuple[pd.Series, pd.Series]:
+    """Aynı anahtarı taşıyan satırlar arasında değerlerin 0 (en kötü) – 1 (en iyi) sırası ve anahtardaki dolu değer
+    sayısı; eşitler aynı yeri paylaşır. Boş değer boş kalır; ikiden az değeri olan anahtarda yer de boştur."""
+    grouped = values.groupby(keys)
+    count = grouped.transform("count")
+    return ((grouped.rank(ascending=not lower_better) - 1) / (count - 1)).where(count >= 2), count
 
 
-def _whole_list(column: pd.Series, lower_better: bool, apart: pd.Series | None) -> pd.Series:
-    """Bütün listedeki yer. `apart` (ayrı tutulan hisseler, G-952) kendi aralarında, kalanlar kendi aralarında
-    sıralanır; bir tarafta tek hisse kalırsa o hisse bütün listeyle karşılaştırılır."""
-    whole = _places(column, lower_better)
-    if apart is None:
-        return whole
-    split = _places(column.where(apart), lower_better).fillna(_places(column.where(~apart), lower_better))
-    return split.fillna(whole)
+def _score_rows(values: pd.DataFrame, sectors: np.ndarray, apart: np.ndarray | None, day: np.ndarray) -> pd.DataFrame:
+    """Puanlama kuralının tek yeri (G-1083). Satır × ölçü tablosu (`METRICS` + `favok_marj`, sıra numaralı satırlar)
+    → satır × (ucuzluk, kalite, temel, teknik, toplam, sektor_ici). `day`: satırın liste numarası; her liste (gün)
+    sadece kendi içinde karşılaştırılır, böylece bütün günler tek seferde puanlanır. `sectors` ve `apart` satır
+    sırasındadır; sektörü bilinmeyen hisse (boş) bütün listeyle karşılaştırılır.
 
-
-def score_table(values: pd.DataFrame, sectors: pd.Series, apart: pd.Series | None = None) -> pd.DataFrame:
-    """Sembol × ölçü tablosu (`METRICS` + `favok_marj`) → sembol × (ucuzluk, kalite, temel, teknik, toplam, sektor_ici).
-
-    `sektor_ici`: ölçülerin kaçı sektör içinde karşılaştırıldı (0–1). Grubunda yeterli ölçüsü olmayan hissenin o
-    grubu ve toplamı boştur. `apart` (bool): temel ölçülerde listenin kalanıyla karşılaştırılmayan hisseler (BIST
-    bankaları: enflasyon muhasebesi yapmazlar); fiyattan gelen teknik ölçüde ayrım yok.
-    """
+    `apart` (ayrı tutulan hisseler, G-952) bütün liste karşılaştırmasında kendi aralarında, kalanlar kendi aralarında
+    sıralanır; bir tarafta tek hisse kalırsa o hisse bütün listeyle karşılaştırılır. Teknik ölçüde ayrım yok."""
     values = values.astype(float)
     wrong_size = values["pddd"] < LOWEST_PDDD  # piyasa değeri yanlış: ondan hesaplanan üç oran da kullanılmaz
     values.loc[wrong_size, list(MARKET_VALUE)] = np.nan
-    values.loc[sectors.isin(NO_GROSS_SECTORS), "brut_varlik"] = np.nan
+    values.loc[pd.Series(sectors).isin(NO_GROSS_SECTORS).to_numpy(), "brut_varlik"] = np.nan
+    sector, _ = pd.factorize(sectors)  # boş sektör: -1
+    known = sector >= 0
+    day_sector = day * (sector.max(initial=-1) + 2) + sector
     places, inside = {}, {}
     for name, (group, lower_better) in METRICS.items():
         column = values[name]
         if name in LOSS_MARGIN:
             loss = column.isna() & (values[LOSS_MARGIN[name]] < 0)
             column = column.mask(loss, np.inf)
-        peers = column.notna().groupby(sectors).transform("sum").reindex(column.index).fillna(0)
+        own, peers = _places(column.where(known), day_sector, lower_better)
         by_sector = column.notna() & (peers >= MIN_PEERS)
-        own = column.groupby(sectors).transform(_places, lower_better=lower_better).reindex(column.index)
-        place = own.where(by_sector, _whole_list(column, lower_better, apart if group != "teknik" else None))
-        places[name] = place.mask(np.isinf(column), 0.0)
+        whole, _ = _places(column, day, lower_better)
+        if apart is not None and group != "teknik":
+            whole = _places(column, day * 2 + apart, lower_better)[0].fillna(whole)
+        places[name] = own.where(by_sector, whole).mask(np.isinf(column), 0.0)
         inside[name] = by_sector.astype(float).where(column.notna())
     places = pd.DataFrame(places)
     out = pd.DataFrame(index=values.index)
@@ -105,29 +100,71 @@ def score_table(values: pd.DataFrame, sectors: pd.Series, apart: pd.Series | Non
     return out
 
 
+def score_table(values: pd.DataFrame, sectors: pd.Series, apart: pd.Series | None = None) -> pd.DataFrame:
+    """Sembol × ölçü tablosu (`METRICS` + `favok_marj`) → sembol × (ucuzluk, kalite, temel, teknik, toplam, sektor_ici).
+
+    `sektor_ici`: ölçülerin kaçı sektör içinde karşılaştırıldı (0–1). Grubunda yeterli ölçüsü olmayan hissenin o
+    grubu ve toplamı boştur. `apart` (bool): temel ölçülerde listenin kalanıyla karşılaştırılmayan hisseler (BIST
+    bankaları: enflasyon muhasebesi yapmazlar); fiyattan gelen teknik ölçüde ayrım yok.
+    """
+    names = values.index
+    rows = _score_rows(values.reset_index(drop=True), sectors.reindex(names).to_numpy(),
+                       apart.reindex(names, fill_value=False).to_numpy(dtype=bool) if apart is not None else None,
+                       np.zeros(len(names), dtype=np.int64))
+    return rows.set_axis(names)
+
+
+def _rows_on(index: pd.Index, days: pd.DatetimeIndex) -> tuple[np.ndarray, np.ndarray]:
+    """Her gün için o günün, işlem yoksa son işlem gününün satır konumu: (konumlar, satırı olan günler).
+    Hizalamayı pandas yapar (sırasız ya da tekrarlı günlerde aynı hata)."""
+    place = pd.Series(np.arange(len(index), dtype=float), index=index).reindex(days, method="ffill").to_numpy()
+    found = ~np.isnan(place)
+    return place[found].astype(np.intp), found
+
+
 def measures_on(frame: pd.DataFrame, days: pd.DatetimeIndex, prefix: str) -> pd.DataFrame:
     """Hissenin `days` günlerinde bilinen ölçüleri (gün × `COLUMNS`): o günün, işlem yoksa son işlem gününün değeri.
-    `prefix`: finansal oran sütunlarının ön eki. Sonraki günlere bakılmaz (G-948)."""
-    close = frame["close"].dropna()
-    known = {name: frame[prefix + name].astype(float) for name in COLUMNS if prefix + name in frame}
-    known["momentum"] = (close.shift(MONTH) / close.shift(YEAR) - 1) * 100
-    return pd.DataFrame({name: series.reindex(days, method="ffill") for name, series in known.items()},
-                        index=days).reindex(columns=COLUMNS)
+    `prefix`: finansal oran sütunlarının ön eki. Sonraki günlere bakılmaz (G-948).
+
+    G-1088: günler tabloya bir kez hizalanır, ölçüler o satırlardan okunur (önce her ölçü ayrı hizalanıyor, momentum
+    bütün günler için hesaplanıyordu); sonuç aynıdır (`tests/test_hiz_g1088.py`)."""
+    prices = frame["close"].to_numpy(dtype=float)
+    values = np.full((len(days), len(COLUMNS)), np.nan)
+    rows, found = _rows_on(frame.index, days)
+    for position, name in enumerate(COLUMNS):
+        if name != "momentum" and prefix + name in frame:
+            values[found, position] = frame[prefix + name].to_numpy(dtype=float)[rows]
+    traded = ~np.isnan(prices)
+    if not traded.all():  # arada boş kapanış: momentum kapanışı olan günlerle sayılır
+        prices = prices[traded]
+        rows, found = _rows_on(frame.index[traded], days)
+    ready = rows >= YEAR  # bir yıldan kısa geçmişte momentum yok
+    day = np.flatnonzero(found)[ready]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        values[day, COLUMNS.index("momentum")] = (prices[rows[ready] - MONTH] / prices[rows[ready] - YEAR] - 1) * 100
+    return pd.DataFrame(values, index=days, columns=COLUMNS, copy=False)
 
 
 def score_history(measures: dict[str, pd.DataFrame], members: pd.DataFrame, sectors: pd.Series,
                   apart: pd.Series | None = None) -> dict[str, pd.DataFrame]:
     """Geçmişteki puanlar (G-948): `PARTS` → gün × sembol. Her gün sadece o gün üye olan hisseler kendi aralarında,
     o gün bilinen ölçülerle puanlanır. Toplamı hesaplanamayan hisse o gün hiçbir parçada yer almaz: üç parça aynı
-    hisseleri sıralar. `measures`: sembol → `measures_on`."""
-    table = pd.concat(measures, names=["symbol", "day"]).swaplevel().sort_index()
-    out = {part: pd.DataFrame(np.nan, index=members.index, columns=members.columns) for part in PARTS}
-    for day in members.index:
-        names = members.columns[members.loc[day].to_numpy(dtype=bool)]
-        if names.empty:
-            continue
-        scores = score_table(table.loc[day].reindex(names), sectors.reindex(names),
-                             apart.reindex(names) if apart is not None else None).dropna(subset="toplam")
-        for part in PARTS:
-            out[part].loc[day, scores.index] = scores[part]
+    hisseleri sıralar. `measures`: sembol → `measures_on`.
+
+    Bütün günler tek tabloda puanlanır (G-1083): satırlar (gün, o gün üye olan hisse), anahtar gün."""
+    days, names = members.index, members.columns
+    day_at, name_at = np.nonzero(members.to_numpy(dtype=bool))
+    known = np.full((len(days), len(names), len(COLUMNS)), np.nan)
+    for at, name in enumerate(names):
+        if name in measures:
+            known[:, at] = measures[name].reindex(index=days, columns=COLUMNS).to_numpy(dtype=float)
+    side = apart.reindex(names, fill_value=False).to_numpy(dtype=bool)[name_at] if apart is not None else None
+    scores = _score_rows(pd.DataFrame(known[day_at, name_at], columns=COLUMNS),
+                         sectors.reindex(names).to_numpy()[name_at], side, day_at)
+    scored = scores["toplam"].notna().to_numpy()
+    out = {}
+    for part in PARTS:
+        block = np.full(members.shape, np.nan)
+        block[day_at[scored], name_at[scored]] = scores[part].to_numpy()[scored]
+        out[part] = pd.DataFrame(block, index=days, columns=names)
     return out

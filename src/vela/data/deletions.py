@@ -11,6 +11,7 @@ import threading
 from pathlib import Path
 
 from vela.data.atomic import atomic_write_text
+from vela.data.user_file import TRIES, FileBusy, read_to_change
 
 DEFAULT_PATH = Path("veri") / "silinenler.json"
 _LOCK = threading.Lock()
@@ -29,14 +30,15 @@ def deleted_keys(kind: str) -> set[str]:
 
 def update_deleted(kind: str, *, added=(), removed=()) -> None:
     """`added`: silinen kayıtlar; `removed`: yeniden oluşturulan ya da silmesi buluta ulaşan kayıtlar."""
+    added = set(added)
     with _LOCK:
-        old = deleted_keys(kind)
-        new = (old | set(added)) - set(removed)
-        if new == old:
-            return
         try:
-            data = json.loads(_path().read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            data = {}
-        data = data if isinstance(data, dict) else {}
-        atomic_write_text(_path(), json.dumps({**data, kind: sorted(new)}, ensure_ascii=False))
+            data = read_to_change(_path(), TRIES if added else 1) or {}
+        except FileBusy:
+            if added:
+                raise
+            return  # sadece işaret kaldırılıyordu: kalan işaret zararsız, sonraki eşitleme temizler
+        old = {key for key in data[kind] if isinstance(key, str)} if isinstance(data.get(kind), list) else set()
+        new = (old | added) - set(removed)
+        if new != old:
+            atomic_write_text(_path(), json.dumps({**data, kind: sorted(new)}, ensure_ascii=False))

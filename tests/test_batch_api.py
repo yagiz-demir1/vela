@@ -58,7 +58,7 @@ def post(client, **body):
     return client.post("/api/strategy/batch", json={"code": MA, "universe": "Bankalar", **body}, headers=OWN)
 
 
-def test_batch_reports_every_symbol_against_buy_and_hold(make):
+def test_batch_reports_every_symbol_against_buy_and_hold_and_matches_the_single_symbol_test(make):
     client, seen, db = make()
     response = post(client, cost_bps=10)
     assert response.status_code == 200, response.text
@@ -68,7 +68,8 @@ def test_batch_reports_every_symbol_against_buy_and_hold(make):
     assert sorted(row["symbol"] for row in rows) == sorted(SYMBOLS)
     for row in rows:
         assert set(row) == {"symbol", "name", "total_return", "sharpe", "max_drawdown", "trades",
-                            "bench_total_return", "bench_sharpe", "beat", "real_total_return", "bench_real_total_return"}
+                            "bench_total_return", "bench_sharpe", "beat", "real_total_return", "bench_real_total_return",
+                            "sortino", "bench_sortino", "profit_factor", "hit_rate", "avg_worst", "avg_best"}
         assert row["beat"] == (row["sharpe"] > row["bench_sharpe"])
         assert row["trades"] > 0 and row["max_drawdown"] <= 0
     assert [row["sharpe"] for row in rows] == sorted((row["sharpe"] for row in rows), reverse=True)
@@ -77,9 +78,20 @@ def test_batch_reports_every_symbol_against_buy_and_hold(make):
     summary = body["summary"]
     assert summary["tested"] == 3 and summary["beat"] == sum(row["beat"] for row in rows)
     assert summary["median_sharpe"] == pytest.approx(float(np.median([row["sharpe"] for row in rows])))
-    assert set(summary["portfolio"]) == set(summary["benchmark"]) == {"total_return", "sharpe", "max_drawdown",
-                                                                      "real_total_return"}
+    assert set(summary["benchmark"]) == {"total_return", "sharpe", "sortino", "max_drawdown", "real_total_return"}
+    assert set(summary["portfolio"]) == set(summary["benchmark"]) | {"profit_factor", "hit_rate"}
     assert body["errors"] == {} and body["failed"] == [] and body["lookahead"] is False
+
+    # Aynı kod, aynı sembol, aynı dönem: toplu testteki satır tek sembol testiyle aynı sonucu verir.
+    row = next(r for r in rows if r["symbol"] == "GARAN.IS")
+    single = client.post("/api/strategy/test", headers=OWN, json={
+        "symbol": "GARAN.IS", "timeframe": "1d", "code": MA, "cost_bps": 10, "period": "gelistirme"})
+    assert single.status_code == 200, single.text
+    single = single.json()
+    assert row["total_return"] == pytest.approx(single["metrics"]["total_return"])
+    assert row["sharpe"] == pytest.approx(single["metrics"]["sharpe"])
+    assert row["trades"] == single["metrics"]["trades"]
+    assert row["bench_total_return"] == pytest.approx(single["benchmark"]["total_return"])
 
 
 def test_batch_only_sees_the_development_period_and_counts_trials(make):
@@ -90,20 +102,6 @@ def test_batch_only_sees_the_development_period_and_counts_trials(make):
     assert body["trials"] == count_trials(str(db), "gelistirme", source="ekran") == 3  # her sembol bir deneme
     assert post(client).json()["trials"] == 6
     assert count_trials(str(db), "final") == 0
-
-
-def test_batch_matches_the_single_symbol_test(make):
-    """Aynı kod, aynı sembol, aynı dönem: toplu testteki satır tek sembol testiyle aynı sonucu verir."""
-    client, seen, db = make()
-    row = next(r for r in post(client, cost_bps=10).json()["rows"] if r["symbol"] == "GARAN.IS")
-    single = client.post("/api/strategy/test", headers=OWN, json={
-        "symbol": "GARAN.IS", "timeframe": "1d", "code": MA, "cost_bps": 10, "period": "gelistirme"})
-    assert single.status_code == 200, single.text
-    single = single.json()
-    assert row["total_return"] == pytest.approx(single["metrics"]["total_return"])
-    assert row["sharpe"] == pytest.approx(single["metrics"]["sharpe"])
-    assert row["trades"] == single["metrics"]["trades"]
-    assert row["bench_total_return"] == pytest.approx(single["benchmark"]["total_return"])
 
 
 def test_one_failing_symbol_does_not_hide_the_others(make):

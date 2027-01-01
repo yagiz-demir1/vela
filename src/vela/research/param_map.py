@@ -12,6 +12,7 @@ komşu olarak 0 sayılır. Neden: işlem yokken nakit faiz kazanınca (ya da tek
 from statistics import fmean
 from typing import Any
 
+from vela.validation.cross_symbol import beats
 from vela.validation.robustness import robustness_map
 
 MIN_TRADES = 3  # bütün sembollerdeki toplam işlem; altı "işlem yok / çok az işlem"
@@ -61,7 +62,7 @@ def average_settings(candidates: list[dict]) -> dict[str, Any] | None:
     return {"count": len(rows), "skipped": len(candidates) - len(rows),
             "best": {"params": best["code_params"], **measures(best["result"]["metrics"])},
             "average": {key: fmean(value[key] for value in values) for key in ("sharpe", "total_return")},
-            "beat": sum(hold is not None and value > hold for value, hold in pairs),
+            "beat": sum(beats(value, hold) for value, hold in pairs),
             "benchmark": benchmark, "mixed": any(hold != benchmark for hold in holds)}
 
 

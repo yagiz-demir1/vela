@@ -14,12 +14,15 @@ def test_rsi_returns_series_with_same_length():
     assert len(result) == len(data)
 
 
-def test_rsi_initial_values_are_nan():
+def test_rsi_initial_values_are_nan_and_rising_series_ends_at_100():
     """İlk window kadar değer NaN olmalıdır."""
     data = pd.Series(range(1, 31), dtype=float)
     result = rsi(data, window=14)
     assert result.iloc[:14].isna().all()
     assert not result.iloc[14:].isna().any()
+
+    # Her gün yükselen bir seride RSI son değeri 100 olmalıdır.
+    assert pytest.approx(result.iloc[-1]) == 100.0
 
 
 def test_rsi_bounds():
@@ -28,13 +31,6 @@ def test_rsi_bounds():
     result = rsi(data, window=14).dropna()
     assert (result >= 0.0).all()
     assert (result <= 100.0).all()
-
-
-def test_rsi_strictly_increasing_series():
-    """Her gün yükselen bir seride RSI son değeri 100 olmalıdır."""
-    data = pd.Series(range(1, 31), dtype=float)
-    result = rsi(data, window=14)
-    assert pytest.approx(result.iloc[-1]) == 100.0
 
 
 def test_rsi_strictly_decreasing_series():

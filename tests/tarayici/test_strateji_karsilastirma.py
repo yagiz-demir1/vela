@@ -10,7 +10,6 @@ def run_compare(app):
     app.reveal("#strateji-karsilastir")
     app.page.click("#strateji-karsilastir")
     app.page.wait_for_selector("#karsilastir-secenekleri input:checked")
-    assert "grafikteki sembolde" in app.page.inner_text("#karsilastir-not")
     app.page.click("#karsilastir-tamam")
     app._wait("() => document.getElementById('strateji-karsilastir').disabled === false"
               " && document.getElementById('strateji-durum').dataset.durum !== 'calisiyor'",
@@ -48,13 +47,12 @@ def test_compare_button_is_hidden_where_it_does_not_apply(app):
     assert app.page.evaluate("() => !document.getElementById('strateji-karsilastir').hidden")
 
 
-def test_final_look_count_includes_compared_strategies(app):
-    """G-912: finalde karşılaştırılan üç strateji üç bakıştır; uyarıdaki sayı hemen yenilenir."""
+def test_weekly_strategy_is_marked_among_daily_ones(app):
+    """G-1774: haftalık kod günlük hazır stratejilerin yanında kendi mumuyla ölçülür; tabloda hangisi olduğu yazar."""
     app.open()
-    app.reveal("#strateji-donem")
-    app.page.select_option("#strateji-donem", "final")
-    app.page.wait_for_selector("#final-bakis", state="visible")
-    before = int(app.page.text_content("#final-bakis").split("şimdiye kadar ")[1].split(" kez")[0])
+    app.reveal("#strateji-mum")
+    app.page.select_option("#strateji-mum", "1w")
     run_compare(app)
-    app._wait("(n) => document.getElementById('final-bakis').textContent.includes(`şimdiye kadar ${n} kez`)",
-              before + 3, 20_000, "Karşılaştırmadan sonra sayı 3 artmadı")
+    names = app.page.locator("#strateji-metrikler tr.karsilastirma-strateji td:first-child").all_inner_texts()
+    assert len(names) == 3 and sum("haftalık" in name for name in names) == 1
+    assert app.problems == []

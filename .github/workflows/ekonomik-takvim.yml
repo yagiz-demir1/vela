@@ -3,18 +3,22 @@ name: Ekonomik takvim
 # 07.12 (Yağız: Haberler → Ekonomik takvim): faiz kararları ve veri açıklamaları resmi kaynaklardan okunur
 # (python -m vela.data.calendar_fetch) ve kayit/takvim dalındaki takvim.csv'ye yazılır. Program dosyayı oradan indirir.
 # Var olan satırlar silinmez; açıklanan bir değer ilk yazıldığı gibi kalır. Bir kaynak okunamazsa o olayların eski
-# satırları kalır ve iş akışı kırmızı olur (özet hangi kaynağın kaldığını yazar).
+# satırları kalır ve iş akışı kırmızı olur (özet hangi kaynağın kaldığını yazar). Bir olayın ileri tarihi yoksa ya da
+# açıklanmış bir değer günlerdir boşsa da kırmızı olur (G-1831).
 # Okuyucu değişen önerilerde canlı kaynaklarla denenir; o zaman dala yazılmaz, sadece sonuç gösterilir.
 
 on:
   schedule:
-    # Hafta içi 06:41 ve 18:41 UTC: sabahki çalışma geceki takvim değişikliklerini, akşamki o günün açıklamalarını alır.
-    - cron: "41 6,18 * * 1-5"
+    # Her gün 06:41 ve 18:41 UTC: sabahki çalışma geceki takvim değişikliklerini, akşamki o günün açıklamalarını alır.
+    # G-1830: hafta sonu da çalışır; perşembe kararları cumartesi görünür (TCMB sayfasında "sabit" iki gün sonra kesinleşir).
+    - cron: "41 6,18 * * *"
   workflow_dispatch:
   pull_request:
     paths:
       - "src/vela/data/calendar.py"
       - "src/vela/data/calendar_fetch.py"
+      - "src/vela/data/calendar_dates.py"
+      - "src/vela/data/report_days.py"
       - ".github/workflows/ekonomik-takvim.yml"
 
 permissions:
@@ -44,6 +48,7 @@ jobs:
           if git ls-remote --exit-code --heads origin kayit/takvim > /dev/null; then
             git fetch -q origin kayit/takvim:refs/remotes/origin/kayit/takvim
             git show origin/kayit/takvim:takvim.csv > /tmp/takvim/takvim.csv 2>/dev/null || true
+            git show origin/kayit/takvim:bilanco_gunleri.csv > /tmp/takvim/bilanco_gunleri.csv 2>/dev/null || true
           fi
           echo "Önceki satır sayısı: $( [ -s /tmp/takvim/takvim.csv ] && tail -n +2 /tmp/takvim/takvim.csv | wc -l || echo 0)"
 
@@ -73,6 +78,15 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # G-1885: BIST bilançolarının KAP'ta açıklandığı günler; çalışma başına tek KAP isteği (KAP sık sorguyu engelliyor).
+      - name: Bilanço günlerini KAP'tan oku
+        id: bilanco
+        run: |
+          set +e
+          python -u -m vela.data.report_days --file /tmp/takvim/bilanco_gunleri.csv 2>&1 | tee /tmp/bilanco.log
+          echo "kod=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+          cat /tmp/bilanco.log >> "$GITHUB_STEP_SUMMARY"
+
       - name: Takvimi veri dalına yaz
         if: env.YAZ == 'true'
         run: |
@@ -93,6 +107,10 @@ jobs:
           fi
           cp /tmp/takvim/takvim.csv /tmp/kayit/takvim.csv
           cd /tmp/kayit
+          if [ -s /tmp/takvim/bilanco_gunleri.csv ]; then
+            cp /tmp/takvim/bilanco_gunleri.csv bilanco_gunleri.csv
+            git add bilanco_gunleri.csv
+          fi
           git add takvim.csv README.md 2>/dev/null || git add takvim.csv
           if git diff --cached --quiet; then
             echo "Takvimde değişiklik yok." >> "$GITHUB_STEP_SUMMARY"
@@ -103,8 +121,8 @@ jobs:
           git push -q origin kayit/takvim
           echo "Takvim yazıldı; toplam $satir satır." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Okunamayan kaynak varsa işi kırmızı göster
-        if: steps.oku.outputs.kod != '0'
+      - name: Okunamayan kaynak ya da eksik veri varsa işi kırmızı göster
+        if: steps.oku.outputs.kod != '0' || steps.bilanco.outputs.kod != '0'
         run: |
-          echo "En az bir kaynak okunamadı (ayrıntı 'Kaynakları oku' adımında); o olayların eski satırları kaldı." >> "$GITHUB_STEP_SUMMARY"
+          echo "En az bir kaynak okunamadı ya da veri eksik (ayrıntı 'Kaynakları oku' adımında); okunamayan olayların eski satırları kaldı." >> "$GITHUB_STEP_SUMMARY"
           exit 1

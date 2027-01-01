@@ -11,6 +11,7 @@ Kayıt bu bilgisayarda kalır (`veri/kagit/`, .gitignore'da). Değiştiren istek
 """
 
 from datetime import UTC, datetime
+from functools import partial
 from typing import Callable
 
 import pandas as pd
@@ -22,17 +23,20 @@ from vela.web.candles import known_symbol
 from vela.forward import paper
 from vela.forward.scorecard import evidence
 from vela.indicators.external_series import refuse_smoothed
-from vela.strategies.sandbox import run_strategy_code_many
+from vela.research import bars
+from vela.strategies.sandbox import LAYERS_REFUSED, run_strategy_code_many
 from vela.ui import saved_strategies
 import vela.data.fundamentals_pit as fundamentals_pit
 
 NOTES = [
-    "Sinyal her günün kapanışına göre, o güne kadarki veriyle kaydedilir ve sonradan değişmez. Gün, piyasa "
-    "kapandıktan yarım saat sonra kesinleşir; uygulama kapalıysa kaçan günler açılınca yazılır ve 'geç' işaretlenir.",
+    "Sinyal günün kapanışında kaydedilir, sonradan değişmez. Gün, kapanıştan yarım saat sonra kesinleşir; kaçan "
+    "günler 'geç' yazılır.",
     "İşlem fiyatı o günün kapanışıdır; maliyet piyasaya göre düşülür, BIST hisselerinde açığa satış yoktur.",
-    "Backtest sütunu aynı kodun bugünkü veriyle, aynı günlerdeki sonucudur. Fark ve uyuşmayan gün varsa strateji "
-    "geleceğe bakıyor ya da veri sonradan düzeltilmiş olabilir. Süre kısayken getiriler anlam taşımaz.",
+    "Backtest sütunu: aynı kod, aynı günler, bugünkü veri. Uyuşmayan gün: kod geleceğe bakıyor ya da veri "
+    "düzeltilmiş. Kısa süre anlamsız.",
 ]
+ORDER_NOTE = ("Emirler takibin ilk gününden başlar (alım o kapanışta). Stop, kâr al, limit günün uç fiyatına "
+              "bakar; aynı gün ikisi olursa stop önce.")
 
 
 class PaperSpec(BaseModel):
@@ -63,11 +67,14 @@ def register_paper_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
     """`runner`: strateji çalıştırıcısı (testlerde sahte); `clock`: şimdiki an (testlerde sabit)."""
     now = clock or (lambda: datetime.now(UTC))
     if runner is None:
-        def run(code, frames):  # geleceğe bakma denetimi burada gerekmez; karşılaştırma bunu zaten gösterir
-            return run_strategy_code_many(code, frames, lookahead_symbols=0)
+        # geleceğe bakma denetimi burada gerekmez; karşılaştırma bunu zaten gösterir
+        run = partial(run_strategy_code_many, lookahead_symbols=0, read_daily=read_daily, orders=True)
+        record = partial(run, fresh=True)  # G-1071: yazılan gün değişmez; endeksin o günü gelmediyse sonra yazılır
     else:
         def run(code, frames):
             return runner(code, frames)
+        record = run
+    run, record = bars.tracking_runner(run), bars.tracking_runner(record)  # G-1773: kod kendi mumunda
 
     @app.get("/api/paper")
     def paper_list() -> dict:
@@ -89,7 +96,12 @@ def register_paper_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         if saved_strategies.strategy_timing(saved["code"]) != "kapanis":  # G-970: takip kapanış fiyatıyla kaydeder
             raise HTTPException(400, "Takip yalnız kapanışta işlem yapan stratejilerle çalışır; bu strateji açılışta, gün "
                                      "içinde ya da gecelik işlem yapıyor.")
+        if saved_strategies.uses_layers(saved["code"]):  # G-1283: çalıştırıcı katmanlı kodu reddeder, takip hiç gün yazmazdı
+            raise HTTPException(400, LAYERS_REFUSED)
         try:
+            weekly = bars.daily_or_weekly(None, saved["code"]) == bars.WEEKLY  # saatlik strateji günlük kaydedilmez
+            if weekly and saved_strategies.uses_orders(saved["code"]):
+                raise ValueError(bars.refusal("kapanis", False, True))
             refuse_smoothed(saved["code"])  # G-1030: eski takip sürer, yenisi başlamaz
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
@@ -126,7 +138,7 @@ def register_paper_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             try:
                 # G-285: fk() gibi oran varsa finansal veri; bayrak sadece bu takibin bağlamında
                 result = fundamentals_pit.run_with(fundamentals_pit.mentions(tracking.get("code")),
-                                                   paper.record_tracking, tracking, read_daily, run, now=now())
+                                                   paper.record_tracking, tracking, read_daily, record, now=now())
             except Exception as exc:  # bir takibin hatası ötekileri durdurmaz
                 errors[str(tracking["id"])] = {"*": f"{getattr(exc, 'detail', None) or exc}"}
                 continue
@@ -147,7 +159,8 @@ def register_paper_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             detail = paper.compare(tracking, read_daily, run)
         except ValueError as exc:  # strateji kodu artık çalışmıyor
             raise HTTPException(400, str(exc)) from None
-        return {**_with_code_note(detail), "notes": NOTES}
+        return {**_with_code_note(detail), "notes": NOTES + bars.tracking_notes(tracking["code"]),
+                "order_note": ORDER_NOTE if saved_strategies.uses_orders(tracking["code"]) else None}
 
     @app.post("/api/paper/{tracking_id}/active")
     def paper_active(request: Request, tracking_id: int, body: Active) -> dict:

@@ -1,5 +1,5 @@
 """G-096: Çizim araçları 1 tarayıcı testleri: trend çizgisi, yatay çizgi, seçme, taşıma, silme, kilitle, gizle,
-hepsini sil, sembol başına kayıt.
+sembol başına kayıt.
 
 Çizim dosyası her test için geçicidir (tests/conftest.py). Tıklamalar #grafik kutusuna göre piksel konumudur;
 ana bölme grafiğin üst kısmıdır (sağda fiyat ekseni, altta zaman ekseni).
@@ -188,7 +188,7 @@ def test_locked_drawings_do_not_move_or_delete_and_hidden_ones_are_not_selected(
     assert app.problems == []
 
 
-def test_delete_all_needs_two_presses_and_drawings_are_per_symbol(app):
+def test_drawings_are_per_symbol_and_there_is_no_delete_all_button(app):
     app.open()
     add_level(app, 200)
     wait_count(app, 1)
@@ -204,12 +204,7 @@ def test_delete_all_needs_two_presses_and_drawings_are_per_symbol(app):
     app.page.click('#sembol-listesi button:has-text("THYAO")')  # geri dönünce çizimler yerinde
     app.wait_for_legend("THYAO")
     wait_count(app, 2)
-    app.page.click("#cizim-hepsini-sil")
-    assert app.page.get_attribute("#cizim-hepsini-sil", "data-onay") == "bekliyor"
-    wait_count(app, 2)  # ilk basış silmez
-    app.page.click("#cizim-hepsini-sil")
-    wait_count(app, 0)
-    saved(app, count=0)
+    assert app.page.locator("#cizim-hepsini-sil").count() == 0  # G-1708: sol çubuktaki çöp kutusu kalktı
     assert app.problems == []
 
 

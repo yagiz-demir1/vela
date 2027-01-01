@@ -1,0 +1,148 @@
+name: Kurum haberleri
+
+# Belirleyici kurumları (IEA, OPEC, EIA, merkez bankaları…) anan basın başlıkları, fiyat şartı olmadan, son beş yıl (G-1986).
+# python -m vela.causal.institution_news; sonuç kayit/haber-kurum dalında, kurum başına bir dosya.
+# HERKESE AÇIK: kaynak GDELT'tir (dağıtmaya izin verir, bağlantıyla anılmak ister); onun olmayan günlerinde Wikipedia (CC BY-SA 4.0). Gizli depodan, KAP'tan, hesaptan hiçbir şey girmez.
+# - Her gün 03:40 UTC: son yazılan günden düne kadar eklenir.
+# - Elle başlatınca (`ilk` verilirse): o günden düne kadar bütün günler, çeyrek yıl başına ayrı makinede baştan hazırlanır.
+# - Önerilerde: yalnız bir günlük deneme; dala yazılmaz.
+# Dalda tek kayıt tutulur (her yazışta yenilenir): dosyaların eski hâli depoyu şişirmesin.
+
+on:
+  schedule:
+    - cron: "40 3 * * *"
+  workflow_dispatch:
+    inputs:
+      ilk:
+        description: "Baştan hazırlanacaksa ilk gün (ör. 2021-12-27); boşsa yalnız yeni günler eklenir"
+        required: false
+        default: ""
+  pull_request:
+    paths:
+      - "src/vela/causal/institution_news.py"
+      - "src/vela/data/gdelt_titles.py"
+      - "src/vela/data/institution_names.py"
+      - ".github/workflows/haber-kurum.yml"
+
+permissions:
+  contents: write # kayit/haber-kurum dalına yazmak için
+
+concurrency:
+  group: haber-kurum-${{ github.event_name == 'pull_request' && github.ref || 'yaz' }}
+  cancel-in-progress: false
+
+jobs:
+  deneme:
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kurulum
+      - name: Bir günlük deneme
+        run: |
+          time python -u -m vela.causal.institution_news parca 2026-06-17 2026-06-17 deneme.jsonl.gz
+          python -m vela.causal.institution_news birlestir paket deneme.jsonl.gz
+          python - <<'EOF' | tee -a "$GITHUB_STEP_SUMMARY"
+          from vela.causal import institution_news
+          from vela.data.institution_names import INSTITUTIONS
+          for key, institution in INSTITUTIONS.items():
+              print(f"### {institution.title}")
+              for row in institution_news.read("paket", key)[:5]:
+                  print("-", row["sites"], row["title"])
+          EOF
+          du -sh paket deneme.jsonl.gz
+
+  liste:
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') && github.event_name == 'workflow_dispatch' && inputs.ilk != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      ceyrekler: ${{ steps.liste.outputs.ceyrekler }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kurulum
+      - id: liste
+        env:
+          ILK: ${{ inputs.ilk }}
+        run: echo "ceyrekler=$(python -m vela.causal.news_pack ceyrekler "$ILK" "$(date -u -d yesterday +%Y-%m-%d)")" >> "$GITHUB_OUTPUT"
+
+  parca:
+    needs: liste
+    if: github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek')
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 6 # kaynağa aynı anda en çok 6 makine × 4 gün × 24 istek
+      matrix:
+        ceyrek: ${{ fromJSON(needs.liste.outputs.ceyrekler) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kurulum
+      - name: Çeyreğin günleri
+        env:
+          CEYREK: ${{ matrix.ceyrek }}
+        run: |
+          read -r ilk son <<< "$CEYREK"
+          python -u -m vela.causal.institution_news parca "$ilk" "$son" "haber-$ilk.jsonl.gz"
+          echo "ILK=$ilk" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: haber-${{ env.ILK }}
+          path: haber-*.jsonl.gz
+          retention-days: 90 # yazım kuralı değişirse günler yeniden okunmadan birleştirilebilsin
+
+  yaz:
+    needs: [liste, parca]
+    if: >-
+      github.repository_owner == 'yagiz-demir1' && !endsWith(github.repository, '-yedek') && github.event_name != 'pull_request'
+      && !cancelled() && (needs.liste.result == 'skipped' || needs.parca.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/kurulum
+      - uses: actions/download-artifact@v4
+        if: needs.parca.result == 'success'
+        with:
+          pattern: haber-*
+          path: parcalar
+          merge-multiple: true
+      - name: Paketi hazırla
+        env:
+          YENI: ${{ needs.parca.result == 'success' }}
+        run: |
+          set -e
+          git init -q -b haber-kurum /tmp/paket
+          git -C /tmp/paket remote add origin "https://github.com/${{ github.repository }}"
+          # Eski kayıt burada durur: kısa bir yeniden okuma öteki yılları silmesin, değişmeyen dosyalar dala yeniden gönderilmesin.
+          if git ls-remote --exit-code --heads origin kayit/haber-kurum > /dev/null; then
+            git -C /tmp/paket fetch -q --depth 1 origin kayit/haber-kurum
+            git -C /tmp/paket checkout -q FETCH_HEAD -- .
+          elif [ "$YENI" != "true" ]; then
+            echo "Paket daha hazırlanmamış: işi elle, ilk günü vererek başlat." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$YENI" = "true" ]; then
+            python -u -m vela.causal.institution_news birlestir /tmp/paket parcalar/*.jsonl.gz
+          else
+            python -u -m vela.causal.institution_news guncelle /tmp/paket
+          fi
+          echo "HAZIR=true" >> "$GITHUB_ENV"
+          echo "$(find /tmp/paket -name '*.json.gz' | wc -l) dosya, $(du -sh /tmp/paket | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+      - name: GDELT'in olmayan günleri (Wikipedia)
+        if: env.HAZIR == 'true'
+        continue-on-error: true # ek kaynak okunamazsa günün haberleri yine yazılır; sonraki çalışmada yeniden denenir
+        run: python -u -m vela.causal.institution_news bosluk /tmp/paket | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Dala yaz
+        if: env.HAZIR == 'true'
+        run: |
+          set -e
+          printf '%s\n' "# Kurum haberleri" "" "Kaynak: [The GDELT Project](https://www.gdeltproject.org). Belirleyici kurumları (IEA, OPEC, EIA, merkez bankaları…), emtia arzını ve savaşları anan başlıklar: saat, site sayısı ve bağlantı; haber metni yoktur. \`bosluk-wikipedia.json.gz\`: Wikipedia katkıcıları, [Portal:Current events](https://en.wikipedia.org/wiki/Portal:Current_events), CC BY-SA 4.0." "" "Dosyaları \`.github/workflows/haber-kurum.yml\` her gün yeniler; biçim: \`src/vela/causal/institution_news.py\`. Dalda tek kayıt tutulur." > /tmp/paket/README.md
+          cd /tmp/paket
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Kurum haberleri: $(date -u +%Y-%m-%d)"
+          git -c http.extraheader="$(git -C "$GITHUB_WORKSPACE" config --get http.https://github.com/.extraheader)" push -q --force origin HEAD:kayit/haber-kurum

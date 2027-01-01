@@ -31,6 +31,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from vela.data import parquet_file
 from vela.data.atomic import atomic_write_text, atomic_write_with
 
 PACK_DIR = "paket"
@@ -163,15 +164,37 @@ def write(pack_dir: str | Path, prices: dict[str, pd.DataFrame], today: pd.Times
     return manifest, written
 
 
-def read_symbol(pack_dir: str | Path, symbol: str) -> pd.DataFrame:
-    """Paketten tek sembol: düzeltilmiş OHLCV + `raw_close` (tarih indeksli); sembol yoksa boş tablo."""
+def price_years(pack_dir: str | Path) -> list[int]:
+    """Pakette fiyat dosyası olan yıllar (sıralı)."""
+    names = [Path(n).stem for n in read_manifest(pack_dir)["files"] if n.startswith("fiyat-")]
+    return sorted(int(name.removeprefix("fiyat-")) for name in names if name.removeprefix("fiyat-").isdigit())
+
+
+def is_whole(pack_dir: str | Path) -> bool:
+    """Paketin yılları kesintisiz mi, listedeki fiyat dosyaları ve düzeltme çarpanları diskte mi (G-1390)? Eksik yıl
+    fiyat geçmişinde sessiz bir boşluk, eksik çarpan bölünme gününde sahte düşüş olurdu."""
+    pack_dir, years = Path(pack_dir), price_years(pack_dir)
+    names = [year_file(year) for year in years] + [FACTORS_FILE]
+    return FACTORS_FILE in read_manifest(pack_dir)["files"] and all((pack_dir / name).is_file() for name in names) \
+        and (not years or len(years) == years[-1] - years[0] + 1)
+
+
+def read_symbol(pack_dir: str | Path, symbol: str, since: int | None = None) -> pd.DataFrame:
+    """Paketten tek sembol: düzeltilmiş OHLCV + `raw_close` (tarih indeksli); sembol yoksa boş tablo.
+
+    `since`: sadece bu yıl ve sonrasının dosyaları okunur (G-1081: son günler istenirken 27 yıl dosyasının hepsi
+    okunuyordu). Dönen günler bütün okumanın o yıllarıyla son basamağa kadar aynıdır: düzeltme çarpanı adımların
+    hepsinden bulunur, her gün kendi çarpanıyla çarpılır."""
     pack_dir = Path(pack_dir)
     names = sorted(n for n in read_manifest(pack_dir)["files"] if n.startswith("fiyat-"))
+    if since is not None:
+        names = [n for n in names if not Path(n).stem.removeprefix("fiyat-").isdigit()
+                 or int(Path(n).stem.removeprefix("fiyat-")) >= since]
     parts = []
     for name in names:
         path = pack_dir / name
         if path.is_file():
-            part = pd.read_parquet(path, filters=[("symbol", "==", symbol)])
+            part = parquet_file.read(path, filters=[("symbol", "==", symbol)])
             if not part.empty:
                 parts.append(part)
     if not parts:
@@ -179,7 +202,7 @@ def read_symbol(pack_dir: str | Path, symbol: str) -> pd.DataFrame:
                             index=pd.DatetimeIndex([]))
     raw = pd.concat(parts, ignore_index=True).sort_values("date")
     days = pd.DatetimeIndex(raw["date"]).as_unit("ns")
-    factors = pd.read_parquet(pack_dir / FACTORS_FILE, filters=[("symbol", "==", symbol)])
+    factors = parquet_file.read(pack_dir / FACTORS_FILE, filters=[("symbol", "==", symbol)])
     steps = pd.Series(factors["factor"].to_numpy(), index=pd.DatetimeIndex(factors["date"]).as_unit("ns")).sort_index()
     factor = steps.reindex(steps.index.union(days)).ffill().bfill().fillna(1.0).reindex(days).to_numpy()
     out = pd.DataFrame(index=days)
@@ -189,3 +212,24 @@ def read_symbol(pack_dir: str | Path, symbol: str) -> pd.DataFrame:
     out[RAW_CLOSE] = raw["close"].astype("float64").to_numpy()
     out.index.name = None
     return out
+
+
+def read_closes(pack_dir: str | Path, symbols) -> pd.DataFrame:
+    """Birçok sembolün düzeltilmiş kapanışı tek tabloda (gün × sembol; işlem yoksa boş), G-1500. Yıl dosyaları bir kez okunur:
+    600 hissede ~1 sn (sembol sembol okumak dakikalar sürer). Değerler `read_symbol`'ünkiyle aynıdır."""
+    pack_dir, wanted = Path(pack_dir), sorted(set(symbols))
+    parts = []
+    for year in price_years(pack_dir):
+        table = parquet_file.read(pack_dir / year_file(year), columns=["symbol", "date", "close"])
+        parts.append(table[table["symbol"].isin(wanted)])
+    if not parts:
+        return pd.DataFrame(index=pd.DatetimeIndex([]))
+    wide = pd.concat(parts, ignore_index=True).pivot(index="date", columns="symbol", values="close").astype("float64")
+    wide.index, wide.columns.name = pd.DatetimeIndex(wide.index).as_unit("ns"), None
+    wide.index.name = None
+    steps = parquet_file.read(pack_dir / FACTORS_FILE)
+    days = wide.index.to_numpy()
+    for symbol, own in steps[steps["symbol"].isin(wide.columns)].sort_values("date").groupby("symbol"):
+        at = pd.DatetimeIndex(own["date"]).as_unit("ns").to_numpy().searchsorted(days, side="right") - 1
+        wide[symbol] = wide[symbol].to_numpy() * own["factor"].to_numpy()[at.clip(min=0)]
+    return wide

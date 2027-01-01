@@ -10,7 +10,6 @@ import pytest
 from fastapi.testclient import TestClient
 from sahte_supabase import KEY, FakeSupabase
 
-from vela.causal import headline_log
 from vela.data import news_sync, pack, pack_sync, private_repo
 from vela.web import account_api
 from vela.web.app import create_app
@@ -130,7 +129,7 @@ def test_news_files_come_with_the_account_and_a_missing_one_is_a_404(client, clo
     cloud.private["contents/haberler.csv?ref=kayit/haberler"] = b"id,date"
     assert news_sync.default_get(news_sync.ARCHIVE_URL, news_sync.token()) == b"id,date"
     with pytest.raises(urllib.error.HTTPError) as error:
-        news_sync.default_get(headline_log.REMOTE_URL.format(name=headline_log.FILE), news_sync.token())
+        news_sync.default_get(f"{private_repo.REPO}contents/haber-olaylari.csv?ref=kayit/haber-olaylari", news_sync.token())
     assert error.value.code == 404
 
 
@@ -163,3 +162,37 @@ def test_link_to_an_unencrypted_address_is_refused():
             private_repo.get(pack_sync.RELEASE_URL, timeout=1)
     finally:
         private_repo.use_account(None)
+
+
+def test_new_member_gets_the_pack_only_after_approval(client, cloud, monkeypatch):
+    assert client.get("/api/hesap/uyelik").json() == {"onayli": None, "kod": None, "dogum": None}
+    assert client.post("/api/hesap/kayit", json={"eposta": "yeni@example.com", "sifre": "uzun-sifre",
+                                                 "dogum": "1990-05-04"}).status_code == 200
+    assert "onay bekliyor" in SYNC(force=True)["error"] and cloud.downloads == []
+    pack_info = client.get("/api/veri-guncelleme").json()["paket"]
+    assert pack_info["anahtar"] is False and pack_info["onay"] is True  # testler "pakete bağlı değil" notunu yazar
+    assert client.get("/api/news/archive").json()["missing"] == "onay"
+    started = threading.Event()
+    monkeypatch.setattr(pack_sync, "sync", lambda **options: started.set())
+    member = client.get("/api/hesap/uyelik").json()
+    assert member["onayli"] is False and len(member["kod"]) == 8 and not started.is_set()
+    cloud.waiting.clear()
+    assert client.get("/api/hesap/uyelik").json()["onayli"] is True and started.wait(5)  # beklemeden iner
+    assert SYNC(force=True)["error"] == ""
+    assert client.get("/api/veri-guncelleme").json()["paket"]["onay"] is False
+    cloud.failure = 500, {}
+    assert client.get("/api/hesap/uyelik").json() == {"onayli": None, "kod": None, "dogum": None}
+
+
+def test_page_asks_for_and_saves_a_missing_birthday(client, cloud):
+    form = {"eposta": "yeni@example.com", "sifre": "uzun-sifre"}
+    answer = client.post("/api/hesap/kayit", json=form)
+    assert answer.status_code == 400 and "Doğum tarihini yaz" in answer.json()["detail"]
+    assert client.post("/api/hesap/kayit", json={**form, "dogum": "1990-05-04"}).status_code == 200
+    assert client.get("/api/hesap/uyelik").json()["dogum"] == "1990-05-04"
+    cloud.birthdays = dict.fromkeys(cloud.birthdays)
+    assert client.get("/api/hesap/uyelik").json()["dogum"] is None
+    assert client.post("/api/hesap/dogum", json={"dogum": ""}).status_code == 400
+    assert client.post("/api/hesap/dogum", json={"dogum": "1985-01-02"}, headers={"Origin": "https://baska.example"}).status_code == 403
+    assert client.post("/api/hesap/dogum", json={"dogum": "1985-01-02"}).status_code == 200
+    assert client.get("/api/hesap/uyelik").json()["dogum"] == "1985-01-02"

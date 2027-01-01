@@ -1,46 +1,47 @@
-// Strateji fikirleri: test edilecek semboller (G-570, Yağız 12.12 "strateji fikirleri hisseler içinde yapılabilsin").
+// Strateji fikirleri: test edilecek semboller (G-570, 12.12 "strateji fikirleri hisseler içinde yapılabilsin").
 // Evren kutusunda hazır listeler (endeksler, Emtia, izleme listeleri) ve "Kendi seçimim" vardır. Kendi seçiminde
 // aramalı listeden tek tek hisse eklenir; seçim ve evren `vela.` anahtarlarıyla saklanır (kalici.js dosyaya yazar).
-// G-805 (Yağız 18.12): ayrı grupta "Endeksin kendisi": listenin hisseleri yerine endeksi tek sembol olarak test edilir.
-// G-806 (Yağız 18.12): "Varlık türüne göre" grubu: endeksler, emtialar, vadeliler sabit sepet olarak test edilir.
+// G-805 (18.12): ayrı grupta "Endeksin kendisi": listenin hisseleri yerine endeksi tek sembol olarak test edilir.
+// G-806 (18.12): "Varlık türüne göre" grubu: endeksler, emtialar, vadeliler sabit sepet olarak test edilir.
 // G-830: aynı seçici Parametre arama sekmesinde de kullanılır (`createSymbolPicker(önek)`: kimlikler `<önek>-evren`…,
 // saklama `vela.<önek>.evren` ve `vela.<önek>.semboller`).
-// Hisse listesi seçiliyken bugünkü üyelerin geçmişe taşındığı (sonuç iyimser) yazılır; üyelik geçmişi olan listede
-// (G-1032: S&P 500, DAX 40) hisselerin sadece endekste oldukları günlerde sayıldığı yazılır.
-// G-827 (Yağız 19.12 "hisseler, vadelilerin kendisini seçebilelim"): kendi seçimindeki sembol listesi varlık türüne
+// Hisse listesi seçiliyken "?"te bugünkü üyelerin geçmişe taşındığı (sonuç iyimser) yazar; üyelik geçmişi olan listede
+// (G-1032: S&P 500, DAX 40) hisselerin sadece endekste oldukları günlerde sayıldığı yazar.
+// G-827 (19.12 "hisseler, vadelilerin kendisini seçebilelim"): kendi seçimindeki sembol listesi varlık türüne
 // göre gruplu (Hisseler, Vadeliler, Endeksler, Emtialar, Döviz, Diğer); `=F` ile biten her sembol vadelidir.
 
 import { fetchAssetTypes, fetchSymbols, fetchUniverses } from './api.js';
-import { $, element } from './dom.js';
+import { $, element, tipMark } from './dom.js';
 import { isoDay } from './format.js';
 import { searchable } from './select-search.js';
 
 export const OWN_PICK = '__secim__';
 const ON_INDEX = '__endeks__:'; // G-805: listenin endeksinin kendisi (ör. `__endeks__:NASDAQ100` → ^NDX)
 const ASSET_TYPE = '__tur__:'; // G-806: varlık türü sepeti (ör. `__tur__:vadeliler`)
-const STOCK_NOTE = 'Liste bugünkü üyelerden oluşur: geçmişte endekste olmayıp sonradan yükselip giren şirketler '
-  + '(ör. NVDA) baştan sepette sayılır. Fikirler de al-tut da bu yüzden iyimser çıkar; tarafsız karşılaştırma için '
-  + 'varlık türünü ya da endeksin kendisini seç.';
+const STOCK_NOTE = 'Liste bugünkü üyelerdir; sonradan yükselip girenler (ör. NVDA) baştan sayılır, sonuç iyimser '
+  + 'çıkar. Tarafsız: varlık türü ya da endeks.';
 // G-1033: 2000 öncesi verisi olan endeksler (`vela.data.history`)
 const EARLY_NOTES = {
   '^GDAXI': "Veri 1987'den başlar; Ekim 1993'e kadar sadece kapanış fiyatı var.",
   '^NDX': "Veri 1985'ten başlar; 2000'e kadar açılış fiyatı güvenilir değil.",
+  '^GSPC': "Veri 1985'ten başlar; açılış fiyatı çoğu yıl bir önceki kapanıştır.",
+  '^FTSE': "Veri 1985'ten başlar.",
+  '^N225': "Veri 1985'ten başlar; 1988 başlarına kadar sadece kapanış fiyatı var.",
 };
-const PERFORMANCE_INDEXES = new Set(['^GDAXI', '^MDAXI']); // temettü dahil hesaplanan endeksler
+const PERFORMANCE_INDEXES = new Set(['^GDAXI', '^MDAXI', '^SDAXI', '^TECDAX', '^BVSP']); // temettü dahil hesaplanan endeksler
 const ASSET_NOTES = {
-  endeksler: 'Sepet sabittir (sonradan yükseleni seçme yanılgısı yok); her endeks eşit ağırlıklı, al-tut aynı '
-    + 'sepeti alıp tutmaktır. Fiyat endeksleridir: temettüler dahil değil; her endeks kendi para biriminde.',
-  emtialar: 'Sepet sabittir (sonradan yükseleni seçme yanılgısı yok); her emtia eşit ağırlıklı, al-tut aynı sepeti '
-    + 'alıp tutmaktır. Fiyatlar en yakın vadeli sözleşmedir: vade geçişindeki fark hesaba girmez.',
-  vadeliler: 'Sepet sabittir (sonradan yükseleni seçme yanılgısı yok): emtia ve endeks vadelileri eşit ağırlıklı, '
-    + 'al-tut aynı sepeti alıp tutmaktır. Fiyatlar en yakın vadeli sözleşmedir: vade geçişindeki fark ve kaldıraç '
+  endeksler: 'Sepet sabit; endeksler eşit ağırlıklı, al-tut aynı sepet. Fiyat endeksleri: temettü yok, her biri '
+    + 'kendi para biriminde.',
+  emtialar: 'Sepet sabit; emtialar eşit ağırlıklı, al-tut aynı sepet. Fiyat en yakın vadelidir: vade geçiş farkı '
     + 'hesaba girmez.',
+  vadeliler: 'Sepet sabit; vadeliler eşit ağırlıklı, al-tut aynı sepet. Fiyat en yakın vadelidir: vade geçiş farkı '
+    + 've kaldıraç hesaba girmez.',
 };
 const MAX_PICKED = 50; // sunucudaki sınırla aynı
 
 // G-827: kendi seçimindeki gruplar (sırasıyla) ve sembolün grubu.
-const SYMBOL_GROUPS = [['hisse', 'Hisseler'], ['vadeli', 'Vadeliler'], ['endeks', 'Endeksler'], ['emtia', 'Emtialar'],
-  ['doviz', 'Döviz'], ['diger', 'Diğer']];
+const SYMBOL_GROUPS = [['hisse', 'Hisseler'], ['vadeli', 'Vadeliler'], ['endeks', 'Endeksler'], ['fon', 'Fonlar'], ['emtia', 'Emtialar'],
+  ['doviz', 'Döviz'], ['kripto', 'Kripto'], ['diger', 'Diğer']];
 function symbolGroup(item) {
   if (item.symbol.endsWith('=F')) return 'vadeli';
   return SYMBOL_GROUPS.some(([key]) => key === item.asset_class) ? item.asset_class : 'diger';
@@ -52,9 +53,10 @@ export function createSymbolPicker(prefix, onChange = () => {}) {
   const node = (name) => $(`${prefix}-${name}`);
   const universeKey = `vela.${prefix}.evren`;
   const pickedKey = `vela.${prefix}.semboller`; // JSON dizi
-  const state = { picked: [], names: new Map(), loaded: false };
+  const state = { picked: [], names: new Map(), crypto: new Set(), loaded: false, borrowed: false }; // borrowed: gönderilen sonucun seçimi
 
   function save() {
+    if (state.borrowed) return; // G-1263: kullanıcının saklanan seçimi değişmez
     try {
       localStorage.setItem(universeKey, node('evren').value);
       localStorage.setItem(pickedKey, JSON.stringify(state.picked));
@@ -113,6 +115,7 @@ export function createSymbolPicker(prefix, onChange = () => {}) {
     }));
     for (const item of symbols) {
       state.names.set(item.symbol, item.name);
+      if (item.asset_class === 'kripto') state.crypto.add(item.symbol);
       const option = element('option', '', `${item.symbol} · ${item.name}`);
       option.value = item.symbol;
       groups.get(symbolGroup(item)).append(option);
@@ -129,26 +132,24 @@ export function createSymbolPicker(prefix, onChange = () => {}) {
     if (own) loadSymbolOptions();
     const note = node('endeks-notu');
     const option = select.selectedOptions[0];
-    let text = '';
+    const { gecmis: since, tahmin: estimated, endeks: index } = option?.dataset ?? {};
+    const lines = [];
     if (select.value.startsWith(ON_INDEX)) {
-      text = `Fikirler sadece ${option.dataset.endeks} üzerinde test edilir (tek sembol); al-tut da `
-        + `endeksi alıp tutmaktır. ${PERFORMANCE_INDEXES.has(option.dataset.endeks)
-          ? 'Endeks getiri endeksidir: temettüler dahil.' : 'Endeks fiyat endeksidir: temettüler dahil değil.'}`;
+      lines.push(`Fikirler sadece ${index} üzerinde test edilir (tek sembol); al-tut da `
+        + `endeksi alıp tutmaktır. ${PERFORMANCE_INDEXES.has(index)
+          ? 'Endeks getiri endeksidir: temettüler dahil.' : 'Endeks fiyat endeksidir: temettüler dahil değil.'}`, EARLY_NOTES[index]);
     } else if (select.value.startsWith(ASSET_TYPE)) {
-      text = ASSET_NOTES[select.value.slice(ASSET_TYPE.length)] ?? '';
-    } else if (option?.dataset.gecmis) {
-      text = `Her hisse sadece endekste olduğu günlerde sayılır (üyelik geçmişi ${isoDay(option.dataset.gecmis)} gününden beri). `
-        + 'Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.';
-      if (option.dataset.tahmin) { // G-995: BIST'in eski üyelikleri resmî liste değil
-        text = `Her hisse sadece endekste olduğu günlerde sayılır (üyelik geçmişi ${isoDay(option.dataset.gecmis)} gününden beri; `
-          + `${isoDay(option.dataset.tahmin)} öncesi tahmin). Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.`;
-      }
+      lines.push(ASSET_NOTES[select.value.slice(ASSET_TYPE.length)]);
+    } else if (since) {
+      lines.push('Her hisse sadece endekste olduğu günlerde sayılır.',
+        `${estimated ? `Üyelik geçmişi ${isoDay(since)} gününden beri; ${isoDay(estimated)} öncesi tahmin. ` // G-995: BIST'in eski üyelikleri resmî liste değil
+          : `Üyelik geçmişi ${isoDay(since)} gününden beri. `}Fiyatı bulunamayan eski üyeler eksiktir; sonuç bu yüzden biraz iyimser kalabilir.`);
     } else if (option?.dataset.hisse === '1') {
-      text = STOCK_NOTE;
+      lines.push(STOCK_NOTE);
     }
-    note.hidden = !text;
-    const early = select.value.startsWith(ON_INDEX) ? EARLY_NOTES[option.dataset.endeks] : null;
-    note.replaceChildren(text, ...(early ? [' ', element('span', '', early)] : []));
+    const shown = lines.filter(Boolean); // G-1851: açıklama yazı olarak durmaz, "?"in üzerine gelince okunur
+    note.hidden = !shown.length;
+    note.replaceChildren(...(shown.length ? [tipMark(...shown.map((text) => element('span', '', text)))] : []));
   }
 
   /** Evren kutusunu doldurur (bir kez) ve kayıtlı seçimi geri yükler. */
@@ -179,6 +180,7 @@ export function createSymbolPicker(prefix, onChange = () => {}) {
       option.value = universe.name;
       option.dataset.sayi = String(universe.tested ?? universe.count); // G-1032: eski üyeler de teste girer
       if (universe.stocks) option.dataset.hisse = '1';
+      if (universe.crypto) option.dataset.kripto = '1';
       if (universe.history_since) option.dataset.gecmis = universe.history_since;
       if (universe.history_estimated_until) option.dataset.tahmin = universe.history_estimated_until;
       lists.append(option);
@@ -210,6 +212,44 @@ export function createSymbolPicker(prefix, onChange = () => {}) {
     return { universe };
   }
 
+  /** Sayfadaki seçim, başka sayfanın `choose` işlevine verilecek biçimde (G-1642). */
+  function chosen() {
+    const universe = node('evren').value;
+    return universe === OWN_PICK ? { universe: '', symbols: [...state.picked] } : { universe, symbols: [] };
+  }
+
+  /** G-1263: gönderilen sonucun sembollerini seçer (saklanan seçime dokunmaz). Dönen işlev önceki seçimi geri koyar;
+   * semboller burada seçilemiyorsa (listesi yok, 50'den çok) `false`. */
+  function choose({ universe, symbols }) {
+    const select = node('evren');
+    const before = { value: select.value, picked: state.picked };
+    const options = [...select.options];
+    const option = options.find((o) => o.value === universe)
+      ?? (symbols.length === 1 && options.find((o) => o.dataset.endeks === symbols[0]));
+    if (option) select.value = option.value;
+    else if (symbols.length && symbols.length <= MAX_PICKED) {
+      select.value = OWN_PICK;
+      state.picked = [...symbols];
+    } else return false;
+    state.borrowed = true;
+    showPicker();
+    renderPicked();
+    return () => {
+      state.borrowed = false;
+      select.value = before.value;
+      state.picked = before.picked;
+      showPicker();
+      renderPicked();
+    };
+  }
+
+  /** Seçilen sembollerin hepsi kripto mu (G-1712: saatlik mum)? */
+  function onlyCrypto() {
+    const select = node('evren');
+    if (select.value !== OWN_PICK) return select.selectedOptions[0]?.dataset.kripto === '1';
+    return state.picked.length > 0 && state.picked.every((symbol) => state.crypto.has(symbol));
+  }
+
   /** Test edilecek sembol sayısı (G-906: süre tahmini). */
   function count() {
     const select = node('evren');
@@ -230,11 +270,16 @@ export function createSymbolPicker(prefix, onChange = () => {}) {
     });
   }
 
-  return { load, request, count, setup };
+  return { load, request, count, setup, choose, chosen, onlyCrypto };
 }
 
 // Strateji fikirleri sayfasının seçicisi (G-570).
-const research = createSymbolPicker('arastirma');
+let universeChanged = () => {};
+const research = createSymbolPicker('arastirma', () => universeChanged());
+export const onUniverseChange = (listener) => { universeChanged = listener; };
+export const { onlyCrypto } = research;
 export const loadUniverses = research.load;
 export const universeRequest = research.request;
 export const setupSymbolPicker = research.setup;
+export const chooseUniverse = research.choose;
+export const chosenUniverse = research.chosen;

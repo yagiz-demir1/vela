@@ -61,7 +61,7 @@ def test_former_members_are_those_whose_last_change_is_exit(tmp_path):
 def test_note_mentions_bias_before_recording_start(tmp_path):
     path = write_events(tmp_path / "e.csv", [])
     note = membership.survivorship_note("MDAX", pd.Timestamp("2015-01-01"), path=path)
-    assert "hayatta kalma" in note and membership.RECORDING_START in note
+    assert "hayatta kalma" in note and f"{pd.Timestamp(membership.RECORDING_START):%d.%m.%Y}" in note
     # G-360: uyarı ölçülen sapmayı söyler (S&P 500, 2006–2025: bugünkü üyeler yılda ~5–7 puan fazla gösterdi)
     assert "S&P 500" in note and "5–7 puan" in note and "Sharpe" in note
     assert membership.survivorship_note("Benim listem", pd.Timestamp("2015-01-01"), path=path) is None
@@ -102,8 +102,7 @@ def client(tmp_path, monkeypatch):
                 "lookahead": {s: lookahead_dates(strategy, frames[s]) for s in list(frames)[:1]}}
 
     app = create_app(source=lambda ticker, start, end: frame(ticker), store_root=tmp_path / "depo",
-                     results_db=tmp_path / "sonuc.sqlite", research_runner=runner,
-                     research_proposer=lambda keys: OneIdea())
+                     results_db=tmp_path / "sonuc.sqlite", research_runner=runner)
     return TestClient(app, base_url=BASE)
 
 
@@ -139,6 +138,74 @@ def test_user_list_has_no_membership_rule(client, tmp_path, monkeypatch):
     assert result.get("survivorship") is None
 
 
+# --- G-1160: toplu testin ve çapraz testin al-tut'u da sadece üyelik günlerinde ---------------------------------
+
+
+@pytest.mark.parametrize("assumptions", [{}, {"cash": "none"}, {"execution": "next_open"},
+                                         {"limits": "market", "costs": "market"}])
+def test_always_long_strategy_equals_buy_and_hold_on_an_index_list(client, assumptions):
+    """Her gün alımda kalan strateji al-tut'un kendisidir: endekse sonradan giren ya da çıkan sembolde de."""
+    response = client.post("/api/strategy/batch", json={
+        "code": ALWAYS, "universe": "BIST30", "cost_bps": 10, "cross": True, "assumptions": assumptions}, headers=OWN)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    rows = {row["symbol"]: row for row in result["rows"]}
+    assert {"GARAN.IS", "BINHO.IS"} <= set(rows)
+    for row in rows.values():
+        assert row["bench_total_return"] == pytest.approx(row["total_return"], rel=1e-9), row["symbol"]
+        assert row["bench_real_total_return"] == (row["real_total_return"] if row["real_total_return"] is None
+                                                  else pytest.approx(row["real_total_return"], rel=1e-9))
+    assert result["summary"]["beat"] == 0
+    # Fark yoksa çapraz test "geride" demez: eşitlik ne yenme ne yenilmedir
+    assert result["cross"]["verdict"] == "karisik" and result["cross"]["tied"] == result["cross"]["tested"]
+    assert result["cross"]["median_excess_return"] == pytest.approx(0, abs=1e-9)
+    assert any("al-tut da sadece" in note for note in result["notes"])
+
+
+def test_locked_exit_day_delays_buy_and_hold_too(client, monkeypatch):
+    """Çıkış günü taban kilitliyse strateji ertesi gün satar; al-tut da öyle (yoksa fark strateji başarısı sayılır)."""
+    prices = frame("BINHO.IS")
+    day = INDEX.get_loc(pd.Timestamp("2020-01-02"))
+    # G-1102: 02.01.2020'de günlük sınır %20 idi (13.03.2020'ye kadar): taban −%20
+    prices.iloc[day:, :4] *= 0.8 * prices["close"].iloc[day - 1] / prices["close"].iloc[day]
+    prices.iloc[day, :4] = prices["close"].iloc[day]  # bütün gün tabanda
+    original = frame
+    monkeypatch.setitem(globals(), "frame", lambda ticker: prices if ticker == "BINHO.IS" else original(ticker))
+    result = client.post("/api/strategy/batch", json={
+        "code": ALWAYS, "universe": "BIST30", "cost_bps": 0,
+        "assumptions": {"limits": "market", "cash": "none"}}, headers=OWN).json()
+    row = {r["symbol"]: r for r in result["rows"]}["BINHO.IS"]
+    sold_next_day = prices["close"].iloc[day + 1] / prices["close"].iloc[0] - 1
+    assert row["total_return"] == pytest.approx(sold_next_day, rel=1e-9)
+    assert row["bench_total_return"] == pytest.approx(sold_next_day, rel=1e-9)
+
+
+def test_symbol_that_was_never_a_member_in_the_period_is_not_counted(client, tmp_path, monkeypatch):
+    """Dönemde hiç üye olmayan hissede strateji de al-tut da sadece nakittir: çapraz testte eşitlik sayılmaz."""
+    events = write_events(tmp_path / "yeni.csv", ["2024-06-03,BIST30,GARAN.IS,giris"])  # fiyatlar 2023'te bitiyor
+    monkeypatch.setenv("VELA_UYELIK_DOSYASI", str(events))
+    rates = tmp_path / "faizler"
+    rates.mkdir()
+    (rates / "TRY.csv").write_text("date,annual_pct\n2015-01-01,8\n2018-09-14,24\n2021-01-01,17\n", encoding="utf-8")
+    monkeypatch.setenv("VELA_FAIZ_DIR", str(rates))
+    for cash in ("rate", "none"):
+        result = client.post("/api/strategy/batch", json={
+            "code": ALWAYS, "universe": "BIST30", "cross": True, "assumptions": {"cash": cash}}, headers=OWN).json()
+        row = {r["symbol"]: r for r in result["rows"]}["GARAN.IS"]
+        assert row["sharpe"] is None and row["bench_sharpe"] is None and row["beat"] is False
+        assert result["cross"]["skipped"] == 1 and result["cross"]["tested"] == len(result["rows"]) - 1
+
+
+def test_buy_and_hold_of_a_user_list_covers_the_whole_period(client, tmp_path, monkeypatch):
+    monkeypatch.setenv("VELA_IZLEME_DOSYASI", str(tmp_path / "liste.json"))
+    client.put("/api/watchlists/Benim", json={"symbols": ["GARAN.IS"]}, headers=OWN)
+    result = client.post("/api/strategy/batch", json={"code": ALWAYS, "universe": "Benim", "cost_bps": 0},
+                         headers=OWN).json()
+    close = frame("GARAN.IS")["close"]
+    assert result["rows"][0]["bench_total_return"] == pytest.approx(close.iloc[-1] / close.iloc[0] - 1, rel=1e-9)
+    assert not any("al-tut da sadece" in note for note in result["notes"])
+
+
 # --- G-1032: araştırma oturumu ve al-tut da o günün üyeleriyle ----------------------------------------------------
 
 
@@ -169,7 +236,7 @@ def test_stock_that_cannot_be_sold_on_the_exit_day_stays_until_it_is_sold():
     from vela.web.assumptions import Assumptions
     from vela.web.portfolio_measure import evaluate_universe
 
-    days = pd.bdate_range("2020-01-01", periods=8)
+    days = pd.bdate_range("2021-01-01", periods=8)  # G-1102: günlük sınırın %10 olduğu yıllar
 
     def bars(close):
         close = np.asarray(close, dtype=float)
@@ -186,16 +253,9 @@ def test_stock_that_cannot_be_sold_on_the_exit_day_stays_until_it_is_sold():
     assert result["benchmark"]["total_return"] == pytest.approx(0.95 - 1)
 
 
-class OneIdea:
-    model, usage = "sahte", {}
-
-    def propose(self, request, history, count):
-        return [] if history else [ALWAYS]
-
-
 def research_on(client, name):
     import time
-    started = client.post("/api/research/start", json={"request": "x", "universe": name, "budget": 1, "cost_bps": 0},
+    started = client.post("/api/research/start", json={"request": "x", "universe": name, "source": "yapay", "codes": [ALWAYS], "cost_bps": 0},
                           headers=OWN)
     assert started.status_code == 200, started.text
     for _ in range(600):
@@ -267,8 +327,8 @@ def test_lists_with_loaded_history_need_no_bias_note_after_history_start(tmp_pat
     assert membership.survivorship_note("SP500", pd.Timestamp("2005-01-03"), path=path) is None
     assert membership.survivorship_note("DAX40", pd.Timestamp("2005-01-03"), path=path) is None
     note = membership.survivorship_note("DAX40", pd.Timestamp("1995-01-02"), path=path)
-    assert "2000-01-01" in note and "hayatta kalma" in note  # geçmişten önce başlayan test yine uyarılır
-    assert "2026-12-07" in membership.survivorship_note("MDAX", pd.Timestamp("2005-01-03"), path=path)
+    assert "01.01.2000" in note and "hayatta kalma" in note  # geçmişten önce başlayan test yine uyarılır
+    assert "07.12.2026" in membership.survivorship_note("MDAX", pd.Timestamp("2005-01-03"), path=path)
 
 
 def test_former_members_since_and_missing_note(tmp_path):
@@ -386,9 +446,9 @@ def test_note_says_that_early_bist_membership_is_an_estimate(tmp_path):
     path = write_events(tmp_path / "e.csv", [])
     for index in ("BIST30", "BIST100"):
         assert membership.survivorship_note(index, pd.Timestamp("2005-01-03"), path=path) is None
-        assert "2000-01-01" in membership.survivorship_note(index, pd.Timestamp("1999-12-30"), path=path)
+        assert "01.01.2000" in membership.survivorship_note(index, pd.Timestamp("1999-12-30"), path=path)
         note = membership.estimate_note(index, pd.Timestamp("2017-06-30", tz="Europe/Istanbul"))
-        assert "tahmin" in note and "2017-07-01" in note
+        assert "tahmin" in note and "01.07.2017" in note
         assert membership.estimate_note(index, pd.Timestamp("2017-07-01")) is None
     assert membership.estimate_note("DAX40", pd.Timestamp("2001-01-02")) is None
     assert "tahmin" in membership.estimate_note("BIST100", pd.Timestamp("2000-01-04"))  # fiyatların ilk günü

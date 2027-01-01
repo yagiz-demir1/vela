@@ -4,6 +4,7 @@ Hesap testlerinde strateji aynı süreçte çalıştırılır (`in_process`, hı
 kendi testlerinde ölçülür.
 """
 
+import itertools
 import threading
 
 import numpy as np
@@ -11,6 +12,7 @@ import pandas as pd
 import pytest
 
 from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
+from vela.research import evaluate, store
 from vela.research.evaluate import evaluate_candidate
 from vela.research.session import final_test, run_session, session_summary
 from vela.research.store import create_session, get_session, list_candidates
@@ -277,3 +279,25 @@ def test_result_without_best_trades_is_empty_when_there_are_too_few_trades(frame
     assert result["metrics"]["trades"] <= 5
     assert result["without_best"] == {"count": 5, "trades": result["metrics"]["trades"], "total_return": None,
                                       "annual_return": None}
+
+
+def test_rounding_noise_is_a_tie_not_a_win(frames, monkeypatch):  # G-1366
+    result = evaluate_candidate(frames, positions_of(ALWAYS, frames), cost_bps=10)
+    noise = itertools.count()
+    real = evaluate._period_return
+    monkeypatch.setattr(evaluate, "_period_return", lambda *args: real(*args) + 1e-15 * (next(noise) % 2 == 0))
+    noisy = evaluate_candidate(frames, positions_of(ALWAYS, frames), cost_bps=10)
+    assert [w["strategy"] > w["benchmark"] for w in noisy["windows"]] == [True] * 3
+    assert [w["beat"] for w in noisy["windows"]] == [w["beat"] for w in result["windows"]] == [False] * 3
+
+
+def test_saved_candidates_are_counted_with_the_same_rule(tmp_path):  # G-1366: eski kayıt değişmez, okunurken düzelir
+    windows = [{"start": "1999-01-04", "end": "1999-12-30", "strategy": 1.02 + 1e-15, "benchmark": 1.02, "beat": True},
+               {"start": "2000-01-03", "end": "2000-12-29", "strategy": 0.1, "benchmark": -0.2, "beat": True}]
+    part = {"metrics": {}, "benchmark": {}, "windows": windows}
+    db = str(tmp_path / "s.sqlite")
+    session = store.create_session(db, "x", ["A"], "A", 1, 5.0)
+    saved = store.add_candidate(db, session, "eski", "kod", result={**part, "stats": {}, "lookahead": [], "alt": part})
+    for candidate in (store.get_candidate(db, saved), store.list_candidates(db, session)[0], store.brief_candidates(db, session)[0]):
+        for counted in (candidate["result"], candidate["result"]["alt"]):
+            assert [w["beat"] for w in counted["windows"]] == [False, True]

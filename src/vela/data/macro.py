@@ -6,7 +6,6 @@ sorgularda geleceğe bakma yanlılığı olmadan (as-of) erişim sağlar.
 
 from __future__ import annotations
 
-import io
 import os
 import re
 from functools import lru_cache
@@ -217,42 +216,3 @@ def list_series(macro_dir: str | os.PathLike | None = None) -> list[dict[str, An
 
         result.append(item)
     return result
-
-
-def parse_fred_csv(text: str, lag_days: int) -> pd.DataFrame:
-    """FRED CSV çıktısını doğrular ve yayın gecikmesiyle DataFrame'e dönüştürür."""
-    if lag_days < 0:
-        raise ValueError("lag_days sıfırdan küçük olamaz")
-
-    try:
-        raw = pd.read_csv(io.StringIO(text))
-    except Exception as exc:
-        raise ValueError(f"FRED verisi okunamadı: {exc}") from exc
-
-    if raw.shape[1] < 2 or raw.columns[0] != "observation_date":
-        raise ValueError("FRED verisi 'observation_date' sütunu ile başlamalıdır")
-
-    val_col = raw.columns[1]
-    # Eksik değerleri ('.' veya NaN) filtrele
-    raw = raw[raw[val_col] != "."].dropna(subset=[val_col, "observation_date"])
-
-    periods = pd.to_datetime(raw["observation_date"], errors="coerce")
-    raw = raw[periods.notna()].copy()
-    periods = periods.dropna()
-
-    values = pd.to_numeric(raw[val_col], errors="coerce")
-    valid_mask = values.notna()
-    periods = periods[valid_mask]
-    values = values[valid_mask]
-
-    published = periods + pd.to_timedelta(lag_days, unit="D")
-
-    res = pd.DataFrame({
-        "period": periods,
-        "value": values.astype(float),
-        "published": published,
-    }).reset_index(drop=True)
-
-    return res
-
-

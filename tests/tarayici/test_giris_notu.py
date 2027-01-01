@@ -57,56 +57,8 @@ def test_headlines_page_tells_what_is_missing_without_sign_in(app, no_access):
 def test_headlines_page_has_no_access_note_with_key(app, monkeypatch):
     monkeypatch.setenv(news_sync.TOKEN_NAME, "deneme")
     open_page(app, "basliklar")
-    app.page.wait_for_function("() => document.getElementById('basliklar-sayilar').innerText.includes('başlık')")
+    app.page.wait_for_function("() => document.getElementById('basliklar-tablosu').dataset.toplam !== undefined")
     assert not app.page.is_visible("#basliklar-giris")
-
-
-def test_chart_button_says_why_no_important_event_appears(app, no_access):
-    app.open("#THYAO.IS")
-    app.page.click("#arsiv-isaretleri")
-    app.page.wait_for_function("() => document.getElementById('durum').innerText.includes('giriş yap')")
-    assert app.problems == []
-
-
-def test_chart_stays_quiet_when_the_page_opens_with_marks_on(app, no_access):
-    """Seçim saklıdır: her açılışta aynı uyarı çıkmaz, sadece düğmeye basınca."""
-    app.page.add_init_script("try { localStorage.setItem('vela.haberler.arsivIsaretleri', '1'); } catch (e) {}")
-    with app.page.expect_response(lambda r: "/api/news/archive/marks" in r.url):
-        app.open("#THYAO.IS")
-    assert "giriş yap" not in app.page.inner_text("#durum")
-
-
-def test_chart_warning_goes_away_when_marks_are_switched_off(app, no_access):
-    app.open("#THYAO.IS")
-    app.page.click("#arsiv-isaretleri")
-    app.page.wait_for_function("() => document.getElementById('durum').innerText.includes('giriş yap')")
-    app.page.click("#arsiv-isaretleri")
-    app.page.wait_for_function("() => document.getElementById('durum').innerText === ''")
-
-
-def test_chart_warning_goes_away_when_the_archive_arrives(app, no_access):
-    app.open("#THYAO.IS")
-    answers = [{"days": [], "missing": "giris"}, {"days": []}]
-    app.page.route("**/api/news/archive/marks**", lambda route: route.fulfill(json=answers.pop(0)))
-    app.page.click("#arsiv-isaretleri")
-    app.page.wait_for_function("() => document.getElementById('durum').innerText.includes('giriş yap')")
-    app.page.click("#arsiv-isaretleri")
-    with app.page.expect_response("**/api/news/archive/marks**"):
-        app.page.click("#arsiv-isaretleri")
-    app.page.wait_for_function("() => document.getElementById('durum').innerText === ''")
-
-
-def test_chart_stays_quiet_when_marks_are_off_before_the_answer(app, no_access):
-    app.open("#THYAO.IS")
-    waiting = []
-    app.page.route("**/api/news/archive/marks**", lambda route: waiting.append(route))
-    with app.page.expect_request("**/api/news/archive/marks**"):
-        app.page.click("#arsiv-isaretleri")
-    app.page.click("#arsiv-isaretleri")
-    with app.page.expect_response("**/api/news/archive/marks**"):
-        waiting[0].fulfill(json={"days": [], "missing": "giris"})
-    app.page.wait_for_timeout(200)
-    assert "giriş yap" not in app.page.inner_text("#durum")
 
 
 def test_summary_is_read_again_when_settings_close(app, no_access):

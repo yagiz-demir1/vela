@@ -45,7 +45,7 @@ def counted(code):
 def test_strategy_runs_once_per_cut(code):
     strategy, calls = counted(code)
     lookahead_dates(strategy, prices())
-    assert calls["n"] <= 21, calls["n"]  # tam veri + 20 kesim (eski: 42)
+    assert calls["n"] <= 31, calls["n"]  # tam veri + 20 kesim + pozisyon değişimi için en çok 10 kesim (G-1091)
 
 
 def test_explicit_cuts_run_once_each():
@@ -74,9 +74,11 @@ def old_lookahead(strategy, frame, cuts):
 def test_found_days_match_the_old_check(code, seed):
     frame = prices(seed)
     cuts = np.unique(np.linspace(int(len(frame) * 0.3), len(frame), 20, dtype=int)).tolist()
-    found = lookahead_dates(compile_strategy(code), frame)
+    found = lookahead_dates(compile_strategy(code), frame, cuts=cuts)
     assert found == old_lookahead(compile_strategy(code), frame, cuts)
     assert bool(found) == (code != CLEAN)
+    # Kendi seçtiği kesimlerle (G-1064 ve G-1091 ek kesimleri dahil) en az aynı günleri bulur
+    assert set(found) <= set(lookahead_dates(compile_strategy(code), frame))
 
 
 def test_positions_from_signals_is_what_positions_returns():

@@ -87,6 +87,13 @@ def test_earnings_past_are_events_future_is_next(tmp_path):
     assert result["next_earnings"] == "2099-01-30"
 
 
+def test_earnings_hour_is_kept_when_known(tmp_path):
+    """G-1614: kapanıştan sonraki bilanço ertesi günün haberidir; gün başı (00.00) saatin bilinmediğini söyler."""
+    source = FakeSource(earn=earnings([("2024-05-02 16:00", 1.2, 1.3, 8.33), ("2024-02-01 00:00", 1.2, 1.3, 8.33)]))
+    unknown, known = by_type(ca.get_corporate_actions("AAPL", source=source, cache_dir=tmp_path), "bilanco")
+    assert known["at"] == "2024-05-02T20:00:00Z" and "at" not in unknown
+
+
 def test_events_sorted_by_date(tmp_path):
     result = ca.get_corporate_actions("AAPL", source=FakeSource(), cache_dir=tmp_path)
     dates = [e["date"] for e in result["events"]]
@@ -101,6 +108,13 @@ def test_missing_earnings_keeps_dividends_and_warns(tmp_path):
     assert len(by_type(result, "temettu")) == 1
     assert result["next_earnings"] is None
     assert "bilanço" in result["warning"].lower()
+
+
+def test_warning_does_not_leak_the_raw_error_text(tmp_path):
+    """G-1204: YKBNK'de kullanıcıya "Cannot infer dst time…" metni sızıyordu."""
+    source = FakeSource(earnings_error="Cannot infer dst time from 2025-11-02 01:00:00, try using the 'ambiguous' argument")
+    warning = ca.get_corporate_actions("THYAO.IS", source=source, cache_dir=tmp_path)["warning"]
+    assert "Cannot infer" not in warning and "bilanço" in warning.lower()
 
 
 def test_values_are_json_safe(tmp_path):
@@ -150,3 +164,17 @@ def test_implausible_dividend_is_flagged(tmp_path):
     result = ca.get_corporate_actions("AAPL", source=FakeSource(hist=hist), cache_dir=tmp_path)
     [div] = by_type(result, "temettu")
     assert div["yield_pct"] is None and div["suspect"] is True
+
+
+def test_record_without_dividend_yield_is_refreshed_at_once(tmp_path):  # G-1369
+    """G-1244 öncesi kayıtta temettü verimi yok: bir gün beklenmez; kaynağa ulaşılamazsa olaylar yine görünür."""
+    ca.get_corporate_actions("AAPL", source=FakeSource(), cache_dir=tmp_path)
+    path = tmp_path / "AAPL.json"
+    old = json.loads(path.read_text(encoding="utf-8"))
+    del old["dividend_yield"]
+    path.write_text(json.dumps(old), encoding="utf-8")
+
+    def down(symbol):
+        raise OSError("ağ yok")
+    assert ca.get_corporate_actions("AAPL", source=down, cache_dir=tmp_path) == old
+    assert "dividend_yield" in ca.get_corporate_actions("AAPL", source=FakeSource(), cache_dir=tmp_path)

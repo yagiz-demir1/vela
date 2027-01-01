@@ -1,0 +1,14 @@
+# G-1351/G-1352; `gece-bakimi.timer` başlatır. Kurulum: KURULUM.md. Günlük: journalctl -u gece-bakimi
+[Unit]
+Description=Sitenin gece guncellemesi ve yedegi
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# ADRES=https://... ve SURUM=v... (belirli bir sürümde kalmak için)
+EnvironmentFile=-/etc/adiutorius.env
+Environment=HOME=/root
+ExecStart=/usr/bin/python3 -I /opt/adiutorius/site/gece.py bakim
+NoNewPrivileges=true

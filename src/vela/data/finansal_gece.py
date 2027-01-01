@@ -49,6 +49,7 @@ from typing import Any
 from vela.data import fundamentals, fundamentals_pit, ariva_history
 from vela.data.atomic import atomic_write_text, atomic_write_with
 from vela.data.filenames import safe_stem
+from vela.data.turn import acquire_patiently, out_of_turn
 
 FILE = "bist-finansallar.json"
 MARKETS = ("bist", "abd", "diger")
@@ -185,7 +186,8 @@ def run(path: str | Path, symbols: Iterable[str], *, source: Source | None = Non
                     errors.append(exc)
                     raise
             try:
-                result = fundamentals_pit.load(symbol, cache_dir=work, source=watched, max_age_days=0)
+                result = fundamentals_pit.load(symbol, cache_dir=work, source=watched, max_age_days=0,
+                                               as_published=True)  # paket kaynağın sayısını taşır (G-1090)
             except Exception as exc:  # noqa: BLE001 (kaynak hatası, eski kayıt yok)
                 errors.append(exc)
             if errors:  # eski kayıt (varsa) olduğu gibi kalır
@@ -222,6 +224,22 @@ def _older_than(path: Path, delta: timedelta, now: datetime) -> bool:
     return not path.is_file() or now - datetime.fromtimestamp(path.stat().st_mtime) >= delta
 
 
+_PREPARED: dict[str, tuple[tuple[int, int], dict[str, Any]]] = {}  # dosya → (zaman ve boyut, semboller)
+
+
+def _prepared_symbols(path: Path) -> dict[str, Any]:
+    """Dosyadaki kayıtlar; dosya değişmedikçe bellekten (G-1110: endeksin her hissesinde 4 MB yeniden okunmasın)."""
+    try:
+        stat = path.stat()
+    except OSError:
+        return {}
+    stamp = (stat.st_mtime_ns, stat.st_size)
+    hit = _PREPARED.get(str(path))
+    if hit is None or hit[0] != stamp:
+        hit = _PREPARED[str(path)] = (stamp, read(path)["symbols"])
+    return hit[1]
+
+
 def prepared(symbol: str, cache_dir: str | Path, *, get: Callable[[str, str], bytes] | None = None,
              secret: str | None = None, now: datetime | None = None) -> dict[str, Any] | None:
     """Gece hazırlanmış kayıt (fundamentals_pit.load biçiminde) ya da None (dosya/anahtar/sembol yok)."""
@@ -229,7 +247,9 @@ def prepared(symbol: str, cache_dir: str | Path, *, get: Callable[[str, str], by
 
     cache_dir, now = Path(cache_dir), now or datetime.now()
     path, attempt = cache_dir / FILE, cache_dir / ATTEMPT_FILE
-    with _LOCK:
+    # G-1082: toplu okumada indirme (ağ) ve onu bekleyen kilit hesap sırasını tutmaz; yoksa bütün işçiler dururdu.
+    acquire_patiently(_LOCK)
+    try:
         if _older_than(path, timedelta(hours=PREPARED_HOURS), now) and \
                 _older_than(attempt, timedelta(minutes=RETRY_MINUTES), now):
             secret = secret or news_sync.token()
@@ -237,12 +257,16 @@ def prepared(symbol: str, cache_dir: str | Path, *, get: Callable[[str, str], by
                 cache_dir.mkdir(parents=True, exist_ok=True)
                 attempt.write_text(now.isoformat(timespec="seconds"), encoding="utf-8")
                 try:
-                    data = json.loads((get or news_sync.default_get)(PREPARED_URL, secret))
+                    with out_of_turn():
+                        raw = (get or news_sync.default_get)(PREPARED_URL, secret)
+                    data = json.loads(raw)
                     if isinstance(data.get("symbols"), dict):
                         atomic_write_text(path, json.dumps(data, ensure_ascii=False))
                 except Exception:  # noqa: BLE001 (ağ/biçim hatası: eski dosya ya da eski yol)
                     pass
-        item = read(path)["symbols"].get(symbol)
+        item = _prepared_symbols(path).get(symbol)
+    finally:
+        _LOCK.release()
     return item if isinstance(item, dict) and item.get("records") else None
 
 

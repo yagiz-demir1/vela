@@ -31,12 +31,12 @@ test('reportMarkdown: başlık, özet, notlar, tablolar ve kod sırayla', () => 
   assert.ok(!text.includes('## Boş'));
   assert.ok(text.includes('```python\ndef s(f, g, p):\n    return 1\n```'));
   assert.ok(text.indexOf('## Notlar') < text.indexOf('## Metrikler'));
-  assert.ok(text.includes('Adiutorius strateji testi raporu · 11.12.2026 06:00'));
+  assert.ok(text.includes('Velmast strateji testi raporu · 11.12.2026 06:00'));
   assert.ok(text.includes('yatırım tavsiyesi değildir'));
 });
 
 test('reportFileName: güvenli ad, sembol ve tarih', () => {
   assert.equal(reportFileName('Ortalama kesişimi / v2', 'THYAO.IS', '2026-12-11'),
-    'vela-rapor-ortalama-kesisimi-v2-THYAO.IS-2026-12-11.md');
-  assert.equal(reportFileName('', '^GSPC', '2026-12-11'), 'vela-rapor-strateji-GSPC-2026-12-11.md');
+    'velmast-rapor-ortalama-kesisimi-v2-THYAO.IS-2026-12-11.md');
+  assert.equal(reportFileName('', '^GSPC', '2026-12-11'), 'velmast-rapor-strateji-GSPC-2026-12-11.md');
 });

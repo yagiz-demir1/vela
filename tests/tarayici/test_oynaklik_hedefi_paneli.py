@@ -34,7 +34,7 @@ def test_vol_target_is_sent_and_summarised(app):
     app.page.fill("#risk-oynaklik", "500")
     app.page.click("#risk-tamam")
     assert "200" in app.page.inner_text("#risk-hata")
-    app.page.click("#risk-temizle")
-    app.page.click("#risk-tamam")
+    app.page.click("#risk-temizle")  # G-1172: kuralları kaldırır ve pencereyi kapatır ("Tamam" gerekmez)
+    assert not app.page.is_visible("#risk-penceresi")
     assert app.page.inner_text("#risk-ayarlari").strip() == "🛡 Risk"
     assert app.problems == []

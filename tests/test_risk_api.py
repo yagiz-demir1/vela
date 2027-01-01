@@ -79,3 +79,24 @@ def test_batch_applies_risk_per_symbol_and_limit_to_portfolio(make):
     assert body["summary"]["portfolio"] != plain["summary"]["portfolio"]
     assert body["risk"]["without"] == {key: plain["summary"]["portfolio"][key] for key in body["risk"]["without"]}
     assert any("portföy" in note.lower() and "düşüş" in note.lower() for note in body["notes"])
+
+
+def test_risk_box_counts_only_trades_before_the_halt():
+    """G-1097: düşüş sınırı işlemi durdurduktan sonraki girişler ve zarar kesler yapılmadı; kutuda sayılmaz."""
+    import numpy as np
+
+    from vela.web.risk_settings import RiskSettings, risk_summary
+
+    days = pd.bdate_range("2024-01-01", periods=12)
+    close = pd.Series([100, 101, 90, 100, 101, 102, 90, 100, 101, 90, 100, 101.0], index=days)
+    raw = pd.Series([1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 0.0], index=days)
+    _, info = apply_trade_rules(close, raw, pd.Series(0.05, index=days), None)
+    assert (info["trades"], info["stops"]) == (3, 3)
+    settings = RiskSettings(stop_pct=5, max_drawdown_pct=25)
+    whole = risk_summary(settings, info, None)
+    assert (whole["trades"], whole["stops"]) == (3, 3)
+    halted = risk_summary(settings, info, days[5])  # ikinci işlem sürerken durdu
+    assert (halted["trades"], halted["stops"]) == (2, 1)
+    sized = {**info, "entry_sizes": [1.0, 1.0, 0.2], "avg_size": 2.2 / 3}
+    assert risk_summary(settings, sized, days[5])["avg_size"] == 1.0  # durmadan sonraki küçük işlem ortalamaya girmez
+    assert np.isfinite(info["avg_size"])

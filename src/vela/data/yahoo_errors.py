@@ -16,9 +16,13 @@ from contextlib import contextmanager
 
 import pandas as pd
 
+from vela.data import closing
+from vela.data.turn import out_of_turn
+
 MESSAGES = {
     "network": "Yahoo'ya ulaşılamadı. İnternet bağlantısını kontrol edip yeniden deneyin.",
     "limit": "Yahoo istek sınırı doldu. Birkaç dakika sonra yeniden deneyin.",
+    "binance": "Binance arşivinden fiyat alınamadı. İnternet bağlantısını kontrol edip biraz sonra yeniden deneyin.",
     "other": "Yahoo beklenmeyen bir cevap verdi. Biraz sonra yeniden deneyin.",
 }
 _MISSING = ("delisted", "no price data", "no timezone", "yftzmissing", "yfpricesmissing", "yftickermissing", "yfinvalidperiod",
@@ -28,7 +32,7 @@ _NETWORK = ("connection", "timeout", "timed out", "resolve host", "curl:", "ssl"
 
 
 class SourceError(ValueError):
-    """Fiyat kaynağı cevap vermedi. `kind`: "network", "limit" ya da "other". Mesajda sembol yazmaz; onu çağıran ekler."""
+    """Fiyat kaynağı cevap vermedi. `kind`: "network", "limit", "binance" ya da "other". Mesajda sembol yazmaz; onu çağıran ekler."""
 
     def __init__(self, kind: str):
         super().__init__(MESSAGES[kind])
@@ -58,7 +62,7 @@ LONGEST_PAUSE = 300
 class LimitGate:
     """Yahoo istek sınırının ortak bekleme süresi (bütün iş parçacıkları)."""
 
-    def __init__(self, clock=time.monotonic, sleep=time.sleep):
+    def __init__(self, clock=time.monotonic, sleep=closing.sleep):
         self._clock, self._sleep, self._guard = clock, sleep, threading.Lock()
         self._until, self._pause = float("-inf"), 0
 
@@ -82,9 +86,10 @@ class LimitGate:
                 self._pause = 0
 
     def wait(self, deadline: float) -> bool:
-        """Beklemenin bitmesini bekler; süre `deadline`'a sığmıyorsa hiç beklemeden False."""
+        """Beklemenin bitmesini bekler; süre `deadline`'a sığmıyorsa hiç beklemeden, program
+        kapanıyorsa hemen False."""
         while (left := self.remaining()) > 0:
-            if self._clock() + left > deadline:
+            if closing.begun() or self._clock() + left > deadline:
                 return False
             self._sleep(left)
         return True
@@ -126,6 +131,11 @@ class _Collector(logging.Handler):
 
 def download(ticker: str, **options) -> pd.DataFrame:
     """`yfinance.download`, ama boş cevabın nedeni ağ ya da kaynak hatasıysa `SourceError`. İstek sınırında `gate`."""
+    with out_of_turn():  # G-1081: toplu işte sıra Yahoo beklenirken başkasına geçer (`data/turn.py`)
+        return _download_patiently(ticker, **options)
+
+
+def _download_patiently(ticker: str, **options) -> pd.DataFrame:
     end = deadline()
     while True:
         if gate.remaining() and (end is None or not gate.wait(end)):

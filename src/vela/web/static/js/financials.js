@@ -4,6 +4,11 @@
 import { locale } from './i18n.js';
 import { withPercent } from './format.js';
 
+// Eski kaydın yenisi için denemeler (saniye, bir öncekinden sonra); kaynak yanıt vermiyorsa sonra bırakılır.
+export const REFRESH_WAITS = [5, 10, 20, 40];
+// Dolara çevrilmiş tabloda milyar bu tutardan sonra yazılır: "0,6 milyar" yerine "598 milyon".
+export const DOLLAR_UNIT_FROM = 1e10;
+
 const CURRENCY_SYMBOLS = {
   TRY: '₺',
   USD: '$',
@@ -79,9 +84,9 @@ export function formatRatio(value, kind) {
 
 /**
  * Tablo satırları için ortak birim ve bölen belirler.
- * 'eps' satırı hesaplamaya katılmaz.
+ * 'eps' satırı hesaplamaya katılmaz. `largest`: en büyük birim; `billionFrom`: milyar bu tutardan sonra yazılır.
  */
-export function tableUnit(rows, currency) {
+export function tableUnit(rows, currency, largest = Infinity, billionFrom = 1e9) {
   let maxAbs = 0;
   for (const row of rows) {
     if (row.key === 'eps') continue;
@@ -95,8 +100,8 @@ export function tableUnit(rows, currency) {
 
   const symbol = CURRENCY_SYMBOLS[currency] || currency;
   
-  if (maxAbs >= 1e12) return { label: `trilyon ${symbol}`, divisor: 1e12 };
-  if (maxAbs >= 1e9) return { label: `milyar ${symbol}`, divisor: 1e9 };
+  if (maxAbs >= 1e12 && largest >= 1e12) return { label: `trilyon ${symbol}`, divisor: 1e12 };
+  if (maxAbs >= billionFrom) return { label: `milyar ${symbol}`, divisor: 1e9 };
   if (maxAbs >= 1e6) return { label: `milyon ${symbol}`, divisor: 1e6 };
   if (maxAbs >= 1e3) return { label: `bin ${symbol}`, divisor: 1e3 };
   

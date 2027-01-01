@@ -3,10 +3,13 @@
 // Sadece geliştirme dönemi (final testi tek sembolde yapılır); her sembol bir deneme sayılır.
 
 import { fetchUniverses, postStrategyBatch } from './api.js';
+import { chanceNote } from './chance-note.js';
 import { percent, decimal, tone, isoDay } from './format.js';
-import { $, element, card, statRow, setBoxStatus, fillUniverses } from './dom.js';
+import { $, element, card, statRow, setBoxStatus, fillUniverses, resultNote } from './dom.js';
 import { getAssumptions, assumptionsLabel } from './assumptions.js';
-import { getRisk, riskLabel, riskRow } from './risk.js';
+import { barLabel } from './bar-line.js';
+import { profitFactorText, worstBestText } from './trade-measures.js';
+import { getRisk, riskLabel, riskRow, ordersRow } from './risk.js';
 
 const UNIVERSE_KEY = 'vela.toplu.evren';
 const DEFAULT_UNIVERSE = 'BIST30';
@@ -36,7 +39,7 @@ export async function showBatchTab() {
 function renderSummary(result, costBps) {
   const { summary } = result;
   $('toplu-baslik').textContent = `${result.name} · ${result.universe} · Geliştirme dönemi `
-    + `${isoDay(result.start)} – ${isoDay(result.end)} · ${['market', 'liquidity'].includes(result.assumptions?.costs) ? '' : `${costBps} bps · `}${assumptionsLabel(result.assumptions)} · günlük`
+    + `${isoDay(result.start)} – ${isoDay(result.end)} · ${['market', 'liquidity'].includes(result.assumptions?.costs) ? '' : `${costBps} bps · `}${assumptionsLabel(result.assumptions)} · ${barLabel(result.timeframe)}`
     + (result.risk ? ` · ${riskLabel(result.risk.settings)}` : '');
   const beatTone = summary.beat * 2 > summary.tested ? 'yukari' : (summary.beat * 2 < summary.tested ? 'asagi' : '');
   $('toplu-ozet').replaceChildren(
@@ -45,6 +48,8 @@ function renderSummary(result, costBps) {
     card('Al-tut medyanı', decimal(summary.median_bench_sharpe)),
     card('Portföy getirisi', percent(summary.portfolio.total_return, true), tone(summary.portfolio.total_return)),
     card('Portföy Sharpe', decimal(summary.portfolio.sharpe)),
+    card('Portföy Sortino', decimal(summary.portfolio.sortino)), // G-1460
+    card('Portföy kâr faktörü', profitFactorText(summary.portfolio.profit_factor, summary.portfolio.hit_rate)),
     card('Al-tut portföyü', percent(summary.benchmark.total_return, true), tone(summary.benchmark.total_return)),
   );
   if (result.real) { // G-122: portföyün enflasyondan arındırılmış sonucu (veri varsa)
@@ -57,6 +62,7 @@ function renderSummary(result, costBps) {
     ]));
   }
   if (result.risk) $('toplu-ozet').append(riskRow(result.risk)); // kurallarsız değerler portföy özetidir
+  if (result.orders) $('toplu-ozet').append(ordersRow(result.orders)); // bütün sembollerin toplamı (G-1412)
 }
 
 function renderNotes(result) {
@@ -70,7 +76,7 @@ function renderNotes(result) {
   }
   // G-360: hayatta kalma uyarısı (bugünkü üyeler geçmişe uygulandı) belirgin kutuda.
   if (result.survivorship) notes.push(element('p', 'uyari-kutusu hayatta-kalma', result.survivorship));
-  for (const text of result.notes ?? []) if (text !== result.survivorship) notes.push(element('p', 'not', text)); // G-111: varsayım notları
+  for (const text of result.notes ?? []) if (text !== result.survivorship) notes.push(resultNote(text)); // G-111: varsayım notları
   if (result.real) {
     notes.push(element('p', 'not', `Reel getiri: ${result.real.title} ile enflasyondan arındırıldı `
       + `(veri ${isoDay(result.real.last_period)} dönemine kadar).`));
@@ -89,11 +95,13 @@ function renderNotes(result) {
     const listed = result.failed.map((symbol) => (reasons[symbol] ? `${symbol} (${reasons[symbol]})` : symbol));
     notes.push(element('p', 'not', `Test edilemeyen semboller: ${listed.join('; ')}`));
   }
+  const chance = chanceNote(result.chance, result.lookahead); // G-960: listenin portföyü tek deneme
+  if (chance) notes.push(element('p', chance.warning ? 'uyari-kutusu' : 'not', chance.text));
   notes.push(
-    element('p', 'not', '"Al-tut\'tan iyi": Sharpe oranı o sembolü alıp tutmaktan yüksek. Portföy: her gün pozisyondaki '
-      + 'sembollere eşit pay; al-tut portföyü: bütün sembollere eşit pay.'),
+    element('p', 'not', '"Al-tut\'tan iyi": Sharpe, alıp tutmaktan yüksek. Portföy: sembollere eşit pay, '
+      + 'pozisyonda olmayan pay nakitte; al-tut: eşit pay.'),
     element('p', 'not', `Final dönemi (${isoDay(result.cutoff)} ve sonrası) bu testte kullanılmadı. Ekrandan yapılan `
-      + `geliştirme denemesi: ${result.trials}. Deneme arttıkça şans eseri iyi sonuç bulma olasılığı artar.`),
+      + `geliştirme denemesi: ${result.trials ?? '?'}. Deneme arttıkça şans eseri iyi sonuç bulma olasılığı artar.`),
   );
   $('toplu-notlar').replaceChildren(...notes);
 }
@@ -112,7 +120,10 @@ function renderTable(result) {
       element('td', tone(row.bench_total_return), percent(row.bench_total_return, true)),
       element('td', row.beat ? 'iyi' : '', decimal(row.sharpe)),
       element('td', '', decimal(row.bench_sharpe)),
+      element('td', '', decimal(row.sortino)),
+      element('td', '', profitFactorText(row.profit_factor, row.hit_rate)),
       element('td', row.max_drawdown < 0 ? 'asagi' : '', percent(row.max_drawdown)),
+      element('td', '', worstBestText(row)),
       element('td', '', String(row.trades)),
     );
     tr.addEventListener('click', () => batch.onOpenSymbol(row.symbol));
@@ -126,7 +137,7 @@ function clearResult(message) {
   $('toplu-ozet').replaceChildren();
   $('toplu-notlar').replaceChildren();
   const cell = element('td', 'soluk-not', message);
-  cell.colSpan = 9;
+  cell.colSpan = 12;
   const row = element('tr');
   row.append(cell);
   $('toplu-tablosu').querySelector('tbody').replaceChildren(row);
@@ -152,7 +163,6 @@ async function run() {
     renderSummary(result, costBps);
     renderNotes(result);
     renderTable(result);
-    $('toplu-aciklama').hidden = true; // sonuç gelince yer açılır; aynı bilgi notlarda ve başlıkta var
     setStatus('', 'tamam');
   } catch (error) {
     clearResult('Toplu test yapılamadı.');

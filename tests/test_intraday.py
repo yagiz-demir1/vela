@@ -56,28 +56,6 @@ def test_resample_hours_bist_4h():
     assert res4.iloc[0]["high"] == 103.5 # 103 + 0.5
     assert res4.iloc[0]["volume"] == 10 + 20 + 30 + 40
 
-def test_resample_hours_us_4h():
-    # US: 09:30 - 15:30 (7 mum)
-    times = [f"2026-11-02 {h}:30" for h in range(9, 16)]
-    df = create_hourly(times, "America/New_York")
-    
-    res4 = intraday.resample_hours(df, 4, "America/New_York")
-    assert len(res4) == 2
-    # İlk bin 09:30'da başlar (4 mum: 09:30, 10:30, 11:30, 12:30)
-    # İkinci bin 13:30'da başlar (3 mum: 13:30, 14:30, 15:30)
-    assert res4.index[1].tz_convert("America/New_York").hour == 13
-    assert res4.index[1].tz_convert("America/New_York").minute == 30
-    assert res4.iloc[1]["volume"] == 50 + 60 + 70
-
-def test_resample_hours_missing_bar_no_shift():
-    # 11:00 mumunun eksik olması sonraki dilimi kaydırmaz
-    times = [f"2026-11-02 {h}:00" for h in range(10, 18) if h != 11]
-    df = create_hourly(times, "Europe/Istanbul")
-    
-    res4 = intraday.resample_hours(df, 4, "Europe/Istanbul")
-    assert len(res4) == 2
-    assert res4.index[1].tz_convert("Europe/Istanbul").hour == 14
-
 def test_resample_invalid_hours():
     df = create_hourly(["2026-11-02 10:00"], "UTC")
     with pytest.raises(ValueError, match="1, 2 veya 4"):

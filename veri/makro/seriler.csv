@@ -1,5 +1,5 @@
 name,title,unit,frequency,source,provider,code,lag_days,currency
-cpi_us,ABD TÜFE (mevsimsellikten arındırılmış),endeks,aylik,BLS (FRED: CPIAUCSL),fred,CPIAUCSL,45,USD
+cpi_us,ABD TÜFE (mevsimsellikten arındırılmış),endeks,aylik,BLS (CUSR0000SA0),bls,CUSR0000SA0,45,USD
 tufe_tr,Türkiye TÜFE,endeks,aylik,TÜİK (OECD),oecd,DSD_PRICES_COICOP2018@DF_PRICES_C2018_ALL/TUR.M.N.CPI.IX._T.N._Z,45,TRY
 cpi_de,Almanya TÜFE,endeks,aylik,Destatis (OECD),oecd,DSD_PRICES@DF_PRICES_ALL/DEU.M.N.CPI.IX._T.N._Z,45,EUR
 cpi_uk,Birleşik Krallık TÜFE,endeks,aylik,ONS (OECD),oecd,DSD_PRICES@DF_PRICES_ALL/GBR.M.N.CPI.IX._T.N._Z,45,GBP

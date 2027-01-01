@@ -1,0 +1,14 @@
+# G-1351/G-1352; `veri-paketi.timer` başlatır. Kurulum: KURULUM.md. Günlük: journalctl -u veri-paketi
+[Unit]
+Description=Sitenin veri paketini indirir
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# ADRES=https://... ve SURUM=v... (belirli bir sürümde kalmak için)
+EnvironmentFile=-/etc/adiutorius.env
+Environment=HOME=/root
+ExecStart=/usr/bin/python3 -I /opt/adiutorius/site/gece.py paket
+NoNewPrivileges=true

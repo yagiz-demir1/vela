@@ -147,23 +147,6 @@ def test_list_series_empty_and_populated(macro_dir):
     assert items[1]["last_period"] is None
 
 
-def test_parse_fred_csv_success_and_errors():
-    text = "observation_date,UNRATE\n2024-01-01,3.7\n2024-02-01,.\n2024-03-01,3.9\n"
-    df = macro.parse_fred_csv(text, lag_days=30)
-    assert len(df) == 2
-    assert df["period"].tolist() == list(pd.to_datetime(["2024-01-01", "2024-03-01"]))
-    assert df["value"].tolist() == [3.7, 3.9]
-    assert df["published"].tolist() == list(pd.to_datetime(["2024-01-31", "2024-03-31"]))
-
-    with pytest.raises(ValueError, match="lag_days"):
-        macro.parse_fred_csv(text, lag_days=-5)
-
-    with pytest.raises(ValueError, match="FRED"):
-        macro.parse_fred_csv("invalid,header\n1,2\n", lag_days=0)
-
-
-
-
 # --- G-1000: seri dosyaları değişmedikçe bellekten okunur ---
 
 def _count_file_reads(monkeypatch) -> list[str]:

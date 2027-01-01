@@ -1,12 +1,12 @@
-# Adiutorius
+# Velmast
 
-![Adiutorius logo](src/vela/web/static/logo.svg)
+![Velmast logo](src/vela/web/static/logo.svg)
 
-Adiutorius was called Vela until 12 December 2026 ("Vela" is a registered trademark for financial software in the US), and Strateji Laboratuvarı before that. An installed old Vela.exe switches to Adiutorius.exe by itself; its data folder is moved (G-414). The repository is still named `vela`; the old `strateji-lab` address is redirected by GitHub.
+Velmast was called Adiutorius until 24 December 2026, Vela until 12 December 2026 ("Vela" is a registered trademark for financial software in the US) and Strateji Laboratuvarı before that. A program still installed under an old name no longer updates by itself: close it, download `Velmast.exe` once and open it; it moves your records over (G-1540). The repository is still named `vela`; the old `strateji-lab` address is redirected by GitHub.
 
 ## What it is for
 
-Adiutorius is a Windows program that measures whether an investment idea **really worked on past data**. It gives no buy or sell advice and sends no orders. It shows whether a strategy rests on a real effect or on luck, using probabilities. The user interface is available in Turkish, English and German. Prices come from Yahoo Finance (delayed, personal use) and from official sources.
+Velmast is a Windows program that measures whether an investment idea **really worked on past data**. It gives no buy or sell advice and sends no orders. It shows whether a strategy rests on a real effect or on luck, using probabilities. The program opens in English; Turkish and German are in Settings → Language. Prices come from Yahoo Finance (delayed, personal use) and from official sources. The screenshots below use sample data.
 
 ### 1. Chart, indicators and strategy tests
 
@@ -16,7 +16,7 @@ Search for a symbol and open its candlestick chart. Indicators, drawing tools, T
 
 ### 2. Backtest (AI, templates or your own code)
 
-You type a request, for example "find trend-following strategies on commodities". An AI model writes candidate strategies and Adiutorius tests them on past data. Every trial is counted and the "good by luck" chance is measured over all trials together (Romano-Wolf test); the final period stays locked for a one-time final test.
+You type a request, for example "find trend-following strategies on commodities". An AI model writes candidate strategies and Velmast tests them on past data. Every trial is counted and the "good by luck" chance is measured over all trials together (Romano-Wolf test); the final period stays locked for a one-time final test.
 
 ![Backtest: candidates, Sharpe, chance test and decision](docs/ekran/strategy-ideas.png)
 
@@ -26,11 +26,11 @@ A strategy that looks good on one symbol may have fit it by chance. The cross te
 
 ![Cross test: list summary and symbol results](docs/ekran/cross-test.png)
 
-### 4. Relationship statistics (cause and effect)
+### 4. World events
 
-"What happens to Y after X?" is measured from similar past events: interest rates, oil, VIX or a news event against sectors and stocks, compared with ordinary days. The result is a reaction measure, not proof of causality and not investment advice. The screenshot uses sample data.
+A date ruler with 71 entries since 2001: wars, crises, trade disputes and elections in large countries. Click a title to read what happened, how long it lasted and how the most affected markets moved afterwards. The numbers show what happened after the event, not that the event caused it. The same events are marked on the chart.
 
-![Relationship statistics: past effect of an event on sectors](docs/ekran/relationship-statistics.png)
+![World events with the market move that followed](docs/ekran/events.png)
 
 ### 5. News archive
 
@@ -45,9 +45,9 @@ There is more: a screener (by formula or plain text), financials (ratios, quarte
 On Windows, once:
 
 1. **Find the latest version:** open the [latest release page](https://github.com/yagiz-demir1/vela/releases/latest). It always shows the newest version (every code change merged into the main branch publishes a new version automatically).
-2. **Download:** under **Assets** at the bottom of the page, click `Adiutorius.exe`. The `Vela.exe` in the list is a copy under the old name, kept so that old installations can switch over by themselves; for a new installation download `Adiutorius.exe`.
-3. **Open:** double-click the file. You do not need to install Python or anything else. If Windows says "Windows protected your PC", choose **More info → Run anyway** (the program is not signed). To check that your download is the published file, run `Get-FileHash Adiutorius.exe` in PowerShell and compare the result with the SHA-256 on the release page.
-4. On first launch the program installs itself into `%LOCALAPPDATA%\Programs\Adiutorius` and adds an **Adiutorius** shortcut to the desktop and the Start menu. Open it with that shortcut from then on.
+2. **Download:** under **Assets** at the bottom of the page, click `Velmast.exe`.
+3. **Open:** double-click the file. You do not need to install Python or anything else. If Windows says "Windows protected your PC", choose **More info → Run anyway** (the program is not signed). To check that your download is the published file, run `Get-FileHash Velmast.exe` in PowerShell and compare the result with the SHA-256 on the release page.
+4. On first launch the program installs itself into `%LOCALAPPDATA%\Programs\Velmast` and adds a **Velmast** shortcut to the desktop and the Start menu. Open it with that shortcut from then on.
 
 On every launch the program checks for a newer version and installs it by itself, so you do not need to download it again. The app opens in its own window and is reachable only from this computer. Close the window to quit.
 
@@ -60,14 +60,14 @@ git clone https://github.com/yagiz-demir1/vela.git
 bash vela/araclar/mac_linux.sh
 ```
 
-The first start installs the packages (a few minutes); use the second line for every later start. It also fetches the newest code. Stop the program with Ctrl+C. Data is kept in `~/.local/share/Adiutorius`.
+The first start installs the packages (a few minutes); use the second line for every later start. It also fetches the newest code. Stop the program with Ctrl+C. Data is kept in `~/.local/share/Velmast`.
 
 ## Uninstall
 
-- Delete the **Adiutorius** shortcut on the desktop and in the Start menu.
-- Delete the program: the `%LOCALAPPDATA%\Programs\Adiutorius` folder.
-- To delete the data as well (downloaded prices, watch lists, drawings, strategies, key file): the `%LOCALAPPDATA%\Adiutorius` folder. Copy what you want to keep somewhere else first (Settings → Backup can also be used).
-- The old folder-based version (until 13 December; it is no longer updated and no longer opens): delete the project folder you downloaded and the old desktop shortcut. On its first launch Adiutorius copies the data in that folder to its own folder; open Adiutorius once before deleting.
+- Delete the **Velmast** shortcut on the desktop and in the Start menu.
+- Delete the program: the `%LOCALAPPDATA%\Programs\Velmast` folder.
+- To delete the data as well (downloaded prices, watch lists, drawings, strategies, key file): the `%LOCALAPPDATA%\Velmast` folder. Copy what you want to keep somewhere else first (Settings → Backup can also be used).
+- The old folder-based version (until 13 December; it is no longer updated and no longer opens): delete the project folder you downloaded and the old desktop shortcut. On its first launch Velmast copies the data in that folder to its own folder; open Velmast once before deleting.
 
 ## Development and tests
 
@@ -90,17 +90,23 @@ Times are UTC (Berlin is +1 in winter, +2 in summer). None of them writes to the
 | Workflow | When | What it does |
 |---|---|---|
 | Tests | on every pull request and every push to the main branch | all tests (including browser and JavaScript tests) |
-| Windows program | when code is merged into the main branch; manual | builds `Adiutorius.exe`, tries it on Windows and publishes it as a release |
+| Windows program | when code is merged into the main branch; manual | builds `Velmast.exe`, tries it on Windows and publishes it as a release |
 | Mac and Linux start | proposals that touch the start script, packages or the launcher; manual | installs and starts the program with `araclar/mac_linux.sh` on a Mac and a Linux machine |
 | Index lists | weekdays 05:17 | reads index members from their sources; opens a proposal if something changed (never merges by itself) |
 | Symbol check (real data) | daily 06:23; when the symbol list or the data layer changes | does every symbol open with real data; known problems are in `.github/kontrol/bilinen_sorunlar.csv` |
 | Macro data and interest rates | Mondays and the 20th of the month, 06:23 | inflation, macro series, policy rates, geopolitical risk; opens a proposal if something changed |
-| Economic calendar | weekdays 06:41 and 18:41 | writes rate decisions and data releases to the `kayit/takvim` branch |
+| Economic calendar | weekdays 06:41 and 18:41 | writes rate decisions, data releases and BIST report days (KAP) to the `kayit/takvim` branch |
 | GDELT event counts | Mondays 07:41 | daily political event counts; opens a proposal if something changed |
 | Forward daily | weekdays 22:17 | appends the day's signal of the fixed strategies to the `kayit/ileri` branch (virtual portfolio) |
 | Data trigger | every 10 minutes | starts the due data job in the private `vela-veri` repository |
 | Backup | on every push and Sundays 04:23 | copies the main branch and the `kayit/` branches to the private backup repository |
 | Real data check | manual | separate trial |
+
+Topics of one day's world news, by hand (downloads ~140 MB of headlines from [The GDELT Project](https://www.gdeltproject.org), reads no prices):
+
+```bash
+python -m vela.causal.news_day 2026-12-16
+```
 
 ## Usage
 
@@ -112,19 +118,21 @@ The web interface (chart, watch list; similar to TradingView):
 python -m vela.web          # opens http://127.0.0.1:8000; reachable only from this computer
 ```
 
-On Windows, the installed Adiutorius opens the same interface in its own window.
+On Windows, the installed Velmast opens the same interface in its own window.
 
 ### Backtest
 
-The "Backtest" tab (named "Strategy ideas" before 19.12) opens the research page. You write the request (for example "find trend-following strategies on BIST30"); Gemini writes candidate strategies. Each candidate is tested only on the development period. The final period is opened once per candidate.
+The "Backtest" tab tests your own strategy, the ready-made templates, or ideas written by your own AI program. Every candidate is tested only on the development period; the final period is opened once per candidate.
 
-You add the Gemini key yourself; the key stays on your computer and never enters the repository:
+Velmast calls no AI model itself and asks for no API key. You connect the AI program you already use (Claude Code, Gemini CLI, Codex, Cursor or another MCP client):
 
-1. Get a free key from [Google AI Studio](https://aistudio.google.com/apikey).
-2. Paste it in Settings → AI → "Save". It is checked with Google and written to `anahtarlar.env` in `%LOCALAPPDATA%\Adiutorius` (the repository folder when running from source).
-3. Optional: so that a paid key is used when the free quota runs out, add the line `GEMINI_UCRETLI_API_KEY=...` to that file.
+1. Settings → Integrations → "Connect your AI". Velmast writes the connection into that program's settings; the link works while Velmast is open, only on this computer.
+2. Backtest → "With AI": write what you are looking for and press "Copy request".
+3. Paste it into your AI program. It writes the strategies, tests them through Velmast, and the results open on the page.
 
-News archive (optional): so that Causality → "Update headlines" also downloads the hourly headline archive from the private `vela-veri` repository, paste a data key in Settings → Data → "Save key" (it is checked and written to the same file; the data pack with prices and financials then downloads too). Create the key at GitHub → Settings → Developer settings → Fine-grained tokens, only for the `vela-veri` repository and with the "Contents: Read-only" permission.
+The Screener's "describe it in words" row works the same way: the AI program answers with a formula to paste.
+
+News archive (optional): so that News → "Update headlines" also downloads the hourly headline archive from the private `vela-veri` repository, paste a data key in Settings → Data → "Save key" (it is checked and written to the same file; the data pack with prices and financials then downloads too). Create the key at GitHub → Settings → Developer settings → Fine-grained tokens, only for the `vela-veri` repository and with the "Contents: Read-only" permission.
 
 ---
 

@@ -1,17 +1,21 @@
 """Saatlik veri indirme, saklama ve mum üretme modülü (G-076)."""
 
+import numpy as np
 import pandas as pd
-from vela.data import yahoo_errors
+from vela.data import binance, yahoo_errors
 from vela.data.symbols import get_symbol
-from vela.data.store import write_prices, read_prices
+from vela.data.store import read_prices, store_path, write_prices
 
-def load_hourly(symbol, source=None) -> pd.DataFrame:
+def load_hourly(symbol, source=None, since=None) -> pd.DataFrame:
     """yfinance üzerinden veya verilen kaynaktan saatlik veriyi indirir ve normalize eder.
 
-    Varsayılan kaynak yfinance: period="730d", interval="1h", auto_adjust=True.
+    Varsayılan kaynak yfinance: period="730d", interval="1h", auto_adjust=True. Kriptoda Binance arşivi (G-1471); `since`: depodaki
+    son mum, arşivden sadece o gün ve sonrası istenir.
     """
     if source is None:
         def fetch(s):
+            if binance.is_crypto(s):
+                return binance.fetch_hourly(s, since)
             return yahoo_errors.download(s, period="730d", interval="1h", auto_adjust=True)
         source = fetch
     
@@ -58,32 +62,16 @@ def resample_hours(df: pd.DataFrame, hours: int, timezone: str) -> pd.DataFrame:
     if df.empty:
         return df.copy()
     
-    # Yerel saat diliminde gruplama yap
-    local_df = df.copy()
-    local_df.index = local_df.index.tz_convert(timezone)
-    
-    # Gün bazında grupla (günler arası birleştirme yok)
-    results = []
-    for _, day_df in local_df.groupby(local_df.index.date):
-        # Gruplar o günün ilk mumunun saatinden başlar (origin="start")
-        # pandas 3.0+ 'h' bekliyor olabilir, 'H' yerine 'h' kullanıyoruz
-        resampled = day_df.resample(f"{hours}h", origin="start", label="left").agg({
-            "open": "first",
-            "high": "max",
-            "low": "min",
-            "close": "last",
-            "volume": "sum"
-        }).dropna(subset=["close"])
-        results.append(resampled)
-    
-    if not results:
-        return pd.DataFrame(columns=df.columns)
-        
-    out = pd.concat(results)
-    out.index.name = "date"
+    # Yerel gün bazında gruplanır (günler arası birleştirme yok); gruplar o günün ilk mumunun saatinden başlar. G-1471:
+    # bütün günler tek geçişte (önce günün her biri ayrı `resample` idi: 3.400 günlük kriptoda 5 sn).
+    df = df.sort_index()
+    days = df.index.tz_convert(timezone).tz_localize(None).normalize()
+    first = pd.Series(df.index, index=df.index).groupby(days).transform("first")
+    width = pd.Timedelta(hours=hours)
+    label = pd.DatetimeIndex(first + (df.index - first) // width * width, name="date")
+    out = df.groupby(label).agg({"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum"})
     # Mumun zamanı dilimdeki ilk mumun zamanıdır (UTC)
-    out.index = out.index.tz_convert("UTC")
-    return out
+    return out.dropna(subset=["close"]).tz_convert("UTC")
 
 def update_hourly_store(symbols: list[str], source=None, root=None) -> dict:
     """Sembolleri indirir, birleştirir ve 1h, 2h, 4h dilimlerini depoya yazar."""
@@ -98,15 +86,15 @@ def update_hourly_store(symbols: list[str], source=None, root=None) -> dict:
             if not tz:
                 raise ValueError(f"{symbol} için timezone bilgisi eksik.")
             
-            # Yeni veriyi indir
-            new_1h = load_hourly(symbol, source=source)
-            
             # Mevcut 1 saatlik veriyi oku
             try:
                 old_1h = read_prices(symbol, timeframe="1h", root=root)
             except (FileNotFoundError, ValueError, KeyError):
                 old_1h = pd.DataFrame()
             
+            # Yeni veriyi indir
+            new_1h = load_hourly(symbol, source=source, since=None if old_1h.empty else old_1h.index[-1])
+
             # Birleştir (yeni değerler eskilerin üzerine yazar)
             if not old_1h.empty:
                 # store'dan gelen index adı 'date' olabilir, timezone UTC olmalı
@@ -132,6 +120,58 @@ def update_hourly_store(symbols: list[str], source=None, root=None) -> dict:
             
     return {"yazilan": written, "hatalar": errors}
 
-def read_hourly(symbol: str, timeframe: str = "1h", root=None) -> pd.DataFrame:
-    """Depodan saatlik veriyi okur."""
-    return read_prices(symbol, timeframe=timeframe, root=root)
+def read_hourly(symbol: str, timeframe: str = "1h", root=None, read_daily=None) -> pd.DataFrame:
+    """Depodan saatlik veriyi okur. `read_daily(sembol)` → (temiz günlük tablo, notlar) verilirse ve depoda günlük veri
+    varsa mumlar günlüklerle aynı düzeltmededir (`like_daily`)."""
+    hourly = read_prices(symbol, timeframe=timeframe, root=root)
+    if read_daily is None or not store_path(symbol, "1d", root=root).is_file():
+        return hourly
+    return like_daily(hourly, read_daily(symbol)[0], get_symbol(symbol))
+
+
+DIVIDEND_STEP = 5e-4  # düzeltme oranı (düzeltilmiş / ham kapanış) günden güne bu kadar değişirse arada temettü ya da bölünme var
+LAST_STEP = 0.02      # son temettüden sonraki fark bundan küçükse kapanış seansı farkıdır; büyükse günlük dosya bölünmeden eskidir
+WICK = 0.02           # günlük aralığın bu kadar dışına taşan saatlik fiyat hatalı sayılır
+
+
+def _daily_scale(own_close: pd.Series, daily: pd.DataFrame) -> pd.Series | None:
+    """Gün → günlük fiyat / saatlik fiyat. İki temettü arasında sabittir: o aralıktaki günlerin ortancası alınır.
+    Bugünkü fiyatlar tutmuyorsa None: bölünmeden önce inmiş günlük dosya bütün grafiği 10 kat büyütürdü."""
+    ratio = daily["close"].reindex(own_close.index) / own_close
+    step = pd.Series(0, index=daily.index)
+    if "raw_close" in daily:
+        step = ((daily["close"] / daily["raw_close"]).pct_change(fill_method=None).abs() > DIVIDEND_STEP).cumsum()
+    part = step.reindex(own_close.index, method="ffill").fillna(0)
+    scale = ratio.groupby(part).transform("median")
+    last = part == part.iloc[-1]
+    if abs(scale.iloc[-1] - 1.0) >= LAST_STEP:
+        return None
+    scale[last] = 1.0
+    return scale.fillna(1.0)
+
+
+def like_daily(hourly: pd.DataFrame, daily: pd.DataFrame, info: dict) -> pd.DataFrame:
+    """Saatlik mumlar günlüklerle aynı düzeltmede ve hatalı fitiller günün aralığına çekilmiş (G-1244).
+
+    Yahoo saatlikte temettü düzeltmesi yapmıyor: 7203.T 2024 başında günlükten %8 yukarıdaydı, günlük grafikte çizilen
+    çizgi saatlikte yanlış yerde duruyordu. Fitil: BARC.L 17.12.2026'da 293,4 (günün düşüğü 386,4). Son gün kırpılmaz
+    (günlük mum gün içinde eski olabilir). Döviz ve emtiada gün sınırları farklı olduğundan dokunulmaz."""
+    if hourly.empty or daily.empty or info.get("asset_class") not in ("hisse", "endeks", "fon"):
+        return hourly
+    index = pd.DatetimeIndex(daily.index)
+    daily = daily.set_axis((index.tz_localize(None) if index.tz is not None else index).normalize())
+    daily = daily[~daily.index.duplicated(keep="last")].sort_index()
+    days = hourly.index.tz_convert(info["timezone"]).tz_localize(None).normalize()
+    own_close = hourly["close"].groupby(days).last()
+    scale = _daily_scale(own_close, daily)
+    if scale is None:
+        return hourly
+    scale = scale.reindex(days).to_numpy()
+    prices = ["open", "high", "low", "close"]
+    values = hourly[prices].to_numpy(float) * scale[:, None]
+    known = daily[(daily["high"] > daily["low"]) & (daily.index < daily.index[-1])].reindex(days)
+    low, high = (known[name].to_numpy(float)[:, None] for name in ("low", "high"))
+    values = np.where(values < low * (1 - WICK), low, np.where(values > high * (1 + WICK), high, values))
+    result = hourly.copy()
+    result[prices] = values
+    return result

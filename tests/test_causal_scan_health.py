@@ -169,3 +169,19 @@ def test_a_refused_batch_job_is_written_in_the_run_log(tmp_path):
                                    "batch": {"error": "QuotaExhausted: kota doldu"}})
     frame = pd.read_csv(tmp_path / scan_health.RUN_FILE, dtype=str, keep_default_na=False)
     assert frame.loc[0, "status"] == "bekliyor" and "kota" in frame.loc[0, "error"]
+
+
+def test_status_lists_every_feed_and_the_last_runs(tmp_path):
+    """G-1990: sorunsuz kaynak da okuma geçmişiyle listededir; günlüğe henüz yazılmamış süren tarama da sayılır."""
+    state = _scans([{"bir": _ok(newest=T0), "iki": _bad()}] * 7)
+    scan_health.save(tmp_path, {**state, "last": {"time": "2026-12-13T04:00:00Z", "scanned": 80, "new": 3}})
+    scan_health.log_run(tmp_path, {"time": "2026-12-12T20:00:00Z", "scanned": 90, "new": 4})
+    scan_health.log_run(tmp_path, {"time": "2026-12-13T00:00:00Z", "error": "Unreadable: ağ yok"})
+    status = scan_health.status(tmp_path)
+    good, bad = status["sources"]
+    assert good["code"] == "bir" and good["status"] == "tamam" and good["reads"] == "1" * 7 and good["last_ok"]
+    assert bad["status"] == "hata" and bad["reads"] == "0" * 7 and bad["since"]
+    assert status["runs"] == [{"time": "2026-12-12T20:00:00Z", "scanned": 90, "new": 4},
+                              {"time": "2026-12-13T04:00:00Z", "scanned": 80, "new": 3}]
+    scan_health.log_run(tmp_path, {"time": "2026-12-13T04:00:00Z", "scanned": 80, "new": 3})
+    assert len(scan_health.status(tmp_path)["runs"]) == 2  # günlüğe yazılınca iki kez sayılmaz

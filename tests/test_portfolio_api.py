@@ -74,7 +74,7 @@ def test_two_strategies_share_one_account(make):
     assert body["period"] == "gelistirme" and body["cutoff"] == "2024-01-01"
 
 
-def test_portfolio_only_sees_the_development_period_and_counts_each_strategy_as_a_trial(make):
+def test_portfolio_only_sees_the_development_period_counts_trials_and_a_sleeve_matches_the_batch_summary(make):
     client, seen, db = make()
     body = post(client, [{"code": MA, "universe": "Bankalar"}, {"code": MA_LONG, "universe": "Bankalar"}]).json()
     assert len(seen["last_dates"]) == 2 and max(seen["last_dates"]) < pd.Timestamp("2024-01-01")
@@ -82,11 +82,7 @@ def test_portfolio_only_sees_the_development_period_and_counts_each_strategy_as_
     assert body["trials"] == count_trials(str(db), "gelistirme", source="ekran") == 2
     assert count_trials(str(db), "final") == 0
 
-
-def test_a_sleeve_alone_matches_the_batch_portfolio_summary(make):
-    """Kolun tek başına sonucu, aynı listede toplu testin portföy özetiyle aynı (aynı hesap)."""
-    client, seen, db = make()
-    body = post(client, [{"code": MA, "universe": "Bankalar"}, {"code": MA_LONG, "universe": "Bankalar"}]).json()
+    # Kolun tek başına sonucu, aynı listede toplu testin portföy özetiyle aynı (aynı hesap).
     batch = client.post("/api/strategy/batch", json={"code": MA, "universe": "Bankalar", "cost_bps": 10},
                         headers=OWN).json()
     sleeve = body["sleeves"][0]["metrics"]
@@ -163,3 +159,22 @@ def test_portfolio_warms_a_process_for_each_remaining_strategy(make, tmp_path, m
     assert response.status_code == 200, response.text
     assert calls == [2, 1]
     assert sandbox._extra == []
+
+
+@pytest.mark.parametrize("currency", ["local", "USD"])
+def test_sleeve_order_does_not_change_a_mixed_currency_account(make, currency, tmp_path, monkeypatch):
+    """G-1400: kolların yeri değişince sonuç değişiyordu; her kol tek başına testindeki gibi kendi faizini kazanır."""
+    for code, annual in (("USD", 2), ("TRY", 20)):
+        (tmp_path / f"{code}.csv").write_text(f"date,annual_pct\n2010-01-01,{annual}\n", encoding="utf-8")
+    monkeypatch.setenv("VELA_FAIZ_DIR", str(tmp_path))
+    client, _, _ = make()
+    sleeves = [{"code": MA, "symbol": "^NDX"}, {"code": MA_LONG, "symbol": "GARAN.IS"}]
+    assumptions = {"cash": "rate", "currency": currency}
+    first = post(client, sleeves, assumptions=assumptions).json()
+    second = post(client, sleeves[::-1], assumptions=assumptions).json()
+    assert first["portfolio"] == pytest.approx(second["portfolio"])
+    assert first["benchmark"] == pytest.approx(second["benchmark"])
+    assert [s["metrics"] for s in first["sleeves"]] == [pytest.approx(s["metrics"]) for s in second["sleeves"][::-1]]
+    alone = client.post("/api/strategy/test", json={"code": MA, "symbol": "^NDX", "cost_bps": 10, "assumptions": assumptions},
+                        headers=OWN).json()
+    assert first["sleeves"][0]["metrics"]["total_return"] == pytest.approx(alone["metrics"]["total_return"])

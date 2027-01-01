@@ -140,3 +140,11 @@ def test_japan_release_time_moves_to_previous_utc_day():
         "2026-11-19", "23:30", "2.3", "2.1")
     upcoming = by_id["jp_tufe:2026-11"]
     assert (upcoming["date"], upcoming["actual"]) == ("2026-12-17", "")  # henüz açıklanmadı
+
+
+def test_same_day_banks_do_not_wait_ten_days_for_a_hold():
+    """G-1196: Fed, BoE ve TCMB kararı en geç ertesi iş günü seride görünür; sabit bırakılan karar 10 gün "bekleniyor" kalmasın."""
+    series = {"2026-12-09": 36.0, "2026-12-10": 36.0, "2026-12-14": 36.0}
+    rows = cf.meeting_rows("tcmb_faiz", ["2026-12-10"], series, today="2026-12-23")
+    assert rows[0]["actual"] == "36" and rows[0]["previous"] == "36"
+    assert cf.meeting_rows("ecb_faiz", ["2026-12-10"], series, today="2026-12-23")[0]["actual"] == ""  # ECB: 10 gün

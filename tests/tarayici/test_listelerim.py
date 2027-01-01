@@ -101,6 +101,19 @@ def test_delete_needs_two_presses(app):
     assert app.problems == []
 
 
+def test_deleted_list_leaves_no_trace_in_the_tab_setting(app):
+    """G-1204: silinen listenin anahtarı `vela.listeSekmeleri`'nde kalıyordu."""
+    app.open()
+    app.page.evaluate("localStorage.setItem('vela.listeSekmeleri', JSON.stringify(['BIST30']))")
+    create_list(app, "Geçici")
+    assert "kullanici:Geçici" in app.page.evaluate("localStorage.getItem('vela.listeSekmeleri')")
+    app.page.click("#listeyi-sil")
+    app.page.click("#listeyi-sil")
+    app.page.wait_for_selector(f"{CHIPS} button:text-is('Geçici')", state="detached")
+    assert "Geçici" not in app.page.evaluate("localStorage.getItem('vela.listeSekmeleri')")
+    assert app.problems == []
+
+
 def test_save_error_keeps_server_state(app):
     app.open()
     create_list(app, "Hatalı")

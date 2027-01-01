@@ -112,8 +112,10 @@ def test_cache_file_is_read_once_per_process_and_reread_after_change(tmp_path, m
         return pd.DataFrame({"open": part, "high": part, "low": part, "close": part, "volume": 1000})
 
     reads = []
-    real_read_csv = pd.read_csv
-    monkeypatch.setattr(loader.pd, "read_csv", lambda *a, **k: reads.append(a[0]) or real_read_csv(*a, **k))
+    # G-1081: önbellek dosyasını diskten okuyan tek işlev sayılır. Önce `pd.read_csv` sayılıyordu: dosya artık Arrow ile
+    # okunuyor, ayrıca sembol kataloğunun okunması da sayıya giriyordu (test tek başına çalışınca düşüyordu).
+    real_parse = loader._parse_cache_csv
+    monkeypatch.setattr(loader, "_parse_cache_csv", lambda path: reads.append(path) or real_parse(path))
 
     load_prices("Y", "2020-01-01", "2021-01-01", source=source, cache_dir=str(tmp_path))  # kaynaktan, dosya yazılır
     first = load_prices("Y", "2020-01-01", "2021-01-01", source=source, cache_dir=str(tmp_path))

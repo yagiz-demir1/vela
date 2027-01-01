@@ -86,8 +86,8 @@ def test_check_shows_events_and_badge(app):
         "(n) => [...document.querySelectorAll('#alarm-olaylari tbody tr')].filter((r) => r.children.length === 3).length === n",
         arg=len(expected))
     event = app.page.locator(EVENTS).nth(0).inner_text()
-    assert "AAPL" in event and expected[-1] in event  # en yeni üstte
-    assert "2026-11-27" in app.page.locator(ROWS).nth(0).inner_text()  # son kontrol günü
+    assert "AAPL" in event and ".".join(reversed(expected[-1].split("-"))) in event  # en yeni üstte
+    assert "27.11.2026" in app.page.locator(ROWS).nth(0).inner_text()  # son kontrol günü
     # Sayfa açıkken olaylar görüldü sayılır: rozet gizli.
     app.page.wait_for_function("() => document.getElementById('alarm-sayisi').hidden")
 
@@ -114,7 +114,7 @@ def test_alarm_button_sits_in_chart_toolbar_where_h_was(app):
     order = app.page.eval_on_selector_all("#cizim-araclari > button", "els => els.map(e => e.id)")
     assert order.index("sekme-alarm") == order.index("olay-isaretleri") + 1  # H'nin eski yeri
     assert "haber-isaretleri" not in order  # H kalktı (Yağız 19.12)
-    assert order.index("arsiv-isaretleri") == order.index("sekme-alarm") + 1
+    assert order.index("dunya-olaylari") == order.index("sekme-alarm") + 1
     assert app.page.get_attribute("#sekme-alarm", "class").split().count("arac") == 1
     assert app.page.is_visible("#sekme-alarm #alarm-sayisi") is False  # rozet düğmenin içinde, olay yokken gizli
     assert app.page.query_selector("#sekme-alarm #alarm-sayisi") is not None
@@ -133,3 +133,22 @@ def test_alarm_button_opens_panel_and_leaves_maximized_chart(app):
     app.page.click("#sekme-kod")  # başka sekmeye geçince düğme basılı görünmez
     assert app.page.get_attribute("#sekme-alarm", "aria-pressed") == "false"
     assert app.problems == []
+
+
+def test_form_example_works_and_symbol_follows_the_chart(app):
+    """G-1193, G-1194: kutunun kendi örneği geçerli bir formül; açık formdaki sembol grafikle birlikte değişir."""
+    app.open()
+    open_alarms(app)
+    example = app.page.get_attribute("#alarm-formul", "placeholder")
+    checked = app.page.evaluate("""async (formula) => (await fetch('/api/alarms', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ symbol: 'THYAO.IS', kind: 'kosul', formula }) })).status""", example)
+    assert checked == 200, example
+    app.page.evaluate("""async () => { const list = await (await fetch('/api/alarms')).json();
+      for (const alarm of list.alarms) await fetch(`/api/alarms/${alarm.id}`, { method: 'DELETE' }); }""")
+    app.page.evaluate("() => { location.hash = '#GARAN.IS/1d'; }")
+    app.page.wait_for_function("() => document.getElementById('alarm-sembol').value === 'GARAN.IS'")
+    app.page.fill("#alarm-sembol", "AKBNK.IS")  # elle yazılan sembol grafiği izlemez
+    app.page.evaluate("() => { location.hash = '#THYAO.IS/1d'; }")
+    app.page.wait_for_timeout(800)
+    assert app.page.input_value("#alarm-sembol") == "AKBNK.IS"

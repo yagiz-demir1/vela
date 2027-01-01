@@ -33,7 +33,7 @@ def _prices(start="2026-02-25", periods=10):
 
 
 def test_every_external_series_is_a_panel_indicator():
-    names = {item["name"] for item in external.available()}
+    names = {item["name"] for item in (*external.available(), *external.daily_available())}
     assert {series for series in INDICATORS.values()} == names
     for name in INDICATORS:
         defn = registry.get(name)

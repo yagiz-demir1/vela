@@ -8,7 +8,7 @@ name: Yedek
 
 on:
   push:
-    branches: [main, "kayit/**"] # kayit/: geriye dönük üretilemeyen veri (ileri günlük, arşiv)
+    branches: [main, "kayit/**", "!kayit/haber-konu", "!kayit/haber-kurum"] # kayit/: geriye dönük üretilemeyen veri (ileri günlük, arşiv)
   schedule:
     - cron: "23 4 * * 0" # her pazar 04:23 UTC, ayrıca güvence olarak
   workflow_dispatch:
@@ -38,6 +38,9 @@ jobs:
           git push "https://x-access-token:${YEDEK_TOKEN}@${YEDEK_REPO}" refs/remotes/origin/main:refs/heads/main --tags
           echo "Yedek alındı: main $(git rev-parse --short refs/remotes/origin/main)" >> "$GITHUB_STEP_SUMMARY"
           # Veri dalları (kayit/...): geriye dönük yeniden üretilemez, bu yüzden onlar da kopyalanır.
+          # kayit/haber-konu ve kayit/haber-kurum dışarıda: kaynaktan yeniden hazırlanabilir ve her gün tek kayıtla baştan yazılır, zorlamadan kopyalanamaz.
+          git update-ref -d refs/remotes/origin/kayit/haber-konu
+          git update-ref -d refs/remotes/origin/kayit/haber-kurum
           if git for-each-ref --format='%(refname)' refs/remotes/origin/kayit/ | grep -q .; then
             git push "https://x-access-token:${YEDEK_TOKEN}@${YEDEK_REPO}" 'refs/remotes/origin/kayit/*:refs/heads/kayit/*'
             echo "Veri dalları kopyalandı: $(git for-each-ref --format='%(refname:short)' refs/remotes/origin/kayit/ | tr '\n' ' ')" >> "$GITHUB_STEP_SUMMARY"

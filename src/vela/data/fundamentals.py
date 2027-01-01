@@ -21,7 +21,7 @@ from typing import Any, Callable
 
 import pandas as pd
 
-from vela.data.symbols import former_bist, get_symbol, load_symbols
+from vela.data.symbols import former_bist, get_symbol, is_financial, load_symbols
 from vela.data.atomic import atomic_write_text
 from vela.data.filenames import safe_stem
 from vela.data.financial_items import ITEMS as DETAIL_ITEMS
@@ -33,7 +33,7 @@ ITEMS = {
     "income": [
         ("revenue", "Hasılat", "Total Revenue"),
         ("gross_profit", "Brüt kâr", "Gross Profit"),
-        ("ebitda", "FAVÖK", "EBITDA"),
+        ("ebitda", "FAVÖK", ["EBITDA", "Normalized EBITDA"]),
         ("operating_income", "Esas faaliyet kârı", "Operating Income"),
         ("net_income", "Net kâr", "Net Income"),
         ("eps", "Hisse başı kâr", ["Diluted EPS", "Basic EPS"]),
@@ -51,6 +51,11 @@ ITEMS = {
         ("free_cash_flow", "Serbest nakit akışı", "Free Cash Flow"),
     ],
 }
+
+# SEC tablosunda borcun içindeki faaliyet kiralaması (G-1072). ABD muhasebesinde bu kiralar FAVÖK'ten düşülmüştür: FAVÖK'le
+# bölünen net borçtan çıkarılır (yoksa kira iki kez sayılır). UFRS'de kira FAVÖK'te yoktur, borçta kalır.
+OPERATING_LEASE_ROW = "Operating Lease Liability In Debt"
+
 
 def _yfinance_source(symbol: str) -> dict[str, Any]:
     """Varsayılan yfinance veri kaynağı."""
@@ -80,7 +85,13 @@ QUARTER_YEARS = 3  # çeyreklikte 3 yıl × 4 çeyrek (ilk çeyreklerin farkı i
 ISYATIRIM_TIMEOUT = 20
 ISYATIRIM_WORKERS = 8
 ISYATIRIM_PAUSE = 600  # sn
-ISYATIRIM_VERSION = 4  # İş Yatırım rakamlarının hesabı değişince artar: ekrandaki eski kayıt yenilenir (4: G-953)
+RATE_RETRY = timedelta(minutes=10)  # kuru okunamayan kart bu kadar sonra yenilenir (G-1242)
+MARKET_RETRY = timedelta(hours=1)  # piyasa değeri gelmeyen kart bu kadar sonra yenilenir (G-1493)
+MARKET_KEEP = timedelta(days=30)  # kaynak boş dönünce son piyasa değeri en çok bu kadar gösterilir (G-1493)
+CARD_VERSION = 1  # özet oranların hesabı değişince artar: ekrandaki eski kayıt yenilenir (1: G-1242, G-1243)
+PRICE_RATIOS = ("pe", "pb", "ev_to_ebitda", "fcf_yield", "dividend_yield")  # piyasa değeriyle hesaplanan özet oranlar
+FOREIGN_RATIO = 3.0  # Yahoo PD/DD ile TL tablodaki PD/DD arasında bu kattan büyük fark: oran başka parayla (G-1191)
+ISYATIRIM_VERSION = 7  # İş Yatırım rakamlarının hesabı değişince artar: ekrandaki eski kayıt yenilenir (7: G-1241)
 _isyatirim_down_until = 0.0  # time.monotonic() değeri; bu ana kadar İş Yatırım atlanır
 # G-375 (11.12 inceleme): site ~8 eş zamanlı istekten sonra cevap vermeyi kesiyor. Bütün program için aynı anda en çok
 # `ISYATIRIM_SLOTS` istek (karşılaştırma ve arka plan yenilemeleri dahil); arka planda aynı anda en çok
@@ -120,7 +131,9 @@ ISYATIRIM_ITEMS: dict[str, dict[str, Any]] = {
         "total_debt": ["2AA", "2AAG", "2BA", "2BB"],  # kısa ve uzun vadeli finansal borçlar
         "operating_cash_flow": ["4C"],
         "capex": ["4CAI"],
-        "free_cash_flow": ["4CB"],
+        # G-1241: İş Yatırım'ın kendi "Serbest Nakit Akım" satırı (4CB) bütün yatırım faaliyetini sayar (vadeli mevduat,
+        # finansal yatırım): THYAO 2025'te 41 yerine 109 milyar TL. Öteki kaynaklarla aynı tanım: işletme nakdi + harcama.
+        "free_cash_flow": lambda v: None if v.get("4C") is None else v["4C"] + v.get("4CAI", 0.0),
         "shares": ["2OA"],  # ödenmiş sermaye (TL); BIST'te pay başına nominal 1 TL → pay sayısı
         "current_assets": ["1A"],  # dönen varlıklar (G-371, ekranda yok; cari oran için)
         "current_liabilities": ["2A"],  # kısa vadeli yükümlülükler
@@ -157,13 +170,16 @@ ISYATIRIM_ITEMS: dict[str, dict[str, Any]] = {
         "equity": ["2O"],
         "cash": ["1A"],
         "total_debt": ["2A", "2J"],  # finansal borçlar
+        # G-1174: nominal sermaye (İş Yatırım, TURSG 2026/9: 20 milyar TL). Yoktu; ANHYT, ANSGR ve TURSG'nin piyasa değeri,
+        # F/K'sı ve ısı haritası kutusu boş kalıyordu.
+        "shares": ["2MEB"],
     },
 }
 # Akım kalemleri: İş Yatırım çeyrek verisi yıl başından birikimlidir; çeyreklikte bir önceki çeyrekle farkı alınır.
 FLOW_KEYS = {"revenue", "gross_profit", "ebitda", "operating_income", "net_income", "operating_cash_flow", "capex",
              "free_cash_flow"}
-YAHOO_NAMES = {key: (yahoo if isinstance(yahoo, str) else yahoo[-1])
-               for items in ITEMS.values() for key, _, yahoo in items}  # eps → "Basic EPS"
+YAHOO_NAMES = {**{key: (yahoo if isinstance(yahoo, str) else yahoo[0])
+                  for items in ITEMS.values() for key, _, yahoo in items}, "eps": "Basic EPS"}
 TABLE_OF = {key: table for table, items in ITEMS.items() for key, _, _ in items}
 SHARES_ROW = "Ordinary Shares Number"  # Yahoo bilançosundaki pay sayısı satırı
 # Ekranda gösterilmeyen, sadece nokta-zamanlı oranlar için yazılan bilanço satırları (İş Yatırım anahtarı → Yahoo adı)
@@ -204,7 +220,7 @@ def _isyatirim_detail(style: str, values: dict[tuple[int, int], dict[str, float]
 INFLATION_START = 2024  # İş Yatırım'ın büyüttüğü ilk yıl (22.12.2026 ölçümü: 2022 ve 2023 yıllıkları olduğu gibi)
 MIN_SCALE, MAX_SCALE = 1.01, 3.0
 SCALE_TOLERANCE = 0.03  # katsayının iki ölçüsü arasında izin verilen fark (KORDS 2025: %0,8)
-UNSCALED_CODES = {"2OA"}  # ödenmiş sermaye büyütülmeden gelir (pay sayısı)
+UNSCALED_CODES = {"2OA", "2MEB"}  # ödenmiş sermaye büyütülmeden gelir (pay sayısı)
 MONEY_KINDS = ("money", "per_share")  # para ayına göre çevrilen kalem türleri (pay sayısı ve oran çevrilmez)
 
 
@@ -464,7 +480,9 @@ def _bist_source(symbol: str) -> dict[str, Any]:
     info = pool.submit(_yahoo_info, symbol)
     try:
         raw = isyatirim_tables(symbol.removesuffix(".IS"))
-        raw["info"] = {**info.result(), "financialCurrency": "TRY"}
+        yahoo = info.result()
+        # `reportedCurrency` (G-1191): şirketin kendi rapor parası (THYAO dolar, PGSUS avro); Yahoo'nun hazır oranları onunla
+        raw["info"] = {**yahoo, "financialCurrency": "TRY", "reportedCurrency": yahoo.get("financialCurrency")}
         return raw
     except (ValueError, LookupError, OSError) as exc:  # zaman aşımı (TimeoutError) ve HTTP hataları dahil
         isyatirim_failed(exc)
@@ -498,6 +516,31 @@ def _positive_ratio(a: float | None, b: float | None) -> float | None:
     return a / b if a is not None and b is not None and b > 0 else None
 
 
+def _dividend_yield(symbol: str, info: dict[str, Any]) -> float | None:
+    """Yahoo'nun temettü verimi; güvenilmediği yerde None ve sayfa `/api/events`'teki verimi yazar (G-1244).
+
+    Londra'da sterlin temettü peni fiyata bölünüyor (100 kat küçük); ALV, BIMAS, FROTO, GARAN temettü öderken 0 geliyor."""
+    value = _number(info.get("trailingAnnualDividendYield"))
+    return None if symbol.upper().endswith(".L") else value or None
+
+
+def _in_table_money(market_cap: float | None, info: dict[str, Any], table: str | None,
+                    read_fx: Callable[[str], pd.DataFrame] | None) -> float | None:
+    """Piyasa değeri tablonun para biriminde, son kurla (G-1242). SHEL.L'de sterlin piyasa değeri dolar nakit akışına
+    bölünüyor, verim %8 yerine %11 çıkıyordu. Yahoo'nun piyasa değeri Londra'da peni değil sterlindir. Bu para biriminin kuru tanımlı
+    değilse None; kur o an okunamadıysa ValueError."""
+    from vela.data import chart_currency
+
+    price = info.get("currency")
+    price = "GBP" if price in ("GBp", "GBX", "GBx") else price
+    if market_cap is None or not price or not table or price == table:
+        return market_cap
+    if read_fx is None or any(c != "USD" and c not in chart_currency.FX_SYMBOLS for c in (price, table)):
+        return None
+    rate = chart_currency.daily_factor({"currency": price}, table, read_fx)
+    return market_cap * float(rate.iloc[-1]) if rate is not None and len(rate) else None
+
+
 def _change(new: float | None, old: float | None) -> float | None:
     """Yüzde değişim; eski değer sıfır ya da eksiyse (zarardan çıkış) anlamsız: boş."""
     return new / old - 1 if new is not None and old is not None and old > 0 else None
@@ -529,11 +572,12 @@ def _latest_values(rows: dict[str, list], dates: list, period: str, columns: lis
     return flows, balances, basis
 
 
-def _table_ratios(flows: dict, balances: dict, market_cap: float | None) -> dict[str, float | None]:
+def _table_ratios(flows: dict, balances: dict, market_cap: float | None,
+                  operating_lease: float | None = None) -> dict[str, float | None]:
     revenue, ebitda = flows.get("revenue"), flows.get("ebitda")
     net_income = flows.get("net_income")
     equity, debt, cash = balances.get("equity"), balances.get("total_debt"), balances.get("cash")
-    net_debt = debt - cash if debt is not None and cash is not None else None
+    net_debt = debt - (operating_lease or 0.0) - cash if debt is not None and cash is not None else None
     enterprise = market_cap + net_debt if market_cap is not None and net_debt is not None else None
     return {
         "gross_margin": _ratio(flows.get("gross_profit"), revenue),
@@ -572,6 +616,11 @@ _fetch_locks_guard = threading.Lock()
 _refreshing: set[str] = set()  # arka planda yenilenen şirketler (iki dönem tek indirmede yazılır)
 
 
+def _sec_version() -> int:
+    from vela.data import sec_financials  # o modül buradan içe aktarır
+    return sec_financials.RECORDS_VERSION
+
+
 def _cache_state(path: Path, symbol: str, max_age_days: float) -> tuple[dict | None, bool]:
     """(kayıt, taze mi). Biçimi eski kayıt yok sayılır: 08.12 öncesi kayıtlarda kaynak yok (BIST için eski Yahoo
     tablosu), G-203 öncesi kayıtlarda büyüme yok. G-900 öncesi kayıtta ayrıntı yok: taze sayılmaz ama özeti geçerlidir. İş Yatırım'a ulaşılamadığında Yahoo'dan gelen BIST kaydı 1 gün
@@ -585,11 +634,22 @@ def _cache_state(path: Path, symbol: str, max_age_days: float) -> tuple[dict | N
         return None, False
     if not isinstance(cached, dict) or any(field not in cached for field in ("source", "growth")):
         return None, False
+    if cached.get("card_version") != CARD_VERSION:
+        return cached, False  # G-1242: oranlar karışık para birimiyle hesaplanmış olabilir
+    if cached.get("columns") and "ends" not in cached:
+        return cached, False  # G-1886: dönem sonu günleri yok; aralıkta bitmeyen mali yıl yanlış günün kuruyla çevrilirdi
     if symbol.upper().endswith(".IS") and cached.get("source") == "Yahoo":
         max_age_days = min(max_age_days, 1)
     if cached.get("source") == "İş Yatırım" and cached.get("isyatirim_version") != ISYATIRIM_VERSION:
         return cached, False  # G-950: yanlış büyütülmüş yıllık olabilir; süresi dolmadan yenilenir
-    return cached, "detail" in cached and datetime.now() - mtime < timedelta(days=max_age_days)
+    if cached.get("source") == "SEC" and cached.get("sec_version") != _sec_version():
+        return cached, False  # G-1072: borç eski tanımla
+    limit = timedelta(days=max_age_days)
+    if cached.get("rate_failed"):
+        limit = min(limit, RATE_RETRY)
+    elif cached.get("market_from") or (cached.get("stats") or {}).get("market_cap") is None:
+        limit = min(limit, MARKET_RETRY)  # G-1493: Yahoo o an boş dönmüş; eski sürümün boş kartı da böyle toparlanır
+    return cached, "detail" in cached and datetime.now() - mtime < limit
 
 
 def get_financials(
@@ -601,9 +661,11 @@ def get_financials(
     symbols_path: str | Path | None = None,
     stale_ok: bool = False,
     full_history: bool = False,
+    read_fx: Callable[[str], pd.DataFrame] | None = None,
 ) -> dict[str, Any]:
     """Hissenin finansal tablolarını ve özet oranlarını döndürür.
 
+    `read_fx`: kur mumları; tablosu fiyatından başka para biriminde olan şirkette piyasa değeri çevrilir.
     `full_history`: kaynaktaki bütün dönemler (G-287; ABD'de SEC ile 2009'dan beri). Varsayılan görünüm son 5 yıl /
     8 çeyrek.
 
@@ -633,10 +695,10 @@ def get_financials(
     if cached is not None and "detail" not in cached:
         # G-900: ayrıntı ilk açılışta görünsün diye beklenir; kaynağa ulaşılamazsa kayıtlı özet gösterilir.
         try:
-            return _download(symbol, info_dict, source, cache_dir, period, max_age_days, full_history)
+            return _download(symbol, info_dict, source, cache_dir, period, max_age_days, full_history, read_fx)
         except Exception:
             if stale_ok:
-                return {**cached, "stale": True}
+                return _stale_copy(cached)
             raise
     if cached is not None and stale_ok:
         key = str(cache_dir.resolve() / safe_stem(symbol))
@@ -651,15 +713,24 @@ def get_financials(
                         # Sırada beklerken başka istek (ör. öbür dönem, ön plan) yenilediyse tekrar indirilmez.
                         if cache_path.is_file() and cache_path.stat().st_mtime != queued:
                             return
-                        _download(symbol, info_dict, source, cache_dir, period, 0, full_history)
+                        _download(symbol, info_dict, source, cache_dir, period, 0, full_history, read_fx)
                 except Exception:  # eski kayıt gösterilmeye devam eder; sonraki açılışta yeniden denenir
                     pass
                 finally:
                     with _fetch_locks_guard:
                         _refreshing.discard(key)
             threading.Thread(target=refresh, name=f"finansal-{symbol}", daemon=True).start()
-        return {**cached, "stale": True}
-    return _download(symbol, info_dict, source, cache_dir, period, max_age_days, full_history)
+        return _stale_copy(cached)
+    return _download(symbol, info_dict, source, cache_dir, period, max_age_days, full_history, read_fx)
+
+
+def _stale_copy(cached: dict) -> dict:
+    """Yenisi inene kadar gösterilen eski kayıt. Oran hesabı o günden beri değiştiyse fiyatlı oranlar yanlış olabilir:
+    boş döner (G-1369)."""
+    old = {**cached, "stale": True}
+    if cached.get("card_version") != CARD_VERSION:
+        old["stats"] = {**cached.get("stats", {}), **dict.fromkeys(PRICE_RATIOS)}
+    return old
 
 
 def _cache_name(symbol: str, period: str, full_history: bool = False) -> str:
@@ -692,7 +763,8 @@ def _default_fetch(symbol: str) -> Callable[[str], dict[str, Any]]:
 
 
 def _download(symbol: str, info_dict: dict, source: Callable | None, cache_dir: Path, period: str,
-              max_age_days: float, full_history: bool = False) -> dict[str, Any]:
+              max_age_days: float, full_history: bool = False,
+              read_fx: Callable[[str], pd.DataFrame] | None = None) -> dict[str, Any]:
     """Kaynaktan bir kez okur, iki dönemin sonucunu yazar. Aynı şirketi bekleyen ikinci istek önbellekten alır."""
     with _fetch_locks_guard:
         lock = _fetch_locks.setdefault(str(cache_dir.resolve() / safe_stem(symbol)), threading.Lock())
@@ -706,7 +778,8 @@ def _download(symbol: str, info_dict: dict, source: Callable | None, cache_dir: 
             raw = {**raw, "info": {}}
         # Varsayılan görünüm iki dönemi yazar; "Tüm geçmiş" istenince aynı indirmeden bütün dönemli kayıtlar da yazılır.
         views = (False, True) if full_history else (False,)
-        results = {(name, full): _build(symbol, info_dict, raw, name, full)
+        last = {name: _last_market(cache_dir, symbol, name, raw.get("source", "Yahoo")) for name in ("annual", "quarterly")}
+        results = {(name, full): _keep_market(_build(symbol, info_dict, raw, name, full, read_fx), last[name], raw["info"])
                    for name in ("annual", "quarterly") for full in views}
         cache_dir.mkdir(parents=True, exist_ok=True)
         for (name, full), result in results.items():
@@ -714,7 +787,59 @@ def _download(symbol: str, info_dict: dict, source: Callable | None, cache_dir: 
         return results[(period, full_history)]
 
 
-def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_history: bool = False) -> dict[str, Any]:
+def _last_market(cache_dir: Path, symbol: str, period: str, source: str) -> dict | None:
+    """Bu dönemin piyasa değeri dolu en yeni kaydı ("Tüm geçmiş" kaydı ile varsayılan kayıt aynı değerleri taşır);
+    `market_from` o değerin alındığı gün. Tabloları başka kaynaktan gelen kayıt sayılmaz: para birimi farklı olabilir."""
+    found = []
+    for full in (False, True):
+        path = cache_dir / _cache_name(symbol, period, full)
+        old, _ = _cache_state(path, symbol, 0)
+        if (old is None or old.get("card_version") != CARD_VERSION or old["source"] != source
+                or (old.get("stats") or {}).get("market_cap") is None):
+            continue
+        taken = old.get("market_from") or datetime.fromtimestamp(path.stat().st_mtime).date().isoformat()
+        found.append({**old, "market_from": taken})
+    return max(found, key=lambda old: old["market_from"], default=None)
+
+
+def _keep_market(result: dict[str, Any], old: dict | None, info: dict) -> dict[str, Any]:
+    """Kaynak piyasa değerini boş döndürdüyse önceki kaydın değeri ve fiyatlı oranları kalır; `MARKET_KEEP`'ten
+    eskiyse kart boş kalır (G-1493)."""
+    if result["stats"]["market_cap"] is not None or old is None:
+        return result
+    if datetime.now() - datetime.fromisoformat(old["market_from"]) > MARKET_KEEP:
+        return result
+    kept = {key: old["stats"].get(key) for key in ("market_cap", *PRICE_RATIOS) if result["stats"].get(key) is None}
+    # Boş cevapta tablonun para birimi de gelmez (AZN.L sterlin sanılırdı): önceki kayıttaki kalır.
+    currency = info.get("financialCurrency") or old["currency"]
+    return {**result, "currency": currency, "stats": {**result["stats"], **kept}, "market_from": old["market_from"]}
+
+
+def _newest_equity(raw: dict[str, Any]) -> float | None:
+    """Yıllık ve çeyreklik bilançoların en yenisindeki özkaynak (o bilançonun kendi parasıyla)."""
+    found: dict[pd.Timestamp, float] = {}
+    for table in (raw.get("balance_annual"), raw.get("balance_quarterly")):
+        if isinstance(table, pd.DataFrame) and "Stockholders Equity" in table.index:
+            values = pd.to_numeric(table.loc["Stockholders Equity"], errors="coerce").dropna()
+            found.update({pd.Timestamp(day): float(value) for day, value in values.items()})
+    return found[max(found)] if found else None
+
+
+def _drop_empty_periods(result: dict[str, Any]) -> None:
+    """Hiçbir tablosunda değeri olmayan dönemin sütununu çıkarır (G-1497: SAP'de 2021 sütunu bütünüyle boştu)."""
+    tables = [row for name in ITEMS for row in result[name]] + [row for rows in result["detail"].values() for row in rows]
+    kept = [i for i in range(len(result["columns"])) if any(row["values"][i] is not None for row in tables)]
+    if len(kept) == len(result["columns"]):
+        return
+    for row in tables:
+        row["values"] = [row["values"][i] for i in kept]
+    result["columns"] = [result["columns"][i] for i in kept]
+    result["ends"] = [result["ends"][i] for i in kept]
+    result["growth"] = {key: [values[i] for i in kept] if values else values for key, values in result["growth"].items()}
+
+
+def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_history: bool = False,
+           read_fx: Callable[[str], pd.DataFrame] | None = None) -> dict[str, Any]:
     """Kaynağın tablolarından bir dönemin (yıllık/çeyreklik) sonucunu kurar."""
     def get_df(key: str) -> pd.DataFrame:
         df = raw.get(f"{key}_{period}")
@@ -746,15 +871,12 @@ def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_
     def get_row_values(df: pd.DataFrame, yahoo_key: str | list[str]) -> list[float | None]:
         if df.empty:
             return [None] * len(all_dates)
-        keys = [yahoo_key] if isinstance(yahoo_key, str) else yahoo_key
-        row = None
-        for k in keys:
-            if k in df.index:
-                row = df.loc[k]
-                break
-        
-        if row is None:
+        keys = [k for k in ([yahoo_key] if isinstance(yahoo_key, str) else yahoo_key) if k in df.index]
+        if not keys:
             return [None] * len(all_dates)
+        row = df.loc[keys[0]]
+        for k in keys[1:]:  # dönem dönem: ilk satırın boş kaldığı dönemde sıradaki (G-1244: Yahoo'da FAVÖK hep "–" idi)
+            row = pd.to_numeric(row, errors="coerce").combine_first(pd.to_numeric(df.loc[k], errors="coerce"))
 
         res = []
         for d in all_dates:
@@ -794,9 +916,12 @@ def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_
         "real_growth": deflate,  # rakamlar nominal, büyüme enflasyondan arındırılmış
         "currency": raw.get("info", {}).get("financialCurrency", info_dict["currency"]),
         "source": raw.get("source", "Yahoo"),
+        "sec_version": _sec_version() if raw.get("source") == "SEC" else None,
         "isyatirim_version": ISYATIRIM_VERSION if raw.get("source") == "İş Yatırım" else None,
+        "card_version": CARD_VERSION,
         "period": period,
         "columns": columns,
+        "ends": ends,
         "income": [],
         "balance": [],
         "cashflow": [],
@@ -833,11 +958,32 @@ def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_
         "market_cap": _number(info.get("marketCap")),
         "pe": _number(info.get("trailingPE")),
         "pb": _number(info.get("priceToBook")),
-        "dividend_yield": _number(info.get("trailingAnnualDividendYield")),
+        "dividend_yield": _dividend_yield(symbol, info),
     }
-    stats.update(_table_ratios(flows, balances, stats["market_cap"]))
+    lease = get_row_values(dfs["balance"], OPERATING_LEASE_ROW)
+    try:
+        value = _in_table_money(stats["market_cap"], info, result["currency"], read_fx)
+    except ValueError:  # kur indirilemedi: oranlar boş, kart kısa süre sonra yeniden hazırlanır
+        value, result["rate_failed"] = None, True
+    stats.update(_table_ratios(flows, balances, value, lease[-1] if lease else None))
+    if is_financial(symbol):
+        stats["fcf_yield"] = None  # G-1243: nakit akışı müşteri parasını içerir
+    if raw.get("source") == "İş Yatırım":
+        # G-1191: Yahoo'nun hazır oranı şirketin kendi rapor parasıyla (THYAO dolar, PGSUS avro) TL fiyatı böler:
+        # THYAO PD/DD 20,27, PGSUS F/K 495,59 çıkıyordu. Tablolar TL olduğundan oranlar onlardan hesaplanır.
+        # TL raporlayan şirkette Yahoo'nun oranı doğrudur ve kalır. Rapor parası bilinmiyorsa Yahoo'nun PD/DD'si
+        # tablodakinden `FOREIGN_RATIO` kat uzaksa dövizli sayılır. Özkaynak yıllık görünümde de son bilançodan (çeyrek
+        # dahil) alınır: grafikteki PD/DD ile aynı (G-1497).
+        equity = _newest_equity(raw) or balances.get("equity") or next((v for v in reversed(rows.get("equity") or []) if v), None)
+        own = _positive_ratio(stats["market_cap"], equity)
+        reported = info.get("reportedCurrency")
+        far = bool(own and stats["pb"] and not 1 / FOREIGN_RATIO < stats["pb"] / own < FOREIGN_RATIO)
+        if reported not in (None, "TRY") or (reported is None and far):
+            stats["pe"] = None
+            stats["pb"] = own
+            result["ratios_from_tables"] = True  # sayfadaki açıklama buna göre yazılır (G-1497)
     if stats["pe"] is None:
-        stats["pe"] = _positive_ratio(stats["market_cap"], flows.get("net_income"))
+        stats["pe"] = _positive_ratio(value, flows.get("net_income"))
     growing = {key: rows[key] if not deflate else
                [money_month.convert(value, end[:7], ends[-1][:7]) for value, end in zip(rows[key], ends, strict=True)]
                for key in GROWTH_KEYS}
@@ -847,7 +993,7 @@ def _build(symbol: str, info_dict: dict, raw: dict[str, Any], period: str, full_
     result["stats"] = stats
     result["stats_basis"] = basis
     result["growth"] = growth
-
+    _drop_empty_periods(result)
     return result
 
 
@@ -896,11 +1042,14 @@ def compare_financials(
     cache_dir: str | Path | None = None,
     symbols_path: str | Path | None = None,
     stale_ok: bool = False,
+    read_fx: Callable[[str], pd.DataFrame] | None = None,
+    extend: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Şirketi aynı pazar ve sektördeki hisselerle (ve elle eklenenlerle) aynı oranlarda karşılaştırır.
 
     Satırlar: önce şirketin kendisi, sonra sektör benzerleri, sonra eklenenler. Okunamayan şirketler `failed`'da;
     ortanca şirketin kendisi hariç benzerlerden. Oranlar `get_financials`'ınkiyle aynı (aynı önbellek).
+    `extend`: şirketin tablolarından satıra eklenecek alanlar (ör. dolar karşılığı).
     """
     info = get_symbol(symbol, symbols_path)
     if info["asset_class"] != "hisse":
@@ -919,12 +1068,12 @@ def compare_financials(
             return {"symbol": item, "error": "Hisse değil"}
         try:
             data = get_financials(item, period=period, source=source, cache_dir=cache_dir, symbols_path=symbols_path,
-                                  stale_ok=stale_ok)
+                                  stale_ok=stale_ok, read_fx=read_fx)
         except Exception as exc:  # bir şirket okunamazsa diğerleri yine gösterilir
             return {"symbol": item, "error": str(exc) or type(exc).__name__}
         return {"symbol": item, "name": row["name"], "currency": data.get("currency"), "selected": item == symbol,
                 "stats": {key: data["stats"].get(key) for key in COMPARE_KEYS},
-                "stats_basis": data.get("stats_basis")}
+                "stats_basis": data.get("stats_basis"), "stale": bool(data.get("stale")), **(extend(data) if extend else {})}
 
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(max_workers=COMPARE_WORKERS) as pool:

@@ -1,9 +1,9 @@
 // Çizim araçları (G-096, G-100): trend çizgisi, yatay çizgi, paralel kanal, Fibonacci, ölçüm, dikdörtgen, metin;
-// seçme, taşıma, silme; kilitle, gizle, hepsini sil; mıknatıs.
-// 06.12 (Yağız): çizgi türleri soldaki tek "Çizgiler" düğmesinin küçük menüsünde (trend, ışın, uzatılmış, yatay,
+// seçme, taşıma, silme; kilitle, gizle; mıknatıs.
+// 06.12: çizgi türleri soldaki tek "Çizgiler" düğmesinin küçük menüsünde (trend, ışın, uzatılmış, yatay,
 // yatay ışın, dikey, kanal); seçili çizimin rengi ve kalınlığı grafiğin üstündeki küçük çubuktan değişir.
 //
-// 07.12 (Yağız): "Fibonacci" menüsü (düzeltme, uzatma, kanal, zaman bölgeleri, yelpaze) ve "Hacim" menüsü (sabit
+// 07.12: "Fibonacci" menüsü (düzeltme, uzatma, kanal, zaman bölgeleri, yelpaze) ve "Hacim" menüsü (sabit
 // aralık ve çapalı hacim profili: hangi fiyatta ne kadar hacim döndüğü, mumlardan tarayıcıda hesaplanır).
 //
 // Çizimler mum serisine bağlı bir "series primitive" ile çizilir (Lightweight Charts v5). Fare etkileşimini bu
@@ -11,14 +11,14 @@
 // kaymaz); boş yerde grafik eskisi gibi kayar. Noktalar mumun zamanına ve serbest fiyata bağlıdır
 // (drawing-geometry.js). Çizimler sembol başına sunucuya kaydedilir (/api/drawings).
 //
-// 08.12 (Yağız): çizgi türü (düz, kesik, noktalı) ve saydamlık da üstteki küçük çubuktan değişir; dikdörtgen
+// 08.12: çizgi türü (düz, kesik, noktalı) ve saydamlık da üstteki küçük çubuktan değişir; dikdörtgen
 // varsayılan olarak kesik çizgiyle çizilir.
 //
 // Testler için #grafik üzerinde: data-cizim-sayisi, data-secili-cizim, data-cizim-araci, data-cizimler-gizli,
 // data-hacim-profilleri ({çizim kimliği: {mum, toplam}}).
 
 import {
-  timeToLogical, logicalToTime, hitTest, fibLevels, measure, channelLines, snapToBar, extendSegment,
+  timeToLogical, logicalToTime, logicalToX, hitTest, fibLevels, measure, channelLines, snapToBar, extendSegment,
   fibExtensionLevels, fibChannelLines, fibTimeZones, fibFanPrices, volumeProfile,
 } from './drawing-geometry.js';
 import { fetchDrawings, saveDrawings } from './api.js';
@@ -26,7 +26,7 @@ import { t, locale } from './i18n.js';
 
 const TOLERANCE = 6;
 const DRAG_THRESHOLD = 3;
-const CONFIRM_MS = 3000;
+const MAGNET_REACH = 40; // px
 const SETTINGS_KEY = 'vela.cizim.ayarlar';
 const FONT = '13px Inter, system-ui, sans-serif';
 const LABEL_FONT = '11px Inter, system-ui, sans-serif';
@@ -68,7 +68,7 @@ const HORIZONTAL = new Set(['yatay', 'yatay-isin']);
 const NO_HANDLES = new Set(['yatay', 'dikey']); // bütün genişlikte/yükseklikte: uç noktası gösterilmez
 export const PALETTE = ['#2962ff', '#26a69a', '#ef5350', '#f5d27a', '#ff9800', '#9c27b0', '#d6d6d6', '#ffffff'];
 const defaultStyle = (type) => (type === 'dikdortgen' ? 'kesik' : 'duz');
-// 12.12 (Yağız): hacim profilinin satır (çubuk) sayısı ayarlanır; sunucu da 10–200 tam sayı ister.
+// 12.12: hacim profilinin satır (çubuk) sayısı ayarlanır; sunucu da 10–200 tam sayı ister.
 export const PROFILE_ROWS = { min: 10, max: 200, default: 24 };
 export function clampRows(value) {
   const number = Math.round(Number(value));
@@ -156,7 +156,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   function toScreen(point) {
     const logical = timeToLogical(state.times, point.time);
     if (logical === null) return null;
-    const x = timeScale().logicalToCoordinate(logical);
+    const x = logicalToX(timeScale(), logical);
     const y = series.priceToCoordinate(point.price);
     return x === null || y === null ? null : { x, y };
   }
@@ -166,7 +166,11 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     let price = series.coordinateToPrice(y);
     if (logical === null || price === null || state.times.length === 0) return null;
     const index = Math.round(logical);
-    if (snap && state.magnet) price = snapToBar(price, state.bars[index]);
+    if (snap && state.magnet) { // sadece muma yakın basış çekilir (G-1494)
+      const snapped = snapToBar(price, state.bars[index]);
+      const snappedY = series.priceToCoordinate(snapped);
+      if (snappedY !== null && Math.abs(snappedY - y) <= MAGNET_REACH) price = snapped;
+    }
     return { time: logicalToTime(state.times, index), price }; // zaman mumun zamanına oturur
   }
 
@@ -211,7 +215,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
       const start = timeToLogical(state.times, drawing.points[0].time);
       const unit = timeToLogical(state.times, drawing.points[1].time);
       shape.zones = fibTimeZones(start, unit)
-        .map((zone) => ({ number: zone.number, x: timeScale().logicalToCoordinate(zone.logical) }))
+        .map((zone) => ({ number: zone.number, x: logicalToX(timeScale(), zone.logical) }))
         .filter((zone) => zone.x !== null);
       shape.verticals = shape.zones.map((zone) => zone.x);
     }
@@ -698,8 +702,6 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   const lockButton = document.getElementById('cizim-kilit');
   const hideButton = document.getElementById('cizim-gizle');
   const magnetButton = document.getElementById('cizim-miknatis');
-  const clearButton = document.getElementById('cizim-hepsini-sil');
-  let clearTimer = null;
 
   function setTool(tool) {
     state.tool = tool;
@@ -810,12 +812,6 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     magnetButton.title = state.magnet ? 'Mıknatısı kapat' : 'Mıknatıs: noktalar mumun açılış, yüksek, düşük ya da kapanışına oturur';
   }
 
-  function resetClear() {
-    clearTimeout(clearTimer);
-    delete clearButton.dataset.onay;
-    clearButton.title = 'Bütün çizimleri sil (iki kez bas)';
-  }
-
   for (const button of toolButtons) button.addEventListener('click', () => setTool(button.dataset.arac));
   for (const entry of menus) {
     entry.button.addEventListener('click', (event) => {
@@ -867,19 +863,6 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     storeSettings();
     renderToggles();
   });
-  clearButton.addEventListener('click', () => {
-    if (state.locked || state.drawings.length === 0) return;
-    if (clearButton.dataset.onay !== 'bekliyor') {
-      clearButton.dataset.onay = 'bekliyor';
-      clearButton.title = 'Silmek için tekrar bas';
-      clearTimer = setTimeout(resetClear, CONFIRM_MS);
-      return;
-    }
-    resetClear();
-    state.drawings = [];
-    state.selected = null;
-    save();
-  });
 
   // --- Fare ve klavye ----------------------------------------------------------
 
@@ -916,9 +899,9 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   }
 
   function toolClick(position) {
-    const point = fromScreen(position.x, position.y);
-    if (!point) return;
     const tool = state.tool;
+    const point = fromScreen(position.x, position.y, tool !== 'metin'); // mıknatıs yazıyı çekmez
+    if (!point) return;
     if (tool === 'metin') {
       openTextEditor(position.x, position.y, '', (text) => finish('metin', [point], { text }));
       return;

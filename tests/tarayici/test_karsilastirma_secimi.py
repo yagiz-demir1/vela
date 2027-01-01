@@ -54,7 +54,7 @@ def test_history_shows_which_benchmark_was_used(app):
         app.page.locator(f"{ROWS} input[type=checkbox]").nth(i).check()
     app.page.click("#gecmis-karsilastir")
     app.page.wait_for_selector("#karsilastirma-tablosu")
-    rows = app.page.locator("#karsilastirma-tablosu tbody tr")
+    rows = app.page.locator('#karsilastirma-tablosu tr:has(th:text-is("Varsayımlar")) td')  # G-1850: kayıtlar yan yana
     assert "karşılaştırma" not in rows.nth(0).inner_text()  # en yeni: al-tut
     assert "karşılaştırma: BIST 100 endeksi" in rows.nth(1).inner_text()
     assert not app.problems, app.problems

@@ -10,6 +10,7 @@ __pycache__/
 # Kullanıcının kendi verisi (G-083 izleme listeleri, G-096 çizimler): depoya girmez.
 /veri/izleme_listeleri.json
 /veri/cizimler.json
+/veri/blok_notlari.json
 /veri/alarmlar.json
 /veri/kagit/
 /veri/gostergeler/
@@ -22,7 +23,10 @@ __pycache__/
 /veri/rehber.json
 /veri/arayuz_ayarlari.json
 /veri/silinenler.json
+/veri/*.bozuk-*.json
 /veri/oturum.json
+/veri/yapay_zeka_baglantisi.json
 /veri/esitleme.json
+/veri/esitleme.yedek.json
 /veri/esitleme_cakisma.jsonl
 /veri/hatalar.jsonl

@@ -177,3 +177,20 @@ def test_a_refresh_that_reads_no_source_leaves_the_list_stale(offline, tmp_path,
     (tmp_path / news_sync.STATE_FILE).write_text('{"company_read_utc": "2026-12-11T01:00:00Z"}', encoding="utf-8")
     news_sync.refresh(path, fetch=down, get=None, secret=None, now="2026-12-11T09:00:00Z")  # eski biçimli durum dosyası
     assert news_sync.stale(path, now="2026-12-11T09:05:00Z") is True
+
+
+def test_corrected_sec_time_in_the_archive_reaches_this_computer(offline, tmp_path):
+    """G-1053: bu bilgisayardaki eski (yanlış saatli) SEC satırı arşivdeki düzeltilmiş zamanı alır; başka satır değişmez."""
+    path = tmp_path / "haberler.csv"
+    wrong = _row("sec_edgar", "https://sec/1", published="2026-12-10T14:00:00Z")
+    fed = _row("ecb", "https://www.ecb.europa.eu/x.html", published="2026-12-10T08:00:00Z")
+    news.save([wrong, fed], path)
+    remote = [{**wrong, "published_utc": "2026-12-10T09:00:00Z"}, {**fed, "published_utc": "2026-12-10T07:00:00Z"}]
+    summary = news_sync.refresh(path, fetch=rss, get=lambda url, token: _csv(remote).encode(), secret="gizli", now=NOW)
+    rows = {row["id"]: row for row in news.load(path)}
+    assert rows[wrong["id"]]["published_utc"] == "2026-12-10T09:00:00Z"
+    assert rows[fed["id"]]["published_utc"] == "2026-12-10T08:00:00Z"
+    assert summary["archive"] == {"status": "indirildi", "new": 0}
+    # eski kodla yazılmış (ileri) zaman taşıyan arşiv kopyası düzelmiş zamanı geri bozmaz
+    news_sync.refresh(path, fetch=rss, get=lambda url, token: _csv([wrong]).encode(), secret="gizli", now=NOW)
+    assert {row["id"]: row for row in news.load(path)}[wrong["id"]]["published_utc"] == "2026-12-10T09:00:00Z"

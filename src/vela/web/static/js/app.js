@@ -18,39 +18,46 @@ import {
 } from '../vendor/lightweight-charts.standalone.production.mjs';
 import { setupChartSettings, readChartSettings, requestCurrency, seriesSpec, seriesData, withChartColors } from './chart-settings.js';
 import { formatPrice, legendParts, priceDecimals } from './format.js';
+import { editorCode } from './bar-line.js';
 import { TIMEFRAMES, timeframeByCode, isIntraday } from './timeframes.js';
-import { resolveSymbol } from './lists.js';
+import { setupSymbolWindow } from './symbol-window.js';
 import { fetchCandles, fetchSymbols, fetchVersion } from './api.js';
 import { state } from './state.js';
-import { $, span, setStatus } from './dom.js';
-import { setupIndicatorPanel, renderIndicatorLegend, updateIndicators } from './indicator-panel.js';
-import { setupFinancialControls, loadFinancials } from './financials-view.js';
-import { setupListPanel, followSymbol, reloadUserLists, renderSymbolList } from './list-panel.js';
-import { setupStrategyPanel } from './strategy.js';
+import { $, element, span, setStatus, setLoading } from './dom.js';
+import { setupIndicatorPanel, renderIndicatorLegend, updateIndicators, clearIndicators, reloadIndicatorDefs } from './indicator-panel.js';
+import { setupFinancialControls } from './financials-view.js';
+import { loadSymbolTab, showSymbolTabs } from './symbol-tabs.js';
+import { setupIndexPage } from './index-page.js';
+import { setupListPanel, followSymbol, redrawList, reloadUserLists, renderSymbolList } from './list-panel.js';
+import { setupStrategyPanel, loadSaved as loadSavedStrategies } from './strategy.js';
+import { loadSavedList, loadTrackings } from './research-saved.js';
 import { setupDrawings } from './drawings.js';
 import { startAccountSync } from './account.js';
 import { setupChartMaximize } from './chart-maximize.js';
 import { setupPanelHeight } from './panel-height.js';
+import { setupPanelCollapse } from './panel-collapse.js';
+import { setupPano, showPanoSymbol } from './pano.js';
 import { setupEvents } from './events.js';
-import { MARKS_MISSING } from './sign-in.js';
-import { setupRegimes } from './regime.js';
 import { setupResearchPage } from './research.js';
 import { setupScannerPage } from './scanner.js';
 import { setupHistoryPage } from './history.js';
-import { setupAlarmsPage } from './alarms.js';
+import { setupReportWindow } from './report-window.js';
+import { setupAlarmsPage, reloadAlarms, followChartSymbol } from './alarms.js';
 import { setupMarketPage } from './market.js';
 import { setupHealthPage } from './health.js';
 import { setupExplorerPage } from './explorer.js';
+import { setupHeatmapPage } from './heatmap.js';
 import { startPaperRecording } from './paper-background.js';
 import { setupCrossTestPage } from './cross-test.js';
 import { setupParamSearchPage } from './param-search.js';
 import { setupParamProgress } from './param-progress.js';
-import { setupCausalPage } from './causal.js';
 import { setupCalendarPage } from './calendar.js';
+import { setupCausalityPage } from './causality.js';
+import { openWorldEvent, setupWorldEventsPage } from './world-events.js';
 import { setupNewsPage } from './news.js';
 import { setupNewsArchivePage } from './news-archive.js';
-import { setupCustomIndicatorEditor } from './custom-indicators.js';
-import { setupSettings, versionText } from './settings.js';
+import { setupCustomIndicatorEditor, refreshEditor } from './custom-indicators.js';
+import { setupSettings, setupWaitingUpdate, versionText } from './settings.js';
 import { setupGuide } from './guide.js';
 import { setupErrorReporting } from './error-report.js';
 import { onPageChange, currentPage, showPage, bindWorkshopButton, bindGroupButton } from './pages.js';
@@ -62,6 +69,11 @@ const VISIBLE_BARS = 200;
 // G-340: Grafik ayarları (para birimi, grafik türü, renkler); panel kurulunca onun güncel hâli okunur.
 let chartSettings = readChartSettings();
 
+// G-1961: açık bir açılır listede Esc yalnız o listeyi kapatır; tuş çevresindeki menüye gitmez (odak seçenektedir).
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && event.target.closest?.('select:open')) event.stopImmediatePropagation();
+}, true);
+
 // --- Grafik -----------------------------------------------------------------
 
 const chartColors = () => withChartColors(chartTheme(), chartSettings); // tema + Grafik ayarlarındaki renkler
@@ -70,7 +82,7 @@ const chart = themedChart(createChart($('grafik'), {
   layout: {
     ...chartColors().layout, // 10.12: renkler temadan (Ayarlar → Tema)
     fontFamily: 'Inter, system-ui, sans-serif',
-    // Atıf sayfanın altındaki satırla veriliyor (lisans: atıf metni + tradingview.com bağlantısı); grafikte logo yok (Yağız, 06.12).
+    // Atıf sayfanın altındaki satırla veriliyor (lisans: atıf metni + tradingview.com bağlantısı); grafikte logo yok (06.12).
     attributionLogo: false,
   },
   grid: chartColors().grid,
@@ -114,6 +126,19 @@ const drawings = setupDrawings({
 // yenilenmeli, buna kullanıcı karar verir (yarım kalan işi kaybolmasın).
 function showArrived(items) {
   if (items.some(([kind]) => kind === 'liste')) reloadUserLists();
+  if (items.some(([kind]) => kind === 'alarm')) reloadAlarms();
+  const codes = items.filter(([kind]) => kind === 'gosterge').map(([, key]) => key);
+  if (codes.length) {
+    reloadIndicatorDefs({ synced: true });
+    refreshEditor(codes);
+  }
+  if (items.some(([kind]) => kind === 'strateji')) {
+    loadSavedStrategies();
+    if ($('arastirma').offsetParent) { // kapalı sayfa açılırken kendisi okur
+      loadSavedList();
+      loadTrackings(); // G-1150: değişen ya da silinen stratejinin takibinde uyarı görünsün
+    }
+  }
   items.filter(([kind]) => kind === 'cizim').forEach(([, key]) => drawings.reload(key));
   const settings = items.filter(([kind]) => kind === 'ayar').map(([, key]) => key);
   if (settings.length) {
@@ -124,22 +149,10 @@ function showArrived(items) {
 $('esitleme-yenile').addEventListener('click', () => window.location.reload());
 $('esitleme-kapat').addEventListener('click', () => { $('esitleme-bildirimi').hidden = true; });
 
-// G-914: önemli olaylar neden yok; `null` gelince sadece bu uyarı silinir, sonradan yazılan başka durum kalır.
-let marksWarning = null;
-function showMarksMissing(why) {
-  if (why) {
-    setStatus(MARKS_MISSING[why] ?? why, true);
-    marksWarning = $('durum').dataset.sira;
-  } else if (marksWarning !== null) {
-    if ($('durum').dataset.sira === marksWarning) setStatus('');
-    marksWarning = null;
-  }
-}
 // 07.12: temettü, bölünme ve bilanço işaretleri (events.js).
 const corporateEvents = setupEvents({ chart, host: document.querySelector('.grafik-alani'), toggle: $('olay-isaretleri'),
-  archiveToggle: $('arsiv-isaretleri'), onArchiveMissing: showMarksMissing }); // 18.12: önemli olay işaretleri (varsayılan kapalı); H işaretleri 19.12'de kalktı
-// 07.12: piyasa rejimi bölgeleri (regime.js): yükseliş, düşüş, yatay.
-const regimes = setupRegimes({ chart, host: document.querySelector('.grafik-alani'), toggle: $('rejim-bolgeleri') });
+  worldToggle: $('dunya-olaylari'), openWorldEvent, // G-1603: Olaylar listesinin işaretleri (varsayılan kapalı)
+  onWorldMissing: () => setStatus('Dünya olayları alınamadı.', true) });
 
 chart.subscribeCrosshairMove((param) => {
   const index = param.time !== undefined ? state.indexByTime.get(param.time) : undefined;
@@ -154,6 +167,7 @@ function renderLegend(bar) {
   const box = $('mum-bilgisi');
   if (!box) return;
   box.replaceChildren();
+  box.toggleAttribute('data-son', bar === state.bars.at(-1)); // Pano'da değişim yalnız başka bir mumda yazar
   const info = state.bySymbol.get(state.symbol);
   const timeframe = timeframeByCode(state.timeframe);
   // G-340: başka para biriminde gösteriliyorsa başlıkta yazar (ör. "· USD").
@@ -173,6 +187,7 @@ function renderLegend(bar) {
     second.append(span('ikinci', `Hacim ${parts.volume}`));
     if (state.warning) second.append(span('uyari', state.warning));
     box.append(first, second);
+    if (state.rollNote) box.append(element('div', 'uyari vadeli-uyarisi', state.rollNote)); // G-1520
   } else {
     box.append(first);
   }
@@ -226,23 +241,26 @@ async function loadChart() {
   state.currency = requestCurrency(chartSettings, info); // G-340: '' = sembolün kendi parası
   candleSeries.applyOptions({ priceFormat: priceFormat() });
   chart.applyOptions({ timeScale: { timeVisible: isIntraday(state.timeframe) } });
-  setStatus('Yükleniyor…');
+  followChartSymbol(); // G-1194: açık alarm formu yeni sembole geçer
+  setLoading();
   renderLegend(undefined);
+  showPanoSymbol([]);
   try {
     const data = await fetchCandles(state.symbol, state.timeframe, state.currency);
     if (request !== state.request) return;
-    state.warning = data.warning;
+    [state.warning, state.rollNote] = [data.warning, data.roll_note];
     state.bars = data.candles || [];
     if (state.currency) { // G-340: çevrilen fiyat küçük olabilir (ör. 2 TL'lik hisse ≈ 0,05 $): daha çok ondalık
       const last = Math.abs(state.bars.at(-1)?.close ?? 100);
       state.decimals = Math.max(state.decimals, last >= 100 ? 2 : last >= 1 ? 3 : last >= 0.01 ? 4 : 6);
       candleSeries.applyOptions({ priceFormat: priceFormat() });
     }
+    followChartSymbol(); // seviye: yeni sembolün son kapanışı
     state.indexByTime = new Map(state.bars.map((bar, i) => [bar.time, i]));
+    clearIndicators(); // mumlardan önce: eski noktalar zaman ekseninde kalırsa görünen aralık kayar (G-1490)
     candleSeries.setData(seriesData(chartSettings, state.bars));
     drawings.setBars(drawingKey(), state.bars);
     corporateEvents.load(state.symbol, state.bars);
-    regimes.load(state.symbol, state.bars);
     volumeSeries.setData(volumeData());
     const count = state.bars.length;
     if (count > VISIBLE_BARS) {
@@ -252,16 +270,17 @@ async function loadChart() {
     }
     setStatus(count ? '' : 'Bu sembol için veri yok.');
     renderLegend(state.bars.at(-1));
+    showPanoSymbol(state.bars);
     await updateIndicators();
   } catch (error) {
     if (request !== state.request) return;
     state.warning = null;
+    clearIndicators();
     candleSeries.setData([]);
     volumeSeries.setData([]);
     state.bars = [];
     drawings.setBars(drawingKey(), []);
     corporateEvents.load(state.symbol, []);
-    regimes.load(state.symbol, []);
     state.indexByTime = new Map();
     setStatus(error.message, true, loadChart);
   }
@@ -335,7 +354,7 @@ function applyHistory() {
     followSymbol(state.symbol);
     renderSymbolList();
     if (symbolChanged || timeframeChanged) loadChart();
-    if (state.tab === 'finansallar' && (symbolChanged || tabChanged)) loadFinancials();
+    if (state.tab === 'finansallar' && (symbolChanged || tabChanged)) loadSymbolTab();
   }
   writeHash(); // elle yazılan adres geçersizse (bilinmeyen sembol ya da zaman dilimi) ekrandakiyle düzeltilir
 }
@@ -351,7 +370,8 @@ function selectSymbol(symbol) {
   writeHash('push'); // G-106: geri tuşu önceki sembole döner
   renderSymbolList();
   loadChart();
-  if (state.tab === 'finansallar') loadFinancials();
+  renderTabs(); // G-1620: endekste sekme "Bileşenler"
+  if (state.tab === 'finansallar') loadSymbolTab();
 }
 
 function renderTimeframes() {
@@ -376,43 +396,8 @@ function renderTimeframes() {
 }
 
 function renderTabs() {
-  const grafikSekme = $('sekme-grafik');
-  const finansalSekme = $('sekme-finansallar');
-  const grafikAlani = document.querySelector('.grafik-alani');
-  const finansalAlani = $('finansallar');
-  if (!grafikSekme || !finansalSekme || !grafikAlani || !finansalAlani) return;
-
-  const isGrafik = state.tab === 'grafik';
-  grafikSekme.classList.toggle('secili', isGrafik);
-  grafikSekme.setAttribute('aria-current', isGrafik ? 'page' : 'false');
-  finansalSekme.classList.toggle('secili', !isGrafik);
-  finansalSekme.setAttribute('aria-current', isGrafik ? 'false' : 'page');
-
-  grafikAlani.hidden = !isGrafik;
-  finansalAlani.hidden = isGrafik;
-  const altPanel = $('alt-panel');
-  if (altPanel) altPanel.hidden = !isGrafik;
   // Grafik gizliyken boyutu 0 olur; görünür olunca yeniden boyutlandır.
-  if (isGrafik) chart.resize(grafikAlani.clientWidth, grafikAlani.clientHeight);
-}
-
-function setupSearch() {
-  const options = $('sembol-secenekleri');
-  if (!options) return;
-  options.replaceChildren(...state.symbols.map((s) => {
-    const option = document.createElement('option');
-    option.value = s.symbol; option.label = s.name;
-    return option;
-  }));
-  const input = $('sembol-ara');
-  if (!input) return;
-  const submit = () => {
-    const symbol = resolveSymbol(state.symbols, input.value);
-    if (symbol) selectSymbol(symbol);
-    else if (input.value.trim()) setStatus(`Sembol bulunamadı: ${input.value.trim()}`, true);
-  };
-  input.addEventListener('keydown', (event) => { if (event.key === 'Enter') submit(); });
-  input.addEventListener('change', submit);
+  if (showSymbolTabs()) chart.resize($('grafik').parentElement.clientWidth, $('grafik').parentElement.clientHeight);
 }
 
 function setupLogScale() {
@@ -431,12 +416,11 @@ function setupTabs() {
     state.tab = tab;
     writeHash('push'); // G-106: geri tuşu önceki sekmeye döner
     renderTabs();
-    if (tab === 'finansallar') loadFinancials();
+    if (tab === 'finansallar') loadSymbolTab();
   };
-  const grafik = $('sekme-grafik');
-  const finansallar = $('sekme-finansallar');
-  if (grafik) grafik.onclick = (event) => handle(event, 'grafik');
-  if (finansallar) finansallar.onclick = (event) => handle(event, 'finansallar');
+  $('sekme-grafik').onclick = (event) => handle(event, 'grafik');
+  $('sekme-finansallar').onclick = (event) => handle(event, 'finansallar');
+  $('sayfa-anasayfa').onclick = (e) => { showPage(null); if (state.tab !== 'grafik') handle(e, 'grafik'); }; // G-1650
 }
 
 // --- Başlangıç ----------------------------------------------------------------
@@ -448,26 +432,36 @@ async function start() {
   setupLogScale();
   setupChartMaximize(); // G-640: grafiği büyüt
   setupPanelHeight(); // G-896
+  setupPanelCollapse(); // G-1670
+  const openChart = (symbol) => { // sembolün grafiği açılır, sekme Finansallar ya da Bileşenler olsa da
+    state.tab = 'grafik';
+    selectSymbol(symbol);
+  };
+  setupPano({ onOpenSymbol: openChart, redrawList }); // G-1970: ikinci ana ekran yerleşimi
   chartSettings = setupChartSettings({ onChange: onChartSettings }).get(); // G-340: Grafik ayarları paneli
   setupTabs();
   setupFinancialControls();
+  setupIndexPage({ onOpenSymbol: openChart }); // G-1620: bileşene basınca grafiği açılır
   setupStrategyPanel({ getSymbol: () => state.symbol, onOpenSymbol: selectSymbol }); // G-108: toplu test satırı grafiği açar
   setupResearchPage();
   setupScannerPage({ onOpenSymbol: selectSymbol });
   setupHistoryPage(); // G-117
   bindWorkshopButton(); // 06.12: Strateji atölyesi başlığı
   bindGroupButton('haberler'); // 07.12: Haberler başlığı (ekonomik takvim)
-  bindGroupButton('piyasa'); // 08.12: Piyasa bakışı başlığı (genel bakış, sektör gezgini, veri sağlığı)
+  bindGroupButton('piyasa'); // 08.12: Piyasa bakışı başlığı (genel bakış, ısı haritası, sektör gezgini, veri sağlığı)
   bindGroupButton('tarama'); // G-930: Tarama sistemleri başlığı (tarayıcı, faktör testleri)
   setupAlarmsPage(); // 06.12: alarmlar
   setupMarketPage({ onOpenSymbol: selectSymbol }); // 06.12: piyasa özeti
   setupHealthPage({ onOpenSymbol: selectSymbol }); // G-136: veri sağlığı
   setupExplorerPage({ onOpenSymbol: selectSymbol }); // G-380: sektör gezgini
+  setupHeatmapPage({ onOpenSymbol: selectSymbol }); // G-1110: ısı haritası
   startPaperRecording(); // G-540: ileri test sekmesi kalktı; açık kağıt işlem takipleri arka planda kaydedilmeye devam eder
-  setupCrossTestPage({ getEditorCode: () => document.getElementById('strateji-kodu')?.value ?? '', onOpenSymbol: selectSymbol }); // G-540
-  setupParamSearchPage({ getEditorCode: () => document.getElementById('strateji-kodu')?.value ?? '' }); // G-830
+  setupCrossTestPage({ getEditorCode: editorCode, onOpenSymbol: selectSymbol }); // G-540
+  setupParamSearchPage({ getEditorCode: editorCode }); // G-830
+  setupReportWindow(); // G-1821: sayfa değişince açık rapor kapanır
   setupParamProgress(); // G-906: süren arama başka sayfalarda da görünür
-  setupCausalPage(); // G-146: Strateji atölyesi → Nedensellik
+  setupCausalityPage(); // G-1791: Strateji atölyesi → Nedensellik
+  setupWorldEventsPage(); // G-1601: Haberler → Olaylar
   setupCalendarPage(); // 07.12: ekonomik takvim
   setupNewsPage({ getSymbol: () => state.symbol }); // 11.12: Haberler → Başlıklar
   setupNewsArchivePage(); // G-784: Haberler → Haber arşivi
@@ -479,13 +473,13 @@ async function start() {
     }
     writeHash('push'); // G-106: sayfa açmak ve kapatmak geçmişe yazılır (geri tuşu önceki sayfaya döner)
   });
-  setStatus('Yükleniyor…'); 
+  setLoading(); 
 
   try {
     const symbols = await fetchSymbols().catch(() => []);
     state.symbols = symbols || [];
     state.bySymbol = new Map(state.symbols.map((s) => [s.symbol, s]));
-    setupSearch();
+    setupSymbolWindow(() => state.symbols, selectSymbol); // G-1840: bölümlü sembol penceresi
     await setupListPanel({ onSelect: selectSymbol });
     await setupIndicatorPanel(chart);
     setupCustomIndicatorEditor(); // 06.12: kendi göstergesi
@@ -494,7 +488,7 @@ async function start() {
     setupGuide(); // G-201: ilk açılış rehberi
   } catch (error) {
     console.error('Start error', error);
-    setStatus('Başlatma hatası: ' + error.message, true);
+    setStatus('Başlatma hatası: ' + error.message, true, null, true);
   }
 
   const opening = startScreen(addressGiven); // G-922: adres boşsa son kalınan ya da seçilen sabit ekran
@@ -516,7 +510,7 @@ async function start() {
   window.addEventListener('popstate', applyHistory);
   window.addEventListener('hashchange', applyHistory);
   await loadChart();
-  if (state.tab === 'finansallar') loadFinancials();
+  if (state.tab === 'finansallar') loadSymbolTab();
 }
 
 start();
@@ -524,3 +518,4 @@ start();
 // Kurulu sürüm (06.12): ekranın altında.
 fetchVersion().then((info) => { $('surum').textContent = versionText(info) + ' · '; })
   .catch(() => { $('surum').textContent = ''; });
+setupWaitingUpdate();

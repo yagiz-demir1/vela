@@ -4,16 +4,42 @@ Kullanıcının yazdığı Python kodunu bir strateji nesnesine dönüştürür,
 pozisyon hesaplar ve geleceğe bakma denetimi yapar.
 """
 
+import ast
 from dataclasses import dataclass, field
 from types import SimpleNamespace
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, NamedTuple, Optional, Tuple
 
 import numpy as np
 import pandas as pd
 
-from vela.engine.sessions import OPEN_DECISION, TIMINGS, usable_opens
+from vela.engine.layers import CODE_NAMES, OPTION, Leg, is_layered, leg_settings, net_exposure, prepared_legs
+from vela.engine.orders import DECISION_OF, Orders, distances, emir, prepared_orders
+from vela.engine.sessions import OPEN_DECISION, TIMINGS, unknown_timing, usable_opens
 from vela.indicators import registry as indicator_registry
 from vela.indicators.timeframe import higher_indicator, higher_prices
+from vela.strategies.guard import check_params, facade
+
+
+class Outcome(NamedTuple):
+    """Stratejinin bir fiyat tablosundaki sonucu. `legs`: katmanlı stratejinin katmanları (G-1220), yoksa None; o zaman
+    `positions` spot ve vadelilerin toplam hedefidir. `checked`: geleceğe bakma denetiminin karşılaştırdığı seriler,
+    `states`: seyrek durumların arandığı doğru/yanlış diziler."""
+    positions: pd.Series
+    legs: Optional[List[Leg]]
+    checked: List[pd.Series]
+    states: List[np.ndarray]
+    orders: Optional[Orders] = None  # gün içi emirler (G-1411), uzaklıkları günlük seri
+    fresh: Optional[pd.Series] = None  # giriş koşulunun yeniden oluştuğu günler: emirle çıkıldıktan sonra yeni sinyal
+
+
+_WHOLE_NEEDED = "gün sayısı gibi tam sayı isteyen yere kesirli (ör. 20.5), eksi ya da metin bir değer verildi; değeri ya da arama adımını düzelt."
+
+
+def _needs_whole_number(exc: Exception) -> bool:
+    """pandas'ın geçersiz pencere ya da kaydırma hatası mı (G-1405)? Metni anlaşılmıyor: "slice indices must be integers"."""
+    text = str(exc)
+    return any(part in text for part in ("must be an integer", "slice indices must be integers", "of type float",
+                                         "cannot be interpreted as an integer"))
 
 
 @dataclass
@@ -25,23 +51,75 @@ class PythonStrategy:
     params: Dict[str, Any] = field(default_factory=dict)
     direction: str = "uzun"
     timing: str = "kapanis"  # işlem zamanı (G-970): `vela.engine.sessions.TIMINGS`
+    code: str = ""  # kaynak metin: geleceğe bakma denetimi ileri kaydırmaları burada arar (G-1091)
 
     def prepared(self, prices: pd.DataFrame) -> pd.DataFrame:
         """Stratejinin göreceği fiyatlar: açılışla işlem yapan stratejide güvenilmez açılışlar boş (G-970). Kesilmiş
         veride süzgeç başka karar verebileceği için çalıştırmadan ve geleceğe bakma denetiminden önce bir kez uygulanır."""
         return prices if self.timing == "kapanis" else prices.assign(open=usable_opens(prices))
 
-    def signals(self, prices: pd.DataFrame, **params) -> Tuple[pd.Series, pd.Series]:
-        """Giriş ve çıkış sinyallerini (mantıksal seri) hesaplar."""
+    def _call(self, prices: pd.DataFrame, params: Dict[str, Any]):
+        """Kullanıcı fonksiyonunun döndürdüğü değer."""
         p_obj, f, g = call_arguments(self.params, params, prices)
         if self.timing in OPEN_DECISION:
             f, g = OpenF(prices), OpenG(prices)
 
         try:
-            result = self.func(f, g, p_obj)
+            return self.func(f, g, p_obj)
         except Exception as exc:
-            raise ValueError(f"Strateji çalışırken hata: {exc}")
+            raise ValueError(f"Strateji çalışırken hata: {_WHOLE_NEEDED if _needs_whole_number(exc) else exc}")
 
+    def outcome(self, prices: pd.DataFrame, **params) -> Outcome:
+        """Stratejiyi bir kez çalıştırır: pozisyonlar ve varsa katmanlar."""
+        return self._outcome(prices, params)
+
+    def _outcome(self, prices: pd.DataFrame, params: Dict[str, Any], check_units: bool = True) -> Outcome:
+        result = self._call(prices, params)
+        if not is_layered(result):
+            result, orders = self._split_orders(result, prices, check_units)
+            entry, exit = self._checked_signals(result, prices)
+            positions = self.positions_from(entry, exit)
+            fresh = entry & ~entry.shift(1, fill_value=False)
+            reach = [] if orders is None else list(distances(orders).values())
+            return Outcome(positions, None, [entry, exit, positions, *reach], [entry.to_numpy(), exit.to_numpy()], orders, fresh)
+        if self.timing != "kapanis":
+            raise ValueError('Katman (spot, vadeli, opsiyon) döndüren strateji kapanışta işlem yapar; zaman="..." yazma.')
+        legs = prepared_legs(result, prices.index, check_units)
+        checked = [leg.target for leg in legs] + [leg.vol for leg in legs if leg.vol is not None]
+        checked += [pd.Series([value] * len(prices), index=prices.index) for leg in legs for value in leg_settings(leg)]
+        states = [leg.target.to_numpy() != 0 for leg in legs]
+        return Outcome(net_exposure(legs, prices.index), legs, checked, states)
+
+    def _split_orders(self, result, prices: pd.DataFrame, check_units: bool):
+        """Dönen değerin sonundaki `emir(...)` ayrılır: (sinyaller, emirler ya da None). Emir varsa çıkış koşulu None
+        yazılabilir: sadece emirle çıkılır."""
+        if isinstance(result, Orders):
+            raise ValueError("emir(...) tek başına dönemez: return giriş, çıkış, emir(...) yaz.")
+        if not isinstance(result, (tuple, list)) or not any(isinstance(item, Orders) for item in result):
+            return result, None
+        if self.timing not in ("kapanis", *DECISION_OF):
+            raise ValueError(f'emir(...) zaman="{self.timing}" stratejisinde kullanılamaz: pozisyon gün içinde taşınmaz.')
+        *signals, orders = result
+        if not isinstance(orders, Orders) or any(isinstance(item, Orders) for item in signals):
+            raise ValueError("emir(...) bir kez ve en sonda yazılır: return giriş, çıkış, emir(...).")
+        orders = prepared_orders(orders, prices.index, check_units)
+        if self.timing == "gun_ici":
+            return (signals[0] if len(signals) == 1 else tuple(signals)), orders
+        if len(signals) == 2 and signals[1] is None:
+            if not set(distances(orders)) - {"limit"}:
+                raise ValueError("Çıkış None yazıldıysa emir(...) içinde stop, kar_al ya da takip olmalı.")
+            signals[1] = pd.Series(False, index=prices.index)
+        return tuple(signals), orders
+
+    def signals(self, prices: pd.DataFrame, **params) -> Tuple[pd.Series, pd.Series]:
+        """Giriş ve çıkış sinyallerini (mantıksal seri) hesaplar."""
+        result = self._call(prices, params)
+        if is_layered(result):
+            raise ValueError("Strateji katman döndürüyor; giriş ve çıkış sinyali yok.")
+        return self._checked_signals(self._split_orders(result, prices, True)[0], prices)
+
+    def _checked_signals(self, result, prices: pd.DataFrame) -> Tuple[pd.Series, pd.Series]:
+        """Dönen (giriş, çıkış) değerlerinin tür ve uzunluk denetimi."""
         if self.timing in ("gun_ici", "gecelik"):  # tek koşul: çıkış zamanı zaten belli
             if not isinstance(result, pd.Series) or result.dtype != bool:
                 example = "f.dun.close > g.dun.sma(50)" if self.timing == "gun_ici" else "f.close > g.sma(50)"
@@ -66,8 +144,8 @@ class PythonStrategy:
         return entry, exit
 
     def positions(self, prices: pd.DataFrame, **params) -> pd.Series:
-        """Strateji sinyallerini pozisyon serisine (1, -1, 0) çevirir."""
-        return self.positions_from(*self.signals(prices, **params))
+        """Strateji sinyallerini pozisyon serisine (1, -1, 0) çevirir; katmanlı stratejide spot ve vadelilerin toplamı."""
+        return self.outcome(prices, **params).positions
 
     def positions_from(self, entry: pd.Series, exit: pd.Series) -> pd.Series:
         """Hesaplanmış giriş/çıkış sinyallerinden pozisyon serisi (strateji yeniden çalıştırılmaz)."""
@@ -228,13 +306,13 @@ def compile_strategy(code: str) -> PythonStrategy:
     def strateji(ad: str, parametreler: Optional[Dict] = None, yon: str = "uzun",
                  zaman: str = "kapanis"):
         def decorator(f):
-            collected.append((ad, f, parametreler or {}, yon, zaman))
+            collected.append((ad, f, check_params(parametreler or {}), yon, zaman))
             return f
         return decorator
 
     from vela.strategies.sandbox import safe_globals  # G-907: kısıtlı yerleşikler
 
-    env = safe_globals(strateji=strateji, pd=pd, np=np)
+    env = safe_globals(strateji=strateji, pd=facade("pandas"), np=facade("numpy"), emir=emir, **CODE_NAMES)
 
     try:
         exec(code, env)
@@ -252,15 +330,129 @@ def compile_strategy(code: str) -> PythonStrategy:
     if direction not in ("uzun", "kisa"):
         raise ValueError(f'yon "uzun" ya da "kisa" olmalı, "{direction}" yazılmış.')
     if timing not in TIMINGS:
-        raise ValueError(f'zaman şunlardan biri olmalı: {", ".join(TIMINGS)}; "{timing}" yazılmış.')
-    return PythonStrategy(name, func, params, direction, timing)
+        raise ValueError(unknown_timing(timing))
+    return PythonStrategy(name, func, params, direction, timing, code)
+
+
+RARE_SHARE, RARE_CUTS, MAX_RARE_CUTS = 0.25, 10, 20
+
+
+def rare_cuts(states: List[np.ndarray], start: int) -> List[int]:
+    """Seyrek sinyalin olduğu günlerde ek kesimler (G-1064). `states`: gün başına doğru/yanlış diziler.
+
+    Eşit aralıklı 20 kesim, günlerin en az dörtte birinde olan bir durumu neredeyse hep yakalar (kaçırma olasılığı
+    0,75^20 = %0,3). Daha seyrek olanı (ör. "yarın %3 yükselecekse al") kaçırabilir: o günlerin en çok 10'unda veri
+    kesilip o günün sinyaline yeniden bakılır. `start`'tan önce kesilmez: kısa veride göstergelerin ısınması ve ham
+    fiyatın başlamamış olması dürüst kodu da farklı gösterir."""
+    cuts: set[int] = set()
+    for state in states:
+        state = np.asarray(state, dtype=bool)[start:]
+        days = np.flatnonzero(state if 2 * state.sum() <= len(state) else ~state)
+        if len(days) and len(days) < RARE_SHARE * len(state):
+            cuts.update((days[np.unique(np.linspace(0, len(days) - 1, RARE_CUTS, dtype=int))] + start + 1).tolist())
+    ordered = sorted(cuts)
+    if len(ordered) > MAX_RARE_CUTS:  # çok çıktılı gösterge: süre sınırına takılmasın
+        ordered = [ordered[i] for i in np.linspace(0, len(ordered) - 1, MAX_RARE_CUTS, dtype=int)]
+    return ordered
+
+
+CHANGE_CUTS, CHANGE_HORIZONS = 5, (1, 5)
+
+
+def change_cuts(held: np.ndarray, prices: pd.DataFrame, start: int) -> List[int]:
+    """Pozisyonun değiştiği günlerden, ardından en büyük fiyat hareketi gelenlerde ek kesimler (G-1091).
+
+    Sık bir sinyalin içine gizlenmiş seyrek bakış ("trend varken, yarın %3 düşecekse çık") giriş ve çıkış durumlarını
+    sık bırakır, `rare_cuts` görmez. Geleceğe bakan kod en çok, sonrasında büyük hareket olan günde pozisyon değiştirir:
+    değişim günleri ertesi günün ve sonraki 5 günün mutlak getirisine göre sıralanır, her birinden en büyük 5'inde
+    veri kesilip o günün sinyaline yeniden bakılır. Dürüst kodda bu kesimler fark göstermez."""
+    if "close" not in prices.columns:
+        return []
+    changed = np.flatnonzero(held[1:] != held[:-1]) + 1
+    changed = changed[changed >= start]
+    close = prices["close"].to_numpy(dtype=float)
+    cuts: set[int] = set()
+    for horizon in CHANGE_HORIZONS:
+        days = changed[changed + horizon < len(close)]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            move = np.nan_to_num(np.abs(close[days + horizon] / close[days] - 1), nan=0.0, posinf=0.0)
+        cuts.update((days[np.argsort(-move, kind="stable")[:CHANGE_CUTS]] + 1).tolist())
+    return sorted(cuts)
+
+
+FORWARD_CALLS = ("shift", "pct_change", "diff")
+SUSPECT_CUTS, MAX_SUSPECT_CUTS, MAX_HORIZONS = 10, 30, 2
+
+
+def peek_horizons(code: str) -> List[int]:
+    """Kodda açıkça ileri kaydırma var mı: `shift(-N)`, `pct_change(-N)`, `diff(-N)` için N, `center=True` için 5.
+    Kanıt değildir (kaydırma sonra geri alınmış olabilir); yalnız denetimin nereye daha sık bakacağını seçer."""
+    try:
+        tree = ast.parse(code)
+    except (SyntaxError, ValueError):
+        return []
+    found: set[int] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        if any(k.arg == "center" and isinstance(k.value, ast.Constant) and k.value.value is True for k in node.keywords):
+            found.add(5)
+        if isinstance(node.func, ast.Attribute) and node.func.attr in FORWARD_CALLS:
+            for value in [*node.args[:1], *(k.value for k in node.keywords if k.arg == "periods")]:
+                if (isinstance(value, ast.UnaryOp) and isinstance(value.op, ast.USub)
+                        and isinstance(value.operand, ast.Constant) and isinstance(value.operand.value, (int, float))):
+                    found.add(max(int(value.operand.value), 1))
+    return sorted(found)[:MAX_HORIZONS]
+
+
+def suspect_cuts(code: str, held: np.ndarray, prices: pd.DataFrame, start: int) -> List[int]:
+    """Kodda ileri kaydırma varsa daha sık bakılır (G-1091): pozisyonu değiştirmeyen bakış ("yarın %3 yükselecekse
+    çıkma") değişim günlerinde görünmez. Kaydırmanın her uzaklığı için, ardından en büyük yükseliş ve en büyük düşüş
+    gelen 10'ar günde (pozisyon değişsin değişmesin) ve değişim günlerinden eşit aralıklı 10'unda veri kesilir. Kaydırması olmayan kod
+    ek çalıştırma ödemez."""
+    horizons = peek_horizons(code)
+    if not horizons or "close" not in prices.columns:
+        return []
+    close = prices["close"].to_numpy(dtype=float)
+    cuts: set[int] = set()
+    for horizon in horizons:
+        days = np.arange(start, max(len(close) - horizon, start))
+        with np.errstate(divide="ignore", invalid="ignore"):
+            move = np.nan_to_num(close[days + horizon] / close[days] - 1, nan=0.0, posinf=0.0, neginf=0.0)
+        for signed in (move, -move):  # en büyük yükselişler ve düşüşler ayrı ayrı; aynı olayın komşu günleri bir kez
+            picked: List[int] = []
+            for at in np.argsort(-signed, kind="stable"):
+                if len(picked) == SUSPECT_CUTS or signed[at] <= 0:
+                    break
+                if all(abs(int(days[at]) - other) > horizon for other in picked):
+                    picked.append(int(days[at]))
+            cuts.update(day + 1 for day in picked)
+    changed = np.flatnonzero(held[1:] != held[:-1]) + 1
+    changed = changed[changed >= start]
+    if len(changed):
+        cuts.update((changed[np.unique(np.linspace(0, len(changed) - 1, SUSPECT_CUTS, dtype=int))] + 1).tolist())
+    ordered = sorted(cuts)
+    if len(ordered) > MAX_SUSPECT_CUTS:
+        ordered = [ordered[i] for i in np.linspace(0, len(ordered) - 1, MAX_SUSPECT_CUTS, dtype=int)]
+    return ordered
+
+
+def _differs(part: pd.Series, full: pd.Series) -> np.ndarray:
+    """Kesilmiş verideki değer tam veridekinden farklı mı; ondalıklı hedeflerde yuvarlama farkı sayılmaz."""
+    if part.dtype == float and full.dtype == float:
+        return ~np.isclose(part.to_numpy(), full.to_numpy(), rtol=1e-9, atol=1e-12, equal_nan=True)
+    return (part != full).to_numpy()
 
 
 def lookahead_dates(
     strategy: PythonStrategy, prices: pd.DataFrame, cuts: Optional[List[int]] = None, **params
 ) -> List[pd.Timestamp]:
-    """Geleceğe bakma (look-ahead) hatasını tespit eder."""
+    """Geleceğe bakma (look-ahead) hatasını tespit eder.
+
+    Sınır: "seyrek koşul ve yarın düşmeyecekse" gibi, kesilen veride sinyali fazladan açan kod seyrekse
+    ya da sinyalin hepsi verinin ilk %30'undaysa kaçabilir."""
     n = len(prices)
+    automatic, start = cuts is None, 0
     if cuts is None:
         if n < 5:
             cuts = [n]
@@ -272,29 +464,33 @@ def lookahead_dates(
                 cuts.append(n)
 
     # Strateji tam veride ve her kesimde bir kez çalışır (G-245); pozisyon sinyallerden türetilir.
-    full_entry, full_exit = strategy.signals(prices, **params)
-    full_pos = strategy.positions_from(full_entry, full_exit)
+    full = strategy._outcome(prices, params, check_units=False)  # birim kuralı asıl çalıştırmada uygulanır
+
+    if automatic and n >= 5:
+        # Katmanlı stratejide opsiyonun adedi de pozisyondur: değişim günleri bütün hedeflerin toplamından
+        held = (full.positions if full.legs is None else sum(leg.target * (1.0 if leg.kind != OPTION else 0.37)
+                                                             for leg in full.legs)).to_numpy()
+        cuts = sorted({*cuts, *rare_cuts(full.states, start), *change_cuts(held, prices, start)})
+        # Kodda ileri kaydırma varsa ve buraya kadarki kesimler bir şey bulmadıysa daha sık bakılır (ikinci tur)
+        later = [cut for cut in suspect_cuts(strategy.code, held, prices, start) if cut not in cuts]
+    else:
+        later = []
 
     diff_days = set()
-    for cut in cuts:
+    for cut in [*cuts, None, *later]:
+        if cut is None:
+            if diff_days:
+                break
+            continue
         if cut == 0: continue
         part_prices = prices.iloc[:cut]
         try:
-            part_entry, part_exit = strategy.signals(part_prices, **params)
-            part_pos = strategy.positions_from(part_entry, part_exit)
-
-            # Sinyaller ve pozisyonlar karşılaştırılır
-            if not part_entry.equals(full_entry.iloc[:cut]):
-                mismatch = part_entry != full_entry.iloc[:cut]
-                diff_days.update(part_prices.index[mismatch])
-
-            if not part_exit.equals(full_exit.iloc[:cut]):
-                mismatch = part_exit != full_exit.iloc[:cut]
-                diff_days.update(part_prices.index[mismatch])
-
-            if not part_pos.equals(full_pos.iloc[:cut]):
-                mismatch = part_pos != full_pos.iloc[:cut]
-                diff_days.update(part_prices.index[mismatch])
+            part = strategy._outcome(part_prices, params, check_units=False)
+            if len(part.checked) != len(full.checked):
+                raise ValueError("Katman sayısı veriye göre değişiyor.")
+            # Sinyaller, pozisyonlar ve katman hedefleri karşılaştırılır
+            for part_series, full_series in zip(part.checked, full.checked):
+                diff_days.update(part_prices.index[_differs(part_series, full_series.iloc[:cut])])
         except Exception:
             # Kesilmiş veride çalışamayan strateji denetlenemez; geçmek, geleceğe bakanı (ör. f.close.iloc[299])
             # gizlerdi. Kesimin son günü bulgu sayılır (inceleme, 30.11).

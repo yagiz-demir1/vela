@@ -77,3 +77,24 @@ def test_exposure_is_the_share_of_days_with_any_position(frames):
     positions = positions_of(NEVER, frames)
     positions["AAA"] = positions_of(ALWAYS, frames)["AAA"]
     assert evaluate_candidate(frames, positions, cost_bps=10)["details"]["exposure"] > 0.99
+
+
+def test_symbol_rows_include_the_return_of_idle_cash(frames):  # G-1403
+    one = {"AAA": frames["AAA"]}
+    dates = one["AAA"].index
+    cash = pd.Series(0.0004, index=dates)
+    for code in (MA, NEVER, ALWAYS):
+        result = evaluate_candidate(one, positions_of(code, one), cost_bps=0, cash_returns=cash)
+        assert result["details"]["symbols_cash"] is True
+        assert result["details"]["symbols"][0]["strategy"] == pytest.approx(result["metrics"]["total_return"], rel=1e-9)
+    plain = evaluate_candidate(one, positions_of(NEVER, one), cost_bps=0)["details"]
+    assert plain["symbols_cash"] is False and plain["symbols"][0]["strategy"] == 0.0
+
+
+def test_idle_cash_counts_only_while_the_symbol_is_in_the_list(frames):  # G-1403
+    one = {"AAA": frames["AAA"]}
+    dates = one["AAA"].index
+    inside = pd.Series(np.arange(len(dates)) < 101, index=dates)
+    row = evaluate_candidate(one, positions_of(NEVER, one), cost_bps=0, cash_returns=pd.Series(0.0004, index=dates),
+                             member=lambda symbol, days: inside.reindex(days))["details"]["symbols"][0]
+    assert row["strategy"] == pytest.approx(1.0004 ** 101 - 1, rel=1e-9)

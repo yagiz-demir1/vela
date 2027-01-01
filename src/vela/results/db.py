@@ -2,6 +2,7 @@
 
 from contextlib import closing
 from datetime import datetime, timezone
+import hashlib
 import json
 from pathlib import Path
 import sqlite3
@@ -9,10 +10,12 @@ import sqlite3
 import numpy as np
 import pandas as pd
 
+from vela.validation.luck import Timing, pack_timing, unpack_timing
+
 
 def _get_connection(db_path: str) -> sqlite3.Connection:
     """SQLite bağlantısı açar ve gerekirse runs ve trials tablolarını oluşturur veya eksik sütunları ekler."""
-    conn = sqlite3.connect(db_path)
+    conn = sqlite3.connect(db_path, timeout=30)  # yedek alınırken dosya saniyelerce kilitli kalır (G-1396)
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS runs (
@@ -66,6 +69,10 @@ def _get_connection(db_path: str) -> sqlite3.Connection:
         )
         """
     )
+    # G-960: ekran testlerinin şans testine giren haftalık getirisi. `identity`: testin (kod, ayar, sembol…) özeti, `mark`:
+    # getirinin özeti; ikisinden biri aynıysa yeni deneme değildir
+    conn.execute("CREATE TABLE IF NOT EXISTS screen_timings (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT,"
+                 " identity TEXT, mark TEXT, timing BLOB)")
     # Eski veritabanlarında yeni sütunlar yoksa ekle (Migration)
     cursor = conn.cursor()
     cursor.execute("PRAGMA table_info(runs)")
@@ -251,6 +258,78 @@ def log_trials(db_path: str, trials: list[dict]) -> list[int]:
             conn.rollback()
             raise
     return ids
+
+
+def count_finalists(db_path: str) -> int:
+    """Final dönemine giren strateji sayısı (G-2020): strateji testinde her aday bir kez girer; eski ekranların aynı sembol,
+    ad ve ayarla yinelenen bakışları tek stratejidir."""
+    if not Path(db_path).exists():
+        return 0
+    with closing(_get_connection(db_path)) as conn:
+        return conn.execute("SELECT COUNT(DISTINCT CASE WHEN source = 'sinav' THEN CAST(id AS TEXT)"
+                            " ELSE json_array(ticker, strategy, params) END) FROM trials WHERE period = 'final'").fetchone()[0]
+
+
+def _digest(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
+
+
+def save_screen_timing(db_path: str, identity: dict, timing: Timing) -> int:
+    """Ekran testinin haftalık getirisini şans testi için saklar ve numarasını döndürür (G-960).
+
+    Aynı getiri ikinci kez yazılmaz; aynı test (`identity`) düzeltilmiş fiyatla biraz farklı çıktıysa eskisinin yerine geçer."""
+    Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+    packed = pack_timing(timing)
+    own, mark = _digest(json.dumps(identity, sort_keys=True, default=str).encode()), _digest(packed)
+    now = datetime.now(timezone.utc).isoformat()
+    with closing(_get_connection(db_path)) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")  # aynı anda biten iki test aynı satırı iki kez yazmasın
+        if row := conn.execute("SELECT id FROM screen_timings WHERE mark = ?", (mark,)).fetchone():
+            return row[0]
+        if row := conn.execute("SELECT id FROM screen_timings WHERE identity = ?", (own,)).fetchone():
+            conn.execute("UPDATE screen_timings SET created_at = ?, mark = ?, timing = ? WHERE id = ?", (now, mark, packed, row[0]))
+            return row[0]
+        return conn.execute("INSERT INTO screen_timings (created_at, identity, mark, timing) VALUES (?, ?, ?, ?)",
+                            (now, own, mark, packed)).lastrowid
+
+
+def screen_timings(db_path: str) -> list[tuple[int, Timing]]:
+    """Şans testine giren ekran testleri: (numara, haftalık getiri)."""
+    with closing(_get_connection(db_path)) as conn:
+        rows = conn.execute("SELECT id, timing FROM screen_timings ORDER BY id").fetchall()
+    return [(number, unpack_timing(packed)) for number, packed in rows]
+
+
+def screen_timing_mark(db_path: str) -> tuple:
+    """Kayıtlı ekran testlerinin imzası: yeni test eklenince ya da veritabanı yedekten değişince değişir."""
+    with closing(_get_connection(db_path)) as conn:
+        return tuple(conn.execute("SELECT COUNT(*), MAX(id), MIN(created_at), MAX(created_at) FROM screen_timings").fetchone())
+
+
+UNCOUNTED_NOTE = "Bu test deneme sayısına eklenemedi: sonuç dosyası meşgul ya da yazılamıyor."
+
+
+def log_screen_trials(db_path: str, trials: list[dict]) -> list[str]:
+    """Biten testin denemelerini kaydeder; yazılamazsa sonucu düşürmez, sonuca eklenecek notu
+    döndürür (yazıldıysa boş liste; G-1396).
+
+    Final dönemi bunun dışındadır: sayılamayan bir bakış gösterilmez, hata olduğu gibi çıkar.
+    """
+    try:
+        log_trials(db_path, trials)
+    except (sqlite3.Error, OSError):
+        if any(trial.get("period") == "final" for trial in trials):
+            raise
+        return [UNCOUNTED_NOTE]
+    return []
+
+
+def screen_trials(db_path: str, period: str) -> int | None:
+    """Ekrandan yapılan deneme sayısı; dosya okunamıyorsa None (test sonucu yine gösterilir, G-1396)."""
+    try:
+        return count_trials(db_path, period, source="ekran")
+    except (sqlite3.Error, OSError):
+        return None
 
 
 def count_trials(db_path: str, period: str, source: str | None = None) -> int:
