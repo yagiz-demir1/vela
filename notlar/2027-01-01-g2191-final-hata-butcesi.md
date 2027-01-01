@@ -20,3 +20,7 @@ Bedeli: yılda %10 avantajlı ilk adayın geçme oranı %36'dan %23'e iner.
 ## Bilinmesi gereken
 - Bugüne kadar açılan finaller sayıma girer. Kayıtlı hükümler yeniden hesaplanmaz.
 - Eski düğmeyle açılmış aday sonradan sınanınca güncel sayıyla yargılanır; bu kendi sırasından daha sıkıdır, toplam yine %5'i aşmaz.
+
+## Örneklem sayısı
+En küçük p 1/10.001 olduğu için sabit örneklemle 22. adaydan sonra kimse geçemezdi. Örneklem artık çarpanla büyür
+(`luck.final_p_value`, 10.000'lik parçalarla; bellek aynı). İlk 9 adayda sonuç değişmez.

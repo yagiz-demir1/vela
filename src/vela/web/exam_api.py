@@ -35,8 +35,7 @@ from vela.results import history
 from vela.results.db import count_finalists
 from vela.ui.saved_strategies import strategy_name, uses_layers
 from vela.validation.cross_symbol import summarize
-from vela.validation.luck import (ALPHA, FINAL_N_BOOT, Timing, annual_edge, chance_p_values, edge_interval,
-                                  timing_returns)
+from vela.validation.luck import ALPHA, Timing, annual_edge, edge_interval, final_p_value, timing_returns
 from vela.validation.robustness import kept_score, label
 from vela.web.assumptions import Assumptions, native_currency
 from vela.web.batch_api import StrategyBatch
@@ -156,8 +155,8 @@ def _short(values: dict) -> dict:
 
 
 def final_timing(result: dict, cash: str) -> Timing | None:
-    """Final döneminin aynı riskteki al-tut'un üstünde kalan haftalık getirisi. Boştaki paranın eğrisi saklanmamış eski finalde (G-885'ten önce) None:
-    faiz beceri sayılırdı."""
+    """Final döneminin aynı riskteki al-tut'un üstünde kalan haftalık getirisi. Boştaki paranın eğrisi
+    saklanmamış eski finalde (G-885'ten önce) None: faiz beceri sayılırdı."""
     curves = result.get("curves")
     if not curves:
         return None
@@ -326,7 +325,7 @@ class ExamRun:
         timing = final_timing(result, self.subject.assumptions["cash"])
         p = edge = None
         if timing is not None:
-            p = float(chance_p_values([timing], n_boot=FINAL_N_BOOT)[0])
+            p = final_p_value(timing, finalists)
             low, high = edge_interval(timing)
             edge = {"year": annual_edge(timing), "low": low, "high": high}
         status, adjusted = exam.final_verdict(result, p, finalists, edge and edge["year"])

@@ -28,6 +28,7 @@ MIN_WEEKS = 52  # daha kısa seri ölçülmez
 MIN_VOLATILITY = 0.001  # kalan getirinin yıllık oynaklığı; altı (ör. hep içeride) ölçülecek fark yok demektir
 N_BOOT = 1000
 FINAL_N_BOOT = 10_000  # bir kez verilen final hükmü: p'nin %5 çevresindeki tohum sapması 0,7 yerine 0,2 puan
+FINAL_DRAWS = 100  # finalde çarpan başına örneklem: en küçük düzeltilmiş p yaklaşık %1, sınırın beşte biri
 BLOCK_WEEKS = 5
 Z_90 = 1.6449  # normal dağılımda iki yanlı %90 sınırı
 MIN_ERROR_SHARE = 0.5  # örneklemin standart hatası asıl serininkinin bu payından küçük sayılmaz
@@ -202,6 +203,15 @@ def _step_down(trials: list[Timing], scores: Scorer, n_boot: int) -> np.ndarray:
         best = best_of_rest[:, :1].copy()
     p[order] = np.maximum.accumulate(p[order])
     return p
+
+
+def final_p_value(timing: Timing, finalists: int) -> float:
+    """Finale giren tek adayın p'si. Örneklem sayısı adayların çarpanıyla büyür (G-2191): hesaplanabilen en küçük p
+    1/(örneklem + 1)'dir ve j(j+1) ile çarpılınca 22. adaydan sonra kimse geçemezdi. Örneklem `FINAL_N_BOOT`luk parçalarla
+    çekilir (bellek büyümez); aşan örneklemler toplanır."""
+    parts = max(1, -(-FINAL_DRAWS * finalists * (finalists + 1) // FINAL_N_BOOT))
+    above = sum(float(chance_p_values([timing], n_boot=FINAL_N_BOOT, seed=seed)[0]) * (FINAL_N_BOOT + 1) - 1 for seed in range(parts))
+    return (1 + above) / (parts * FINAL_N_BOOT + 1)
 
 
 def chance_p_values(trials: list[Timing], n_boot: int = N_BOOT, block: int = BLOCK_WEEKS, seed: int = 0) -> np.ndarray:
