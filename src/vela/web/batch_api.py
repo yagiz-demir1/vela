@@ -518,6 +518,13 @@ def list_chance(results_db: str, body: StrategyBatch, params: dict, symbols: lis
     return screen_chance(results_db, identity, curves["equity"], curves["benchmark_equity"], curves.get("cash_equity"))
 
 
+def _discovery(results_db: str, body: "StrategyBatch") -> list[str]:
+    """Fikrin daha önce denendiği semboller: istekte verilenler, kaynak zinciri (G-1264) ve çapraz testte aynı kodun bütün eski
+    denemeleri (G-2248)."""
+    tried = seen_with(results_db, body.code) if body.cross else set()
+    return sorted(set(body.discovery) | seen_along(results_db, body.origin) | tried)
+
+
 def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], results_db: str,
                           prefetch: Callable[[list[str]], None] = lambda symbols: None,
                           check_own_page: Callable[[Request], None], runner: Callable | None = None) -> Callable:
@@ -606,8 +613,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         end = max(frame.index[-1] for frame in development.values()).date().isoformat()
         portfolio_metrics, portfolio_benchmark = portfolio_measures(portfolio, portfolio_info["inflation"] if portfolio_info else None)
         # G-540, G-2141: başka sembollerdeki ortak getiri ve yaygınlığı; keşif sembolleri sayılmaz
-        tried = seen_with(results_db, body.code) if body.cross else set()  # G-2248: aynı kodun bütün eski denemeleri
-        discovery = sorted(set(body.discovery) | seen_along(results_db, body.origin) | tried)  # G-1264: kaynak zincirinin sembolleri de
+        discovery = _discovery(results_db, body)
         cross = cross_summary(rows, timings, set(discovery)) if timings is not None else None
         chance = list_chance(results_db, body, result["params"], members.symbols, timeframe, stored, portfolio["curves"])
         history_id = remember(  # G-117: toplu testin portföy özeti geçmişe yazılır
