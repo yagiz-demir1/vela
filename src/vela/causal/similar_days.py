@@ -3,7 +3,9 @@
 Benzer gün: aynı yönde, aynı kaynaktan (sektör ya da şirketin kendisi), boyu `SMALLER`–`LARGER` kat. Yalnız o günden ve ayrılmış
 dönemden önceki günler sayılır; sonrasına bakan aralık da ayrılmış döneme girmez. Aynı gün birkaç şirkette olduysa tek örnektir.
 
-`chance`: bütün örnek günler takvimde birlikte kaydırılınca (aralarındaki uzaklık korunur) ortanca kaç kez bu kadar uç çıkıyor.
+`chance`: bütün örnek günler takvimde birlikte kaydırılınca (aralarındaki uzaklık korunur) sonrası kaç kez bu kadar uç çıkıyor.
+Sonrası, o güne kadarki oynaklığa ve örneklerin kendi boyuna bölünerek karşılaştırılır (`questions.calm_sizes`, `pull`, G-2148): sert günler
+oynak dönemlerde toplanır, bölünmeyince hiçbir ilişki yokken %47'ye kadar yanlış alarm veriyordu.
 `FEW`ten az örnekte aralık verilmez, yalnız günler listelenir.
 """
 
@@ -14,12 +16,15 @@ import pandas as pd
 
 from vela.causal.blocks import times_usual
 from vela.causal.influence import real_closes
+from vela.causal.questions import calm_sizes, pull
 
 SPANS = (1, 5, 20, 60)
 SMALLER, LARGER = 0.67, 1.5
 FEW = 8
 APART = 5  # aynı şirketin iki örneği, son örnek ile ölçülen gün arasında en az bu kadar işlem günü
 SHIFTS = 500
+AT_ONCE = 50  # kaydırma: kalabalık sektörde bellek şişmesin
+HALF_LIFE = 10  # işlem günü
 BACK_WITHIN, MONTH = 250, 20
 LISTED = 8
 LISTED_SPANS = (5, 20)
@@ -38,32 +43,38 @@ def _alike(days: pd.DataFrame, target: pd.Series, times: float, before: pd.Times
     return kept
 
 
-def _median_after(after: np.ndarray, rows: np.ndarray, who: np.ndarray) -> tuple[np.ndarray, float]:
-    """`after`: gün × şirket; örnek başına o günün şirketlerinin ortalaması ve bunların ortancası."""
+def _each_after(after: np.ndarray, rows: np.ndarray, who: np.ndarray) -> np.ndarray:
+    """`after`: gün × şirket; örnek başına o günün şirketlerinin ortalaması, hiçbiri yoksa boş. `rows` birkaç kaydırma da olabilir."""
     picked = np.where(who, after[rows], np.nan)
-    count = np.isfinite(picked).sum(axis=1)
-    each = np.nansum(picked, axis=1)[count > 0] / count[count > 0]
-    return each, float(np.median(each)) if len(each) else np.nan
+    count = np.isfinite(picked).sum(axis=-1)
+    return np.where(count > 0, np.nansum(picked, axis=-1) / np.maximum(count, 1), np.nan)
 
 
 def _after(levels: np.ndarray, rows: np.ndarray, who: np.ndarray, end: int) -> list[dict]:
     found = []
+    moves = np.vstack([np.full(levels.shape[1], np.nan), levels[1:end] / levels[:end - 1] - 1]) * 100
+    sizes = np.column_stack([calm_sizes(column, HALF_LIFE) for column in moves.T])
     for span in SPANS:
         after = (levels[span:end] / levels[:end - span] - 1) * 100
         inside = rows < len(after)
-        each, median = _median_after(after, rows[inside], who[inside]) if inside.any() else (np.array([]), np.nan)
+        each = _each_after(after, rows[inside], who[inside])
+        each = each[np.isfinite(each)]
         if len(each) < FEW:
             continue
         first = int(np.flatnonzero(np.isfinite(after).any(axis=1))[0])
         width = len(after) - first
-        steps = np.unique(np.linspace(1, width - 1, min(SHIFTS, width - 1)).astype(int))
-        shifted = np.array([_median_after(after, first + (rows[inside] - first + step) % width, who[inside])[1] for step in steps])
-        shifted = shifted[np.isfinite(shifted)]
-        usual = float(np.median(shifted))
-        found.append({"days": span, "n": len(each), "median": median, "low": float(np.percentile(each, 25)), "high": float(np.percentile(each, 75)),
+        steps = np.unique(np.linspace(0, width - 1, min(SHIFTS, width - 1) + 1).astype(int))  # 0. kaydırma ölçümün kendisidir
+        plain = (after - pd.DataFrame(after).median().to_numpy()) / sizes[:len(after)]  # ortanca: tek kriz bütün dönemin olağanını kaydırmasın
+        shifted = first + (rows[inside] - first + steps[:, None]) % width
+        parts = np.array_split(shifted, -(-len(shifted) // AT_ONCE))
+        pulls = np.concatenate([pull(_each_after(plain, part, who[inside])) for part in parts])
+        pulls = pulls[np.isfinite(pulls)]
+        usual_pull = np.median(pulls[1:])
+        medians = pd.concat([pd.DataFrame(_each_after(after, part, who[inside])).median(axis=1) for part in parts]).iloc[1:]
+        found.append({"days": span, "n": len(each), "median": float(np.median(each)), "low": float(np.percentile(each, 25)), "high": float(np.percentile(each, 75)),
                       "worst": float(each.min()), "best": float(each.max()),
-                      "wide_low": float(np.percentile(each, 10)), "wide_high": float(np.percentile(each, 90)), "down": float((each < 0).mean()), "usual": usual,
-                      "chance": float((1 + (np.abs(shifted - usual) >= abs(median - usual)).sum()) / (1 + len(shifted)))})
+                      "wide_low": float(np.percentile(each, 10)), "wide_high": float(np.percentile(each, 90)), "down": float((each < 0).mean()), "usual": float(medians.median()),
+                      "chance": float((np.abs(pulls - usual_pull) >= abs(pulls[0] - usual_pull) - 1e-12).mean())})
     return found
 
 

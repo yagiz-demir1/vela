@@ -2,6 +2,8 @@
 
 `chance`: aynı sayıda ve aynı aralıklarla dizilmiş hafta takvimde kaydırılınca (her kaydırma denenir) ortalamanın kaç kez bu kadar uzak
 çıktığı. Dönemlerin olağan ortalaması önce çıkarılır; yoksa örneklerin çoğu yükseliş yıllarına denk gelen soru "etki var" görünürdü.
+Hafta, o güne kadarki oynaklığa, ortalama da kendi haftalarının boyuna bölünür (`calm_sizes`, `pull`, G-2148): kriz haftalarında iki seri de
+büyük oynar, kaydırılan haftalar ise sakindir; bölünmeyince yönleri ilişkisiz seriler soruların %38'ine kadarında "etki var" görünüyordu.
 Sonraki haftaya bakan sorular tahmin sayılır: ayrılmış dönem açılmaz. Aynı hafta geçmişi açıklar, orada açılır.
 """
 
@@ -13,6 +15,7 @@ import pandas as pd
 SIZES = {"any": 0.25, "clear": 1.0, "hard": 2.0}  # nedenin olağan haftasının (standart sapma) katı
 FEW = 8  # daha az örnekte sayı verilmez
 SPLIT = "2018-01-01"
+HALF_LIFE = 8  # hafta: oynaklık ölçüsünde bir haftanın ağırlığı bu kadar sonra yarıya iner
 MEASURED = 20  # bundan az haftası olan dönem yazılmaz
 
 
@@ -38,12 +41,28 @@ def usual_size(changes: pd.Series, until: str) -> float:
     return float(np.sqrt((known**2).mean()))
 
 
-def _chance(values: np.ndarray, events: np.ndarray, period: np.ndarray) -> float:
+def calm_sizes(changes: np.ndarray, half_life: float) -> np.ndarray:
+    """Her güne (haftaya) kadarki olağan hareket, o gün dahil. Uzun süre duran seride sıfıra inmez: bütün dönemin dörtte birinden az olmaz."""
+    squares = pd.Series(np.asarray(changes, dtype=float) ** 2)
+    usual = float(np.sqrt(squares.mean()))
+    known = np.sqrt(squares.ewm(halflife=half_life, ignore_na=True).mean().fillna(squares.mean()).to_numpy())  # baştaki boş gün: olağan
+    return np.maximum(known, max(usual / 4, 1e-12))
+
+
+def pull(values: np.ndarray) -> np.ndarray:
+    """Satır başına ortalamanın, kendi değerlerinin boyuna oranı (−1…1): tek sert gün ya da oynak dönem onu büyütmez. Hiç değeri yoksa boş."""
+    known = np.isfinite(values)
+    count, values = known.sum(axis=-1), np.where(known, values, 0.0)
+    size = np.sqrt((values**2).sum(axis=-1) * count)
+    return np.where(count > 0, values.sum(axis=-1) / np.where(size > 0, size, 1.0), np.nan)
+
+
+def _chance(values: np.ndarray, events: np.ndarray, period: np.ndarray, sizes: np.ndarray) -> float:
     plain = values.astype(float).copy()
     for one in np.unique(period):
         plain[period == one] -= plain[period == one].mean()
     moves = np.arange(len(plain))[:, None]
-    shifted = plain[(np.flatnonzero(events)[None, :] + moves) % len(plain)].mean(axis=1)
+    shifted = pull((plain / sizes)[(np.flatnonzero(events)[None, :] + moves) % len(plain)])
     return float((np.abs(shifted) >= abs(shifted[0]) - 1e-12).mean())  # 0. kaydırma ölçümün kendisidir
 
 
@@ -59,6 +78,8 @@ def ask(weeks: pd.DataFrame, cause: str, target: str, *, size: str, up: bool, ah
     sign = 1 if up else -1
     limit = 0.01 if cause == "tcmb" else SIZES[size] * usual_size(weeks[cause], until)
     value = weeks[target] if not ahead else later(weeks[target][weeks.index < until], ahead, target_unit)
+    before = weeks[target][weeks.index < until] if ahead else weeks[target].shift(1)  # aynı haftanın kendi hareketi ölçüsüne girmez
+    sizes = pd.Series(calm_sizes(before, HALF_LIFE), before.index)
     known = pd.DataFrame({"cause": weeks[cause], "value": value}).dropna()
     events = (known["cause"] * sign >= limit).to_numpy()
     answer = {"n": int(events.sum()), "threshold": limit * sign, "cause": cause, "target": target}
@@ -80,7 +101,7 @@ def ask(weeks: pd.DataFrame, cause: str, target: str, *, size: str, up: bool, ah
     total = sum(one["n"] for one in periods)
     return answer | _summary(values[events]) | {
         "few": False, "usual": sum(one["usual"] * one["n"] for one in periods) / total if total else float(values.mean()),
-        "chance": _chance(values, events, period), "steady": len(set(signs)) == 1, "measured": len(signs), "periods": periods,
+        "chance": _chance(values, events, period, sizes[known.index].to_numpy()), "steady": len(set(signs)) == 1, "measured": len(signs), "periods": periods,
         "weeks": _weeks(known[events])}
 
 

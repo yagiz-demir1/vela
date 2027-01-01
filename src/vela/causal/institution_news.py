@@ -41,7 +41,7 @@ GAPS = "bosluk-wikipedia"
 PARTIAL = (date(2022, 11, 10), date(2022, 11, 11))  # GDELT 10.11 22:00 – 11.11 18:00 UTC arasını yayımlamamış
 SILENT = 3  # saat: bu kadar aralıksız başlıksızlık kaynağın kesintisidir (beş yılda ölçüldü: sağlam günde 1 saati geçmez)
 BUSY = 100  # başlık: olağan günü bundan az satırlı arşivde sessiz saat bir şey söylemez
-_ENDING = re.compile(r"\s+[|–—-]\s+([^|–—]{2,45})$")  # başlığın sonuna eklenen site adı: "… - BNN Bloomberg"
+ENDING = re.compile(r"\s+[|–—-]\s+([^|–—]{2,45})$")  # başlığın sonuna eklenen site adı: "… - BNN Bloomberg"
 Get = Callable[[date], list[Headline]]
 
 
@@ -56,7 +56,7 @@ def record(when: date, get: Get = gdelt_titles.day) -> dict | None:
 
 
 def rows(headlines: Collection[Headline]) -> dict[str, dict]:
-    endings = Counter((line.site, found[1]) for line in headlines if (found := _ENDING.search(line.title)))
+    endings = Counter((line.site, found[1]) for line in headlines if (found := ENDING.search(line.title)))
     same: dict[str, dict[str, list[Headline]]] = defaultdict(lambda: defaultdict(list))
     for line in sorted(headlines):  # saat sırasıyla: grubun ilki ilk görülendir
         for key in institution_names.find(line.title, line.language):
@@ -72,7 +72,7 @@ def rows(headlines: Collection[Headline]) -> dict[str, dict]:
 def _same(line: Headline, endings: Counter[tuple[str, str]]) -> str:
     """Aynı başlığın sitelerdeki ortak yazımı: sondaki site adı atılır. Son bölüm, sitenin o gün başka başlığında da varsa ya da sitenin adresine
     benziyorsa site adıdır; değilse başlığın kendi sözüdür ("Fed keeps rates - Dow falls")."""
-    found = _ENDING.search(line.title)
+    found = ENDING.search(line.title)
     if found:
         name = re.sub(r"\W", "", found[1]).casefold()
         if endings[line.site, found[1]] > 1 or len(name) > 2 and name in re.sub(r"\W", "", line.site):

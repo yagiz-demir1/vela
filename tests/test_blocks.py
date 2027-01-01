@@ -215,6 +215,47 @@ def test_random_moves_rarely_look_special():
     assert total > 150 and low / total < 0.1
 
 
+def sharp_falls(seed, cluster, drift=0.0):
+    """Sert düşüş günleri ve fiyat; sonraki 5 günün yönü rastgeledir, `drift` varsa olağan gününün bu katı kadar yükselir."""
+    g = np.random.default_rng(seed)
+    level = g.normal(0, cluster, 3000)
+    for i in range(1, len(level)):
+        level[i] += 0.98 * level[i - 1]
+    size = 1.2 * np.exp(level - level.mean())
+    moves = size * g.normal(size=len(level))
+    usual = pd.Series(moves).rolling(250, min_periods=200).std().shift(1).to_numpy()
+    rows, last = [], -similar_days.APART
+    for row in np.flatnonzero(moves < -2 * usual):
+        if row - last >= similar_days.APART:
+            rows.append(row)
+            last = row
+    for row in rows:
+        moves[row + 1:row + 6] += drift * size[row + 1:row + 6]
+    return 100 * np.cumprod(1 + moves / 100), np.array(rows)
+
+
+def chances(seeds, cluster, **more):
+    found = {span: [] for span in similar_days.SPANS}
+    for seed in range(seeds):
+        levels, rows = sharp_falls(seed, cluster, **more)
+        for after in similar_days._after(levels[:, None], rows, np.ones((len(rows), 1), dtype=bool), len(levels)):
+            found[after["days"]].append(after["chance"] < 0.05)
+    return {span: np.mean(rare) for span, rare in found.items()}
+
+
+@pytest.mark.parametrize("cluster", [0, 0.09, 0.15], ids=["sabit", "orta", "güçlü"])
+def test_volatile_times_alone_do_not_look_special(monkeypatch, cluster):
+    """G-2148: düzeltmeden önce kümelenen dünyalarda oran %20–%47'ydi."""
+    monkeypatch.setattr(similar_days, "SPANS", (5, 20))
+    assert max(chances(600, cluster).values()) <= 0.09  # 4.000 dünyada ölçülen oran %5; az dünyada rastgele sapar
+
+
+@pytest.mark.parametrize("cluster", [0, 0.09, 0.15], ids=["sabit", "orta", "güçlü"])
+def test_a_planted_rise_is_found(monkeypatch, cluster):
+    monkeypatch.setattr(similar_days, "SPANS", (5,))
+    assert chances(60, cluster, drift=0.4)[5] >= 0.8
+
+
 def test_day_of_the_same_event_is_not_a_similar_day():
     shocks = {row: (-6.0, 0, 0, 0) for row in range(320, 890, 45)} | {897: (-6.0, 0, 0, 0), 900: (-6.0, 0, 0, 0)}
     assert str(DAYS[897].date()) not in {row["date"] for row in similar(shocks, 900)["days"]}
