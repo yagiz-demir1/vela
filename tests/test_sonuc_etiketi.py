@@ -1,0 +1,84 @@
+"""G-2124: sonradan düzeltilen veriyle üretilmiş kayıt etiketlenir; kaydın kendisi, deneme sayısı ve rakamlar değişmez."""
+
+import json
+import sqlite3
+from contextlib import closing
+
+import pytest
+from fastapi.testclient import TestClient
+
+from vela.research import store
+from vela.results import history, validity
+from vela.results.db import count_trials
+from vela.web.app import create_app
+
+OLD = "2026-12-20T10:00:00+00:00"
+STAMP = {"data_version": "2027-01-04 0a1b2c3d", "app_version": "abc1234 2027-01-04"}
+
+
+def entry(target, code="# kod", start="2015-01-02", end="2024-11-28", created_at=OLD, **extra):
+    return {"kind": "tek", "strategy": "S", "target": target, "period": "gelistirme", "cost_bps": 10, "assumptions": {}, "params": {},
+            "metrics": {"total_return": 0.5, "sharpe": 1.2, "max_drawdown": -0.15, "trades": 12},
+            "benchmark": {"total_return": 0.25, "sharpe": 0.7, "max_drawdown": -0.3},
+            "stats": None, "start": start, "end": end, "code": code, "created_at": created_at, **extra}
+
+
+@pytest.fixture
+def db(tmp_path):
+    return str(tmp_path / "sonuc.sqlite")
+
+
+@pytest.fixture
+def client(db, tmp_path):
+    return TestClient(create_app(store_root=tmp_path / "depo", results_db=db), base_url="http://127.0.0.1:8000")
+
+
+USD = {"assumptions": {"currency": "USD"}}
+RULES = [  # (neden, etiketlenen kayıt, aynı kuralın dışında kalan kayıt)
+    (validity.FX, entry("EURUSD=X"), entry("EURUSD=X", created_at="2027-01-01T04:00:00+00:00")),
+    (validity.FX, entry("SAP.DE", **USD), entry("AAPL", **USD)),
+    (validity.BIST, entry("AKBNK.IS"), entry("AKBNK.IS", end="2022-12-30")),
+    (validity.BIST, entry("BIST30"), entry("SAP.DE")),
+    (validity.MACRO, entry("AAPL", code="return g.enflasyon_us() < 3, None"), entry("AAPL", code="return g.enflasyon_tr() < 3, None")),
+]
+
+
+@pytest.mark.parametrize("reason, touched, untouched", RULES)
+def test_each_rule_labels_only_what_the_correction_touches(client, db, reason, touched, untouched):
+    first, second = history.record_result(db, touched), history.record_result(db, untouched)
+    rows = {row["id"]: row for row in client.get("/api/history").json()}
+    assert rows[first]["validity"] == {"state": "eski", "reasons": [reason]}
+    assert rows[second]["validity"] == {"state": "bilinmiyor", "reasons": []}  # damgası yok, bilinen düzeltme de yok
+    assert client.get(f"/api/history/{first}").json()["validity"] == rows[first]["validity"]
+
+
+def test_stamped_record_has_no_label_and_nothing_else_changes(client, db):
+    touched = entry("AKBNK.IS", code="g.issizlik_tr()")
+    first = history.record_result(db, touched)
+    second = history.record_result(db, {**touched, **STAMP})
+    final = history.record_result(db, {**touched, "period": "final"})
+    trials = count_trials(db, "gelistirme")
+    before = [history.get_result(db, number) for number in (first, second, final)]
+    rows = {row["id"]: row for row in client.get("/api/history").json()}
+    assert "validity" not in rows[second] and rows[second]["app_version"] == STAMP["app_version"]
+    assert rows[first]["validity"]["reasons"] == rows[final]["validity"]["reasons"] == [validity.BIST, validity.MACRO]
+    assert rows[first]["metrics"] == touched["metrics"]
+    assert [history.get_result(db, number) for number in (first, second, final)] == before  # etiket dosyaya yazılmaz
+    assert count_trials(db, "gelistirme") == trials
+
+
+def test_workshop_trial_is_labelled_by_its_session(client, db):
+    result = {"metrics": {"total_return": 0.1, "sharpe": 0.5, "trades": 7}, "benchmark": {"total_return": 0.1, "sharpe": 0.4},
+              "first_date": "2015-01-02", "last_date": "2024-11-28"}
+    for stamp in ({}, STAMP):
+        session = store.create_session(db, "x", ["AAPL"], "AAPL", 1, 10.0, source="kendi", **stamp)
+        store.add_candidate(db, session, "Y", "g.buyume_us()", result=json.loads(json.dumps(result)))
+    stamped, old = client.get("/api/history").json()
+    assert "validity" not in stamped and old["validity"] == {"state": "eski", "reasons": [validity.MACRO]}
+
+
+def test_database_without_workshop_tables_is_read(db):
+    number = history.record_result(db, entry("AAPL", code="g.reel_usd()"))
+    with closing(sqlite3.connect(db)) as conn:
+        assert not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'research_candidates'").fetchone()
+    assert validity.macro_users(db) == {number}

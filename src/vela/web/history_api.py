@@ -4,6 +4,7 @@
   (`kind` "atolye" ya da "parametre", kimlik "atolye-<aday>", `session_id`, `candidate_id`) listeye katılır (G-1190).
 - `GET /api/history/{id}`: tek kayıt: kodu, ayrıntısı (`detail`), deflated Sharpe'ı, testteki parametrelerle kodu
   (`code_used`) ve gördüğü semboller (`seen_symbols`; G-1262, G-1263).
+  İkisinde de eski veriyle üretilmiş kayıt `validity` taşır (G-2124, `results.validity`).
 - `DELETE /api/history/{id}`: siler; sadece kendi sayfamızdan.
 - `POST /api/history/compare` `{"ids": [...]}`: seçilen kayıtlar yan yana, deflated Sharpe ile.
 
@@ -23,8 +24,9 @@ from pydantic import BaseModel, Field
 
 from vela.research import store as research_store
 from vela.research.param_grid import code_params, with_params
-from vela.results import history
+from vela.results import history, validity
 from vela.ui.watchlists import load_watchlists
+from vela.web.assumptions import native_currency
 from vela.web.universe import universe
 from vela.web.version import made_with
 
@@ -93,6 +95,22 @@ def seen_symbols(record: dict) -> list[str]:
     return list(dict.fromkeys([*earlier, *universe(record["target"]).symbols]))
 
 
+def with_validity(results_db: str, rows: list[dict]) -> list[dict]:
+    """G-2124: damgasız (eski) kayıtlara `validity` etiketi; kaydın kendisi ve rakamları değişmez."""
+    old = [row for row in rows if not row.get("app_version")]
+    if not old:
+        return rows
+    lists, macro = load_watchlists(), validity.macro_users(results_db)
+    tested: dict[tuple[str, str], tuple[list[str], bool]] = {}  # aynı hedef ve para birimi bir kez çözülür
+    for row in old:
+        key = (row["target"], row["assumptions"].get("currency") or "local")
+        if key not in tested:
+            symbols = lists.get(row["target"]) or row["target"].split(", ")  # atölyede listesiz hedef: ilk üç sembol
+            tested[key] = symbols, not native_currency(symbols, key[1])
+        row["validity"] = validity.label(row, *tested[key], row["id"] in macro)
+    return rows
+
+
 def seen_along(results_db: str, origin: str | None) -> set[str]:
     """G-1264: gönderilen testin kaynak zincirindeki bütün sonuçların sembolleri. Silinmiş kayıtta zincir biter."""
     seen, visited = set(), set()
@@ -146,7 +164,7 @@ def register_history_routes(app: FastAPI, *, results_db: str, check_own_page: Ca
         workshop = [row for row in found
                     if (kind is None or row["kind"] == kind) and (strategy is None or row["strategy"] == strategy)
                     and (target is None or row["target"] == target)]
-        return sorted(own + workshop, key=lambda row: row["created_at"], reverse=True)
+        return sorted(with_validity(str(results_db), own + workshop), key=lambda row: row["created_at"], reverse=True)
 
     @app.get("/api/history/storage")
     def history_storage() -> dict:
@@ -177,6 +195,7 @@ def register_history_routes(app: FastAPI, *, results_db: str, check_own_page: Ca
             record = {**history.get_result(results_db, result_id), "detail": history.result_detail(results_db, result_id)}
         except KeyError:
             raise HTTPException(404, f"Kayıt bulunamadı: {result_id}") from None
+        with_validity(str(results_db), [record])
         row = history.comparison(results_db, [result_id])[0]
         return {**record, "deflated_sharpe": row["deflated_sharpe"], "n_trials": row["n_trials"],
                 "code_used": code_as_tested(record), "seen_symbols": seen_symbols(record)}
