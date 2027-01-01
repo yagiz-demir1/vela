@@ -88,6 +88,7 @@ from vela.web.forward_api import register_forward_routes
 from vela.web.account_api import register_account_routes
 from vela.web.guide_api import register_guide_routes
 from vela.web.health_api import register_health_routes
+from vela.web.forecasts_api import register_forecast_routes
 from vela.web.heatmap_api import register_heatmap_routes
 from vela.web.exam_api import register_exam_routes
 from vela.web.history_api import register_history_routes
@@ -562,9 +563,10 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_market_routes(app, read_daily=read_daily, prefetch=prefetch_daily)  # 06.12: piyasa özeti
     register_world_event_routes(app, read_daily=read_daily, prefetch=prefetch_daily)  # G-1600: olayların piyasa etkisi
     register_news_candidate_routes(app, read_daily=read_daily, prefetch=prefetch_daily)  # G-1611: günün kısa haber listesi
-    register_causality_routes(app, read_daily=read_daily, prefetch=prefetch_daily, events_source=events_source,  # G-1615: Nedensellik
-                              store_root=store_root)
-    register_question_routes(app, read_daily=read_daily, prefetch=prefetch_daily)  # G-1616: Soru sor
+    outcomes = register_causality_routes(app, read_daily=read_daily, prefetch=prefetch_daily, events_source=events_source,  # G-1615: Nedensellik
+                                         store_root=store_root)
+    outcomes["ask"] = register_question_routes(app, read_daily=read_daily, prefetch=prefetch_daily)  # G-1616: Soru sor
+    register_forecast_routes(app, outcomes, check_own_page=check_own_page)  # G-2149: Nedensellik'in tahmin kaydı
     register_heatmap_routes(app, store_root=store_root, read_daily=read_daily, prefetch=prefetch_daily,  # G-1110: ısı haritası
                             refresh_daily=refresh_stored, read_record=lambda symbol: fundamentals_pit.on_hand(
                                 symbol, fundamentals_cache, fundamentals_pit_source))

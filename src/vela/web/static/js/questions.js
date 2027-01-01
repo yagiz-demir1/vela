@@ -2,6 +2,7 @@
 
 import { askQuestion } from './api.js';
 import { badge } from './causality-file.js';
+import { kindBadge } from './forecast-log.js';
 import { rangeText, whole } from './causality-parts.js';
 import { axis, mark, stat } from './causality-similar.js';
 import { $, element, span, tipMark } from './dom.js';
@@ -139,14 +140,14 @@ function result(answer, { ahead }) {
   if (answer.few) {
     const words = element('strong', '', answer.n ? `Yalnız ${answer.n} örnek var` : 'Hiç örnek yok');
     words.append(tipMark(counted(answer)));
-    line.append(words, badge('Ölçülemiyor'));
+    line.append(words, badge('Ölçülemiyor'), kindBadge(answer.kind, answer.track));
     return [line, ...missing, ...(answer.n ? [weekTable(answer)] : [])];
   }
   const fell = answer.down >= 0.5;
   const count = Math.round((fell ? answer.down : answer.up) * answer.n);
   const words = element('strong', '', `${answer.n} örnekte ${count} kez ${fell ? 'düştü' : 'yükseldi'}`);
   words.append(tipMark(counted(answer)));
-  line.append(words, ...verdict(answer));
+  line.append(words, ...verdict(answer), kindBadge(answer.kind, answer.track));
   const more = element('details');
   more.append(element('summary', '', 'Haftaları listele'), weekTable(answer));
   return [line, ...missing, cards(answer, ahead), ...periods(answer, ahead), more];

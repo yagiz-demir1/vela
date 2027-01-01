@@ -67,6 +67,7 @@ def user_data(tmp_path):
     env_path("VELA_CIZIM_DOSYASI").write_text('{"THYAO.IS": []}', encoding="utf-8")
     env_path("VELA_IZLEME_DOSYASI").write_text('{"Benim": ["THYAO.IS"]}', encoding="utf-8")
     env_path("VELA_BLOK_NOT_DOSYASI").write_text('{"PLD": [{"day": "2024-04-17"}]}', encoding="utf-8")
+    env_path("VELA_TAHMIN_DOSYASI").write_text("{}\n", encoding="utf-8")
     journal = env_path("VELA_ILERI_DOSYASI")
     journal.parent.mkdir(parents=True, exist_ok=True)
     journal.write_text("tarih,deger\n2026-12-01,1\n", encoding="utf-8")
@@ -92,6 +93,7 @@ def test_backup_contains_user_data_settings_and_manifest_but_no_keys_or_lock_fil
             "veri/kagit/takipler.json", "veri/nedensellik/denemeler.jsonl", "veri/alarmlar.json",
             "veri/cizimler.json", "veri/izleme_listeleri.json", "veri/blok_notlari.json", "veri/ileri/gunluk.csv",
             "veri/sonuclar.sqlite"} <= names
+    assert "veri/nedensellik-tahminleri.jsonl" in names  # G-2149
     assert not any(name.endswith(".kilit") for name in names)
     assert not any("anahtar" in name for name in names)  # API anahtarı yedeğe girmez
     assert settings == SETTINGS

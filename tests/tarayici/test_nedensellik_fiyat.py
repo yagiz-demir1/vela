@@ -16,7 +16,8 @@ WEEKS = [f"{year}-{month:02d}-{day:02d}" for year in (2025, 2026) for month in r
 
 def link(name, beta, *, steady=True, from_sector=False, lasts=True):
     """`lasts` değilse yalnız kısa süreler gelir."""
-    spans = {span: {"moved": 20.0 + i, "expected": 8.0 + i, "actual": -3.0 + 4 * i, "usual": 6.0 + i, "verdict": verdict}
+    spans = {span: {"moved": 20.0 + i, "expected": 8.0 + i, "actual": -3.0 + 4 * i, "usual": 6.0 + i, "verdict": verdict,
+                    "kind": "forecast" if verdict == "less" else "relation"}
              for i, (span, verdict) in enumerate(VERDICTS.items()) if lasts or span in ("1w", "1m")}
     return {"name": name, "beta": beta, "error": abs(beta) / 5, "steady": steady, "from_sector": from_sector, "until": WEEKS[-1], "spans": spans,
             "path": [round(i / 8, 2) for i in range(len(WEEKS))]}
@@ -27,7 +28,8 @@ LINKS = [link("oil", 0.45), link("rate10", -0.06, steady=False, lasts=False), li
 
 def linked(links=LINKS, **changes):
     base = {"country": "us", "sector": {"name": "Enerji", "shared": False}, "links": links, "unlinked": ["gas", "copper", "gold", "iron"],
-            "weeks": WEEKS, "actual": [round(-i / 10, 2) for i in range(len(WEEKS))], "name": "Apple", "prices_missing": []}
+            "weeks": WEEKS, "actual": [round(-i / 10, 2) for i in range(len(WEEKS))], "name": "Apple", "prices_missing": [],
+            "market_beta": 1.1, "until": WEEKS[-1], "track": {"judged": 0, "hits": 0, "enough": False}}
     return base | changes
 
 
@@ -238,5 +240,80 @@ def test_fake_answer_has_the_shape_of_the_server():
     from test_linked import DATA, ask, prices, walk
 
     real, fake = ask(prices(steps=DATA["^GSPC"] + 0.6 * DATA["BZ=F"] + walk(50, 0.004))), linked()
-    assert set(real) | {"name", "prices_missing"} == set(fake) and set(real["links"][0]) == set(fake["links"][0])
+    assert set(real) | {"name", "prices_missing", "track"} == set(fake) and set(real["links"][0]) == set(fake["links"][0])
     assert set(real["links"][0]["spans"]) == set(VERDICTS) and set(real["links"][0]["spans"]["1m"]) == set(LINKS[0]["spans"]["1m"])
+
+
+# --- Tür ve tahmin kaydı (G-2149) ---------------------------------------------------------------------------------
+
+
+KIND = f"{BOX} .nedensel-kutu-basi .nedensel-turu > span:first-child"
+
+
+def forecast(**changes):
+    return {"id": "a", "source": "linked", "symbol": "AAPL", "sector": False, "about": {"link": "oil", "span": "1w", "weeks": 1}, "base": "2026-12-18",
+            "due": "2026-12-25", "expected": 3.2, "usual": 0, "unit": "%", "claims": True, "state": "waiting", "score": None} | changes
+
+
+def serve_forecasts(app, rows, *, damaged=0, scored=None):
+    """`scored`: puanlanınca gelen satırlar."""
+    known = [rows]
+
+    def score(route):
+        if scored:
+            known[0] = scored
+        route.fulfill(json={"scored": len(scored or [])})
+
+    app.page.route("**/api/forecasts", lambda route: route.fulfill(json={"rows": known[0], "damaged": damaged}))
+    app.page.route("**/api/forecasts/score", score)
+
+
+def test_each_answer_has_one_kind(app):
+    serve_forecasts(app, [])
+    start(app)
+    assert texts(app, KIND) == ["İlişki", "İlişki"]
+    app.page.click(f'{BOX} [data-sec="3m"]')
+    assert texts(app, KIND) == ["Tahmin · Doğrulanmadı", "İlişki"]
+    assert app.page.is_hidden("#nedensel-tahminler")
+    app.page.click("#nedensel-sekmeler >> text=Etkiler")
+    assert texts(app, "#nedensel-haberler .nedensel-turu > span:first-child") == ["Açıklama"]
+    assert app.problems == []
+
+
+def test_hit_rate_is_written_when_there_are_enough_results(app):
+    serve_forecasts(app, [])
+    start(app, lambda: linked(track={"judged": 40, "hits": 23, "enough": True}))
+    app.page.click(f'{BOX} [data-sec="3m"]')
+    assert texts(app, KIND)[0] == "Tahmin · 40 sonucun 23 tanesi tuttu"
+    assert texts(app, KIND)[1] == "İlişki"  # isabet yalnız tahminde yazılır
+
+
+def test_forecast_record_shows_unscored_and_scored_rows(app):
+    rate = {"about": {"link": "rate10", "span": "3m", "weeks": 4}, "symbol": "SAP.DE", "sector": True, "id": "b", "state": "late"}
+    score = {"start": "2026-12-18", "end": "2026-12-25", "actual": -1.1, "hit": False, "inside": None}
+    serve_forecasts(app, [forecast(), forecast(**rate)], scored=[forecast(state="scored", score=score), forecast(**rate)])
+    start(app)
+    app.page.wait_for_selector("#nedensel-tahminler >> text=Tutmadı")
+    assert texts(app, "#nedensel-tahminler tbody td:nth-child(2)") == ["Apple Brent petrol · 1 hafta", "SAP · Sektörü Euro 10 yıllık faizi · 4 hafta"]
+    assert texts(app, "#nedensel-tahminler tbody td:nth-child(4)") == ["-%1,1", "—"]
+    assert texts(app, "#nedensel-tahminler tbody td:last-child") == ["Tutmadı", "Doğrulanmadı Sonucu okunamadı"]
+    assert app.problems == []
+
+
+def test_changed_record_is_said(app):
+    serve_forecasts(app, [forecast()], damaged=2)
+    start(app)
+    app.page.wait_for_selector("#nedensel-tahminler tbody tr")
+    assert "Kayıtta 2 yer sonradan değişmiş" in app.page.inner_text("#nedensel-tahminler")
+    assert texts(app, "#nedensel-tahminler tbody td:last-child")[0].startswith("Doğrulanmadı ")
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_forecast_record_is_translated(app, language):
+    serve_forecasts(app, [forecast(), forecast(id="c", state="condition", source="ask", due=None, about={"cause": "us10y", "target": "reit", "weeks": 4}, symbol=None)], damaged=1)
+    serve(app)
+    open_in(app, language)
+    open_section(app)
+    app.page.click(f'{BOX} [data-sec="3m"]')
+    app.page.wait_for_selector("#nedensel-tahminler tbody tr")
+    assert app.page.evaluate(LEFTOVER, TURKISH_LETTERS if language == "en" else "çğışÇĞİŞ") == []

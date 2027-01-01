@@ -10,6 +10,7 @@ import { causesSum, errorBox, linkButton, numberText, points, rangeText, shareRo
 import { fillSimilar } from './causality-similar.js';
 import { currentSection, openSection, setupSections } from './causality-sections.js';
 import { openChain, setupChain } from './chain.js';
+import { kindBadge, setupForecasts } from './forecast-log.js';
 import { clearNews, fillNews, setupNews } from './news-events.js';
 import { $, element, span, svgNode, tipMark } from './dom.js';
 import { ownText } from './event-parts.js';
@@ -21,7 +22,7 @@ import { headingOf } from './symbol-groups.js';
 import { attachSuggestions } from './symbol-suggest.js';
 import { setupSymbolWindow } from './symbol-window.js';
 import { openWorldEvent } from './world-events.js';
-import { openPriced, setupPriced } from './priced.js';
+import { linkName, openPriced, setupPriced } from './priced.js';
 import { openQuestions, setupQuestions } from './questions.js';
 import { openTogether, setupTogether } from './together.js';
 import { calm, EASE, fontSize, placeOver } from './title-motion.js';
@@ -189,7 +190,7 @@ function partsBox() {
 function headingRow() {
   const { sector, move, since, until } = state.answer;
   const row = element('div', 'nedensel-baslik');
-  row.append(ownText('h1', '', title()), numberText('b', move), ownText('span', '', rangeText('month', since, until)));
+  row.append(ownText('h1', '', title()), numberText('b', move), ownText('span', '', rangeText('month', since, until)), kindBadge('explanation'));
   if (!sector) {
     const missing = span('', 'Sektörü ölçülemedi');
     missing.append(tipMark('Ülkesinde ölçülebilen en az 6 benzer şirket yok; hareket borsa ve şirket diye ayrıldı.'));
@@ -457,6 +458,7 @@ export function setupCausalityPage() {
   setupChain();
   look = setupLook(subject, showNotes);
   setupQuestions({ current, search: setupSearch });
+  setupForecasts({ symbol: nameOf, link: linkName });
   setupPriced({ current, search: setupSearch, choose,
     openEffects: () => openSection('nedensel-haber') });
   setupSections({ ...showing, 'nedensel-birlikte': openTogether, 'nedensel-zincir': openChain }, look.close);

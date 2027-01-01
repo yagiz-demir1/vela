@@ -5,6 +5,7 @@ import { numberText, rangeText, shareRow } from './causality-parts.js';
 import { eventTitle } from './causality-blocks.js';
 import { $, element, span } from './dom.js';
 import { ownText } from './event-parts.js';
+import { kindBadge } from './forecast-log.js';
 import { percent } from './format.js';
 import { t } from './i18n.js';
 import { newsChart, sign } from './news-chart.js';
@@ -169,7 +170,7 @@ export function fillNews(answer, name) {
   const heading = element('div', 'nedensel-baslik');
   const range = span('');
   range.id = 'nedensel-donem';
-  heading.append(name, range, spanButtons());
+  heading.append(name, range, kindBadge('explanation'), spanButtons());
   const box = element('div');
   box.id = 'nedensel-haber-grafik';
   const list = element('div');

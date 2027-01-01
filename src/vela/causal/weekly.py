@@ -78,6 +78,19 @@ def enough(names: list[str], closes: Mapping[str, pd.Series], among: Mapping[str
     return True
 
 
+def reaches(name: str, closes: Mapping[str, pd.Series], among: Mapping[str, Series] = SERIES) -> pd.Timestamp:
+    """Serinin son kapanışı; sepette yeterli sayıda şirketin ulaştığı gün (borsadan çıkan şirket seriyi durdurmaz)."""
+    series = among[name]
+    ends = sorted((closes[symbol].index[-1] for symbol in series.symbols if symbol in closes), reverse=True)
+    own = ends[(series.basket or len(ends)) - 1]
+    return min(own, reaches(series.against, closes, among)) if series.against else own
+
+
+def settled(close: pd.Series) -> pd.Series:
+    """Son kapanışından önceki cumaya kadarki fiyat: son haftası yarım inmiş olabilir."""
+    return close[:(close.index[-1] - pd.offsets.Week(weekday=4)).normalize()] if len(close) else close
+
+
 def _closes(close: pd.Series) -> pd.Series:
     clean = close[~close.index.duplicated(keep="last")].dropna()
     return clean.resample("W-FRI").last().ffill(limit=1)
@@ -110,6 +123,17 @@ def _one(name: str, closes: Mapping[str, pd.Series], rates: pd.Series | None, am
     if series.calm:
         found = found.where(found.abs() < WILD)
     return found - _one(series.against, closes, rates, among) if series.against else found
+
+
+def without_gaps(weeks: pd.DataFrame, closes: Mapping[str, pd.Series], among: Mapping[str, Series] = SERIES) -> pd.DataFrame:
+    """Hiç kapanışı olmayan haftayı boş bırakır: tablo onu değişmemiş sayar. Sepette en az yeterli sayıda şirketin kapanışı aranır."""
+    def traded(name: str) -> pd.Series:
+        series = among[name]
+        seen = pd.DataFrame({symbol: closes[symbol].resample("W-FRI").count().gt(0) for symbol in series.symbols if symbol in closes})
+        found = seen.reindex(weeks.index).eq(True).sum(axis=1) >= (series.basket or len(series.symbols))
+        return found & traded(series.against) if series.against else found
+
+    return weeks.assign(**{name: weeks[name].where(traded(name)) for name in weeks if name != "tcmb"})
 
 
 def last_week(symbols: list[str], now: datetime) -> pd.Timestamp:
