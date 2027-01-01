@@ -140,17 +140,17 @@ def _sign_flipped(first: int, weeks: int, n_boot: int, block: int, seed: int) ->
     rng = np.random.default_rng(seed)
     shift = int(rng.integers(0, block)) if weeks > 2 * block else 0
     edges = np.maximum(np.arange(0, weeks + shift, block) - shift, 0)  # blokların ilk haftaları
-    signs = rng.choice(np.array([-1, 1], dtype=np.float32), size=(n_boot, len(edges)))
+    signs = rng.choice(np.array([-1, 1], dtype=np.float64), size=(n_boot, len(edges)))
 
     def scores(trials: list[Timing], sampled: bool) -> tuple[np.ndarray, np.ndarray | None]:
         table = _table(trials, first, weeks)
         known = ~np.isnan(table)
-        sums = np.add.reduceat(np.where(known, table, 0), edges, axis=0)
+        sums = np.add.reduceat(np.where(known, table, 0).astype(np.float64), edges, axis=0)
         blocks = np.maximum((np.add.reduceat(known, edges, axis=0, dtype=int) > 0).sum(axis=0), 2)
-        squares = (sums.astype(np.float64) ** 2).sum(axis=0)
+        squares = (sums ** 2).sum(axis=0)
 
         def score(totals: np.ndarray) -> np.ndarray:
-            left = np.maximum(squares - totals.astype(np.float64) ** 2 / blocks, 1e-12 * squares)
+            left = np.maximum(squares - totals ** 2 / blocks, 1e-12 * squares)
             return _same_scale(totals / np.sqrt(left), blocks - 1)
 
         return score(sums.sum(axis=0)), score(signs @ sums) if sampled else None
@@ -175,7 +175,9 @@ def _step_down(trials: list[Timing], scores: Scorer, n_boot: int) -> np.ndarray:
         part = order[max(0, high - CHUNK):high]
         null = scores([trials[number] for number in part], True)[1] if every is None else every[:, part]
         best_of_rest = np.maximum(np.maximum.accumulate(null[:, ::-1], axis=1)[:, ::-1], best)
-        p[part] = (1 + (best_of_rest >= score[part]).sum(axis=0)) / (n_boot + 1)
+        # Az işlemli denemede örneklemlerin çoğu gözlenen puana tam eşittir: son basamaktaki yuvarlama farkı eşitliği bozmasın.
+        bar = score[part] - 1e-9 * np.abs(score[part])
+        p[part] = (1 + (best_of_rest >= bar).sum(axis=0)) / (n_boot + 1)
         best = best_of_rest[:, :1].copy()
     p[order] = np.maximum.accumulate(p[order])
     return p

@@ -145,3 +145,17 @@ def test_memory_does_not_grow_with_the_number_of_trials():
             tracemalloc.stop()
 
     assert peak(2000) < 1.5 * peak(200)
+
+
+def test_tied_samples_of_a_sparse_trial_are_counted_whatever_the_family_size(monkeypatch):
+    """Az işlemli denemede ters çevrilen örneklemlerin çoğu gözlenen toplama tam eşittir; yuvarlama onları düşürürse p
+    0,13 yerine 0,01 çıkıyordu. Aynı denemenin eşi eklenince ya da parça boyu değişince p değişmez."""
+    for seed in range(20):
+        rng = np.random.default_rng(DEVELOPMENT + seed)
+        values = np.zeros(260, dtype=np.float32)
+        values[rng.choice(260, 3, replace=False)] = rng.uniform(0.001, 0.03, 3)
+        alone = chance_p_values([(0, values)])[0]
+        assert alone > 0.08  # üç işlemin üçü de artı: şansla 1/8
+        for copies, chunk in ((2, 200), (5, 200), (5, 2)):
+            monkeypatch.setattr(luck, "CHUNK", chunk)
+            assert set(chance_p_values([(0, values)] * copies)) == {alone}, (seed, copies, chunk)
