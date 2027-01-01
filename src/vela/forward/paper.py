@@ -310,7 +310,7 @@ def record_tracking(tracking: dict[str, Any], read_daily: Callable[[str], pd.Dat
     """Bir takibin kesinleşmiş yeni günlerini kaydeder. Döner: {"recorded", "errors", "jobs", "remaining"}.
 
     `runner(code, frames)` → {"positions": {anahtar: seri}, "errors": {anahtar: mesaj}} (`run_strategy_code_many`).
-    `daily_cost(takip, symbol, prices)`: günlerin işlem maliyeti, bps (tek sayı ya da seri); verilmezse piyasanınki.
+    `daily_cost(varsayımlar, symbol, prices)`: günlerin işlem maliyeti, bps (tek sayı ya da seri); verilmezse piyasanınki.
     Her (sembol, gün) için veri o günde kesilir; böylece geç yazılan gün de sadece o güne kadarki veriyi görür.
     """
     now = _now(now)
