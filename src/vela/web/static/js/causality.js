@@ -423,7 +423,8 @@ function search() {
     addOthers().catch(() => {});
   }
   openWindow ??= setupSymbolWindow(() => listed, pick, { name: 'nedensel-sembol',
-    top: () => $('nedensellik').getBoundingClientRect().top + 10, onClose: () => { if (state.symbol) showGate(false); } });
+    // G-1485: pencere ekranın ortasında; kısa ekranda başlıkların hemen altında
+    top: () => Math.max($('nedensellik').getBoundingClientRect().top + 10, (window.innerHeight - 640) / 2), onClose: () => { if (state.symbol) showGate(false); } });
   $('nedensel-sembol-ara').value = '';
   showGate(true);
 }

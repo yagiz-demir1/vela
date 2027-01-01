@@ -996,7 +996,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .menu button.menu-ozel { color: var(--ikincil); }
 /* Gösterge menüsü (08.12): Kendin yap en üstte, arama, gruplar */
 /* G-1685…G-1688: büyük pencere; solda kategoriler, sağda liste */
-:is(#gosterge-menusu, #sembol-penceresi, #nedensel-sembol-penceresi) { position: fixed; top: var(--gm-ust, 50px); left: max(8px, min(60px, calc(100vw - 1008px))); width: min(1000px, calc(100vw - 16px)); height: min(640px, calc(100vh - var(--gm-ust, 50px) - 8px)); max-height: none; overflow: hidden; }
+:is(#gosterge-menusu, #sembol-penceresi, #nedensel-sembol-penceresi) { position: fixed; top: var(--gm-ust, 50px); left: var(--gm-sol, max(8px, min(60px, calc(100vw - 1008px)))); width: min(1000px, calc(100vw - 16px)); height: min(640px, calc(100vh - var(--gm-ust, 50px) - 8px)); max-height: none; overflow: hidden; }
 .gm-ust { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--kenar); }
 #gosterge-menusu .gm-ust #gosterge-ara { flex: 1; min-width: 0; width: auto; margin: 0; padding: 8px 12px; font-size: 14px; }
 #gosterge-menusu .gm-ust #gosterge-yaz { flex: none; width: auto; padding: 7px 12px; color: var(--parlak); font-weight: 500; border: 1px solid var(--kenar); border-radius: 4px; }
@@ -1015,7 +1015,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 @media (max-width: 700px) { .gm-yan { width: 48px; padding: 6px; } .gm-ad, .gm-sayi { display: none; } }
 /* G-1840: sembol penceresi. Açıkken üst çubuktaki kutu pencerenin başına taşınır; yeri boş bir kutu olarak kalır. */
 .arama-yeri.acik { height: 29px; background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 6px; }
-.arama-yeri.acik .arama { position: fixed; z-index: 101; top: calc(var(--gm-ust, 50px) + 11px); left: calc(max(8px, min(60px, 100vw - 1008px)) + 15px); width: calc(min(1000px, 100vw - 16px) - 30px); height: 37px; padding: 0 12px; }
+.arama-yeri.acik .arama { position: fixed; z-index: 101; top: calc(var(--gm-ust, 50px) + 11px); left: calc(var(--gm-sol, max(8px, min(60px, calc(100vw - 1008px)))) + 15px); width: calc(min(1000px, 100vw - 16px) - 30px); height: 37px; padding: 0 12px; }
 .arama-yeri.acik .arama:focus-within { border-color: var(--vurgu); box-shadow: 0 0 0 1px var(--vurgu); }
 .arama-yeri.acik .arama input { flex: 1; width: auto; font-size: 14px; }
 .sp-ust { height: 57px; border-bottom: 1px solid var(--kenar); }
@@ -2066,7 +2066,7 @@ button.takvim-satir[aria-expanded="true"] { background: var(--kontrol); }
 /* G-1940…G-1942: Etkiler, haberden başlar. Açılışta yalnız arama kutusu; sonra grafik, olaylar ve büyüyen kutu. */
 #nedensel-kapi { flex: 1; display: grid; place-items: center; padding: 24px 16px 22vh; }
 #nedensel-kapi[hidden] { display: none; }
-#nedensellik #nedensel-sembol-arama { display: block; width: min(640px, 100%); height: 56px; border-radius: 99px; }
+#nedensellik #nedensel-sembol-arama { --gm-sol: max(8px, calc(50vw - 500px)); display: block; width: min(640px, 100%); height: 56px; border-radius: 99px; }
 #nedensel-sembol-arama:not(.acik) .arama { width: 100%; height: 56px; padding: 0 22px; border: 1px solid var(--kenar); border-radius: 99px; background: var(--kontrol); }
 #nedensel-sembol-arama:not(.acik) .arama input { flex: 1; width: auto; font-size: 17px; }
 #nedensellik #nedensel-sembol-ara:focus-visible { outline: 0; }
@@ -2889,7 +2889,7 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
     grid-column: 1 / -1;
     grid-row: 2;
     flex: none;
-    height: var(--alt-panel-yuksekligi, 230px);
+    height: auto; /* G-1484: içinde yalnız alarm açılır, form kesilmesin */
     min-height: 230px;
     max-height: none;
   }
@@ -2910,6 +2910,16 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
   body.panel-buyuk .govde { grid-template-rows: auto minmax(60vh, 1fr) auto; }
   body.panel-buyuk .alt-panel { height: auto; min-height: 60vh; }
   body.panel-kucuk .alt-panel { height: auto; min-height: 0; }
+}
+/* G-1484: telefonda (yan çevrilmiş dahil) strateji paneli (kod) ve koda götüren düğmeler yok; panel yalnız alarm için
+   açılır. G-1485: Strateji testi ve Strateji karması yerine "bilgisayara geçiniz" yazısı. */
+#telefonda-yok { display: none; }
+@media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
+  body:not(.panel-buyuk) :is(#alt-panel:not(:has(#alt-alarm:not([hidden]))), .alt-sekmeler, .alt-panel-ayirici),
+  button:is([data-islem="ac"], [data-islem="editorde-ac"]),
+  :is(#arastirma, #parametre, #capraz, #karma, #test-sekmeleri) { display: none !important; }
+  body:is([data-sayfa="arastirma"], [data-sayfa="parametre"], [data-sayfa="capraz"], [data-sayfa="karma"]) #telefonda-yok {
+    flex: 1; display: grid; place-content: center; margin: 0; padding: 48px 24px; color: var(--parlak); font-size: 17px; text-align: center; }
 }
 
 /* G-1970…G-1973: ana ekranın ikinci yerleşimi "Pano" (Ayarlar → Arayüz). Klasik ekran bu kurallardan etkilenmez. */

@@ -11,6 +11,8 @@ PAGES = {"sayfa-piyasa-bakisi": ["piyasa", "gezgin", "isi-haritasi", "veri-sagli
          "sayfa-atolye": ["gecmis", "karma", "nedensellik", "arastirma", "parametre", "capraz"],
          "sayfa-haberler": ["olaylar", "takvim", "basliklar", "haber-arsivi"]}
 
+COMPUTER_ONLY = ("arastirma", "parametre", "capraz", "karma")  # G-1485: telefonda yerinde yazı durur
+
 
 def history_row(number):
     """Gerçek kayıtlar kadar geniş bir geçmiş satırı: uzun ad, uzun hedef, beş haneli getiri."""
@@ -46,11 +48,14 @@ def sized(browser, server):
 def open_page(app, group, name):
     if not app.page.is_visible(f"#{group.replace('sayfa-', '').replace('-bakisi', '').replace('-sistemleri', '')}-sekmeleri"):
         app.page.click(f"#{group}")
+    if name in ("parametre", "capraz") and app.page.evaluate("innerWidth <= 700"):
+        return app.page.evaluate("(name) => import('/static/js/pages.js').then((m) => m.showPage(name))", name)
     if name in ("arastirma", "parametre", "capraz") and not app.page.is_visible("#test-sekmeleri"):
         app.page.click("#sayfa-strateji-testi")  # G-2025: atölyenin içindeki ikinci şerit
     if app.page.get_attribute(f"#sayfa-{name}", "aria-pressed") != "true":
         app.page.click(f"#sayfa-{name}")
-    app.page.wait_for_selector(f"#{name}", state="visible")
+    on_computer = name in COMPUTER_ONLY and app.page.evaluate("innerWidth <= 700")
+    app.page.wait_for_selector("#telefonda-yok" if on_computer else f"#{name}", state="visible")
     app.wait_for_entrance()
 
 
@@ -78,7 +83,7 @@ def test_phone_pages_do_not_scroll_sideways(sized, group):
     wide = {}
     for name in PAGES[group]:
         open_page(app, group, name)
-        app.page.locator(f"#sayfa-{name}").scroll_into_view_if_needed()
+        app.page.locator(".alt-baslik button[aria-pressed=true]:visible").last.scroll_into_view_if_needed()
         size = app.page.evaluate("() => document.documentElement.scrollWidth")
         if size > 390 or app.page.evaluate("() => scrollX") != 0:
             wide[name] = size
@@ -87,24 +92,85 @@ def test_phone_pages_do_not_scroll_sideways(sized, group):
 
 @pytest.mark.parametrize("layout", ["klasik", "pano"])
 def test_phone_chart_and_list_do_not_overlap(sized, layout):
-    """G-1482: 390 pikselde grafik, strateji paneli ve sembol listesi alt alta; üçüne de dikey kaydırarak ulaşılır."""
+    """G-1482: 390 pikselde grafik ve sembol listesi alt alta; listeye dikey kaydırarak ulaşılır."""
     app = sized(390, layout=layout)
     result = app.page.evaluate("""() => {
       const box = (s) => document.querySelector(s).getBoundingClientRect();
-      const chart = box('.grafik-alani'), panel = box('#alt-panel'), list = box('.izleme');
-      const times = box('#zaman-dilimleri'), tabs = box('.alt-sekmeler'), run = box('#strateji-test-et');
+      const chart = box('.grafik-alani'), list = box('.izleme'), times = box('#zaman-dilimleri');
       return { chartWide: chart.width >= 300, chartTall: chart.height >= 300, listWide: list.width >= 380,
         timesAboveChart: times.height > 0 && times.bottom <= chart.top + 1,
-        panelBelowChart: panel.top >= chart.bottom - 1, listBelowPanel: list.top >= panel.bottom - 1,
-        runInTabs: run.bottom <= tabs.bottom + 1 && run.right <= 391 && tabs.bottom <= panel.bottom + 1,
+        listBelowChart: list.top >= chart.bottom - 1,
         sideways: document.documentElement.scrollWidth > 390 };
     }""")
     assert result == {"chartWide": True, "chartTall": True, "listWide": True, "timesAboveChart": True,
-                      "panelBelowChart": True, "listBelowPanel": True, "runInTabs": True, "sideways": False}
-    for selector in ("#strateji-test-et", ".sembol-listesi li:nth-child(5) button"):
-        button = app.page.locator(selector).first
-        button.scroll_into_view_if_needed()
-        button.click(trial=True)  # başka öğe üstünü kapatmıyor
+                      "listBelowChart": True, "sideways": False}
+    button = app.page.locator(".sembol-listesi li:nth-child(5) button").first
+    button.scroll_into_view_if_needed()
+    button.click(trial=True)  # başka öğe üstünü kapatmıyor
+
+
+@pytest.mark.parametrize("layout", ["klasik", "pano"])
+def test_phone_has_no_strategy_code_but_alarms_open(sized, layout):
+    """G-1484: telefonda grafik ekranında kod bölümü yok; aynı paneldeki alarm sol çubuktan açılır. 701 pikselde kod durur."""
+    app = sized(390, layout=layout)
+    code, tabs = "#strateji-kodu", ".alt-sekmeler"
+    assert app.page.is_hidden("#alt-panel") and app.page.is_hidden(code)
+    app.page.click("#sekme-alarm")
+    assert app.page.is_visible("#alarm-formu") and app.page.is_hidden(tabs) and app.page.is_hidden(code)
+    app.page.wait_for_function("document.querySelector('#alt-panel').getAnimations().every((a) => a.playState === 'finished')")
+    box = app.page.evaluate("""() => ['.grafik-alani', '#alt-panel', '.izleme']
+      .map((s) => document.querySelector(s).getBoundingClientRect()).flatMap((r) => [r.top, r.bottom])""")
+    assert box == sorted(box)  # grafik, alarm, liste alt alta
+    app.page.set_viewport_size({"width": 701, "height": 844})
+    app.page.click("#sekme-kod")
+    assert app.page.is_visible(code)
+
+
+@pytest.mark.parametrize("name", COMPUTER_ONLY)
+def test_strategy_test_and_mix_ask_for_a_computer_on_a_phone(sized, name):
+    """G-1485: telefonda Strateji testi ve Strateji karması yerine yazı; 701 pikselde sayfa aynen durur."""
+    app = sized(390)
+    open_page(app, "sayfa-atolye", name)
+    assert app.page.inner_text("#telefonda-yok") == "Bu bölüm için bilgisayara geçiniz."
+    assert app.page.is_hidden(f"#{name}") and app.page.is_hidden("#test-sekmeleri")
+    app.page.set_viewport_size({"width": 701, "height": 844})
+    assert app.page.is_visible(f"#{name}") and app.page.is_hidden("#telefonda-yok")
+    app.page.set_viewport_size({"width": 390, "height": 844})
+    app.page.click("#sayfa-gecmis")
+    assert app.page.is_visible("#gecmis") and app.page.is_hidden("#telefonda-yok")
+
+
+@pytest.mark.parametrize("width, height", [(1912, 1000), (1280, 800), (390, 844)])
+def test_causality_search_opens_in_the_middle(sized, width, height):
+    """G-1485: Nedensellik'in arama penceresi sola yaslı değil, ekranın ortasında; arama satırı pencerenin içinde."""
+    app = sized(width, height)
+    open_page(app, "sayfa-atolye", "nedensellik")
+    app.page.click("#nedensel-sembol-ara")
+    window = app.page.locator("#nedensel-sembol-penceresi")
+    window.wait_for(state="visible")
+    app.page.wait_for_function("document.querySelector('#nedensel-sembol-penceresi').getAnimations().every((a) => a.playState === 'finished')")
+    box, field = window.bounding_box(), app.page.locator("#nedensel-sembol-arama .arama").bounding_box()
+    assert abs(box["x"] + box["width"] / 2 - width / 2) <= 1
+    assert box["y"] + box["height"] <= height
+    if height == 1000:
+        assert abs(box["y"] + box["height"] / 2 - height / 2) <= 1
+    assert box["x"] < field["x"] and field["x"] + field["width"] < box["x"] + box["width"]
+    assert box["y"] < field["y"] < box["y"] + 20
+
+
+def test_phone_hides_buttons_that_lead_to_the_code_editor(sized):
+    """G-1484: editör telefonda olmadığı için "Kodu aç" ve "Editörde aç" düğmeleri de görünmez."""
+    app = sized(390)
+    shown = """() => ['ac', 'editorde-ac', 'sil'].filter((name) => {
+      const button = document.createElement('button');
+      button.className = 'dugme kucuk-dugme';
+      button.dataset.islem = name;
+      document.body.append(button);
+      return getComputedStyle(button).display !== 'none';
+    })"""
+    assert app.page.evaluate(shown) == ["sil"]
+    app.page.set_viewport_size({"width": 701, "height": 844})
+    assert app.page.evaluate(shown) == ["ac", "editorde-ac", "sil"]
 
 
 def test_phone_drawing_toolbar_stays_inside_the_chart(sized):
