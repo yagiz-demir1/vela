@@ -14,7 +14,10 @@ def cost_table(cost_bps: "float | pd.Series", index: pd.DatetimeIndex) -> "float
 def paid_returns(filled: pd.Series, positions: pd.Series, cost_bps: "float | pd.Series", borrow_bps: float,
                  next_open: bool) -> np.ndarray:
     """İşlem başına net getiri, tek varlıkta. `filled`: motorun kazandığı fiyatlar. `next_open`: işlem ertesi gün, o
-    günün maliyetiyle yapılır; son sinyal henüz işlem görmedi."""
+    günün maliyetiyle yapılır; son sinyal henüz işlem görmedi.
+
+    Kısmi pozisyonun kayması burada açılıştan açılışa ölçülür; motor onu günün kapanışında geri çeker (G-2249): işlem başına
+    maliyet, eğridekinden biraz ayrılabilir."""
     paid = np.broadcast_to(np.asarray(cost_table(cost_bps, filled.index), dtype=float) / 10000, (len(filled), 1)).copy()
     if next_open:
         paid[:-1], paid[-1] = paid[1:].copy(), 0.0

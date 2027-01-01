@@ -26,8 +26,8 @@ BIST = "08.02.2023 BIST seansı iptal edilmişti, artık hesaba girmiyor."
 REBALANCING = "Portföy payları her gün eşitlenirken yapılan alım satım maliyetsiz sayılıyordu."  # G-2129
 PARTIAL = "Tek sembolde kısmi pozisyon her gün hedefe çekilirken yapılan alım satım maliyetsiz sayılıyordu."  # G-2249
 # Damga yazan, ama G-2249'dan önceki programlar: yayımlanan 9d93054 ve kaynak koddan çalıştırılabilen ana dal kayıtları.
-FREE_BALANCING = frozenset(("e57c595 249dcc7 6f15cf0 9d93054 2da285e 760e3d0 c4f8b19 13949ab 10dad5b 222e4d1 8f94a6e a0dfa80"
-                            " d8f090c e9a5e2d 7dfb711 82dd0a1 d33845a 3273dac 2b504f9 9401fe0 e3f3b5e 85a5504 957daf7").split())
+FREE_BALANCING = frozenset(("d051f83 e57c595 249dcc7 6f15cf0 9d93054 2da285e 760e3d0 c4f8b19 13949ab 10dad5b 222e4d1 8f94a6e"
+                            " a0dfa80 d8f090c e9a5e2d 7dfb711 82dd0a1 d33845a 3273dac 2b504f9 9401fe0 e3f3b5e 85a5504 957daf7").split())
 MACRO = "Enflasyon, işsizlik ya da büyüme verisi açıklanmadan önce görünüyordu."
 
 
@@ -115,3 +115,10 @@ def label(row: dict, symbols: list[str], converted: bool, macro: bool) -> dict |
         reasons.append(REBALANCING)
     reasons += partial
     return {"state": "eski" if reasons else "bilinmiyor", "reasons": reasons}
+
+
+def try_again(label: dict | None, old_currency: bool) -> bool:
+    """Etiketli (`label`) deneme düzeltilmiş veriyle yeniden ölçülsün mü (G-2124)? Yalnız dengeleme maliyeti düzeldiyse hayır: fark küçük, her
+    ölçüm bir denemedir (G-2129, G-2257). `old_currency`: kur paketi henüz eski, yeniden ölçüm de aynı yanlış kuru okur."""
+    waiting = {REBALANCING, PARTIAL} | ({FX} if old_currency else set())
+    return bool(set((label or {}).get("reasons", ())) - waiting)

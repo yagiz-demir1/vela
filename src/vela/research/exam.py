@@ -83,7 +83,10 @@ def rules(code: str, settings: bool = True) -> str:
     for node in ast.walk(tree):
         if isinstance(node, ast.FunctionDef):
             for decorator in node.decorator_list:
-                if isinstance(decorator, ast.Call):
+                if isinstance(decorator, ast.Call) and isinstance(decorator.func, ast.Name) and decorator.func.id == "strateji":
+                    if not settings:  # adsız verilen de adıyla verilen gibidir: `@strateji("Ad", {"n": 20})`
+                        named = [ast.keyword(name, value) for name, value in zip(("ad", "parametreler", "yon", "zaman"), decorator.args)]
+                        decorator.args, decorator.keywords = [], sorted(named + decorator.keywords, key=lambda item: item.arg or "")
                     decorator.args = decorator.args[1:]  # `@strateji("Ad")`
                     decorator.keywords = [item for item in decorator.keywords if item.arg != "ad"]
                     for item in decorator.keywords:

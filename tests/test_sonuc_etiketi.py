@@ -149,3 +149,12 @@ def test_database_without_workshop_tables_is_read(db):
     with closing(sqlite3.connect(db)) as conn:
         assert not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'research_candidates'").fetchone()
     assert validity.macro_users(db) == {number}
+
+
+@pytest.mark.parametrize(("reasons", "old_currency", "again"), [
+    ([validity.PARTIAL], False, False), ([validity.PARTIAL, validity.REBALANCING], False, False), ([validity.BIST, validity.PARTIAL], False, True),
+    ([validity.FX], False, True), ([validity.FX], True, False), ([], False, False)])
+def test_small_cost_correction_is_no_reason_to_try_a_template_again(reasons, old_currency, again):
+    """G-2257: her yeniden ölçüm bir denemedir; yalnız dengeleme maliyeti düzelen şablon denenmiş sayılır."""
+    assert validity.try_again({"state": "eski", "reasons": reasons}, old_currency) is again
+    assert validity.try_again(None, old_currency) is False

@@ -130,7 +130,8 @@ export async function showReport(item, tools) {
   const inside = {
     describe,
     open: tools.open ?? ((key) => showReport(rows.find((row) => recordKey(row) === key), tools).catch(tools.fail)),
-    switchTo: (id) => showReport(runItem(source.data.session, source.data.candidates.find((run) => run.id === id)), tools).catch(tools.fail),
+    switchTo: (id) => showReport({ ...runItem(source.data.session, source.data.candidates.find((run) => run.id === id)), // etiket aramanın bütün
+      ...(item.validity && { validity: item.validity }) }, tools).catch(tools.fail), // ayarlarında aynıdır (G-2257)
   };
   await openReport({
     title: item.strategy,

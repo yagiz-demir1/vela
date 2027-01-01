@@ -7,11 +7,12 @@
   Endeks ve emtiada (`causal.assets`) aynı cevap bloksuzdur; `asset` alanı vardır, `sector` okunmaz. Aşağıdaki yollar yalnız hisseler içindir.
 - `GET /api/causality/searchable`: hisseler dışında aranabilenler (G-2051). Sektörün `stock`u: `sector` ile sorulacak hisse.
 - `GET /api/causality/{symbol}/notes?sector=`: bağlı yapay zekânın bloklara yazdığı notlar (`ui.block_notes`); ilk yolun cevabında da vardır.
-- `GET /api/causality/{symbol}/linked?sector=`: bağlı olduğu veriler ve ne kadarının yansıdığı (`causal.linked`, G-1619); hatalar ilk yoldaki gibi.
+- `GET /api/causality/{symbol}/linked?sector=&record=`: bağlı olduğu veriler ve ne kadarının yansıdığı (`causal.linked`, G-1619); hatalar ilk yoldaki gibi.
   Fiyatı alınamayan veri `prices_missing`dedir.
-- `GET /api/causality/{symbol}/similar?day=&sector=&peers=`: o güne benzeyen geçmiş günler (`causal.similar_days`); yalnız ayrılmış dönemden önce.
+- `GET /api/causality/{symbol}/similar?day=&sector=&peers=&record=`: o güne benzeyen geçmiş günler (`causal.similar_days`); yalnız ayrılmış dönemden önce.
 
-Her cevapta türü (`kind`) vardır; `linked`te her bağın her süresindedir. Tahminler kaydedilir (`causal.forecasts`), `track` o kaydın bugüne
+Her cevapta türü (`kind`) vardır; `linked`te her bağın her süresindedir. Tahmin yalnız `record` ile, yani ekranda açılınca kaydedilir (`causal.forecasts`;
+yapay zekânın ve toplu sorguların baktığı girmez, G-2255), `track` o kaydın bugüne
 kadarki isabetidir (G-2149).
 
 Bloklar ayrılmış dönemin fiyatını da okur: ekran geçmişi açıklar, kural sınamaz (karar 26.12.2026). Yapay zekâ
@@ -194,7 +195,7 @@ def register_causality_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         return block_notes.notes(symbol, sector=sector)
 
     @app.get("/api/causality/{symbol}/linked")
-    def causality_linked(symbol: str, sector: bool = False) -> dict:
+    def causality_linked(symbol: str, sector: bool = False, record: bool = False) -> dict:
         group, home = group_of(symbol, sector), influence.country(symbol)
         series = linked.symbols_of(home)
         closes, missing = read(list(dict.fromkeys((symbol, *series, *(group.members if group else ())))))
@@ -206,11 +207,12 @@ def register_causality_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         except five_years.TooShort as error:
             raise HTTPException(422, "Geçmişi 2 yıldan kısa, ölçülemez.") from error
         now = _now()
-        forecasts.record(linked.forecasts(symbol, found, last, sector=sector), now)
+        if record:
+            forecasts.record(linked.forecasts(symbol, found, last, closes, str(now.date()), sector=sector), now)
         return {**found, "track": forecasts.track("linked", now), "name": get_symbol(symbol)["name"], "prices_missing": missing}
 
     @app.get("/api/causality/{symbol}/similar")
-    def causality_similar(symbol: str, day: date, sector: bool = False, peers: bool = False) -> dict:
+    def causality_similar(symbol: str, day: date, sector: bool = False, peers: bool = False, record: bool = False) -> dict:
         closes, _ = read_closes(symbol, sector, peers)
         members = [symbol]
         if peers and not sector and (group := influence.peers(symbol)):
@@ -229,7 +231,7 @@ def register_causality_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
             raise HTTPException(404, "Bu gün ölçülemedi.")
         now = _now()
         found = similar_days.similar(companies, str(day), until=holdout_start() or str(now.date()))
-        if day == companies[0][1].index[-1].date() == closes[symbol].index[-1].date():  # kuru geç kesinleşen hissenin son kapanışı daha yeni olabilir
+        if record and day == companies[0][1].index[-1].date() == closes[symbol].index[-1].date():  # kuru geç kesinleşen hissenin son kapanışı daha yeni olabilir
             forecasts.record(similar_days.forecasts(symbol, found, str(day), sector=sector, peers=peers), now)
         return found | {"track": forecasts.track("similar", now)}
 

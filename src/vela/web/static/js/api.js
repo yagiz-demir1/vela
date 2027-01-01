@@ -345,16 +345,16 @@ export const fetchEventDetailEffects = () => getJson('/api/world-events/details/
 export const fetchCausality = (symbol, sector) => getJson(`/api/causality/${encodeURIComponent(symbol)}${sector ? '?sector=true' : ''}`); // Nedensellik (G-1615)
 export const fetchSearchable = () => getJson('/api/causality/searchable'); // Nedensellik'te aranabilen sektör, endeks ve emtia (G-2051)
 export const fetchSimilarDays = (symbol, { day, sector, peers }) => getJson(
-  `/api/causality/${encodeURIComponent(symbol)}/similar?day=${day}${sector ? '&sector=true' : ''}${peers ? '&peers=true' : ''}`); // benzer geçmiş günler
+  `/api/causality/${encodeURIComponent(symbol)}/similar?day=${day}&record=true${sector ? '&sector=true' : ''}${peers ? '&peers=true' : ''}`); // benzer geçmiş günler
 export const fetchBlockNotes = (symbol, sector) => getJson(`/api/causality/${encodeURIComponent(symbol)}/notes${sector ? '?sector=true' : ''}`); // G-1618
-export const fetchLinkedData = ({ symbol, sector }) => getJson(`/api/causality/${encodeURIComponent(symbol)}/linked${sector ? '?sector=true' : ''}`); // Ne kadarı fiyatlandı (G-1619)
+export const fetchLinkedData = ({ symbol, sector }) => getJson(`/api/causality/${encodeURIComponent(symbol)}/linked?record=true${sector ? '&sector=true' : ''}`); // Ne kadarı fiyatlandı (G-1619)
 export const fetchForecasts = () => getJson('/api/forecasts'); // Nedensellik'in tahmin kaydı (G-2149)
 export async function scoreForecasts() {
   const response = await request('/api/forecasts/score', { method: 'POST' });
   if (!response.ok) throw new Error(errorMessage(null, response.status));
   return response.json();
 }
-export const askQuestion = (question) => getJson(`/api/questions/ask?${new URLSearchParams(question)}`); // Nedensellik → Soru sor (G-1616)
+export const askQuestion = (question) => getJson(`/api/questions/ask?${new URLSearchParams({ ...question, record: true })}`); // Nedensellik → Soru sor (G-1616)
 export const explainTogether = ({ target, causes, period }) => getJson(
   `/api/questions/together?${new URLSearchParams([['target', target], ['period', period], ...causes.map((cause) => ['cause', cause])])}`); // G-1617
 export const followChain = (links) => getJson(`/api/questions/chain?${new URLSearchParams(links.map((link) => ['link', link]))}`);

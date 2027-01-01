@@ -61,7 +61,7 @@ def pick(app, part, value):
 
 def test_first_question_is_ready_when_the_section_opens(app):
     start(app)
-    assert app.asked == [{"cause": "us10y", "size": "clear", "direction": "up", "target": "stock_rel", "ahead": "0", "symbol": "AAPL"}]
+    assert app.asked == [{"cause": "us10y", "size": "clear", "direction": "up", "target": "stock_rel", "ahead": "0", "symbol": "AAPL", "record": "true"}]
     chosen = app.page.locator("#nedensel-cumle select").evaluate_all("list => list.map((one) => one.selectedOptions[0].text)")
     assert chosen == ["ABD 10 yıllık faizi", "belirgin", "artınca", "Hisse, borsadan farkı", "aynı hafta"]
     assert app.page.input_value("#nedensel-soru-ara") == "Apple"
@@ -91,7 +91,7 @@ def test_changing_the_sentence_asks_again_and_known_answers_are_kept(app):
     pick(app, "direction", "down")
     pick(app, "ahead", "4")
     app.page.wait_for_selector("text=Olağan 4 hafta")
-    assert app.asked[-1] | {"direction": "down", "ahead": "4"} == app.asked[-1]
+    assert app.asked[-1] | {"direction": "down", "ahead": "4", "record": "true"} == app.asked[-1]
     pick(app, "ahead", "0")
     pick(app, "direction", "up")
     app.page.wait_for_selector("text=Olağan hafta")
@@ -129,7 +129,7 @@ def test_ready_questions_fill_the_sentence(app):
     app.page.click("text=TCMB indirince GYO")
     app.page.wait_for_function("document.querySelector('#nedensel-hazir [aria-pressed=\"true\"]').textContent === 'TCMB indirince GYO'")
     app.page.wait_for_selector(BADGE)
-    assert app.asked[-1] == {"cause": "tcmb", "size": "any", "direction": "down", "target": "gyo_rel", "ahead": "0"}
+    assert app.asked[-1] == {"cause": "tcmb", "size": "any", "direction": "down", "target": "gyo_rel", "ahead": "0", "record": "true"}
     assert app.page.is_disabled('[data-parca="size"]')  # her karar sayılır
     app.page.click("text=Petrol sert düşünce")
     assert app.page.input_value('[data-parca="size"]') == "hard" and app.page.is_enabled('[data-parca="size"]')

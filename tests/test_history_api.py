@@ -349,3 +349,27 @@ def test_cross_test_does_not_count_symbols_the_same_code_was_tried_on(client, tm
     store.add_candidate(db, store.create_session(db, "x", ["SAP.DE"], "SAP.DE", 1, 10.0), "Z", text, result={"metrics": {}})
     assert seen_with(db, text.replace("a#1", "b#2")) == {"SAP.DE"}  # yazı ayarı da değerdir, adı değil
     assert seen_with(db, MA.replace("sma", "ema")) == set()
+
+
+def test_same_code_is_recognised_however_it_is_written(client, tmp_path):
+    """G-2256: ayar adsız verilse de aynı fikirdir; başka bir süsleyicinin seçtiği kural ise kuralın kendisidir."""
+    from vela.research import exam
+
+    body = "\ndef o(f, g, p):\n    return f.close > g.sma(p.n), f.close < g.sma(p.n)\n"
+    forms = [f'@strateji({text}){body}' for text in ('"A", {"n": 20}', '"B", {"n": 35}', '"C", parametreler={"n": 20}', 'ad="D", parametreler={"n": 50}')]
+    assert len({exam.idea(code) for code in forms}) == 1
+    assert exam.rules(forms[0]) != exam.rules(forms[1])  # final adayının kimliğinde ayar değeri durur
+    chosen = [f"@sec({name})\n{forms[0]}" for name in ("kural_bir", "kural_iki")]
+    assert exam.idea(chosen[0]) != exam.idea(chosen[1])
+
+
+def test_cross_test_does_not_count_symbols_of_an_earlier_portfolio_test(tmp_path):
+    from vela.web import portfolio_api
+    from vela.web.history_api import seen_with
+
+    db = str(tmp_path / "sonuc.sqlite")
+    sleeve = portfolio_api.Sleeve(code=MA, universe="İkili")
+    for _ in range(2):
+        assert portfolio_api.log_sleeves(db, ["Ortalama"], [sleeve], [["GARAN.IS", "AKBNK.IS"]], "2020-01-01", "2024-01-01") == []
+    assert seen_with(db, MA.replace('"n": 20', '"n": 35')) == {"GARAN.IS", "AKBNK.IS"}
+    assert seen_with(db, MA.replace("sma", "ema")) == set()
