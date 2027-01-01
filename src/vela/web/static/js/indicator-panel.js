@@ -8,7 +8,7 @@ import { formatPrice, formatVolume } from './format.js';
 import { fetchIndicators, fetchIndicatorData } from './api.js';
 import {
   alignToBars, indicatorLabel, paneLayout, defaultParams, validateParams, paramLabel, outputLabel,
-  sourceSuffix, LINE_WIDTHS, STEP_INDICATORS, BREADTH_INDICATORS, dateInputValue, isDateParam, startParams,
+  sourceSuffix, LINE_WIDTHS, STEP_INDICATORS, BREADTH_INDICATORS, dateInputValue, isDateParam, startParams, freeColor,
 } from './indicators.js';
 import {
   LINE_STYLES, MAX_PANELS, PRICE_SOURCES, bandFill, cleanExtras, coloredPoints, colorModes, compactLook, fillPair,
@@ -34,6 +34,44 @@ const LARGE = 1e6; // alt paneldeki büyük birikimli değerler (OBV, PVT, Kling
 
 function valueText(def, value) {
   return def?.display === 'panel' && Math.abs(value) >= LARGE ? formatVolume(value, 2) : formatPrice(value, state.decimals);
+}
+
+/** G-2183: alt bölmedeki göstergenin satırı kendi bölmesinin sol üstünde durur; ötekiler mum bilgisinin altında. */
+function placeRows() {
+  const list = $('gosterge-listesi');
+  const box = list?.parentElement.getBoundingClientRect();
+  if (!box?.width) return; // grafik gizli
+  const { layout } = paneLayout(state.indicators);
+  const panes = chart.panes();
+  for (const ind of state.indicators) {
+    const row = list.querySelector(`[data-id="${ind.id}"]`);
+    const pane = ind.series.length && layout.get(ind.id) ? panes[layout.get(ind.id)]?.getHTMLElement() : null;
+    row?.classList.toggle('bolmede', Boolean(pane));
+    if (row) row.style.top = pane ? `${Math.round(pane.getBoundingClientRect().top - box.top) + 4}px` : '';
+  }
+}
+
+// Bölme boyu değişince (pencere, ayırıcıyı sürükleme, bölme ekleme) satırlar yerini izler.
+const paneObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(placeRows);
+function watchPanes() {
+  paneObserver?.disconnect();
+  requestAnimationFrame(() => { // bölmenin öğesi çizimden sonra oluşur
+    for (const pane of chart.panes()) {
+      const host = pane.getHTMLElement();
+      if (host) paneObserver?.observe(host); // ilk gözlem placeRows'u da çağırır
+    }
+  });
+}
+
+/** G-2184: tek çizgili yeni gösterge, fiyat bölmesindeki başka bir çizginin rengindeyse boş bir palet rengi alır. */
+function distinctStyle(ind) {
+  const only = ind.def.outputs?.length === 1 ? ind.def.outputs[0] : null;
+  if (!only || ind.style || ind.def.display === 'panel') return;
+  const own = lineLook(ind.def, null, only, 0);
+  const used = state.indicators.filter((other) => other !== ind && other.def.display !== 'panel')
+    .flatMap((other) => (other.def.outputs || []).map((col, i) => lineLook(other.def, other.style, col, i).color));
+  const color = own.mode || !used.includes(own.color) ? null : freeColor(used);
+  if (color) ind.style = { [only]: { color, lineWidth: own.lineWidth } };
 }
 
 export function renderIndicatorLegend(index) {
@@ -143,6 +181,7 @@ export async function addIndicator(name, params = null) {
   const ind = {
     id: Math.random().toString(36).slice(2), name, params: currentParams, ...extras, def, data: null, series: [],
   };
+  distinctStyle(ind);
   state.indicators.push(ind);
   saveIndicators();
   await updateIndicators();
@@ -274,6 +313,7 @@ export async function updateIndicators() {
   // Çok panelde fiyat grafiği ezilmesin: 6 panelde bile yüksekliğin ~%40'ı onundur (G-1436).
   chart.panes()[0]?.setStretchFactor(Math.max(2, 0.7 * (totalPanes - 1)));
   renderIndicatorLegend(state.bars.length - 1); // gösterge kalmadıysa da liste boşalsın
+  watchPanes();
 }
 
 function setupIndicatorMenu() {
@@ -705,10 +745,12 @@ function addSaved(items) {
     }
     // Kayıtlı parametre geçersizse (ör. eski sürümden) varsayılana dönülür.
     const params = validateParams(def, item.params || {}).params || defaultParams(def);
-    state.indicators.push({
+    const ind = {
       id: Math.random().toString(36).slice(2), name: item.name,
       params, ...cleanExtras(def, item), hidden: item.hidden === true, def, data: null, series: [],
-    });
+    };
+    distinctStyle(ind);
+    state.indicators.push(ind);
   }
 }
 

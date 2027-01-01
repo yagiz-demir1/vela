@@ -309,13 +309,32 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     const text = t(rawText); // G-160: tuvale yazılan etiket sayfa çevirisinin dışında kalır
     context.font = LABEL_FONT;
     const width = context.measureText(text).width + 10;
-    const x = endsAtX ? x0 - width : x0;
+    const x = endsAtX ? Math.max(0, x0 - width) : x0;
     if (background) {
       context.fillStyle = background;
       context.fillRect(x, y - 15, width, 18);
     }
     context.fillStyle = color;
     context.fillText(text, x + 5, y - 2);
+  }
+
+  /** G-2186: etiket mum bilgisinin ya da gösterge satırının üstüne gelecekse profilin altına, orası dışarıdaysa satırın altına. */
+  function profileLabelY(context, text, x0, endsAtX, area, height) {
+    context.font = LABEL_FONT;
+    const width = context.measureText(t(text)).width + 10;
+    const left = endsAtX ? Math.max(0, x0 - width) : x0;
+    const host = container.getBoundingClientRect();
+    const rows = [...container.parentElement.querySelectorAll('.mum-bilgisi > div > span, .gosterge-satiri')]
+      .map((row) => row.getBoundingClientRect())
+      .map((box) => ({ left: box.left - host.left, right: box.right - host.left, top: box.top - host.top, bottom: box.bottom - host.top }));
+    const blocked = (y) => rows.filter((row) => left < row.right && left + width > row.left && y - 15 < row.bottom && y + 3 > row.top);
+    const above = area.top - 4;
+    if (!blocked(above).length) return above;
+    const below = area.bottom + 18;
+    if (below + 3 <= height && !blocked(below).length) return below;
+    let y = above;
+    for (let hit = blocked(y); hit.length; hit = blocked(y)) y = Math.max(...hit.map((row) => row.bottom)) + 17;
+    return y;
   }
 
   function drawShape(context, shape, width, height) {
@@ -440,8 +459,10 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
         const busiest = shape.rows[profile.poc];
         const middle = busiest.y + busiest.height / 2;
         line(context, { x: Math.min(left, area.left), y: middle }, { x: Math.max(right, area.right), y: middle });
-        label(context, `En yoğun fiyat ${formatPrice(busiest.price)} · Hacim ${volumeFormat.format(profile.total)}`,
-          toLeft ? right : left, area.top - 4, '#0b0b0b', withAlpha(shape.color, 0.9), toLeft);
+        const text = `En yoğun fiyat ${formatPrice(busiest.price)} · Hacim ${volumeFormat.format(profile.total)}`;
+        const edge = toLeft ? right : left;
+        shape.labelY = profileLabelY(context, text, edge, toLeft, area, height);
+        label(context, text, edge, shape.labelY, '#0b0b0b', withAlpha(shape.color, 0.9), toLeft);
         break;
       }
       case 'dikdortgen':

@@ -258,6 +258,7 @@ async function loadChart() {
     }
     followChartSymbol(); // seviye: yeni sembolün son kapanışı
     state.indexByTime = new Map(state.bars.map((bar, i) => [bar.time, i]));
+    chart.priceScale('right').applyOptions({ autoScale: true }); // G-2182: elle kaydırılan eksen yeni fiyatları ekran dışında bırakmasın
     clearIndicators(); // mumlardan önce: eski noktalar zaman ekseninde kalırsa görünen aralık kayar (G-1490)
     candleSeries.setData(seriesData(chartSettings, state.bars));
     drawings.setBars(drawingKey(), state.bars);
@@ -404,10 +405,17 @@ function renderTabs() {
 function setupLogScale() {
   const button = $('log-olcek');
   if (!button) return;
-  button.addEventListener('click', () => {
-    state.logScale = !state.logScale;
+  const KEY = 'vela.logOlcek'; // G-2187: seçim saklanır
+  const show = () => {
     button.setAttribute('aria-pressed', String(state.logScale));
     chart.priceScale('right').applyOptions({ mode: state.logScale ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal });
+  };
+  try { state.logScale = localStorage.getItem(KEY) === '1'; } catch { /* saklama kapalı */ }
+  if (state.logScale) show();
+  button.addEventListener('click', () => {
+    state.logScale = !state.logScale;
+    try { localStorage.setItem(KEY, state.logScale ? '1' : '0'); } catch { /* bu oturumda geçerli */ }
+    show();
   });
 }
 
