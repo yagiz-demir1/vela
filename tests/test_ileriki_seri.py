@@ -76,7 +76,7 @@ def test_old_candidate_is_marked_and_cannot_open_the_final_period(tmp_path):
     good = store.add_candidate(db, session, "Fiyat", "kod", result=result)
     rows = {c["id"]: c for c in session_summary(db, session)["candidates"]}
     assert rows[bad]["decision"] == "geleceğe bakıyor" and rows[bad]["smoothed"] == ["tuketici_guveni_de"]
-    assert rows[good]["decision"] == "final testine hazır" and rows[good]["smoothed"] == []
+    assert rows[good]["decision"] == "aday" and rows[good]["smoothed"] == []
 
     def runner(*_):
         raise AssertionError("final dönemi çalıştırılmamalı")
