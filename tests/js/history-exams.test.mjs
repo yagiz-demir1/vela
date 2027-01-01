@@ -81,3 +81,10 @@ test("exams: al-tut'la aynı sonuç hesap artığıyla geçmiş sayılmaz (G-136
   assert.equal(status(same)["Riske göre al-tut'u geçme"], 'kaldi');
   assert.equal(status(same)['İki kat maliyet'], 'kaldi');
 });
+
+test('exams: çapraz testin ölçüsü yeni kayıtta risk, eski kayıtta Sharpe', () => {
+  const text = (edge) => exams({ ...strong, crosses: [{ target: 'SP100', cross: { ...strong.crosses[0].cross, ...edge } }] })
+    .find((exam) => exam.name === 'Başka semboller').text;
+  assert.match(text({}), /\(Sharpe\)/);
+  assert.match(text({ edge: null }), /\(riske göre\)/);
+});
