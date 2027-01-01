@@ -10,9 +10,9 @@
   139,8 oldu. Yazılan satır değişmediği, sonraki günün tabanı da yeni kapanış olduğu için aradaki %0,65 hiçbir güne yazılmıyordu.
 
 ## Karar: satır değişmez, ertesi günün satırı düzeltmeyi taşır
-Yeni `before_close` sütunu ertesi günün aynı indirmesinden iki gün önceki kapanıştır. `prev_close / before_close`, önceki günün kesinleşen
-değişimidir; yazılandan farklıysa o günün getirisi buna göre hesaplanır (`paper.corrections`). Temettü ve bölünme bu oranı değiştirmez,
-düzeltme sanılmaz. Yalnız kapanışları karşılaştırmak elendi: temettüyü düzeltmeden ayıramıyordu.
+Yeni `before_close` sütunu, ertesi günün aynı indirmesinden iki gün önceki kapanıştır. O değişmediği hâlde önceki günün kapanışı
+değiştiyse kapanış düzeltilmiştir ve fark o günün getirisine yazılır (`paper.corrections`). İkisi birden değiştiyse neden temettü, bölünme,
+sonradan gelen bir gün ya da geç düzeltme olabilir: eski hesap sürer. Yalnız önceki kapanışa bakmak elendi: temettüyü ayıramıyordu.
 
 ## Kalan
 - Sütundan önce yazılmış günler eskisi gibi okunur: GARAN'ın 18.12 farkı kayıtta kalır.

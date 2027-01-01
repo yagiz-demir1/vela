@@ -15,8 +15,8 @@ Hedef değişince işlem seçilen zamanda (kapanış ya da ertesi açılış) ya
 açılış seçilse açılışta dengelemek, aynı testin emirli yolundan (yarım günlük adımlar) farklı sonuç verirdi.
 
 ## Karar: eski kayıtlar
-Sonuçlar yeniden hesaplanmaz. Oynaklık hedefi ya da işlem başına risk kuralıyla yapılmış maliyetli tek sembol ve çapraz testler "eski veri"
-etiketi alır; damga yazan ama bu düzeltmeden önceki 9d93054 sürümü de. Kodun kendi verdiği kısmi pozisyon kayıttan anlaşılmaz.
+Sonuçlar yeniden hesaplanmaz. Oynaklık hedefi ya da işlem başına risk kuralıyla yapılmış maliyetli tek sembol, liste ve çapraz testler "eski veri"
+etiketi alır; damga yazan ama bu düzeltmeden önceki programlarınki de. Kodun kendi verdiği kısmi pozisyon kayıttan anlaşılmaz.
 
 ## Kalan
 İsabet oranı brüttür, değişmedi. Eski hız testlerindeki "eski kod" örneklerine bu kural satır satır hesapla eklendi; karşılaştırma bit bit.

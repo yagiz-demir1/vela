@@ -25,7 +25,9 @@ FX = "Kur kapanışları 01.01.2027'de düzeldi."
 BIST = "08.02.2023 BIST seansı iptal edilmişti, artık hesaba girmiyor."
 REBALANCING = "Portföy payları her gün eşitlenirken yapılan alım satım maliyetsiz sayılıyordu."  # G-2129
 PARTIAL = "Tek sembolde kısmi pozisyon her gün hedefe çekilirken yapılan alım satım maliyetsiz sayılıyordu."  # G-2249
-FREE_BALANCING = "9d93054"  # damga yazan, ama G-2249'dan önceki tek sürüm
+# Damga yazan, ama G-2249'dan önceki programlar: yayımlanan 9d93054 ve kaynak koddan çalıştırılabilen ana dal kayıtları.
+FREE_BALANCING = frozenset(("e57c595 249dcc7 6f15cf0 9d93054 2da285e 760e3d0 c4f8b19 13949ab 10dad5b 222e4d1 8f94a6e a0dfa80"
+                            " d8f090c e9a5e2d 7dfb711 82dd0a1 d33845a 3273dac 2b504f9 9401fe0 e3f3b5e 85a5504 957daf7").split())
 MACRO = "Enflasyon, işsizlik ya da büyüme verisi açıklanmadan önce görünüyordu."
 
 
@@ -81,7 +83,7 @@ def sized(row: dict) -> bool:
 
 def before_partial_fix(row: dict) -> bool:
     """Damgalı kayıt, kısmi pozisyonun dengelenmesi maliyetsizken mi üretildi (G-2249)?"""
-    return (row.get("app_version") or "").startswith(FREE_BALANCING) and sized(row)
+    return (row.get("app_version") or "")[:7] in FREE_BALANCING and sized(row)
 
 
 def label(row: dict, symbols: list[str], converted: bool, macro: bool) -> dict | None:
@@ -90,7 +92,8 @@ def label(row: dict, symbols: list[str], converted: bool, macro: bool) -> dict |
     `symbols`: testteki semboller, `converted`: sonuç başka para birimine çevrildi, `macro`: `macro_users`'ta."""
     rates = converted or any(symbol.endswith("=X") for symbol in symbols)
     alone = len(symbols) == 1 or row.get("kind") == "capraz"  # çapraz testte portföy yoktur, her sembol tek başınadır
-    partial = [PARTIAL] if alone and sized(row) and _paid(row) else []
+    # liste testinin sembol satırları da tek sembol testidir
+    partial = [PARTIAL] if (alone or row.get("kind") == "toplu") and sized(row) and _paid(row) else []
     if row.get("app_version"):
         reasons = [FX] if rates and old_pack(row.get("data_version")) else []
         reasons += partial if before_partial_fix(row) else []

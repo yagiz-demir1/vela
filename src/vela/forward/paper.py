@@ -503,17 +503,18 @@ def _chain(positions: np.ndarray, returns: np.ndarray, cost: float) -> float:
 def corrections(rows: pd.DataFrame) -> np.ndarray:
     """Günün kesinleşen kapanışı / o akşam yazılan kapanış (G-2253); düzeltme yoksa ya da bilinmiyorsa 1.
 
-    Borsa kapandıktan hemen sonra okunan kapanış ertesi gün değişebilir (BIST kapanış seansı). Ertesi günün satırı aynı indirmeden önceki
-    günün kendi değişimini de taşır (`prev_close` / `before_close`): bu oran yazılandan farklıysa kapanış düzeltilmiştir. Temettü ve
-    bölünme bütün geçmişi kaydırır, bu oranı değiştirmez. Satırlar değişmez."""
+    Borsa kapandıktan hemen sonra okunan kapanış ertesi gün değişebilir (BIST kapanış seansı). Ertesi günün satırı aynı indirmeden
+    önceki iki günün kapanışını da taşır (`prev_close`, `before_close`). Yalnız yakın olan değiştiyse o kapanış düzeltilmiştir. Uzak
+    olan da değiştiyse nedeni temettü, bölünme, sonradan gelen bir gün ya da geç düzeltme olabilir: düzeltme sayılmaz. Satırlar değişmez."""
     found = np.ones(len(rows))
     if len(rows) < 2 or "before_close" not in rows:
         return found
     close, before, earlier = (pd.to_numeric(rows[name], errors="coerce").to_numpy(dtype=float) for name in ("close", "prev_close", "before_close"))
     follows = rows["prev_date"].fillna("").astype(str).to_numpy()[1:] == rows["date"].astype(str).to_numpy()[:-1]
+    same = np.isclose(earlier[1:], before[:-1], rtol=1e-6, atol=0.0)
     with np.errstate(all="ignore"):
-        ratio = (before[1:] / earlier[1:]) / (close[:-1] / before[:-1])
-    found[:-1] = np.where(follows & np.isfinite(ratio) & (ratio > 0) & (np.abs(ratio - 1.0) > 1e-9), ratio, 1.0)
+        ratio = before[1:] / close[:-1]
+    found[:-1] = np.where(follows & same & np.isfinite(ratio) & (ratio > 0), ratio, 1.0)
     return found
 
 

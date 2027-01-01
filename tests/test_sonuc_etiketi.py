@@ -67,9 +67,12 @@ def test_each_rule_labels_only_what_the_correction_touches(client, db, reason, t
 def test_partial_position_measured_by_the_last_release_before_the_fix_is_labelled(client, db):
     """G-2249: 9d93054 sürümü damga yazıyordu, ama tek sembolde kısmi pozisyonun dengelenmesini maliyetsiz sayıyordu."""
     before, after = ({"data_version": STAMP["data_version"], "app_version": version} for version in ("9d93054 2027-01-01", "abc1234 2027-01-04"))
-    numbers = [history.record_result(db, row) for row in (entry("AAPL", **SIZED, **before), entry("AAPL", **SIZED, **after), entry("AAPL", **before))]
+    source = {**before, "app_version": "e57c595 2027-01-01"}  # kaynak koddan çalışan program
+    numbers = [history.record_result(db, row) for row in (entry("AAPL", **SIZED, **before), entry("AAPL", **SIZED, **after), entry("AAPL", **before), entry("AAPL", **SIZED, **source),
+                                                       entry("ABD", kind="toplu", detail={"rows": [{"symbol": "AAPL"}, {"symbol": "KO"}]}, **SIZED, **before))]
+    labelled = {"state": "eski", "reasons": [validity.PARTIAL]}
     rows = {row["id"]: row.get("validity") for row in client.get("/api/history").json()}
-    assert [rows[number] for number in numbers] == [{"state": "eski", "reasons": [validity.PARTIAL]}, None, None]
+    assert [rows[number] for number in numbers] == [labelled, None, None, labelled, labelled]
 
 
 def test_stamped_record_has_no_label_and_nothing_else_changes(client, db):

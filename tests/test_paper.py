@@ -424,6 +424,19 @@ def test_a_dividend_adjustment_is_not_taken_for_a_correction():
     assert 1 + returns[-1] == pytest.approx((1 + expected[-1]) / 0.97)
 
 
+@pytest.mark.parametrize("rows, total", [
+    # (kapanış, önceki kapanış, ondan önceki): 2. günün kapanışı iki gün sonra düzeldi; 4. günün tabanı değişmedi
+    ([(100, 100, 100), (99, 100, 100), (100, 99, 100), (100, 100, 100)], 1.0),
+    # 2. gün kaynakta yoktu, 4. günün indirmesinde geldi (110): iki günlük hareket silinmez
+    ([(100, 100, 100), (121, 100, 100), (121, 121, 110)], 1.21),
+])
+def test_other_changes_of_the_past_are_not_taken_for_a_correction(rows, total):
+    days = [f"2026-12-0{day}" for day in range(1, len(rows) + 1)]
+    table = pd.DataFrame(rows, columns=["close", "prev_close", "before_close"]).assign(date=days, prev_date=["", *days[:-1]], position=1.0)
+    _, returns = paper.paper_series(table)
+    assert np.prod(1 + returns) == pytest.approx(total)
+
+
 def test_a_day_without_the_new_column_is_read_as_before():
     tracking = track(code=LONG, created="2026-12-01 12:00")
     record_days(tracking, early={"2026-12-03": 90.0})
