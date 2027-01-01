@@ -20,6 +20,13 @@ import { state } from './state.js';
 import { $, span, setStatus } from './dom.js';
 
 let chart = null; // setupIndicatorPanel verir
+let lastLines = true; // G-2180: son değerden geçen yatay çizgi (Grafik ayarları); değer eksende hep yazar
+
+export function showLastLines(shown) {
+  lastLines = shown;
+  for (const ind of state.indicators) for (const s of ind.series) s.applyOptions({ priceLineVisible: shown });
+  $('grafik').dataset.sonDegerCizgisi = String(shown);
+}
 
 // --- Göstergeler (G-081) ----------------------------------------------------
 
@@ -192,6 +199,7 @@ function drawIndicator(ind, paneIndex) {
       // Haftalık/aylık değer dönem boyunca sabit: basamaklı çizgi (08.12).
       ...(steps ? { lineType: LineType.WithSteps } : {}),
       priceFormat: { type: 'custom', formatter: (p) => valueText(ind.def, p) },
+      priceLineVisible: lastLines,
     }, paneIndex);
     s.setData(coloredPoints(ind.data, col, look, closes, levels, isHist || dots || steps));
     if (look.mode) ind.colors[col] = rowColors(ind.data, col, look, closes, levels);

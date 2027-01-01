@@ -47,6 +47,12 @@ test('readChartSettings: bozuk ya da bilinmeyen değer varsayılana döner', () 
   assert.equal(readChartSettings(store(JSON.stringify({ currency: 'JPY', type: 'renko' }))).currency, '');
 });
 
+test('readChartSettings: son değer çizgileri açık gelir, kapatılınca kapalı okunur (G-2180)', () => {
+  const read = (value) => readChartSettings({ getItem: () => JSON.stringify(value) }).lastLines;
+  assert.equal(read({}), true);
+  assert.equal(read({ lastLines: false }), false);
+});
+
 test('requestCurrency: kendi parası ve döviz kuru çevrilmez', () => {
   const thy = { currency: 'TRY', asset_class: 'hisse' };
   assert.equal(requestCurrency({ currency: 'USD' }, thy), 'USD');

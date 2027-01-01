@@ -644,3 +644,70 @@ def test_drawing_before_the_saved_ones_are_loaded_does_not_delete_them(app):
     wait_count(app, 1)
     app.page.unroute(fail)
     assert own["id"] in {drawing["id"] for drawing in saved(app, symbol, count=2)}
+
+
+# --- G-2181: hacim profili sağa yaslanabilir -------------------------------------------------------------
+
+
+def bar_pixels(app, x):
+    """Profil çubuklarının (yeşil ya da kırmızı, mumdan soluk) x sütununda kapladığı piksel sayısı."""
+    return app.page.evaluate("""(x) => {
+      let found = 0;
+      for (const canvas of document.querySelectorAll('#grafik canvas')) {
+        const box = canvas.getBoundingClientRect();
+        const host = document.getElementById('grafik').getBoundingClientRect();
+        const at = Math.round((host.left + x - box.left) * canvas.width / box.width);
+        if (at < 0 || at >= canvas.width) continue;
+        const data = canvas.getContext('2d').getImageData(at, 0, 1, canvas.height).data;
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] > 80 && data[i + 3] < 220 && Math.abs(data[i] - data[i + 1]) > 60) found += 1;
+        }
+      }
+      return found;
+    }""", x)
+
+
+def test_volume_profile_can_lean_right(app):
+    app.open()
+    pick(app, "hacim-aralik")
+    click(app, 300, 250)
+    click(app, 600, 260)
+    wait_count(app, 1)
+    app.page.wait_for_selector("#cizim-stili", state="visible")
+    [fixed] = saved(app, count=1)
+    assert "side" not in fixed
+    assert profiles(app, 1)[fixed["id"]]["yon"] == "sol"
+    assert app.page.get_attribute("[data-profil-yonu=sol]", "aria-pressed") == "true"
+    left_before, right_before = bar_pixels(app, 306), bar_pixels(app, 594)
+    assert left_before > right_before
+
+    app.page.click("[data-profil-yonu=sag]")
+    wait_saved(app, lambda d: d[0].get("side") == "sag", 1)
+    app._wait("(id) => JSON.parse(document.getElementById('grafik').dataset.hacimProfilleri)[id].yon === 'sag'",
+              fixed["id"], 10_000, "Profil sağa yaslanmadı")
+    app.page.wait_for_timeout(200)
+    assert bar_pixels(app, 594) > bar_pixels(app, 306)
+
+    # Yeni profil son seçilen kenarla başlar; yeniden yüklenince de durur, sola dönünce alan silinir.
+    pick(app, "hacim-capa")
+    click(app, 500, 200)
+    wait_count(app, 2)
+    drawings = wait_saved(app, lambda d: d[1].get("side") == "sag", 2)
+    app.page.reload()
+    app.wait_until_ready()
+    computed = profiles(app, 2)
+    assert [computed[d["id"]]["yon"] for d in drawings] == ["sag", "sag"]
+    assert app.problems == []
+
+
+def test_volume_profile_goes_back_to_the_left(app):
+    app.open()
+    pick(app, "hacim-aralik")
+    click(app, 300, 250)
+    click(app, 600, 260)
+    wait_count(app, 1)
+    app.page.click("[data-profil-yonu=sag]")
+    wait_saved(app, lambda d: d[0].get("side") == "sag", 1)
+    app.page.click("[data-profil-yonu=sol]")
+    wait_saved(app, lambda d: "side" not in d[0], 1)
+    assert app.problems == []

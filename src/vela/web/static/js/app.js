@@ -24,7 +24,7 @@ import { setupSymbolWindow } from './symbol-window.js';
 import { fetchCandles, fetchSymbols, fetchVersion } from './api.js';
 import { state } from './state.js';
 import { $, element, span, setStatus, setLoading } from './dom.js';
-import { setupIndicatorPanel, renderIndicatorLegend, updateIndicators, clearIndicators, reloadIndicatorDefs } from './indicator-panel.js';
+import { setupIndicatorPanel, renderIndicatorLegend, updateIndicators, clearIndicators, reloadIndicatorDefs, showLastLines } from './indicator-panel.js';
 import { setupFinancialControls } from './financials-view.js';
 import { loadSymbolTab, showSymbolTabs } from './symbol-tabs.js';
 import { setupIndexPage } from './index-page.js';
@@ -220,6 +220,7 @@ function rebuildMainSeries() {
 
 function onChartSettings(settings, what) {
   chartSettings = settings;
+  showLastLines(settings.lastLines);
   if (what === 'currency') {
     rebuildMainSeries(); // "Varsayılana dön" türü ve renkleri de değiştirir
     chart.applyOptions(chartColors());
@@ -439,6 +440,7 @@ async function start() {
   };
   setupPano({ onOpenSymbol: openChart, redrawList }); // G-1970: ikinci ana ekran yerleşimi
   chartSettings = setupChartSettings({ onChange: onChartSettings }).get(); // G-340: Grafik ayarları paneli
+  showLastLines(chartSettings.lastLines);
   setupTabs();
   setupFinancialControls();
   setupIndexPage({ onOpenSymbol: openChart }); // G-1620: bileşene basınca grafiği açılır

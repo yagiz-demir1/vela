@@ -16,6 +16,7 @@ mumdan son muma kadar). Profil kaydedilmez; tarayıcıda mumlardan hesaplanır.
 08.12 (Yağız): isteğe bağlı çizgi türü `style` ("duz", "kesik", "noktali"; yoksa aracın varsayılanı) ve
 saydamlık `opacity` (0.25, 0.5, 0.75, 1; yoksa 1).
 12.12 (Yağız): hacim profillerinde isteğe bağlı satır (çubuk) sayısı `rows` (10–200 tam sayı; yoksa 24).
+G-2181: hacim profilinin yaslandığı kenar `side` ("sol", "sag"; yoksa sol).
 
 Noktalar mumun zamanına ve serbest fiyata bağlıdır; böylece çizim başka zaman diliminde de aynı yerde durur.
 """
@@ -35,11 +36,12 @@ POINT_COUNTS = {"trend": 2, "yatay": 1, "fib": 2, "olcum": 2, "dikdortgen": 2, "
                 "isin": 2, "uzatilmis": 2, "yatay-isin": 1, "dikey": 1,
                 "fib-uzatma": 3, "fib-kanal": 3, "fib-zaman": 2, "fib-yelpaze": 2,
                 "hacim-aralik": 2, "hacim-capa": 1}
-FIELDS = {"id", "type", "color", "points", "text", "width", "style", "opacity", "rows"}
+FIELDS = {"id", "type", "color", "points", "text", "width", "style", "opacity", "rows", "side"}
 WIDTHS = (1, 2, 3, 4)
 STYLES = ("duz", "kesik", "noktali")
 OPACITIES = (0.25, 0.5, 0.75, 1)
 VOLUME_TYPES = ("hacim-aralik", "hacim-capa")
+SIDES = ("sol", "sag")
 MIN_ROWS, MAX_ROWS = 10, 200
 MAX_TEXT = 200
 MAX_DRAWINGS = 500
@@ -117,6 +119,12 @@ def validate_drawing(drawing) -> dict:
         if isinstance(rows, bool) or not isinstance(rows, int) or not MIN_ROWS <= rows <= MAX_ROWS:
             raise ValueError(f"Satır sayısı {MIN_ROWS}–{MAX_ROWS} arasında bir tam sayı olmalı: {rows!r}")
         clean["rows"] = rows
+    if "side" in drawing:
+        if kind not in VOLUME_TYPES:
+            raise ValueError(f"{kind} çiziminde kenar (side) olamaz.")
+        if drawing["side"] not in SIDES:
+            raise ValueError(f"Kenar {', '.join(SIDES)} olmalı: {drawing['side']!r}")
+        clean["side"] = drawing["side"]
     if kind == "metin":
         text = drawing.get("text")
         if not isinstance(text, str) or not 0 < len(text.strip()) <= MAX_TEXT:

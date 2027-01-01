@@ -73,3 +73,44 @@ def test_currency_conversion_note_is_removed(app):
         text = (STATIC_DIR / "i18n" / f"{lang}.json").read_text(encoding="utf-8")
         assert "Her mum kendi gününün kuruyla" not in text
     assert not app.problems, app.problems
+
+
+# Ana bölmenin son mumdan sonraki boş şeridinde verilen renkteki pikseller (orada yalnız yatay son değer çizgisi olur).
+MARGIN_PIXELS = """([r, g, b]) => {
+  const canvases = [...document.querySelectorAll('#grafik canvas')].filter((c) => c.clientWidth > 300);
+  let found = 0;
+  for (const canvas of canvases) {
+    const ratio = canvas.width / canvas.clientWidth;
+    const data = canvas.getContext('2d').getImageData(canvas.width - Math.round(12 * ratio), 0, Math.round(10 * ratio),
+      canvas.height).data;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] === r && data[i + 1] === g && data[i + 2] === b && data[i + 3] === 255) found += 1;
+    }
+  }
+  return found;
+}"""
+SMA_COLOR = [0x29, 0x62, 0xFF]
+
+
+def test_last_value_lines_of_indicators_can_be_hidden(app):
+    """G-2180: göstergenin son değerinden geçen yatay çizgi kapanır, seçim saklanır, sonra eklenen gösterge de uyar."""
+    app.open("#THYAO.IS/1d")
+    app.page.evaluate("""localStorage.setItem('vela.gostergeler', JSON.stringify([{ name: 'sma', params: { window: 20 } }]))""")
+    app.page.reload()
+    app.wait_until_ready()
+    app._wait(f"(color) => ({MARGIN_PIXELS})(color) > 0", SMA_COLOR, 10_000, "Son değer çizgisi varsayılan olarak çizilmedi")
+
+    app.page.click("#grafik-ayarlari-dugmesi")
+    assert app.page.is_checked("#grafik-son-deger")
+    app.page.uncheck("#grafik-son-deger")
+    app._wait(f"(color) => ({MARGIN_PIXELS})(color) === 0", SMA_COLOR, 10_000, "Son değer çizgisi kapanmadı")
+
+    app.page.reload()
+    app.wait_until_ready()
+    app.page.wait_for_function("document.querySelector('.gosterge-satiri .degerler')?.textContent.trim().length > 0")
+    app.page.wait_for_timeout(300)
+    assert app.page.evaluate(MARGIN_PIXELS, SMA_COLOR) == 0
+    app.page.click("#grafik-ayarlari-dugmesi")
+    app.page.check("#grafik-son-deger")
+    app._wait(f"(color) => ({MARGIN_PIXELS})(color) > 0", SMA_COLOR, 10_000, "Son değer çizgisi geri gelmedi")
+    assert not app.problems, app.problems
