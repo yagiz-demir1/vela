@@ -8,7 +8,9 @@ from fastapi.testclient import TestClient
 from vela.results.db import count_trials
 from vela.strategies.python_strategy import compile_strategy, lookahead_dates
 from vela.ui import watchlists
+from vela.validation.cross_symbol import summarize
 from vela.web.app import create_app
+from vela.web.batch_api import _edge
 
 BASE = "http://127.0.0.1:8000"
 OWN = {"Origin": BASE}
@@ -221,3 +223,28 @@ def test_symbols_are_not_dropped_when_yahoo_limit_is_reached(make, monkeypatch):
     client, _, _ = make(watched)
     assert post(client).status_code == 200
     assert len(deadlines) > 1 and set(deadlines) == {now[0] + universe.LIMIT_WAIT_SECONDS}
+
+
+def _levels(changes):
+    return pd.Series(100 * np.cumprod(1 + np.asarray(changes)), index=pd.date_range("2015-01-02", periods=len(changes), freq="W-FRI"))
+
+
+def test_wiped_out_symbol_counts_as_a_loss_not_as_a_tie():
+    """Sermayesi biten strateji al-tut'la berabere sayılıyordu; üç iyi sembol listeyi geçirebilirdi."""
+    rng, timings = np.random.default_rng(1), {}
+    hold = _levels(rng.normal(0.001, 0.02, 200))
+    ruined = hold.where(np.arange(200) < 90, 0.0)
+    assert _edge("BATIK", ruined, hold, None, timings) < -0.1 and np.nanmin(timings["BATIK"][1]) < -0.9
+    assert _edge("FIYATSIZ", hold, ruined, None, timings) is None and "FIYATSIZ" not in timings
+
+
+def test_symbol_equal_to_buy_and_hold_keeps_its_weeks_in_the_average():
+    rng, timings = np.random.default_rng(2), {}
+    hold = _levels(rng.normal(0.001, 0.02, 200))
+    late = _levels(rng.normal(0.001, 0.02, 200)).iloc[100:]
+    better = late * np.cumprod(1 + rng.normal(0.002, 0.005, 100))
+    edges = {"AYNI": _edge("AYNI", hold, hold, None, timings), "IYI": _edge("IYI", better, late, None, timings)}
+    rows = [{"symbol": name, "sharpe": 1.0, "edge": edge} for name, edge in edges.items()]
+    assert edges["AYNI"] == 0.0 and summarize(rows, timings)["edge"] == pytest.approx(edges["IYI"] / 2 * 99 / 199, rel=0.02)
+    same = summarize([rows[0]] * 5, timings)
+    assert same["edge"] == 0.0 and same["verdict"] == "karisik" and same["chance"] > 0.5

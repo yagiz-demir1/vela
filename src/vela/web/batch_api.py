@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import Callable, Literal
 
+import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field, PrivateAttr
@@ -55,7 +56,7 @@ from vela.web.strategy_support import check_supported
 from vela.web.version import made_with
 import vela.data.fundamentals_pit as fundamentals_pit
 from vela.validation.cross_symbol import beats, summarize as cross_summary
-from vela.validation.luck import MIN_WEEKS, Timing, annual_edge, timing_returns
+from vela.validation.luck import MIN_WEEKS, WEEK_SECONDS, Timing, annual_edge, timing_returns
 
 MAX_SYMBOLS = 900  # en büyük hazır liste: S&P 500 ve fiyatı olan eski üyeleri (G-361, 11.12)
 SUMMARY_KEYS = ("total_return", "sharpe", "max_drawdown")
@@ -79,13 +80,28 @@ class StrategyBatch(BaseModel):
 
 
 def _edge(symbol: str, strategy: pd.Series, benchmark: pd.Series, cash: pd.Series | None, timings: dict[str, Timing]) -> float | None:
-    """Sembolün aynı riskteki al-tut'a göre yıllık farkı; al-tut'tan ayrışmıyorsa 0, geçmişi kısaysa None."""
-    weekly = weekly_points(strategy)
-    timing = timing_returns(weekly, weekly_points(benchmark), cash_curve(cash))
-    if timing is None:
-        return 0.0 if len(weekly) > MIN_WEEKS else None
+    """Sembolün aynı riskteki al-tut'a göre yıllık farkı; al-tut'tan ayrışmıyorsa 0, geçmişi kısaysa ya da al-tut ölçülemiyorsa None."""
+    weekly, hold = weekly_points(strategy), weekly_points(benchmark)
+    if len(weekly) <= MIN_WEEKS or min(point["value"] for point in hold) <= 0:
+        return None
+    timing = timing_returns(_until_ruin(weekly), hold, cash_curve(cash))
+    if timing is None:  # al-tut'un aynısı: haftaları ortak getiriye sıfırla girer
+        weeks = np.array([int(point["time"]) // WEEK_SECONDS for point in weekly[1:]])
+        values = np.full(weeks[-1] - weeks[0] + 1, np.nan, dtype=np.float32)
+        values[weeks - weeks[0]] = 0.0
+        timings[symbol] = int(weeks[0]), values
+        return 0.0
     timings[symbol] = timing
     return annual_edge(timing)
+
+
+def _until_ruin(weekly: list[dict]) -> list[dict]:
+    """Sermayesi biten strateji o hafta neredeyse hepsini kaybetmiş, sonra işlem yapmamış sayılır: kaybı sayımdan düşmez."""
+    ruin = next((number for number, point in enumerate(weekly) if point["value"] <= 0), None)
+    if not ruin:
+        return weekly
+    left = weekly[ruin - 1]["value"] * 1e-6
+    return [*weekly[:ruin], *({**point, "value": left} for point in weekly[ruin:])]
 
 
 def symbol_row(symbol: str, close: pd.Series, positions: pd.Series, cost_bps: float, options: dict | None = None,

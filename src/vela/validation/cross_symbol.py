@@ -53,7 +53,7 @@ def summarize(rows: list[dict], timings: dict[str, Timing], discovery: set[str] 
     """Toplu test satırlarından çapraz test özeti.
 
     rows: `batch_api.symbol_row` satırları (`edge`: aynı riskteki al-tut'a göre yıllık fark, ölçülemediyse None); timings:
-    sembol → haftalık kalan getiri (al-tut'tan ayrışmayan sembol yoktur, farkı 0'dır); discovery: fikrin bulunduğu semboller.
+    sembol → haftalık kalan getiri (al-tut'tan ayrışmayan sembolde sıfır); discovery: fikrin bulunduğu semboller.
     Hüküm: `az` (5'ten az sembol), `yayiliyor` (iki şart da tamam), `geride` (ortak getiri anlamlı biçimde eksi ve sembollerin
     çoğu geride), `karisik` (ötekiler)."""
     usable = [row for row in rows if row.get("sharpe") is not None and row.get("edge") is not None]
@@ -67,14 +67,14 @@ def summarize(rows: list[dict], timings: dict[str, Timing], discovery: set[str] 
     share = beat / n if n else None
 
     measured = [timings[row["symbol"]] for row in tested if row["symbol"] in timings]
-    pool = pooled(measured, n) if measured else None  # al-tut'la aynı sembol ortalamaya sıfırla girer
+    pool = pooled(measured, n) if measured else None
     chance = _p(pool) if measured else None
 
     if n < MIN_SYMBOLS:
         verdict = "az"
     elif chance is not None and chance <= ALPHA and share >= MIN_SHARE:
         verdict = "yayiliyor"
-    elif chance is not None and share < 0.5 and _p((pool[0], -pool[1])) <= ALPHA:
+    elif chance is not None and 2 * sum(row["edge"] < 0 for row in tested) > n and _p((pool[0], -pool[1])) <= ALPHA:
         verdict = "geride"
     else:
         verdict = "karisik"
