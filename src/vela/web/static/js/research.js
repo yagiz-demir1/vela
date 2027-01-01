@@ -36,7 +36,7 @@ const COMPARE_KEY = 'vela.arastirma.karsilastir'; // "0" ise faizli/faizsiz kar�
 const CASH_NAMES = { rate: 'faizli', none: 'faizsiz' };
 const STATUS_NAMES = { calisiyor: 'çalışıyor', bitti: 'bitti', durduruldu: 'durduruldu', hata: 'hata' };
 const DECISION_CLASSES = {
-  'final testine hazır': 'hazir', 'geleceğe bakıyor': 'ciddi', 'zayıf': 'zayif', hata: 'hata', 'ölçülüyor': 'zayif', 'ölçülemedi': 'zayif',
+  aday: 'hazir', 'geleceğe bakıyor': 'ciddi', 'zayıf': 'zayif', hata: 'hata', 'ölçülüyor': 'zayif', 'ölçülemedi': 'zayif',
 };
 
 const page = {
@@ -406,7 +406,7 @@ function comparisonRow(candidate) {
 
 // 12.12: sütun başlığına tıklayınca sıralanır (ilk tıklama büyükten küçüğe, ikincisi tersi). Hatalı adaylar
 // her sıralamada en altta kalır; faizli/faizsiz karşılaştırma satırı adayıyla birlikte taşınır.
-const DECISION_RANK = { 'final testine hazır': 3, 'zayıf': 2, 'ölçülüyor': 2, 'ölçülemedi': 2, 'geleceğe bakıyor': 1, hata: 0 };
+const DECISION_RANK = { aday: 3, 'zayıf': 2, 'ölçülüyor': 2, 'ölçülemedi': 2, 'geleceğe bakıyor': 1, hata: 0 };
 const SORT_VALUES = [
   (c) => c.name ?? '',
   (c) => c.result?.metrics.sharpe,

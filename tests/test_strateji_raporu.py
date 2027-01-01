@@ -64,6 +64,17 @@ def test_passed_strategy():
     assert text == written(final="orta")  # aynı sonuç hep aynı rapor
 
 
+def test_only_a_passed_final_is_called_confirmed():
+    """G-2192: araştırma sonucu en çok "Aday"dır."""
+    candidate, confirmed = "Durumu: Aday. Doğrulanmış sayılması için finali de geçmesi gerekir.", "Durumu: Doğrulandı."
+    for sans, capraz, final, expected in (("gecti", "gecti", "gecti", confirmed), ("gecti", "gecti", "orta", candidate),
+                                          ("gecti", "gecti", "olculmedi", candidate), ("gecti", "kaldi", "acilmadi", candidate),
+                                          ("gecti", "gecti", "kaldi", None), ("kaldi", "gecti", "acilmadi", None)):
+        text = written(sans=sans, capraz=capraz, final=final)["sonuc"]
+        assert [name for name in (candidate, confirmed) if name in text] == ([expected] if expected else []), (sans, capraz, final)
+    assert _untranslated([candidate, confirmed]) == []
+
+
 def test_failed_strategy_says_why():
     text = written(sans="kaldi", final="acilmadi")
     assert "Şans testinden kaldı" in text["sonuc"] and "%38" in text["sonuc"] and "Bu testte final açılmadı" in text["sonuc"]
