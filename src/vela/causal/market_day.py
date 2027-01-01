@@ -5,6 +5,8 @@ Sıra: önce borsanın olayı, sonra sektörün, en son şirketin. Borsanın ola
 2. Söz, borsayı anmayan genel basında da çoğalmış olmalıdır. "Devre kesici" yalnız borsa haberinde geçer, olay değildir; "gözaltı" ise
    bütün basındadır. Genel basında patlayıp borsa haberinin anmadığı söz de sayılmaz.
 3. Bu sözleri taşıyan, borsa haberleriyle en az iki sözü ortak olan, en çok yazılan genel haber olayın başlığıdır.
+Gün ve ay adları olay sözü değildir; bayram ve tatil adları borsanın bütününde değildir (G-2230): "yılbaşında borsa açık mı" haberi ile
+yılbaşı dizilerinin takvimi yalnız takvimi paylaşır. Perakende ve turizmde tatil işin kendisidir, sektörde sayılır.
 Sektör aynı yolla okunur; bütün borsanın olayı olan sözler sektörde yeniden yazılmaz (`all_stories`).
 
 Fiyata bakılmaz ve sebep iddia edilmez: "borsa basını o gün bu olayı andı" demektir. Böyle olay yoksa liste boştur.
@@ -13,9 +15,11 @@ Fiyata bakılmaz ve sebep iddia edilmez: "borsa basını o gün bu olayı andı"
 from __future__ import annotations
 
 import math
+import re
 from collections import Counter, defaultdict
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 
 from vela.causal import headline_topics
 from vela.data import market_names
@@ -34,6 +38,15 @@ SUPPORT = 0.2  # olayı anan borsa haberlerinin en az bu payı başlıkla, genel
 WROTE = 5  # olayı yazan site
 TITLES = 60  # olayın en çok yazılan bu kadar başlığından seçilir
 TURKISH = 5  # Türkçe söz ilk harfleriyle sayılır: ekler ayrı söz sayılmasın
+# İngilizce gün ve ay adları zaten sayılmaz (`headline_topics.STOP`). "pazar" yazılmadı: piyasa anlamı da vardır.
+_DATES = {"tr": "ocak şubat mart nisan mayıs haziran temmuz ağustos eylül ekim kasım aralık aralığ pazartesi salı çarşamba perşembe cuma cumartesi",
+          "de": "januar jänner februar märz april mai juni juli august september oktober november dezember "
+                "montag dienstag mittwoch donnerstag freitag samstag sonnabend sonntag"}
+_HOLIDAYS = {"tr": "yılbaşı bayram ramazan arife tatil noel",
+             "de": "weihnachten weihnacht ostern karfreitag ostermontag pfingsten pfingstmontag himmelfahrt christi fronleichnam silvester neujahr feiertag feiertage feiertagen weihnachtsfeiertag weihnachtsfeiertage weihnachtsfeiertagen",
+             "en": "holiday christmas easter thanksgiving juneteenth"}
+_ENDINGS = r"(?:l[ae]r|[iu]n?|[ae]|[dt][ae]n?|y[aeiu]|n[aeiu]|nd[ae]n?|s[iu]n?|ki){0,4}"  # takvim adının çekim ekleri: "ocakta", "yılbaşında"; sınır: uydurma uzun söz sayımı durdurmasın
+_TR_CALENDAR = re.compile(rf"({'|'.join(sorted(fold(_DATES['tr'] + ' ' + _HOLIDAYS['tr']).split(), key=len, reverse=True))}){_ENDINGS}")
 
 
 @dataclass(frozen=True)
@@ -53,7 +66,21 @@ class Counts:
 
 def words(language: str, text: str) -> list[str]:
     found = headline_topics.terms(text)
-    return list(dict.fromkeys(word[:TURKISH] for word in found)) if language == "tr" else found
+    return list(dict.fromkeys(map(_short, found))) if language == "tr" else found
+
+
+def _short(word: str) -> str:
+    """Türkçe sözün ilk harfleri; takvim adı ekinden ayrılıp bütün kalır: "pazartesi" "pazarlık"la, "bayram" "bayrak"la karışmasın."""
+    name = _TR_CALENDAR.fullmatch(word) or _TR_CALENDAR.fullmatch(f"{word}s")  # `terms` "ağustos"un s'sini çoğul eki sanıp atar
+    return name[1] if name else word[:TURKISH]
+
+
+@lru_cache(maxsize=None)
+def _calendar(area: str) -> frozenset[str]:
+    """Alanda olay sayılmayan takvim sözleri, sayıldıkları biçimde (`words`)."""
+    language = market_names.language(area)
+    names = f"{_DATES.get(language, '')} {_HOLIDAYS[language] if area in market_names.MARKETS else ''}"
+    return frozenset(words(language, names))
 
 
 def count(headlines: Iterable[Headline]) -> Counts:
@@ -96,6 +123,8 @@ def _fresh(area: str, today: Counts, before: Sequence[Counts]) -> dict[str, floa
     total, usual_sites = today.sites.get(area, 0), sum(day.sites.get(area, 0) for day in before)
     out = {}
     for word, named in today.named.get(area, {}).items():
+        if word in _calendar(area):
+            continue
         fresh = named / total * (usual_sites + 20) / (1 + sum(day.named.get(area, {}).get(word, 0) for day in before))
         if fresh >= FRESH:
             out[word] = fresh

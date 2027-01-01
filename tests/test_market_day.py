@@ -1,5 +1,7 @@
 """G-1935: borsayı ve sektörü o gün sarsan olay (`vela.causal.market_day`)."""
 
+import time
+
 from vela.causal import market_day
 from vela.data.gdelt_titles import Headline
 
@@ -88,3 +90,43 @@ def test_counts_can_be_saved():
 def test_one_event_is_written_once():
     counts, rows = day(("Borsa zorblax mahkemesi kırpılı gümrüğü iptal edince düştü", 9), ("Zorblax mahkemesi kırpılı gümrüğü iptal etti", 40))
     assert [story["title"] for story in market_day.stories("TR", counts, quiet(), rows)] == ["Zorblax mahkemesi kırpılı gümrüğü iptal etti"]
+
+
+def test_holiday_shared_with_the_market_press_is_not_an_event():
+    """G-2230: "yılbaşında borsa açık mı" ile dizi takvimi yalnız takvim sözlerini paylaşır (29.12.2026)."""
+    counts, rows = day(("Borsa yılbaşında açık mı? 1 Ocak salı işlem var mı", 8), ("Yılbaşı haftasında yeni bölümü olmayan diziler: salı, 3 Ocak", 40))
+    assert market_day.stories("TR", counts, quiet(), rows) == []
+
+
+def test_weekday_is_not_an_event_in_german():
+    before = [day(("Dax wenig verändert", 4), ("Katze im Baum", 10), language="de")[0] for _ in range(10)]
+    counts, rows = day(("Dax am Mittwoch im Oktober fester", 8), ("Lotto am Mittwoch: Zahlen vom 22. Oktober", 40), language="de")
+    assert market_day.stories("DE", counts, before, rows) == []
+
+
+def test_real_event_of_a_holiday_week_is_still_found():
+    counts, rows = day(("Borsa yılbaşı öncesi zorblax kararıyla yükseldi", 8), ("Zorblax kararı çıktı", 30), ("Yılbaşı dizileri", 40))
+    assert [story["title"] for story in market_day.stories("TR", counts, quiet(), rows)] == ["Zorblax kararı çıktı"]
+
+
+def test_holiday_season_can_be_the_event_of_a_sector():
+    """Perakende ve turizmde tatil işin kendisidir; yalnız borsanın bütününde olay sayılmaz."""
+    before = [day(("Retail stocks edge higher", 4), ("Cats on a tree", 10), language="en")[0] for _ in range(10)]
+    counts, rows = day(("Retail stocks climb on zorblax christmas demand", 7), ("Zorblax christmas demand beats forecasts", 40), language="en")
+    assert market_day.stories("Perakende", counts, before, rows)
+
+
+def test_calendar_names_do_not_take_other_words_with_them():
+    found = market_day.words("tr", "Ocakta bayramda haziranda pazartesiye yılbaşında aralığında")
+    assert set(found) <= market_day._calendar("TR") and len(found) == 6
+    assert not set(market_day.words("tr", "Pazarlık hazırlık Bayraktar bayrak")) & market_day._calendar("TR")
+    assert set(market_day.words("de", "Feiertage Feiertagen")) <= market_day._calendar("DE")
+    assert not {"bayram", "tatil"} & market_day._calendar("TR/Turizm")
+    assert set(market_day.words("tr", "Ağustos ağustosta ağustosun")) == {"agustos"} <= market_day._calendar("TR")
+
+
+def test_crafted_word_does_not_stall_the_count():
+    """Ekler belirsiz bölünür ("ini" = in+i, i+ni): sınırsız tekrar uzun sözde üstel süre tutardı."""
+    start = time.perf_counter()
+    assert market_day.words("tr", "ocak" + "ini" * 24 + "x") == ["ocaki"]
+    assert time.perf_counter() - start < 0.3

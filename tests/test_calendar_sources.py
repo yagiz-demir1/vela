@@ -232,3 +232,22 @@ def test_waiting_decisions_are_filled_after_the_page_moves_to_the_next_year(tmp_
     cf.update(str(path), fetch=lambda url: next_year.get(url) or fetch(url), today=TODAY, log=lambda _: None)
     rows = {row["id"]: row for row in calendar.load(path)}
     assert rows["tcmb_faiz:2026-12-10"]["actual"] == "36" and rows["boe_faiz:2026-12-17"]["actual"] == "4"
+
+
+def test_new_year_has_no_decision_list_until_the_first_decision():
+    """G-2232: ECB yılın sayfasını ilk karardan sonra açar; 1.01.2027'de 404 bütün ECB satırlarını durduruyordu."""
+    page_of_2027 = cf.URLS["ecb_kararlar"].format(year=2027)
+
+    def refreshed(error, today, old=()):
+        def fetch(url):
+            if url == page_of_2027:
+                raise OSError(error)
+            return december_fetch()(url)
+        return "ecb_faiz" in cf.collect(fetch, today, log=lambda _: None, old=old)[1]
+
+    last_year = [{"id": "ecb_faiz:2026-12-17", "event": "ecb_faiz", "date": "2026-12-17", "actual": "2.75"}]
+    decided = last_year + [{"id": "ecb_faiz:2027-02-04", "event": "ecb_faiz", "date": "2027-02-04", "actual": "2.75"}]
+    assert refreshed("HTTP Error 404: Not Found", "2027-01-01", decided)
+    assert not refreshed("HTTP Error 503", "2027-01-01", decided)
+    assert not refreshed("HTTP Error 404: Not Found", "2027-02-10")  # eski dosya yoksa ilk karar geçti mi bilinmez
+    assert not refreshed("HTTP Error 404: Not Found", "2027-02-10", decided)

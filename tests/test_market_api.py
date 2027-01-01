@@ -112,3 +112,13 @@ def test_official_series_join_yields_and_commodities(client, tmp_path, monkeypat
     (tmp_path / "makro" / "gunluk" / "petrol_brent.csv").write_text("bozuk", encoding="utf-8")
     broken = next(row for row in group_rows(client, "emtia") if row["symbol"] == "seri:petrol_brent")
     assert "okunamadı" in broken["error"]
+
+
+def test_official_series_do_not_wait_for_a_new_release(client, tmp_path, monkeypatch):
+    """G-2231: programla gelen dosya 22 Aralık'ta kalsa da ekran indirilen son günü gösterir."""
+    monkeypatch.setenv("VELA_MAKRO_DIR", str(tmp_path / "makro"))
+    monkeypatch.setenv("VELA_GUNLUK_SERILER", str(tmp_path / "gunluk_seriler.csv"))
+    daily_series.save("getiri_de_10", pd.Series([3.2, 3.3], index=pd.DatetimeIndex(["2026-12-21", "2026-12-22"])))
+    monkeypatch.setattr("vela.data.daily_recent.download", lambda: "series,date,value\ngetiri_de_10,2026-12-29,3.37\ngetiri_de_10,2026-12-30,3.35\n")
+    row = next(row for row in group_rows(client, "tahvil") if row["symbol"] == "seri:getiri_de_10")
+    assert row["last_date"] == "2026-12-30" and row["1g"] == pytest.approx(-0.02)

@@ -138,3 +138,14 @@ def test_every_symbol_and_area_has_its_own_file_name():
     names = [*(news_pack.name(symbol).lower() for symbol in symbols.load_symbols()["symbol"]), *map(news_pack.area_name, areas)]  # Windows büyük küçük harf ayırmaz
     assert len(set(names)) == len(names)
     assert all(name.isascii() for name in names)
+
+
+def test_days_written_with_an_older_rule_are_chosen_again_once(tmp_path):
+    """G-2230: kural düzelince son günlerin yanlış haberi pakette kalmaz; okunmuş günlere (`news_verdicts.UNTIL`) dönülmez."""
+    news_pack.write(tmp_path, [record("2026-12-20", {}), record("2026-12-31", {})])
+    assert news_pack.next_day(tmp_path, date(2027, 1, 1)) == date(2027, 1, 1)
+    news_pack._save(tmp_path / "durum.json.gz", [{"days": ["2026-12-20", "2026-12-31"]}])  # kuralın yazılmadığı eski paket
+    assert news_pack.next_day(tmp_path, date(2027, 1, 1)) == date(2026, 12, 27)
+    assert news_pack.next_day(tmp_path, date(2027, 3, 1)) == date(2027, 1, 1)  # son günden sonrası hiç atlanmaz
+    news_pack.write(tmp_path, [record("2026-12-31", {})])
+    assert news_pack.next_day(tmp_path, date(2027, 1, 1)) == date(2027, 1, 1)

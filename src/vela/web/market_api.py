@@ -4,7 +4,7 @@
   (1g, 1h, 1a, 3a, ybb, 1y) ve son 90 günün küçük grafiği. Bir sembolün verisi alınamazsa o satır `error` ile
   döner; diğerleri etkilenmez. Veri grafiğin deposundan (gecikmeli günlük); satırlar 5 dakika önbellekte.
   G-1800: `country` satırın bayrağıdır (endeks ve tahvil). G-1802, G-1803: `emtia` ve `tahvil` gruplarına resmî günlük
-  seriler de girer (`source` dolu, sembolü yok); dosyası olmayan seri satır olmaz.
+  seriler de girer (`source` dolu, sembolü yok); dosyası olmayan seri satır olmaz. G-2231: son günleri `daily_recent` indirir.
 - `GET /api/market-summary/rates`: TRY, USD ve EUR politika faizi: oran, hangi günden beri, bir önceki karar.
 """
 
@@ -15,7 +15,7 @@ from typing import Callable
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 
-from vela.data import daily_series
+from vela.data import daily_recent, daily_series
 from vela.data.market_summary import period_changes, rate_summary, sparkline
 from vela.data.rates import load_rates
 from vela.data.symbols import select_symbols, get_symbol
@@ -62,7 +62,7 @@ def series_row(name: str) -> dict | None:
     row = {"symbol": f"seri:{name}", "name": item.title, "currency": item.unit, "unit": "puan" if points else "oran",
            "country": country, "source": source}
     try:
-        values = daily_series.load(name)
+        values = daily_recent.load(name)
     except ValueError as exc:
         return {**row, "error": str(exc)}
     if values.empty:
@@ -126,6 +126,8 @@ def register_market_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
         symbols = select_symbols(group=group)
         with guard:
             due = [s for s in symbols if not (s in cache and time.monotonic() - cache[s][0] < CACHE_SECONDS)]
+        if any(symbol in SERIES_AFTER for symbol in symbols):
+            daily_recent.refresh()
         prefetch(due)  # eskimiş semboller aynı anda indirilir (08.12)
         for symbol in symbols:
             rows.append(symbol_row(symbol))
