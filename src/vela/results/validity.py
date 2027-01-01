@@ -8,38 +8,43 @@ Damgalı kayıt program düzeltmelerinden sonradır; yalnız kur düzeltmesinden
 import sqlite3
 from contextlib import closing
 from datetime import datetime, timezone
+from functools import lru_cache
 
 from vela.data.loader import CANCELLED_DAYS
+from vela.indicators.external_series import names_in
 
 # Kur kapanışları G-1596 ile düzeldi; düzeltme, bu andaki gece paketiyle kullanıcıya ulaştı (önce kapanış = günün açılışıydı).
 FX_FIXED_AT = datetime(2027, 1, 1, 3, 16, tzinfo=timezone.utc)
 FX_FIXED_PACK = "2027-01-01"  # damgalı kayıtta ölçü: bu günden önceki paketin kurları yanlıştı
 # Yayın günü G-2121'de değişen serileri okuyan göstergeler (Türkiye enflasyonu ve değişmeyen ötekiler yok).
-MACRO_NAMES = ("enflasyon_us", "enflasyon_de", "enflasyon_uk", "reel_usd", "reel_eur", "issizlik_tr", "issizlik_us",
-               "issizlik_uk", "buyume_tr", "buyume_us", "buyume_de")
+MACRO_NAMES = frozenset(("enflasyon_us", "enflasyon_de", "enflasyon_uk", "reel_usd", "reel_eur", "issizlik_tr", "issizlik_us",
+                         "issizlik_uk", "buyume_tr", "buyume_us", "buyume_de"))
 FX = "Kur kapanışları 01.01.2027'de düzeldi."
 BIST = "08.02.2023 BIST seansı iptal edilmişti, artık hesaba girmiyor."
 MACRO = "Enflasyon, işsizlik ya da büyüme verisi açıklanmadan önce görünüyordu."
 
 
 def macro_users(db_path: str) -> set[int | str]:
-    """Kodu `MACRO_NAMES`'ten birini içeren damgasız kayıtların kimlikleri (atölye adayı: "atolye-<aday>")."""
+    """Kodu `MACRO_NAMES`'ten birini kullanan damgasız kayıtların kimlikleri (atölye adayı: "atolye-<aday>"); yorum ve metin
+    sayılmaz."""
     uses = "(" + " OR ".join(f"instr(code, '{name}')" for name in MACRO_NAMES) + ")"
-    queries = (("", f"SELECT id FROM history WHERE app_version IS NULL AND {uses}"),
-               ("atolye-", "SELECT c.id FROM research_candidates c JOIN research_sessions s ON s.id = c.session_id"
+    queries = (("", f"SELECT id, code FROM history WHERE app_version IS NULL AND {uses}"),
+               ("atolye-", "SELECT c.id, c.code FROM research_candidates c JOIN research_sessions s ON s.id = c.session_id"
                            f" WHERE s.app_version IS NULL AND c.result IS NOT NULL AND {uses}"))
     found: set[int | str] = set()
     with closing(sqlite3.connect(db_path, timeout=30)) as conn:
         for prefix, query in queries:
             try:
-                found.update(f"{prefix}{number}" if prefix else number for (number,) in conn.execute(query))
+                found.update(f"{prefix}{number}" if prefix else number for number, code in conn.execute(query)
+                             if uses_macro(code))
             except sqlite3.OperationalError:  # tablo henüz kurulmamış
                 continue
     return found
 
 
+@lru_cache(maxsize=8192)
 def uses_macro(code: str | None) -> bool:
-    return any(name in (code or "") for name in MACRO_NAMES)
+    return bool(names_in(code or "", MACRO_NAMES))
 
 
 def old_pack(version: str | None) -> bool:

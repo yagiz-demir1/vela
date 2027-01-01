@@ -39,6 +39,7 @@ RULES = [  # (neden, etiketlenen kayıt, aynı kuralın dışında kalan kayıt)
     (validity.FX, entry("SAP.DE", **USD), entry("AAPL", **USD)),
     (validity.BIST, entry("AKBNK.IS"), entry("AKBNK.IS", end="2022-12-30")),
     (validity.BIST, entry("BIST30"), entry("SAP.DE")),
+    (validity.MACRO, entry("AAPL", code="g.buyume_us()"), entry("AAPL", code="# g.buyume_us()\nx = 'enflasyon_us'")),
     (validity.MACRO, entry("AAPL", code="return g.enflasyon_us() < 3, None"), entry("AAPL", code="return g.enflasyon_tr() < 3, None")),
 ]
 

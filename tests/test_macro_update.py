@@ -283,6 +283,12 @@ def test_first_download_of_a_series_and_official_days_ignore_the_download_day(fo
     assert macro.load_series("tufe_tr", macro_dir=folder)["published"].iloc[-1] == pd.Timestamp("2026-11-15")
 
 
+def test_empty_series_file_is_filled_like_a_first_download(folder):
+    (folder / "tufe_tr.csv").write_text("period,value,published\n", encoding="utf-8")
+    update_all(fetch=fake(TEXTS), folder=folder, today="2027-01-04")
+    assert macro.load_series("tufe_tr", macro_dir=folder)["published"].iloc[-1] == pd.Timestamp("2026-11-15")
+
+
 def test_a_later_rule_moves_a_written_day_only_forward(folder):
     """Kural sonradan uzarsa eski dönem de uzar; kısalırsa yazılmış gün öne çekilmez."""
     path = folder / "cpi_us.csv"

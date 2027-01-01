@@ -39,7 +39,7 @@ INDICATORS.update(DAILY_INDICATORS)
 SMOOTHED_SERIES = frozenset(name for name in MACRO_INDICATORS if name.startswith(("is_guveni_", "tuketici_guveni_")))
 
 
-def _names_in(code: str, names: frozenset[str]) -> list[str]:
+def names_in(code: str, names: frozenset[str]) -> list[str]:
     """Kodda ya da formülde kullanılan `names` (yorum ve metinler sayılmaz)."""
     if not any(name in code for name in names):
         return []
@@ -54,19 +54,19 @@ def _names_in(code: str, names: frozenset[str]) -> list[str]:
 
 def smoothed_series_in(code: str) -> list[str]:
     """Strateji kodunda ya da formülde kullanılan `SMOOTHED_SERIES` adları."""
-    return _names_in(code, SMOOTHED_SERIES)
+    return names_in(code, SMOOTHED_SERIES)
 
 
 def external_names_in(code: str) -> list[str]:
     """Kodda kullanılan, günde bir değeri olan dış göstergeler: faiz, makro, endeks, sektör ve genişlik (G-1472). Günün değeri günün
     ilk saatinde henüz bilinmez; saatlik testte kullanılsalar geleceğe bakılırdı."""
-    return _names_in(code, frozenset((*INDICATORS, *COMPANIONS)))
+    return names_in(code, frozenset((*INDICATORS, *COMPANIONS)))
 
 
 def refuse_without_loader(code: str) -> None:
     """G-1500: formül ya da kural başka sembolün verisini okuyan bir gösterge kullanıyor ama okuyucu yoksa ValueError
     (değerler boş kalır, test sessizce 0 işlem gösterirdi; genişlikte bugünkü üyeler kullanılırdı)."""
-    if relative._LOADER.get() is None and (used := _names_in(code, frozenset(COMPANIONS))):
+    if relative._LOADER.get() is None and (used := names_in(code, frozenset(COMPANIONS))):
         raise ValueError(f"{', '.join(used)} hazır formül ve kural stratejisinde kullanılamaz, başka sembollerin verisi "
                          "gerekir. Strateji kodunda kullanılabilir.")
 

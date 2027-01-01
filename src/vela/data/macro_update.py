@@ -209,6 +209,7 @@ def update_all(fetch: Callable[[str, str], str] = fetch_source, folder: str | Pa
                 raise ValueError("sıfır ya da negatif değer var; seviye serisi pozitif olmalı")
             try:
                 old = macro.load_series(name, macro_dir=root)
+                old = None if old.empty else old
             except KeyError:
                 old = None
             if provider == "bls":
