@@ -8,7 +8,8 @@ endekslerinde yok (`loader.CANCELLED_DAYS`).
 yeniden çalıştırılınca değişir.
 
 ## Karar: gün okurken çıkar, ayrı takvim kütüphanesi yok
-`own_days` içinde: kaynaktan inen veri, programın önbelleği ve gece dosyası aynı yerden geçer. İkinci kaynaktan gelen geçmiş
+`own_days` içinde: kaynaktan inen veri, programın önbelleği ve gece dosyası aynı yerden geçer. Eski sürümün yazdığı günlük
+depo dosyası (`store.read_prices`) okunurken süzülür. İkinci kaynaktan gelen geçmiş
 gece işinde ayrıca süzülür. Tek gün için takvim kütüphanesi eklenmedi.
 
 ## Kalan

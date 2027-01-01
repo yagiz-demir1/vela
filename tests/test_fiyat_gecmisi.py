@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from vela.data import loader, nightly, old_prices, pack, pack_sync
+from vela.data import loader, nightly, old_prices, pack, pack_sync, store
 from vela.data import symbols as catalog
 from vela.data.loader import FIRST_DAY, STEP_RETURNS, own_days
 from vela.data.quality import clean_prices, fix_stray_close
@@ -205,3 +205,12 @@ def test_cancelled_session_does_not_come_back_from_the_second_source(monkeypatch
     monkeypatch.setattr(old_prices, "read", lambda path: {gone: halted()})
     used, done, error = nightly._with_old_prices("yok", {gone: halted().iloc[:0]})
     assert used[gone].index.tolist() == [HALT[0], HALT[2]] and gone in done and error == ""
+
+
+def test_cancelled_session_in_an_older_price_file_is_not_read(tmp_path):
+    """Eski sürümün yazdığı günlük dosya, yenilenene kadar (internet yoksa hep) böyle okunur; işaretleri kaybolmaz."""
+    for symbol in ("AKBNK.IS", "SAP.DE"):
+        store.write_prices(symbol, halted(), root=tmp_path)
+    kept = store.read_prices("AKBNK.IS", root=tmp_path)
+    assert kept.index.tolist() == [HALT[0], HALT[2]] and loader.UNFINISHED in kept.attrs
+    assert store.read_prices("SAP.DE", root=tmp_path).index.tolist() == HALT.tolist()

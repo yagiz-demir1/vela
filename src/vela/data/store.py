@@ -12,7 +12,7 @@ import pandas as pd
 from vela.data import market_close, parquet_file
 from vela.data.atomic import replace_patiently
 from vela.data.fx_close import ROUND_THE_CLOCK, is_rate
-from vela.data.loader import UNFINISHED, load_prices
+from vela.data.loader import UNFINISHED, load_prices, real_sessions
 from vela.data.filenames import safe_stem
 
 
@@ -103,6 +103,8 @@ def read_prices(symbol: str, start: str | None = None, end: str | None = None, t
         df.attrs[UNFINISHED] = "" if market_close.is_final(symbol, day, written) else f"{day:%Y-%m-%d}"
     if is_rate(symbol):
         df.attrs[ROUND_THE_CLOCK] = True
+    if timeframe == "1d":  # G-2120: eski sürümün yazdığı dosya; internet yoksa yenilenmeden okunur
+        df = real_sessions(symbol, df)
     if start:
         df = df[df.index >= pd.Timestamp(start)]
     if end:
