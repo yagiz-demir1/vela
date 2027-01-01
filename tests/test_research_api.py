@@ -1,5 +1,6 @@
 """G-099: Strateji araması API'si (kod aynı süreçte çalışır; ağa çıkılmaz)."""
 
+import sqlite3
 import threading
 import time
 
@@ -11,6 +12,7 @@ from fastapi.testclient import TestClient
 from final_period import open_final
 
 from vela.indicators.coverage import roll_notes
+from vela.research import store
 from vela.research.store import list_candidates
 from vela.results.db import count_trials
 from vela.strategies.python_strategy import compile_strategy, lookahead_dates
@@ -632,3 +634,42 @@ def test_session_is_stamped_with_data_and_app_version(tmp_path):
     real = real_client(tmp_path)
     data = wait_done(real, start(real, source="kendi", request="", code=MA, budget=40).json()["session_id"])
     assert data["session"]["data_version"] == "yok" and data["session"]["app_version"]
+
+
+def test_session_names_both_packs_when_the_pack_changes_during_the_run(tmp_path, monkeypatch):
+    """G-2123: oturum kurulduktan sonra gelen paket de yazılır; değişmeyen paket ikinci kez yazılmaz."""
+    from vela.data import pack_sync
+
+    versions = {"now": "2026-12-31 aaaaaaaa"}
+    monkeypatch.setattr(pack_sync, "data_version", lambda: versions["now"])
+    db = tmp_path / "s.sqlite"
+
+    def runner(code, frames, **kw):
+        versions["now"] = "2027-01-04 bbbbbbbb"
+        return in_process(code, frames)
+
+    client = TestClient(create_app(source=source, store_root=tmp_path / "d", results_db=db, research_runner=runner), base_url=BASE)
+    for expected in ("2026-12-31 aaaaaaaa → 2027-01-04 bbbbbbbb", "2027-01-04 bbbbbbbb"):
+        number = start(client, source="kendi", request="", code=MA, budget=40).json()["session_id"]
+        wait_done(client, number)
+        deadline = time.monotonic() + 10
+        while client.get("/api/research/active").json() is not None and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert store.get_session(str(db), number)["data_version"] == expected
+
+
+def test_templates_measured_on_corrected_data_are_tried_again(tmp_path):
+    """G-2124: bilinen bir düzeltmenin dokunduğu eski şablon denemesi "denenmiş" sayılmaz; dokunmadığı sayılır."""
+    client, db = real_client(tmp_path), str(tmp_path / "s.sqlite")
+
+    def codes(symbol):
+        response = start(client, universe="", symbols=[symbol], source="sablon", request="")
+        assert response.status_code == 200, response.text
+        return [candidate["code"] for candidate in wait_done(client, response.json()["session_id"])["candidates"]]
+
+    first = {symbol: codes(symbol) for symbol in ("XU100.IS", "AAPL")}
+    with sqlite3.connect(db) as conn:  # damgadan önceki sürümün kayıtları
+        conn.execute("UPDATE research_sessions SET data_version = NULL, app_version = NULL")
+    assert codes("XU100.IS") == first["XU100.IS"]  # dönemi 08.02.2023'ü içeriyor
+    assert not set(codes("XU100.IS")) & set(first["XU100.IS"])  # düzeltilmiş veriyle ölçülen yeniden denenmez
+    assert not set(codes("AAPL")) & set(first["AAPL"])

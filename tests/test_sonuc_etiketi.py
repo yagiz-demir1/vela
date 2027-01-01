@@ -77,6 +77,36 @@ def test_workshop_trial_is_labelled_by_its_session(client, db):
     assert "validity" not in stamped and old["validity"] == {"state": "eski", "reasons": [validity.MACRO]}
 
 
+@pytest.mark.parametrize("universe, name, currency, reasons", [
+    (["XU100.IS"], "BIST100 endeksi (XU100.IS)", "USD", [validity.FX, validity.BIST]),
+    (["XU100.IS"], "BIST100 endeksi (XU100.IS)", "TRY", [validity.BIST]),
+    (["EURUSD=X", "USDTRY=X"], "Kur (2 sembol)", "local", [validity.FX]),
+    (["AAPL", "MSFT", "KO", "SAP.DE"], "", "USD", [validity.FX]),
+])
+def test_workshop_trial_is_labelled_by_its_symbols_not_by_its_shown_name(client, db, universe, name, currency, reasons):
+    result = {"metrics": {"total_return": 0.1, "sharpe": 0.5, "trades": 7}, "benchmark": {"total_return": 0.1, "sharpe": 0.4},
+              "first_date": "2015-01-02", "last_date": "2024-11-28"}
+    session = store.create_session(db, "x", universe, name, 1, 10.0, source="kendi", assumptions={"currency": currency})
+    store.add_candidate(db, session, "Y", "kod", result=result)
+    with closing(sqlite3.connect(db)) as conn:
+        conn.execute("UPDATE research_candidates SET created_at = ?", (OLD,))
+        conn.commit()
+    row, = client.get("/api/history").json()
+    assert row["validity"]["reasons"] == reasons and "symbols" not in row
+
+
+def test_new_program_with_an_older_price_pack_still_has_the_wrong_currency_closes(client, db):
+    older, changed = {**STAMP, "data_version": "2026-12-31 0a1b2c3d"}, {**STAMP, "data_version": "2026-12-31 0a1b2c3d → 2027-01-04 11112222"}
+    wrong = [history.record_result(db, {**entry(target, **more), **stamp})
+             for target, more, stamp in (("EURUSD=X", {}, older), ("SAP.DE", USD, older), ("EURUSD=X", {}, changed))]
+    right = [history.record_result(db, {**entry(target, code="g.reel_usd()", **more), **stamp})
+             for target, more, stamp in (("AKBNK.IS", {}, older), ("AAPL", USD, older), ("EURUSD=X", {}, STAMP),
+                                         ("EURUSD=X", {}, {**STAMP, "data_version": "yok"}))]
+    rows = {row["id"]: row for row in client.get("/api/history").json()}
+    assert [rows[number].get("validity") for number in wrong] == [{"state": "eski", "reasons": [validity.FX]}] * 3
+    assert [rows[number].get("validity") for number in right] == [None] * 4
+
+
 def test_database_without_workshop_tables_is_read(db):
     number = history.record_result(db, entry("AAPL", code="g.reel_usd()"))
     with closing(sqlite3.connect(db)) as conn:

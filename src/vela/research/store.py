@@ -107,6 +107,14 @@ def update_session(db_path: str, session_id: int, status: str, message: str = ""
         conn.commit()
 
 
+def note_data(db_path: str, session_id: int, version: str) -> None:
+    """G-2123: ölçüm biterkenki veri sürümü; oturumun son yazılanından farklıysa arkasına eklenir ("<ilk> → <son>")."""
+    with closing(_connect(db_path)) as conn:
+        conn.execute("UPDATE research_sessions SET data_version = data_version || ' → ' || ?1 WHERE id = ?2"
+                     " AND substr(data_version, -length(?1)) != ?1", (version, session_id))
+        conn.commit()
+
+
 def set_usage(db_path: str, session_id: int, usage: dict) -> None:
     """G-808: oturumun model istekleri ve tahmini maliyeti (`GeminiProposer.cost_summary`)."""
     with closing(_connect(db_path)) as conn:
@@ -143,22 +151,27 @@ def list_sessions(db_path: str, limit: int = 20) -> list[dict]:
 def tried_codes(db_path: str, universe: list[str], source: str, former: list[str] | None = None,
                 since: str | None = None, start_date: str | None = None,
                 same_conditions: Callable[[float, dict | None], bool] | None = None,
-                own_interest: bool = False, timeframe: str | None = None) -> set[str]:
+                own_interest: bool = False, timeframe: str | None = None,
+                corrected: Callable[[dict], bool] | None = None) -> set[str]:
     """G-809: aynı evrende (aynı semboller) bu kaynaktan önceki oturumlarda denenmiş kodlar. Üyelik kuralı olmadan
     yapılan deneme (`former` yok) kuralla yapılanın yerine geçmez (G-1032). `since` (G-1033): verisi bu günden sonra
     başlayan deneme de sayılmaz (eski yıllar o zaman yoktu). `start_date` (G-1037): sadece aynı başlangıç gününün denemeleri.
     `same_conditions(maliyet, varsayımlar)` (G-1404): sadece aynı koşulda ölçülenler; hatayla biten aday o zaman denenmiş
     sayılmaz. `own_interest`: farklı para birimli evrende faizli ölçüm; G-1400'den önceki hesap (`symbols_cash` alanı yok)
-    listenin sırasına bağlıydı, denenmiş sayılmaz. `timeframe` (G-1710): sadece aynı mum boyunun denemeleri."""
+    listenin sırasına bağlıydı, denenmiş sayılmaz. `timeframe` (G-1710): sadece aynı mum boyunun denemeleri.
+    `corrected(satır)` (G-2124): verisi sonradan düzelen deneme, denenmiş sayılmaz."""
     with closing(_connect(db_path)) as conn:
         rows = conn.execute(
-            "SELECT c.code, c.error, s.cost_bps, s.assumptions,"
+            "SELECT c.code, c.error, c.created_at, s.cost_bps, s.assumptions, s.data_version, s.app_version,"
+            " json_extract(c.result, '$.first_date') AS start, json_extract(c.result, '$.last_date') AS end,"
             " json_extract(c.result, '$.details.symbols_cash') AS symbols_cash FROM research_candidates c JOIN research_sessions s ON s.id = c.session_id"
             " WHERE s.source = ? AND s.universe = ? AND (s.former IS NULL) = ?"
             " AND s.start_date IS ? AND s.timeframe IS ? AND (? IS NULL OR c.result IS NULL"
             " OR coalesce(json_extract(c.result, '$.warm_from'), json_extract(c.result, '$.first_date')) <= ?)",
             (source, json.dumps(universe, ensure_ascii=False), former is None, start_date, timeframe, since,
              since)).fetchall()
+    if corrected is not None:
+        rows = [row for row in rows if not corrected(dict(row))]
     if same_conditions is None:
         return {row["code"] for row in rows}
     return {row["code"] for row in rows if row["error"] is None
@@ -323,7 +336,7 @@ def history_rows(db_path: str, limit: int = 5000) -> list[dict]:
                             **({"timeframe": item["timeframe"]} if item["timeframe"] else {})}, "params": {},
             "metrics": json.loads(item["metrics"] or "{}"), "benchmark": json.loads(item["benchmark"] or "{}"),
             "stats": None, "start": item["first_date"], "end": item["last_date"], "session_id": item["session_id"],
-            "candidate_id": item["id"], "origin": item["origin"], "count": counts[item["session_id"]] if search else 1})
+            "candidate_id": item["id"], "origin": item["origin"], "symbols": symbols, "count": counts[item["session_id"]] if search else 1})
         rows[-1].update({name: item[name] for name in ("data_version", "app_version") if item[name]})
         rows[-1]["promising"] = promising(rows[-1]["metrics"], rows[-1]["benchmark"], item["lookahead"])
     return rows

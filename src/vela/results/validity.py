@@ -1,8 +1,8 @@
 """Sonradan düzeltilen veriyle üretilmiş sonuçların etiketi (G-2124). Kayıt ve rakamları değişmez, silinmez.
 
-Sürüm damgası (G-2123) olan kayıt düzeltmelerden sonradır: etiketlenmez. Damgasız kayıtta:
 - "eski": bilinen bir veri düzeltmesi bu testi etkileyebilir; `reasons` hangisi olduğunu yazar,
-- "bilinmiyor": etkilenen bir düzeltme yok, ama hangi veriyle üretildiği bilinmiyor.
+- "bilinmiyor": etkilenen bir düzeltme yok, ama kaydın sürüm damgası da (G-2123) yok.
+Damgalı kayıt program düzeltmelerinden sonradır; yalnız kur düzeltmesinden önceki bir fiyat paketiyle üretildiyse "eski"dir.
 """
 
 import sqlite3
@@ -13,6 +13,7 @@ from vela.data.loader import CANCELLED_DAYS
 
 # Kur kapanışları G-1596 ile düzeldi; düzeltme, bu andaki gece paketiyle kullanıcıya ulaştı (önce kapanış = günün açılışıydı).
 FX_FIXED_AT = datetime(2027, 1, 1, 3, 16, tzinfo=timezone.utc)
+FX_FIXED_PACK = "2027-01-01"  # damgalı kayıtta ölçü: bu günden önceki paketin kurları yanlıştı
 # Yayın günü G-2121'de değişen serileri okuyan göstergeler (Türkiye enflasyonu ve değişmeyen ötekiler yok).
 MACRO_NAMES = ("enflasyon_us", "enflasyon_de", "enflasyon_uk", "reel_usd", "reel_eur", "issizlik_tr", "issizlik_us",
                "issizlik_uk", "buyume_tr", "buyume_us", "buyume_de")
@@ -37,16 +38,28 @@ def macro_users(db_path: str) -> set[int | str]:
     return found
 
 
+def uses_macro(code: str | None) -> bool:
+    return any(name in (code or "") for name in MACRO_NAMES)
+
+
+def old_pack(row: dict) -> bool:
+    """Damgalı kayıt kur düzeltmesinden önceki bir paketle mi üretildi? Test sırasında paket değiştiyse ilki sayılır; paketi
+    olmayan ("yok") kur kapanışını bu programla indirmiştir."""
+    day = (row.get("data_version") or "").split(" ")[0]
+    return day[:1].isdigit() and day < FX_FIXED_PACK
+
+
 def label(row: dict, symbols: list[str], converted: bool, macro: bool) -> dict | None:
-    """Kaydın etiketi: {"state": "eski" | "bilinmiyor", "reasons": [...]}; damgalı kayıtta None.
+    """Kaydın etiketi: {"state": "eski" | "bilinmiyor", "reasons": [...]}; düzeltmelerin dokunmadığı damgalı kayıtta None.
 
     `symbols`: testteki semboller, `converted`: sonuç başka para birimine çevrildi, `macro`: `macro_users`'ta."""
+    rates = converted or any(symbol.endswith("=X") for symbol in symbols)
     if row.get("app_version"):
-        return None
+        return {"state": "eski", "reasons": [FX]} if rates and old_pack(row) else None
     made = datetime.fromisoformat(row["created_at"])
     made = made if made.tzinfo else made.replace(tzinfo=timezone.utc)
     reasons = []
-    if made < FX_FIXED_AT and (converted or any(symbol.endswith("=X") for symbol in symbols)):
+    if made < FX_FIXED_AT and rates:
         reasons.append(FX)
     days = [f"{day:%Y-%m-%d}" for day in CANCELLED_DAYS["BIST"]]
     if any(symbol.endswith(".IS") for symbol in symbols) and row["start"] and row["end"] \

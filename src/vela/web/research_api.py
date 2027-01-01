@@ -30,7 +30,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 import vela.ui.watchlists as watchlists
-from vela.data import fundamentals_pit, yahoo_errors
+from vela.data import fundamentals_pit, pack_sync, yahoo_errors
 from vela.data.binance import is_crypto
 from vela.data.history import (DEFAULT_START, EARLY_STARTS, LATE_DAYS, default_test_start, lacks_early_years, shared_history,
                                without_early_years)
@@ -45,6 +45,7 @@ from vela.research.param_map import average_settings, mark_few_trades, param_map
 from vela.research.template_scan import TemplateProposer
 from vela.research.session import final_test, run_session, session_summary
 from vela.research.evaluate import evaluate_candidate, weekly_points
+from vela.results import validity
 from vela.strategies.sandbox import run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
 from vela.validation.holdout import holdout_start
@@ -296,9 +297,12 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         except Exception as exc:  # beklenmeyen hata da oturumda görünsün
             store.update_session(results_db, session_id, "hata", str(exc))
         finally:
-            with guard:
-                if active["session"] == session_id:
-                    active.update(session=None, stop=None, thread=None)
+            try:
+                store.note_data(results_db, session_id, pack_sync.data_version())
+            finally:
+                with guard:
+                    if active["session"] == session_id:
+                        active.update(session=None, stop=None, thread=None)
 
     def measure(session_id: int, codes: list[str], stop: threading.Event) -> None:
         """G-2020: kodları çağıranın iş parçacığında ölçer; süren bir arama varsa bitmesini bekler."""
@@ -472,11 +476,13 @@ def register_research_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
             day = default_test_start(symbols + (former or []), native_currency(symbols, body.assumptions.currency))
             day = None if cutoff and day and day >= cutoff else day
         if body.source == "sablon":
+            converted = not native_currency(symbols, body.assumptions.currency)
             proposer = TemplateProposer(store.tried_codes(
                 results_db, symbols, "sablon", former, tested_from(symbols, body.assumptions), day,
                 lambda cost, stored: same_conditions(body.assumptions, body.cost_bps, stored, cost),
                 own_interest=body.assumptions.cash == "rate" and len({symbol_currency(symbol) for symbol in symbols}) > 1,
-                timeframe=timeframe))
+                timeframe=timeframe, corrected=lambda row: bool((validity.label(
+                    row, symbols + (former or []), converted, validity.uses_macro(row["code"])) or {}).get("reasons"))))
         else:
             proposer = {"parametre": ParamGridProposer, "kendi": OwnCodeProposer, "yapay": AiIdeasProposer}[body.source](codes)
         with guard:

@@ -52,6 +52,7 @@ from vela.web.trade_measures import measure_summary, paid_returns, trade_summary
 from vela.web.universe import Universe, load_development, lookahead_found, member_notes, universe
 from vela.web.risk_settings import RiskSettings, risk_notes, risk_summary, sized_positions, stored_assumptions
 from vela.web.strategy_support import check_supported
+from vela.web.version import made_with
 import vela.data.fundamentals_pit as fundamentals_pit
 from vela.validation.cross_symbol import beats, summarize as cross_summary
 
@@ -503,6 +504,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         listed = len(members.symbols) - len(members.former)
         if listed > MAX_SYMBOLS:
             raise HTTPException(400, f"Toplu test en fazla {MAX_SYMBOLS} sembolle yapılır ({body.universe}: {listed}).")
+        made = made_with()  # fiyatlardan önce (G-2123)
         loaded = load_development(read_daily, members.symbols, prefetch,
                                   f"{body.universe} listesindeki hiçbir sembolün verisi yüklenemedi.",
                                   currency=body.assumptions.currency)
@@ -577,7 +579,7 @@ def register_batch_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             results_db, kind="capraz" if body.cross else "toplu", strategy=result["name"], target=body.universe, period="gelistirme",
             cost_bps=body.cost_bps, assumptions=stored, params=result["params"],
             metrics={**portfolio_metrics, "trades": sum(row["trades"] for row in rows)}, benchmark=portfolio_benchmark,
-            start=start, end=end, code=body.code, origin=body.origin, cross=cross,
+            start=start, end=end, made=made, code=body.code, origin=body.origin, cross=cross,
             detail={"curves": {key: portfolio["curves"][key] for key in ("equity", "benchmark_equity")}, "lookahead": lookahead_found(result), "discovery": discovery,
                     "without_best": portfolio["without_best"], "notes": notes, "rows": rows, **{key: portfolio["details"][key] for key in ("yearly", "monthly", "drawdowns", "trade_list")}})
         return {

@@ -37,6 +37,7 @@ from vela.web.history_api import remember
 from vela.web.real_returns import real_summary
 from vela.web.regime_api import strategy_regimes
 from vela.web.trade_measures import paid_returns, trade_summary
+from vela.web.version import made_with
 
 if TYPE_CHECKING:
     from vela.web.strategy_test_api import StrategyTest
@@ -135,6 +136,7 @@ def hourly_test(body: StrategyTest, *, read_or_download: Callable, read_daily: C
     from vela.web.strategy_test_api import sharpe_summary, single_deflated_sharpe
 
     refuse_unsupported(body)
+    made = made_with()  # fiyatlardan önce (G-2123)
     table, warning = read_or_download(body.symbol, body.timeframe)
     hourly = clean_candles(table) if not table.empty else table
     if hourly.empty:
@@ -198,7 +200,7 @@ def hourly_test(body: StrategyTest, *, read_or_download: Callable, read_daily: C
     history_id = remember(
         results_db, kind="tek", strategy=result["name"], target=body.symbol, period=body.period, cost_bps=cost_bps,
         assumptions={**shown, "timeframe": body.timeframe, **({"final_boundary": boundary} if body.cutoff else {})}, params=result["params"],
-        metrics=clean_metrics, benchmark=clean_benchmark, start=start, end=end, code=body.code, equity=equity, risk_free=risk_free,
+        metrics=clean_metrics, benchmark=clean_benchmark, start=start, end=end, made=made, code=body.code, equity=equity, risk_free=risk_free,
         detail={"curves": {"equity": weekly_points(equity), "benchmark_equity": weekly_points(benchmark)}, "lookahead": lookahead,
                 "without_best": without_best, "notes": notes, "benchmark_label": HOLD_LABEL,
                 "yearly": yearly_returns(equity, benchmark), **equity_parts(equity),

@@ -28,7 +28,7 @@ from vela.results import history, validity
 from vela.ui.watchlists import load_watchlists
 from vela.web.assumptions import native_currency
 from vela.web.universe import universe
-from vela.web.version import made_with
+from vela.web.version import finished_with
 
 MAX_COMPARE = 20
 log = logging.getLogger(__name__)
@@ -47,12 +47,13 @@ class Compare(BaseModel):
 
 
 def remember(results_db: str, *, kind: str, strategy: str, target: str, period: str, cost_bps: float,
-             assumptions: dict, params: dict, metrics: dict, benchmark: dict, start: str, end: str,
+             assumptions: dict, params: dict, metrics: dict, benchmark: dict, start: str, end: str, made: dict,
              code: str | None, equity: pd.Series | None = None, risk_free: pd.Series | None = None,
              origin: str | None = None, cross: dict | None = None, detail: dict | None = None) -> int | None:
     """Sonucu geçmişe yazar ve kaydın numarasını döndürür; yazılamazsa None (test sonucu yine gösterilir).
 
     `risk_free` verilirse deflated Sharpe'ın istatistikleri faizin üstündeki fazla getiriden hesaplanır (G-120).
+    `made`: fiyatlar okunmadan önce alınan `made_with()` (G-2123).
     """
     try:
         return history.record_result(results_db, {
@@ -62,7 +63,7 @@ def remember(results_db: str, *, kind: str, strategy: str, target: str, period: 
             "benchmark": {key: benchmark.get(key) for key in (*BENCHMARK_KEYS, *(key for key in EXTRA_KEYS if key in benchmark))},
             "stats": history.daily_stats(equity, risk_free=risk_free) if equity is not None else None,
             "start": start, "end": end, "code": code, "origin": origin, "cross": cross, "detail": detail,
-            **made_with(),
+            **finished_with(made),
         })
     except Exception:  # disk dolu, kilitli dosya vb.: sonuç ekranda kalsın
         return None
@@ -96,18 +97,21 @@ def seen_symbols(record: dict) -> list[str]:
 
 
 def with_validity(results_db: str, rows: list[dict]) -> list[dict]:
-    """G-2124: damgasız (eski) kayıtlara `validity` etiketi; kaydın kendisi ve rakamları değişmez."""
-    old = [row for row in rows if not row.get("app_version")]
+    """G-2124: damgasız (eski) ve eski fiyat paketiyle üretilmiş kayıtlara `validity` etiketi; kaydın kendisi ve rakamları
+    değişmez. Atölye satırı sembollerini taşır (`symbols`); cevaba girmez, hedef adı onları söylemeyebilir."""
+    own = {row["id"]: row.pop("symbols") for row in rows if "symbols" in row}
+    old = [row for row in rows if not row.get("app_version") or validity.old_pack(row)]
     if not old:
         return rows
     lists, macro = load_watchlists(), validity.macro_users(results_db)
-    tested: dict[tuple[str, str], tuple[list[str], bool]] = {}  # aynı hedef ve para birimi bir kez çözülür
+    tested: dict[tuple, tuple[list[str], bool]] = {}  # aynı hedef ve para birimi bir kez çözülür
     for row in old:
-        key = (row["target"], row["assumptions"].get("currency") or "local")
+        key = (tuple(own.get(row["id"], ())) or row["target"], row["assumptions"].get("currency") or "local")
         if key not in tested:
-            symbols = lists.get(row["target"]) or row["target"].split(", ")  # atölyede listesiz hedef: ilk üç sembol
+            symbols = own.get(row["id"]) or lists.get(row["target"]) or [row["target"]]
             tested[key] = symbols, not native_currency(symbols, key[1])
-        row["validity"] = validity.label(row, *tested[key], row["id"] in macro)
+        if found := validity.label(row, *tested[key], row["id"] in macro):
+            row["validity"] = found
     return rows
 
 

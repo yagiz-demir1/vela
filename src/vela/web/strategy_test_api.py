@@ -65,6 +65,7 @@ from vela.web.real_returns import real_summary
 from vela.web.regime_api import strategy_regimes
 from vela.web.tax_settings import TaxSettings, after_costs, tax_note
 from vela.web.trade_measures import cost_table, paid_returns, trade_summary
+from vela.web.version import made_with
 from vela.web.risk_settings import (
     RiskSettings,
     limit_drawdown,
@@ -270,6 +271,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             raise HTTPException(400, f"Bilinmeyen dönem: {body.period!r}; seçenekler: {', '.join(PERIODS)}.")
 
         fundamentals_pit.want(body.code)  # fk() gibi oran varsa finansal veri indirilir (G-285)
+        made = made_with()  # fiyatlardan önce (G-2123)
         df, warning = read_or_download(body.symbol, "1d")
         prices = clean_candles(df) if not df.empty else df  # grafiğin gördüğü mumlar
         if prices.empty:
@@ -563,7 +565,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             results_db, kind="tek", strategy=result["name"], target=body.symbol, period=body.period,
             cost_bps=shown_cost(cost_bps), assumptions=stored,
             params=result["params"], metrics=clean_metrics, benchmark=clean_benchmark, start=prices.index[0].date().isoformat(),
-            end=prices.index[-1].date().isoformat(), code=body.code, equity=equity, risk_free=risk_free,
+            end=prices.index[-1].date().isoformat(), made=made, code=body.code, equity=equity, risk_free=risk_free,
             detail={"curves": {"equity": weekly_points(equity), "benchmark_equity": weekly_points(benchmark)},
                     "lookahead": [pd.Timestamp(day).date().isoformat() for day in result["lookahead"]],
                     "without_best": without_best, "notes": notes, "benchmark_label": benchmark_label,

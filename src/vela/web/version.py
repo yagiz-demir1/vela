@@ -78,6 +78,15 @@ def made_with() -> dict[str, str]:
     return {"data_version": pack_sync.data_version(), "app_version": " ".join(filter(None, (now["sha"], now["date"]))) or "yok"}
 
 
+def finished_with(made: dict[str, str]) -> dict[str, str]:
+    """`made_with()` test başlarken alınır. Test sürerken fiyat paketi değiştiyse ikisi de yazılır ("<ilk> → <son>"):
+    hangisinden okunduğu bilinemez."""
+    from vela.data import pack_sync
+
+    now = pack_sync.data_version()
+    return made if now == made["data_version"] else {**made, "data_version": f"{made['data_version']} → {now}"}
+
+
 def _fetch_json(url: str) -> dict:
     import urllib.request
 
