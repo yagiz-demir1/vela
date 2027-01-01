@@ -15,7 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from vela.indicators import registry  # noqa: I001  (önce kayıt: gösterge modülleri birbirini oradan yükler)
-from vela.data import breadth, pack, pack_sync
+from vela.data import breadth, market_close, pack, pack_sync
 from vela.data.symbols import load_symbols
 from vela.indicators import companions, genislik, relative
 from vela.strategies.sandbox import run_strategy_code
@@ -250,6 +250,54 @@ def test_vix_and_yield_curve_use_the_last_known_close():
     result = run_strategy_code('@strateji(ad="x")\ndef x(f, g, p):\n    r = g.vix() + g.getiri_egrisi()\n    return r > 0, r < 0\n',
                                stock, symbol="SAP.DE", read_daily=data.__getitem__)
     assert (result["positions"] != 0).any() and result["lookahead"] == []
+
+
+def one_symbol_per_exchange():
+    table = load_symbols()
+    return list(table[table["exchange"].isin(market_close.MARKET_CLOSE)].groupby("exchange")["symbol"].first())
+
+
+def other_series():
+    """(gösterge, parametreleri, okuduğu sembol): başka sembolün kapanışını okuyan bütün göstergeler."""
+    short = {"kredi_istahi": {"window": 5}, "bakir_altin": {"window": 5}}
+    yield from ((name, short.get(name, {}), ticker) for name, tickers in companions.MARKET_SERIES.items() for ticker in tickers)
+    yield from (("goreli_guc", {"endeks": code, "window": 5}, ticker) for code, (ticker, _) in relative.INDEXES.items() if ticker)
+
+
+@pytest.mark.parametrize("day", ["2024-01-10", "2024-03-20"])  # ikincisinde ABD yaz saatinde, Avrupa değil
+@pytest.mark.parametrize(("name", "params", "ticker"), list(other_series()))
+def test_a_close_that_comes_after_the_symbols_own_close_is_not_seen_that_day(name, params, ticker, day):
+    days = pd.bdate_range("2023-10-02", "2024-04-30")
+    day = pd.Timestamp(day)
+    data = {t: frame(walk(i, len(days)), days) for i, t in enumerate(sorted({t for *_, t in other_series()}))}
+    changed = {**data, ticker: data[ticker].copy()}
+    changed[ticker].loc[day, "close"] *= 2
+    for symbol in one_symbol_per_exchange():
+        if symbol == ticker:
+            continue
+        prices = frame(walk(99, len(days)), days)
+        prices.attrs.update(symbol=symbol, timeframe="1d")
+        seen = []
+        for closes in (data, changed):
+            with relative.use_loader(lambda t, _, closes=closes: closes[t]):
+                seen.append(registry.compute(name, prices, **params).iloc[:, 0])
+        first = (seen[0] - seen[1]).abs().gt(1e-9).idxmax()
+        assert first in (day, day + pd.offsets.BDay(1)), symbol
+        if market_close.close_time(ticker, day) > market_close.close_time(symbol, day):
+            assert first > day, f"{symbol}, {ticker} kapanışını kapanmadan görüyor"
+
+
+def test_us_stocks_read_yesterdays_vix_and_term_structure():
+    data = {"^VIX": frame(walk(1)), "^VIX3M": frame(walk(3))}
+    for symbol in ("AAPL", "^GSPC", "SPY"):  # New York 16.00'da, VIX 16.15'te kapanır
+        prices = frame(walk(2))
+        prices.attrs.update(symbol=symbol, timeframe="1d")
+        with relative.use_loader(lambda ticker, tf: data[ticker]):
+            vix = registry.compute("vix", prices)["vix"]
+            term = registry.compute("vix_vade", prices)["vix_vade"]
+        ratio = data["^VIX"]["close"] / data["^VIX3M"]["close"]
+        assert vix.iloc[1:].tolist() == pytest.approx(data["^VIX"]["close"].iloc[:-1].tolist())
+        assert term.iloc[1:].tolist() == pytest.approx(ratio.iloc[:-1].tolist())
 
 
 def test_vix_is_an_error_when_unreadable_and_full_on_hourly_bars():
