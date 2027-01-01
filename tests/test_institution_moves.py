@@ -91,7 +91,7 @@ def test_a_republished_headline_belongs_to_its_first_day(tmp_path):
     institution_news.write(tmp_path, [day("2025-01-02", *sites, *(f"{subject} meets | Peak Oil News" for subject in ("IMF", "ECB", "BoE", "BoJ")))])
     old, syndicated, fresh = "Asian markets mostly rose as inflation data came in softer", "Oil edges up as attacks stoke concern", "Oil slips on talks"
     institution_news.write(tmp_path, [day("2025-03-01", old), day("2026-12-28", old, f"{syndicated} - Economic Times"),
-                                      day("2026-12-30", old, f"{syndicated} - Gulf Daily", f"{syndicated} | Peak Oil News", fresh), day("2026-12-31", old.upper(), fresh)])
+                                      day("2026-12-30", old, f"{syndicated} - Gulf Daily", f"{syndicated} | Peak Oil News", fresh), day("2026-12-31", old.upper(), fresh, f"{syndicated} - ECONOMIC TIMES")])
     institution_moves.write(tmp_path)
     assert [(row["day"], row["title"]) for row in institution_moves.read(tmp_path)] == [
         ("2026-12-28", f"{syndicated} - Economic Times"), ("2026-12-30", fresh)]

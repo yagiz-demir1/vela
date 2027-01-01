@@ -71,7 +71,7 @@ def _republished(rows: list[dict]) -> set[tuple[str, str]]:
     """Daha önce yayımlanmış haberin sonraki satırları: (gün, başlık). Başlığın sonundaki bölüm arşivde en az `SITE` başlıkta varsa site adıdır
     ve karşılaştırılmaz; değilse başlığın kendi sözüdür ("Oil rises - OPEC cuts output")."""
     lines = sorted({(row["day"], row["title"], row["url"]) for row in rows})
-    endings = Counter(found[1] for title in {title for _, title, _ in lines} if (found := institution_news.ENDING.search(title)))
+    endings = Counter(found[1].casefold() for title in {title for _, title, _ in lines} if (found := institution_news.ENDING.search(title)))
     found: set[tuple[str, str]] = set()
     last: dict[str, str] = {}
     first: dict[tuple[str, str], str] = {}
@@ -79,7 +79,7 @@ def _republished(rows: list[dict]) -> set[tuple[str, str]]:
         today = set()
         for _, title, url in same_day:
             ending = institution_news.ENDING.search(title)
-            name = (title[:ending.start()] if ending and endings[ending[1]] >= SITE else title).casefold()
+            name = (title[:ending.start()] if ending and endings[ending[1].casefold()] >= SITE else title).casefold()
             today.add(name)
             near = name in last and (date.fromisoformat(day) - date.fromisoformat(last[name])).days <= REPEAT
             if first.setdefault((name, url), day) < day or near:
