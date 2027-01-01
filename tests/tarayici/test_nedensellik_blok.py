@@ -185,7 +185,7 @@ def test_sector_blocks_open_from_the_chain_and_open_themselves(app):
     assert app.asked[-1] == "AAPL?sector=true" and app.page.is_hidden(FILE)
     open_card(app, "2023-03-10")
     assert len(texts(app, ".nedensel-halka")) == 2 and "Apple" not in app.page.inner_text(FILE)
-    assert app.similar[-1] == "day=2023-03-10&sector=true" and app.page.locator("[data-benzer]").count() == 0
+    assert app.similar[-1] == "day=2023-03-10&record=true&sector=true" and app.page.locator("[data-benzer]").count() == 0
 
 
 def test_events_of_those_days_have_links(app):
@@ -219,7 +219,7 @@ def test_similar_days_have_numbers_and_ranges(app):
     start(app)
     open_card(app, "2024-07-01")
     app.page.wait_for_selector(".nedensel-aralik")
-    assert app.similar == ["day=2024-07-01"]
+    assert app.similar == ["day=2024-07-01&record=true"]
     cells = " ".join(texts(app, ".nedensel-sayilar > div"))
     assert "12 gün" in cells and "-%5,4" in cells and "8 örnekten sert" in cells and "24 gün" in cells
     rows = texts(app, ".nedensel-aralik")
@@ -267,7 +267,7 @@ def test_similar_days_of_the_sector_are_asked_once(app):
     app.page.wait_for_selector(".nedensel-aralik")
     app.page.click('[data-benzer="peers"]')
     app.page.wait_for_selector("text=40 gün")
-    assert app.similar == ["day=2024-07-01", "day=2024-07-01&peers=true"]
+    assert app.similar == ["day=2024-07-01&record=true", "day=2024-07-01&record=true&peers=true"]
     assert app.page.get_attribute('[data-benzer="peers"]', "aria-pressed") == "true"
     assert app.page.evaluate("() => document.activeElement.dataset.benzer") == "peers"
     app.page.click(f"{FILE} summary")
@@ -289,8 +289,8 @@ def test_failed_similar_days_can_be_retried(app):
 def test_late_similar_days_of_another_block_are_dropped(app):
     held = []
     app.asked = serve(app, measured())
-    app.page.route("**/similar?day=2024-07-01", lambda route: held.append(route))
-    app.page.route("**/similar?day=2024-12-03", lambda route: route.fulfill(json=SIMILAR | {"n": 77}))
+    app.page.route("**/similar?day=2024-07-01&*", lambda route: held.append(route))
+    app.page.route("**/similar?day=2024-12-03&*", lambda route: route.fulfill(json=SIMILAR | {"n": 77}))
     app.open("#AAPL/1d")
     show(app)
     open_card(app, "2024-07-01")

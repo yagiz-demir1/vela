@@ -180,7 +180,7 @@ def test_unpriced_rest_is_scored_against_the_market():
     oil = next(link for link in found["links"] if link["name"] == "oil")
     assert oil["spans"]["1w"]["verdict"] == "less"
     assert all(one["kind"] == ("forecast" if one["verdict"] == "less" else "relation") for link in found["links"] for one in link["spans"].values())
-    week = next(one for one in linked.forecasts("JPM", found, LAST, sector=False) if one["about"] == {"link": "oil", "span": "1w", "weeks": 1}) | {"made": "2026-12-20T10:00:00+00:00"}
+    week = next(one for one in linked.forecasts("JPM", found, LAST, closes, "2026-12-22", sector=False) if one["about"] == {"link": "oil", "span": "1w", "weeks": 1}) | {"made": "2026-12-20T10:00:00+00:00"}
     assert week["direction"] == 1 and 10 < week["expected"] < 20 and week["due"] == "2026-12-25"
     assert linked.after(week, closes, LAST) is None
     ahead = pd.bdate_range(LAST, periods=7)[1:]
@@ -200,8 +200,31 @@ def test_unpriced_rest_is_scored_against_the_market():
 
 
 def test_no_forecast_from_an_unfinished_week():
-    found = linked.answer("JPM", lagging(), {}, None, LAST)
-    assert linked.forecasts("JPM", found | {"until": "2026-12-11"}, LAST, sector=False) == []
+    closes = lagging()
+    found = linked.answer("JPM", closes, {}, None, LAST)
+    assert linked.forecasts("JPM", found | {"until": "2026-12-11"}, LAST, closes, "2026-12-22", sector=False) == []
+
+
+def test_part_that_already_happened_is_not_forecast_again():
+    """G-2254: hafta ortasında yazılan tahmin yalnız kalanı bekler."""
+    closes = lagging()
+    found = linked.answer("JPM", closes, {}, None, LAST)
+
+    def week(stock, market=0.0, lost=()):
+        ahead = pd.bdate_range(LAST, periods=3)[1:]  # pazartesi, salı
+        steps = {"JPM": stock, "^GSPC": market}
+        now = {name: pd.concat([close, close.iloc[-1] * np.exp(pd.Series(steps.get(name, 0.0) / 2, ahead).cumsum())]) if name not in lost else close
+               for name, close in closes.items()}
+        return next((one for one in linked.forecasts("JPM", found, LAST, now, "2026-12-22", sector=False) if one["about"]["link"] == "oil" and one["about"]["span"] == "1w"), None)
+
+    whole = week(0.0)["expected"]
+    assert whole == pytest.approx(next(one for one in linked.forecasts("JPM", found, LAST, closes, "2026-12-22", sector=False) if one["about"]["span"] == "1w")["expected"])
+    log = 100 * np.log1p(whole / 100)
+    assert week(0.04)["expected"] == pytest.approx(100 * np.expm1((log - 4) / 100))
+    assert week(0.04, 0.02)["expected"] == pytest.approx(100 * np.expm1((log - 4 + 2 * found["market_beta"]) / 100))  # borsayla gelen kısım bağın değildir
+    assert week(-0.03)["expected"] == pytest.approx(100 * np.expm1((log + 3) / 100))
+    assert week(log / 100 - 0.001) is None and week(log / 100 + 0.1) is None  # kalan, hissenin olağan oynamasından küçük
+    assert week(0.04, lost=("^GSPC",)) is None  # borsanın yaptığı bilinmeden ne kadarının olduğu söylenemez
 
 
 def test_question_waits_for_its_cause():
@@ -269,11 +292,22 @@ def test_every_answer_has_one_kind(tmp_path, monkeypatch):
 def test_question_is_recorded_from_today_even_if_measured_earlier(tmp_path, monkeypatch):
     client = question_client(tmp_path, monkeypatch)
     at(monkeypatch, forecasts_api, "2026-12-27")
-    client.get(f"/api/questions/ask?cause=us10y&target=reit&before={UNTIL}")  # aynı hafta tahmin değildir
-    found = client.get(f"/api/questions/ask?cause=us10y&target=reit&ahead=4&before={UNTIL}").json()
+    client.get(f"/api/questions/ask?cause=us10y&target=reit&before={UNTIL}&record=true")  # aynı hafta tahmin değildir
+    found = client.get(f"/api/questions/ask?cause=us10y&target=reit&ahead=4&before={UNTIL}&record=true").json()
     (row,) = client.get("/api/forecasts").json()["rows"]
     assert row["base"] == "2026-12-25" and row["state"] == "condition" and row["expected"] == found["median"] and row["claims"] == (found["chance"] < questions.CLAIM and found["n"] >= 20)
     assert row["threshold"] == found["threshold"] and found["weeks"][0]["date"] < UNTIL
+
+
+def test_only_the_screen_records(tmp_path, monkeypatch):
+    """G-2255: yapay zekânın ve toplu sorguların baktığı tahmin kayda girmez."""
+    client = question_client(tmp_path, monkeypatch)
+    for module in (questions_api, forecasts_api):
+        at(monkeypatch, module, "2026-12-27")
+    ask = "/api/questions/ask?cause=us10y&target=reit&ahead=4"
+    assert client.get(ask).json()["kind"] == "forecast" and client.get("/api/forecasts").json()["rows"] == []
+    client.get(ask + "&record=true")
+    assert len(client.get("/api/forecasts").json()["rows"]) == 1
 
 
 def test_linked_forecast_is_recorded_and_scored_by_the_page(tmp_path, monkeypatch):
@@ -286,7 +320,7 @@ def test_linked_forecast_is_recorded_and_scored_by_the_page(tmp_path, monkeypatc
     monkeypatch.setenv("VELA_CACHE_DIR", str(tmp_path / "onbellek"))
     for module in (causality_api, forecasts_api):
         at(monkeypatch, module, "2026-12-22")
-    assert client.get("/api/causality/JPM/linked").json()["track"]["judged"] == 0
+    assert client.get("/api/causality/JPM/linked?record=true").json()["track"]["judged"] == 0
     listed = client.get("/api/forecasts").json()
     assert listed["rows"] and {row["state"] for row in listed["rows"]} == {"waiting"} and listed["damaged"] == 0
     for module in (causality_api, forecasts_api):
@@ -305,7 +339,7 @@ def test_similar_days_are_recorded_only_for_the_last_close(tmp_path, monkeypatch
         at(monkeypatch, module, "2026-12-19")
     found = client.get("/api/causality/JPM").json()
     assert found["kind"] == "explanation"
-    client.get("/api/causality/JPM/similar?day=2024-06-03")
+    client.get("/api/causality/JPM/similar?day=2024-06-03&record=true")
     assert client.get("/api/forecasts").json()["rows"] == []
-    last = client.get("/api/causality/JPM/similar?day=2026-12-18").json()
+    last = client.get("/api/causality/JPM/similar?day=2026-12-18&record=true").json()
     assert last["kind"] == "forecast" and len(client.get("/api/forecasts").json()["rows"]) == len(last["after"])

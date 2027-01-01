@@ -254,18 +254,37 @@ def answer(symbol: str, closes: Mapping[str, pd.Series], yields: Mapping[str, pd
             "until": str(measured.last_valid_index().date())}
 
 
-def forecasts(symbol: str, found: dict, last: pd.Timestamp, *, sector: bool) -> list[dict]:
+def _since(symbol: str, closes: Mapping[str, pd.Series], last: pd.Timestamp, beta: float, sector: bool) -> float | None:
+    """`last` haftasından son kapanışa kadar borsadan fark, logaritmik ×100; yeni kapanış yoksa 0, fark ölçülemiyorsa None."""
+    market = MARKET[country(symbol)]
+    until = closes[market].index[-1] if sector else min(closes[name].index[-1] for name in (symbol, market))
+    if until <= last:
+        newer = not sector and any(closes[name].index[-1] > last for name in (symbol, market))
+        return None if newer else 0.0
+    weeks = table(country(symbol), {name: close[:until] for name, close in closes.items()}, {}, None, last + pd.Timedelta(weeks=1))
+    measured, _ = _measured(symbol, {name: close[:until] for name, close in closes.items()}, weeks, sector)
+    rest = float((measured - beta * weeks["market"])[weeks.index > last].sum(skipna=False))
+    return rest if np.isfinite(rest) else None
+
+
+def forecasts(symbol: str, found: dict, last: pd.Timestamp, closes: Mapping[str, pd.Series], made: str, *, sector: bool) -> list[dict]:
     """`answer`ın kaydedilecek tahminleri: "Tam yansımamış" denen her bağ ve süre. Hissenin ya da verinin son haftası eksikse tahmin yoktur.
 
-    Güçlü bağ ve kısa süre önce gelir: aynı haftalara bakanlardan isabette ilki sayılır. 1 haftanın kalanı sonraki 1 haftada, ötekilerinki sonraki 4 haftada aranır."""
+    Güçlü bağ ve kısa süre önce gelir: aynı haftalara bakanlardan isabette ilki sayılır. 1 haftanın kalanı sonraki 1 haftada, ötekilerinki sonraki 4 haftada aranır.
+
+    Beklenen, kalandır: `last`tan yazıldığı güne (`made`) kadarki hareket düşülür; kalan olağan oynamadan küçükse tahmin yazılmaz (G-2254). `after`
+    da yazıldığı günden sonrasını ölçer."""
     base, rows = str(last.date()), []
-    if found["until"] != base:
+    if found["until"] != base or (happened := _since(symbol, {name: close[:made] for name, close in closes.items()}, last, found["market_beta"], sector)) is None:
         return rows
     for link in found["links"]:
         for span, one in link["spans"].items():
             if one["verdict"] != "less" or link["until"] != base:
                 continue
-            rest, count = ((1 + one["expected"] / 100) / (1 + one["actual"] / 100) - 1) * 100, SHORT.get(span, SHORT["1m"])
+            expected, actual, usual = (100 * np.log1p(one[name] / 100) for name in ("expected", "actual", "usual"))
+            if verdict(expected, actual + happened, usual) != "less":
+                continue
+            rest, count = float(_percent(expected - actual - happened)), SHORT.get(span, SHORT["1m"])
             rows.append({"source": "linked", "symbol": symbol, "sector": sector, "about": {"link": link["name"], "span": span, "weeks": count}, "base": base,
                          "due": str((last + pd.Timedelta(weeks=count)).date()), "expected": rest, "direction": int(np.sign(rest)), "low": None, "high": None,
                          "usual": 0.0, "unit": "%", "claims": True, "market_beta": found["market_beta"]})

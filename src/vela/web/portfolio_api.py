@@ -15,6 +15,7 @@ varsayımlar), kolların günlük getiri korelasyonu ve birbirine çok benzeyen 
 - Geçmiş sayfasına yazılmaz (geçmiş tek strateji kayıtları tutar).
 """
 
+import sqlite3
 from functools import partial
 from typing import Callable
 
@@ -36,7 +37,7 @@ from vela.metrics.trades import net_trade_returns, profit_factor
 from vela.research import bars
 from vela.research.chance import screen_chance
 from vela.research.evaluate import members_only, weekly_points
-from vela.results.db import log_screen_trials, screen_trials
+from vela.results.db import UNCOUNTED_NOTE, log_screen_trials, save_sleeve_symbols, screen_trials
 from vela.strategies import sandbox
 from vela.strategies.sandbox import run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
@@ -240,8 +241,12 @@ def pooled_ratios(closes: pd.DataFrame, weights: list[pd.DataFrame], sleeves: li
             "trades": int(sum(trade_count(series) for positions in sleeves for series in positions.values()))}
 
 
-def log_sleeves(results_db: str, names: list[str], sleeves: list[Sleeve], first_day: str, last_day: str) -> list[str]:
-    """Her kol bir deneme sayılır; yazılamazsa sonuca eklenecek not döner."""
+def log_sleeves(results_db: str, names: list[str], sleeves: list[Sleeve], symbols: list[list[str]], first_day: str, last_day: str) -> list[str]:
+    """Her kol bir deneme sayılır, `symbols`: ölçüldüğü semboller (G-2256); yazılamazsa sonuca eklenecek not döner."""
+    try:
+        save_sleeve_symbols(results_db, [(sleeve.code, own) for sleeve, own in zip(sleeves, symbols)])
+    except (sqlite3.Error, OSError):
+        return [UNCOUNTED_NOTE]
     return log_screen_trials(results_db, [
         {"ticker": sleeve.target, "strategy": f"python:{name}", "params": {},
          "start": first_day, "end": last_day, "period": "gelistirme", "source": "ekran"}
@@ -471,7 +476,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         if real_info is None:
             notes.append(real_note)
         first_day, last_day = closes.index[0].date().isoformat(), closes.index[-1].date().isoformat()
-        notes += log_sleeves(results_db, names, body.sleeves, first_day, last_day)
+        notes += log_sleeves(results_db, names, body.sleeves, [target["symbols"] for target in targets], first_day, last_day)
 
         return {
             "chance": mix_chance(results_db, body, targets, sleeves_out, account["equity"], account_bench["equity"],

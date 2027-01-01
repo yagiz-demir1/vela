@@ -296,6 +296,28 @@ def test_workshop_report_keeps_the_data_version_of_its_session(app):
     assert version == "2027-01-04 0a1b2c3d"
 
 
+def test_switching_to_another_setting_keeps_the_old_data_label(app):
+    """G-2257: rapor aramanın başka ayarına geçince "eski veri" yazısı kayboluyordu."""
+    def old(route):
+        rows = route.fetch().json()
+        for row in rows:
+            row["validity"] = {"state": "eski", "reasons": ["neden"]}
+        route.fulfill(json=rows)
+
+    app.open()
+    run_search(app)
+    app.page.route("**/api/history", old)
+    open_history(app)
+    open_detail(app, f"{TABLE} tr[data-kayit]")
+    app.page.wait_for_selector(f"{DETAIL} .param-harita td[data-params]")
+    settle(app)
+    assert "eski veri" in app.page.inner_text(".rapor-adi [data-uc=veri]")
+    before = app.page.inner_text(".rapor-adi .soluk-not")
+    app.page.locator(f"{DETAIL} .param-harita td[data-params]").last.click()
+    app.page.wait_for_function("(old) => document.querySelector('.rapor-adi .soluk-not').textContent !== old", arg=before)
+    assert "eski veri" in app.page.inner_text(".rapor-adi [data-uc=veri]")
+
+
 LONELY = """() => [...document.querySelectorAll('.rapor-govdesi > :not(.genis)')].filter((part) => part.offsetHeight).filter((part, _, parts) =>
   parts.filter((other) => other.getBoundingClientRect().top === part.getBoundingClientRect().top).length !== 2)
   .map((part) => part.className + ' ' + part.textContent.slice(0, 20))"""

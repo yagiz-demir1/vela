@@ -28,6 +28,7 @@ from vela.research import store as research_store
 from vela.research.chance import latest_chances
 from vela.research.param_grid import code_params, with_params
 from vela.results import history, validity
+from vela.results.db import sleeve_symbols
 from vela.ui.watchlists import load_watchlists
 from vela.web.assumptions import native_currency
 from vela.web.universe import universe
@@ -183,6 +184,9 @@ def seen_with(results_db: str, code: str) -> set[str]:
         except KeyError:
             continue
         seen.update(session["universe"], session["former"] or [])
+    for text, symbols in sleeve_symbols(results_db):
+        if exam.idea(text) == wanted:
+            seen.update(symbols)
     return seen
 
 

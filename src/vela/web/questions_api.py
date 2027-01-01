@@ -1,7 +1,7 @@
 """Nedensellik → Soru sor, Sebepler birlikte ve Zincir'in sunucu yolları (G-1616, G-1617).
 
-- `GET /api/questions/ask?cause=&size=&direction=&target=&ahead=&before=&symbol=`: neden bir haftada bu kadar oynayınca hedef ne yaptı (`causal.questions`).
-  `symbol` listedeki bir hisseyse hedef `stock` ya da `stock_rel` (borsasından farkı) olabilir.
+- `GET /api/questions/ask?cause=&size=&direction=&target=&ahead=&before=&symbol=&record=`: neden bir haftada bu kadar oynayınca hedef ne yaptı (`causal.questions`).
+  `symbol` listedeki bir hisseyse hedef `stock` ya da `stock_rel` (borsasından farkı) olabilir. `record`: tahmin kayda girsin (yalnız ekran ister, G-2255).
 - `GET /api/questions/together?target=&cause=&cause=&period=`: hedefin oynamasını sebepler ne kadar açıklıyor (`causal.together`).
 - `GET /api/questions/chain?link=&link=&link=`: ilk halkadan sonuca zincir.
   Bilinmeyen seçenek 422, fiyatı alınamayan seri 502.
@@ -83,7 +83,7 @@ def register_question_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
     @app.get("/api/questions/ask")
     def ask_question(cause: str, target: str, size: Literal["any", "clear", "hard"] = "clear", direction: Literal["up", "down"] = "up",
                      ahead: Literal["0", "1", "4"] = "0", before: date | None = None,
-                     symbol: str | None = None) -> dict:  # async değil: indirme diğer istekleri bekletmesin
+                     symbol: str | None = None, record: bool = False) -> dict:  # async değil: indirme diğer istekleri bekletmesin
         if cause == target:
             raise HTTPException(422, "Neden ile sonuç aynı.")
         _refuse_overlap(cause, target)
@@ -93,7 +93,8 @@ def register_question_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
         found = questions.ask(measured, cause, target, **chosen, until=_until(), target_unit=unit) | {"prices_missing": missing}
         if found["kind"] != forecasts.FORECAST:
             return found
-        forecasts.record(questions.forecast(found, weeks, **chosen, symbol=symbol, unit=unit), _now())
+        if record:
+            forecasts.record(questions.forecast(found, weeks, **chosen, symbol=symbol, unit=unit), _now())
         return found | {"track": forecasts.track("ask", _now())}
 
     @app.get("/api/questions/together")

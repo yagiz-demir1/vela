@@ -73,6 +73,8 @@ def _get_connection(db_path: str) -> sqlite3.Connection:
     # getirinin özeti; ikisinden biri aynıysa yeni deneme değildir
     conn.execute("CREATE TABLE IF NOT EXISTS screen_timings (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT,"
                  " identity TEXT, mark TEXT, timing BLOB)")
+    # G-2256: portföy testinde her kolun kodu ve ölçüldüğü semboller; sonucu geçmişe yazılmaz, çapraz test buradan bilir
+    conn.execute("CREATE TABLE IF NOT EXISTS sleeve_symbols (code TEXT, symbols TEXT, UNIQUE (code, symbols))")
     # Eski veritabanlarında yeni sütunlar yoksa ekle (Migration)
     cursor = conn.cursor()
     cursor.execute("PRAGMA table_info(runs)")
@@ -304,6 +306,21 @@ def screen_timing_mark(db_path: str) -> tuple:
     """Kayıtlı ekran testlerinin imzası: yeni test eklenince ya da veritabanı yedekten değişince değişir."""
     with closing(_get_connection(db_path)) as conn:
         return tuple(conn.execute("SELECT COUNT(*), MAX(id), MIN(created_at), MAX(created_at) FROM screen_timings").fetchone())
+
+
+def save_sleeve_symbols(db_path: str, sleeves: list[tuple[str, list[str]]]) -> None:
+    """Portföy testinin kollarını (kod, semboller) saklar; aynısı ikinci kez yazılmaz."""
+    Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+    with closing(_get_connection(db_path)) as conn, conn:
+        conn.executemany("INSERT OR IGNORE INTO sleeve_symbols VALUES (?, ?)",
+                         [(code, json.dumps(sorted(set(symbols)))) for code, symbols in sleeves])
+
+
+def sleeve_symbols(db_path: str) -> list[tuple[str, list[str]]]:
+    if not Path(db_path).is_file():
+        return []
+    with closing(_get_connection(db_path)) as conn:
+        return [(code, json.loads(symbols)) for code, symbols in conn.execute("SELECT code, symbols FROM sleeve_symbols")]
 
 
 UNCOUNTED_NOTE = "Bu test deneme sayısına eklenemedi: sonuç dosyası meşgul ya da yazılamıyor."
