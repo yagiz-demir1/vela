@@ -113,7 +113,7 @@ function rulesLine({ assumptions, not_followed: missed }) {
 }
 
 function detailParts(detail) {
-  if (!detail.days) return [element('p', 'soluk-not', 'Henüz kayıt yok. İlk gün, takip başladıktan sonraki ilk kapanışta yazılır.')];
+  if (!detail.days) return [element('p', 'soluk-not', 'Henüz kayıt yok. İlk gün, takip başladıktan sonraki ilk kapanışta yazılır.'), ...rulesLine(detail)];
   const parts = [];
   const cards = element('div', 'kartlar');
   cards.append(
