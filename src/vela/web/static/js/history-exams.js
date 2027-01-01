@@ -79,7 +79,7 @@ function crossExams(crosses) {
   const name = 'Başka semboller';
   if (!crosses.length) return [exam(name, 'yok', 'Henüz ölçülmedi: çapraz teste gönder.')];
   return crosses.map(({ target, cross }) => {
-    const text = `${target}: ${cross.tested} sembolün ${cross.beat} tanesinde al-tut'u yendi (${isMissing(cross.edge) ? 'Sharpe' : 'riske göre'})`;
+    const text = `${target}: ${cross.tested} sembolün ${cross.beat} tanesinde al-tut'u yendi (${cross.edge === undefined ? 'Sharpe' : 'riske göre'})`;
     const status = { yayiliyor: 'gecti', geride: 'kaldi', karisik: 'kaldi' }[cross.verdict] ?? 'yok';
     return exam(name, status, `${text} · ${VERDICTS[cross.verdict]?.[0] ?? '–'}`);
   });

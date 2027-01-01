@@ -141,6 +141,7 @@ def test_strategy_test_and_mix_ask_for_a_computer_on_a_phone(sized, name):
     """G-1485: telefonda Strateji testi ve Strateji karması yerine yazı; 701 pikselde sayfa aynen durur."""
     app = sized(390)
     open_page(app, "sayfa-atolye", name)
+    assert app.page.is_visible("#telefonda-yok")
     assert app.page.inner_text("#telefonda-yok") == "Bu bölüm için bilgisayara geçiniz."
     assert app.page.is_hidden(f"#{name}") and app.page.is_hidden("#test-sekmeleri")
     app.page.set_viewport_size({"width": 701, "height": 844})
@@ -181,6 +182,16 @@ def test_phone_hides_buttons_that_lead_to_the_code_editor(sized):
     assert app.page.evaluate(shown) == ["sil"]
     app.page.set_viewport_size({"width": 701, "height": 844})
     assert app.page.evaluate(shown) == ["ac", "editorde-ac", "sil"]
+
+
+def test_phone_has_no_way_into_the_indicator_editor(sized):
+    """G-2240: telefonda gösterge menüsünde "Kendin yap" yok, göstergeler durur; 701 pikselde düğme yerindedir."""
+    app = sized(390)
+    app.page.click("#gostergeler")
+    assert app.page.is_visible("#gosterge-ara") and app.page.is_visible("#gosterge-menusu [data-gosterge]")
+    assert app.page.is_hidden("#gosterge-yaz")
+    app.page.set_viewport_size({"width": 701, "height": 844})
+    assert app.page.is_visible("#gosterge-yaz")
 
 
 def test_phone_drawing_toolbar_stays_inside_the_chart(sized):
