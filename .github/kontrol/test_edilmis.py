@@ -24,6 +24,10 @@ WORKFLOW = "test.yml"
 PAGES = 3  # en yeni 300 çalışma
 WAIT_MINUTES = 30
 PAUSE_SECONDS = 30
+LATE_SECONDS = 120  # aynı anda başlayan çalışma listede biraz geç görünür
+NO_RESULT = ("cancelled", "skipped", "action_required", "stale", "neutral")  # yarıda kalan çalışma içerik hakkında bir şey söylemez
+# Eski işin yeniden çalıştırılması eski kodu en yeni sürüm diye yayımlardı: güncelleme, derleme saatine bakar.
+AGAIN = "yeşil olunca sürümü main dalında yeni bir çalışmayla başlat (bu işi yeniden çalıştırma)."
 
 Api = Callable[[str], dict]
 
@@ -40,12 +44,12 @@ def runs_of(api: Api, repo: str, tree: str) -> list[dict]:
 
 
 def verdict(runs: list[dict]) -> str:
-    """"yesil": biri geçti; "suruyor": geçen yok, biten de olabilir ama biri sürüyor; "kirmizi": hepsi bitti, geçen yok; "yok"."""
+    """"yesil": biri geçti; "suruyor": geçen yok, biten de olabilir ama biri sürüyor; "kirmizi": düştü; "yok": sonuç yok."""
     if any(run.get("conclusion") == "success" for run in runs):
         return "yesil"
     if any(run.get("status") != "completed" for run in runs):
         return "suruyor"
-    return "kirmizi" if runs else "yok"
+    return "kirmizi" if any(run.get("conclusion") not in NO_RESULT for run in runs) else "yok"
 
 
 def check(api: Api, repo: str, tree: str, *, started: bool = False, wait_minutes: float = WAIT_MINUTES,
@@ -59,13 +63,13 @@ def check(api: Api, repo: str, tree: str, *, started: bool = False, wait_minutes
         if state == "yesil":
             return True, "Bu içerik test edildi: " + next(run["html_url"] for run in runs if run.get("conclusion") == "success")
         if state == "suruyor" and started:
-            return True, f"Testler sürüyor: {runs[0]['html_url']}"
-        if state == "kirmizi":
-            return False, f"Bu içeriğin testleri geçmedi: {runs[0]['html_url']}"
-        if state == "yok" and turn * PAUSE_SECONDS >= 120:  # aynı anda başlayan çalışma listede biraz geç görünür
-            return False, ("Bu içerik için Testler hiç çalışmamış. Önce Actions → Testler → Run workflow ile çalıştır, "
-                           "yeşil olunca sürümü yeniden başlat.")
-    return False, f"Testler {wait_minutes:g} dakikada bitmedi; bitince bu işi yeniden çalıştır."
+            return True, "Testler sürüyor: " + next(run["html_url"] for run in runs if run.get("status") != "completed")
+        if state == "kirmizi" and turn * PAUSE_SECONDS >= LATE_SECONDS:
+            return False, "Bu içeriğin testleri geçmedi: " + next(
+                run["html_url"] for run in runs if run.get("conclusion") not in NO_RESULT)
+        if state == "yok" and turn * PAUSE_SECONDS >= LATE_SECONDS:
+            return False, f"Bu içerik için Testler'den sonuç yok. Önce Actions → Testler → Run workflow ile çalıştır; {AGAIN}"
+    return False, f"Testler {wait_minutes:g} dakikada bitmedi; {AGAIN}"
 
 
 def _api(path: str) -> dict:

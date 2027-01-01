@@ -32,16 +32,30 @@ def test_green_run_of_the_same_content_allows_the_release():
     assert decide([run(conclusion="failure"), run(number=7)])[0]  # yeniden çalıştırılıp geçmiş
 
 
-@pytest.mark.parametrize("conclusion", ["failure", "cancelled", "timed_out", "action_required"])
+@pytest.mark.parametrize("conclusion", ["failure", "timed_out"])
 def test_content_whose_tests_did_not_pass_stops_the_release(conclusion):
     allowed, text, waited = decide([run(conclusion=conclusion, number=3), run("b" * 40)])
-    assert not allowed and "geçmedi: https://x/3" in text and waited == 0
+    assert not allowed and "geçmedi: https://x/3" in text and waited == 120
+
+
+@pytest.mark.parametrize("conclusion", ["cancelled", "skipped", "action_required"])
+def test_a_run_that_was_cut_short_says_nothing_about_the_content(conclusion):
+    allowed, text, waited = decide([run(conclusion=conclusion)])
+    assert not allowed and "sonuç yok" in text and waited == 120
+
+
+@pytest.mark.parametrize("conclusion", ["failure", "cancelled"])
+def test_an_older_bad_run_does_not_hide_the_one_that_is_just_starting(conclusion):
+    """Aynı içerik öneride düşmüş ya da iptal edilmiş; ana daldaki çalışma listede birkaç saniye sonra görünür."""
+    old = run(conclusion=conclusion, number=3)
+    assert decide([old], [old], [RUNNING, old], started=True) == (True, "Testler sürüyor: https://x/1", 60)
+    assert decide([old], [RUNNING, old], [run(), old])[0]
 
 
 def test_content_that_was_never_tested_stops_the_release():
     for options in ({}, {"started": True}):
         allowed, text, waited = decide([run("b" * 40), {"head_commit": None}], **options)
-        assert not allowed and "hiç çalışmamış" in text and waited == 120
+        assert not allowed and "sonuç yok" in text and waited == 120
 
 
 def test_running_tests_are_awaited_before_publishing_but_not_before_building():
@@ -50,6 +64,7 @@ def test_running_tests_are_awaited_before_publishing_but_not_before_building():
     assert not decide([RUNNING], [run(conclusion="failure")])[0]
     allowed, text, waited = decide([RUNNING], wait_minutes=5)
     assert not allowed and "5 dakikada bitmedi" in text and waited == 300
+    assert "main dalında yeni" in text  # eski işi yeniden çalıştırmak eski kodu en yeni sürüm diye yayımlardı
 
 
 def test_older_runs_are_found_on_the_next_pages():

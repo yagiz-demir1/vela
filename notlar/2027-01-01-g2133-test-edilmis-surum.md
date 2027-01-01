@@ -8,3 +8,6 @@ kütüphanelerin tam sürümleri.
 ## Karar: commit değil dosya içeriği karşılaştırılır
 Birleştirme yeni commit yapar; dosyalar (git tree) önerideki yeşil çalışmayla aynıysa sonuç geçerlidir. `[skip ci]` ile birleşen
 işlerden sonra sürüm elle başlatılacaksa önce ana dalda Testler çalıştırılmalı: betik bunu hata metninde söyler.
+
+Yarıda kalan (iptal edilmiş) çalışma sonuç sayılmaz; düşmüş eski bir çalışma görülürse yeni başlayan çalışma iki dakika beklenir.
+Durmuş sürüm işini yeniden çalıştırma: eski kodu en yeni sürüm diye yayımlar. `main` dalında yeni çalışma başlat.
