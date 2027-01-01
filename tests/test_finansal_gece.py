@@ -62,7 +62,7 @@ def test_source_asks_long_history_first_then_recent_years():
     source = gece.isyatirim_source(fetch)
     with pytest.raises(LookupError):
         source("THYAO.IS", True)
-    assert min(asked) <= 2026 - gece.LONG_YEARS + 1
+    assert min(asked) <= datetime.now().year - gece.LONG_YEARS + 1
 
 
 def test_run_writes_records_and_skips_fresh_symbols(tmp_path):

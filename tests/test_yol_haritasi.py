@@ -7,6 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TEXT = (ROOT / "docs" / "yol-haritasi.md").read_text(encoding="utf-8")
+ITEMS = {1: 6, 2: 11, 3: 7}  # aşama → madde sayısı; madde eklenir ya da çıkarılırsa burası da değişir
 FIELDS = ("Durum", "Öncelik", "Bağımlılık", "Gerekçe", "Tamamlanma")
 
 
@@ -28,10 +29,9 @@ def test_status_and_priority_use_the_fixed_words():
         assert re.search(r"\*\*Öncelik:\*\* (Yüksek|Orta|Düşük)[.,]", body), number
 
 
-def test_item_numbers_follow_each_other():
-    numbers = re.findall(r"(?m)^### (\d\.\d+) ", TEXT)
-    expected = [f"{phase}.{n}" for phase in "123" for n in range(1, sum(x.startswith(f"{phase}.") for x in numbers) + 1)]
-    assert numbers == expected
+def test_no_item_is_missing_and_numbers_follow_each_other():
+    expected = [f"{phase}.{n}" for phase, count in ITEMS.items() for n in range(1, count + 1)]
+    assert re.findall(r"(?m)^### (\d\.\d+) ", TEXT) == expected
 
 
 def test_files_named_as_evidence_exist():
