@@ -5,7 +5,7 @@ import { examSummary, exams, neighbourExam } from '../../src/vela/web/static/js/
 
 const strong = {
   workshop: true, metrics: { total_return: 1.2, sharpe: 0.9, trades: 12 }, benchmark: { total_return: 0.5, sharpe: 0.5 },
-  lookahead: [], decision: 'final testine hazır', chance: 0.03, trials: 40,
+  lookahead: [], decision: 'aday', chance: 0.03, trials: 40,
   windows: [{ beat: true }, { beat: true }, { beat: false }], cost: { double_cost_bps: 20, excess: 0.7, excess_at_double: 0.6 },
   withoutBest: { trades: 12, total_return: 0.8 }, neighbour: { score: 82, label: 'sağlam' },
   crosses: [{ target: 'SP100', cross: { verdict: 'yayiliyor', beat: 70, tested: 100, share: 0.7 } }], final: null,

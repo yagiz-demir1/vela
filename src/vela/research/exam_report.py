@@ -146,9 +146,18 @@ def _final(step: dict) -> str:
 REASONS = {"sans": _chance, "parametre": _param, "capraz": _cross, "final": _final}
 
 
+def _standing(steps: dict[str, dict]) -> str | None:
+    """Stratejinin adı (G-2192): araştırma sonucu en çok "Aday"dır; "Doğrulandı" yalnız görülmemiş dönemi geçene verilir."""
+    if steps["final"]["status"] == "gecti":
+        return "Durumu: Doğrulandı."
+    if steps["sans"]["status"] == "gecti" and steps["final"]["status"] != "kaldi":
+        return "Durumu: Aday. Doğrulanmış sayılması için finali de geçmesi gerekir."
+    return None
+
+
 def _outcome(steps: dict[str, dict], score: dict, with_final: bool) -> list[str]:
     passed = [NAMES[key] for key in NAMES if steps[key]["status"] == "gecti"]
-    lines = [f"Puanı {score['total']} / 100."]
+    lines = [f"Puanı {score['total']} / 100.", _standing(steps)]
     if passed:
         lines.append(f"Geçtiği adımlar: {' · '.join(passed)}")
     for key, reason in REASONS.items():
