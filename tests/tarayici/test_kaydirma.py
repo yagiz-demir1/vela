@@ -77,6 +77,8 @@ def _workshop_areas(browser, server, size, mix_result=False):
     """Her atölye sayfasında (Geriye dönük testte her kaynakta) sonuç bölümünün ölçüleri."""
     context = browser.new_context(viewport=size, locale="tr-TR")
     context.add_init_script(GUIDE_SEEN_SCRIPT)
+    # Sunucu testler arasında ortaktır: başka testin bıraktığı arama sonucu sayfayı haklı olarak uzatır, ölçü rastgele değişirdi.
+    context.route("**/api/research/sessions", lambda route: route.fulfill(json=[]))
     app = AppPage(context.new_page(), server.url)
     app.open()
     areas = {}
