@@ -194,8 +194,8 @@ _RESULTS = """Reading results.
   the full notes, market regimes, Monte Carlo and yearly returns without testing again (a new test would count as a new trial).
 - bench_... is buy and hold (or the chosen benchmark). p_value compares the Sharpe ratios of this one test.
 - Numbers are fractions: 0.12 = 12%, max_drawdown -0.3 = -30%. total_return is over the whole period.
-- sharpe_test.p_value: is the Sharpe difference to the benchmark more than noise, for this one test. `deflated_sharpe` (detail): how far
-  the Sharpe ratio is above the best expected by luck in that many trials; background only, never a verdict.
+- sharpe_test.p_value: is the Sharpe difference to the benchmark more than noise, for this one test. `deflated_sharpe` (detail): how
+  clearly the Sharpe ratio is above the best expected by luck in that many trials (0-1, 0.5 = equal); background only, never a verdict.
 - `luck_p` / `chance.p` is the only luck verdict (see rule 4), `edge_per_year` the yearly return above buy and hold at equal market risk,
   `walk_forward_windows_beaten` the periods in which it beat buy and hold. decision: "final testine hazır" = passes the luck test,
   "zayıf" = weak, "geleceğe bakıyor" = looks ahead (invalid), "hata" = error, "ölçülemedi" = could not be measured.

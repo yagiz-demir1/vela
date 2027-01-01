@@ -356,7 +356,7 @@ const COMPARED = [
 
 function dsrNote(rows) {
   const trials = Math.max(...rows.map((row) => row.n_trials));
-  return `Deflated Sharpe: Sharpe'ın, deneme sayısı (${trials}) hesaba katılınca şansla beklenen en iyi Sharpe'ı ne kadar aştığı (0–1). Bilgidir, hüküm değil: `
+  return `Deflated Sharpe: Sharpe'ın, deneme sayısı (${trials}) hesaba katılınca şansla beklenen en iyi Sharpe'ı ne kadar net aştığı (0–1; 0,5: ikisi eşit). Bilgidir, hüküm değil: `
     + `hükmü şans testi verir. "–": kayıtta günlük istatistik yok (toplu test ve tarama) ya da karşılaştıracak ikinci kayıt yok.`;
 }
 

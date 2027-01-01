@@ -5617,7 +5617,7 @@
     "Karşılaştır ({})": "Vergleichen ({1})",
     "{} kaydını seç": "Eintrag {1} auswählen",
     "Geçmiş okunamadı: {}": "Verlauf konnte nicht gelesen werden: {1}",
-    "Deflated Sharpe: Sharpe'ın, deneme sayısı ({}) hesaba katılınca şansla beklenen en iyi Sharpe'ı ne kadar aştığı (0–1). Bilgidir, hüküm değil: hükmü şans testi verir. \"–\": kayıtta günlük istatistik yok (toplu test ve tarama) ya da karşılaştıracak ikinci kayıt yok.": "Deflated Sharpe: wie weit die Sharpe-Ratio die beste übertrifft, die bei {1} Versuchen durch Zufall zu erwarten ist (0–1). Zur Information, kein Urteil: Das Urteil gibt der Zufallstest. „–“: Der Eintrag hat keine Tagesstatistik (Batch-Test und Sweep), oder es gibt keinen zweiten Eintrag zum Vergleich.",
+    "Deflated Sharpe: Sharpe'ın, deneme sayısı ({}) hesaba katılınca şansla beklenen en iyi Sharpe'ı ne kadar net aştığı (0–1; 0,5: ikisi eşit). Bilgidir, hüküm değil: hükmü şans testi verir. \"–\": kayıtta günlük istatistik yok (toplu test ve tarama) ya da karşılaştıracak ikinci kayıt yok.": "Deflated Sharpe: wie deutlich die Sharpe-Ratio die beste übertrifft, die bei {1} Versuchen durch Zufall zu erwarten ist (0–1; 0,5: beide gleich). Zur Information, kein Urteil: Das Urteil gibt der Zufallstest. „–“: Der Eintrag hat keine Tagesstatistik (Batch-Test und Sweep), oder es gibt keinen zweiten Eintrag zum Vergleich.",
     "{}: {} varlık": "{1}: {2} Werte",
     "{} kayıt": "{1} Einträge",
     "Pozisyon {} → {}": "Position {1} → {2}",

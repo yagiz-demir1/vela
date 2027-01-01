@@ -5617,7 +5617,7 @@
     "Karşılaştır ({})": "Compare ({1})",
     "{} kaydını seç": "Select record {1}",
     "Geçmiş okunamadı: {}": "Could not read history: {1}",
-    "Deflated Sharpe: Sharpe'ın, deneme sayısı ({}) hesaba katılınca şansla beklenen en iyi Sharpe'ı ne kadar aştığı (0–1). Bilgidir, hüküm değil: hükmü şans testi verir. \"–\": kayıtta günlük istatistik yok (toplu test ve tarama) ya da karşılaştıracak ikinci kayıt yok.": "Deflated Sharpe: how far the Sharpe ratio exceeds the best one expected by luck in {1} trials (0–1). For information, not a verdict: the luck test gives the verdict. \"–\": the record has no daily statistics (batch test and sweep) or there is no second record to compare.",
+    "Deflated Sharpe: Sharpe'ın, deneme sayısı ({}) hesaba katılınca şansla beklenen en iyi Sharpe'ı ne kadar net aştığı (0–1; 0,5: ikisi eşit). Bilgidir, hüküm değil: hükmü şans testi verir. \"–\": kayıtta günlük istatistik yok (toplu test ve tarama) ya da karşılaştıracak ikinci kayıt yok.": "Deflated Sharpe: how clearly the Sharpe ratio exceeds the best one expected by luck in {1} trials (0–1; 0.5: the two are equal). For information, not a verdict: the luck test gives the verdict. \"–\": the record has no daily statistics (batch test and sweep) or there is no second record to compare.",
     "{}: {} varlık": "{1}: {2} assets",
     "{} kayıt": "{1} entries",
     "Pozisyon {} → {}": "Position {1} → {2}",
