@@ -46,7 +46,7 @@ from vela.data import fx_close, market_close, old_prices, pack, parquet_file
 from vela.data.loader import own_days, real_sessions
 from vela.data.atomic import atomic_write_text, atomic_write_with
 from vela.data.history import DEFAULT_START as START, history_start, lacks_early_years
-from vela.data.quality import clean_prices, without_stray_closes
+from vela.data.quality import clean_prices, stray_days, without_stray_closes
 from vela.data.symbols import is_delisted, panel_skip
 
 COLUMNS = ["open", "high", "low", "close", "volume"]
@@ -274,6 +274,7 @@ def run(out_dir: str | Path, symbols: Iterable[str], fetch: Fetch | None = None,
         "symbols": per_symbol,
         "paket": pack_info,
         "eski_fiyat": {"symbols": sorted(spliced), "error": old_error},
+        "duzeltilen_kapanis": {symbol: len(days) for symbol, df in prices.items() if (days := stray_days(symbol, df))},
     }
     atomic_write_text(out_dir / SUMMARY_FILE, json.dumps(summary, ensure_ascii=False, indent=1), newline="")
     return summary
@@ -333,6 +334,10 @@ def report(summary: dict) -> str:
     if any((info := summary.get("eski_fiyat", {})).values()):
         lines.append(f"Eski fiyat (G-990): HATA {info['error']}" if info["error"] else
                      f"Eski fiyat ikinci kaynaktan (G-990): {len(info['symbols'])} sembol")
+    if "duzeltilen_kapanis" in summary:  # G-2128
+        mended = sorted(summary["duzeltilen_kapanis"].items(), key=lambda item: -item[1])
+        lines.append(f"Aralık dışı kapanış düzeltildi: {sum(count for _, count in mended)} gün, {len(mended)} sembol"
+                     + (": " + ", ".join(f"{symbol} {count}" for symbol, count in mended[:10]) if mended else ""))
     noted = [s for s, info in summary["symbols"].items() if info["quality"]]
     lines.append(f"Kalite notu olan sembol: {len(noted)}")
     if "panel" in summary:
