@@ -113,6 +113,8 @@ def test_tracking_detail_compares_live_record_with_backtest(app):
     text = app.page.text_content(".takip-ayrinti")
     assert "Geçmiş test, aynı günler" in text and "canlı sinyal geçmiş testle aynı" in text
     assert "GC=F" in text and "SI=F" in text and "Sanal işlemler" in text
+    rules = app.page.inner_text(".takip-varsayimi")  # G-2153: sayfadaki testin varsayımları
+    assert "nakit faizli" in rules and "piyasa maliyeti" in rules and "tavan/taban" in rules
     values = app.page.locator(".takip-ayrinti .kart .deger").all_inner_texts()
     assert values[0] == values[1] != "–" and values[3] == "0 / 40"
     app.page.wait_for_selector('#acik-takipler tr[data-takip] td:nth-child(4):text-is("20")')  # tablo da aynı gün sayısında

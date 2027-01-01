@@ -67,6 +67,12 @@ export function getAssumptions() {
   return rest;
 }
 
+/** Geriye dönük test sayfasının maliyeti ve varsayımları: arama ve "Takibe al" (G-2153) aynısını gönderir. */
+export function researchSettings() {
+  const cost = Number.parseFloat($('arastirma-maliyet').value);
+  return { cost_bps: Number.isFinite(cost) && cost >= 0 ? cost : 10, assumptions: getAssumptions() };
+}
+
 /** G-341: tek testin karşılaştırması: 'hold' (al-tut), 'index' (piyasanın endeksi) ya da 'cash' (politika faizi). */
 export function getBenchmark() {
   return current.benchmark;

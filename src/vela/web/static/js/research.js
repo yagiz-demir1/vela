@@ -10,7 +10,7 @@ import {
 import { bindPageButton, onPageChange, showPage } from './pages.js';
 import { beats, percent, decimal, isoDay, tone } from './format.js';
 import { $, element, messageRow, splitDataWarning, statusItem, tipMark, warningSign } from './dom.js';
-import { getAssumptions, assumptionsLabel } from './assumptions.js';
+import { researchSettings, assumptionsLabel } from './assumptions.js';
 import { EXAMPLE_GROUPS, OWN_CODE_EXAMPLES } from './own-code-examples.js';
 import { historySummary } from './history-detail.js';
 import { sentFields, showSent } from './sent-test.js';
@@ -571,13 +571,11 @@ function ideasRequest(wish) {
 }
 
 function testSettings() {
-  const cost = Number.parseFloat($('arastirma-maliyet').value);
   return {
     ...universeRequest(), // G-570: liste ya da elle seçilen hisseler
     timeframe: chosenBar(), // G-1712
-    cost_bps: Number.isFinite(cost) && cost >= 0 ? cost : 10,
     ...($('arastirma-baslangic').value && { start: $('arastirma-baslangic').value }), // G-1037
-    assumptions: getAssumptions(), // G-123: strateji paneliyle aynı varsayımlar ("⚙")
+    ...researchSettings(), // G-123: strateji paneliyle aynı varsayımlar ("⚙")
   };
 }
 
