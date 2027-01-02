@@ -9,6 +9,7 @@
 - "En iyi 5 işlem olmasaydı": ertesi açılışta işlemde nakit de fiyat ve kurla aynı aralıktadır (`filled_cash`); saatlik testte de.
 - "Eski veri": yönü sırayla yazan kod (`@strateji("A", {}, "kisa")`) bulunur; `emir` ve katmanların başka adla kullanımı izlenir.
 
-Karar: 9c754a2 (#850) `_STAMPED`'e eklenmedi. Yayımlanmadı ve ana sonuç aynı; yalnız işlem başına maliyet ve sembol satırları biraz farklı.
+Karar: 9c754a2 (#850) `_STAMPED`'e eklenmedi. Ana sonuç (getiri, Sharpe, düşüş) aynı; yalnız işlem başına
+maliyet ve sembol satırları biraz farklı, kayda etiket gerektirmez.
 
 Testler: `tests/test_short_currency.py`, `tests/test_sonuc_etiketi.py` (düzeltmeden önce 8'i düştü).
