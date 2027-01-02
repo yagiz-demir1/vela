@@ -123,19 +123,31 @@ export const mayBeOpen = (time, timeframe, now = Date.now() / 1000) => now < per
 /** İşaretin yanında göstergenin kısa adı; grafikte tek gösterge işaret veriyorsa yazılmaz. */
 export const shortName = (def) => def.name.toUpperCase().replaceAll('_', ' ');
 
-/**
- * Lightweight Charts işaretleri. `withText` kapalıyken (çok mum görünürken) yalnız ok kalır, yazılar üst üste binmez.
- * `lastOpen`: son mum kapanmadı, işareti soluk ve soru işaretli.
- */
-export function toMarkers(found, times, { name = '', withText = true, lastOpen = false, words = ['AL', 'SAT'] } = {}) {
+/** Etiketler: mumun sırası, yönü ve yazısı. `lastOpen`: son mum kapanmadı, işareti soluk ve soru işaretli. */
+export function toMarks(found, count, { name = '', lastOpen = false, words = ['AL', 'SAT'] } = {}) {
   return found.map(({ index, side }) => {
-    const unsure = lastOpen && index === times.length - 1;
-    const color = side > 0 ? UP_COLOR : DOWN_COLOR;
-    const text = `${name ? `${name} ` : ''}${side > 0 ? words[0] : words[1]}${unsure ? '?' : ''}`;
-    return {
-      time: times[index], position: side > 0 ? 'belowBar' : 'aboveBar', shape: side > 0 ? 'arrowUp' : 'arrowDown',
-      color: unsure ? withAlpha(color, 0.5) : color, ...(withText ? { text } : {}),
-    };
+    const unsure = lastOpen && index === count - 1;
+    return { index, side, unsure, text: `${name ? `${name} ` : ''}${side > 0 ? words[0] : words[1]}${unsure ? '?' : ''}` };
+  });
+}
+
+/**
+ * Her mumda grafiğin dolu olan fiyat aralığı: mum ve üstündeki gösterge çizgileri (`lines`: [satırlar, sütunlar]).
+ * Mumdan, mumun boyunun iki katı ve fiyatın %3'ünden uzak çizgi sayılmaz: etiketi gereksiz uzağa iter.
+ */
+export function occupied(bars, lines) {
+  return bars.map((bar, i) => {
+    let { low, high } = bar;
+    const far = Math.max(2 * (bar.high - bar.low), Math.abs(bar.close) * 0.03);
+    for (const [rows, columns] of lines) {
+      for (const column of columns ?? []) {
+        const value = rows[i]?.[column];
+        if (!Number.isFinite(value) || value < bar.low - far || value > bar.high + far) continue;
+        low = Math.min(low, value);
+        high = Math.max(high, value);
+      }
+    }
+    return { low, high };
   });
 }
 

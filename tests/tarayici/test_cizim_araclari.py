@@ -713,61 +713,38 @@ def test_volume_profile_goes_back_to_the_left(app):
     assert app.problems == []
 
 
-def column_pixels(app):
-    """Fiyat ekseninin tuvallerinde profil çubuğu renginde piksel sayısı."""
-    return app.page.evaluate("""() => {
-      let found = 0;
-      const box = document.getElementById('grafik').getBoundingClientRect();
-      for (const canvas of document.querySelectorAll('#grafik canvas')) {
-        const place = canvas.getBoundingClientRect();
-        if (!canvas.width || place.left < box.left + box.width / 2) continue;
-        const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
-        for (let i = 0; i < data.length; i += 4) {
-          if (data[i + 3] > 80 && Math.abs(data[i] - data[i + 1]) > 40) found += 1;
-        }
-      }
-      return found;
-    }""")
-
-
-def chart_width(app):
-    """Mumların çizildiği alanın genişliği (eksen hariç)."""
-    return app.page.evaluate("""() => Math.max(...[...document.querySelectorAll('#grafik canvas')]
-      .filter((c) => c.getBoundingClientRect().left < 200 + document.getElementById('grafik').getBoundingClientRect().left)
-      .map((c) => c.clientWidth))""")
-
-
-def test_volume_profile_moves_off_the_candles(app):
-    """G-2340: profil fiyat ekseninin yanındaki sütuna taşınır; mumların üstünde çubuk kalmaz, geri dönünce sütun kapanır."""
+def test_volume_profile_moves_to_the_right_of_the_last_candle(app):
+    """G-2340, yalnız çapalı profil: çubuklar son mumun sağındaki boşlukta başlar, mumların üstünde çubuk kalmaz; yenilemede yeri korunur."""
     app.open()
     pick(app, "hacim-aralik")
     click(app, 300, 250)
     click(app, 600, 260)
     wait_count(app, 1)
-    wide, over_candles = chart_width(app), bar_pixels(app, 306)
+    assert app.page.locator("[data-profil-yonu]:visible").count() == 2  # sabit aralıkta bu yer yok
+    app.page.keyboard.press("Delete")
+    wait_count(app, 0)
+    pick(app, "hacim-capa")
+    click(app, 300, 250)
+    wait_count(app, 1)
+    width = app.page.evaluate("() => document.querySelector('#grafik canvas').clientWidth")
+    before, over_candles = bar_pixels(app, width - 150), bar_pixels(app, 330)
     assert over_candles > 0
-    app.page.click("[data-profil-yonu=eksen]")
-    [drawing] = wait_saved(app, lambda d: d[0].get("side") == "eksen", 1)
-    app._wait("(id) => JSON.parse(document.getElementById('grafik').dataset.hacimProfilleri)[id].yon === 'eksen'",
-              drawing["id"], 10_000, "Profil sütuna taşınmadı")
-    app.page.wait_for_timeout(300)
-    assert chart_width(app) <= wide - 80
-    assert bar_pixels(app, 306) < over_candles / 4
-    assert column_pixels(app) > 2000
+    app.page.click("[data-profil-yonu=son]")
+    [drawing] = wait_saved(app, lambda d: d[0].get("side") == "son", 1)
+    for _ in range(2):
+        app._wait("(id) => JSON.parse(document.getElementById('grafik').dataset.hacimProfilleri)[id]?.yon === 'son'",
+                  drawing["id"], 10_000, "Profil son mumun sağına taşınmadı")
+        app.page.wait_for_timeout(300)
+        assert bar_pixels(app, 330) < over_candles / 4
+        assert bar_pixels(app, width - 150) > before + 100
+        app.page.reload()
+        app.wait_until_ready()
 
-    # Sütundaki profile tıklamak onu yeniden seçer; yenilemede yeri korunur.
-    app.page.keyboard.press("Escape")
-    app._wait("() => document.getElementById('grafik').dataset.seciliCizim === ''", None, 5_000, "Seçim kalkmadı")
-    app.page.reload()
-    app.wait_until_ready()
-    assert profiles(app, 1)[drawing["id"]]["yon"] == "eksen"
+    # Çubuklara tıklamak profili seçer.
     app.page.wait_for_timeout(300)
-    box = app.page.locator("#grafik").bounding_box()
-    app.page.mouse.click(box["x"] + box["width"] - 12, box["y"] + box["height"] * 0.45)
+    click(app, width - 130, app.page.locator("#grafik").bounding_box()["height"] * 0.45)
     app._wait("(id) => document.getElementById('grafik').dataset.seciliCizim === id", drawing["id"], 5_000,
-              "Sütundaki profil seçilmedi")
+              "Çubuklara tıklayınca profil seçilmedi")
     app.page.click("[data-profil-yonu=sol]")
     wait_saved(app, lambda d: "side" not in d[0], 1)
-    app.page.wait_for_timeout(300)
-    assert chart_width(app) >= wide - 2
     assert app.problems == []

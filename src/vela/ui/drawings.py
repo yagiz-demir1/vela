@@ -16,7 +16,7 @@ mumdan son muma kadar). Profil kaydedilmez; tarayıcıda mumlardan hesaplanır.
 08.12 (Yağız): isteğe bağlı çizgi türü `style` ("duz", "kesik", "noktali"; yoksa aracın varsayılanı) ve
 saydamlık `opacity` (0.25, 0.5, 0.75, 1; yoksa 1).
 12.12 (Yağız): hacim profillerinde isteğe bağlı satır (çubuk) sayısı `rows` (10–200 tam sayı; yoksa 24).
-G-2181: hacim profilinin yeri `side` ("sol", "sag", G-2340: "eksen", fiyat ekseninin yanında; yoksa sol).
+G-2181: hacim profilinin yeri `side` ("sol", "sag", G-2340: yalnız çapalıda "son", son mumun sağında; yoksa sol).
 
 Noktalar mumun zamanına ve serbest fiyata bağlıdır; böylece çizim başka zaman diliminde de aynı yerde durur.
 """
@@ -41,7 +41,7 @@ WIDTHS = (1, 2, 3, 4)
 STYLES = ("duz", "kesik", "noktali")
 OPACITIES = (0.25, 0.5, 0.75, 1)
 VOLUME_TYPES = ("hacim-aralik", "hacim-capa")
-SIDES = ("sol", "sag", "eksen")
+SIDES = ("sol", "sag", "son")
 MIN_ROWS, MAX_ROWS = 10, 200
 MAX_TEXT = 200
 MAX_DRAWINGS = 500
@@ -124,6 +124,8 @@ def validate_drawing(drawing) -> dict:
             raise ValueError(f"{kind} çiziminde kenar (side) olamaz.")
         if drawing["side"] not in SIDES:
             raise ValueError(f"Kenar {', '.join(SIDES)} olmalı: {drawing['side']!r}")
+        if drawing["side"] == "son" and kind != "hacim-capa":
+            raise ValueError("Son mumun sağı (side: son) yalnız çapalı hacim profilinde olur.")
         clean["side"] = drawing["side"]
     if kind == "metin":
         text = drawing.get("text")
