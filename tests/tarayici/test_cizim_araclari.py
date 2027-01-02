@@ -714,7 +714,7 @@ def test_volume_profile_goes_back_to_the_left(app):
 
 
 def test_volume_profile_moves_to_the_right_of_the_last_candle(app):
-    """G-2340, yalnız çapalı profil: çubuklar son mumun sağındaki boşlukta başlar, mumların üstünde çubuk kalmaz; yenilemede yeri korunur."""
+    """G-2340, yalnız çapalı profil: çubuklar son mumun sağındaki boşlukta durur, mumların üstünde çubuk kalmaz; yenilemede yeri korunur."""
     app.open()
     pick(app, "hacim-aralik")
     click(app, 300, 250)
@@ -727,7 +727,7 @@ def test_volume_profile_moves_to_the_right_of_the_last_candle(app):
     click(app, 300, 250)
     wait_count(app, 1)
     width = app.page.evaluate("() => document.querySelector('#grafik canvas').clientWidth")
-    before, over_candles = bar_pixels(app, width - 150), bar_pixels(app, 330)
+    before, over_candles = bar_pixels(app, width - 70), bar_pixels(app, 330)
     assert over_candles > 0
     app.page.click("[data-profil-yonu=son]")
     [drawing] = wait_saved(app, lambda d: d[0].get("side") == "son", 1)
@@ -736,7 +736,7 @@ def test_volume_profile_moves_to_the_right_of_the_last_candle(app):
                   drawing["id"], 10_000, "Profil son mumun sağına taşınmadı")
         app.page.wait_for_timeout(300)
         assert bar_pixels(app, 330) < over_candles / 4
-        assert bar_pixels(app, width - 150) > before + 100
+        assert bar_pixels(app, width - 70) > max(before + 100, 2 * bar_pixels(app, width - 150))  # sağdan mumlara doğru uzar
         app.page.reload()
         app.wait_until_ready()
 
