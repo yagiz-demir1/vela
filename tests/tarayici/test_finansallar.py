@@ -507,6 +507,10 @@ def test_financials_source_note(app):
     assert app.problems == []
 
 
+# G-2329: grafikteki F/K (sahte fiyat × 1,38 mlr pay ÷ son 4 çeyreğin kârı); kaynağın hazır oranı 4,1 yazılmaz
+PE = {"PGSUS.IS": "2,29", "ortanca": "1,21"}
+
+
 def test_peer_comparison(app):
     """G-204: Karşılaştır düğmesi aynı pazar ve sektördeki şirketleri tabloya koyar; sembol eklenip çıkarılır."""
     own_currency(app)
@@ -527,9 +531,9 @@ def test_peer_comparison(app):
     headers = app.page.locator("#karsilastirma-tablo th").all_inner_texts()
     assert headers[:3] == ["Şirket", "Piyasa değeri↓", "F/K"]
     first = rows.nth(1).locator("td").all_inner_texts()
-    assert first[1:3] == ["404 mr ₺", "4,1"]
+    assert first[1:3] == ["404 mr ₺", PE["PGSUS.IS"]]
     median = rows.nth(4).locator("td").all_inner_texts()
-    assert median[0] == "Benzerlerin ortancası" and median[2] == "4,1"
+    assert median[0] == "Benzerlerin ortancası" and median[2] == PE["ortanca"]
 
     # Sembol ekleme: bilinmeyen, hisse olmayan ve geçerli.
     app.page.fill("#karsilastirma-ekle", "YOKBU")
@@ -742,7 +746,7 @@ def test_refresh_keeps_the_reading_place_and_fills_the_peers(app):
     assert app.page.evaluate("document.getElementById('finansal-tablo').parentElement.scrollLeft") == 120
     fresh["peers"] = True
     app._wait("() => !document.getElementById('karsilastirma-mesaj').textContent", None, 25_000, "Benzerler yenilenmedi")
-    assert app.page.locator("#karsilastirma-tablo tr[data-sembol='PGSUS.IS'] td").nth(2).inner_text() == "4,1"
+    assert app.page.locator("#karsilastirma-tablo tr[data-sembol='PGSUS.IS'] td").nth(2).inner_text() == PE["PGSUS.IS"]
     assert app.problems == []
 
 
@@ -842,4 +846,19 @@ def test_compare_button_sits_next_to_the_peer_heading(app):
         assert box["x"] >= 0 and box["x"] + box["width"] <= width, (width, box)
         section = app.page.locator("#finansallar").bounding_box()
         assert box["x"] + box["width"] <= section["x"] + section["width"], (width, box, section)  # bölüm içinde
+    assert app.problems == []
+
+
+def test_pe_waits_for_the_chart_instead_of_showing_the_ratio_of_the_source(app):
+    """G-2329: geçmiş inerken kaynağın farklı hesaplanmış oranı (4,1) yazılıp sonra değişmez; zararda da o yazılmaz."""
+    waiting = []
+    app.page.route("**/api/financials/history?*", lambda route: waiting.append(route))
+    app.open("#THYAO.IS/finansallar")
+    app.page.wait_for_selector("#finansal-tablo tbody tr")
+    assert figures(app)["F/K"] == "…"
+    history = waiting[0].fetch().json()
+    history["series"]["fk"][-1], history["series"]["net_income"][-1] = None, -5e9
+    waiting[0].fulfill(json=history)
+    wait_charts(app)
+    assert figures(app)["F/K"] == "–"
     assert app.problems == []

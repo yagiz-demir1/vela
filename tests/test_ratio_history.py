@@ -122,3 +122,41 @@ def test_two_requests_at_once_download_the_statements_once(tmp_path):
         results = list(pool.map(lambda _: pit.load("GARAN.IS", cache_dir=tmp_path, source=slow), range(2)))
     assert len(calls) == 1
     assert len(results[0]["records"]) == len(results[1]["records"]) > 0
+
+
+# ---------- G-2329: F/K her sayfada grafikteki hesap ----------
+
+def profitable(symbol, first):
+    tables = quarter_tables()
+    tables["income_quarterly"].loc["Net Income"] = 15.0
+    return tables, []
+
+
+def page_client(tmp_path, pit_source):
+    from test_fundamentals import full_source
+
+    def statements(symbol):
+        found = full_source()(symbol)
+        return {**found, "info": {**found["info"], "trailingPE": 99.0}}
+    return TestClient(create_app(source=lambda *args, **options: prices_frame(), store_root=tmp_path,
+                                 financials_source=statements, fundamentals_pit_source=pit_source))
+
+
+def test_company_table_and_peers_use_the_pe_of_the_chart(tmp_path):
+    api = page_client(tmp_path, profitable)
+    chart = api.get("/api/financials/history", params={"symbol": "GARAN.IS"}).json()["series"]["fk"][-1]
+    shown = api.get("/api/financials", params={"symbol": "GARAN.IS", "grafik_fk": True}).json()["stats"]["pe"]
+    assert chart is not None and shown == pytest.approx(chart, rel=1e-4) and shown != 99.0
+    rows = api.get("/api/financials/peers", params={"symbol": "GARAN.IS"}).json()["rows"]
+    assert len(rows) > 1 and all(row["stats"]["pe"] == pytest.approx(chart, rel=1e-4) for row in rows)
+
+
+def test_a_loss_has_no_pe_and_an_unknown_record_keeps_the_source(tmp_path):
+    def missing(symbol, first):
+        raise OSError("kaynak yok")
+
+    loss = page_client(tmp_path / "zarar", lambda symbol, first: (quarter_tables(), []))  # son 4 çeyrek eksi
+    unknown = page_client(tmp_path / "yok", missing)
+    ask = {"symbol": "GARAN.IS", "grafik_fk": True}
+    assert loss.get("/api/financials", params=ask).json()["stats"]["pe"] is None
+    assert unknown.get("/api/financials", params=ask).json()["stats"]["pe"] == 99.0
