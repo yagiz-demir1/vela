@@ -614,7 +614,7 @@ def test_indicator_window_is_large_with_a_category_list(app):
     app.page.wait_for_function("() => document.querySelector('.gm-kategori.active') === document.querySelector('.gm-yan').lastElementChild")
     # Aramada eşleşmesi olmayan kategori soldan da gizlenir, sayılar eşleşenleri gösterir.
     app.page.fill("#gosterge-ara", "süper")
-    assert sides.count() == 1
+    assert sides.count() == 2  # Trend ve G-2356: "Supertrend + ADX" ikilisi
     assert sides.first.locator(".gm-sayi").inner_text() == "2"
     app.page.fill("#gosterge-ara", "")
     assert sides.count() == groups.count() >= 10
@@ -753,3 +753,52 @@ def test_eighth_indicator_pack_is_in_the_menu_draws_and_gives_signals(app):
     app.page.click("#gosterge-ayar-tamam")
     app.page.wait_for_function("() => Number(document.getElementById('grafik').dataset.alSat) > 0")
     assert app.problems == []
+
+
+def pick_pair(app, title):
+    app.page.click("#gostergeler")
+    app.page.click(f'#gosterge-menusu button[data-ikili="{title}"]')
+    app.page.wait_for_selector("#gosterge-menusu", state="hidden")
+
+
+def saved_windows(app):
+    return app.page.evaluate("() => JSON.parse(localStorage.getItem('vela.gostergeler') || '[]')"
+                             ".map((i) => [i.name, i.params.window ?? null])")
+
+
+def test_ready_pairs_add_both_indicators_in_one_click(app):
+    """G-2356: pencerenin son bölümü; ikisi birden gelir, grafikteki ikinci kez eklenmez, sığmayan hiç eklenmez."""
+    app.open()
+    app.page.click("#gostergeler")
+    assert "Hazır ikililer" in app.page.locator("#gosterge-menusu .gm-kategori").last.inner_text()
+    app.page.fill("#gosterge-ara", "mfi")
+    shown = app.page.locator("#gosterge-menusu button[data-ikili]:visible")
+    assert shown.all_inner_texts() == ["CMF + MFI", "RSI + MFI"]
+    app.page.click('#gosterge-menusu button[data-ikili="CMF + MFI"]')
+    app.page.wait_for_function("() => document.getElementById('gosterge-listesi').innerText.includes('MFI')")
+    assert saved_windows(app) == [["cmf", 20], ["mfi", 14]]
+
+    pick_pair(app, "RSI + MFI")  # MFI zaten var
+    app.page.wait_for_function("() => JSON.parse(localStorage.getItem('vela.gostergeler')).length === 3")
+    pick_pair(app, "SMA 50 + SMA 200")
+    app.page.wait_for_function("() => JSON.parse(localStorage.getItem('vela.gostergeler')).length === 5")
+    assert saved_windows(app)[2:] == [["rsi", 14], ["sma", 50], ["sma", 200]]
+    pick_pair(app, "RSI + MFI")
+    app.page.wait_for_function("() => document.body.innerText.includes('RSI + MFI zaten grafikte.')")
+
+    pick_pair(app, "MACD + OBV")  # alt bölmeler: 5
+    app.page.wait_for_function("() => JSON.parse(localStorage.getItem('vela.gostergeler')).length === 7")
+    pick_pair(app, "MACD + Stokastik")  # 6
+    app.page.wait_for_function("() => JSON.parse(localStorage.getItem('vela.gostergeler')).length === 8")
+    pick_pair(app, "Supertrend + ADX")
+    app.page.wait_for_function("() => document.body.innerText.includes('en fazla 6 olabilir')")
+    assert len(saved_windows(app)) == 8  # Supertrend tek başına da gelmedi
+    assert app.problems == []
+
+
+def test_every_indicator_of_a_ready_pair_exists(app):
+    """G-2356: gösterge adı değişirse ikili sessizce kaybolmasın."""
+    app.open()
+    app.page.click("#gostergeler")
+    total = app.page.evaluate("() => import('/static/js/indicator-pairs.js').then((m) => m.INDICATOR_PAIRS.length)")
+    assert app.page.locator("#gosterge-menusu button[data-ikili]").count() == total

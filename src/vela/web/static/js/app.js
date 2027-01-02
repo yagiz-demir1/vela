@@ -68,9 +68,7 @@ import { setupSettings, setupWaitingUpdate, versionText } from './settings.js';
 import { setupGuide } from './guide.js';
 import { setupErrorReporting } from './error-report.js';
 import { onPageChange, currentPage, showPage, bindWorkshopButton, bindGroupButton, bindPageButton, bindWorkspaceSwitch } from './pages.js';
-import { reloadBaskets, setupBasketPage, symbolsArrived } from './basket.js';
-import { historySymbolsArrived, setupBasketHistoryPage } from './basket-history.js';
-import { holdingsArrived, holdingsSymbolsArrived, setupHoldingsPage } from './holdings.js';
+import { longTermArrived, longTermSymbolsArrived, setupLongTermPages } from './long-term-pages.js';
 import { rememberScreen, startScreen } from './start-screen.js';
 import { chartTheme, themedChart } from './theme.js';
 import { locale } from './i18n.js';
@@ -141,8 +139,7 @@ const drawings = setupDrawings({
 // yenilenmeli, buna kullanıcı karar verir (yarım kalan işi kaybolmasın).
 function showArrived(items) {
   if (items.some(([kind]) => kind === 'liste')) reloadUserLists();
-  if (items.some(([kind]) => kind === 'sepet')) reloadBaskets();
-  if (items.some(([kind]) => kind === 'alim' || kind === 'sepet')) holdingsArrived();
+  longTermArrived(items);
   if (items.some(([kind]) => kind === 'alarm')) reloadAlarms();
   const codes = items.filter(([kind]) => kind === 'gosterge').map(([, key]) => key);
   if (codes.length) {
@@ -231,7 +228,7 @@ const replay = setupBarReplay({
 volumeSeries.attachPrimitive(replay.layer);
 
 function onChartSettings(settings, what) {
-  const [was, old] = [state.brick > 0, chartSettings];
+  const [was, old] = [chartSettings.type === 'renko', chartSettings]; // hiç tuğla çıkmamış olabilir
   chartSettings = settings;
   showLastLines(settings.lastLines);
   if (what === 'currency' || was !== (settings.type === 'renko') || (was && old.brick !== settings.brick)) {
@@ -467,9 +464,7 @@ async function start() {
   bindGroupButton('haberler'); // 07.12: Haberler başlığı (ekonomik takvim)
   bindGroupButton('piyasa'); // 08.12: Piyasa bakışı başlığı (genel bakış, ısı haritası, sektör gezgini, veri sağlığı)
   bindWorkspaceSwitch(); // G-2311: Strateji | Uzun Vade
-  setupBasketPage({ getSymbols: () => state.bySymbol }); // G-2312: Uzun Vade → Sepet
-  setupHoldingsPage({ getSymbols: () => state.bySymbol }); // G-2323: Uzun Vade → Takip
-  setupBasketHistoryPage({ getSymbols: () => state.bySymbol }); // G-2318: Uzun Vade → Geçmiş
+  setupLongTermPages(() => state.bySymbol); // G-2312, G-2318, G-2323: Sepet, Geçmiş, Takip
   bindGroupButton('tarama'); // G-930: Tarama ve Analiz başlığı (tarayıcı, faktör testleri, analiz)
   for (const name of ['teknik-analiz', 'temel-analiz']) bindPageButton(name); // G-2280: "Yakında"
   setupAlarmsPage(); // 06.12: alarmlar
@@ -501,9 +496,7 @@ async function start() {
     const symbols = await fetchSymbols().catch(() => []);
     state.symbols = symbols || [];
     state.bySymbol = new Map(state.symbols.map((s) => [s.symbol, s]));
-    symbolsArrived();
-    historySymbolsArrived();
-    holdingsSymbolsArrived();
+    longTermSymbolsArrived();
     setupSymbolWindow(() => state.symbols, selectSymbol); // G-1840: bölümlü sembol penceresi
     compared = setupChartCompare({ chart, settings: () => chartSettings,
       onAxis: () => candleSeries.applyOptions({ priceFormat: priceFormat() }) }); // G-2343

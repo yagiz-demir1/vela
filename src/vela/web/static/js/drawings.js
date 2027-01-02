@@ -275,8 +275,8 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   function computeProfile(shape, drawing, points, anchored) {
     const from = drawing.points[0].time;
     const rows = clampRows(drawing.rows ?? (drawing.id === '__onizleme' ? state.rows : PROFILE_ROWS.default));
-    const start = state.bars.find((bar) => bar.time === from)?.source ?? from; // tuğlanın mumu
-    const profile = volumeProfile(state.candles, start, anchored ? Infinity : drawing.points[1].time, rows);
+    const candleOf = (time) => state.bars.find((bar) => bar.time === time)?.source ?? time; // tuğlanın mumu
+    const profile = volumeProfile(state.candles, candleOf(from), anchored ? Infinity : candleOf(drawing.points[1].time), rows);
     const lastX = timeScale().logicalToCoordinate(state.bars.length - 1);
     const left = anchored ? points[0].x : Math.min(points[0].x, points[1].x);
     const right = anchored ? Math.max(lastX ?? left, left) : Math.max(points[0].x, points[1].x);

@@ -19,6 +19,7 @@ const ICONS = {
   'Tahvil getirisi ve petrol': 'M9 2c3 4 5 6 5 9a5 5 0 01-10 0c0-3 2-5 5-9z',
   'Finansal oranlar': 'M4 2h10v14H4zM7 6h4M7 9h4M7 12h4',
   Makro: 'M2 7l7-4 7 4M4 8v6M9 8v6M14 8v6M2 16h14',
+  'Hazır ikililer': 'M7 5a4 4 0 100 8 4 4 0 000-8zM11 5a4 4 0 110 8 4 4 0 010-8z',
   'Diğer': 'M4 9h.01M9 9h.01M14 9h.01',
 };
 

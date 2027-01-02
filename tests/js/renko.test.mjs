@@ -1,6 +1,7 @@
 // G-2354: Renko tuğlaları (renko.js, node --test).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { oncePerPeriod } from '../../src/vela/web/static/js/indicator-style.js';
 import { brickSize, candlesSoFar, chartBars, onBricks, renkoBars } from '../../src/vela/web/static/js/renko.js';
 
 const DAY = 86400;
@@ -36,6 +37,7 @@ test('tuğla boyu ATR kadardır ve yuvarlaktır; küçük fiyatta da çalışır
   const small = Array(20).fill({ high: 0.00212, low: 0.00201, close: 0.0021 });
   assert.equal(brickSize(small), 0.0001);
   assert.equal(brickSize([]), 0);
+  assert.equal(brickSize(candles(100, ...Array(14).fill(200))), 10); // 14 mumluk pencerenin ilk mumundaki boşluk da sayılır
 });
 
 test('kapanmamış son mum tuğla çıkarmaz; öteki türlerde mumlar aynen durur', () => {
@@ -56,4 +58,11 @@ test('gösterge değeri tuğlayı oluşturan mumundur; olay yalnız ilk tuğlada
   const replay = { bars: bricks.slice(0, 2), allBars: bricks, candles: list, brick: 2 };
   assert.equal(candlesSoFar(replay).length, 2);
   assert.equal(candlesSoFar({ ...replay, allBars: null }).length, 4);
+});
+
+test('üst dilimin olayı, dönemin ilk mumu tuğla çıkarmasa da bir kez görünür', () => {
+  const list = candles(10, 10, 10, 10.5, 14, 18);
+  const rows = list.map((bar) => ({ time: bar.time, nr7: 1 }));
+  const shown = oncePerPeriod(onBricks(rows, renkoBars(list, 2)), '1mo').filter((row) => row.nr7);
+  assert.equal(shown.length, 1);
 });

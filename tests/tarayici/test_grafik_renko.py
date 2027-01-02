@@ -18,6 +18,7 @@ def choose(app, selector, value):
     with app.page.expect_response(lambda r: "/api/candles" in r.url):
         app.page.select_option(selector, value)
     app.page.keyboard.press("Escape")
+    app._wait("async () => (await import('/static/js/state.js')).state.barsReady", None, 10_000, "mumlar gelmedi")
     settle(app)
 
 

@@ -11,8 +11,9 @@ const ATR_BARS = 14;
 
 /** Tuğla boyu: son 14 mumun ortalama gerçek aralığı (ATR) × kat, yuvarlak sayıya çekilmiş. Hesaplanamazsa 0. */
 export function brickSize(candles, factor = 1) {
-  const ranges = candles.slice(-ATR_BARS).map((bar, i, list) => {
-    const before = list[i - 1]?.close ?? bar.close;
+  const start = Math.max(0, candles.length - ATR_BARS);
+  const ranges = candles.slice(start).map((bar, i) => {
+    const before = candles[start + i - 1]?.close ?? bar.close;
     return Math.max(bar.high, before) - Math.min(bar.low, before);
   });
   const raw = (ranges.reduce((sum, range) => sum + range, 0) / ranges.length) * factor;

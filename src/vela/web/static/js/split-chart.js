@@ -50,8 +50,9 @@ export function setupSplitChart({ main, mainSeries, settings, pickSymbol, onMain
   const decimals = () => convertedDecimals(priceDecimals(info()?.asset_class), currency(), all.at(-1)?.close);
   /** Tekrar oynatma: ana grafiğin son görünen ve ilk gizli mumu; oynatma yoksa ya da sona geldiyse null. */
   const cut = () => {
-    const next = state.allBars?.[state.bars.length];
-    return next ? { last: state.bars.at(-1).source ?? state.bars.at(-1).time, next: next.time, timeframe: state.timeframe } : null;
+    if (!state.allBars?.[state.bars.length]) return null;
+    const last = state.bars.at(-1).source ?? state.bars.at(-1).time; // Renko: bir mumun birkaç tuğlası olabilir
+    return { last, next: state.candles.find((bar) => bar.time > last)?.time ?? Infinity, timeframe: state.timeframe };
   };
 
   function save() {

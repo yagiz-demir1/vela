@@ -58,6 +58,7 @@ export const TOPICS = [
     covers: ['pencere:gosterge-ayarlari', 'pencere:gosterge-editoru'],
     text: [
       '"Göstergeler" menüsünden gösterge eklersin; faiz ve enflasyon serileri de buradadır.',
+      '"Hazır ikililer" bölümü birlikte kullanılan iki göstergeyi tek tıkla ekler; grafikte olanı ikinci kez eklemez.',
       'Piyasanın geneli: endeks hisselerinin yüzde kaçı yükselişte, VIX ve getiri eğrisi. Genişlik bir gün geriden gelir.',
       'Fiyat yapısı: kapanışın mumdaki yeri, tepe ve dip kırılımları, dolmamış boşluklar, TD sayımı.',
       'Seviyeler: hacim profilinin POC’si, Fibonacci, Camarilla ve CPR koşul kurarken de seçilir; tepe ve dip onaylanınca kullanılır.',

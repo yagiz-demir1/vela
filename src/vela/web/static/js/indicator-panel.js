@@ -20,6 +20,7 @@ import {
 import { signalLayer } from './signal-layer.js';
 import { signalRuns, stripLayer, stripMargin } from './signal-strip.js';
 import { buildIndicatorWindow } from './indicator-menu.js';
+import { INDICATOR_PAIRS, pairParts } from './indicator-pairs.js';
 import { SOURCE_TIMEFRAMES, isHigherTimeframe } from './timeframes.js';
 import { t } from './i18n.js';
 import { onBricks } from './renko.js';
@@ -286,30 +287,57 @@ function sameIndicator(ind, name, params, source, priceSource) {
 // Gizlenenler de sayılır: yeniden gösterilince sınır aşılmasın.
 const panelIndicatorCount = () => state.indicators.filter((ind) => ind.def?.display === 'panel').length;
 
-export async function addIndicator(name, params = null) {
-  const def = state.indicatorDefs.get(name);
-  if (!def) return;
-  const preset = params ? null : readPreset(name); // G-1438: kendi varsayılanı
+/** Göstergeyi kurar ve seçime katar (çizmez). Aynısı zaten varsa null döner. */
+function placeIndicator(def, params) {
+  const preset = params ? null : readPreset(def.name); // G-1438: kendi varsayılanı
   const currentParams = params || validateParams(def, preset?.params).params
     || startParams(def, state.bars.at(-1)?.time);
   const extras = cleanExtras(def, preset);
-
-  if (state.indicators.some((i) => sameIndicator(i, name, currentParams, extras.source, extras.priceSource))) return;
-
-  if (def.display === 'panel' && panelIndicatorCount() >= MAX_PANELS) {
-    setStatus(`En fazla ${MAX_PANELS} panel bölmesi eklenebilir.`, true);
-    return;
-  }
-
+  if (state.indicators.some((i) => sameIndicator(i, def.name, currentParams, extras.source, extras.priceSource))) return null;
   const ind = {
-    id: Math.random().toString(36).slice(2), name, params: currentParams, ...extras, def, data: null, series: [],
+    id: Math.random().toString(36).slice(2), name: def.name, params: currentParams, ...extras, def, data: null, series: [],
   };
   distinctStyle(ind);
   state.indicators.push(ind);
+  return ind;
+}
+
+export async function addIndicator(name, params = null) {
+  const def = state.indicatorDefs.get(name);
+  if (!def) return;
+  const full = def.display === 'panel' && panelIndicatorCount() >= MAX_PANELS;
+  const ind = placeIndicator(def, params);
+  if (!ind) return;
+  if (full) {
+    state.indicators.pop();
+    setStatus(`En fazla ${MAX_PANELS} panel bölmesi eklenebilir.`, true);
+    return;
+  }
   saveIndicators();
   await updateIndicators();
   // G-1501: günü seçilen gösterge eklenince takvim hemen açılır.
-  if (!params && !preset && Object.values(def.params || {}).some(isDateParam)) openIndicatorSettings(ind);
+  if (!params && !readPreset(name) && Object.values(def.params || {}).some(isDateParam)) openIndicatorSettings(ind);
+}
+
+/** G-2356: hazır ikiliyi ekler; grafikte olanı bir daha eklemez, gizliyse gösterir. İkisi birden sığmıyorsa hiçbirini eklemez. */
+async function addPair(title, items) {
+  const { missing, hidden } = pairParts(items, state.indicators);
+  if (!missing.length && !hidden.length) {
+    setStatus(`${title} zaten grafikte.`);
+    return;
+  }
+  const panels = missing.filter(([name]) => state.indicatorDefs.get(name).display === 'panel').length;
+  if (panels && panelIndicatorCount() + panels > MAX_PANELS) {
+    setStatus(`${title} için ${panels} alt bölme gerekiyor; en fazla ${MAX_PANELS} olabilir.`, true);
+    return;
+  }
+  for (const ind of hidden) ind.hidden = false;
+  for (const [name, fixed] of missing) {
+    const def = state.indicatorDefs.get(name);
+    placeIndicator(def, fixed ? { ...defaultParams(def), ...fixed } : null);
+  }
+  saveIndicators();
+  await updateIndicators();
 }
 
 function removeIndicator(id) {
@@ -473,8 +501,11 @@ export async function updateIndicators() {
         if (result.note) setStatus(`${ind.def.title}: ${result.note}`); // G-1500: geçmiş üyeler bilinmiyor
         ind.full = alignToBars(result.series, state.candles.map((bar) => bar.time));
         // Haftalık ya da aylık olayın değeri bütün döneme yazılır: olay dönemin ilk mumunda bir kez görünür.
-        if (ind.def.display === 'isaret' && isHigherTimeframe(ind.source, state.timeframe)) ind.full = oncePerPeriod(ind.full, ind.source);
-        if (state.brick) ind.full = onBricks(ind.full, state.allBars ?? state.bars, ind.def.display === 'isaret');
+        // Renko'da önce tuğlalara dağıtılır: dönemin ilk mumu tuğla çıkarmamış olabilir.
+        const isEvent = ind.def.display === 'isaret';
+        const oncePer = isEvent && isHigherTimeframe(ind.source, state.timeframe);
+        if (state.brick) ind.full = onBricks(ind.full, state.allBars ?? state.bars, isEvent && !oncePer);
+        if (oncePer) ind.full = oncePerPeriod(ind.full, ind.source);
         // Ör. dövizde işlem hacmi yoktur: hacim göstergesinin bölmesi boş kalır, nedeni yazılır (G-1496).
         ind.empty = !ind.full.some((row) => ind.def.outputs.some((col) => Number.isFinite(row[col])));
       }
@@ -581,6 +612,7 @@ export function foldText(text) {
   return String(text ?? '').toLocaleLowerCase('tr').replace(/[çğıöşüâîû]/g, (ch) => FOLD[ch] ?? ch);
 }
 
+const PAIRS_TITLE = 'Hazır ikililer'; // G-2356
 let refreshIndicatorWindow = () => {};
 
 /** Menüyü süzer: eşleşen gösterge düğmeleri kalır, boş kalan grup başlığı gizlenir. Döner: görünen ilk düğme. */
@@ -588,7 +620,7 @@ function filterIndicatorMenu(query) {
   const menu = $('gosterge-menusu');
   const needle = foldText(query).trim();
   let first = null;
-  for (const button of menu.querySelectorAll('button[data-gosterge]')) {
+  for (const button of menu.querySelectorAll('button[data-gosterge], button[data-ikili]')) {
     const show = needle === '' || button.dataset.arama.includes(needle);
     button.hidden = !show;
     if (show && !first) first = button;
@@ -656,6 +688,20 @@ function renderIndicatorMenu() {
   }
   const rest = defs.filter((def) => !def.custom && !placed.has(def.name)).map((def) => entry(def, 'Diğer'));
   if (rest.length) sections.push({ title: 'Diğer', buttons: rest });
+
+  const pairs = INDICATOR_PAIRS.filter(([, , items]) => items.every(([name]) => byName.has(name)));
+  if (pairs.length) {
+    sections.push({
+      title: PAIRS_TITLE,
+      buttons: pairs.map(([title, purpose, items]) => {
+        const b = item(title, () => addPair(title, items));
+        b.dataset.ikili = title;
+        b.title = purpose;
+        b.dataset.arama = foldText([title, purpose, PAIRS_TITLE, ...items.map(([name]) => byName.get(name).title)].join(' '));
+        return b;
+      }),
+    });
+  }
 
   const empty = document.createElement('div');
   empty.className = 'menu-bos';
