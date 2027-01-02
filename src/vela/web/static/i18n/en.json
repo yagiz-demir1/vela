@@ -4659,7 +4659,7 @@
     "Yön döndüğü mumun kapanışında çıkar, sonra yeri değişmez. Kapanmamış mumun işareti soluktur.": "Appears at the close of the candle where the direction turns and never moves. The signal of an unfinished candle is pale.",
     "AL": "BUY",
     "SAT": "SELL",
-    "Hacim profilini seçince çıkan çubuktan son mumun sağına taşıyabilirsin.": "Select a volume profile and use its toolbar to move it to the right of the last candle.",
+    "Çapalı hacim profilini seçince çıkan çubuktan son mumun sağına taşıyabilirsin.": "Select an anchored volume profile and use its toolbar to move it to the right of the last candle.",
     "Yön veren göstergelerin ayarında AL / SAT işaretleri açılır; işaret, yönün döndüğü mumun kapanışına aittir.": "Indicators that show a direction have BUY / SELL signals in their settings; a signal belongs to the close of the candle where the direction turns.",
     "Çizgilerin arasını boya": "Fill between lines",
     "Yatay çizgiler; sayıları noktalı virgülle ayır. Boş bırakırsan çizilmez.": "Horizontal lines; separate numbers with semicolons. Leave empty for none.",

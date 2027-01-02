@@ -470,6 +470,7 @@ a:hover { color: var(--parlak); }
 .cizim-stili .renk { width: 18px; height: 18px; padding: 0; border: 1px solid var(--kenar-koyu); border-radius: 3px; cursor: pointer; }
 .cizim-stili .renk[aria-pressed="true"] { outline: 2px solid var(--parlak); outline-offset: 1px; }
 .cizim-stili .kalinlik { width: 26px; height: 22px; display: flex; align-items: center; justify-content: center; padding: 0 4px; color: var(--ikincil); background: transparent; border: 0; border-radius: 3px; cursor: pointer; }
+.cizim-stili .kalinlik[hidden] { display: none; }
 .cizim-stili .kalinlik span { display: block; width: 100%; background: currentColor; }
 .cizim-stili .kalinlik svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 .cizim-stili .kalinlik:hover, .cizim-stili .kalinlik[aria-pressed="true"] { color: var(--parlak); background: var(--kenar); }

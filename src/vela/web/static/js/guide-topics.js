@@ -41,7 +41,7 @@ export const TOPICS = [
     covers: [],
     text: [
       'Grafiğin yanındaki çubuk: çizgiler, Fibonacci, hacim profili, ölçüm, dikdörtgen ve metin.',
-      'Hacim profilini seçince çıkan çubuktan son mumun sağına taşıyabilirsin.',
+      'Çapalı hacim profilini seçince çıkan çubuktan son mumun sağına taşıyabilirsin.',
       'Bir araç seç, grafikte noktalara tıkla. Çizime tıklayınca renk, kalınlık ve silme seçenekleri çıkar.',
       'Mıknatıs noktayı mum fiyatına yapıştırır; kilit ve gizle bütün çizimleri etkiler. Çizimler sembole göre saklanır.',
     ],

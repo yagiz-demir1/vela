@@ -12,7 +12,7 @@ from vela.indicators import registry
 MODULE = Path(__file__).resolve().parents[1] / "src/vela/web/static/js/indicator-signals.js"
 
 
-def test_al_sat_kurallari_gostergenin_sutunlarini_kullanir():
+def test_signal_rules_use_indicator_output_columns():
     node = shutil.which("node")
     if node is None:
         pytest.skip("node yok")

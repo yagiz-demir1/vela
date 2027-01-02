@@ -55,7 +55,8 @@ const TOOLS = {
 const LINE_TOOLS = new Set(['trend', 'isin', 'uzatilmis', 'yatay', 'yatay-isin', 'dikey', 'kanal']);
 const FIB_TOOLS = new Set(['fib', 'fib-uzatma', 'fib-kanal', 'fib-zaman', 'fib-yelpaze']);
 const VOLUME_TOOLS = new Set(['hacim-aralik', 'hacim-capa']);
-const PROFILE_SIDES = ['sol', 'sag', 'son']; // aralığın solu, sağı, son mumun sağı (G-2340)
+// Profilin yeri: aralığın solu, sağı; yalnız çapalı profilde son mumun sağı (G-2340).
+const PROFILE_SIDES = { 'hacim-aralik': ['sol', 'sag'], 'hacim-capa': ['sol', 'sag', 'son'] };
 // Soldaki açılır menüler: düğme, menü ve içindeki araçlar.
 const MENUS = [
   { button: 'cizgi-menusu-dugmesi', menu: 'cizgi-menusu', tools: LINE_TOOLS },
@@ -93,10 +94,9 @@ function readSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
     const rows = saved.rows === undefined ? PROFILE_ROWS.default : clampRows(saved.rows);
-    const side = PROFILE_SIDES.includes(saved.side) ? saved.side : saved.right === true ? 'sag' : 'sol'; // `right`: G-2340 öncesi kayıt
-    return { locked: saved.locked === true, hidden: saved.hidden === true, magnet: saved.magnet === true, rows, side };
+    return { locked: saved.locked === true, hidden: saved.hidden === true, magnet: saved.magnet === true, rows, right: saved.right === true, atEnd: saved.atEnd === true };
   } catch {
-    return { locked: false, hidden: false, magnet: false, rows: PROFILE_ROWS.default, side: 'sol' };
+    return { locked: false, hidden: false, magnet: false, rows: PROFILE_ROWS.default, right: false, atEnd: false };
   }
 }
 
@@ -136,7 +136,8 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     hidden: settings.hidden,
     magnet: settings.magnet,
     rows: settings.rows, // yeni hacim profilinin satır sayısı (son seçilen)
-    side: settings.side, // G-2181, G-2340: yeni hacim profilinin yeri (son seçilen)
+    right: settings.right, // G-2181: yeni hacim profili sağa yaslı mı (son seçilen)
+    atEnd: settings.atEnd, // G-2340: yeni çapalı profil son mumun sağında mı (son seçilen)
     loadToken: 0,
   };
   let shapes = []; // ekran koordinatlarında çizimler (her çizimde yeniden hesaplanır)
@@ -252,9 +253,9 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     const lastX = timeScale().logicalToCoordinate(state.times.length - 1);
     const left = anchored ? points[0].x : Math.min(points[0].x, points[1].x);
     const right = anchored ? Math.max(lastX ?? left, left) : Math.max(points[0].x, points[1].x);
-    const side = (drawing.id === '__onizleme' ? state.side : drawing.side) ?? 'sol';
+    const side = (drawing.id === '__onizleme' ? newSide(drawing.type) : drawing.side) ?? 'sol';
     const toLeft = side === 'sag';
-    const outside = side === 'son';
+    const outside = anchored && side === 'son';
     Object.assign(shape, { profile, left, right, toLeft, outside, area: null, rows: [] });
     if (!profile) return;
     const top = series.priceToCoordinate(profile.high);
@@ -273,18 +274,18 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     });
     const start = place?.left ?? left; // sola yaslı ve son mumun sağındaki çubukların başladığı yer
     const [barsLeft, barsRight] = toLeft ? [right - maxWidth, right] : [start, start + maxWidth];
-    const own = anchored || outside; // tıklanan alan: yalnız çubuklar ya da bütün aralık
-    shape.area = { left: own ? barsLeft : Math.min(left, barsLeft), right: own ? barsRight : Math.max(right, barsRight), top, bottom };
+    shape.area = { left: anchored ? barsLeft : Math.min(left, barsLeft), right: anchored ? barsRight : Math.max(right, barsRight), top, bottom };
     // Tutamaçlar profilin orta yüksekliğinde (tıklanan fiyat önemsiz: aralığı zaman belirler).
     const middle = (top + bottom) / 2;
     shape.points = points.map((point) => ({ x: point.x, y: middle }));
   }
 
   // --- Son mumun sağındaki profil (G-2340) ----------------------------------------------------------
-  // `side: 'son'`: çubuklar son mumun hemen sağındaki boşlukta başlar ve sağa uzar; mumlarla birlikte kayar, üstlerine
+  // Çapalı profilde `side: 'son'`: çubuklar son mumun hemen sağındaki boşlukta başlar ve sağa uzar; mumlarla birlikte kayar, üstlerine
   // gelmez. Genişlik boşluğa uyar. Birden çok profil boşluğu paylaşır.
 
   const ROOM = { gap: 10, least: 70, most: 220 };
+  const newSide = (type) => (type === 'hacim-capa' && state.atEnd ? 'son' : state.right ? 'sag' : 'sol');
   const atTheEnd = () => state.drawings.filter((drawing) => drawing.side === 'son');
 
   function roomAfterLastBar(drawing, lastX) {
@@ -853,6 +854,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
       const rows = String(clampRows(drawing.rows ?? PROFILE_ROWS.default));
       if (document.activeElement !== rowInput || rowInput.value === '') rowInput.value = rows;
       for (const button of sideButtons) {
+        button.hidden = !PROFILE_SIDES[drawing.type]?.includes(button.dataset.profilYonu);
         button.setAttribute('aria-pressed', String(button.dataset.profilYonu === (drawing.side ?? 'sol')));
       }
     }
@@ -866,14 +868,15 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   }
 
   function storeSettings() {
-    writeSettings({ locked: state.locked, hidden: state.hidden, magnet: state.magnet, rows: state.rows, side: state.side });
+    writeSettings({ locked: state.locked, hidden: state.hidden, magnet: state.magnet, rows: state.rows, right: state.right, atEnd: state.atEnd });
   }
 
   // G-2181: profilin yaslandığı kenar; yeni profiller de bunu kullanır.
   function applySide(side) {
     const drawing = selectedDrawing();
     if (!drawing || !VOLUME_TOOLS.has(drawing.type) || state.locked) return;
-    state.side = side;
+    if (side !== 'son') state.right = side === 'sag';
+    if (drawing.type === 'hacim-capa') state.atEnd = side === 'son';
     storeSettings();
     if ((drawing.side ?? 'sol') !== side) restyle({ side });
     makeRoom();
@@ -981,7 +984,8 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
 
   function finish(type, points, extra = {}) {
     state.pending = null;
-    const rows = VOLUME_TOOLS.has(type) ? { rows: state.rows, ...(state.side !== 'sol' ? { side: state.side } : {}) } : {};
+    const side = newSide(type);
+    const rows = VOLUME_TOOLS.has(type) ? { rows: state.rows, ...(side !== 'sol' ? { side } : {}) } : {};
     add({ id: newId(), type, color: TOOLS[type].color, points, ...rows, ...extra });
     setTool('imlec');
   }
