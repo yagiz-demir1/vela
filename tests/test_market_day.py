@@ -104,6 +104,14 @@ def test_weekday_is_not_an_event_in_german():
     assert market_day.stories("DE", counts, before, rows) == []
 
 
+def test_new_years_eve_is_not_an_event_in_english():
+    """G-2233: 31.12.2026 ve 1.01.2027'de ABD borsasının nedeni havai fişek ve gözaltı haberiydi."""
+    before = [day(("Wall Street little changed", 4), ("Cats on a tree", 10), language="en")[0] for _ in range(10)]
+    counts, rows = day(("Wall Street slips in New Year's Eve trading before celebrations", 8),
+                       ("New Year's Eve fireworks and celebrations around the world", 40), language="en")
+    assert market_day.stories("US", counts, before, rows) == []
+
+
 def test_real_event_of_a_holiday_week_is_still_found():
     counts, rows = day(("Borsa yılbaşı öncesi zorblax kararıyla yükseldi", 8), ("Zorblax kararı çıktı", 30), ("Yılbaşı dizileri", 40))
     assert [story["title"] for story in market_day.stories("TR", counts, quiet(), rows)] == ["Zorblax kararı çıktı"]

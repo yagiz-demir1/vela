@@ -44,7 +44,7 @@ _DATES = {"tr": "ocak şubat mart nisan mayıs haziran temmuz ağustos eylül ek
                 "montag dienstag mittwoch donnerstag freitag samstag sonnabend sonntag"}
 _HOLIDAYS = {"tr": "yılbaşı bayram ramazan arife tatil noel",
              "de": "weihnachten weihnacht ostern karfreitag ostermontag pfingsten pfingstmontag himmelfahrt christi fronleichnam silvester neujahr feiertag feiertage feiertagen weihnachtsfeiertag weihnachtsfeiertage weihnachtsfeiertagen",
-             "en": "holiday christmas easter thanksgiving juneteenth"}
+             "en": "eve holiday christmas easter thanksgiving juneteenth"}
 _ENDINGS = r"(?:l[ae]r|[iu]n?|[ae]|[dt][ae]n?|y[aeiu]|n[aeiu]|nd[ae]n?|s[iu]n?|ki){0,4}"  # takvim adının çekim ekleri: "ocakta", "yılbaşında"; sınır: uydurma uzun söz sayımı durdurmasın
 _TR_CALENDAR = re.compile(rf"({'|'.join(sorted(fold(_DATES['tr'] + ' ' + _HOLIDAYS['tr']).split(), key=len, reverse=True))}){_ENDINGS}")
 
