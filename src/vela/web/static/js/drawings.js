@@ -254,8 +254,8 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     const left = anchored ? points[0].x : Math.min(points[0].x, points[1].x);
     const right = anchored ? Math.max(lastX ?? left, left) : Math.max(points[0].x, points[1].x);
     const side = (drawing.id === '__onizleme' ? newSide(drawing.type) : drawing.side) ?? 'sol';
-    const toLeft = side === 'sag';
     const outside = anchored && side === 'son';
+    const toLeft = side === 'sag' || outside; // çubuklar sağdan mumlara doğru uzar
     Object.assign(shape, { profile, left, right, toLeft, outside, area: null, rows: [] });
     if (!profile) return;
     const top = series.priceToCoordinate(profile.high);
@@ -272,8 +272,8 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
         up: peak > 0 ? (row.up / peak) * maxWidth : 0, down: peak > 0 ? (row.down / peak) * maxWidth : 0,
       };
     });
-    const start = place?.left ?? left; // sola yaslı ve son mumun sağındaki çubukların başladığı yer
-    const [barsLeft, barsRight] = toLeft ? [right - maxWidth, right] : [start, start + maxWidth];
+    const base = place ? place.left + place.width : right; // sola uzayan çubukların dayandığı kenar
+    const [barsLeft, barsRight] = toLeft ? [base - maxWidth, base] : [left, left + maxWidth];
     shape.area = { left: anchored ? barsLeft : Math.min(left, barsLeft), right: anchored ? barsRight : Math.max(right, barsRight), top, bottom };
     // Tutamaçlar profilin orta yüksekliğinde (tıklanan fiyat önemsiz: aralığı zaman belirler).
     const middle = (top + bottom) / 2;
@@ -281,8 +281,8 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   }
 
   // --- Son mumun sağındaki profil (G-2340) ----------------------------------------------------------
-  // Çapalı profilde `side: 'son'`: çubuklar son mumun hemen sağındaki boşlukta başlar ve sağa uzar; mumlarla birlikte kayar, üstlerine
-  // gelmez. Genişlik boşluğa uyar. Birden çok profil boşluğu paylaşır.
+  // Çapalı profilde `side: 'son'`: çubuklar son mumun hemen sağındaki boşlukta durur, sağdan mumlara doğru uzar;
+  // mumlarla birlikte kayar, üstlerine gelmez. Genişlik boşluğa uyar. Birden çok profil boşluğu paylaşır.
 
   const ROOM = { gap: 10, least: 70, most: 220 };
   const newSide = (type) => (type === 'hacim-capa' && state.atEnd ? 'son' : state.right ? 'sag' : 'sol');
@@ -478,7 +478,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
       case 'hacim-aralik':
       case 'hacim-capa': {
         const { left, right, area, profile, toLeft } = shape;
-        const start = shape.outside && area ? area.left : left;
+        const base = shape.outside && area ? area.right : right;
         const edges = shape.type === 'hacim-aralik' ? [left, right] : [left];
         context.save();
         context.setLineDash([4, 3]);
@@ -496,15 +496,15 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
         shape.rows.forEach((row, index) => {
           const alpha = index === profile.poc ? 0.75 : 0.4;
           context.fillStyle = withAlpha(UP_COLOR, alpha);
-          context.fillRect(toLeft ? right - row.up : start, row.y, row.up, row.height);
+          context.fillRect(toLeft ? base - row.up : left, row.y, row.up, row.height);
           context.fillStyle = withAlpha(DOWN_COLOR, alpha);
-          context.fillRect(toLeft ? right - row.up - row.down : start + row.up, row.y, row.down, row.height);
+          context.fillRect(toLeft ? base - row.up - row.down : left + row.up, row.y, row.down, row.height);
         });
         const busiest = shape.rows[profile.poc];
         const middle = busiest.y + busiest.height / 2;
-        line(context, { x: shape.outside ? start : Math.min(left, area.left), y: middle }, { x: Math.max(right, area.right), y: middle });
+        line(context, { x: shape.outside ? area.left : Math.min(left, area.left), y: middle }, { x: Math.max(right, area.right), y: middle });
         const text = `En yoğun fiyat ${formatPrice(busiest.price)} · Hacim ${volumeFormat.format(profile.total)}`;
-        const edge = toLeft ? right : start;
+        const edge = toLeft ? base : left;
         shape.labelY = profileLabelY(context, text, edge, toLeft, area, height);
         label(context, text, edge, shape.labelY, '#0b0b0b', withAlpha(shape.color, 0.9), toLeft);
         break;
