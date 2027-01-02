@@ -1209,8 +1209,9 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 }
 @media (max-width: 1340px) { /* G-2283: "Uzun Vade" eklenince 1280'de (Almanca dahil) tek satır kalsın */
   .ust { column-gap: 2px; padding-inline: 8px; }
-  .ust > .dugme[id^="sayfa-"], .ust .sekme, .ust #gostergeler { padding-inline: 3px; }
+  .ust > .dugme[id^="sayfa-"], .ust .sekme, .ust #gostergeler { padding-inline: 3px; font-size: 12px; } /* geniş yazı tipli sistemlerde de sığsın */
   .ust #zaman-dilimleri button { padding-inline: 4px; }
+  .ust .arama-yeri { flex-basis: 100px; min-width: 100px; }
 }
 
 /* G-136: veri sağlığı sayfası */
