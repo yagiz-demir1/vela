@@ -77,7 +77,7 @@ function render(answer, nameOf) {
   const largest = risk.varliklar.reduce((best, row) => (row.risk > best.risk ? row : best));
   const name = element('small', '', nameOf(largest.sembol));
   $('sepet-risk-ozeti').replaceChildren(
-    bigFigure('Beklenen oynaklık', percent(risk.oynaklik), ['yıllık'], ['Sepetin bir yılda olağan sayılan iniş çıkışı. Kabaca üç yıldan ikisinde getiri, ortalamanın bu kadar altı ile üstü arasında kalır. Son üç yılın haftalık fiyatlarından hesaplanır; gelecekte farklı olabilir.']),
+    bigFigure('Beklenen oynaklık', percent(risk.oynaklik), ['yıllık'], ['Kabaca üç yıldan ikisinde getiri, ortalamanın bu kadar altı ile üstü arasında kalır. Son üç yıldan hesaplanır; gelecekte farklı olabilir.']),
     bigFigure('En büyük risk kaynağı', percent(largest.risk), [name, `payı ${percent(largest.pay)}`]),
     bigFigure('Ölçülen dönem', `${risk.hafta} hafta`, [`${isoDay(risk.ilk)} – ${isoDay(answer.son)}`]),
   );
