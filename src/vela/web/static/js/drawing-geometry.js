@@ -111,6 +111,13 @@ function hitShape(shape, x, y, tolerance) {
   }
   if (shape.type === 'hacim-aralik' || shape.type === 'hacim-capa') {
     const area = shape.area;
+    if (area && shape.outside) { // G-2340: çubuklar grafiğin dışında; aralığın içine tıklamak mumların işidir
+      if (y < area.top - tolerance || y > area.bottom + tolerance) return null;
+      const edges = shape.type === 'hacim-aralik' ? [shape.left, shape.right] : [shape.left];
+      const busiest = shape.rows[shape.profile.poc];
+      const onLine = Math.abs(y - busiest.y - busiest.height / 2) <= tolerance && x >= shape.left;
+      return onLine || edges.some((edge) => Math.abs(x - edge) <= tolerance) ? 'body' : null;
+    }
     const inside = area && x >= area.left - tolerance && x <= area.right + tolerance
       && y >= area.top - tolerance && y <= area.bottom + tolerance;
     return inside ? 'body' : null;

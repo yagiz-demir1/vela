@@ -946,6 +946,7 @@
     "Satır sayısı": "Row count",
     "Profili sola yasla": "Snap profile to the left",
     "Profili sağa yasla": "Snap profile to the right",
+    "Profili grafiğin sağına, mumların dışına taşı": "Move the profile to the right of the chart, off the candles",
     "Göstergelerin son değer çizgisi": "Last value lines of indicators",
     "Göstergelerin son değerinden geçen yatay noktalı çizgi; değer fiyat ekseninde yazmaya devam eder": "Horizontal dotted line through each indicator's last value; the value stays on the price axis",
     "Çizimi sil": "Delete drawing",
