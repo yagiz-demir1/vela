@@ -21,6 +21,7 @@ export const state = {
   financialUsd: true, // G-1886: tutarlar dolarla (açıklandığı günün kuru) ya da şirketin kendi parasıyla
   financialData: null, // son gelen finansal veri: tablo değişince yeniden istenmez (G-092)
   bars: [],
+  allBars: null, // G-2351: tekrar oynatırken bütün mumlar; o sırada `bars` seçilen güne kadardır
   barsReady: false, // G-2258: mumlar seçili sembolün ve paranın mı (yenileri yüklenirken eskileri durur)
   indexByTime: new Map(),
   decimals: 2,

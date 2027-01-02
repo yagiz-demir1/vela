@@ -260,7 +260,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     const from = drawing.points[0].time;
     const rows = clampRows(drawing.rows ?? (drawing.id === '__onizleme' ? state.rows : PROFILE_ROWS.default));
     const profile = volumeProfile(state.bars, from, anchored ? Infinity : drawing.points[1].time, rows);
-    const lastX = timeScale().logicalToCoordinate(state.times.length - 1);
+    const lastX = timeScale().logicalToCoordinate(state.bars.length - 1);
     const left = anchored ? points[0].x : Math.min(points[0].x, points[1].x);
     const right = anchored ? Math.max(lastX ?? left, left) : Math.max(points[0].x, points[1].x);
     const side = (drawing.id === '__onizleme' ? newSide(drawing.type) : drawing.side) ?? 'sol';
@@ -302,7 +302,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     const list = atTheEnd();
     const order = list.findIndex((item) => item.id === drawing.id);
     const count = order < 0 ? list.length + 1 : list.length; // önizleme en sağa gelir
-    const before = timeScale().logicalToCoordinate(state.times.length - 2); // yakınlaştırınca mumun yarım genişliği değişir
+    const before = timeScale().logicalToCoordinate(state.bars.length - 2); // yakınlaştırınca mumun yarım genişliği değişir
     const start = lastX + (before === null ? 0 : (lastX - before) / 2) + ROOM.gap;
     const width = Math.min(ROOM.most, Math.max(ROOM.least, timeScale().width() - start - 4)) / count;
     return { left: start + (order < 0 ? count - 1 : order) * width, width: width - Math.min(6, width / 4) };
@@ -311,7 +311,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   /** Son mum ekrandaysa sağında profile yer açar. Çizim sırasında değil; profil taşınınca ve mumlar yüklenince. */
   function makeRoom() {
     const range = timeScale().getVisibleLogicalRange();
-    const last = state.times.length - 1;
+    const last = state.bars.length - 1;
     if (state.hidden || !atTheEnd().length || !range || last < 1 || range.to < last || range.from >= last - 1) return;
     const width = timeScale().width();
     const wanted = Math.min(ROOM.most, width * 0.18) + ROOM.gap;
@@ -1165,8 +1165,9 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     reload,
     /** Grafiğe yeni mumlar yüklenince çağrılır; sembol değiştiyse o sembolün çizimleri yüklenir. */
     makeRoom, // mumların görünen aralığı ayarlandıktan sonra
-    setBars(symbol, bars) {
-      state.times = bars.map((bar) => bar.time);
+    /** `all`: zaman ekseninin mumları; tekrar oynatırken `bars`tan uzundur (G-2351). */
+    setBars(symbol, bars, all = bars) {
+      state.times = all.map((bar) => bar.time);
       state.bars = bars;
       if (symbol !== state.symbol) {
         state.symbol = symbol;

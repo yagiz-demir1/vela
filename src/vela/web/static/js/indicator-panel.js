@@ -316,13 +316,12 @@ function saveIndicators() {
   localStorage.setItem('vela.gostergeler', JSON.stringify([...data, ...absent]));
 }
 
-/** Verisi hazır göstergenin çizgilerini, dolgusunu ve seviyelerini çizer. */
+/** Verisi hazır göstergenin serilerini ve seviyelerini kurar; noktaları ve dolguyu fillIndicator koyar. */
 function drawIndicator(ind) {
-  const closes = state.bars.map((bar) => bar.close);
-  const levels = levelsOf(ind);
+  ind.drawn = new Map();
+  ind.layers = [];
   if (ind.def.display === 'isaret') return; // işaretleri drawSignals koyar
   const zones = zonePairs(ind.name);
-  const drawn = new Map();
   ind.def.outputs.forEach((col, i) => {
     const look = lineLook(ind.def, ind.style, col, i);
     if (look.hidden) return;
@@ -346,13 +345,34 @@ function drawIndicator(ind) {
       ...(zones ? { lineVisible: false, pointMarkersVisible: false, lastValueVisible: false, priceLineVisible: false,
         crosshairMarkerVisible: false, autoscaleInfoProvider: () => null } : {}),
     }, paneIndex);
-    s.setData(coloredPoints(ind.data, col, look, closes, levels, isHist || dots || steps));
-    if (look.mode) ind.colors[col] = rowColors(ind.data, col, look, closes, levels);
     ind.series.push(s);
-    drawn.set(col, { series: s, look });
+    ind.drawn.set(col, { series: s, look, single: isHist || dots || steps });
   });
   const first = ind.series[0];
   if (!first) return;
+  for (const level of levelsOf(ind)) {
+    first.createPriceLine({ price: level, color: '#787b86', lineWidth: 1, lineStyle: 2, axisLabelVisible: true });
+  }
+  fillIndicator(ind);
+}
+
+/** Kurulu serilere `ind.data` noktalarını, dolguyu ve bölgeleri koyar; tekrar oynatmada her mumda çalışır (G-2351). */
+function fillIndicator(ind) {
+  const first = ind.series[0];
+  if (!first) return;
+  const closes = state.bars.map((bar) => bar.close);
+  const levels = levelsOf(ind);
+  const { drawn } = ind;
+  for (const [col, { series, look, single }] of drawn) {
+    series.setData(coloredPoints(ind.data, col, look, closes, levels, single));
+    if (look.mode) ind.colors[col] = rowColors(ind.data, col, look, closes, levels);
+  }
+  ind.layers.forEach(([host, fill]) => host.detachPrimitive(fill));
+  ind.layers = [];
+  const attach = (host, fill) => {
+    host.attachPrimitive(fill);
+    ind.layers.push([host, fill]);
+  };
 
   const pair = ind.fill === false ? null : fillPair(ind.name);
   if (pair) {
@@ -362,22 +382,33 @@ function drawIndicator(ind) {
     const points = ind.data.filter((row) => Number.isFinite(row[top]) && Number.isFinite(row[bottom]))
       .map((row) => ({ time: row.time, top: row[top], bottom: row[bottom] }));
     const host = drawn.get(top)?.series ?? first;
-    host.attachPrimitive(bandFill(chart, host, points, withAlpha(colorOf(middle ?? top), 0.1),
+    attach(host, bandFill(chart, host, points, withAlpha(colorOf(middle ?? top), 0.1),
       withAlpha(colorOf(middle ?? bottom), 0.1)));
   }
-  for (const [top, bottom] of zones ?? []) {
+  for (const [top, bottom] of zonePairs(ind.name) ?? []) {
     const edge = drawn.get(top);
-    if (edge) edge.series.attachPrimitive(zoneFill(chart, edge.series, zoneBoxes(ind.data, top, bottom), edge.look.color));
+    if (edge) attach(edge.series, zoneFill(chart, edge.series, zoneBoxes(ind.data, top, bottom), edge.look.color));
   }
   const line = ind.shade ? shadeLine(ind.def) : null;
   if (line) { // G-2342
     const host = drawn.get(line)?.series ?? first;
-    host.attachPrimitive(bandFill(chart, host, shadePoints(ind.data, line, closes, signalSides(ind)),
+    attach(host, bandFill(chart, host, shadePoints(ind.data, line, closes, signalSides(ind)),
       withAlpha(UP_COLOR, 0.16), withAlpha(DOWN_COLOR, 0.16)));
   }
-  for (const level of levels) {
-    first.createPriceLine({ price: level, color: '#787b86', lineWidth: 1, lineStyle: 2, axisLabelVisible: true });
+}
+
+/** G-2351: tekrar oynatmada göstergenin yalnız görünen mumlara kadar olan kısmı. */
+const upToNow = (ind) => (state.allBars ? ind.full.slice(0, state.bars.length) : ind.full);
+
+/** G-2351: mumlar kısaldı ya da uzadı; değerler yeniden istenmez. */
+export function redrawIndicators() {
+  for (const ind of state.indicators) {
+    if (!ind.data) continue;
+    ind.data = upToNow(ind);
+    fillIndicator(ind);
   }
+  drawSignals();
+  renderIndicatorLegend(state.bars.length - 1);
 }
 
 let updateRun = 0; // yeni bir çizim başlayınca eskisi, beklediği cevap gelse de çizmez (ör. veri inerken gizlenen gösterge)
@@ -413,11 +444,12 @@ export async function updateIndicators() {
         // Kendi göstergelerinde (06.12) çıktı adları ancak kod çalışınca bilinir: cevaptan alınır.
         if (Array.isArray(result.outputs)) ind.def.outputs = result.outputs;
         if (result.note) setStatus(`${ind.def.title}: ${result.note}`); // G-1500: geçmiş üyeler bilinmiyor
-        ind.data = alignToBars(result.series, state.bars.map((bar) => bar.time));
+        ind.full = alignToBars(result.series, (state.allBars ?? state.bars).map((bar) => bar.time));
         // Ör. dövizde işlem hacmi yoktur: hacim göstergesinin bölmesi boş kalır, nedeni yazılır (G-1496).
-        ind.empty = !ind.data.some((row) => ind.def.outputs.some((col) => Number.isFinite(row[col])));
+        ind.empty = !ind.full.some((row) => ind.def.outputs.some((col) => Number.isFinite(row[col])));
       }
 
+      ind.data = upToNow(ind); // gizliyken tekrar oynatma ilerlemiş olabilir
       drawIndicator(ind);
     } catch (error) {
       if (run !== updateRun) return;

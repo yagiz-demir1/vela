@@ -24,13 +24,14 @@ import { setupSymbolWindow } from './symbol-window.js';
 import { fetchCandles, fetchSymbols, fetchVersion } from './api.js';
 import { state } from './state.js';
 import { $, setStatus, setLoading } from './dom.js';
-import { setupIndicatorPanel, renderIndicatorLegend, updateIndicators, clearIndicators, reloadIndicatorDefs, setPriceSeries, showLastLines } from './indicator-panel.js';
+import { setupIndicatorPanel, renderIndicatorLegend, updateIndicators, redrawIndicators, clearIndicators, reloadIndicatorDefs, setPriceSeries, showLastLines } from './indicator-panel.js';
 import { setupFinancialControls } from './financials-view.js';
 import { loadSymbolTab, showSymbolTabs } from './symbol-tabs.js';
 import { setupIndexPage } from './index-page.js';
 import { setupListPanel, followSymbol, redrawList, reloadUserLists, renderSymbolList } from './list-panel.js';
 import { setupStrategyPanel, loadSaved as loadSavedStrategies } from './strategy.js';
 import { loadSavedList, loadTrackings } from './research-saved.js';
+import { setupBarReplay } from './bar-replay.js';
 import { setupLogScale } from './log-scale.js';
 import { renderLegend } from './price-legend.js';
 import { futureTimes } from './future-times.js';
@@ -174,6 +175,8 @@ chart.subscribeCrosshairMove((param) => {
 
 // --- Grafik ayarları (G-340) ------------------------------------------------------
 
+const laterTimes = () => futureTimes((state.allBars ?? state.bars).map((bar) => bar.time), state.timeframe); // G-2347
+
 function volumeData() {
   const { up, down } = chartSettings;
   const tint = (hex) => `${hex}59`; // %35 görünür
@@ -198,6 +201,24 @@ function rebuildMainSeries() {
   volumeSeries.setData(volumeData());
 }
 
+// G-2351: mum mum tekrar oynatma.
+const replay = setupBarReplay({
+  chart,
+  setTimes: (times) => futureSeries.setData([...times, ...laterTimes()].map((time) => ({ time }))),
+  onBars() {
+    state.indexByTime = new Map(state.bars.map((bar, i) => [bar.time, i]));
+    candleSeries.setData(seriesData(chartSettings, state.bars));
+    volumeSeries.setData(volumeData());
+    drawings.setBars(drawingKey(), state.bars, state.allBars ?? state.bars);
+    corporateEvents.show(state.bars);
+    compared?.barsChanged();
+    redrawIndicators();
+    renderLegend(state.bars.at(-1));
+    showPanoSymbol(state.bars);
+  },
+});
+volumeSeries.attachPrimitive(replay.layer);
+
 function onChartSettings(settings, what) {
   chartSettings = settings;
   showLastLines(settings.lastLines);
@@ -217,6 +238,7 @@ function onChartSettings(settings, what) {
 
 async function loadChart() {
   const request = ++state.request;
+  replay.stop(false);
   const info = state.bySymbol.get(state.symbol);
   state.decimals = priceDecimals(info?.asset_class);
   state.currency = requestCurrency(chartSettings, info); // G-340: '' = sembolün kendi parası
@@ -248,7 +270,7 @@ async function loadChart() {
     drawings.setBars(drawingKey(), state.bars);
     corporateEvents.load(state.symbol, state.bars);
     volumeSeries.setData(volumeData());
-    futureSeries.setData(futureTimes(state.bars.map((bar) => bar.time), state.timeframe).map((time) => ({ time })));
+    futureSeries.setData(laterTimes().map((time) => ({ time })));
     const count = state.bars.length;
     if (count > VISIBLE_BARS) {
       chart.timeScale().setVisibleLogicalRange({ from: count - VISIBLE_BARS, to: count + 5 });

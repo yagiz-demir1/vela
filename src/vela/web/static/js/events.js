@@ -284,6 +284,7 @@ export function setupEvents({ chart, host, toggle, worldToggle, onWorldMissing, 
   }
   loadWorldEvents();
   return {
+    show: update, // G-2351: aynı sembol, başka mumlar
     async load(symbol, bars) {
       const mine = ++request;
       if (symbol !== lastSymbol) {

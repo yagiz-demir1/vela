@@ -44,6 +44,7 @@ export const TOPICS = [
       'Grafiğin yanındaki çubuk: çizgiler, Fibonacci, hacim profili, ölçüm, dikdörtgen ve metin.',
       'Çapalı hacim profilini seçince çıkan çubuktan son mumun sağına taşıyabilirsin.',
       'Bir araç seç, grafikte noktalara tıkla. Çizime tıklayınca renk, kalınlık ve silme seçenekleri çıkar.',
+      'Tekrar oynat düğmesi geçmişte seçtiğin günden sonrasını gizler; mumlar, göstergeler ve işaretler tek tek gelir.',
       'Giriş, hedef ve stop aracı kazancın riske oranını gösterir; yalnız çizimdir, emir göndermez.',
       'Mıknatıs noktayı mum fiyatına yapıştırır; kilit ve gizle bütün çizimleri etkiler. Çizimler sembole göre saklanır.',
     ],

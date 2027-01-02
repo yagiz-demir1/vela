@@ -245,7 +245,7 @@ export function setupChartCompare({ chart, settings, onAxis }) {
         const currency = requestCurrency(settings(), state.bySymbol.get(item.symbol));
         const { candles } = await fetchCandles(item.symbol, state.timeframe, currency);
         if (run !== request) return;
-        item.closes = closesAt(state.bars.map((bar) => bar.time), candles ?? [], LONGEST_GAP[state.timeframe]);
+        item.closes = closesAt((state.allBars ?? state.bars).map((bar) => bar.time), candles ?? [], LONGEST_GAP[state.timeframe]);
         item.error = !item.closes.some((close) => close > 0);
       } catch (error) {
         if (run !== request) return;
@@ -298,6 +298,12 @@ export function setupChartCompare({ chart, settings, onAxis }) {
 
   return {
     clear,
+    /** Tekrar oynatma (G-2351): mumlar kısaldı ya da uzadı, çizgiler yeniden dolsun. */
+    barsChanged() {
+      pointed = -1;
+      for (const item of items) item.start = -2;
+      if (shown().length) drawLines();
+    },
     load: () => load(),
     /** Ana serinin eksen yazısı: yüzde ölçeğinde değişim, değilse null (fiyat yazılır). */
     axisFormat: () => (axisInPercent ? (price) => percent(price / base - 1, true) : null),
