@@ -55,7 +55,7 @@ const STEPS = [
   {
     title: 'Tarayıcı',
     text: [
-      '1. Üstte Tarama sistemleri → Tarayıcı (rehber şimdi açtı).',
+      '1. Üstte Tarama ve Analiz → Tarayıcı (rehber şimdi açtı).',
       '2. Listeyi seç, bir hazır taramaya bas: koşulu son günde sağlayan semboller hemen listelenir.',
       '3. Sayıları "Düzenle" ile değiştir ya da "+ Koşul" ile başka koşul ekle, sonra "Tara"ya bas.',
       '4. Bir satıra basınca o sembolün grafiği açılır; oradan stratejiyi o sembolde test edebilirsin.',

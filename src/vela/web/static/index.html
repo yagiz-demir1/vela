@@ -40,8 +40,9 @@
   </div>
   <button type="button" id="sayfa-anasayfa" class="dugme" title="Grafik ekranına dön">Anasayfa</button>
   <button type="button" id="sayfa-piyasa-bakisi" class="dugme" aria-pressed="false" title="Piyasa bakışı: genel bakış (endeksler, döviz, emtia, faizler), ısı haritası, sektör gezgini ve veri sağlığı">Piyasa bakışı</button>
-  <button type="button" id="sayfa-tarama-sistemleri" class="dugme" aria-pressed="false" title="Tarama sistemleri: tarayıcı ve faktör testleri">Tarama sistemleri</button>
+  <button type="button" id="sayfa-tarama-sistemleri" class="dugme" aria-pressed="false" title="Tarama ve Analiz: tarayıcı, faktör testleri, teknik ve temel analiz">Tarama ve Analiz</button>
   <button type="button" id="sayfa-atolye" class="dugme" aria-pressed="false" title="Strateji atölyesi: sonuç geçmişi, geriye dönük test, parametre arama, çapraz test, strateji karması">Strateji atölyesi</button>
+  <button type="button" id="sayfa-uzun-vade" class="dugme" aria-pressed="false" title="Uzun Vade: yakında">Uzun Vade</button>
   <button type="button" id="sayfa-haberler" class="dugme" aria-pressed="false" title="Haberler: ekonomik takvim (faiz kararları, enflasyon, istihdam)">Haberler</button>
   <span class="bosluk"></span>
   <span class="kullanici">özel çalışma alanı</span>
@@ -55,9 +56,11 @@
   <button type="button" id="sayfa-veri-sagligi" class="dugme" aria-pressed="false" title="Bir listedeki sembollerin verisinde eksik gün, eski veri, sıfır fiyat gibi sessiz hataları göster">Veri sağlığı</button>
 </nav>
 
-<nav id="tarama-sekmeleri" class="alt-baslik" aria-label="Tarama sistemleri" hidden>
+<nav id="tarama-sekmeleri" class="alt-baslik" aria-label="Tarama ve Analiz" hidden>
   <button type="button" id="sayfa-tarayici" class="dugme" aria-pressed="false" title="Formül koşuluyla bir listedeki bütün sembolleri tara">Tarayıcı</button>
   <button type="button" id="sayfa-faktor" class="dugme" aria-pressed="false" title="Hisseleri finansal orana göre sırala, seçimi geçmişte test et. Araştırma aracı: emir göndermez, pozisyon tutmaz.">Faktör testleri</button>
+  <button type="button" id="sayfa-teknik-analiz" class="dugme" aria-pressed="false" title="Teknik analiz: yakında">Teknik analiz</button>
+  <button type="button" id="sayfa-temel-analiz" class="dugme" aria-pressed="false" title="Temel analiz: yakında">Temel analiz</button>
 </nav>
 
 <nav id="atolye-sekmeleri" class="alt-baslik" aria-label="Strateji atölyesi" hidden>
@@ -895,6 +898,18 @@
       <div id="gezgin-sirketler" hidden></div>
     </div>
   </div>
+</section>
+
+<section id="uzun-vade" class="arastirma yakinda" aria-label="Uzun Vade" hidden>
+  <p>Yakında</p>
+</section>
+
+<section id="teknik-analiz" class="arastirma yakinda" aria-label="Teknik analiz" hidden>
+  <p>Yakında</p>
+</section>
+
+<section id="temel-analiz" class="arastirma yakinda" aria-label="Temel analiz" hidden>
+  <p>Yakında</p>
 </section>
 
 <section id="faktor" class="arastirma duz-sayfa" aria-label="Faktör testleri" hidden>
