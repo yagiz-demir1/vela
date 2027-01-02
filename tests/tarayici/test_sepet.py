@@ -230,3 +230,22 @@ def test_workspace_switch_sits_directly_left_of_settings(app, layout):
             assert 0 <= settings["x"] - switch["x"] - switch["width"] <= 20
             assert abs(settings["y"] + settings["height"] / 2 - switch["y"] - switch["height"] / 2) <= 3
             assert settings["x"] + settings["width"] <= width
+
+
+@pytest.mark.parametrize("language", ["tr", "de"])
+@pytest.mark.parametrize("layout", ["klasik", "pano"])
+def test_velmast_name_stays_at_the_left_in_both_workspaces(app, layout, language):
+    app.page.add_init_script(f"localStorage.setItem('vela.yerlesim', '{layout}'); localStorage.setItem('vela.dil', '{language}')")
+    open_page(app)
+    page = app.page
+    for width in (1280, 390):
+        page.set_viewport_size({"width": width, "height": 800})
+        for button in ("#alan-strateji", "#sayfa-uzun-vade"):
+            page.click(button)
+            # yazı gizlenince (font-size: 0) yalnız 22 piksellik logo kalıyordu
+            name = page.locator(".ust .marka").bounding_box()
+            # Almancada Strateji'nin sekmeleri 1280'de yazıyla birlikte tek satıra sığmaz: orada logo yeter
+            only_logo = language == "de" and width == 1280 and button == "#alan-strateji"
+            assert name["x"] < 30 and (only_logo or name["width"] > 70)
+            if width == 1280:  # ad görünürken üst çubuk yine tek satır
+                assert page.locator(".ust").bounding_box()["height"] < 60
