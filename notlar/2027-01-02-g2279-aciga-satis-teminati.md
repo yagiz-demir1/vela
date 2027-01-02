@@ -1,6 +1,6 @@
 # G-2279: Başka paraya çevrilen testte açığa satışın teminatı hissenin parasında durur
 
-Karar (Yağız, 01.01.2027, kart): "Hissenin parasında (boştaki nakit gibi)". G-1038 yalnız faizi kararlaştırmıştı.
+Karar (01.01.2027, kart): "Hissenin parasında (boştaki nakit gibi)". G-1038 yalnız faizi kararlaştırmıştı.
 
 - Kural: nakit faizi açık ve sonuç başka paraya çevriliyorsa sonuç = yerel sonuç × kur. Alışta ve nakitte zaten böyleydi; açığa satışta teminat
   kur farkını kazanmıyordu. Rastgele fiyatla 3 yılda sapma: hissede ortalama yüzde 37-39, endeks ve emtiada yüzde 0,8 (taşınan pay kuru bilmiyordu).
