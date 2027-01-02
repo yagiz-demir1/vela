@@ -1,0 +1,59 @@
+"""G-2343: başka bir sembolü grafiğin üstüne koymak."""
+
+import json
+
+ROWS = "#karsilastirma-listesi .karsilastirma-satiri"
+READY = f"(n) => {{ const rows = [...document.querySelectorAll('{ROWS}')]; return rows.length === n && rows.every((r) => r.innerText.includes('%')); }}"
+
+
+def saved(app):
+    return json.loads(app.page.evaluate("() => localStorage.getItem('vela.karsilastir')") or "[]")
+
+
+def compare_with(app, text):
+    app.page.click("#karsilastir-dugmesi")
+    app.page.fill("#grafik-karsilastir-ara", text)
+    app.page.wait_for_selector("#grafik-karsilastir-penceresi .sp-satir")
+    app.page.keyboard.press("Enter")
+
+
+def test_another_symbol_can_be_put_on_the_chart_and_removed(app):
+    app.open("#THYAO.IS/1d")
+    assert app.page.locator(ROWS).count() == 0
+    compare_with(app, "GARAN")
+    app.page.wait_for_function(READY, arg=2)  # ana sembol ve eklenen
+    assert saved(app) == ["GARAN.IS"]
+    compare_with(app, "GARAN")  # ikinci kez eklenmez
+    assert saved(app) == ["GARAN.IS"]
+
+    app.page.reload()
+    app.wait_until_ready()
+    app.page.wait_for_function(READY, arg=2)
+    # Yüzdeler ekrandaki ilk mumdan hesaplanır: geçmişe kaydırınca değişir.
+    before = app.page.inner_text("#karsilastirma-listesi")
+    box = app.page.locator("#grafik").bounding_box()
+    app.page.mouse.move(box["x"] + 300, box["y"] + 200)
+    app.page.mouse.down()
+    app.page.mouse.move(box["x"] + 600, box["y"] + 200, steps=5)
+    app.page.mouse.up()
+    app.page.wait_for_function("(old) => document.getElementById('karsilastirma-listesi').innerText !== old", arg=before)
+
+    app.page.goto(app.base_url + "#THYAO.IS/1w")
+    app.wait_for_legend("1H")
+    app.page.wait_for_function(READY, arg=2)
+    app.page.click(f"{ROWS} .gosterge-kaldir")
+    app.page.wait_for_function(f"() => document.querySelectorAll('{ROWS}').length === 0")
+    assert saved(app) == []
+    assert app.problems == []
+
+
+def test_the_open_symbol_is_not_compared_with_itself(app):
+    app.open("#THYAO.IS/1d")
+    compare_with(app, "GARAN")
+    app.page.wait_for_function(READY, arg=2)
+    app.page.goto(app.base_url + "#GARAN.IS/1d")
+    app.wait_for_legend("GARAN")
+    app.page.wait_for_function(f"() => document.querySelectorAll('{ROWS}').length === 0")
+    app.page.goto(app.base_url + "#THYAO.IS/1d")
+    app.page.wait_for_function(READY, arg=2)
+    assert app.problems == []

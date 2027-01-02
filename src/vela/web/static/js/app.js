@@ -31,6 +31,7 @@ import { setupIndexPage } from './index-page.js';
 import { setupListPanel, followSymbol, redrawList, reloadUserLists, renderSymbolList } from './list-panel.js';
 import { setupStrategyPanel, loadSaved as loadSavedStrategies } from './strategy.js';
 import { loadSavedList, loadTrackings } from './research-saved.js';
+import { setupChartCompare } from './chart-compare.js';
 import { setupDrawings } from './drawings.js';
 import { startAccountSync } from './account.js';
 import { setupChartMaximize } from './chart-maximize.js';
@@ -110,6 +111,7 @@ function activeSeries() {
   return series;
 }
 let candleSeries = activeSeries();
+let compared = null; // G-2343: karşılaştırılan semboller (start'ta kurulur)
 
 const volumeSeries = chart.addSeries(HistogramSeries, {
   priceScaleId: 'hacim',
@@ -161,6 +163,7 @@ chart.subscribeCrosshairMove((param) => {
   const bar = index !== undefined ? state.bars[index] : state.bars.at(-1);
   renderLegend(bar);
   renderIndicatorLegend(index !== undefined ? index : state.bars.length - 1);
+  compared?.point(index ?? -1);
 });
 
 // --- Mum bilgisi (sol üst) ----------------------------------------------------
@@ -264,6 +267,7 @@ async function loadChart() {
     followChartSymbol(); // seviye: yeni sembolün son kapanışı
     state.indexByTime = new Map(state.bars.map((bar, i) => [bar.time, i]));
     chart.priceScale('right').applyOptions({ autoScale: true }); // G-2182: elle kaydırılan eksen yeni fiyatları ekran dışında bırakmasın
+    compared?.clear();
     clearIndicators(); // mumlardan önce: eski noktalar zaman ekseninde kalırsa görünen aralık kayar (G-1490)
     candleSeries.setData(seriesData(chartSettings, state.bars));
     drawings.setBars(drawingKey(), state.bars);
@@ -278,11 +282,13 @@ async function loadChart() {
     setStatus(count ? '' : 'Bu sembol için veri yok.');
     renderLegend(state.bars.at(-1));
     showPanoSymbol(state.bars);
+    compared?.load();
     await updateIndicators();
   } catch (error) {
     if (request !== state.request) return;
     state.warning = null;
     clearIndicators();
+    compared?.clear();
     candleSeries.setData([]);
     volumeSeries.setData([]);
     state.bars = [];
@@ -498,6 +504,7 @@ async function start() {
     state.symbols = symbols || [];
     state.bySymbol = new Map(state.symbols.map((s) => [s.symbol, s]));
     setupSymbolWindow(() => state.symbols, selectSymbol); // G-1840: bölümlü sembol penceresi
+    compared = setupChartCompare({ chart, settings: () => chartSettings }); // G-2343
     await setupListPanel({ onSelect: selectSymbol });
     await setupIndicatorPanel(chart);
     setPriceSeries(candleSeries); // AL / SAT işaretleri mumların üstünde durur (G-2341)

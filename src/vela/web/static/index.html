@@ -92,7 +92,15 @@
 <div id="piyasa-seridi" role="group" aria-label="Piyasalar" hidden></div>
 
 <div class="govde">
+  <div id="grafik-karsilastir-arama" class="arama-yeri">
+    <label class="arama">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+      <input id="grafik-karsilastir-ara" placeholder="Karşılaştırılacak sembolü ara" autocomplete="off" spellcheck="false" aria-label="Karşılaştırılacak sembolü ara" role="combobox" aria-expanded="false" aria-controls="grafik-karsilastir-sonuclari">
+    </label>
+    <div id="grafik-karsilastir-penceresi" class="menu"></div>
+  </div>
   <nav id="cizim-araclari" class="araclar" aria-label="Çizim araçları">
+    <button type="button" class="arac" id="karsilastir-dugmesi" aria-pressed="false" aria-label="Grafikte karşılaştır" title="Grafikte karşılaştır: başka bir sembolü bu grafiğin üstüne koy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-6 4 3 8-9M3 9l5 5 4-1 8 6" /></svg></button>
     <div class="arac-grup">
       <button type="button" class="arac" id="grafik-ayarlari-dugmesi" aria-haspopup="dialog" aria-expanded="false" aria-controls="grafik-ayarlari" aria-label="Grafik ayarları" title="Grafik ayarları: para birimi (TL, USD, EUR), grafik türü ve renkler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" /><circle cx="15" cy="6" r="2" /><circle cx="9" cy="12" r="2" /><circle cx="17" cy="18" r="2" /></svg></button>
       <div id="grafik-ayarlari" class="arac-menusu grafik-ayarlari" role="dialog" aria-label="Grafik ayarları" hidden>
@@ -177,6 +185,7 @@
     <section class="grafik-alani" aria-label="Grafik">
       <div class="mum-bilgisi-konteyner">
         <div id="mum-bilgisi" class="mum-bilgisi"></div>
+        <div id="karsilastirma-listesi" class="gosterge-listesi"></div>
         <div id="gosterge-listesi" class="gosterge-listesi"></div>
       </div>
       <div id="grafik" class="grafik" data-bolme-sayisi="1"></div>
