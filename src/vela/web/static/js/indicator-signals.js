@@ -8,6 +8,7 @@ import { DOWN_COLOR, UP_COLOR, withAlpha } from './indicator-style.js';
 // yon    çizgi yükseliyor / düşüyor            fiyat  kapanış çizginin üstünde / altında
 // kesis  a çizgisi b'nin üstünde / altında     kanal  kapanış üst çizginin üstüne / alt çizginin altına çıktı
 // bolge  alt seviyenin üstüne döndü / üst seviyenin altına döndü
+// guc    `a` ya da `b` çubuğu iki eşik çizgisini birden aştı (Waddah Attar)
 // sifir  değer 0'ın (ya da verilen sayının) üstünde / altında
 const slope = (line) => ({ rule: 'yon', line });
 const price = (line) => ({ rule: 'fiyat', line });
@@ -28,6 +29,19 @@ const SIGNALS = {
   heikin_ashi: cross('kapanis', 'acilis'),
   chandelier: { rule: 'kanal', upper: 'short', lower: 'long' },
   chande_kroll: { rule: 'kanal', upper: 'short', lower: 'long' },
+  // G-2349
+  alphatrend: cross('alphatrend', 'onceki'),
+  pmax: cross('ortalama', 'pmax', 'pmax'),
+  tott: { rule: 'kanal', upper: 'ust', lower: 'alt', value: 'ortalama' },
+  trend_magic: price('trend_magic'),
+  ssl: cross('yukari', 'asagi'),
+  range_filter: slope('filtre'),
+  gauss_kanali: slope('orta'),
+  coral: slope('coral'),
+  sott: cross('k', 'ott'),
+  ters_fisher_rsi: zone('ters_fisher_rsi'),
+  rmi: zone('rmi'),
+  waddah: { rule: 'guc', a: 'hist_yukari', b: 'hist_asagi', upper: 'patlama', lower: 'olu_bolge' },
   macd_dema: cross('macd', 'signal'),
   ...named(['macd', 'ppo', 'pvo', 'trix', 'tsi', 'kst', 'klinger', 'rvi'], (name) => cross(name, 'signal')),
   ...named(['stochastic', 'stoch_rsi', 'stoch_yavas', 'kdj'], () => cross('k', 'd')),
@@ -72,7 +86,12 @@ export function directions(rows, rule, closes = [], levels = []) {
     } else if (rule.rule === 'kanal') {
       known = Number.isFinite(row[rule.upper]) && Number.isFinite(row[rule.lower]);
       // İki stop çaprazlaşınca kapanış ikisini birden geçebilir: o mum yön vermez.
-      if (known) now = (close > row[rule.upper] ? 1 : 0) - (close < row[rule.lower] ? 1 : 0);
+      const value = rule.value ? row[rule.value] : close;
+      if (known) now = (value > row[rule.upper] ? 1 : 0) - (value < row[rule.lower] ? 1 : 0);
+    } else if (rule.rule === 'guc') {
+      const limit = Math.max(row[rule.upper] ?? NaN, row[rule.lower] ?? NaN);
+      known = Number.isFinite(limit);
+      if (known) now = (row[rule.a] > limit ? 1 : 0) - (row[rule.b] > limit ? 1 : 0);
     } else {
       const value = row[rule.line];
       known = Number.isFinite(value);

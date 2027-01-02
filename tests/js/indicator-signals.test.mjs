@@ -108,3 +108,10 @@ test('seçim kayıttan okunur, varsayılan kapalı', () => {
   assert.deepEqual(cleanExtras(def, { signals: true, shade: true }), { signals: true, shade: true });
   assert.deepEqual(cleanExtras(def, { signals: 'evet' }), {});
 });
+
+test('G-2349: ikiz çizgide arada kalınca yön değişmez; güç çubuğu iki eşiği de aşmalı', () => {
+  const tott = [[5, 3, 4], [5, 3, 6], [5, 3, 4], [5, 3, 2]].map(([ust, alt, ortalama]) => ({ ust, alt, ortalama }));
+  assert.deepEqual(directions(tott, signalRule('tott'), [9, 9, 9, 9]), [0, 1, 1, -1]);
+  const waddah = [[3, 0], [6, 0], [0, 3], [0, 9]].map(([hist_yukari, hist_asagi]) => ({ hist_yukari, hist_asagi, patlama: 5, olu_bolge: 2 }));
+  assert.deepEqual(directions(waddah, signalRule('waddah')), [0, 1, 1, -1]);
+});

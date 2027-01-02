@@ -95,6 +95,7 @@ import vela.indicators.builtin  # noqa: E402,F401
 import vela.indicators.klasikler  # noqa: E402,F401  (G-1440: dördüncü gösterge paketi)
 import vela.indicators.yapi  # noqa: E402,F401  (G-1580…1582: altıncı gösterge paketi)
 import vela.indicators.seviyeler  # noqa: E402,F401  (G-1690…1692: yedinci gösterge paketi)
+import vela.indicators.donusler  # noqa: E402,F401  (G-2349: sekizinci gösterge paketi)
 import vela.indicators.piyasa  # noqa: E402,F401  (G-1500…1502: genişlik, seçilen günden VWAP, beta, VIX)
 import vela.indicators.external_series  # noqa: E402,F401  (11.12: faiz/enflasyon/reel faiz)
 import vela.indicators.fundamental_ratios  # noqa: E402,F401  (G-285: fk, pddd … finansal oranlar)

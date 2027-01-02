@@ -7,7 +7,7 @@ import { createSeriesMarkers, HistogramSeries, LineSeries, LineType } from '../v
 import { formatPrice, formatVolume } from './format.js';
 import { fetchIndicators, fetchIndicatorData } from './api.js';
 import {
-  alignToBars, indicatorLabel, paneLayout, defaultParams, validateParams, paramLabel, outputLabel,
+  alignToBars, indicatorLabel, paneLayout, defaultParams, validateParams, paramLabel, outputLabel, isHistogram,
   sourceSuffix, LINE_WIDTHS, STEP_INDICATORS, BREADTH_INDICATORS, dateInputValue, isDateParam, startParams, freeColor,
 } from './indicators.js';
 import {
@@ -326,7 +326,7 @@ function drawIndicator(ind) {
   ind.def.outputs.forEach((col, i) => {
     const look = lineLook(ind.def, ind.style, col, i);
     if (look.hidden) return;
-    const isHist = col === 'hist' || col === 'histogram';
+    const isHist = isHistogram(col);
     const dots = look.lineStyle === 'daire';
     const steps = !isHist && (isHigherTimeframe(ind.source, state.timeframe) || STEP_INDICATORS.has(ind.name));
     // Alt panel kendi bölmesini açar, öteki çizgileri aynı bölmeye girer. Önceden hesaplanmış sıra kullanılmaz: önceki gösterge
@@ -477,12 +477,13 @@ export const INDICATOR_GROUPS = [
     'vidya', 'mama']], // G-1691
   ['Trend', ['supertrend', 'psar', 'adx', 'aroon', 'ichimoku', 'chandelier', 'linreg', 'vortex', 'chop', 'ott', 'hott', 'lott',
     'atr_stop', 'trend_sablonu', 'r_kare', 'chande_kroll', 'heikin_ashi', 'halftrend',
-    'super_smoother']], // G-1581
+    'super_smoother', 'alphatrend', 'pmax', 'tott', 'sott', 'trend_magic', 'ssl', 'range_filter', 'gauss_kanali', 'coral']], // G-1581, G-2349
   ['Momentum', ['rsi', 'stoch_rsi', 'macd', 'stochastic', 'williams_r', 'cci', 'roc', 'momentum', 'awesome', 'zscore',
     'ppo', 'trix', 'ultimate', 'coppock', 'fisher', 'elder', 'crsi', 'goreli_guc', 'sektor_rsi_fark', 'sektor_getiri_fark', // G-630
     'rvi', 'macd_dema', 'stc', 'tsi', 'kst', 'cmo', 'wavetrend', 'verimlilik',
     'clenow', 'momentum_12_1', 'qqe', 'laguerre_rsi', 'dpo', 'bop', 'sharpe_kayan', 'mevsimsellik',
-    'rsi_uyumsuzluk', 'macd_uyumsuzluk', 'kdj', 'elder_impulse', 'ortalama_uzaklik', 'takvim']], // G-1690, G-1691
+    'rsi_uyumsuzluk', 'macd_uyumsuzluk', 'kdj', 'elder_impulse', 'ortalama_uzaklik', 'takvim',
+    'ters_fisher_rsi', 'rmi', 'waddah']], // G-1690, G-1691, G-2349
   // G-1580: mumların birbirine göre yeri
   ['Fiyat yapısı', ['ibs', 'piyasa_yapisi', 'deger_boslugu', 'td_sayim', 'ayi_mum',
     'emir_blogu', 'likidite_avi', 'bosluk', 'dar_mum', 'seri']], // G-1690
@@ -682,7 +683,7 @@ function priceSourceRow(def, priceSource) {
 function lookRows(def, style, col, i) {
   const look = lineLook(def, style, col, i);
   const name = outputLabel(col, def.name);
-  const isHist = col === 'hist' || col === 'histogram';
+  const isHist = isHistogram(col);
   const isEvent = def.display === 'isaret'; // yalnız göster / gizle
   const row = document.createElement('div');
   row.className = 'gorunum-satiri';

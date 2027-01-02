@@ -25,7 +25,7 @@ def test_signal_rules_use_indicator_output_columns():
     wrong = {}
     for name, rule in rules.items():
         columns = registry.get(name).outputs or [name]
-        missing = [rule[key] for key in ("line", "a", "b", "upper", "lower") if rule.get(key) and rule[key] not in columns]
+        missing = [rule[key] for key in ("line", "a", "b", "upper", "lower", "value") if rule.get(key) and rule[key] not in columns]
         if missing:
             wrong[name] = (missing, columns)
     assert wrong == {}

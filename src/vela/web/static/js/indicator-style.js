@@ -1,13 +1,12 @@
 // Göstergenin görünümü (G-1435…G-1438): yöne göre renk, histogram renkleri, bant dolgusu, çizgi türü, seviyeler ve
 // "varsayılanım" kaydı. Buradaki hesaplar sayfaya dokunmaz; grafiğe `indicator-panel.js` uygular.
 
-import { HISTOGRAM_COLOR, outputStyle } from './indicators.js';
+import { HISTOGRAM_COLOR, isHistogram, outputStyle } from './indicators.js';
 
 export const UP_COLOR = '#1fae63';
 export const DOWN_COLOR = '#f23645';
 export const MAX_PANELS = 6; // alt panel sınırı (eskiden 3)
 const HEX = /^#[0-9a-f]{6}$/i;
-const isHistogram = (output) => output === 'hist' || output === 'histogram';
 
 /** Çizgi türü kodu → adı. Kodlar kütüphanenin LineStyle değerleri; `daire` mum başına nokta çizer. */
 export const LINE_STYLES = [['0', 'Düz'], ['1', 'Noktalı'], ['2', 'Kesikli'], ['daire', 'Daireler']];
@@ -54,6 +53,19 @@ const LOOKS = {
   fraktal: { ust: { color: DOWN_COLOR, lineStyle: '1' }, alt: { color: UP_COLOR, lineStyle: '1' } },
   alligator: { cene: { color: '#2962ff' }, dis: { color: DOWN_COLOR }, dudak: { color: UP_COLOR } },
   goreli_hacim: { goreli_hacim: { mode: 'seviye' } },
+  // G-2349
+  alphatrend: { alphatrend: { color: '#2962ff', lineWidth: 2 }, onceki: { color: '#f5a623', lineWidth: 2 } },
+  pmax: { pmax: { mode: 'cikti:ortalama', lineWidth: 2 }, ortalama: { color: HISTOGRAM_COLOR } },
+  tott: { ust: { color: UP_COLOR }, alt: { color: DOWN_COLOR }, ortalama: { color: '#2962ff', lineWidth: 2 } },
+  trend_magic: { trend_magic: { mode: 'fiyat', lineWidth: 3 } },
+  ssl: { yukari: { color: UP_COLOR, lineWidth: 2 }, asagi: { color: DOWN_COLOR, lineWidth: 2 } },
+  range_filter: { ...slope('filtre'), ust: { color: HISTOGRAM_COLOR }, alt: { color: HISTOGRAM_COLOR } },
+  gauss_kanali: { ...slope('orta'), ust: { color: HISTOGRAM_COLOR }, alt: { color: HISTOGRAM_COLOR } },
+  coral: { coral: { mode: 'yon', lineWidth: 3 } },
+  sott: { k: { color: '#2962ff', lineWidth: 2 }, ott: { color: '#f5a623', lineWidth: 2 } },
+  ters_fisher_rsi: zones('ters_fisher_rsi'),
+  rmi: zones('rmi'),
+  waddah: { ...pair('hist_yukari', 'hist_asagi'), patlama: { color: '#f5a623', lineWidth: 2 }, olu_bolge: { color: HISTOGRAM_COLOR } },
   // G-1580…1582
   chande_kroll: pair('long', 'short'),
   td_sayim: pair('yukselis', 'dusus'),
@@ -122,6 +134,7 @@ const FILLS = {
   bollinger: ['upper', 'lower'], keltner: ['upper', 'lower'], donchian: ['upper', 'lower'],
   linreg: ['upper', 'lower'], zarf: ['upper', 'lower'], oto_trend: ['ust', 'alt'], ichimoku: ['senkou_a', 'senkou_b'],
   vwap_bant: ['upper', 'lower'], cpr: ['ust', 'alt'],
+  range_filter: ['ust', 'alt'], gauss_kanali: ['ust', 'alt'], // G-2349
 };
 
 /** Göstergenin boyanabilen çizgi çifti; yoksa null. */
