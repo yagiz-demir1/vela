@@ -16,7 +16,7 @@ export const CHART_TYPES = [
   ['heikin', 'Heikin-Ashi'],
 ];
 export const DEFAULTS = Object.freeze({
-  currency: '', type: 'mum', up: '#26a69a', down: '#ef5350', background: '', grid: '', gridVisible: true, lastLines: true,
+  currency: '', type: 'mum', up: '#26a69a', down: '#ef5350', background: '', grid: '', gridVisible: true, lastLines: false,
 });
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -41,12 +41,14 @@ export function readChartSettings(storage = globalThis.localStorage) {
     background: color(raw.background, ''),
     grid: color(raw.grid, ''),
     gridVisible: raw.gridVisible !== false,
-    lastLines: raw.lastLines !== false, // G-2180: göstergelerin son değerinden geçen yatay çizgi
+    // G-2189: göstergelerin son değerinden geçen yatay çizgi yalnız elle açılınca çizilir. Eski `lastLines` okunmaz:
+    // başka bir ayar değişince de true yazılıyordu, kullanıcının seçimi sayılamaz.
+    lastLines: raw.lastLinesChosen === true,
   };
 }
 
-function writeChartSettings(settings) {
-  try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* saklama kapalı: bu oturumda geçerli */ }
+function writeChartSettings({ lastLines, ...settings }) {
+  try { localStorage.setItem(KEY, JSON.stringify({ ...settings, lastLinesChosen: lastLines })); } catch { /* saklama kapalı: bu oturumda geçerli */ }
 }
 
 /** Sunucuya gidecek para birimi: sembolün kendi parasıysa, döviz kuruysa ya da tahvil getirisiyse (yüzde) boş. */
