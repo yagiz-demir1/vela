@@ -409,7 +409,7 @@ def portfolio_summary(body: StrategyBatch, done: _Measured, positions: dict[str,
     halted, without = None, None
     if body.risk.active:
         # Azami düşüş sınırı portföyün sermayesine bakar: aşıldığı günden sonra bütün semboller nakitte.
-        closes = align_closes({symbol: item.measured for symbol, item in stepped.items()} if stepped else done.frames)
+        closes = align_closes({symbol: item.measured for symbol, item in stepped.items()} if stepped else done.frames, fx if stepped else None)
 
         idle_cash = with_slots(spread_cash(cash_returns, closes.index) if stepped else cash_returns, equal_weight(members_only(closes, member, portfolio_positions)))
 

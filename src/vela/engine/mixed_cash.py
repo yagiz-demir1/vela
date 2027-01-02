@@ -73,3 +73,10 @@ def fx_table(fx: "dict[str, pd.Series] | None", prices: pd.DataFrame) -> pd.Data
     if not fx:
         return None
     return pd.DataFrame({name: spread_fx(fx[name], prices.index) if name in fx else 1.0 for name in prices.columns}, index=prices.index)
+
+
+def fill_gaps(prices: pd.DataFrame, fx: "dict[str, pd.Series] | None" = None) -> pd.DataFrame:
+    """Boş fiyatlar öncekiyle dolar. `fx` verilmişse varlığın kendi parasındaki fiyatı taşınır (G-2286): günün adımlarında nakit de
+    emirli sembol de kur farkını günün ilk adımında yazar; adımı olmayan sembol kapanışı bekleseydi aynı kur iki ayrı anda sayılırdı."""
+    rates = fx_table(fx, prices)
+    return prices.ffill() if rates is None else prices.fillna((prices / rates).ffill() * rates)

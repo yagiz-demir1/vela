@@ -127,7 +127,11 @@ def test_results_measured_in_steps_of_the_day_are_not_labelled(kind, currency, r
     ("unused = emir(stop=5)\nreturn f.close > 1, None", False), ("spot = f.close\nreturn spot > 1, None", False),
     ("config = dict(zaman='acilis')\nreturn f.close > 1, None", False), ("orders = emir(stop=5)\nreturn f.close > 1, None, orders", True),
     ("first = emir(stop=5)\nsecond = first\nreturn f.close > 1, None, second", True), ("return [vadeli(f.close > 1)]", True),
-    ("make = vadeli\nreturn [make(f.close > 1)]", True)])
+    ("make = vadeli\nreturn [make(f.close > 1)]", True),
+    ("first = emir(stop=5)\nsecond = first\nsecond = f.close > 1\nreturn second, None", False),
+    ("orders = None\nif p.n:\n    orders = emir(stop=5)\nelse:\n    orders = None\nreturn f.close > 1, None, orders", True),
+    ("orders = emir(stop=5)\norders = None\nreturn f.close > 1, None", False),
+    ("first = emir(stop=5)\nsecond = None\nsecond = first\nreturn f.close > 1, None, second", True)])
 def test_only_orders_and_layers_in_use_count_as_steps(code, stepped):
     body = "@strateji(ad='A')\ndef k(f, g, p):\n    " + code.replace("\n", "\n    ")
     assert (validity.STEPPED in validity.code_reasons(body)) == stepped

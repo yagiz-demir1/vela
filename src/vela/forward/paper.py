@@ -40,7 +40,7 @@ import pandas as pd
 
 from vela.data.cash import cash_series
 from vela.data.loader import unfinished_days
-from vela.data.market_close import BUFFER, FALLBACK_CLOSE, MARKET_CLOSE, close_time  # noqa: F401 (saatleri causal/sharp.py de buradan okur)
+from vela.data.market_close import BUFFER, FALLBACK_CLOSE, MARKET_CLOSE, close_time, is_final  # noqa: F401 (saatleri causal/sharp.py de buradan okur)
 from vela.data.rates import currency_of
 from vela.data.symbols import display_name, earns_short_interest, get_symbol
 from vela.engine.orders import Orders, fills_by_day, orders_on, run_orders
@@ -251,7 +251,7 @@ def pending_days(tracking: dict[str, Any], symbol: str, index: pd.DatetimeIndex,
         closes_at = close_time(symbol, day)
         if closes_at < start:
             continue
-        if closes_at + BUFFER > _now(now):
+        if not is_final(symbol, day, _now(now)):
             break
         days.append(day)
     return days

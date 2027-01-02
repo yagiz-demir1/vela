@@ -65,6 +65,7 @@ from vela.data.turn import acquire_patiently, in_turn, taking_turns
 from vela.data.user_file import FileBusy
 from vela.data import closing, yahoo_errors
 from vela.data.yahoo_errors import failure_text
+from vela.indicators.fundamental_ratios import with_daily_percentiles
 from vela.web import error_log
 from vela.web import version as version_module
 from vela.web.alarms_api import register_alarm_routes
@@ -172,6 +173,8 @@ def _with_hourly_ratios(read_stored: Callable[..., tuple], with_fundamentals: Ca
         if daily is not None and not intraday.same_scale(hourly, daily, get_symbol(symbol)):
             daily = None  # bölünmeden eski günlük dosya: F/K 10 kat yanlış çıkardı, boş kalsın
         table, note = with_fundamentals(symbol, hourly if daily is None else daily, hourly)
+        if daily is not None:
+            table = with_daily_percentiles(table, daily)
         notes = [warning, daily_warning, note if daily is None else None]  # günlük tablonun notu kapsamı zaten yazar
         return table, " ".join(dict.fromkeys(filter(None, notes))) or None
     return read_or_download

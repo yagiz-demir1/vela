@@ -131,7 +131,7 @@ def register_alarm_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
             gününden sonrasına bakar. Saate göre karar verilir; veriye göre verilseydi tatil sonrası ilk gün ile eski
             veri ayırt edilemezdi (G-1285)."""
             day = today()
-            return None if market_close.is_final(body.symbol, day, now()) else (day - timedelta(days=1)).isoformat()
+            return None if market_close.has_closed(body.symbol, day, now()) else (day - timedelta(days=1)).isoformat()
 
         try:
             if alarms.has_same(spec):

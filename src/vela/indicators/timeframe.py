@@ -30,6 +30,7 @@ _AGGREGATION = {"open": "first", "high": "max", "low": "min", "close": "last", "
                 "raw_close": "last"}  # düzeltilmemiş kapanış (11.12): f.haftalik.raw_close
 # Nokta-zamanlı finansal oranlar (G-284): dönemin son günündeki değer (g.haftalik.fk()).
 _AGGREGATION.update({f"fin_{name}": last_row for name in RATIOS})
+_AGGREGATION.update({f"fin_{name}_yuzdelik": last_row for name in RATIOS})  # saatlik mumlara günlükten eklenen (G-2287)
 
 
 def is_higher(source: str, chart: str) -> bool:
