@@ -255,6 +255,27 @@ a:hover { color: var(--parlak); }
 .gosterge-ayar { background: transparent; border: 0; color: var(--soluk); cursor: pointer; padding: 0 2px; font-size: 13px; pointer-events: auto; }
 .gosterge-ayar:hover { color: var(--parlak); }
 
+/* G-2352: ekranı ikiye böl */
+.ikinci-grafik { position: absolute; inset: 0 0 0 50%; border-left: 3px solid var(--kenar); }
+.ikinci-grafik[hidden] { display: none; }
+.bolunmus > :is(#grafik, .olay-katmani) { right: 50%; }
+.bolunmus > .mum-bilgisi-konteyner { max-width: calc(50% - 90px); }
+.bolunmus > :is(.tekrar-cubugu, .durum, .cizim-stili) { left: 25%; }
+.ikinci-grafik-basligi { position: absolute; z-index: 5; top: 6px; left: 10px; right: 74px; pointer-events: none; text-shadow: 0 0 4px var(--zemin); }
+.ikinci-satir { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.ikinci-satir button { pointer-events: auto; font: inherit; cursor: pointer; }
+.ikinci-satir .baslik { max-width: 100%; margin-right: 6px; padding: 2px 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--parlak); font-weight: 600; background: transparent; border: 0; border-radius: 4px; }
+.ikinci-satir .baslik:hover { background: var(--kontrol); }
+.ikinci-dilim { padding: 2px 7px; color: var(--soluk); background: transparent; border: 0; border-radius: 99px; font-size: 12px; }
+.ikinci-dilim:hover { color: var(--parlak); }
+.ikinci-dilim[aria-pressed="true"] { color: var(--parlak); background: var(--kontrol-ust); }
+@media (max-width: 700px) {
+  #ekrani-bol, .ikinci-grafik { display: none; }
+  .bolunmus > :is(#grafik, .olay-katmani) { right: 0; }
+  .bolunmus > .mum-bilgisi-konteyner { max-width: none; }
+  .bolunmus > :is(.tekrar-cubugu, .durum, .cizim-stili) { left: 50%; }
+}
+
 /* G-2351: tekrar oynatma çubuğu */
 .tekrar-cubugu { position: absolute; z-index: 6; left: 50%; bottom: 40px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px 6px; background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 99px; white-space: nowrap; }
 .tekrar-cubugu[hidden] { display: none; }

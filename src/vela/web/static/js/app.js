@@ -32,6 +32,7 @@ import { setupListPanel, followSymbol, redrawList, reloadUserLists, renderSymbol
 import { setupStrategyPanel, loadSaved as loadSavedStrategies } from './strategy.js';
 import { loadSavedList, loadTrackings } from './research-saved.js';
 import { setupBarReplay } from './bar-replay.js';
+import { setupSplitChart } from './split-chart.js';
 import { setupLogScale } from './log-scale.js';
 import { renderLegend } from './price-legend.js';
 import { futureTimes } from './future-times.js';
@@ -99,6 +100,7 @@ const chart = themedChart(createChart($('grafik'), {
   localization: { locale: locale() },
 }), chartColors);
 
+let split = null; // G-2352: sağdaki ikinci grafik
 let compared = null; // G-2343: karşılaştırılan semboller (start'ta kurulur)
 const priceFormat = () => ({ type: 'custom', minMove: 10 ** -state.decimals,
   formatter: compared?.axisFormat() ?? ((price) => formatPrice(price, state.decimals)) });
@@ -166,13 +168,14 @@ const corporateEvents = setupEvents({ chart, host: document.querySelector('.graf
   worldToggle: $('dunya-olaylari'), openWorldEvent, // G-1603: Olaylar listesinin işaretleri (varsayılan kapalı)
   onWorldMissing: () => setStatus('Dünya olayları alınamadı.', true) });
 
-chart.subscribeCrosshairMove((param) => {
-  const index = param.time !== undefined ? state.indexByTime.get(param.time) : undefined;
+function showBarAt(time) {
+  const index = time !== undefined ? state.indexByTime.get(time) : undefined;
   const bar = index !== undefined ? state.bars[index] : state.bars.at(-1);
   renderLegend(bar);
   renderIndicatorLegend(index !== undefined ? index : state.bars.length - 1);
   compared?.point(index ?? -1);
-});
+}
+chart.subscribeCrosshairMove((param) => showBarAt(param.time));
 
 // --- Grafik ayarları (G-340) ------------------------------------------------------
 
@@ -216,6 +219,7 @@ const replay = setupBarReplay({
     redrawIndicators();
     renderLegend(state.bars.at(-1));
     showPanoSymbol(state.bars);
+    split?.draw();
   },
 });
 volumeSeries.attachPrimitive(replay.layer);
@@ -233,6 +237,7 @@ function onChartSettings(settings, what) {
   } else {
     chart.applyOptions(chartColors());
   }
+  split?.settingsChanged();
 }
 
 // --- Veri yükleme -------------------------------------------------------------
@@ -283,6 +288,7 @@ async function loadChart() {
     renderLegend(state.bars.at(-1));
     showPanoSymbol(state.bars);
     compared?.load();
+    split?.update();
     await updateIndicators();
   } catch (error) {
     if (request !== state.request) return;
@@ -411,7 +417,7 @@ function renderTimeframes() {
 
 function renderTabs() {
   // Grafik gizliyken boyutu 0 olur; görünür olunca yeniden boyutlandır.
-  if (showSymbolTabs()) chart.resize($('grafik').parentElement.clientWidth, $('grafik').parentElement.clientHeight);
+  if (showSymbolTabs()) chart.resize($('grafik').clientWidth, $('grafik').clientHeight);
 }
 
 function setupTabs() {
@@ -433,7 +439,7 @@ async function start() {
   const addressGiven = location.hash.length > 1; // G-922: açılış sürerken basılan düğme de adres yazar; ilk hâli geçerli
   setupErrorReporting(); // G-185: yakalanmamış hatalar bu bilgisayardaki hata kaydına
   renderTimeframes();
-  setupLogScale(chart, () => compared?.scaleChanged());
+  setupLogScale(chart, () => { compared?.scaleChanged(); split?.scaleChanged(); });
   setupChartMaximize(); // G-640: grafiği büyüt
   setupPanelHeight(); // G-896
   setupPanelCollapse(); // G-1670
@@ -493,6 +499,8 @@ async function start() {
     setupSymbolWindow(() => state.symbols, selectSymbol); // G-1840: bölümlü sembol penceresi
     compared = setupChartCompare({ chart, settings: () => chartSettings,
       onAxis: () => candleSeries.applyOptions({ priceFormat: priceFormat() }) }); // G-2343
+    split = setupSplitChart({ main: chart, mainSeries: () => candleSeries, settings: () => chartSettings,
+      pickSymbol: (use) => compared.pickSymbol(use), onMainTime: showBarAt });
     await setupListPanel({ onSelect: selectSymbol });
     await setupIndicatorPanel(chart);
     setPriceSeries(candleSeries); // AL / SAT işaretleri mumların üstünde durur (G-2341)

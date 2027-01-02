@@ -280,10 +280,13 @@ export function setupChartCompare({ chart, settings, onAxis }) {
     if (state.bars.length) load(item);
   }
 
+  let picked = null; // pencere başka bir iş için açıldı (G-2352: ikinci grafiğin sembolü)
   const openWindow = setupSymbolWindow(() => state.symbols, (symbol) => {
     $('grafik-karsilastir-ara').value = '';
-    add(symbol);
-  }, { name: 'grafik-karsilastir', top: () => 50 });
+    const take = picked ?? add;
+    picked = null;
+    take(symbol);
+  }, { name: 'grafik-karsilastir', top: () => 50, onClose: () => { picked = null; } });
   $('karsilastir-dugmesi').addEventListener('click', () => {
     openWindow?.();
     $('grafik-karsilastir-ara').focus();
@@ -298,6 +301,12 @@ export function setupChartCompare({ chart, settings, onAxis }) {
 
   return {
     clear,
+    /** Aynı sembol penceresini başka bir seçim için açar. */
+    pickSymbol(use) {
+      openWindow?.();
+      picked = use;
+      $('grafik-karsilastir-ara').focus();
+    },
     /** Tekrar oynatma (G-2351): mumlar kısaldı ya da uzadı, çizgiler yeniden dolsun. */
     barsChanged() {
       pointed = -1;
