@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 
 from vela.data.loader import UNFINISHED
-from vela.research.basket_history import load
+from vela.research.basket_history import beside, load
 
 
 def _frame(days, closes):
@@ -66,3 +66,22 @@ def test_missing_prices_and_unknown_currency_are_named():
         load(["EUNL.DE"], "EUR", read)
     with pytest.raises(ValueError, match="Bilinmeyen para birimi"):
         load(["EUNL.DE"], "GBP", read)
+
+
+def test_unfinished_exchange_rate_is_not_used():
+    rate = _frame(WEEK, [1.0, 1.0, 1.0, 5.0])
+    rate.attrs[UNFINISHED] = WEEK[3]
+    prices = load(["AAPL"], "EUR", _reader({"AAPL": _frame(WEEK, [10, 10, 10, 10]), "EURUSD=X": rate}))
+    assert prices.closes["AAPL"].tolist() == pytest.approx([10, 10, 10, 10])
+
+
+def test_compared_fund_follows_the_rate_on_its_own_holiday():
+    read = _reader({"EUNL.DE": _frame([WEEK[0], WEEK[2]], [100, 100]), "EURUSD=X": _frame(WEEK, [1.0, 1.1, 1.2, 1.3])})
+    found, first = beside("EUNL.DE", "USD", read, pd.DatetimeIndex(WEEK[:3]))
+    assert found.tolist() == pytest.approx([100, 110, 120]) and first == pd.Timestamp(WEEK[0])
+
+
+def test_compared_fund_with_stale_prices_is_refused():
+    days = pd.bdate_range("2024-01-02", "2024-03-29")
+    with pytest.raises(ValueError, match="güncel değil"):
+        beside("EUNL.DE", "EUR", _reader({"EUNL.DE": _frame(days[:20], [5] * 20)}), days)

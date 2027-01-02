@@ -92,18 +92,17 @@ def history_view(body: HistoryRequest, read_daily: Callable[[str], pd.DataFrame]
     equal = {symbol: 1 / len(weights) for symbol in weights}
     if any(abs(weights[symbol] - share) > 1e-6 for symbol, share in equal.items()):
         found["esit"] = run(equal, prices.closes)
-    world, failed = None, False
+    world, world_first, failed = None, None, False
     if set(weights) != {WORLD}:
         try:
-            world = basket_history.load([WORLD], body.para, read_daily)
+            world, world_first = basket_history.beside(WORLD, body.para, read_daily, prices.closes.index)
         except Exception:  # karşılaştırma yüklenemedi diye sepetin kendi sonucu kaybolmasın; ekranda yazar
             failed = True
-    world_first = None if world is None else world.closes.index[0]
-    if world is not None and world_first <= prices.closes.index[0]:
-        days = prices.closes.index
-        same = world.closes.reindex(days.union(world.closes.index)).ffill().reindex(days)
-        found["dunya"] = run({WORLD: 1.0}, same)
+    if world is not None:  # ödemeler aynı günlerde: fonun borsası o gün kapalıysa son kapanışından alınır
+        found["dunya"] = run({WORLD: 1.0}, world.to_frame(WORLD))
     table = own.table
+    # Tabloların başı 1: ilk alımın maliyeti de ilk ayın getirisine ve düşüşe sayılır (`summary` ile aynı).
+    curve = pd.concat([pd.Series([1.0], index=table.index[:1]), table["index"]])
     return {**_period(prices), "para": body.para, "gunler": [_day(day) for day in table.index],
             "yatirilan": table["paid"].round(2).tolist(),
             "degerler": {key: history.table["value"].round(2).tolist() for key, history in found.items()},
@@ -111,7 +110,7 @@ def history_view(body: HistoryRequest, read_daily: Callable[[str], pd.DataFrame]
             "ozet": {key: long_term.summary(history) for key, history in found.items()},
             "dunya": {"sembol": WORLD, "ad": get_symbol(WORLD)["name"],
                       "ilk": None if world_first is None else _day(world_first), "hata": failed},
-            "dususler": largest_drawdowns(table["index"]), "aylar": monthly_returns(table["index"]),
+            "dususler": largest_drawdowns(curve), "aylar": monthly_returns(curve),
             "varliklar": [{"sembol": symbol, "hedef": weights[symbol], "son": float(own.held[symbol] / own.held.sum()),
                            "ilk": _day(prices.starts[symbol])} for symbol in weights]}
 

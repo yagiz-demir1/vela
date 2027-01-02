@@ -88,3 +88,11 @@ def test_routes_answer_and_name_the_mistake(tmp_path):
     assert client.post("/api/baskets/risk", json=body).json()["risk"]["hafta"] == 156
     wrong = client.post("/api/baskets/history", json={**body, "aylik": 0})
     assert wrong.status_code == 400 and "0'dan büyük" in wrong.json()["detail"]
+
+
+def test_first_purchase_cost_is_in_the_tables_like_in_the_summary():
+    flat = {name: pd.DataFrame({"close": 10.0}, index=DAYS) for name in FRAMES}
+    found = history_view(HistoryRequest(yontem="kendi", varliklar=[{"sembol": "AAPL", "pay": 100}], para="USD", baslangic=1000), flat.__getitem__)
+    lost = found["ozet"]["sepet"]["max_drawdown"]
+    assert lost < 0 and found["dususler"][0]["depth"] == pytest.approx(lost, abs=1e-6)
+    assert found["aylar"][0]["months"][0] == pytest.approx(lost, abs=1e-6)

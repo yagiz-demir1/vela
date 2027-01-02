@@ -91,3 +91,56 @@ def test_pages_fit_a_phone(app):
     app.page.click("#sayfa-sepet")
     assert app.page.evaluate("document.documentElement.scrollWidth") <= 390
     assert app.page.evaluate("(() => { const s = document.getElementById('sepet'); return s.getBoundingClientRect().bottom <= innerHeight; })()")
+
+
+def test_hindsight_warning_comes_when_symbols_load_late(app):
+    baskets.save_basket("Dengeli", "kendi", MIX)
+    page = app.page
+    waiting = []
+    page.route("**/api/symbols*", lambda route: waiting.append(route))
+    page.goto(app.base_url)
+    page.click("#sayfa-uzun-vade")
+    page.click("#sayfa-sepet-gecmisi")
+    page.wait_for_selector("#sepet-gecmisi-sonuc:not([hidden])")
+    assert "Hisseler bugün" not in page.inner_text("#sepet-gecmisi-donem")
+    waiting[0].continue_()
+    page.wait_for_function("() => document.getElementById('sepet-gecmisi-donem').textContent.includes('Hisseler bugün bilinerek')")
+
+
+def test_list_that_arrives_late_still_shows_the_chosen_basket(app):
+    baskets.save_basket("Tek", "esit", [{"sembol": "AAPL", "pay": 100}])
+    open_history(app)
+    page = app.page
+    page.click("#sayfa-sepet")
+    page.click('#sepet-listesi button:text-is("Tek")')
+    waiting = []
+    page.route("**/api/baskets", lambda route: waiting.append(route))
+    with page.expect_request("**/api/baskets"):
+        page.click("#sayfa-sepet-gecmisi")
+    page.fill("#sepet-aylik", "100")  # liste gelmeden hesap istenir: eski sepetle
+    sent = []
+    page.on("request", lambda request: sent.append(request.post_data_json) if request.url.endswith("/history") else None)
+    with page.expect_response("**/api/baskets/history"):
+        waiting[0].continue_()
+    page.wait_for_function("() => !document.getElementById('sepet-gecmisi-durum').textContent")
+    assert len(sent[-1]["varliklar"]) == 1 and page.get_attribute('#sepet-gecmisi-listesi button:text-is("Tek")', "aria-pressed") == "true"
+
+
+def test_currency_chosen_on_the_other_page_renews_the_risk_of_a_draft(app):
+    open_history(app)
+    page = app.page
+    page.click("#sayfa-sepet")
+    page.fill("#sepet-adi", "Yeni ad")
+    page.click("#sayfa-sepet-gecmisi")
+    page.select_option("#sepet-gecmisi-para", "USD")
+    with page.expect_response("**/api/baskets/risk") as answer:
+        page.click("#sayfa-sepet")
+    assert answer.value.request.post_data_json["para"] == "USD" and page.input_value("#sepet-adi") == "Yeni ad"
+
+
+def test_currency_works_when_the_browser_stores_nothing(app):
+    app.page.add_init_script("Storage.prototype.setItem = () => { throw new Error('kapalı'); }")
+    open_history(app)
+    with app.page.expect_response("**/api/baskets/history") as answer:
+        app.page.select_option("#sepet-gecmisi-para", "USD")
+    assert answer.value.json()["para"] == "USD"

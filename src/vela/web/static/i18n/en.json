@@ -5409,7 +5409,7 @@
     "en genç varlık: {}": "youngest asset: {1}",
     "Risk payı için ortak geçmiş kısa: en az 52 hafta gerekir. {} {} gününde başlıyor.": "The shared history is too short for the risk share: at least 52 weeks are needed. {1} starts on {2}.",
     "{} artık işlem görmüyor: hesap onun son gününde bitiyor": "{1} is no longer traded: the calculation ends on its last day",
-    "{} {} gününde başlıyor: karşılaştırma için ilk günü ondan sonraya al": "{1} starts on {2}: for a comparison move the first day after it",
+    "{}: verisi {} gününde başlıyor, karşılaştırma için ilk günü ondan sonraya al": "{1}: its data starts on {2}, for a comparison move the first day after it",
     "{} için fiyat yok.": "No prices for {1}.",
     "Sepetteki varlıkların ortak dönemi yok: {} başladığında {} bitmişti.": "The assets in the basket share no period: {2} had ended when {1} started.",
     "Bu bilgisayarda: {n} ayar, {n} liste, {n} sembolde çizim, {n} alarm, {n} gösterge, {n} strateji, {n} sepet": "On this computer: {1} settings, {2} lists, drawings on {3} symbols, {4} alerts, {5} indicators, {6} strategies, {7} baskets",

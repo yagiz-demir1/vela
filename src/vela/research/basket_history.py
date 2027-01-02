@@ -39,15 +39,34 @@ class Prices:
 
 
 def _closes(symbol: str, currency: str, read_daily: Callable[[str], pd.DataFrame]) -> tuple[pd.Series, pd.Series | None]:
-    """(kendi parasında kapanışlar, çevirme çarpanı)."""
-    frame = read_daily(symbol)
+    """(kendi parasında kapanışlar, çevirme çarpanı); günün bitmemiş mumu ikisinde de kullanılmaz."""
+    def finished(name: str) -> pd.DataFrame | None:
+        frame = read_daily(name)
+        return frame if frame is None or frame.empty else frame[~frame.index.isin(list(unfinished_days(frame)))]
+
+    frame = finished(symbol)
     if frame is None or frame.empty:
         raise ValueError(f"{symbol} için fiyat yok.")
-    closes = frame.loc[~frame.index.isin(list(unfinished_days(frame))), "close"].astype(float).dropna()
+    closes = frame["close"].astype(float).dropna()
     closes = closes[closes > 0]
     if closes.empty:
         raise ValueError(f"{symbol} için fiyat yok.")
-    return closes, daily_factor(get_symbol(symbol), currency, read_daily)
+    return closes, daily_factor(get_symbol(symbol), currency, finished)
+
+
+def beside(symbol: str, currency: str, read_daily: Callable[[str], pd.DataFrame], days: pd.DatetimeIndex) -> tuple[pd.Series | None, pd.Timestamp]:
+    """Karşılaştırılan fonun `days` günlerindeki değeri ve ilk günü; fon `days`den geç başlıyorsa değer None.
+
+    Fonun borsası kapalıyken son kapanışı kalır, kur günlük değişir (`load` ile aynı). Fiyatı bayatsa (sepetten
+    `ENDED_DAYS` günden çok geride) ValueError: donmuş fiyat karşılaştırma gibi gösterilmez."""
+    closes, factor = _closes(symbol, currency, read_daily)
+    first = closes.index[0] if factor is None else max(closes.index[0], factor.index[0])
+    if days[-1] - closes.index[-1] > pd.Timedelta(days=ENDED_DAYS):
+        raise ValueError(f"{symbol} fiyatı güncel değil.")
+    if first > days[0]:
+        return None, first
+    found = pd.Series(rate_on(closes, days), index=days)
+    return found if factor is None else found * rate_on(factor, days), first
 
 
 def load(symbols: Iterable[str], currency: str, read_daily: Callable[[str], pd.DataFrame]) -> Prices:

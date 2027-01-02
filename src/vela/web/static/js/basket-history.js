@@ -16,7 +16,7 @@ const NAMES = { sepet: 'Sepet', esit: 'Eşit pay', dunya: 'Dünya fonu' };
 const COLORS = { sepet: '--parlak', esit: '--uyari-yazi', dunya: '--yukari' };
 const HINDSIGHT = 'Bugün büyük olduğu bilinen hisseyi geçmişte denemek sonucu olduğundan iyi gösterir: o gün hangi hissenin kazanacağı belli değildi.';
 
-const state = { baskets: [], name: null, asked: 0, timer: null, charts: [], symbols: () => new Map() };
+const state = { baskets: [], name: null, asked: 0, timer: null, answer: null, charts: [], symbols: () => new Map() };
 
 function savedSettings() {
   try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; }
@@ -108,6 +108,7 @@ function dropCharts() {
 }
 
 function render(answer) {
+  state.answer = answer;
   const world = answer.dunya;
   const label = (key) => {
     const cell = element('th', '', NAMES[key]);
@@ -122,7 +123,7 @@ function render(answer) {
   const youngest = state.symbols().get(answer.en_genc.sembol)?.name ?? answer.en_genc.sembol;
   if (answer.en_genc.gun === answer.ilk) period.append(element('span', '', `en genç varlık: ${youngest}`));
   if (answer.bitti) period.append(element('span', 'uyari', `${answer.bitti} artık işlem görmüyor: hesap onun son gününde bitiyor`));
-  if (world.ilk && !answer.ozet.dunya) period.append(element('span', 'uyari', `${world.ad} ${isoDay(world.ilk)} gününde başlıyor: karşılaştırma için ilk günü ondan sonraya al`));
+  if (world.ilk && !answer.ozet.dunya) period.append(element('span', 'uyari', `${world.ad}: verisi ${isoDay(world.ilk)} gününde başlıyor, karşılaştırma için ilk günü ondan sonraya al`));
   if (world.hata) period.append(element('span', 'uyari', 'Dünya fonunun fiyatı alınamadı'));
   if (answer.varliklar.some((row) => state.symbols().get(row.sembol)?.asset_class === 'hisse')) {
     const warning = element('span', 'uyari', 'Hisseler bugün bilinerek seçildi');
@@ -177,7 +178,6 @@ function run() {
 
 async function open() {
   $('sepet-gecmisi-para').value = basketCurrency();
-  const mine = state.asked;
   try {
     state.baskets = await fetchBaskets();
   } catch (error) {
@@ -189,7 +189,12 @@ async function open() {
   if (wanted !== state.name) $('sepet-ilk-gun').value = '';
   state.name = names.includes(wanted) ? wanted : names[0] ?? null;
   renderList();
-  if (mine === state.asked) run();
+  run();
+}
+
+/** Sembol listesi hesaptan sonra geldiyse adlar ve hisse uyarısı yazılır. */
+export function historySymbolsArrived() {
+  if (state.answer && !$('sepet-gecmisi').hidden && !$('sepet-gecmisi-sonuc').hidden) render(state.answer);
 }
 
 /** `getSymbols()`: sembol → bilgisi (Map). */

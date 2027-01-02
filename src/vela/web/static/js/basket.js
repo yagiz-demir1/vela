@@ -224,7 +224,7 @@ export async function reloadBaskets() {
   reloadFailed = false;
   if (asked !== version) return; // bu arada kaydedildi ya da silindi: gelen liste eskidir
   baskets = found;
-  if (draft.changed) { renderList(); return; }
+  if (draft.changed) { renderList(); renewRisk(); return; } // para birimi Geçmiş sayfasında değişmiş olabilir
   const current = baskets.find((basket) => basket.ad === draft.oldName) ?? baskets[0];
   open(current ? fromSaved(current) : emptyDraft());
 }

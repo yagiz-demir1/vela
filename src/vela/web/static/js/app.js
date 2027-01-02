@@ -62,7 +62,7 @@ import { setupGuide } from './guide.js';
 import { setupErrorReporting } from './error-report.js';
 import { onPageChange, currentPage, showPage, bindWorkshopButton, bindGroupButton, bindPageButton, bindWorkspaceSwitch } from './pages.js';
 import { reloadBaskets, setupBasketPage, symbolsArrived } from './basket.js';
-import { setupBasketHistoryPage } from './basket-history.js';
+import { historySymbolsArrived, setupBasketHistoryPage } from './basket-history.js';
 import { rememberScreen, startScreen } from './start-screen.js';
 import { chartTheme, themedChart } from './theme.js';
 import { locale } from './i18n.js';
@@ -499,6 +499,7 @@ async function start() {
     state.symbols = symbols || [];
     state.bySymbol = new Map(state.symbols.map((s) => [s.symbol, s]));
     symbolsArrived();
+    historySymbolsArrived();
     setupSymbolWindow(() => state.symbols, selectSymbol); // G-1840: bölümlü sembol penceresi
     await setupListPanel({ onSelect: selectSymbol });
     await setupIndicatorPanel(chart);

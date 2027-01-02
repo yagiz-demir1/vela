@@ -8,6 +8,8 @@
 ## Karar: karşılaştırılan dünya fonu EUNL (iShares Core MSCI World)
 Listedeki dünya fonlarından güvenilir verisi en eski olan (04.07.2013). Sepet daha eskiden başlıyorsa karşılaştırma gösterilmez,
 hangi günden sonra seçileceği yazılır; eksik dönem başka fonla doldurulmaz.
+Ödemeler aynı günlerde yapılır (aynı para, aynı gün); fonun borsası o gün kapalıysa son kapanışından alınır. Fiyatı 10 günden
+çok geride kalan fon karşılaştırılmaz.
 
 ## Karar: bu sayfa bugüne kadar gösterir
 Strateji testlerinin kapalı final dönemi değişmedi; yalnız Uzun Vade'nin Geçmiş sayfası bugüne kadar okur (karar 02.01.2027).

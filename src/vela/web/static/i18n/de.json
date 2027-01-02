@@ -5409,7 +5409,7 @@
     "en genç varlık: {}": "jüngster Wert: {1}",
     "Risk payı için ortak geçmiş kısa: en az 52 hafta gerekir. {} {} gününde başlıyor.": "Die gemeinsame Vergangenheit ist für den Risikoanteil zu kurz: mindestens 52 Wochen sind nötig. {1} beginnt am {2}.",
     "{} artık işlem görmüyor: hesap onun son gününde bitiyor": "{1} wird nicht mehr gehandelt: Die Rechnung endet an seinem letzten Tag",
-    "{} {} gününde başlıyor: karşılaştırma için ilk günü ondan sonraya al": "{1} beginnt am {2}: Für den Vergleich den ersten Tag danach wählen",
+    "{}: verisi {} gününde başlıyor, karşılaştırma için ilk günü ondan sonraya al": "{1}: Die Daten beginnen am {2}, für den Vergleich den ersten Tag danach wählen",
     "{} için fiyat yok.": "Keine Kurse für {1}.",
     "Sepetteki varlıkların ortak dönemi yok: {} başladığında {} bitmişti.": "Die Werte im Korb haben keinen gemeinsamen Zeitraum: {2} war beendet, als {1} begann.",
     "Bu bilgisayarda: {n} ayar, {n} liste, {n} sembolde çizim, {n} alarm, {n} gösterge, {n} strateji, {n} sepet": "Auf diesem Computer: {1} Einstellungen, {2} Listen, Zeichnungen bei {3} Symbolen, {4} Alarme, {5} Indikatoren, {6} Strategien, {7} Körbe",
