@@ -136,9 +136,9 @@ def short_interest_symbols(symbols) -> set[str]:
     return {symbol for symbol in symbols if earns_short_interest(symbol)}
 
 
-def collateral_fx(measured_frames: dict[str, pd.DataFrame], local: dict[str, pd.DataFrame], assumptions: Assumptions) -> dict[str, pd.Series] | None:
-    """Çevrilen sembollerin günlük kuru (`evaluate_candidate`'in `fx`'i); faiz kapalıysa ya da çevrim yoksa None (G-2279)."""
-    if assumptions.cash != "rate" or assumptions.currency == "local":
+def collateral_fx(measured_frames: dict[str, pd.DataFrame], local: dict[str, pd.DataFrame], assumptions: Assumptions, cash_returns) -> dict[str, pd.Series] | None:
+    """Çevrilen sembollerin günlük kuru (`evaluate_candidate`'in `fx`'i); faiz yoksa (kapalı ya da okunamadı) ya da çevrim yoksa None (G-2279)."""
+    if cash_returns is None or assumptions.currency == "local":
         return None
     return {symbol: frame["close"] / local[symbol]["close"].reindex(frame.index) for symbol, frame in measured_frames.items()
             if measure_currency(symbol, assumptions) != symbol_currency(symbol)} or None
@@ -321,7 +321,7 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
     result = evaluate_candidate(measured_frames, portfolio_positions, cost_bps, cash_returns=cash_returns,
                                 risk_free=risk_free, steps=steps, member=member, short_interest=futures,
                                 book=None if legs is None else LayeredBook(accounts, earned(cash_returns)), daily=daily,
-                                shared=shared, held_bars=held_bars, fx=collateral_fx(measured_frames, frames, assumptions))
+                                shared=shared, held_bars=held_bars, fx=collateral_fx(measured_frames, frames, assumptions, cash_returns))
     if orders is not None:
         result["orders"] = totals
     if legs is not None:
@@ -346,7 +346,7 @@ def evaluate_universe(frames: dict[str, pd.DataFrame], positions: dict[str, pd.S
         alt = evaluate_candidate(measured_frames, portfolio_positions, cost_bps, cash_returns=other_cash,
                                  risk_free=other_risk_free, steps=steps, member=member, short_interest=futures,
                                  daily=daily, skip=("details", "curves", "without_best"),  # G-1290: ALT_KEYS dışı okunmaz
-                                 shared=shared, fx=collateral_fx(measured_frames, frames, other))
+                                 shared=shared, fx=collateral_fx(measured_frames, frames, other, other_cash))
         for key in ("metrics", "benchmark"):
             alt[key]["real_total_return"] = real_return(alt[key].get("total_return"), inflation)
         result["alt"] = {"cash": other.cash, **{key: alt[key] for key in ALT_KEYS}}

@@ -51,7 +51,7 @@ NAMES = {MACRO: MACRO_NAMES, WINDOWS: frozenset(("momentum_12_1", "trend_sablonu
 def code_users(db_path: str) -> dict[int | str, set[str]]:
     """Kodu `NAMES`'ten bir ad kullanan, düzeltmeden önceki kayıtlar: kimlik (atölye adayı: "atolye-<aday>") → nedenler; yorum ve
     metin sayılmaz."""
-    uses = "(" + " OR ".join(f"instr(code, '{name}')" for name in ("zaman", "emir", "yon", *(name for names in NAMES.values() for name in names))) + ")"
+    uses = "(" + " OR ".join(f"instr(code, '{name}')" for name in ("zaman", "emir", "yon", "kisa", *(name for names in NAMES.values() for name in names))) + ")"
     before = f"(app_version IS NULL OR substr(app_version, 1, 7) IN ({', '.join(repr(version) for version in _STAMPED)}))"
     queries = (("", f"SELECT id, code FROM history WHERE {before} AND {uses}"),
                ("atolye-", "SELECT c.id, c.code FROM research_candidates c JOIN research_sessions s ON s.id = c.session_id"
@@ -83,7 +83,7 @@ def code_reasons(code: str | None) -> frozenset[str]:
         if longer:
             found.add(LONGER)
     nodes = _nodes(code or "")
-    if LAYERED in found and not any(_calls(node, NAMES[LAYERED]) for node in nodes):
+    if LAYERED in found and not any(_calls(node, _aliases(nodes, NAMES[LAYERED])) for node in nodes):
         found.discard(LAYERED)
     if LAYERED in found or _returns_orders(nodes) or _chosen(nodes, "zaman", "kapanis") not in ("kapanis", None):
         found.add(STEPPED)
@@ -103,12 +103,24 @@ def _calls(node: ast.AST, names: Collection[str]) -> bool:
     return isinstance(node, ast.Call) and getattr(node.func, "id", None) in names
 
 
+def _aliases(nodes: list[ast.AST], names: Collection[str]) -> set[str]:
+    """`names` ve kodda onlara verilen başka adlar (`kur = spot`)."""
+    found, pairs = set(names), [(target.id, node.value.id) for node in nodes if isinstance(node, ast.Assign) and isinstance(node.value, ast.Name)
+                                for target in node.targets if isinstance(target, ast.Name)]
+    while new := {name for name, source in pairs if source in found} - found:
+        found |= new
+    return found
+
+
 def _returns_orders(nodes: list[ast.AST]) -> bool:
     """Kod `emir(...)`i döndürüyor mu (doğrudan ya da bir değişkenle)? Yalnız kurulan emir hesabı değiştirmez."""
+    makers = _aliases(nodes, ("emir",))
+
     def holds(part: ast.AST | None) -> bool:
-        return part is not None and any(_calls(node, ("emir",)) for node in ast.walk(part))
+        return part is not None and any(_calls(node, makers) for node in ast.walk(part))
 
     named = {target.id for node in nodes if isinstance(node, ast.Assign) and holds(node.value) for target in node.targets if isinstance(target, ast.Name)}
+    named = _aliases(nodes, named)
     return any(holds(node.value) or node.value is not None and any(getattr(part, "id", None) in named for part in ast.walk(node.value))
                for node in nodes if isinstance(node, ast.Return))
 

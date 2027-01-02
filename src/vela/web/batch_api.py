@@ -393,7 +393,7 @@ def portfolio_summary(body: StrategyBatch, done: _Measured, positions: dict[str,
     if book is None:
         notes += short_interest_notes(portfolio_positions, body.assumptions)
     notes += symbol_notes(done.frames, fx_note=book is None)
-    futures, fx = short_interest_symbols(done.frames), collateral_fx(done.frames, development, body.assumptions)
+    futures, fx = short_interest_symbols(done.frames), collateral_fx(done.frames, development, body.assumptions, cash_returns)
     costs = portfolio_cost(done.frames, body.cost_bps, body.assumptions, read_daily, development)  # 07.12
 
     def portfolio_result(chosen: dict[str, pd.Series], stepped: dict[str, OrderSteps] | None = None,

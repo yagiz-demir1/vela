@@ -66,6 +66,12 @@ def filled_fx(fx: pd.Series, execution: str = "close") -> pd.Series:
     return fx.shift(-1).fillna(fx) if execution == "next_open" else fx
 
 
+def filled_cash(cash: pd.Series | None, execution: str = "close") -> pd.Series | None:
+    """Boştaki paranın getirisi işlem fiyatlarının aralıklarında: ertesi açılışta işlemde iki açılış arası sonraki gecenin faizidir;
+    son açılıştan kapanışa faiz yoktur."""
+    return cash.shift(-1, fill_value=0.0) if execution == "next_open" and cash is not None else cash
+
+
 def _short_return(ratio, moved):
     """Açığa satışın getirisi ölçüm parasında: (1 + yerel getiri) × kur − 1. `ratio`: ölçüm parasındaki fiyat oranı, `moved`: kurun oranı
     (1 ise düz 1 − oran)."""

@@ -27,7 +27,7 @@ from vela.research.evaluate import weekly_points, yearly_returns
 from vela.research.report_parts import equity_parts, listed_trades
 from vela.results.db import log_screen_trials, screen_trials
 from vela.strategies.sandbox import run_strategy_code
-from vela.ui.workshop import add_excursions, next_open_fill, trade_list
+from vela.ui.workshop import add_excursions, filled_cash, next_open_fill, trade_list
 from vela.validation.holdout import holdout_start, split_holdout
 from vela.validation.monte_carlo import monte_carlo
 from vela.web.assumptions import cost_note, effective_cost, measure_currency, measured, symbol_currency
@@ -178,7 +178,7 @@ def hourly_test(body: StrategyTest, *, read_or_download: Callable, read_daily: C
     bench = {**equity_metrics(benchmark, risk_free), "sortino": sortino(benchmark, risk_free)}
     without_best = best_trades_report(
         filled.to_frame("close"), positions.to_frame("close"), lambda held: equity_metrics(day_end(hourly_equity(held["close"]))),
-        cost_rate=cost_bps / 10000, cash=options.get("cash_returns"), borrow_bps=options["borrow_bps"],
+        cost_rate=cost_bps / 10000, cash=filled_cash(options.get("cash_returns"), "next_open"), borrow_bps=options["borrow_bps"],
         short_interest={"close"} if options.get("short_interest") else ())
     trades = add_excursions(trade_list(prices, positions, "next_open"), prices, positions, "next_open")
     trades["net_getiri"] = paid_returns(filled, positions, cost_bps, options["borrow_bps"], next_open=True)

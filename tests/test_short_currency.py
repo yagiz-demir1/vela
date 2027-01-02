@@ -7,12 +7,13 @@ from fastapi.testclient import TestClient
 
 from vela.engine.backtest import run_backtest
 from vela.engine.portfolio import run_portfolio
-from vela.metrics.trades import hit_rate, net_trade_returns, without_best_trades
+from vela.metrics.trades import hit_rate, net_trade_returns, profit_factor, without_best_trades
 from vela.research.evaluate import symbol_breakdown
 from vela.ui import watchlists
 from vela.ui.workshop import add_excursions, excursion_values, measured_bars, trade_list
 from vela.web.app import create_app
 from vela.web.assumptions import Assumptions
+from vela.web.portfolio_api import pooled_profit_factor
 from vela.web.portfolio_measure import evaluate_universe
 
 BASE = "http://127.0.0.1:8000"
@@ -62,6 +63,25 @@ def test_portfolio_result_is_the_local_result_times_the_rate(columns, futures):
     np.testing.assert_allclose(measured, local * GROWN, rtol=1e-9)
 
 
+def test_price_moving_only_with_the_rate_costs_no_rebalancing():
+    flat = pd.DataFrame(100.0, index=DAYS, columns=["A", "B"])
+    held = pd.DataFrame({"A": 0.25, "B": -0.75}, index=DAYS)
+    table = pd.DataFrame({name: FX for name in held})
+    earned = net_trade_returns(flat.mul(FX, axis=0), held, 0.01, fx=table)
+    free = net_trade_returns(flat.mul(FX, axis=0), held, 0.0, fx=table)
+    assert np.log1p(free) - np.log1p(earned) == pytest.approx([0.25 * 0.01, 0.75 * 0.01])  # yalnız giriş
+    assert pooled_profit_factor(flat.mul(FX, axis=0), [held], 100, table) == pytest.approx(profit_factor(earned))
+
+
+@pytest.mark.parametrize("cash", [0.0, 0.01])
+def test_symbol_row_keeps_the_waiting_money_when_half_a_short_loses_more_than_it_has(cash):
+    index = DAYS[:2]
+    closes, rate = pd.DataFrame({"A": [100.0, 290.0]}, index), pd.Series([1.0, 2.0], index)
+    held, idle = pd.Series([-0.5, 0.0], index), pd.Series([0.0, (1 + cash) * 2 - 1], index)
+    [row] = symbol_breakdown(closes.mul(rate, axis=0), {"A": held}, cash=idle, fx=rate.to_frame("A"))
+    assert 1 + row["strategy"] == pytest.approx(2 * (0.05 + 0.5 * cash))
+
+
 @pytest.mark.parametrize("futures", [(), ("A",)])
 def test_symbol_rows_are_the_local_rows_times_the_rate(futures):
     table = pd.DataFrame({"A": FX})
@@ -94,6 +114,16 @@ def test_best_trade_is_chosen_as_in_the_local_measure():
         local, _ = without_best_trades(closes, held, 1, cash=LOCAL_CASH, short_interest=futures)
         measured, _ = without_best_trades(closes.mul(FX, axis=0), held, 1, cash=CASH, short_interest=futures, fx=FX.to_frame("A"))
         pd.testing.assert_frame_equal(measured, local)
+
+
+def test_result_without_interest_data_has_no_collateral_gain(monkeypatch):
+    """Faiz dosyası okunamazsa boştaki para da kur farkı kazanmaz: sonuç faizsiz ölçümünkidir."""
+    def broken(*args, **kwargs):
+        raise ValueError("bozuk")
+    frames, held = {"AAPL": frame("AAPL")}, {"AAPL": POSITIONS}
+    plain = evaluate_universe(frames, held, 10, Assumptions(currency="TRY", cash="none"), frame)
+    monkeypatch.setattr("vela.web.portfolio_measure.cash_series", broken)
+    assert evaluate_universe(frames, held, 10, Assumptions(currency="TRY", cash="rate"), frame)["metrics"]["total_return"] == plain["metrics"]["total_return"]
 
 
 def frame(ticker, start=None, end=None):
@@ -134,10 +164,12 @@ def test_screen_test_is_the_local_test_times_the_rate(client, code, execution):
         assert 1 + there["getiri"] == pytest.approx((1 + here["getiri"]) * rate)
         assert 1 + there["net_getiri"] == pytest.approx((1 + here["net_getiri"]) * rate, rel=1e-6)
         assert there["en_kotu"] <= min(there["getiri"], 0) + 1e-12 and there["en_iyi"] >= max(there["getiri"], 0) - 1e-12
+    assert 1 + lira["without_best"]["total_return"] == pytest.approx((1 + local["without_best"]["total_return"]) * GROWTH, rel=1e-6)
 
 
 def test_list_test_is_the_local_test_times_the_rate(client):
     local, lira = (post(client, "batch", currency, code=SHORT, universe="İkili") for currency in ("local", "TRY"))
+    assert [row["symbol"] for row in local["rows"]] == [row["symbol"] for row in lira["rows"]] and len(local["rows"]) == 2
     for here, there in zip(local["rows"], lira["rows"]):
         assert 1 + there["total_return"] == pytest.approx((1 + here["total_return"]) * GROWTH, rel=1e-6)
     here, there = local["summary"]["portfolio"], lira["summary"]["portfolio"]

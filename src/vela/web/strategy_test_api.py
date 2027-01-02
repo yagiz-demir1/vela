@@ -35,7 +35,7 @@ from vela.research.report_parts import equity_parts, listed_trades
 from vela.results import history as results_history
 from vela.results.db import count_trials, log_screen_trials, screen_trials
 from vela.strategies.sandbox import companion_options, run_strategy_code
-from vela.ui.workshop import add_excursions, filled_fx, measured_bars, next_open_fill, trade_list, with_local_prices
+from vela.ui.workshop import add_excursions, filled_cash, filled_fx, measured_bars, next_open_fill, trade_list, with_local_prices
 from vela.validation.holdout import holdout_start, split_holdout
 from vela.validation.monte_carlo import monte_carlo
 from vela.validation.sharpe_test import sharpe_diff_test, sharpe_excess_test
@@ -469,7 +469,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         without_best = book.without_best(every_day) if book is not None else best_trades_report(
             filled.to_frame("close"), trade_positions.to_frame("close"), measure_trades,
             cost_rate=cost_table(cost_bps, filled.index) / 10000,
-            cash=spread_cash(options.get("cash_returns"), filled.index), borrow_bps=options["borrow_bps"],
+            cash=filled_cash(spread_cash(options.get("cash_returns"), filled.index), options.get("execution", "close")), borrow_bps=options["borrow_bps"],
             short_interest={"close"} if options.get("short_interest") else (), fx=None if fx is None else fx.to_frame("close"))
         if by_steps:
             free = equity_metrics(daily_result(step_result(halves, 0.0, options))["equity"])["total_return"]
