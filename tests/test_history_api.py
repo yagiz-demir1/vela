@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from final_period import single_url
 from vela.strategies.python_strategy import compile_strategy, lookahead_dates
 from vela.ui import watchlists
 from vela.web.app import create_app
@@ -40,7 +41,7 @@ def client(tmp_path, monkeypatch):
 
 def single(client, code=MA, symbol="GARAN.IS", **extra):
     body = {"symbol": symbol, "timeframe": "1d", "code": code, "cost_bps": 10, "period": "gelistirme", **extra}
-    response = client.post("/api/strategy/test", json=body, headers=OWN)
+    response = client.post(single_url(client, body["period"]), json=body, headers=OWN)
     assert response.status_code == 200, response.text
     return response.json()
 

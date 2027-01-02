@@ -142,3 +142,18 @@ def test_hourly_record_names_both_packs_when_the_pack_changes_during_the_test(cl
     monkeypatch.setattr(pack_sync, "data_version", lambda: next(packs))
     row = client.get(f"/api/history/{run(client, FAST).json()['history_id']}").json()
     assert row["data_version"] == "2026-12-31 aaaaaaaa → 2027-01-04 bbbbbbbb"
+
+
+def test_decision_on_the_last_bar_is_not_a_trade_yet(client):
+    """G-2291: son mumun kararı hiç uygulanmadı; aramadaki gibi işlem sayılmaz, listeye ve ortalamalara girmez."""
+    waiting = 0
+    close = hourly_candles()["close"]
+    for day in pd.date_range("2022-12-01", "2022-12-20"):
+        seen = close[close.index.normalize().tz_localize(None) <= day]
+        above = (seen > seen.rolling(20).mean()).to_numpy()
+        waiting += above[-1] and not above[-2]
+        result = run(client, FAST, start="2022-11-20", end=f"{day:%Y-%m-%d}").json()
+        assert result["metrics"]["trades"] == len(result["trades"])
+        if above[-1] and not above[-2]:
+            assert result["trades"][-1]["cikis_tarihi"] is not None
+    assert waiting

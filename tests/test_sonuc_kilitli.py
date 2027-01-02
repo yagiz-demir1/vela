@@ -7,6 +7,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from final_period import final_url
 from vela.results import db
 from vela.strategies.python_strategy import compile_strategy, lookahead_dates
 from vela.ui import watchlists
@@ -70,9 +71,9 @@ def test_finished_result_is_shown_even_if_the_trial_cannot_be_written(client, lo
 def test_uncounted_look_at_the_final_period_is_not_shown(client, locked):
     """Final dönemine bakış sayılamıyorsa sonuç gösterilmez: sayaç eksik kalmasın."""
     body = {**REQUESTS["/api/strategy/test"], "period": "final"}
-    assert client.post("/api/strategy/test", json=body).status_code == 200
+    assert client.post(final_url(client), json=body).status_code == 200
     locked()
-    response = client.post("/api/strategy/test", json=body)
+    response = client.post(final_url(client), json=body)
     assert response.status_code == 503 and "bakış sayılamadı" in response.json()["detail"]
 
 

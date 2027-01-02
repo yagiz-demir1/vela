@@ -85,7 +85,7 @@ class StrategyTest(BaseModel):
     timeframe: str | None = None  # "1d", "1w" (G-1771), kriptoda "1h", "2h", "4h"; boşsa kodun kendi mumu (`bars.chosen`)
     params: dict[str, Any] = {}
     cost_bps: float = 10.0
-    period: str = "gelistirme"  # "gelistirme" ya da "final" (G-095)
+    period: str = "gelistirme"  # "final" yalnız açık pozisyon isteğinde (`/api/strategy/today`) geçerlidir (G-2292)
     assumptions: Assumptions = Assumptions()  # test varsayımları (G-111); verilmezse kapanış, 0, yerel
     risk: RiskSettings = RiskSettings()  # zarar kes, işlem başına risk, azami düşüş; verilmezse kapalı
     tax: TaxSettings = TaxSettings()  # G-1100: vergi ve yıllık fon gideri; verilmezse kapalı
@@ -106,6 +106,8 @@ PERIOD_NAMES = {"gelistirme": "geliştirme", "final": "final"}
 # Ayrılmış veri ancak az bakılırsa "görülmemiş" sayılır; 10, tek tek bakışların gözle izlenebildiği bir sınır.
 FINAL_LOOK_LIMIT = 10
 
+
+FINAL_CLOSED = 'Burada saklanan (final) dönem kapalı; onu yalnız rapordaki "Stratejiyi test et" açar.'  # karar G-2021
 
 NOISE = 1e-9  # günlük getiride bundan küçük fark hesap gürültüsüdür
 
@@ -625,6 +627,8 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
     @app.post("/api/strategy/test")
     def strategy_test(request: Request, body: StrategyTest) -> dict:  # async değil: test sunucuyu bekletmesin
         """Python stratejisini seçili sembolün günlük verisinde test eder; her test bir deneme sayılır (G-094)."""
+        if body.period == "final":  # G-2292: karşılaştırma da buradan geçer
+            raise HTTPException(400, FINAL_CLOSED)
         return run_test(request, body)
 
     @app.get("/api/strategy/chances")

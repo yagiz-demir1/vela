@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from final_period import single_url
 from test_batch_api import MA, SYMBOLS, make  # noqa: F401  (make: sahte veriyle uygulama)
 from test_batch_api import OWN
 from test_factor_api import make as make_factor  # noqa: F401
@@ -33,7 +34,7 @@ def curves(seed, skill=0.0):
 
 
 def single(client, code=MA, **body):
-    response = client.post("/api/strategy/test", headers=OWN, json={
+    response = client.post(single_url(client, body.get("period")), headers=OWN, json={
         "symbol": "GARAN.IS", "timeframe": "1d", "code": code, "cost_bps": 10, "period": "gelistirme", **body})
     assert response.status_code == 200, response.text
     return response.json()

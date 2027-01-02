@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from final_period import final_url
 from vela.data import old_prices
 from vela.engine.backtest import run_backtest
 from vela.engine.market_rules import (MAX_SLIPPAGE_BPS, liquidity_slippage, spread_estimate_bps)
@@ -339,7 +340,7 @@ def test_flat_price_with_volume_is_expensive():
 
 def test_final_period_uses_earlier_history(client, monkeypatch):
     monkeypatch.setenv("VELA_HOLDOUT_START", "2019-01-01")
-    final = client.post("/api/strategy/test", json={"symbol": "ASELS.IS", "timeframe": "1d", "code": LONG,
+    final = client.post(final_url(client), json={"symbol": "ASELS.IS", "timeframe": "1d", "code": LONG,
                                                     "cost_bps": 10, "period": "final",
                                                     "assumptions": {"costs": "liquidity"}}, headers=OWN)
     assert final.status_code == 200, final.text

@@ -3,7 +3,7 @@
 from vela.results.db import log_trial
 from vela.web.strategy_test_api import FINAL_LOOK_LIMIT
 
-from test_test_araligi import client, run  # noqa: F401  (aynı sahte veri ve uygulama)
+from test_test_araligi import MA, OWN, client, run  # noqa: F401  (aynı sahte veri ve uygulama)
 
 
 def looks(client):
@@ -34,3 +34,12 @@ def test_final_looks_from_research_and_batch_also_count(client, tmp_path):
 
 def test_warning_limit_is_ten():
     assert FINAL_LOOK_LIMIT == 10
+
+
+def test_single_test_and_comparison_do_not_open_the_reserved_period(client):
+    """G-2292: finali yalnız strateji testi açar (karar G-2021); adresten istenen final çalışmaz, bakış da sayılmaz."""
+    body = {"symbol": "GARAN.IS", "period": "final", "cost_bps": 10}
+    for path, asked in (("test", {"code": MA}), ("compare", {"strategies": [{"code": MA, "params": {}}] * 2})):
+        response = client.post(f"/api/strategy/{path}", json={**body, **asked}, headers=OWN)
+        assert response.status_code == 400 and "Stratejiyi test et" in response.json()["detail"], response.text
+    assert looks(client)["count"] == 0 and client.get("/api/history").json() == []

@@ -304,6 +304,21 @@ def test_pressing_again_returns_the_stored_result(bench):
     assert count_trials(b.db, "final") == 1
 
 
+def test_final_shorter_than_a_year_is_not_measured_and_not_used_up(bench, monkeypatch):
+    """G-2290: 52 haftadan kısa finalde olasılık yoktur; hüküm verilmez, aday finale girmiş sayılmaz."""
+    b = bench()
+    monkeypatch.setenv("VELA_HOLDOUT_START", "2025-03-03")
+    record = b.candidate()
+    result = b.run(record)
+    final = result["steps"]["final"]
+    assert statuses(result) == {"sans": "gecti", "parametre": "gecti", "capraz": "gecti", "final": "yok"}
+    assert "52 hafta" in final["error"] and "metrics" not in final
+    assert count_trials(b.db, "final") == 0 and store.final_candidates(b.db) == []
+    assert result["score"]["total"] <= 75 and result["score"]["provisional"]
+    monkeypatch.setenv("VELA_HOLDOUT_START", CUTOFF)
+    assert b.run(record)["steps"]["final"]["status"] in ("gecti", "orta", "kaldi")  # veri yetince yeniden denenir
+
+
 def test_changed_setting_is_a_new_candidate_and_every_finalist_is_counted(bench):
     b = bench()
     first = b.run(b.candidate())

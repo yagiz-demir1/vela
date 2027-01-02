@@ -41,6 +41,13 @@ def _values(points: list[dict]) -> dict[int, float]:
     return {int(point["time"]) // WEEK_SECONDS: float(point["value"]) for point in points}
 
 
+def refuse_short(equity: list[dict], benchmark: list[dict]) -> None:
+    """Şans olasılığı hesaplanamayacak kadar kısa final → ValueError (G-2290)."""
+    changes = max(len(_values(equity).keys() & _values(benchmark).keys()) - 1, 0)
+    if changes < MIN_WEEKS:
+        raise ValueError(f"Final döneminde yalnız {changes} haftalık veri var; hüküm için en az {MIN_WEEKS} hafta gerekir.")
+
+
 def timing_returns(equity: list[dict], benchmark: list[dict], cash: list[dict] | None = None) -> Timing | None:
     """Haftalık sermaye eğrilerinden (`weekly_points`) aynı piyasa riskindeki al-tut'un üstünde kalan getiri.
 

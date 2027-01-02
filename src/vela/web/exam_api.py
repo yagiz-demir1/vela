@@ -34,7 +34,7 @@ from vela.results import history
 from vela.results.db import count_finalists
 from vela.ui.saved_strategies import strategy_name, uses_layers
 from vela.validation.cross_symbol import summarize
-from vela.validation.luck import ALPHA, Timing, annual_edge, edge_interval, final_p_value, timing_returns
+from vela.validation.luck import ALPHA, Timing, annual_edge, edge_interval, final_p_value, refuse_short, timing_returns
 from vela.validation.robustness import kept_score, label
 from vela.web.assumptions import Assumptions, native_currency
 from vela.web.batch_api import StrategyBatch
@@ -334,6 +334,8 @@ class ExamRun:
             self.engine.open_final(self.record["candidate_id"])
             opened = self._own()
         result, finalists = opened["final"], max(1, count_finalists(self.db))
+        if curves := result.get("curves"):  # bu kuraldan önce açılmış kısa final
+            refuse_short(curves["equity"], curves["benchmark_equity"])
         timing = final_timing(result, self.subject.assumptions["cash"])
         p = edge = None
         if timing is not None:

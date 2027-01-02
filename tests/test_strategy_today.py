@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from final_period import final_url
 from vela.web.app import create_app
 
 BASE = "http://127.0.0.1:8000"
@@ -68,7 +69,7 @@ def test_status_tab_is_gone(client):
 def test_today_starts_where_the_test_starts_and_returns_only_position_figures(client):
     body = {"period": "final", "start": "2023-03-01"}  # sınırdan önce: test sınıra çeker
     (trade,) = ask(client, "/api/strategy/today", **body)["trades"]
-    tested = ask(client, "/api/strategy/test", **body)["trades"][-1]
+    tested = ask(client, final_url(client), **body)["trades"][-1]
     assert trade["giris_tarihi"] == tested["giris_tarihi"] >= "2024-11-29"
     assert trade["en_kotu"] is trade["en_iyi"] is trade["net_getiri"] is trade["gun"] is None
 

@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from final_period import final_url
 from test_mum_boyu import ABOVE, BY_HAND, close_to, daily_candles, measure
 from test_mum_boyu import client as workshop_client  # noqa: F401  (hazır istemci)
 from test_saatlik_test import FAST, PEEK
@@ -35,7 +36,8 @@ def client(workshop_client):  # noqa: F811
 
 
 def ask(client, path, **body):
-    return client.post(f"/api/strategy/{path}", headers=OWN, json={"cost_bps": 12, **body})
+    url = final_url(client) if (path, body.get("period")) == ("test", "final") else f"/api/strategy/{path}"
+    return client.post(url, headers=OWN, json={"cost_bps": 12, **body})
 
 
 def answer(client, path, **body):

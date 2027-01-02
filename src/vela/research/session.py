@@ -17,7 +17,7 @@ from vela.research.chance import OldCash, chances
 from vela.research.evaluate import evaluate_candidate
 from vela.results.db import log_trial, screen_timing_mark
 from vela.strategies.sandbox import run_strategy_code_many
-from vela.validation.luck import ALPHA
+from vela.validation.luck import ALPHA, refuse_short
 
 ATTEMPT_FACTOR = 2  # hatalı adaylar dahil deneme sınırı = bütçe × 2
 LIGHT_ABOVE = 200  # G-906: bundan çok adaylı oturumun özeti eğrisiz ve ayrıntısız döner (aday tek tek okunur)
@@ -227,6 +227,8 @@ def final_test(db_path: str, candidate_id: int, frames: dict[str, pd.DataFrame],
     session = store.get_session(db_path, candidate["session_id"])
     result = _measure(evaluator, final_frames, run, positions, session["cost_bps"], frames)  # geliştirme dönemiyle aynı varsayımlar (G-123)
     result["symbol_errors"] = {**run["errors"], **result.pop("conversion_errors", {})}
+    if curves := result.get("curves"):  # kaydedilmeden önce: hüküm verilemeyen final açılmış sayılmaz
+        refuse_short(curves["equity"], curves["benchmark_equity"])
     result["cutoff"] = boundary.date().isoformat()
     store.set_final(db_path, candidate_id, result)
     log_trial(db_path, {
