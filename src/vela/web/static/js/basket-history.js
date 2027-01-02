@@ -2,21 +2,20 @@
 // (`web/baskets_api.py` → `engine/long_term.py`).
 import { fetchBasketHistory, fetchBaskets } from './api.js';
 import { openBasketName } from './basket.js';
+import { HISTORY_KEY as KEY, periodNotes, seconds } from './basket-growth.js';
 import { basketCurrency, chooseCurrency, money, savedChoices } from './basket-money.js';
-import { $, bigFigure, element, setBoxStatus, tipMark } from './dom.js';
+import { $, bigFigure, element, setBoxStatus } from './dom.js';
 import { isoDay, percent, tone } from './format.js';
 import { bindPageButton, showPage } from './pages.js';
 import { linesBox, monthTable } from './report-charts.js';
 import { drawdownTable } from './report-content.js';
 import { section, table } from './research-report.js';
 
-const KEY = 'vela.uzun.gecmis';
 const WAIT_MS = 500;
 const NAMES = { sepet: 'Sepet', esit: 'Eşit pay', dunya: 'Dünya fonu' };
 const COLORS = { sepet: '--parlak', esit: '--uyari-yazi', dunya: '--yukari' };
-const HINDSIGHT = 'Bugün büyük olduğu bilinen hisseyi geçmişte denemek sonucu olduğundan iyi gösterir: o gün hangi hissenin kazanacağı belli değildi.';
 
-const state = { baskets: [], name: null, asked: 0, opening: 0, timer: null, answer: null, charts: [], symbols: () => new Map() };
+const state = { baskets: [], name: null, asked: 0, opening: 0, timer: null, answer: null, charts: [], drawDetails: null, symbols: () => new Map() };
 
 function fillSettings() {
   const { baslangic = 10000, aylik = 250, dengeleme = 'ceyrek' } = savedChoices(KEY);
@@ -48,7 +47,6 @@ function renderList() {
   }));
 }
 
-const seconds = (days) => days.map((day) => Date.parse(`${day}T00:00:00Z`) / 1000);
 const points = (times, values) => times.map((time, i) => ({ time, value: values[i] }));
 
 /** Zirveden uzaklık: her gün, o güne kadarki en yüksek değere göre. */
@@ -98,6 +96,11 @@ function assetTable(answer) {
   return table(['Varlık', 'Hedef pay', 'Son gündeki pay', 'Verisi başlıyor'], rows, 'sepet-kiyas');
 }
 
+/** Hesap yoksa ne sonuç ne ayrıntı ne de dönem kalır. */
+function showResult(shown) {
+  for (const id of ['sepet-gecmisi-sonuc', 'sepet-gecmisi-donem', 'sepet-gecmisi-ayrinti']) $(id).hidden = !shown;
+}
+
 function dropCharts() {
   for (const chart of state.charts) chart.remove();
   state.charts = [];
@@ -113,36 +116,30 @@ function render(answer) {
   };
   $('sepet-gecmisi-ozet').replaceChildren(...figures(answer));
 
-  const notes = [`${isoDay(answer.ilk)} – ${isoDay(answer.son)}`, 'temettüler dahil', 'vergi hesaba katılmadı'];
   const period = $('sepet-gecmisi-donem');
-  period.replaceChildren(...notes.map((text) => element('span', '', text)));
-  const youngest = state.symbols().get(answer.en_genc.sembol)?.name ?? answer.en_genc.sembol;
-  if (answer.en_genc.gun === answer.ilk) period.append(element('span', '', `en genç varlık: ${youngest}`));
-  if (answer.bitti) period.append(element('span', 'uyari', `${answer.bitti} artık işlem görmüyor: hesap onun son gününde bitiyor`));
+  period.replaceChildren(...periodNotes(answer, state.symbols()));
   if (world.ilk && !answer.ozet.dunya) period.append(element('span', 'uyari', `${world.ad}: verisi ${isoDay(world.ilk)} gününde başlıyor, karşılaştırma için ilk günü ondan sonraya al`));
   if (world.hata) period.append(element('span', 'uyari', 'Dünya fonunun fiyatı alınamadı'));
-  if (answer.varliklar.some((row) => state.symbols().get(row.sembol)?.asset_class === 'hisse')) {
-    const warning = element('span', 'uyari', 'Hisseler bugün bilinerek seçildi');
-    warning.append(tipMark(HINDSIGHT));
-    period.append(warning);
-  }
 
   const times = seconds(answer.gunler);
   const keys = ['dunya', 'esit', 'sepet'].filter((key) => answer.degerler[key]);
   const line = (key, values) => ({ name: NAMES[key], points: points(times, values), color: COLORS[key], width: key === 'sepet' ? 2 : 1 });
   const asMoney = (value) => money(value, answer.para);
   const growth = linesBox([{ name: 'Yatırılan', points: points(times, answer.yatirilan), color: '--soluk' },
-    ...keys.map((key) => line(key, answer.degerler[key]))], { ends: true, text: asMoney, format: asMoney });
+    ...keys.map((key) => line(key, answer.degerler[key]))], { ends: true, text: asMoney, format: asMoney, clear: true });
   const falls = linesBox(keys.filter((key) => key !== 'esit').map((key) => line(key, underwater(answer.endeksler[key]))),
-    { ends: true, text: (value) => percent(value), format: (value) => percent(value) });
+    { ends: true, text: (value) => percent(value), format: (value) => percent(value), clear: true });
   const months = [...answer.aylar].reverse();
   dropCharts();
-  $('sepet-gecmisi-sonuc').hidden = false;
+  showResult(true);
+  $('sepet-gecmisi-birikim').replaceChildren(growth.node);
   $('sepet-gecmisi-bolumler').replaceChildren(
-    section('Birikim', growth.node), section('Karşılaştırma: aynı gün, aynı para', compareTable(answer, label)),
+    section('Karşılaştırma: aynı gün, aynı para', compareTable(answer, label)),
     section('Zirveden uzaklık', falls.node), section('Aylık getiri', monthTable(months, yearly(months))),
     drawdownTable(answer.dususler), section('Varlıklar', assetTable(answer)));
-  state.charts = [growth.draw(), falls.draw()];
+  state.charts = [growth.draw()];
+  state.drawDetails = () => { state.charts.push(falls.draw()); state.drawDetails = null; };
+  if ($('sepet-gecmisi-ayrinti').open) state.drawDetails();
 }
 
 function run() {
@@ -152,7 +149,7 @@ function run() {
   const basket = state.baskets.find(({ ad }) => ad === state.name);
   const inputs = settings();
   if (!basket) {
-    $('sepet-gecmisi-sonuc').hidden = true;
+    showResult(false);
     setBoxStatus('sepet-gecmisi-durum', 'Önce Sepet sayfasında bir sepet kaydet.');
     return;
   }
@@ -166,7 +163,7 @@ function run() {
       render(answer);
     } catch (error) {
       if (mine !== state.asked) return;
-      $('sepet-gecmisi-sonuc').hidden = true;
+      showResult(false);
       setBoxStatus('sepet-gecmisi-durum', error.message, 'hata');
     }
   }, WAIT_MS);
@@ -202,6 +199,7 @@ export function historySymbolsArrived() {
 export function setupBasketHistoryPage({ getSymbols }) {
   state.symbols = getSymbols;
   fillSettings();
+  $('sepet-gecmisi-ayrinti').addEventListener('toggle', () => { if ($('sepet-gecmisi-ayrinti').open) state.drawDetails?.(); }); // kapalı kutuda grafiğin eni sıfırdır
   bindPageButton('sepet-gecmisi', open);
   $('sepet-dene').addEventListener('click', () => showPage('sepet-gecmisi'));
   for (const id of ['sepet-baslangic', 'sepet-aylik']) $(id).addEventListener('input', run);

@@ -9,6 +9,7 @@ def open_basket(app) -> None:
     baskets.save_basket("Dengeli", "kendi", MIX)
     app.open()
     app.page.click("#sayfa-uzun-vade")
+    app.page.click("#sepet-risk > summary")  # G-2327: risk ayrıntısı kapalı başlar
     app.page.wait_for_selector("#sepet-risk-ozeti:not([hidden])")
 
 
@@ -25,14 +26,14 @@ def number(text: str) -> float:
 def test_risk_shares_are_shown_beside_the_money_and_add_up(app):
     open_basket(app)
     page = app.page
-    shares = [number(text) for text in page.locator("#sepet-tablosu tbody .sepet-risk-payi").all_inner_texts()]
+    shares = [number(text) for text in page.locator("#sepet-risk-tablosu tbody .sepet-risk-payi").all_inner_texts()]
     assert len(shares) == 3 and abs(sum(shares) - 100) < 0.3
-    assert page.locator("#sepet-tablosu tbody .sepet-cubuk").count() == 6
+    assert page.locator("#sepet-risk-tablosu tbody .sepet-cubuk").count() == 6
     assert page.locator("#sepet-birlikte-tablosu tbody tr").count() == 3
-    page.fill('tr[data-sembol="AAPL"] input', "10")  # toplam 75: eski sayılar kalmaz
+    page.fill('#sepet-tablosu tr[data-sembol="AAPL"] input', "10")  # toplam 75: eski sayılar kalmaz
     page.wait_for_selector("#sepet-risk-ozeti", state="hidden")
     assert page.is_disabled("#sepet-dene")
-    page.fill('tr[data-sembol="SPY"] input', "65")
+    page.fill('#sepet-tablosu tr[data-sembol="SPY"] input', "65")
     page.wait_for_selector("#sepet-risk-ozeti:not([hidden])")
 
 
@@ -40,7 +41,10 @@ def test_history_shows_figures_charts_comparison_and_tables(app):
     open_history(app)
     page = app.page
     assert page.locator("#sepet-gecmisi-ozet .buyuk-rakam").count() == 4
-    assert page.locator("#sepet-gecmisi-bolumler .aday-grafigi canvas").count() > 0
+    assert page.locator("#sepet-gecmisi-birikim .aday-grafigi canvas").count() > 0
+    assert page.locator("#sepet-gecmisi-bolumler .aday-grafigi canvas").count() == 0  # kapalı kutuda çizilmez
+    page.click("#sepet-gecmisi-ayrinti > summary")
+    page.wait_for_selector("#sepet-gecmisi-bolumler .aday-grafigi canvas")
     assert page.eval_on_selector_all("#sepet-gecmisi-bolumler tr[data-sira]", "rows => rows.map(r => r.dataset.sira)") == ["sepet", "esit", "dunya"]
     assert page.locator(".rapor-aylar tbody tr").count() == 4
     period = page.inner_text("#sepet-gecmisi-donem")

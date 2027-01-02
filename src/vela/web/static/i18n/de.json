@@ -113,7 +113,6 @@
     "Payların toplamı 100 olmalı.": "Die Anteile müssen zusammen 100 ergeben.",
     "Sepetteki bütün varlıkların her gün fiyatı olmalı.": "Jeder Wert im Korb braucht jeden Tag einen Kurs.",
     "Geçmişte dene: aynı sepeti geçmiş fiyatlarla gösterir; kaydedilmiş sepette açılır.": "An der Vergangenheit testen: zeigt denselben Korb mit früheren Kursen; nur für gespeicherte Körbe.",
-    "Paylar %100 olunca son üç yılın haftalık fiyatlarından beklenen oynaklık, risk payları ve birlikte hareket hesaplanır.": "Sobald die Anteile 100 % ergeben, werden aus den Wochenkursen der letzten drei Jahre die erwartete Schwankung, die Risikoanteile und der Gleichlauf berechnet.",
     "Parası az, riski çok olan varlık burada görünür.": "Ein Wert mit wenig Geld, aber viel Risiko fällt hier auf.",
     "Kayıtlı sepet, başlangıç parası ve aylık parayla geçmişte ne olurdu?": "Was wäre früher mit dem gespeicherten Korb, einem Startbetrag und monatlichem Geld passiert?",
     "Fiyatlar bugüne kadardır, temettüler içindedir; alım satım maliyeti düşülür, vergi düşülmez.": "Die Kurse reichen bis heute und enthalten Dividenden; Handelskosten sind abgezogen, Steuern nicht.",
@@ -5547,7 +5546,12 @@
     "Strateji testi": "Strategietest",
     "Stratejiyi geçmişte dene: tek test, parametre arama, çapraz test": "Strategie an der Vergangenheit prüfen: Einzeltest, Parametersuche, Kreuztest",
     "Yeri: Strateji atölyesi → Strateji testi; Geriye dönük test, Parametre arama ve Çapraz test alttaki şerittedir.": "Ort: Strategiewerkstatt → Strategietest; Backtest, Parametersuche und Kreuztest stehen in der Leiste darunter.",
-    "1. Atölyede Strateji testi → Parametre arama (rehber şimdi açtı). Kayıtlı stratejini seç; koddaki sayılar tabloya dolar.": "1. Strategietest → Parametersuche in der Werkstatt (die Anleitung hat sie gerade geöffnet). Wähle deine gespeicherte Strategie; die Zahlen im Code füllen die Tabelle."
+    "1. Atölyede Strateji testi → Parametre arama (rehber şimdi açtı). Kayıtlı stratejini seç; koddaki sayılar tabloya dolar.": "1. Strategietest → Parametersuche in der Werkstatt (die Anleitung hat sie gerade geöffnet). Wähle deine gespeicherte Strategie; die Zahlen im Code füllen die Tabelle.",
+    "Paylar %100 olunca solda sepetin büyümesi çizilir: bir kez yatırılan 10.000, bugüne kadar. İmleci grafikte gezdirince o günün değeri yazar.": "Sobald die Anteile 100 % ergeben, erscheint links das Wachstum des Korbs: 10.000 einmalig angelegt, bis heute. Fährst du über das Diagramm, steht dort der Wert dieses Tages.",
+    "Risk bölümünü aç: son üç yılın haftalık fiyatlarından beklenen oynaklık, risk payları ve birlikte hareket.": "Öffne den Bereich Risiko: erwartete Schwankung, Risikoanteile und Gleichlauf aus den Wochenkursen der letzten drei Jahre.",
+    "Ayrıntılar bölümünde karşılaştırma, zirveden uzaklık, aylık getiri ve en büyük düşüşler durur.": "Im Bereich Details stehen Vergleich, Abstand vom Hoch, Monatsrenditen und die größten Drawdowns.",
+    "Payların toplamı %100 olunca sepetin büyümesi burada görünür.": "Das Wachstum des Korbs erscheint hier, sobald die Anteile 100 % ergeben.",
+    "Sepetin büyümesi": "Wachstum des Korbs"
   },
   "scoped": {
     "#nedensellik": {
@@ -6660,6 +6664,7 @@
     "Yalnız {} işlem var: sonuç birkaç işleme dayanıyor olabilir.": "Es gibt nur {1} Trades: Das Ergebnis kann auf wenigen davon beruhen.",
     "Çapraz teste liste ekle: hüküm için en az {} yeni sembol gerekiyor.": "Dem Kreuztest eine Liste hinzufügen: Für ein Urteil sind mindestens {1} neue Symbole nötig.",
     "Hız: {}×": "Tempo: {1}×",
-    "En fazla {} sembol karşılaştırılır.": "Es können höchstens {1} Symbole verglichen werden."
+    "En fazla {} sembol karşılaştırılır.": "Es können höchstens {1} Symbole verglichen werden.",
+    "{} ile başlasaydın": "Bei einem Start mit {1}"
   }
 }

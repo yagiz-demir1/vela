@@ -9,14 +9,7 @@ const WAIT_MS = 500; // pay yazılırken her tuşta hesaplanmasın
 let timer = null;
 let asked = 0;
 let shownCurrency = null;
-let shares = new Map(); // sembol → {pay, risk}; tablo yeniden çizilince kaybolmasın
-
-/** Varlığın "Para ve risk" ve "Risk payı" hücreleri; hesap gelince `fill` doldurur. */
-export function riskCells() {
-  const bars = element('td', 'sepet-cubuklar');
-  const cell = element('td', 'sepet-risk-payi');
-  return [bars, cell];
-}
+let shares = new Map(); // sembol → {sembol, pay, risk}
 
 function bar(value, kind) {
   const track = element('span', `sepet-cubuk ${kind}`);
@@ -26,18 +19,22 @@ function bar(value, kind) {
   return track;
 }
 
-export function fillRisk() {
-  for (const row of $('sepet-tablosu').tBodies[0].rows) {
-    const found = shares.get(row.dataset.sembol);
-    row.querySelector('.sepet-cubuklar').replaceChildren(...(found ? [bar(found.pay, 'para'), bar(found.risk, 'risk')] : []));
-    row.querySelector('.sepet-risk-payi').textContent = found ? percent(found.risk) : '';
-  }
+function renderShares(nameOf = (symbol) => symbol) {
+  $('sepet-risk-tablosu').hidden = shares.size === 0;
+  $('sepet-risk-tablosu').tBodies[0].replaceChildren(...[...shares.values()].map((found) => {
+    const row = element('tr');
+    row.dataset.sembol = found.sembol;
+    const bars = element('td', 'sepet-cubuklar');
+    bars.append(bar(found.pay, 'para'), bar(found.risk, 'risk'));
+    row.append(element('td', 'sepet-varlik', nameOf(found.sembol)), bars, element('td', 'sepet-risk-payi', percent(found.risk)));
+    return row;
+  }));
 }
 
 /** Ekrandaki sayılar başka sepetin ya da para biriminin olunca: yenisi gelene kadar görünmez. */
 export function clearRisk() {
   shares = new Map();
-  fillRisk();
+  renderShares();
   for (const id of ['sepet-risk-ozeti', 'sepet-birlikte']) $(id).hidden = true;
 }
 
@@ -75,7 +72,7 @@ function render(answer, nameOf) {
   }
   setBoxStatus('sepet-risk-durum', '');
   shares = new Map(risk.varliklar.map((row) => [row.sembol, row]));
-  fillRisk();
+  renderShares(nameOf);
   const largest = risk.varliklar.reduce((best, row) => (row.risk > best.risk ? row : best));
   const name = element('small', '', nameOf(largest.sembol));
   $('sepet-risk-ozeti').replaceChildren(

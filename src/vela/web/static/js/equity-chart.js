@@ -1,17 +1,22 @@
 // Sermaye eğrisi grafiği: rapor, satır özeti (G-1262), Strateji karması (G-1854) ve Portföy testi (G-1993) aynısını çizer.
-import { createChart, LineSeries, PriceScaleMode } from '../vendor/lightweight-charts.standalone.production.mjs';
+import { AreaSeries, createChart, LineSeries, PriceScaleMode } from '../vendor/lightweight-charts.standalone.production.mjs';
 import { decimal } from './format.js';
 import { locale } from './i18n.js';
 import { chartTheme, cssVar, fitCurve, themedChart } from './theme.js';
 
 /** Sermaye eğrileri: `lines` = [{points, color: tema değişkeni, width}]; sonuncusu en üstte. `log`: uzun
- * dönemde oranlar karşılaştırılsın. `format`: eksendeki yazı. Dönen grafik kaldırılırken `remove()` çağrılır. */
-export function linesChart(container, lines, { log = false, format = (value) => decimal(value) } = {}) {
+ * dönemde oranlar karşılaştırılsın. `format`: eksendeki yazı. `clear`: kutunun zemini görünür (G-2327). Çizgide `area`: altı dolu. Dönen grafik kaldırılırken `remove()` çağrılır. */
+export function linesChart(container, lines, { log = false, format = (value) => decimal(value), clear = false } = {}) {
   const drawn = [];
+  const paint = ({ color, area }) => {
+    const chosen = cssVar(color);
+    return area ? { lineColor: chosen, topColor: `${chosen}55`, bottomColor: `${chosen}08` } : { color: chosen };
+  };
   const theme = () => { // 10.12: renkler temadan; tema değişince çizgiler de yeniden boyanır (12.12)
     const base = chartTheme();
-    drawn.forEach((series, i) => series.applyOptions({ color: cssVar(lines[i].color) }));
-    return { layout: { ...base.layout, textColor: cssVar('--soluk') }, grid: { horzLines: base.grid.horzLines } };
+    drawn.forEach((series, i) => series.applyOptions(paint(lines[i])));
+    const background = clear ? { type: 'solid', color: 'transparent' } : base.layout.background;
+    return { layout: { ...base.layout, background, textColor: cssVar('--soluk') }, grid: { horzLines: base.grid.horzLines } };
   };
   const chart = themedChart(createChart(container, {
     autoSize: true,
@@ -23,9 +28,9 @@ export function linesChart(container, lines, { log = false, format = (value) => 
     handleScroll: false,
     handleScale: false,
   }), theme);
-  for (const { points, color, width = 1 } of lines) {
-    const series = chart.addSeries(LineSeries, { priceLineVisible: false, lastValueVisible: false, color: cssVar(color), lineWidth: width });
-    series.setData(points);
+  for (const line of lines) {
+    const series = chart.addSeries(line.area ? AreaSeries : LineSeries, { priceLineVisible: false, lastValueVisible: false, ...paint(line), lineWidth: line.width ?? 1 });
+    series.setData(line.points);
     drawn.push(series);
   }
   fitCurve(chart);

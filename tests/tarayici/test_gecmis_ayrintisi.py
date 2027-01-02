@@ -146,7 +146,9 @@ def test_strategy_is_sent_to_cross_test_and_recorded_once_per_list(app):
     assert app.page.get_attribute("#capraz-durum", "data-durum") == "tamam", app.page.inner_text("#capraz-durum")
     rows = app.page.evaluate("async () => (await (await fetch('/api/history?kind=capraz')).json())")
     assert [(row["target"], row["origin"]) for row in rows] == [("Emtia", key)]
-    app.open_workshop("gecmis")
+    with app.page.expect_response(lambda answer: answer.url.endswith("/api/history")):
+        app.open_workshop("gecmis")
+    app.page.wait_for_selector(f"{TABLE} tr[data-kayit='{rows[0]['id']}']")  # eski listeyle açılan rapor bağlı testi göstermez
     open_report(app)
     app.page.wait_for_selector(f"{DETAIL} .gecmis-bagli li")
     assert "Emtia" in exam(app, "Başka semboller").text_content()
