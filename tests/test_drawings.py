@@ -268,7 +268,7 @@ def test_api_accepts_only_the_change():
 # --- G-2181: hacim profilinin yaslandığı kenar -------------------------------------------------------
 
 @pytest.mark.parametrize("kind, count", [("hacim-aralik", 2), ("hacim-capa", 1)])
-@pytest.mark.parametrize("side", ["sol", "sag", "eksen"])
+@pytest.mark.parametrize("side", ["sol", "sag", "son"])
 def test_volume_profile_side_round_trip(kind, count, side):
     drawing = {"id": "v1", "type": kind, "color": "#f5d27a", "points": [P1, P2][:count], "side": side}
     save_drawings("THYAO.IS", [drawing])

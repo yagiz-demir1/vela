@@ -3,7 +3,7 @@
 // G-1435…G-1438: yöne göre renk, gizleme, seviyeler, fiyat kaynağı, varsayılanım (hesapları indicator-style.js'de).
 // 08.12: menü gruplu, en üstte "Kendin yap", altında arama kutusu; ek göstergeler (vela/indicators/extra.py).
 
-import { createSeriesMarkers, HistogramSeries, LineSeries, LineType } from '../vendor/lightweight-charts.standalone.production.mjs';
+import { HistogramSeries, LineSeries, LineType } from '../vendor/lightweight-charts.standalone.production.mjs';
 import { formatPrice, formatVolume } from './format.js';
 import { fetchIndicators, fetchIndicatorData } from './api.js';
 import {
@@ -15,8 +15,9 @@ import {
   levelsOf, levelsText, lineLook, parseLevels, readPreset, rowColors, UP_COLOR, usesOwnColor, withAlpha, writePreset,
 } from './indicator-style.js';
 import {
-  directions, mayBeOpen, shadeLine, shadePoints, shortName, signalRule, toMarkers, turns,
+  directions, mayBeOpen, occupied, shadeLine, shadePoints, shortName, signalRule, toMarks, turns,
 } from './indicator-signals.js';
+import { signalLayer } from './signal-layer.js';
 import { buildIndicatorWindow } from './indicator-menu.js';
 import { SOURCE_TIMEFRAMES, isHigherTimeframe } from './timeframes.js';
 import { t } from './i18n.js';
@@ -33,18 +34,19 @@ export function showLastLines(shown) {
 }
 
 // --- AL / SAT işaretleri (G-2341) ------------------------------------------------------------------------------
-// İşaretler fiyat mumlarında durur (alt panel göstergesininkiler de). Çok mum görünürken yalnız oklar kalır.
+// Fiyat grafiğinde durur (alt panel göstergesininkiler de). Çok mum görünürken yalnız nokta kalır.
 
 const TEXT_BARS = 320; // bundan çok mum görünürken işaretlerin yazısı gizlenir
 let priceSeries = null;
-let markers = null;
-let withText = true;
+let layer = null;
+let shown = { marks: [], rows: [], withText: true };
 
 /** İşaretlerin duracağı ana seri; grafik türü değişince yeniden verilir. */
 export function setPriceSeries(series) {
-  markers?.detach();
-  markers = null;
+  if (layer) priceSeries.detachPrimitive(layer);
   priceSeries = series;
+  layer = signalLayer(chart, series, () => shown, { up: UP_COLOR, down: DOWN_COLOR });
+  series.attachPrimitive(layer);
   drawSignals();
 }
 
@@ -53,24 +55,24 @@ function signalSides(ind) {
 }
 
 function drawSignals() {
-  if (!priceSeries) return;
-  const active = state.indicators.filter((ind) => ind.signals && !ind.hidden && ind.data && signalRule(ind.name));
-  const times = state.bars.map((bar) => bar.time);
-  const lastOpen = times.length > 0 && mayBeOpen(times.at(-1), state.timeframe);
-  const all = active.flatMap((ind) => toMarkers(turns(signalSides(ind), signalRule(ind.name)), times,
-    { name: active.length > 1 ? shortName(ind.def) : '', withText, lastOpen, words: [t('AL'), t('SAT')] }));
-  all.sort((a, b) => a.time - b.time);
-  if (!markers && all.length) markers = createSeriesMarkers(priceSeries, []);
-  markers?.setMarkers(all);
-  $('grafik').dataset.alSat = String(all.length);
+  if (!layer) return;
+  const seen = state.indicators.filter((ind) => !ind.hidden && ind.data);
+  const active = seen.filter((ind) => ind.signals && signalRule(ind.name));
+  const lastOpen = state.bars.length > 0 && mayBeOpen(state.bars.at(-1).time, state.timeframe);
+  const marks = active.flatMap((ind) => toMarks(turns(signalSides(ind), signalRule(ind.name)), state.bars.length,
+    { name: active.length > 1 ? shortName(ind.def) : '', lastOpen, words: [t('AL'), t('SAT')] }));
+  marks.sort((a, b) => a.index - b.index);
+  // Etiket yalnız mumdan değil, fiyat grafiğindeki gösterge çizgilerinden de uzak durur.
+  const lines = seen.filter((ind) => ind.def.display !== 'panel');
+  shown = { ...shown, marks, rows: marks.length ? occupied(state.bars, lines.map((ind) => [ind.data, ind.def.outputs])) : [] };
+  layer.refresh();
+  $('grafik').dataset.alSat = String(marks.length);
 }
 
 function watchZoom() {
   chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
     const show = !range || range.to - range.from <= TEXT_BARS;
-    if (show === withText) return;
-    withText = show;
-    drawSignals();
+    shown.withText = show; // aralık değişince grafik zaten yeniden çizilir
   });
 }
 

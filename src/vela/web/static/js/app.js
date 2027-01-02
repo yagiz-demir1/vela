@@ -275,6 +275,7 @@ async function loadChart() {
     } else if (count > 0) {
       chart.timeScale().fitContent();
     }
+    drawings.makeRoom(); // G-2340: son mumun sağındaki hacim profiline yer
     setStatus(count ? '' : 'Bu sembol için veri yok.');
     renderLegend(state.bars.at(-1));
     showPanoSymbol(state.bars);
