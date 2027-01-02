@@ -77,9 +77,10 @@ def _asset(symbol: str, rows: list[dict], currency: str, read_daily: Callable[[s
         flows.append((row["tarih"], money if buy else -money))
         known = closes.index[closes.index <= row["tarih"]]
         if len(known):
-            price, usual = row["fiyat"], traded[known[-1]]
-            if pd.isna(usual):
-                price, usual = price * row["adet"] / holdings.todays_units(row["tarih"], row["adet"], splits), closes[known[-1]]
+            # ikisi de kendi gününden bugünkü bölünme ölçeğine çevrilir: bölünme günü yapılan işlem önceki kapanışla karşılaştırılır
+            price = row["fiyat"] / holdings.todays_units(row["tarih"], 1.0, splits)
+            usual = traded[known[-1]] / holdings.todays_units(known[-1].date().isoformat(), 1.0, splits)
+            usual = closes[known[-1]] if pd.isna(usual) else usual
             if not 1 / ODD_PRICE <= price / usual <= ODD_PRICE:
                 notes.append("fiyat")
     gains = [event for event in events if event["type"] == "temettu" and event["date"] <= last_day.date().isoformat()
@@ -94,7 +95,7 @@ def _asset(symbol: str, rows: list[dict], currency: str, read_daily: Callable[[s
     if holdings.first_oversold(moves):
         notes.append("eksi")
     last = float(closes.iloc[-1])
-    if pd.notna(traded.iloc[-1]):  # son günden sonraki bölünme adede girdi: fiyat da ona göre
+    if rows and pd.notna(traded.iloc[-1]):  # alınmamış hedefte olaylar okunmaz, `close` zaten bölünmeye göre; son günden sonraki bölünme adede girdi: fiyat da ona göre
         last = float(traded.iloc[-1]) / holdings.todays_units(last_day.date().isoformat(), 1.0, splits)
     price = last * today
     return {"sembol": symbol, "adet": units, "fiyat": last, "gun": last_day.date().isoformat(), "birim_deger": price,

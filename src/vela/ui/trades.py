@@ -5,7 +5,6 @@
 """
 
 import json
-import math
 import os
 import threading
 import uuid
@@ -33,7 +32,7 @@ def trades_path() -> Path:
 
 
 def _is_number(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and 0 <= value <= MAX_NUMBER
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value <= MAX_NUMBER
 
 
 def check_synced(key: str, value: Any) -> dict[str, Any]:
@@ -126,4 +125,4 @@ def describe(trade: dict[str, Any]) -> str:
 
 
 def _write(stored: dict[str, Any]) -> None:
-    atomic_write_text(trades_path(), json.dumps(stored, ensure_ascii=False, indent=2))
+    atomic_write_text(trades_path(), json.dumps(stored, indent=2))

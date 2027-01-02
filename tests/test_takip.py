@@ -151,6 +151,16 @@ def test_value_and_price_check_use_the_traded_price_not_the_dividend_adjusted_on
     split = {"AAPL": [{"date": "2024-01-03", "type": "bolunme", "ratio": 2.0}]}  # son kapanıştan sonra
     row = _row(_view(split, frames, para="USD"), "AAPL")
     assert (row["adet"], row["fiyat"], row["deger"]) == (2, 50, 100)
+    _buy("2024-01-03", "AAPL", 1, 25)  # 4:1 bölünme günü, o günün kapanışı yokken
+    split["AAPL"][0]["ratio"] = 4.0
+    assert _row(_view(split, frames, para="USD"), "AAPL")["notlar"] == []
+
+
+def test_price_of_a_target_not_bought_yet_is_on_todays_split_scale():
+    baskets.save_basket("B", "kendi", [{"sembol": "AAPL", "pay": 50}, {"sembol": "SXR8.DE", "pay": 50}])
+    _buy("2022-06-01", "SXR8.DE", 1, 50)
+    frames = {**FRAMES, "AAPL": _flat(("2022-01-03", 25.0)).assign(raw_close=100.0)}  # son kapanıştan sonra 4:1 bölünme
+    assert _row(_view(frames=frames, sepet="B", para="USD"), "AAPL")["birim_deger"] == 25
 
 
 def test_empty_answer_of_the_source_is_not_stored_as_no_events(tmp_path):
@@ -201,6 +211,17 @@ def test_price_of_a_sale_can_be_corrected_after_its_purchase_was_deleted(tmp_pat
     trades.delete_trade(bought)
     assert client.put(f"/api/trades/{key}", json={**sale, "fiyat": 110}).status_code == 200
     assert client.put(f"/api/trades/{key}", json={**sale, "adet": 6}).status_code == 400
+
+
+def test_broken_synced_records_do_not_stop_the_page_or_new_records():
+    good = {"tarih": "2022-06-01", "sembol": "AAPL", "yon": "al", "adet": 1, "fiyat": 1, "masraf": 0}
+    for value in (10**309, float("inf"), float("nan")):
+        with pytest.raises(ValueError, match="Geçersiz"):
+            trades.check_synced("k", {**good, "adet": value})
+    trades.trades_path().parent.mkdir(parents=True, exist_ok=True)
+    trades.trades_path().write_text(json.dumps({"bozuk": {**good, "sembol": "\ud83d"}}), encoding="utf-8")
+    key = trades.save_trade(good)
+    assert key in trades.load_trades() and trades.delete_trade(key)
 
 
 def test_sale_check_sees_the_records_written_meanwhile():
