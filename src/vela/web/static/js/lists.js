@@ -20,6 +20,7 @@ export const LISTS = [
   { key: 'vadeli', label: 'Vadeli', match: isIndexFuture }, // G-893
   { key: 'tahvil', label: 'Tahvil', match: (s) => s.asset_class === 'tahvil' },
   { key: 'fon', label: 'Fonlar', match: (s) => s.asset_class === 'fon' }, // G-1570
+  { key: 'avrofon', label: 'Avro fonları', match: (s) => s.asset_class === 'fon' && s.currency === 'EUR' }, // G-2313
   { key: 'kripto', label: 'Kripto', match: (s) => s.asset_class === 'kripto' }, // G-1471
 ];
 
