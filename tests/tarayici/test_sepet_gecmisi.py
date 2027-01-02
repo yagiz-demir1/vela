@@ -144,3 +144,35 @@ def test_currency_works_when_the_browser_stores_nothing(app):
     with app.page.expect_response("**/api/baskets/history") as answer:
         app.page.select_option("#sepet-gecmisi-para", "USD")
     assert answer.value.json()["para"] == "USD"
+
+
+def test_old_risk_is_not_shown_under_another_basket(app):
+    baskets.save_basket("Öteki", "kendi", [{"sembol": "SPY", "pay": 50}, {"sembol": "AAPL", "pay": 50}])
+    open_basket(app)
+    page = app.page
+    waiting = []
+    page.route("**/api/baskets/risk", lambda route: waiting.append(route))
+    with page.expect_request("**/api/baskets/risk"):
+        page.click('#sepet-listesi button[aria-pressed="false"]:not(#sepet-yeni)')
+    assert page.is_hidden("#sepet-risk-ozeti") and page.is_hidden("#sepet-birlikte")
+    waiting[0].continue_()
+    page.wait_for_selector("#sepet-risk-ozeti:not([hidden])")
+
+
+def test_late_old_list_does_not_replace_the_new_one(app):
+    open_history(app)
+    page = app.page
+    waiting, hold = [], [True]
+    page.route("**/api/baskets", lambda route: waiting.append(route) if hold else route.continue_())
+    page.click("#sayfa-sepet")
+    with page.expect_request("**/api/baskets"):
+        page.click("#sayfa-sepet-gecmisi")
+    hold.clear()
+    page.click("#sayfa-sepet")
+    with page.expect_response("**/api/baskets/history"):
+        page.click("#sayfa-sepet-gecmisi")
+    assert len(waiting) == 2
+    for route in waiting:
+        route.fulfill(json=[{"ad": "Eski", "yontem": "esit", "varliklar": [{"sembol": "AAPL", "pay": 100}]}])
+    page.wait_for_timeout(300)
+    assert page.inner_text("#sepet-gecmisi-listesi") == "Dengeli"

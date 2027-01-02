@@ -51,7 +51,19 @@ def _closes(symbol: str, currency: str, read_daily: Callable[[str], pd.DataFrame
     closes = closes[closes > 0]
     if closes.empty:
         raise ValueError(f"{symbol} için fiyat yok.")
-    return closes, daily_factor(get_symbol(symbol), currency, finished)
+    rates: dict[str, pd.Timestamp] = {}  # kullanılan kurlar → son günleri
+
+    def rate(name: str) -> pd.DataFrame | None:
+        frame = finished(name)
+        if frame is not None and not frame.empty:
+            rates[name] = frame.index[-1]
+        return frame
+
+    factor = daily_factor(get_symbol(symbol), currency, rate)
+    for name, last in rates.items():  # eski kalmış kur sessizce taşınmaz; çapraz kurda iki tarafa ayrı bakılır
+        if closes.index[-1] - last > pd.Timedelta(days=ENDED_DAYS):
+            raise ValueError(f"{name} kuru güncel değil (son günü {last:%d.%m.%Y}): hesap yapılamadı.")
+    return closes, factor
 
 
 def beside(symbol: str, currency: str, read_daily: Callable[[str], pd.DataFrame], days: pd.DatetimeIndex) -> tuple[pd.Series | None, pd.Timestamp]:

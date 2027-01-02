@@ -8,6 +8,7 @@ import { paintCorrelation } from './strategy-portfolio.js';
 const WAIT_MS = 500; // pay yazılırken her tuşta hesaplanmasın
 let timer = null;
 let asked = 0;
+let shownCurrency = null;
 let shares = new Map(); // sembol → {pay, risk}; tablo yeniden çizilince kaybolmasın
 
 /** Varlığın "Para ve risk" ve "Risk payı" hücreleri; hesap gelince `fill` doldurur. */
@@ -33,7 +34,8 @@ export function fillRisk() {
   }
 }
 
-function clear() {
+/** Ekrandaki sayılar başka sepetin ya da para biriminin olunca: yenisi gelene kadar görünmez. */
+export function clearRisk() {
   shares = new Map();
   fillRisk();
   for (const id of ['sepet-risk-ozeti', 'sepet-birlikte']) $(id).hidden = true;
@@ -67,7 +69,7 @@ function renderTogether(rows, matrix, nameOf) {
 function render(answer, nameOf) {
   const { risk } = answer;
   if (!risk) {
-    clear();
+    clearRisk();
     setBoxStatus('sepet-risk-durum', `Risk payı için ortak geçmiş kısa: en az 52 hafta gerekir. ${answer.en_genc.sembol} ${isoDay(answer.en_genc.gun)} gününde başlıyor.`);
     return;
   }
@@ -91,10 +93,12 @@ export function refreshRisk(basket, nameOf) {
   asked += 1;
   const mine = asked;
   if (!basket) {
-    clear();
+    clearRisk();
     setBoxStatus('sepet-risk-durum', '');
     return;
   }
+  if (shownCurrency !== basketCurrency()) clearRisk();
+  shownCurrency = basketCurrency();
   timer = setTimeout(async () => {
     setBoxStatus('sepet-risk-durum', 'Risk hesaplanıyor…', 'calisiyor');
     try {
@@ -102,7 +106,7 @@ export function refreshRisk(basket, nameOf) {
       if (mine === asked) render(answer, nameOf);
     } catch (error) {
       if (mine !== asked) return;
-      clear();
+      clearRisk();
       setBoxStatus('sepet-risk-durum', error.message, 'hata');
     }
   }, WAIT_MS);

@@ -118,3 +118,9 @@ def test_wrong_inputs_are_refused(change):
         simulate(closes, HALF, **{"initial": 100, "monthly": 10, "rebalance": "ay", **change})
     with pytest.raises(ValueError):
         simulate(closes, {"A": 0.5, "B": 0.4}, initial=1, monthly=0, rebalance="ay")
+
+
+def test_no_rate_is_written_when_the_last_payment_is_larger_than_the_value():
+    days = pd.to_datetime(["2020-01-01", "2022-01-03"])
+    assert money_weighted(pd.Series([1000.0, 100.0], index=days), 99.0, days[-1]) is None
+    assert money_weighted(pd.Series([1000.0, 100.0], index=days), 101.0, days[-1]) < -0.9

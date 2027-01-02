@@ -2,7 +2,7 @@
 
 import { deleteBasket, fetchBaskets, saveBasket } from './api.js';
 import { basketCurrency, chooseCurrency } from './basket-money.js';
-import { fillRisk, refreshRisk, riskCells } from './basket-risk.js';
+import { clearRisk, fillRisk, refreshRisk, riskCells } from './basket-risk.js';
 import { $, confirmFirst, element, resetConfirm, setBoxStatus } from './dom.js';
 import { locale } from './i18n.js';
 import { bindPageButton } from './pages.js';
@@ -15,8 +15,13 @@ let baskets = [];
 let draft = emptyDraft();
 let symbolTable = () => new Map();
 let busy = false; // aynı anda tek kayıt ya da silme: geç varan eski istek yenisinin üstüne yazmasın
-let reloadFailed = false;
+let reloadFailed = false; // ekrandaki hata liste okuma hatası mı
 let version = 0; // her kayıt ve silmede artar; ondan önce istenmiş liste kullanılmaz
+
+function status(text, kind) {
+  reloadFailed = false;
+  setBoxStatus('sepet-durum', text, kind);
+}
 
 function emptyDraft() {
   return { oldName: null, name: '', method: 'kendi', assets: [], changed: false, edits: 0 };
@@ -119,15 +124,16 @@ function render() {
 
 function open(next) {
   draft = next;
+  clearRisk();
   resetConfirm($('sepet-sil')); // "Silinsin mi?" önceki sepet içindi
-  setBoxStatus('sepet-durum', '');
+  status('');
   render();
 }
 
 function touched() {
   draft.changed = true;
   draft.edits += 1;
-  setBoxStatus('sepet-durum', '');
+  status('');
   renderTotal();
   renewRisk();
 }
@@ -184,8 +190,8 @@ async function save() {
   renderList();
   renderTotal();
   if (draft.oldName !== sent.oldName) return; // bu arada başka sepet açıldı
-  if (error) setBoxStatus('sepet-durum', error.message, 'hata');
-  else if (!draft.changed) { render(); setBoxStatus('sepet-durum', 'Kaydedildi.', 'tamam'); }
+  if (error) status(error.message, 'hata');
+  else if (!draft.changed) { render(); status('Kaydedildi.', 'tamam'); }
   else $('sepet-sil').hidden = false; // yazılan kutu yeniden çizilmez, imleç yerinde kalır
 }
 
@@ -203,7 +209,7 @@ async function remove(event) {
   } catch (problem) { error = problem; }
   busy = false;
   renderTotal();
-  if (error) { setBoxStatus('sepet-durum', error.message, 'hata'); return; }
+  if (error) { status(error.message, 'hata'); return; }
   if (draft === sent && sent.edits === edits) { open(baskets.length ? fromSaved(baskets[0]) : emptyDraft()); return; }
   if (draft === sent) { sent.oldName = null; sent.changed = true; } // silinirken düzenlendi: yeni sepet olarak durur
   render();
@@ -216,12 +222,11 @@ export async function reloadBaskets() {
   try {
     found = await fetchBaskets();
   } catch (error) {
+    status(error.message, 'hata');
     reloadFailed = true;
-    setBoxStatus('sepet-durum', error.message, 'hata');
     return;
   }
-  if (reloadFailed) setBoxStatus('sepet-durum', ''); // eski bağlantı hatası, okunan listenin yanında kalmasın
-  reloadFailed = false;
+  if (reloadFailed) status(''); // eski bağlantı hatası, okunan listenin yanında kalmasın
   if (asked !== version) return; // bu arada kaydedildi ya da silindi: gelen liste eskidir
   baskets = found;
   if (draft.changed) { renderList(); renewRisk(); return; } // para birimi Geçmiş sayfasında değişmiş olabilir

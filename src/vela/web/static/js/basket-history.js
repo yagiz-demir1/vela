@@ -16,7 +16,7 @@ const NAMES = { sepet: 'Sepet', esit: 'Eşit pay', dunya: 'Dünya fonu' };
 const COLORS = { sepet: '--parlak', esit: '--uyari-yazi', dunya: '--yukari' };
 const HINDSIGHT = 'Bugün büyük olduğu bilinen hisseyi geçmişte denemek sonucu olduğundan iyi gösterir: o gün hangi hissenin kazanacağı belli değildi.';
 
-const state = { baskets: [], name: null, asked: 0, timer: null, answer: null, charts: [], symbols: () => new Map() };
+const state = { baskets: [], name: null, asked: 0, opening: 0, timer: null, answer: null, charts: [], symbols: () => new Map() };
 
 function savedSettings() {
   try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; }
@@ -178,12 +178,17 @@ function run() {
 
 async function open() {
   $('sepet-gecmisi-para').value = basketCurrency();
+  state.opening += 1;
+  const mine = state.opening; // geç varan eski liste yenisinin yerine geçmesin
+  let found;
   try {
-    state.baskets = await fetchBaskets();
+    found = await fetchBaskets();
   } catch (error) {
-    setBoxStatus('sepet-gecmisi-durum', error.message, 'hata');
+    if (mine === state.opening) setBoxStatus('sepet-gecmisi-durum', error.message, 'hata');
     return;
   }
+  if (mine !== state.opening) return;
+  state.baskets = found;
   const names = state.baskets.map(({ ad }) => ad);
   const wanted = openBasketName() ?? state.name;
   if (wanted !== state.name) $('sepet-ilk-gun').value = '';

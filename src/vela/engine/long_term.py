@@ -109,6 +109,8 @@ def money_weighted(flows: pd.Series, final: float, end) -> float | None:
         return float(np.sum(amounts * (1 + rate) ** left))
 
     low, high = -1 + 1e-12, 1.0
+    if grown(low) > final:  # son günkü ödeme bile son değerden büyük: çözüm yok
+        return None
     while grown(high) < final:
         high *= 2
     for _ in range(200):  # ödemeler hep artı: değer oranla hep artar, tek çözüm vardır
