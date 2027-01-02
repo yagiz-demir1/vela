@@ -11,7 +11,6 @@ from pydantic import BaseModel, model_validator
 import vela.data.chart_currency as chart_currency
 import vela.ui.drawings as drawings
 import vela.ui.watchlists as watchlists
-from vela.web.baskets_api import register_basket_routes
 from vela.web.candles import known_symbol
 
 
@@ -41,8 +40,6 @@ class DrawingsUpdate(_Update):
 
 
 def register_chart_data_routes(app: FastAPI, *, check_own_page: Callable) -> None:
-    register_basket_routes(app, check_own_page=check_own_page)  # G-2310: Uzun Vade sepetleri
-
     @app.get("/api/watchlists")
     def get_watchlists():
         """Hazır ve kullanıcı izleme listelerini döndürür (G-083)."""

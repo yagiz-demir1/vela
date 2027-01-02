@@ -61,7 +61,8 @@ import { setupSettings, setupWaitingUpdate, versionText } from './settings.js';
 import { setupGuide } from './guide.js';
 import { setupErrorReporting } from './error-report.js';
 import { onPageChange, currentPage, showPage, bindWorkshopButton, bindGroupButton, bindPageButton, bindWorkspaceSwitch } from './pages.js';
-import { reloadBaskets, setupBasketPage } from './basket.js';
+import { reloadBaskets, setupBasketPage, symbolsArrived } from './basket.js';
+import { historySymbolsArrived, setupBasketHistoryPage } from './basket-history.js';
 import { rememberScreen, startScreen } from './start-screen.js';
 import { chartTheme, themedChart } from './theme.js';
 import { locale } from './i18n.js';
@@ -465,6 +466,7 @@ async function start() {
   bindGroupButton('piyasa'); // 08.12: Piyasa bakışı başlığı (genel bakış, ısı haritası, sektör gezgini, veri sağlığı)
   bindWorkspaceSwitch(); // G-2311: Strateji | Uzun Vade
   setupBasketPage({ getSymbols: () => state.bySymbol }); // G-2312: Uzun Vade → Sepet
+  setupBasketHistoryPage({ getSymbols: () => state.bySymbol }); // G-2318: Uzun Vade → Geçmiş
   bindGroupButton('tarama'); // G-930: Tarama ve Analiz başlığı (tarayıcı, faktör testleri, analiz)
   for (const name of ['teknik-analiz', 'temel-analiz']) bindPageButton(name); // G-2280: "Yakında"
   setupAlarmsPage(); // 06.12: alarmlar
@@ -496,6 +498,8 @@ async function start() {
     const symbols = await fetchSymbols().catch(() => []);
     state.symbols = symbols || [];
     state.bySymbol = new Map(state.symbols.map((s) => [s.symbol, s]));
+    symbolsArrived();
+    historySymbolsArrived();
     setupSymbolWindow(() => state.symbols, selectSymbol); // G-1840: bölümlü sembol penceresi
     await setupListPanel({ onSelect: selectSymbol });
     await setupIndicatorPanel(chart);

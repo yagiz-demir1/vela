@@ -71,7 +71,7 @@ def save_basket(name: str, method: str, assets: list[dict[str, Any]], old_name: 
         kept = stored.get(old_name) if old_name else None
         known = {row.get("sembol") for row in kept["varliklar"] if isinstance(row, dict)} \
             if isinstance(kept, dict) and isinstance(kept.get("varliklar"), list) else set()
-        basket = {"yontem": method, "varliklar": _checked_assets(method, assets, known)}
+        basket = {"yontem": method, "varliklar": checked_assets(method, assets, known)}
         renamed = old_name in stored and old_name != name
         if renamed:
             stored = {name if key == old_name else key: value for key, value in stored.items()}
@@ -92,7 +92,7 @@ def _check_name(name: str) -> None:
         raise ValueError('Sepetin adında "/" olamaz.')
 
 
-def _checked_assets(method: str, assets: list[dict[str, Any]], known: set[str]) -> list[dict[str, Any]]:
+def checked_assets(method: str, assets: list[dict[str, Any]], known: set[str]) -> list[dict[str, Any]]:
     """`known`: sepette zaten duran semboller; listede olmasalar da (yeni sürümden gelmiş) kalabilirler."""
     if method not in METHODS:
         raise ValueError(f"Bilinmeyen yöntem: {method}")

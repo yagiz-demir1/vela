@@ -204,6 +204,8 @@ export const fetchWatchlists = () => getJson('/api/watchlists');
 // G-980: sadece değişiklik gider: {ekle: [semboller], cikar: [semboller]}; liste yoksa oluşur.
 export const changeWatchlist = (name, change) => sendJson('PUT', `/api/watchlists/${encodeURIComponent(name)}`, change);
 export const fetchBaskets = () => getJson('/api/baskets'); // G-2310: Uzun Vade sepetleri
+export const fetchBasketRisk = (basket) => sendJson('POST', '/api/baskets/risk', basket); // G-2317
+export const fetchBasketHistory = (basket) => sendJson('POST', '/api/baskets/history', basket); // G-2318
 export const saveBasket = (name, basket) => sendJson('PUT', `/api/baskets/${encodeURIComponent(name)}`, basket);
 export const deleteBasket = (name) => sendJson('DELETE', `/api/baskets/${encodeURIComponent(name)}`);
 export const deleteWatchlist = (name) => sendJson('DELETE', `/api/watchlists/${encodeURIComponent(name)}`);

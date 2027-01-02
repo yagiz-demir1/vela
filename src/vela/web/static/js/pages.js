@@ -31,6 +31,7 @@ const PAGES = {
   'teknik-analiz': { section: 'teknik-analiz', button: 'sayfa-teknik-analiz', group: 'tarama' }, // G-2282
   'temel-analiz': { section: 'temel-analiz', button: 'sayfa-temel-analiz', group: 'tarama' },
   sepet: { section: 'sepet', button: 'sayfa-sepet', group: 'uzun' }, // G-2311: Uzun Vade → Sepet
+  'sepet-gecmisi': { section: 'sepet-gecmisi', button: 'sayfa-sepet-gecmisi', group: 'uzun' }, // G-2318: Uzun Vade → Geçmiş
   gecmis: { section: 'gecmis', button: 'sayfa-gecmis', group: 'atolye' }, // G-117: sonuç geçmişi
   piyasa: { section: 'piyasa', button: 'sayfa-piyasa', group: 'piyasa' }, // 06.12: piyasa özeti; 08.12: Piyasa bakışı → Genel bakış
   olaylar: { section: 'olaylar', button: 'sayfa-olaylar', group: 'haberler' }, // G-1601: olaylar cetveli
