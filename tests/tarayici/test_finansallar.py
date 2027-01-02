@@ -507,6 +507,21 @@ def test_financials_source_note(app):
     assert app.problems == []
 
 
+def test_source_tip_stays_open_when_the_ratio_history_arrives(app):
+    """G-2334: özet, oran geçmişi gelince yeniden çizilir; okunan "?" ipucu bu sırada kapanmaz."""
+    waiting = []
+    app.page.route("**/api/financials/history?*", lambda route: waiting.append(route))
+    with app.page.expect_request("**/api/financials/history?*"):
+        app.open("#THYAO.IS/finansallar")
+    app.page.focus("#finansal-dayanak .soru")
+    assert app.page.locator("#finansal-ozet .kucuk-gecmis svg").count() == 0
+    waiting[0].continue_()
+    app.page.wait_for_selector("#finansal-ozet .kucuk-gecmis svg", state="attached")  # özet yeniden çizildi
+    assert app.page.evaluate("document.activeElement.closest('#finansal-dayanak') !== null")
+    assert app.page.locator("#finansal-dayanak .soru-metin").is_visible()
+    assert app.problems == []
+
+
 # G-2329: grafikteki F/K (sahte fiyat × 1,38 mlr pay ÷ son 4 çeyreğin kârı); kaynağın hazır oranı 4,1 yazılmaz
 PE = {"PGSUS.IS": "2,29", "ortanca": "1,21"}
 

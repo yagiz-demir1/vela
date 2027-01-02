@@ -25,3 +25,5 @@ Risk Parity üç sepette de düşüşü azalttı; Mean-Variance tutarlı biçimd
 
 ## Karar: TL'de yalnız Risk Parity
 Öteki iki yöntem beklenen getiri kullanır; TL'de bu, enflasyon tahmini ister.
+
+**G-2334 (aynı öneride):** GitHub'da `test_financials_source_note` bir kez düştü. Neden: Finansallar özeti oran geçmişi gelince yeniden çiziliyor, açık "?" ipucu da metni aynıyken atılıp yenileniyordu; kullanıcıda da o anda kapanır. Artık metin değişmediyse ipucu yerinde kalır. Test: `test_source_tip_stays_open_when_the_ratio_history_arrives`.

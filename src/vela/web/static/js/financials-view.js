@@ -141,6 +141,8 @@ function stripGroup([title, key, items], stats, dollars) {
   return group;
 }
 
+let shownTip = '';
+
 /** Büyük rakamlar ve şerit; oran geçmişi gelince ortanca ve küçük çizgilerle yeniden çizilir. */
 function renderSummary() {
   if (!state.financialData) return;
@@ -159,11 +161,14 @@ function renderSummary() {
   $('finansal-serit').replaceChildren(...STRIP.map((group) => stripGroup(group, stats, data !== state.financialData)));
   if (focused) document.querySelector(`#finansal-ozet [data-grafik="${focused}"]`)?.focus({ preventScroll: true });
   const dollars = data !== state.financialData;
-  $('finansal-dayanak').replaceChildren(tipMark(...[basisNote(data.stats_basis, data.period, data.ratios_from_tables),
+  const tip = tipMark(...[basisNote(data.stats_basis, data.period, data.ratios_from_tables),
     dollars ? dollarNote(data.symbol.endsWith('.IS')) : moneyNote(data.money_month, data.real_growth),
     'Büyük rakamlar grafikteki son değerdir: bugünkü piyasa değeri ve son 4 çeyrek.',
     marketNote(data.market_from), data.source ? `Kaynak: ${data.source}` : '']
-    .filter(Boolean).map((text) => span('', text))));
+    .filter(Boolean).map((text) => span('', text)));
+  if (tip.textContent === shownTip) return; // aynıysa kalır: okunan ipucu kapanmasın (G-2334)
+  shownTip = tip.textContent; // çevrilmeden önceki metin
+  $('finansal-dayanak').replaceChildren(tip);
 }
 
 /** Kaynağın temettü verimi yoksa ya da güvenilmezse (Londra, 0) son 12 ayın temettüsünden yazılır (G-1244). */
