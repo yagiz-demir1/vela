@@ -1593,3 +1593,104 @@ FXY,Japon yeni fonu,fon,NYSE,USD,fon,Döviz,,America/New_York
 VIXY,VIX kısa vadeli fonu,fon,NYSE,USD,fon,Oynaklık,,America/New_York
 BTAL,"Piyasaya ters fon (sakin al, oynak sat)",fon,NYSE,USD,fon,Strateji,,America/New_York
 DBMF,Trend izleyen vadeli fonu,fon,NYSE,USD,fon,Strateji,,America/New_York
+EUNL.DE,iShares Core MSCI World (Acc),fon,XETRA,EUR,fon,Endeks,,Europe/Berlin
+VWCE.DE,Vanguard FTSE All-World (Acc),fon,XETRA,EUR,fon,Endeks,,Europe/Berlin
+VGWL.DE,Vanguard FTSE All-World (Dist),fon,XETRA,EUR,fon,Endeks,,Europe/Berlin
+IUSQ.DE,iShares MSCI ACWI (Acc),fon,XETRA,EUR,fon,Endeks,,Europe/Berlin
+XDWD.DE,Xtrackers MSCI World (Acc),fon,XETRA,EUR,fon,Endeks,,Europe/Berlin
+IQQW.DE,iShares MSCI World (Dist),fon,XETRA,EUR,fon,Endeks,,Europe/Berlin
+XZW0.DE,Xtrackers MSCI World ESG (Acc),fon,XETRA,EUR,fon,Endeks,,Europe/Berlin
+2B7K.DE,iShares MSCI World SRI (Acc),fon,XETRA,EUR,fon,Endeks,,Europe/Berlin
+IUSN.DE,iShares MSCI World Small Cap (Acc),fon,XETRA,EUR,fon,Endeks,,Europe/Berlin
+SXR8.DE,iShares Core S&P 500 (Acc),fon,XETRA,EUR,fon,Endeks,,Europe/Berlin
+VUSA.DE,Vanguard S&P 500 (Dist),fon,XETRA,EUR,fon,Endeks,,Europe/Berlin
+SXRV.DE,iShares NASDAQ 100 (Acc),fon,XETRA,EUR,fon,Endeks,,Europe/Berlin
+EXXT.DE,iShares NASDAQ-100 DE (Dist),fon,XETRA,EUR,fon,Endeks,,Europe/Berlin
+SXRU.DE,iShares Dow Jones Industrial Average (Acc),fon,XETRA,EUR,fon,Endeks,,Europe/Berlin
+EXW1.DE,iShares Core EURO STOXX 50 DE (Dist),fon,XETRA,EUR,fon,Endeks,,Europe/Berlin
+EUN2.DE,iShares Core EURO STOXX 50 (Dist),fon,XETRA,EUR,fon,Endeks,,Europe/Berlin
+SXRT.DE,iShares Core EURO STOXX 50 (Acc),fon,XETRA,EUR,fon,Endeks,,Europe/Berlin
+EXSI.DE,iShares EURO STOXX DE (Dist),fon,XETRA,EUR,fon,Endeks,,Europe/Berlin
+EXSA.DE,iShares STOXX Europe 600 DE (Dist),fon,XETRA,EUR,fon,Endeks,,Europe/Berlin
+EUNK.DE,iShares Core MSCI Europe (Acc),fon,XETRA,EUR,fon,Endeks,,Europe/Berlin
+VGEU.DE,Vanguard FTSE Developed Europe (Dist),fon,XETRA,EUR,fon,Endeks,,Europe/Berlin
+EXS1.DE,iShares Core DAX DE (Acc),fon,XETRA,EUR,fon,Endeks,,Europe/Berlin
+DBXD.DE,Xtrackers DAX (Acc),fon,XETRA,EUR,fon,Endeks,,Europe/Berlin
+EL4A.DE,Deka DAX,fon,XETRA,EUR,fon,Endeks,,Europe/Berlin
+EXS3.DE,iShares MDAX DE,fon,XETRA,EUR,fon,Endeks,,Europe/Berlin
+IS3N.DE,iShares Core MSCI EM IMI (Acc),fon,XETRA,EUR,fon,Ülke,,Europe/Berlin
+EUNM.DE,iShares MSCI EM (Acc),fon,XETRA,EUR,fon,Ülke,,Europe/Berlin
+XMME.DE,Xtrackers MSCI Emerging Markets (Acc),fon,XETRA,EUR,fon,Ülke,,Europe/Berlin
+VFEM.DE,Vanguard FTSE Emerging Markets (Dist),fon,XETRA,EUR,fon,Ülke,,Europe/Berlin
+VGEK.DE,Vanguard FTSE Developed Asia Pacific ex Japan (Acc),fon,XETRA,EUR,fon,Ülke,,Europe/Berlin
+EUNN.DE,iShares Core MSCI Japan IMI (Acc),fon,XETRA,EUR,fon,Ülke,,Europe/Berlin
+DBXJ.DE,Xtrackers MSCI Japan (Acc),fon,XETRA,EUR,fon,Ülke,,Europe/Berlin
+VJPN.DE,Vanguard FTSE Japan (Dist),fon,XETRA,EUR,fon,Ülke,,Europe/Berlin
+XDJP.DE,Xtrackers Nikkei 225 (Dist),fon,XETRA,EUR,fon,Ülke,,Europe/Berlin
+XDWT.DE,Xtrackers MSCI World Information Technology (Acc),fon,XETRA,EUR,fon,Sektör,,Europe/Berlin
+LYPG.DE,Amundi MSCI World Information Technology (Acc),fon,XETRA,EUR,fon,Sektör,,Europe/Berlin
+XDWH.DE,Xtrackers MSCI World Health Care (Acc),fon,XETRA,EUR,fon,Sektör,,Europe/Berlin
+XDWF.DE,Xtrackers MSCI World Financials (Acc),fon,XETRA,EUR,fon,Sektör,,Europe/Berlin
+QDVE.DE,iShares S&P 500 Information Technology (Acc),fon,XETRA,EUR,fon,Sektör,,Europe/Berlin
+QDVF.DE,iShares S&P 500 Energy (Acc),fon,XETRA,EUR,fon,Sektör,,Europe/Berlin
+QDVG.DE,iShares S&P 500 Health Care (Acc),fon,XETRA,EUR,fon,Sektör,,Europe/Berlin
+QDVH.DE,iShares S&P 500 Financials (Acc),fon,XETRA,EUR,fon,Sektör,,Europe/Berlin
+QDVK.DE,iShares S&P 500 Consumer Discretionary (Acc),fon,XETRA,EUR,fon,Sektör,,Europe/Berlin
+EXV1.DE,iShares STOXX Europe 600 Banks DE (Dist),fon,XETRA,EUR,fon,Sektör,,Europe/Berlin
+EXV3.DE,iShares STOXX Europe 600 Technology DE (Dist),fon,XETRA,EUR,fon,Sektör,,Europe/Berlin
+EXV4.DE,iShares STOXX Europe 600 Health Care DE (Dist),fon,XETRA,EUR,fon,Sektör,,Europe/Berlin
+EXV5.DE,iShares STOXX Europe 600 Automobiles & Parts DE (Dist),fon,XETRA,EUR,fon,Sektör,,Europe/Berlin
+EXV6.DE,iShares STOXX Europe 600 Basic Resources DE (Dist),fon,XETRA,EUR,fon,Sektör,,Europe/Berlin
+EXV8.DE,iShares STOXX Europe 600 Construction & Materials DE (Dist),fon,XETRA,EUR,fon,Sektör,,Europe/Berlin
+EXH1.DE,iShares STOXX Europe 600 Oil & Gas DE (Dist),fon,XETRA,EUR,fon,Sektör,,Europe/Berlin
+EXH3.DE,iShares STOXX Europe 600 Food & Beverage DE (Dist),fon,XETRA,EUR,fon,Sektör,,Europe/Berlin
+EXH4.DE,iShares STOXX Europe 600 Industrial Goods & Services DE (Dist),fon,XETRA,EUR,fon,Sektör,,Europe/Berlin
+EXH9.DE,iShares STOXX Europe 600 Utilities DE (Dist),fon,XETRA,EUR,fon,Sektör,,Europe/Berlin
+IQQH.DE,iShares Global Clean Energy Transition (Dist),fon,XETRA,EUR,fon,Sektör,,Europe/Berlin
+IQQQ.DE,iShares Global Water (Dist),fon,XETRA,EUR,fon,Sektör,,Europe/Berlin
+IQQP.DE,iShares European Property Yield (Dist),fon,XETRA,EUR,fon,Sektör,,Europe/Berlin
+IQQ6.DE,iShares Developed Markets Property Yield (Dist),fon,XETRA,EUR,fon,Sektör,,Europe/Berlin
+L0CK.DE,iShares Digital Security (Acc),fon,XETRA,EUR,fon,Sektör,,Europe/Berlin
+2B76.DE,iShares Automation & Robotics (Acc),fon,XETRA,EUR,fon,Sektör,,Europe/Berlin
+2B78.DE,iShares Healthcare Innovation (Acc),fon,XETRA,EUR,fon,Sektör,,Europe/Berlin
+VVSM.DE,VanEck Semiconductor (Acc),fon,XETRA,EUR,fon,Sektör,,Europe/Berlin
+XDEM.DE,Xtrackers MSCI World Momentum (Acc),fon,XETRA,EUR,fon,Strateji,,Europe/Berlin
+XDEV.DE,Xtrackers MSCI World Value (Acc),fon,XETRA,EUR,fon,Strateji,,Europe/Berlin
+XDEQ.DE,Xtrackers MSCI World Quality (Acc),fon,XETRA,EUR,fon,Strateji,,Europe/Berlin
+XDEB.DE,Xtrackers MSCI World Minimum Volatility (Acc),fon,XETRA,EUR,fon,Strateji,,Europe/Berlin
+IS3R.DE,iShares Edge MSCI World Momentum Factor (Acc),fon,XETRA,EUR,fon,Strateji,,Europe/Berlin
+IS3S.DE,iShares Edge MSCI World Value Factor (Acc),fon,XETRA,EUR,fon,Strateji,,Europe/Berlin
+IS3Q.DE,iShares Edge MSCI World Quality Factor (Acc),fon,XETRA,EUR,fon,Strateji,,Europe/Berlin
+IQQ0.DE,iShares Edge MSCI World Minimum Volatility (Acc),fon,XETRA,EUR,fon,Strateji,,Europe/Berlin
+QDVI.DE,iShares Edge MSCI USA Value Factor (Acc),fon,XETRA,EUR,fon,Strateji,,Europe/Berlin
+CEMS.DE,iShares Edge MSCI Europe Value Factor (Acc),fon,XETRA,EUR,fon,Strateji,,Europe/Berlin
+ZPRV.DE,SPDR MSCI USA Small Cap Value Weighted (Acc),fon,XETRA,EUR,fon,Strateji,,Europe/Berlin
+ZPRX.DE,SPDR MSCI Europe Small Cap Value Weighted (Acc),fon,XETRA,EUR,fon,Strateji,,Europe/Berlin
+ZPRG.DE,SPDR S&P Global Dividend Aristocrats (Dist),fon,XETRA,EUR,fon,Strateji,,Europe/Berlin
+SPYD.DE,SPDR S&P US Dividend Aristocrats (Dist),fon,XETRA,EUR,fon,Strateji,,Europe/Berlin
+ISPA.DE,iShares STOXX Global Select Dividend 100 DE (Dist),fon,XETRA,EUR,fon,Strateji,,Europe/Berlin
+EXXW.DE,iShares Dow Jones Asia Pacific Select Dividend 50 DE (Dist),fon,XETRA,EUR,fon,Strateji,,Europe/Berlin
+EUNY.DE,iShares EM Dividend (Dist),fon,XETRA,EUR,fon,Strateji,,Europe/Berlin
+EXSB.DE,iShares DivDAX DE (Dist),fon,XETRA,EUR,fon,Strateji,,Europe/Berlin
+EUNA.DE,iShares Core Global Aggregate Bond EUR Hedged (Acc),fon,XETRA,EUR,fon,Tahvil,,Europe/Berlin
+EUNH.DE,iShares Core € Govt Bond (Dist),fon,XETRA,EUR,fon,Tahvil,,Europe/Berlin
+VGEA.DE,Vanguard EUR Eurozone Government Bond (Acc),fon,XETRA,EUR,fon,Tahvil,,Europe/Berlin
+IBCN.DE,iShares € Govt Bond 3-5yr (Dist),fon,XETRA,EUR,fon,Tahvil,,Europe/Berlin
+IBCM.DE,iShares € Govt Bond 7-10yr (Dist),fon,XETRA,EUR,fon,Tahvil,,Europe/Berlin
+IBCL.DE,iShares € Govt Bond 15-30yr (Dist),fon,XETRA,EUR,fon,Tahvil,,Europe/Berlin
+IBCI.DE,iShares € Inflation Linked Govt Bond (Acc),fon,XETRA,EUR,fon,Tahvil,,Europe/Berlin
+EXVM.DE,iShares € Germany Govt Bond 0-1yr DE (Dist),fon,XETRA,EUR,fon,Tahvil,,Europe/Berlin
+EUN4.DE,iShares € Aggregate Bond ESG SRI (Dist),fon,XETRA,EUR,fon,Tahvil,,Europe/Berlin
+EUN5.DE,iShares Core € Corp Bond (Dist),fon,XETRA,EUR,fon,Tahvil,,Europe/Berlin
+IBCS.DE,iShares € Corp Bond Large Cap (Dist),fon,XETRA,EUR,fon,Tahvil,,Europe/Berlin
+EUNW.DE,iShares € High Yield Corp Bond (Dist),fon,XETRA,EUR,fon,Tahvil,,Europe/Berlin
+IUSM.DE,iShares $ Treasury Bond 7-10yr (Dist),fon,XETRA,EUR,fon,Tahvil,,Europe/Berlin
+IS04.DE,iShares $ Treasury Bond 20+yr (Dist),fon,XETRA,EUR,fon,Tahvil,,Europe/Berlin
+IUSP.DE,iShares J.P. Morgan EM Local Govt Bond (Dist),fon,XETRA,EUR,fon,Tahvil,,Europe/Berlin
+XEON.DE,Xtrackers II EUR Overnight Rate Swap (Acc),fon,XETRA,EUR,fon,Tahvil,,Europe/Berlin
+4GLD.DE,Xetra-Gold,fon,XETRA,EUR,fon,Emtia,,Europe/Berlin
+PPFB.DE,iShares Physical Gold,fon,XETRA,EUR,fon,Emtia,,Europe/Berlin
+XAD5.DE,Xtrackers Physical Gold,fon,XETRA,EUR,fon,Emtia,,Europe/Berlin
+XGDU.DE,Xtrackers IE Physical Gold,fon,XETRA,EUR,fon,Emtia,,Europe/Berlin
+XAD6.DE,Xtrackers Physical Silver,fon,XETRA,EUR,fon,Emtia,,Europe/Berlin
+EXXY.DE,iShares Diversified Commodity Swap DE,fon,XETRA,EUR,fon,Emtia,,Europe/Berlin

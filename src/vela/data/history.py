@@ -31,7 +31,35 @@ RELIABLE_STARTS = {"HKD=X": "2003-12-01", "BRL=X": "2006-08-18", "TWD=X": "2016-
                    "EWM": "2001-11-14", "EWS": "2003-05-07", "EZA": "2004-02-04", "UUP": "2007-08-31",
                    "COPX": "2010-11-05", "EIDO": "2010-11-12", "BNO": "2011-05-23", "WEAT": "2012-10-26",
                    "KWEB": "2014-03-10", "SOYB": "2014-05-12", "ARGT": "2014-07-22", "KSA": "2017-06-07",
-                   "CANE": "2017-07-07", "BTAL": "2019-03-13", "DBMF": "2021-06-22"}
+                   "CANE": "2017-07-07", "BTAL": "2019-03-13", "DBMF": "2021-06-22",
+                   # G-2313: Xetra'daki avro fonları, aynı az işlem ölçütü (100 bin avro). Temettü dağıtanlar ayrıca en erken
+                   # 2014'te başlar: Yahoo'da daha eski temettüleri yok, getiri yılda ~%3 eksik çıkardı (ölçüm 02.01.2027)
+                   "EUNL.DE": "2013-07-04", "VWCE.DE": "2019-07-29", "VGWL.DE": "2017-10-26", "IUSQ.DE": "2018-01-19",
+                   "XDWD.DE": "2016-01-20", "IQQW.DE": "2014-01-02", "XZW0.DE": "2019-09-16", "2B7K.DE": "2020-01-15",
+                   "IUSN.DE": "2019-03-27", "SXR8.DE": "2014-03-26", "VUSA.DE": "2017-10-26", "SXRV.DE": "2016-11-04",
+                   "EXXT.DE": "2014-01-02", "SXRU.DE": "2018-04-03", "EXW1.DE": "2014-01-02", "EUN2.DE": "2014-01-02",
+                   "SXRT.DE": "2015-01-15", "EXSI.DE": "2014-01-02", "EXSA.DE": "2014-01-02", "EUNK.DE": "2017-01-31",
+                   "VGEU.DE": "2017-10-26", "EXS1.DE": "2009-06-23", "DBXD.DE": "2009-06-23", "EL4A.DE": "2014-01-02",
+                   "EXS3.DE": "2014-01-02", "IS3N.DE": "2014-06-11", "EUNM.DE": "2017-12-08", "XMME.DE": "2018-01-12",
+                   "VFEM.DE": "2017-10-26", "VGEK.DE": "2023-04-17", "EUNN.DE": "2014-11-18", "DBXJ.DE": "2015-06-02",
+                   "VJPN.DE": "2018-06-05", "XDJP.DE": "2015-05-04", "XDWT.DE": "2017-04-18", "LYPG.DE": "2018-02-23",
+                   "XDWH.DE": "2016-11-11", "XDWF.DE": "2019-03-14", "QDVE.DE": "2017-12-21", "QDVF.DE": "2020-01-22",
+                   "QDVG.DE": "2018-10-08", "QDVH.DE": "2019-02-19", "QDVK.DE": "2021-09-16", "EXV1.DE": "2014-01-02",
+                   "EXV3.DE": "2017-02-09", "EXV4.DE": "2014-01-02", "EXV5.DE": "2014-01-02", "EXV6.DE": "2014-01-02",
+                   "EXV8.DE": "2019-06-11", "EXH1.DE": "2014-01-02", "EXH3.DE": "2014-01-02", "EXH4.DE": "2016-12-05",
+                   "EXH9.DE": "2014-01-02", "IQQH.DE": "2019-04-18", "IQQQ.DE": "2017-02-23", "IQQP.DE": "2014-01-02",
+                   "IQQ6.DE": "2014-01-02", "L0CK.DE": "2019-07-02", "2B76.DE": "2017-03-14", "2B78.DE": "2018-01-29",
+                   "VVSM.DE": "2020-12-11", "XDEM.DE": "2018-10-15", "XDEV.DE": "2018-08-20", "XDEQ.DE": "2019-12-09",
+                   "XDEB.DE": "2019-03-13", "IS3R.DE": "2016-11-25", "IS3S.DE": "2016-10-24", "IS3Q.DE": "2016-07-20",
+                   "IQQ0.DE": "2014-11-21", "QDVI.DE": "2018-12-04", "CEMS.DE": "2018-12-04", "ZPRV.DE": "2021-01-12",
+                   "ZPRX.DE": "2021-03-25", "ZPRG.DE": "2016-08-24", "SPYD.DE": "2014-01-02", "ISPA.DE": "2014-01-02",
+                   "EXXW.DE": "2014-01-02", "EUNY.DE": "2016-06-30", "EXSB.DE": "2014-01-02", "EUNA.DE": "2019-03-20",
+                   "EUNH.DE": "2014-01-02", "VGEA.DE": "2020-12-17", "IBCN.DE": "2018-11-28", "IBCM.DE": "2023-04-18",
+                   "IBCL.DE": "2022-08-09", "IBCI.DE": "2015-03-06", "EXVM.DE": "2020-02-26", "EUN4.DE": "2014-01-02",
+                   "EUN5.DE": "2014-01-02", "IBCS.DE": "2014-01-02", "EUNW.DE": "2014-01-02", "IUSM.DE": "2014-05-16",
+                   "IS04.DE": "2019-01-16", "IUSP.DE": "2014-01-02", "XEON.DE": "2021-02-19", "4GLD.DE": "2009-11-13",
+                   "PPFB.DE": "2021-07-16", "XAD5.DE": "2011-05-04", "XGDU.DE": "2021-07-02", "XAD6.DE": "2018-01-18",
+                   "EXXY.DE": "2009-06-24"}
 TEST_START = "1995-01-01"  # G-1162: gün seçilmezse testin ilk günü (internetin yayılması); öncesi göstergeleri ısıtır
 DEFAULT_START_NOTE = "Test varsayılan olarak 01.01.1995'te başladı; önceki fiyatlar sadece göstergeleri ısıttı."
 SHARED_START_NOTE = ("Test varsayılan olarak 01.01.2000'de başladı: sembollerin ya da kurların hepsinde daha eski veri yok; "

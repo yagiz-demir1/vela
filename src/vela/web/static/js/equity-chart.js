@@ -5,8 +5,8 @@ import { locale } from './i18n.js';
 import { chartTheme, cssVar, fitCurve, themedChart } from './theme.js';
 
 /** Sermaye eğrileri: `lines` = [{points, color: tema değişkeni, width}]; sonuncusu en üstte. `log`: uzun
- * dönemde oranlar karşılaştırılsın. Dönen grafik kaldırılırken `remove()` çağrılır. */
-export function linesChart(container, lines, { log = false } = {}) {
+ * dönemde oranlar karşılaştırılsın. `format`: eksendeki yazı. Dönen grafik kaldırılırken `remove()` çağrılır. */
+export function linesChart(container, lines, { log = false, format = (value) => decimal(value) } = {}) {
   const drawn = [];
   const theme = () => { // 10.12: renkler temadan; tema değişince çizgiler de yeniden boyanır (12.12)
     const base = chartTheme();
@@ -19,7 +19,7 @@ export function linesChart(container, lines, { log = false } = {}) {
     grid: { vertLines: { visible: false }, horzLines: theme().grid.horzLines },
     rightPriceScale: { borderVisible: false, mode: log ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal },
     timeScale: { borderVisible: false },
-    localization: { locale: locale(), priceFormatter: (value) => decimal(value) },
+    localization: { locale: locale(), priceFormatter: format },
     handleScroll: false,
     handleScale: false,
   }), theme);

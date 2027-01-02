@@ -63,7 +63,8 @@ def test_select_symbols():
     assert "AAPL" in nasdaq_group
 
     # Borsa süzgeci (DAX ve MDAX hisseleri + ^GDAXI, ^MDAXI, G-1510 ile ^SDAXI ve ^TECDAX)
-    dax_exchange = [s for s in select_symbols(exchange="XETRA") if s not in former]  # G-362: eski DAX üyeleri hariç
+    # G-362: eski DAX üyeleri hariç; G-2313: avro fonları hariç
+    dax_exchange = [s for s in select_symbols(exchange="XETRA") if s not in former and s not in select_symbols(asset_class="fon")]
     assert len(dax_exchange) == len(select_symbols(index="DAX40")) + len(select_symbols(index="MDAX")) + 4 == 94
     assert {"^GDAXI", "^MDAXI"} <= set(dax_exchange)
     assert "^GDAXI" in dax_exchange

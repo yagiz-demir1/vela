@@ -140,3 +140,77 @@ def test_two_fast_presses_save_once(app):
                   "document.getElementById('sepet-adi').dispatchEvent(new Event('input')); b.click(); }")
     page.wait_for_function("() => !document.getElementById('sepet-kaydet').disabled")
     assert len(sent) == 1 and page.is_visible("#sepet-sil")  # yazılan değişiklik ikinci kayıt için bekliyor
+
+
+def test_basket_cannot_be_deleted_while_its_save_is_running(app):
+    baskets.save_basket("Dengeli", "esit", [{"sembol": "AAPL", "pay": 100}])
+    open_page(app)
+    page = app.page
+    page.wait_for_selector('tr[data-sembol="AAPL"]')
+    waiting = []
+    page.route("**/api/baskets", lambda route: waiting.append(route))  # kayıttan sonraki liste isteği bekletilir
+    page.click('#sepet-yontemi [data-yontem="kendi"]')
+    with page.expect_request("**/api/baskets"):
+        page.click("#sepet-kaydet")
+    assert page.is_disabled("#sepet-sil")
+    waiting[0].continue_()
+    page.wait_for_selector('#sepet-durum[data-durum="tamam"]')
+    assert page.is_enabled("#sepet-sil")
+
+
+def test_names_arrive_when_symbols_load_after_the_page(app):
+    baskets.save_basket("Dengeli", "esit", [{"sembol": "AAPL", "pay": 100}])
+    page = app.page
+    waiting = []
+    page.route("**/api/symbols*", lambda route: waiting.append(route))
+    page.goto(app.base_url)
+    page.click("#sayfa-uzun-vade")
+    page.wait_for_selector('tr[data-sembol="AAPL"]')
+    assert page.inner_text('tr[data-sembol="AAPL"] .satir-adi') == "AAPL"
+    waiting[0].continue_()
+    page.wait_for_function("() => document.querySelector('tr[data-sembol=\"AAPL\"] .satir-adi').textContent === 'Apple'")
+
+
+def test_connection_error_goes_away_after_a_good_reload(app):
+    open_page(app)
+    page = app.page
+    page.fill("#sepet-adi", "Yazılan")  # değişiklik varken liste yenilenir, sayfa yeniden açılmaz
+    page.route("**/api/baskets", lambda route: route.abort())
+    page.click("#sayfa-sepet-gecmisi")
+    page.click("#sayfa-sepet")
+    page.wait_for_selector('#sepet-durum[data-durum="hata"]')
+    page.unroute("**/api/baskets")
+    page.click("#sayfa-sepet-gecmisi")
+    page.click("#sayfa-sepet")
+    page.wait_for_function("() => !document.getElementById('sepet-durum').textContent")
+    assert page.input_value("#sepet-adi") == "Yazılan"
+
+
+def test_shares_follow_the_language_of_the_page(app):
+    baskets.save_basket("Üçlü", "esit", [{"sembol": symbol, "pay": 0} for symbol in ("AAPL", "SPY", "QQQ")])
+    app.page.add_init_script("localStorage.setItem('vela.dil', 'en')")
+    open_page(app)
+    app.page.wait_for_selector('tr[data-sembol="AAPL"]')
+    assert app.page.inner_text('tr[data-sembol="AAPL"] td:nth-child(4)') == "33.33"
+
+
+def test_save_error_stays_after_a_good_reload(app):
+    baskets.save_basket("Dengeli", "esit", [{"sembol": "AAPL", "pay": 100}])
+    open_page(app)
+    page = app.page
+    page.wait_for_selector('tr[data-sembol="AAPL"]')
+    page.fill("#sepet-adi", "Yazılan")
+    page.route("**/api/baskets", lambda route: route.abort())
+    page.click("#sayfa-sepet-gecmisi")
+    page.click("#sayfa-sepet")
+    page.wait_for_selector('#sepet-durum[data-durum="hata"]')
+    page.route("**/api/baskets/Yaz*", lambda route: route.fulfill(status=400, json={"detail": "Bu ad kullanılıyor."}))
+    page.click("#sepet-kaydet")
+    page.wait_for_function("() => document.getElementById('sepet-durum').textContent === 'Bu ad kullanılıyor.'")
+    page.unroute("**/api/baskets")
+    page.click("#sayfa-sepet-gecmisi")
+    with page.expect_response("**/api/baskets"):
+        page.click("#sayfa-sepet")
+    page.wait_for_timeout(200)
+    assert page.inner_text("#sepet-durum") == "Bu ad kullanılıyor."
+    app.problems.clear()  # beklenen kesik bağlantı ve 400

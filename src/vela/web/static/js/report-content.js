@@ -79,7 +79,7 @@ function windowSection(windows) {
     'Her çubuk bir test yılıdır; önceki 3 yıl eğitim sayılır.');
 }
 
-function drawdownTable(rows) {
+export function drawdownTable(rows) {
   if (!rows.length) return section('En büyük düşüşler', element('p', 'soluk-not', 'Bu dönemde sermaye hiç düşmedi.'));
   return section('En büyük düşüşler', table(['Düşüş', 'Tepe', 'Dip', 'Toparlanma'], rows.map((item) => {
     const row = element('tr');

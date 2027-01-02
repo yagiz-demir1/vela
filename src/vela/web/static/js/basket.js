@@ -1,7 +1,10 @@
 // Uzun Vade → Sepet (G-2312): kayıtlı sepetler, varlıklar ve payları. Kurallar sunucuda (`vela/ui/baskets.py`).
 
 import { deleteBasket, fetchBaskets, saveBasket } from './api.js';
+import { basketCurrency, chooseCurrency } from './basket-money.js';
+import { clearRisk, fillRisk, refreshRisk, riskCells } from './basket-risk.js';
 import { $, confirmFirst, element, resetConfirm, setBoxStatus } from './dom.js';
+import { locale } from './i18n.js';
 import { bindPageButton } from './pages.js';
 import { attachSuggestions } from './symbol-suggest.js';
 
@@ -11,8 +14,14 @@ const TOLERANCE = 0.05; // sunucudakiyle aynı
 let baskets = [];
 let draft = emptyDraft();
 let symbolTable = () => new Map();
-let saving = false; // aynı anda tek kayıt: geç varan eski istek yenisinin üstüne yazmasın
+let busy = false; // aynı anda tek kayıt ya da silme: geç varan eski istek yenisinin üstüne yazmasın
+let reloadFailed = false; // ekrandaki hata liste okuma hatası mı
 let version = 0; // her kayıt ve silmede artar; ondan önce istenmiş liste kullanılmaz
+
+function status(text, kind) {
+  reloadFailed = false;
+  setBoxStatus('sepet-durum', text, kind);
+}
 
 function emptyDraft() {
   return { oldName: null, name: '', method: 'kendi', assets: [], changed: false, edits: 0 };
@@ -22,7 +31,7 @@ const fromSaved = (basket) => ({
   oldName: basket.ad, name: basket.ad, method: basket.yontem, assets: basket.varliklar.map((row) => ({ ...row })), changed: false, edits: 0,
 });
 
-const shareText = (value) => value.toLocaleString('tr-TR', { maximumFractionDigits: 2 });
+const shareText = (value) => value.toLocaleString(locale(), { maximumFractionDigits: 2 });
 const equalShare = () => 100 / draft.assets.length;
 const total = () => draft.assets.reduce((sum, row) => sum + (draft.method === 'esit' ? equalShare() : row.pay), 0);
 
@@ -70,22 +79,36 @@ function assetRow(asset) {
   });
   const last = element('td');
   last.append(remove);
-  row.append(name, element('td', 'soluk', KINDS[info?.asset_class] ?? ''), element('td', 'soluk', info?.currency ?? ''), share, last);
+  row.append(name, element('td', 'soluk', KINDS[info?.asset_class] ?? ''), element('td', 'soluk', info?.currency ?? ''), share, ...riskCells(), last);
   return row;
 }
 
 function renderAssets() {
   $('sepet-tablosu').tBodies[0].replaceChildren(...draft.assets.map(assetRow));
   $('sepet-tablosu').hidden = draft.assets.length === 0;
+  fillRisk();
   renderTotal();
 }
+
+const complete = () => draft.assets.length > 0 && Math.abs(total() - 100) <= TOLERANCE;
+const nameOf = (symbol) => symbolTable().get(symbol)?.name ?? symbol;
+
+/** Risk, kaydedilmemiş paylarla da hesaplanır; payların toplamı 100 olunca. */
+function renewRisk() {
+  refreshRisk(complete() ? { yontem: draft.method, varliklar: draft.assets.map((row) => ({ ...row })) } : null, nameOf);
+}
+
+/** Geçmiş sayfasının açacağı sepet: bu sayfada açık olan kayıtlı sepet. */
+export const openBasketName = () => draft.oldName;
 
 function renderTotal() {
   const sum = total();
   const right = Math.abs(sum - 100) <= TOLERANCE;
   $('sepet-toplam').textContent = shareText(right ? 100 : sum);
   $('sepet-toplam').classList.toggle('hatali', !right);
-  $('sepet-kaydet').disabled = saving || !draft.changed || !draft.assets.length || !right || !draft.name.trim();
+  $('sepet-kaydet').disabled = busy || !draft.changed || !draft.assets.length || !right || !draft.name.trim();
+  $('sepet-sil').disabled = busy;
+  $('sepet-dene').disabled = draft.changed || draft.oldName === null; // geçmiş kayıtlı paylarla hesaplanır
 }
 
 function render() {
@@ -96,20 +119,23 @@ function render() {
   }
   $('sepet-sil').hidden = draft.oldName === null;
   renderAssets();
+  renewRisk();
 }
 
 function open(next) {
   draft = next;
+  clearRisk();
   resetConfirm($('sepet-sil')); // "Silinsin mi?" önceki sepet içindi
-  setBoxStatus('sepet-durum', '');
+  status('');
   render();
 }
 
 function touched() {
   draft.changed = true;
   draft.edits += 1;
-  setBoxStatus('sepet-durum', '');
+  status('');
   renderTotal();
+  renewRisk();
 }
 
 function addAsset(symbol) {
@@ -146,10 +172,10 @@ async function refreshList(fix) {
 }
 
 async function save() {
-  if (saving) return;
+  if (busy) return;
   const sent = draft;
   const { edits, oldName } = sent;
-  saving = true;
+  busy = true;
   renderTotal();
   let error = null;
   try {
@@ -160,29 +186,33 @@ async function save() {
     await refreshList((rows) => [...rows.filter((row) => row.ad !== oldName && row.ad !== saved.ad), saved]);
     if (draft === sent && sent.edits === edits) draft = fromSaved(saved);
   } catch (problem) { error = problem; }
-  saving = false;
+  busy = false;
   renderList();
   renderTotal();
   if (draft.oldName !== sent.oldName) return; // bu arada başka sepet açıldı
-  if (error) setBoxStatus('sepet-durum', error.message, 'hata');
-  else if (!draft.changed) { render(); setBoxStatus('sepet-durum', 'Kaydedildi.', 'tamam'); }
+  if (error) status(error.message, 'hata');
+  else if (!draft.changed) { render(); status('Kaydedildi.', 'tamam'); }
   else $('sepet-sil').hidden = false; // yazılan kutu yeniden çizilmez, imleç yerinde kalır
 }
 
 async function remove(event) {
-  if (!confirmFirst(event.currentTarget, 'Silinsin mi?')) return;
+  if (busy || !confirmFirst(event.currentTarget, 'Silinsin mi?')) return;
   const sent = draft;
   const { edits, oldName } = sent;
+  busy = true;
+  renderTotal();
+  let error = null;
   try {
     await deleteBasket(oldName);
     version += 1;
     await refreshList((rows) => rows.filter((row) => row.ad !== oldName));
-    if (draft === sent && sent.edits === edits) { open(baskets.length ? fromSaved(baskets[0]) : emptyDraft()); return; }
-    if (draft === sent) { sent.oldName = null; sent.changed = true; } // silinirken düzenlendi: yeni sepet olarak durur
-    render();
-  } catch (error) {
-    setBoxStatus('sepet-durum', error.message, 'hata');
-  }
+  } catch (problem) { error = problem; }
+  busy = false;
+  renderTotal();
+  if (error) { status(error.message, 'hata'); return; }
+  if (draft === sent && sent.edits === edits) { open(baskets.length ? fromSaved(baskets[0]) : emptyDraft()); return; }
+  if (draft === sent) { sent.oldName = null; sent.changed = true; } // silinirken düzenlendi: yeni sepet olarak durur
+  render();
 }
 
 /** Sepetleri yeniden okur (sayfa açılınca ve başka bilgisayardan gelince); kaydedilmemiş değişiklik yerinde kalır. */
@@ -192,20 +222,26 @@ export async function reloadBaskets() {
   try {
     found = await fetchBaskets();
   } catch (error) {
-    setBoxStatus('sepet-durum', error.message, 'hata');
+    status(error.message, 'hata');
+    reloadFailed = true;
     return;
   }
+  if (reloadFailed) status(''); // eski bağlantı hatası, okunan listenin yanında kalmasın
   if (asked !== version) return; // bu arada kaydedildi ya da silindi: gelen liste eskidir
   baskets = found;
-  if (draft.changed) { renderList(); return; }
+  if (draft.changed) { renderList(); renewRisk(); return; } // para birimi Geçmiş sayfasında değişmiş olabilir
   const current = baskets.find((basket) => basket.ad === draft.oldName) ?? baskets[0];
   open(current ? fromSaved(current) : emptyDraft());
 }
 
+/** Sembol listesi sayfadan sonra geldiyse adlar, türler ve para birimleri yazılır. */
+export const symbolsArrived = () => { if (draft.assets.length) renderAssets(); };
+
 /** `getSymbols()`: sembol → bilgisi (Map). */
 export function setupBasketPage({ getSymbols }) {
   symbolTable = getSymbols;
-  bindPageButton('sepet', reloadBaskets);
+  bindPageButton('sepet', () => { $('sepet-para').value = basketCurrency(); return reloadBaskets(); });
+  $('sepet-para').addEventListener('change', (event) => { chooseCurrency(event.target.value); renewRisk(); });
   $('sepet-adi').addEventListener('input', (event) => { draft.name = event.target.value; touched(); });
   for (const button of $('sepet-yontemi').querySelectorAll('button')) {
     button.addEventListener('click', () => chooseMethod(button.dataset.yontem));
