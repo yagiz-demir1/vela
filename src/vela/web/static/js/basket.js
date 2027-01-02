@@ -4,6 +4,7 @@ import { deleteBasket, fetchBaskets, saveBasket } from './api.js';
 import { basketCurrency, chooseCurrency } from './basket-money.js';
 import { growthSymbolsArrived, refreshGrowth } from './basket-growth.js';
 import { clearRisk, refreshRisk } from './basket-risk.js';
+import { closeWeights, setupWeights, weightsCurrencyChanged } from './basket-weights.js';
 import { $, confirmFirst, element, resetConfirm, setBoxStatus } from './dom.js';
 import { locale } from './i18n.js';
 import { bindPageButton } from './pages.js';
@@ -25,11 +26,11 @@ function status(text, kind) {
 }
 
 function emptyDraft() {
-  return { oldName: null, name: '', method: 'kendi', assets: [], changed: false, edits: 0 };
+  return { oldName: null, name: '', method: 'kendi', assets: [], computed: null, changed: false, edits: 0 };
 }
 
 const fromSaved = (basket) => ({
-  oldName: basket.ad, name: basket.ad, method: basket.yontem, assets: basket.varliklar.map((row) => ({ ...row })), changed: false, edits: 0,
+  oldName: basket.ad, name: basket.ad, method: basket.yontem, assets: basket.varliklar.map((row) => ({ ...row })), computed: basket.hesap ?? null, changed: false, edits: 0,
 });
 
 const shareText = (value) => value.toLocaleString(locale(), { maximumFractionDigits: 2 });
@@ -89,7 +90,7 @@ function assetRow(asset) {
     const input = element('input', 'kucuk-kontrol sayi');
     Object.assign(input, { type: 'number', min: '0', max: '100', step: 'any', value: String(asset.pay) });
     input.setAttribute('aria-label', `${asset.sembol} payı`);
-    input.addEventListener('input', () => { asset.pay = Number(input.value) || 0; touched(); });
+    input.addEventListener('input', () => { asset.pay = Number(input.value) || 0; touched(null); });
     share.append(input);
   }
   const remove = element('button', 'secenek', '×');
@@ -97,7 +98,7 @@ function assetRow(asset) {
   remove.setAttribute('aria-label', `${asset.sembol} sepetten çıkar`);
   remove.addEventListener('click', () => {
     draft.assets = draft.assets.filter((other) => other !== asset);
-    touched();
+    touched(null);
     renderAssets();
   });
   const last = element('td');
@@ -117,7 +118,7 @@ const nameOf = (symbol) => symbolTable().get(symbol)?.name ?? symbol;
 
 /** Risk ve büyüme, kaydedilmemiş paylarla da hesaplanır; payların toplamı 100 olunca. */
 function recalculate() {
-  const basket = complete() ? { yontem: draft.method, varliklar: draft.assets.map((row) => ({ ...row })) } : null;
+  const basket = complete() ? { yontem: draft.method, varliklar: draft.assets.map((row) => ({ ...row })), hesap: draft.computed } : null;
   refreshRisk(basket, nameOf);
   refreshGrowth(basket, symbolTable);
 }
@@ -132,6 +133,7 @@ function renderTotal() {
   $('sepet-toplam').classList.toggle('hatali', !right);
   $('sepet-kaydet').disabled = busy || !draft.changed || !draft.assets.length || !right || !draft.name.trim();
   $('sepet-sil').disabled = busy;
+  $('sepet-hesapla').disabled = draft.assets.length < 2;
   const saved = !draft.changed && draft.oldName !== null;
   $('sepet-dene').disabled = !saved; // geçmiş kayıtlı paylarla hesaplanır
   $('sepet-dene').hidden = !saved; // ikisinden yalnız işe yarayan görünür
@@ -152,13 +154,16 @@ function render() {
 
 function open(next) {
   draft = next;
+  closeWeights();
   clearRisk();
   resetConfirm($('sepet-sil')); // "Silinsin mi?" önceki sepet içindi
   status('');
   render();
 }
 
-function touched() {
+/** `computed`: payların geldiği hesap; pay elle değişince null. */
+function touched(computed = draft.computed) {
+  draft.computed = computed;
   draft.changed = true;
   draft.edits += 1;
   status('');
@@ -170,11 +175,12 @@ function addAsset(symbol) {
   $('sepet-ekle').value = '';
   const left = Math.max(0, Math.round((100 - total()) * 100) / 100);
   draft.assets.push({ sembol: symbol, pay: draft.method === 'esit' ? 0 : left });
-  touched();
+  touched(null);
   renderAssets();
 }
 
 function chooseMethod(method) {
+  closeWeights();
   if (method === draft.method) return;
   // Eşit paydan dönünce kutular eşit paylarla dolu başlar: boş paylardan başlanmaz.
   // Yuvarlama artığı son varlığa: 18 varlıkta 5,56'ların toplamı 100,08 olur, sepet kaydedilemezdi.
@@ -184,7 +190,7 @@ function chooseMethod(method) {
     draft.assets.at(-1).pay = Math.round((100 - share * (draft.assets.length - 1)) * 100) / 100;
   }
   draft.method = method;
-  touched();
+  touched(null);
   render();
 }
 
@@ -207,7 +213,7 @@ async function save() {
   renderTotal();
   let error = null;
   try {
-    const saved = await saveBasket(sent.name.trim(), { yontem: sent.method, varliklar: sent.assets, eski_ad: oldName });
+    const saved = await saveBasket(sent.name.trim(), { yontem: sent.method, varliklar: sent.assets, eski_ad: oldName, hesap: sent.computed });
     version += 1;
     sent.oldName = saved.ad; // liste okunamasa da sepet artık bu adla kayıtlı
     sent.changed = sent.edits !== edits; // kaydedilirken yazılan değişiklik kaybolmasın
@@ -272,11 +278,21 @@ export const symbolsArrived = () => {
 export function setupBasketPage({ getSymbols }) {
   symbolTable = getSymbols;
   bindPageButton('sepet', () => { $('sepet-para').value = basketCurrency(); return reloadBaskets(); });
-  $('sepet-para').addEventListener('change', (event) => { chooseCurrency(event.target.value); recalculate(); });
+  $('sepet-para').addEventListener('change', (event) => { chooseCurrency(event.target.value); recalculate(); weightsCurrencyChanged(); });
   $('sepet-adi').addEventListener('input', (event) => { draft.name = event.target.value; touched(); });
   for (const button of $('sepet-yontemi').querySelectorAll('button')) {
     button.addEventListener('click', () => chooseMethod(button.dataset.yontem));
   }
+  setupWeights({
+    nameOf,
+    getBasket: () => ({ yontem: draft.method, varliklar: draft.assets.map(({ sembol, pay }) => ({ sembol, pay: draft.method === 'esit' ? equalShare() : pay })) }),
+    onUse(shares, computed) {
+      for (const row of draft.assets) row.pay = shares.get(row.sembol);
+      draft.method = 'kendi';
+      touched(computed);
+      render();
+    },
+  });
   attachSuggestions($('sepet-ekle'), $('sepet-oneriler'), () => [...symbolTable().values()].filter((item) => (
     item.asset_class in KINDS && !draft.assets.some((row) => row.sembol === item.symbol))), addAsset);
   $('sepet-kaydet').addEventListener('click', save);

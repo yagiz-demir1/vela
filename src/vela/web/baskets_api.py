@@ -3,13 +3,14 @@
 from datetime import date
 from typing import Callable, Literal
 
+import numpy as np
 import pandas as pd
 
 from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
 
 from vela.data.symbols import get_symbol
-from vela.engine import future_range, long_term
+from vela.engine import future_range, long_term, weighting
 from vela.engine.market_rules import trade_cost_bps
 from vela.research import basket_history
 from vela.research.report_parts import largest_drawdowns, monthly_returns
@@ -28,6 +29,7 @@ class BasketUpdate(BaseModel):
     yontem: str
     varliklar: list[Asset]
     eski_ad: str | None = None
+    hesap: dict[str, str] | None = None  # paylar Hesapla'dan geldiyse yöntemi ve günü
 
 
 class RiskRequest(BaseModel):
@@ -52,6 +54,18 @@ class FutureRequest(RiskRequest):
     dengeleme: Literal["ay", "ceyrek", "yil"] = "ceyrek"
     yil: Literal[5, 10, 15, 20] = 15
     hedef: float = 0
+
+
+class View(BaseModel):
+    """Kullanıcının görüşü: bu varlık yılda yüzde `getiri` kazandırır."""
+    sembol: str
+    getiri: float
+    guven: Literal["az", "orta", "cok"] = "orta"
+
+
+class WeightRequest(RiskRequest):
+    hesap: Literal["risk", "ortalama", "gorus"]
+    gorusler: list[View] = []
 
 
 def _weights(body: RiskRequest) -> dict[str, float]:
@@ -148,6 +162,51 @@ def future_view(body: FutureRequest, read_daily: Callable[[str], pd.DataFrame]) 
             "varliklar": [{"sembol": symbol} for symbol in weights]}
 
 
+def _percents(shares) -> list[float]:
+    """Onda bir puana yuvarlanmış yüzdeler; yuvarlama artığı en büyük paya gider, toplam 100 kalır."""
+    found = [round(float(share) * 100, 1) for share in shares]
+    largest = found.index(max(found))
+    found[largest] = round(100 - sum(found[:largest] + found[largest + 1:]), 1)
+    return found
+
+
+def weight_view(body: WeightRequest, read_daily: Callable[[str], pd.DataFrame]) -> dict:
+    """Sepet → Hesapla (G-2333): yöntemin önerdiği paylar ve geçmişte eşit payla karşılaştırması.
+
+    Karşılaştırmada her gün yalnız o güne kadarki fiyatlar bilinir. Black-Litterman geçmişte denenemez: görüş bugünündür."""
+    from_own = body.hesap == "gorus"
+    rows = baskets.checked_assets(body.yontem if from_own else "esit", [row.model_dump() for row in body.varliklar], set())
+    symbols = [row["sembol"] for row in rows]
+    if len(symbols) < 2:
+        raise ValueError("Pay hesabı için sepette en az iki varlık olmalı.")
+    if body.para == "TRY" and body.hesap != "risk":
+        raise ValueError("Bu yöntem TL ile hesaplanmaz: beklenen getiri enflasyon tahmini ister. Avro ya da dolar seç.")
+    prices = basket_history.load(symbols, body.para, read_daily)
+    weekly = long_term.week_returns(prices.closes)
+    implied, past = None, None
+    if from_own:
+        views = {}
+        for view in body.gorusler:
+            if view.sembol not in symbols:
+                raise ValueError(f"Sepette olmayan varlık: {view.sembol}")
+            if not abs(view.getiri) <= weighting.VIEW_LIMIT * 100:
+                raise ValueError(f"Görüş yılda en çok %{weighting.VIEW_LIMIT * 100:.0f} olabilir.")
+            views[symbols.index(view.sembol)] = (view.getiri / 100, weighting.CONFIDENCE[view.guven])
+        total = sum(row["pay"] for row in rows)
+        shares, implied, _ = weighting.with_views(weighting.checked_covariance(weekly), np.array([row["pay"] / total for row in rows]), views)
+    else:
+        shares = weighting.suggest(body.hesap, weekly)
+        curves = weighting.tried_in_the_past(prices.closes, body.hesap, {symbol: trade_cost_bps(symbol) for symbol in symbols})
+        if curves:
+            own = curves[body.hesap]
+            past = {"ilk": _day(own.index[0]), **{("yontem" if name == body.hesap else name): {
+                "yillik": float((curve.iloc[-1] / curve.iloc[0]) ** (1 / long_term.years_between(curve.index[0], curve.index[-1])) - 1),
+                "dusus": float((curve / curve.cummax()).min() - 1)} for name, curve in curves.items()}}
+    return {**_period(prices), "gecmis": past,
+            "varliklar": [{"sembol": symbol, "oneri": share, "varsayilan": None if implied is None else round(float(implied[i]) * 100, 1)}
+                          for i, (symbol, share) in enumerate(zip(symbols, _percents(shares)))]}
+
+
 def register_basket_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], check_own_page: Callable,
                            prefetch: Callable[[list[str]], None] = lambda symbols: None) -> None:
     own_page = [Depends(check_own_page)]
@@ -159,7 +218,7 @@ def register_basket_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
     @app.put("/api/baskets/{name}", dependencies=own_page)
     def put_basket(name: str, body: BasketUpdate) -> dict:
         try:
-            basket = baskets.save_basket(name, body.yontem, [row.model_dump() for row in body.varliklar], body.eski_ad)
+            basket = baskets.save_basket(name, body.yontem, [row.model_dump() for row in body.varliklar], body.eski_ad, body.hesap)
         except ValueError as error:
             raise HTTPException(400, str(error)) from error
         return {"ad": name.strip(), **basket}
@@ -182,6 +241,10 @@ def register_basket_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
     @app.post("/api/baskets/future", dependencies=own_page)
     def basket_future(body: FutureRequest) -> dict:
         return answer(future_view, body)
+
+    @app.post("/api/baskets/weights", dependencies=own_page)
+    def basket_weights(body: WeightRequest) -> dict:
+        return answer(weight_view, body)
 
     @app.delete("/api/baskets/{name}", dependencies=own_page)
     def delete_basket(name: str) -> dict:

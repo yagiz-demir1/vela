@@ -966,8 +966,20 @@
           <button type="button" class="secenek" data-yontem="kendi" aria-pressed="true">Kendi payım</button>
           <button type="button" class="secenek" data-yontem="esit" aria-pressed="false">Eşit pay</button>
         </span>
+        <button type="button" id="sepet-hesapla" class="secenek" aria-pressed="false">Hesapla</button>
         <select id="sepet-para" class="kucuk-kontrol" aria-label="Hesabın para birimi"><option value="EUR">Avro</option><option value="USD">Dolar</option><option value="TRY">TL</option></select>
-        <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">Kendi payım: her varlığın payını sen yazarsın, toplam %100 olur. Eşit pay: para bütün varlıklara eşit bölünür.</span></span>
+        <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">Kendi payım: her varlığın payını sen yazarsın, toplam %100 olur. Eşit pay: para bütün varlıklara eşit bölünür. Hesapla: üç yöntemden biri pay önerir, sen onaylamadan sepet değişmez.</span></span>
+      </div>
+      <div id="sepet-hesap" class="sepet-hesap" hidden>
+        <div id="sepet-hesap-yontemi" role="group" aria-label="Yöntem"></div>
+        <p id="sepet-hesap-aciklama" class="soluk-not"></p>
+        <table id="sepet-hesap-tablosu" class="veri-tablosu"><thead></thead><tbody></tbody></table>
+        <p id="sepet-hesap-durum" class="durum-satiri" role="status"></p>
+        <table id="sepet-hesap-gecmisi" class="veri-tablosu" hidden><thead></thead><tbody></tbody></table>
+        <div class="sepet-dugmeleri">
+          <button type="button" id="sepet-hesap-kullan" class="dugme birincil" disabled>Bu payları kullan</button>
+          <button type="button" id="sepet-hesap-vazgec" class="dugme">Vazgeç</button>
+        </div>
       </div>
       <table id="sepet-tablosu" class="veri-tablosu">
         <thead class="sadece-okuyucu"><tr><th>Varlık</th><th>Pay (%)</th><th></th></tr></thead>
