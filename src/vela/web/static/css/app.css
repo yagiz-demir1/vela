@@ -3166,6 +3166,7 @@ body[data-alan="uzun"] .ust > .dugme[id^="sayfa-"] { display: none; }
   .alan-secimi button { padding-inline: 5px; font-size: 12px; }
   .ust .marka { font-size: 0; }
 }
+@media (max-width: 640px) { .uzun-sekmeleri:not([hidden]) { flex: 1 0 calc(100% - 60px); } } /* telefonda sekmeler üstte, alan seçimi ile Ayarlar altta birlikte */
 .sepet-ayarlari { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .sepet-dugmeleri { display: flex; gap: 8px; margin-left: auto; }
 .sepet-ayarlari #sepet-adi { width: 220px; max-width: 100%; }
