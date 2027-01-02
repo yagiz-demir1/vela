@@ -680,3 +680,24 @@ def test_buy_sell_marks_and_shading_are_chosen_in_the_settings(app):
     app.page.click('button[data-ayar="atr"]')
     assert app.page.locator("#gosterge-ayar-alsat").count() == 0
     assert app.problems == []
+
+
+def test_events_are_marks_on_the_candles_and_scores_show_only_the_total(app):
+    """G-2344, G-2345, G-2346: olay göstergesi alt panel açmaz, puanın parçaları kapalı gelir, bölge boyanır."""
+    app.open()
+    for name in ("ayi_mum", "deger_boslugu", "ekosistem"):
+        pick(app, name)
+    app.page.wait_for_function("() => document.getElementById('grafik').dataset.bolmeSayisi === '2'")
+    app.page.wait_for_function("() => Number(document.getElementById('grafik').dataset.alSat) > 0")
+    app.page.wait_for_function("() => document.querySelectorAll('#gosterge-listesi .gosterge-satiri').length === 3"
+                               " && [...document.querySelectorAll('#gosterge-listesi .degerler')].every((el) => el.innerText.trim())")
+    score = app.page.locator('#gosterge-listesi .gosterge-satiri', has=app.page.locator('[data-ayar="ekosistem"]'))
+    assert score.locator(".degerler span").count() == 1
+    app.page.click('button[data-ayar="ekosistem"]')
+    app.page.check(f'{DIALOG} input[data-gorunur="rsi"]')
+    app.page.click("#gosterge-ayar-tamam")
+    app.page.wait_for_function("() => document.querySelector('[data-ayar=\"ekosistem\"]').closest('.gosterge-satiri')"
+                               ".querySelectorAll('.degerler span').length === 2")
+    app.page.click('button[data-goster="ayi_mum"]')
+    app.page.wait_for_function("() => Number(document.getElementById('grafik').dataset.alSat) === 0")
+    assert app.problems == []

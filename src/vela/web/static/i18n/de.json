@@ -5591,6 +5591,7 @@
     "\"{}\" geçerli bir parametre adı değil.": "„{1}“ ist kein gültiger Parametername.",
     "{} iki kez yazılmış.": "{1} ist doppelt angegeben.",
     "Hacim {n}": "Volumen {1}",
+    "{n} işaret": "{1} Markierungen",
     "{n} mum": "{1} Kerzen",
     "{n} hisse": "{1} Aktien",
     "{} ({})": "{1} ({2})",
