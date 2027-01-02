@@ -11,7 +11,7 @@ import threading
 import uuid
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from vela.data.atomic import atomic_write_text
 from vela.data.deletions import update_deleted
@@ -90,8 +90,9 @@ def checked(trade: dict[str, Any], kept: dict[str, Any] | None = None) -> dict[s
     return {name: trade[name] for name in ("tarih", "sembol", "yon", "adet", "fiyat", "masraf")}
 
 
-def save_trade(trade: dict[str, Any], key: str | None = None) -> str:
-    """Kaydı yazar, kimliğini döndürür. `key`: düzenlenen kayıt; yoksa (bu arada silinmiş) KeyError."""
+def save_trade(trade: dict[str, Any], key: str | None = None, check: Callable[[dict[str, dict]], None] | None = None) -> str:
+    """Kaydı yazar, kimliğini döndürür. `key`: düzenlenen kayıt; yoksa (bu arada silinmiş) KeyError. `check(kayıtlar)`:
+    kilit içinde çalışır, uygun değilse ValueError verir (aynı anda iki satış birlikte elde olanı aşmasın)."""
     with LOCK:
         stored = read_to_change(trades_path()) or {}
         if key is not None and key not in stored:
@@ -99,6 +100,8 @@ def save_trade(trade: dict[str, Any], key: str | None = None) -> str:
         if key is None and len(stored) >= MAX_TRADES:
             raise ValueError(f"En fazla {MAX_TRADES} kayıt tutulur.")
         row = checked(trade, stored.get(key) if key and isinstance(stored.get(key), dict) else None)
+        if check:
+            check(load_trades())
         key = key or uuid.uuid4().hex[:12]
         stored[key] = row
         _write(stored)

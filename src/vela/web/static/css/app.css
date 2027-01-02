@@ -2949,7 +2949,7 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
   & .ust .kullanici { display: none; }
   & .ust .bosluk { order: 1; }
   & .ust .arama-yeri { order: 2; }
-  & .ust #ayarlar { order: 3; }
+  & .ust :is(.alan-secimi, #ayarlar) { order: 3; }
   & .ust .arama { border: 0; border-radius: 8px; }
   & body:not([data-sayfa]) #sayfa-anasayfa, & body[data-sayfa=""] #sayfa-anasayfa { color: var(--parlak); border-bottom-color: var(--cizgi); }
   & body[data-sayfa]:not([data-sayfa=""]) .ust { border-bottom: 1px solid var(--kenar); }

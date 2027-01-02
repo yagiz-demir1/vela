@@ -216,8 +216,11 @@ def test_save_error_stays_after_a_good_reload(app):
     app.problems.clear()  # beklenen kesik bağlantı ve 400
 
 
-def test_workspace_switch_sits_directly_left_of_settings(app):
+@pytest.mark.parametrize("layout", ["klasik", "pano"])
+def test_workspace_switch_sits_directly_left_of_settings(app, layout):
+    app.page.add_init_script(f"localStorage.setItem('vela.yerlesim', '{layout}')")
     open_page(app)
+    assert app.page.evaluate("() => document.documentElement.dataset.yerlesim ?? 'klasik'") == layout
     page = app.page
     for width in (1280, 390):  # telefonda da ikisi aynı satırda kalır
         page.set_viewport_size({"width": width, "height": 800})

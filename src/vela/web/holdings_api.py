@@ -16,6 +16,7 @@ from vela.research.basket_history import ENDED_DAYS, closes_of
 from vela.ui import baskets, trades
 
 Events = Callable[[str], list[dict[str, Any]]]
+EVENTS_MAX_AGE = 1 / 8  # gün: fiyat yeni bölünmeye göre yenilenirken bölünme bilgisi bir gün eski kalmasın
 ODD_PRICE = 2.5  # yazılan fiyat o günkü kapanışın bu katından uzaksa yazım hatası ya da bilinmeyen bölünme olabilir
 
 
@@ -51,7 +52,15 @@ def _asset(symbol: str, rows: list[dict], currency: str, read_daily: Callable[[s
     moves = holdings.signed_units(rows, splits)
     units = sum(change for _, change in moves)
     units = 0.0 if abs(units) < 1e-9 * max([1.0, *(abs(change) for _, change in moves)]) else units
-    closes, factor = closes_of(symbol, currency, read_daily)
+    frames: dict[str, pd.DataFrame] = {}
+
+    def read(name: str) -> pd.DataFrame:
+        frames[name] = read_daily(name)
+        return frames[name]
+
+    closes, factor = closes_of(symbol, currency, read)
+    # `close` sonraki temettülere göre düşürülmüştür; değer ve fiyat denetimi o gün işlem gören fiyatla yapılır
+    traded = frames[symbol]["raw_close"].reindex(closes.index) if "raw_close" in frames[symbol] else pd.Series(float("nan"), index=closes.index)
 
     def rates(days: list[str]) -> list[float]:
         return [1.0] * len(days) if factor is None or not days else list(rate_on(factor, pd.DatetimeIndex(days)))
@@ -66,10 +75,12 @@ def _asset(symbol: str, rows: list[dict], currency: str, read_daily: Callable[[s
         money = (row["adet"] * row["fiyat"] + (row["masraf"] if buy else -row["masraf"])) * rate
         bought, sold = (bought + money, sold) if buy else (bought, sold + money)
         flows.append((row["tarih"], money if buy else -money))
-        known = closes[closes.index <= row["tarih"]]
+        known = closes.index[closes.index <= row["tarih"]]
         if len(known):
-            price = row["fiyat"] * row["adet"] / holdings.todays_units(row["tarih"], row["adet"], splits)
-            if not 1 / ODD_PRICE <= price / known.iloc[-1] <= ODD_PRICE:
+            price, usual = row["fiyat"], traded[known[-1]]
+            if pd.isna(usual):
+                price, usual = price * row["adet"] / holdings.todays_units(row["tarih"], row["adet"], splits), closes[known[-1]]
+            if not 1 / ODD_PRICE <= price / usual <= ODD_PRICE:
                 notes.append("fiyat")
     gains = [event for event in events if event["type"] == "temettu" and event["date"] <= last_day.date().isoformat()
              and holdings.held_before(moves, event["date"]) > 0]
@@ -82,8 +93,11 @@ def _asset(symbol: str, rows: list[dict], currency: str, read_daily: Callable[[s
         flows.append((event["date"], -money))
     if holdings.first_oversold(moves):
         notes.append("eksi")
-    price = float(closes.iloc[-1]) * today
-    return {"sembol": symbol, "adet": units, "fiyat": float(closes.iloc[-1]), "gun": last_day.date().isoformat(), "birim_deger": price,
+    last = float(closes.iloc[-1])
+    if pd.notna(traded.iloc[-1]):  # son günden sonraki bölünme adede girdi: fiyat da ona göre
+        last = float(traded.iloc[-1]) / holdings.todays_units(last_day.date().isoformat(), 1.0, splits)
+    price = last * today
+    return {"sembol": symbol, "adet": units, "fiyat": last, "gun": last_day.date().isoformat(), "birim_deger": price,
             "deger": max(units, 0.0) * price, "alim": bought, "satis": sold, "temettu": paid,
             "kazanc": max(units, 0.0) * price + sold + paid - bought, "notlar": sorted(set(notes)), "akis": flows}
 
@@ -96,7 +110,8 @@ def _targets(name: str | None) -> dict[str, float]:
     return {row["sembol"]: row["pay"] / total for row in basket["varliklar"] if row["pay"] > 0} if total > 0 else {}
 
 
-def holdings_view(body: HoldingsRequest, read_daily: Callable[[str], pd.DataFrame], events_of: Events) -> dict:
+def holdings_view(body: HoldingsRequest, read_daily: Callable[[str], pd.DataFrame], events_of: Events,
+                  today: date | None = None) -> dict:
     """Takip sayfası. Fiyatı okunamayan varlık `okunamayan` içinde döner ve hiçbir toplama girmez; o zaman hedeften sapma da
     yazılmaz: eksik toplamla paylar yanlış çıkardı."""
     stored = trades.load_trades()
@@ -117,9 +132,10 @@ def holdings_view(body: HoldingsRequest, read_daily: Callable[[str], pd.DataFram
     found = [answer for answer in answers.values() if isinstance(answer, dict)]
     failed = [{"sembol": symbol, "neden": answer} for symbol, answer in answers.items() if isinstance(answer, str) and symbol in by_symbol]
     rows = {row["sembol"]: row for row in found}
+    now = pd.Timestamp(today or date.today())  # bütün fiyatlar birlikte eskise de yazar
     newest = max((row["gun"] for row in found), default=None)
     for row in found:
-        if row["adet"] > 0 and (pd.Timestamp(newest) - pd.Timestamp(row["gun"])).days > ENDED_DAYS:
+        if row["adet"] > 0 and (now - pd.Timestamp(row["gun"])).days > ENDED_DAYS:
             row["notlar"].append("bayat")
     total = sum(row["deger"] for row in found)
     flows = sorted(flow for row in found for flow in row.pop("akis"))
@@ -154,31 +170,40 @@ def register_holdings_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Dat
     cache_dir = Path(store_root) / "olaylar" if store_root is not None else None  # grafikteki olaylarla ortak kayıt
 
     def events_of(symbol: str) -> list[dict[str, Any]]:
-        return get_corporate_actions(symbol, source=events_source, cache_dir=cache_dir, kinds=("hisse", "fon"))["events"]
+        found = get_corporate_actions(symbol, source=events_source, cache_dir=cache_dir, kinds=("hisse", "fon"), max_age_days=EVENTS_MAX_AGE)
+        if not found.get("complete", True):
+            raise ValueError(f"{symbol}: temettü ve bölünme bilgisi alınamadı.")
+        return found["events"]
 
     @app.post("/api/holdings", dependencies=own_page)
     def get_holdings(body: HoldingsRequest) -> dict:
         prefetch([*{*(row["sembol"] for row in trades.load_trades().values()), *_targets(body.sepet)}, "EURUSD=X", "USDTRY=X"])
         return holdings_view(body, read_daily, events_of)
 
-    def check_held(trade: dict[str, Any], key: str | None) -> None:
-        """Elde olandan çok satış yazılmaz. Bölünme bilgisi okunamazsa denetlenmez; sayfa durumu ayrıca gösterir."""
-        rows = [row for other, row in trades.load_trades().items() if other != key and row["sembol"] == trade["sembol"]]
+    def held_check(trade: dict[str, Any], key: str | None) -> Callable[[dict[str, dict]], None]:
+        """Elde olandan çok satış yazılmaz; denetim kayıtla aynı kilit içinde çalışır. Bölünme bilgisi okunamazsa
+        denetlenmez; sayfa durumu ayrıca gösterir."""
         try:
-            splits = _splits(events_of(trade["sembol"]))
+            splits = _splits(events_of(trade["sembol"])) if trade["yon"] == "sat" else []
         except Exception:
-            return
-        before = holdings.first_oversold(holdings.signed_units(rows, splits))
-        day = holdings.first_oversold(holdings.signed_units([*rows, trade], splits))
-        if day and trade["yon"] == "sat" and not before:
-            raise ValueError(f"{date.fromisoformat(day):%d.%m.%Y} günü elde bu kadar {trade['sembol']} yok.")
+            return lambda stored: None
+
+        def check(stored: dict[str, dict]) -> None:
+            kept = stored.get(key) if key else None
+            if trade["yon"] != "sat" or (kept and (kept["yon"], kept["sembol"]) == ("sat", trade["sembol"])
+                                         and trade["adet"] <= kept["adet"] and trade["tarih"] == kept["tarih"]):
+                return  # alım, ya da satışı büyütmeyen düzeltme (fiyat, masraf)
+            rows = [row for other, row in stored.items() if other != key and row["sembol"] == trade["sembol"]]
+            day = holdings.first_oversold(holdings.signed_units([*rows, trade], splits))
+            if day and not holdings.first_oversold(holdings.signed_units(rows, splits)):
+                raise ValueError(f"{date.fromisoformat(day):%d.%m.%Y} günü elde bu kadar {trade['sembol']} yok.")
+        return check
 
     def store(body: Trade, key: str | None) -> dict:
         row = body.model_dump()
         try:
             checked = trades.checked(row, trades.load_trades().get(key) if key else None)
-            check_held(checked, key)
-            return {"kimlik": trades.save_trade(checked, key)}
+            return {"kimlik": trades.save_trade(checked, key, held_check(checked, key))}
         except KeyError as error:
             raise HTTPException(404, "Bu kayıt artık yok.") from error
         except ValueError as error:

@@ -20,7 +20,7 @@ const WARNINGS = {
   bayat: 'Son fiyatı eski: borsadan çıkmış ya da güncellenememiş olabilir.',
 };
 
-const state = { baskets: [], answer: null, asked: 0, opening: 0, timer: null, editing: null, symbol: null, busy: false, symbols: () => new Map() };
+const state = { baskets: [], answer: null, asked: 0, opening: 0, timer: null, editing: null, symbol: null, busy: false, typed: false, symbols: () => new Map() };
 
 const saved = () => savedChoices(KEY);
 
@@ -138,6 +138,7 @@ function render(answer) {
 function run() {
   clearTimeout(state.timer);
   state.asked += 1;
+  state.answer = null; // geç gelen sembol listesi eski hesabı geri getirmesin
   const mine = state.asked;
   setBoxStatus('takip-durum', 'Hesaplanıyor…', 'calisiyor');
   state.timer = setTimeout(async () => {
@@ -168,20 +169,29 @@ function fillForm(row = null) {
   if (row) $('takip-adet').focus();
 }
 
+/** Seçenekten değil, tam kodu yazılarak girilen varlık. */
+function typedSymbol() {
+  const typed = $('takip-sembol').value.trim().toUpperCase();
+  return KINDS.includes(state.symbols().get(typed)?.asset_class) ? typed : undefined;
+}
+
+const showUnit = (symbol) => { $('takip-birim').textContent = symbol ? `(${unitOf(symbol)})` : ''; };
+
 function choose(symbol) {
   state.symbol = symbol;
   $('takip-sembol').value = symbol ?? '';
-  $('takip-birim').textContent = symbol ? `(${unitOf(symbol)})` : '';
+  showUnit(symbol);
 }
 
 /** Kayıt ya da silme: aynı anda tek istek; bitince sayfa yeniden hesaplanır. */
 async function change(send, closing = null) {
   if (state.busy) return;
   state.busy = true;
+  state.typed = false;
   $('takip-kaydet').disabled = true;
   try {
     await send();
-    if (closing === state.editing) fillForm(); // başka kayıt düzenleniyorsa form yerinde kalır
+    if (closing === state.editing && !state.typed) fillForm(); // başka kayıt ya da bu arada yazılan değer silinmez
     setBoxStatus('takip-form-durum', '');
   } catch (error) {
     setBoxStatus('takip-form-durum', error.message, 'hata');
@@ -193,8 +203,7 @@ async function change(send, closing = null) {
 
 function submit(event) {
   event.preventDefault();
-  const typed = $('takip-sembol').value.trim();
-  const symbol = state.symbol ?? [...state.symbols().values()].find((item) => item.symbol === typed.toUpperCase() && KINDS.includes(item.asset_class))?.symbol;
+  const symbol = state.symbol ?? typedSymbol();
   if (!symbol) { setBoxStatus('takip-form-durum', 'Varlığı listeden seç.', 'hata'); return; }
   const key = state.editing;
   const trade = { tarih: $('takip-gun').value, sembol: symbol, yon: $('takip-yon').value, adet: Number($('takip-adet').value),
@@ -239,8 +248,9 @@ export function setupHoldingsPage({ getSymbols }) {
   bindPageButton('takip', open);
   $('takip-para').addEventListener('change', (event) => { chooseCurrency(event.target.value); run(); });
   $('takip-yeni').addEventListener('input', (event) => { keep({ yeni: event.target.value }); run(); });
-  $('takip-sembol').addEventListener('input', () => { state.symbol = null; $('takip-birim').textContent = ''; });
+  $('takip-sembol').addEventListener('input', () => { state.symbol = null; showUnit(typedSymbol()); });
   attachSuggestions($('takip-sembol'), $('takip-oneriler'), () => [...state.symbols().values()].filter((item) => KINDS.includes(item.asset_class)), choose);
+  $('takip-formu').addEventListener('input', () => { state.typed = true; });
   $('takip-formu').addEventListener('submit', submit);
   $('takip-vazgec').addEventListener('click', () => fillForm());
 }

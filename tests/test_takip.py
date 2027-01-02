@@ -1,11 +1,13 @@
 """G-2321, G-2322: Takip: elle yazılan gerçek alımlar, bugünkü değer, kâr ve hedeften sapma."""
 
 import json
+from datetime import date
 
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from vela.data.corporate_actions import get_corporate_actions
 from vela.data.deletions import deleted_keys
 from vela.engine import holdings
 from vela.sync import records
@@ -33,7 +35,7 @@ def _buy(day, symbol, units, price, side="al", fee=0.0):
 
 
 def _view(events=None, frames=FRAMES, **body):
-    return holdings_view(HoldingsRequest(**body), frames.__getitem__, lambda symbol: (events or {}).get(symbol, []))
+    return holdings_view(HoldingsRequest(**body), frames.__getitem__, lambda symbol: (events or {}).get(symbol, []), date(2024, 1, 3))
 
 
 def _row(view, symbol):
@@ -129,9 +131,38 @@ def test_strange_situations_are_marked_on_the_row():
             raise ConnectionError("kaynak yok")
         return []
 
-    found = holdings_view(HoldingsRequest(), old.__getitem__, events)
+    found = holdings_view(HoldingsRequest(), old.__getitem__, events, date(2024, 1, 3))
     assert {row["sembol"]: row["notlar"] for row in found["varliklar"]} == {"AAPL": ["fiyat"], "SXR8.DE": ["eksi"], "VOD.L": ["olay", "bayat"]}
     assert _row(found, "SXR8.DE")["deger"] == 0
+
+
+def test_single_old_price_is_marked_by_todays_date():
+    _buy("2022-06-01", "AAPL", 1, 100)
+    found = holdings_view(HoldingsRequest(), FRAMES.__getitem__, lambda symbol: [], date(2024, 2, 1))
+    assert _row(found, "AAPL")["notlar"] == ["bayat"]  # kıyaslanacak daha yeni varlık yok
+
+
+def test_value_and_price_check_use_the_traded_price_not_the_dividend_adjusted_one():
+    adjusted = _flat(("2022-01-03", 30.0), ("2024-01-02", 90.0))  # eski gün temettülerle 100 → 30'a düşmüş; yarınki temettü 10
+    frames = {**FRAMES, "AAPL": adjusted.assign(raw_close=_flat(("2022-01-03", 100.0))["close"])}
+    _buy("2022-06-01", "AAPL", 1, 100)
+    row = _row(_view(frames=frames, para="USD"), "AAPL")
+    assert row["fiyat"] == 100 and row["kazanc"] == 0 and row["notlar"] == []
+    split = {"AAPL": [{"date": "2024-01-03", "type": "bolunme", "ratio": 2.0}]}  # son kapanıştan sonra
+    row = _row(_view(split, frames, para="USD"), "AAPL")
+    assert (row["adet"], row["fiyat"], row["deger"]) == (2, 50, 100)
+
+
+def test_empty_answer_of_the_source_is_not_stored_as_no_events(tmp_path):
+    answers = [pd.DataFrame(), pd.DataFrame({"Close": [1.0], "Dividends": [0.0], "Stock Splits": [2.0]}, index=pd.DatetimeIndex(["2023-01-03"]))]
+
+    def source(symbol):
+        return {"history": answers.pop(0), "earnings": None}
+
+    first = get_corporate_actions("AAPL", source=source, cache_dir=tmp_path / "olaylar")
+    assert first["complete"] is False and not (tmp_path / "olaylar").exists()
+    second = get_corporate_actions("AAPL", source=source, cache_dir=tmp_path / "olaylar")
+    assert [event["type"] for event in second["events"]] == ["bolunme"] and "complete" not in second
 
 
 @pytest.mark.parametrize(("change", "message"), [
@@ -158,6 +189,30 @@ def test_routes_add_change_delete_and_refuse_selling_too_much(tmp_path):
     assert client.delete(f"/api/trades/{key}").status_code == 200 and client.delete(f"/api/trades/{key}").status_code == 404
     assert client.put(f"/api/trades/{key}", json=row).status_code == 404
     assert client.post("/api/trades", json=row, headers={"origin": "http://kotu.example"}).status_code == 403
+
+
+def test_price_of_a_sale_can_be_corrected_after_its_purchase_was_deleted(tmp_path):
+    history = pd.DataFrame({"Close": [1.0]}, index=pd.DatetimeIndex(["2023-01-03"]))
+    client = TestClient(create_app(store_root=tmp_path, results_db=str(tmp_path / "s.sqlite"),
+                                   events_source=lambda symbol: {"history": history, "earnings": None}), base_url="http://localhost")
+    bought = _buy("2022-06-01", "AAPL", 5, 100)
+    sale = {"tarih": "2023-06-01", "sembol": "AAPL", "yon": "sat", "adet": 5, "fiyat": 100}
+    key = client.post("/api/trades", json=sale).json()["kimlik"]
+    trades.delete_trade(bought)
+    assert client.put(f"/api/trades/{key}", json={**sale, "fiyat": 110}).status_code == 200
+    assert client.put(f"/api/trades/{key}", json={**sale, "adet": 6}).status_code == 400
+
+
+def test_sale_check_sees_the_records_written_meanwhile():
+    _buy("2022-06-01", "AAPL", 10, 100)
+    seen = []
+    with pytest.raises(ValueError, match="çok"):
+        def refuse(stored):
+            assert trades.LOCK.locked()  # denetim ve yazma arasına başka kayıt giremez
+            seen.extend(stored)
+            raise ValueError("çok")
+        trades.save_trade({"tarih": "2022-07-01", "sembol": "AAPL", "yon": "sat", "adet": 6, "fiyat": 1, "masraf": 0}, None, refuse)
+    assert len(seen) == 1 and len(trades.load_trades()) == 1
 
 
 def test_trades_are_synced_backed_up_and_broken_ones_stay_in_the_file():

@@ -83,6 +83,36 @@ def test_refused_trade_keeps_the_form_and_says_why(app):
     app.problems.clear()  # beklenen 400
 
 
+def test_choosing_a_suggestion_with_enter_does_not_save(app):
+    page = open_holdings(app)
+    page.fill("#takip-adet", "4")
+    page.fill("#takip-fiyat", "100")
+    page.fill("#takip-sembol", "VOD.L")
+    assert page.inner_text("#takip-birim") == "(peni)"  # listeden seçmeden yazılan tam kodda da
+    page.fill("#takip-sembol", "vodafone")
+    assert page.inner_text("#takip-birim") == ""
+    page.press("#takip-sembol", "ArrowDown")
+    page.press("#takip-sembol", "Enter")
+    assert page.input_value("#takip-sembol") == "VOD.L" and trades.load_trades() == {}
+    page.wait_for_timeout(300)
+    assert trades.load_trades() == {} and page.input_value("#takip-adet") == "4"
+
+
+def test_value_typed_while_saving_is_kept(app):
+    page = open_holdings(app)
+    held = []
+    page.route("**/api/trades", lambda route: held.append(route))
+    page.fill("#takip-sembol", "AAPL")
+    page.fill("#takip-adet", "4")
+    page.fill("#takip-fiyat", "100")
+    page.click("#takip-kaydet")
+    page.wait_for_function("() => document.getElementById('takip-kaydet').disabled")
+    page.fill("#takip-adet", "9")
+    held[0].continue_()
+    page.wait_for_selector('#takip-varliklar tr[data-sembol="AAPL"]')
+    assert page.input_value("#takip-adet") == "9" and cells(page, "AAPL")[1] == "4"
+
+
 def test_page_fits_the_phone(app):
     buy("2024-05-02", "AAPL", 10, 100)
     page = open_holdings(app)
