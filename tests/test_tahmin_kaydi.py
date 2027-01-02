@@ -378,7 +378,7 @@ def test_similar_days_are_recorded_only_for_the_last_close(tmp_path, monkeypatch
     closes = prices()
     client = causality_client(tmp_path, monkeypatch, closes)
     for module in (causality_api, forecasts_api):
-        at(monkeypatch, module, "2026-12-19")
+        at(monkeypatch, module, "2026-12-19 06:00")  # petrolün cuma kapanışı kesinleşti (G-2288)
     found = client.get("/api/causality/JPM").json()
     assert found["kind"] == "explanation"
     client.get("/api/causality/JPM/similar?day=2024-06-03&record=true")

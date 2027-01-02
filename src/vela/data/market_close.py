@@ -90,8 +90,20 @@ def close_time(symbol: str, day) -> datetime:
     return local.astimezone(UTC)
 
 
+def has_closed(symbol: str, day, now: datetime) -> bool:
+    """`now` anında piyasa `day` günü için kapanmış mı? Vadelide fiyat o anda henüz kesin olmayabilir (`is_final`)."""
+    return close_time(symbol, day) + BUFFER <= now
+
+
 def is_final(symbol: str, day, now: datetime) -> bool:
-    """`now` anında `day` gününün kapanışı kesinleşmiş mi?"""
+    """`now` anında `day` gününün kapanışı kesinleşmiş mi?
+
+    Vadelide (`=F`) New York'ta gece yarısından önce kesin değildir (G-2288): Yahoo 18:00'de başlayan yeni oturumun fiyatını
+    o güne kadar aynı günlük muma yazar, resmi uzlaşma fiyatı sonra gelir. İleri günlükte ölçüldü (11–12.2026, altın ve petrol):
+    oturum bitince ama gece yarısından önce yazılan kapanışlar en çok %3,2 farklı, 22 saat ve daha sonra yazılanların hepsi aynı."""
     if now - datetime(*pd.Timestamp(day).timetuple()[:3], tzinfo=UTC) > timedelta(days=3):
         return True  # eski gün: sembol listesi okunmadan (her saat diliminde kapanmıştır)
-    return close_time(symbol, day) + BUFFER <= now
+    if symbol.endswith("=F"):
+        midnight = datetime.combine(pd.Timestamp(day).date() + timedelta(days=1), datetime.min.time(), ZoneInfo("America/New_York"))
+        return midnight.astimezone(UTC) + BUFFER <= now
+    return has_closed(symbol, day, now)

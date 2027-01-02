@@ -397,7 +397,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                                  short_interest=futures)
 
         # 5) Her kol tek başına (bütün sermaye) ve hesap (paylarla birlikte). Emir varsa günün adımlarında (G-1450).
-        grid = StepGrid(closes, stepped) if any(stepped) else DayGrid(closes)
+        grid = StepGrid(closes, stepped, fx) if any(stepped) else DayGrid(closes)
         daily_positions = [{symbol: series.loc[start:end] for symbol, series in positions.items()}
                            for positions in sleeve_positions]
 

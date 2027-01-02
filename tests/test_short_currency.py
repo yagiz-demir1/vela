@@ -82,6 +82,15 @@ def test_symbol_row_keeps_the_waiting_money_when_half_a_short_loses_more_than_it
     assert 1 + row["strategy"] == pytest.approx(2 * (0.05 + 0.5 * cash))
 
 
+def test_symbol_row_never_loses_more_than_everything():
+    """Yerelde neredeyse her şeyini kaybeden açığa satışta eksi faiz sonucu −%100'ün altına indirmez."""
+    index = DAYS[:2]
+    closes, rate = pd.DataFrame({"A": [100.0, 299.9999]}, index), pd.Series([1.0, 2.0], index)
+    idle = pd.Series([0.0, (1 - 0.001) * 2 - 1], index)
+    [row] = symbol_breakdown(closes.mul(rate, axis=0), {"A": pd.Series([-0.5, 0.0], index)}, cash=idle, fx=rate.to_frame("A"))
+    assert row["strategy"] == -1.0
+
+
 @pytest.mark.parametrize("futures", [(), ("A",)])
 def test_symbol_rows_are_the_local_rows_times_the_rate(futures):
     table = pd.DataFrame({"A": FX})
@@ -167,8 +176,9 @@ def test_screen_test_is_the_local_test_times_the_rate(client, code, execution):
     assert 1 + lira["without_best"]["total_return"] == pytest.approx((1 + local["without_best"]["total_return"]) * GROWTH, rel=1e-6)
 
 
-def test_list_test_is_the_local_test_times_the_rate(client):
-    local, lira = (post(client, "batch", currency, code=SHORT, universe="İkili") for currency in ("local", "TRY"))
+@pytest.mark.parametrize("code", [SHORT, STOPS])
+def test_list_test_is_the_local_test_times_the_rate(client, code):
+    local, lira = (post(client, "batch", currency, code=code, universe="İkili") for currency in ("local", "TRY"))
     assert [row["symbol"] for row in local["rows"]] == [row["symbol"] for row in lira["rows"]] and len(local["rows"]) == 2
     for here, there in zip(local["rows"], lira["rows"]):
         assert 1 + there["total_return"] == pytest.approx((1 + here["total_return"]) * GROWTH, rel=1e-6)
@@ -182,7 +192,7 @@ def test_mixed_portfolio_is_the_local_one_times_the_rate(client):
         local, lira = (post(client, "portfolio", currency, sleeves=chosen) for currency in ("local", "TRY"))
         pairs = [(local["portfolio"], lira["portfolio"]), *((here["metrics"], there["metrics"]) for here, there in zip(local["sleeves"], lira["sleeves"]))]
         for here, there in pairs:
-            assert 1 + there["total_return"] == pytest.approx((1 + here["total_return"]) * GROWTH, rel=2e-3)  # günün adımlarında nakit ve kur sabah, emirsiz sembolün fiyatı kapanışta yazılır
+            assert 1 + there["total_return"] == pytest.approx((1 + here["total_return"]) * GROWTH, rel=1e-6)
 
 
 @pytest.mark.parametrize("execution", ["close", "next_open"])

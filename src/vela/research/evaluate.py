@@ -211,7 +211,10 @@ def symbol_breakdown(closes: pd.DataFrame, positions: dict[str, pd.Series], memb
             if not len(close) == len(rates) == len(closes.index):  # sembolün fiyatı her gün varsa günler zaten aynıdır
                 rates = pd.Series(rates, index=closes.index).reindex(close.index).to_numpy()
             paid = collateral if symbol in short_interest else 0.0  # vadeliyle satışta kur farkı faizin içindedir
-            growth = np.where(growth > 0 if rate is None else alive, growth - paid + idle[:-1] * rates[1:], growth)  # biten sermayeyi faiz geri getirmez
+            earned_cash = np.where(growth > 0 if rate is None else alive, idle[:-1] * rates[1:] - paid, 0.0)  # biten sermayeyi faiz geri getirmez
+            growth = growth + earned_cash
+            if rate is not None:
+                growth = np.maximum(growth, 0.0)
         open_days = len(close) if inside is None else int((inside | in_position).sum())
         days_held = int(np.count_nonzero(in_position))
         rows.append({"symbol": symbol, "trades": trades,
@@ -371,7 +374,7 @@ def evaluate_candidate(
         raise ValueError(f"Atlanamayan bölüm: {', '.join(map(repr, unknown))} (atlanabilenler: {', '.join(SKIPPABLE)}).")
     closes = shared_closes(frames, shared)
     same_inputs(shared, "candidate", (positions, cost_bps, steps, member))
-    traded = closes if steps is None else once(shared, "traded", lambda: align_closes(steps))
+    traded = closes if steps is None else once(shared, "traded", lambda: align_closes(steps, fx))
     weights = once(shared, "weights", lambda: portfolio_weights(members_only(traded, member, positions), positions))
     held = once(shared, "held", lambda: equal_weight(members_only(closes, member)))  # al-tut
 

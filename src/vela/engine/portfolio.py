@@ -6,24 +6,24 @@ import numpy as np
 import pandas as pd
 
 from vela.engine.backtest import has_nan, result_table
-from vela.engine.mixed_cash import MixedCash, earned
+from vela.engine.mixed_cash import MixedCash, earned, fill_gaps
 from vela.engine.rebalancing import day_ends, single_before_trade, weights_before_trade
 from vela.engine.shared import once, same_inputs
 from vela.engine.shorting import carried_weights, collateral_gain, fx_moves, price_factors
 
 
-def align_closes(frames: dict[str, pd.DataFrame]) -> pd.DataFrame:
+def align_closes(frames: dict[str, pd.DataFrame], fx: dict[str, pd.Series] | None = None) -> pd.DataFrame:
     """Varlık bazlı fiyat tablolarından kapanışları birleştirir ve tatilleri doldurur.
 
     Piyasanın kapalı olduğu günlerde (NaN) önceki kapanış fiyatı ileri doldurulur (ffill).
-    Varlığın verisi başlamadan önceki günler NaN kalır (geriye doldurma yok).
+    Varlığın verisi başlamadan önceki günler NaN kalır (geriye doldurma yok). `fx` (G-2286): günün adımlarında
+    çevrilen varlıkların kuru (`fill_gaps`).
     """
     closes = {name: df["close"] for name, df in frames.items()}
     # Bütün tarihlerin birleşimini alıp tabloya dizer
     df = pd.DataFrame(closes).sort_index()
     # Tatil günlerini (NaN) önceki kapanışla doldurur (o gün getiri 0 olur)
-    df = df.ffill()
-    return df
+    return fill_gaps(df, fx)
 
 
 def cost_rates(cost_bps: "float | dict", closes: pd.DataFrame):

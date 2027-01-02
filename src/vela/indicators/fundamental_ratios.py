@@ -58,7 +58,9 @@ def _make_percentile(name: str):
     def compute(prices: pd.DataFrame) -> pd.DataFrame:
         from vela.scan.valuation import COMPARABLE_FROM, regime_percentile  # döngüsel içe aktarma olmasın
 
-        if column not in prices.columns:
+        if COLUMN_PREFIX + output in prices.columns:  # saatlik mumlar: günlük geçmişten hazır (G-2287, `with_daily_percentiles`)
+            values = prices[COLUMN_PREFIX + output].astype(float)
+        elif column not in prices.columns:
             values = pd.Series(np.nan, index=prices.index)
         else:
             per_year = bars_per_year(prices.index)
@@ -72,3 +74,18 @@ def _make_percentile(name: str):
 for _name, _title in PERCENTILE_TITLES.items():
     register(IndicatorDef(name=_name + "_yuzdelik", func=_make_percentile(_name), param_specs={},
                           outputs=[_name + "_yuzdelik"], display="panel", levels=(20, 80), title=_title))
+
+
+def with_daily_percentiles(hourly: pd.DataFrame, daily: pd.DataFrame) -> pd.DataFrame:
+    """Saatlik mumlara oran yüzdelikleri (G-2287): saatlik geçmiş 2 yıldır, yüzdelik `daily`nin (oranlı günlük mumlar) 10 yılından
+    hesaplanır ve ertesi günden itibaren okunur, çünkü günün kapanışı gün içinde bilinmez (grafikteki gibi, G-2266)."""
+    from vela.indicators.timeframe import align  # döngüsel içe aktarma olmasın
+
+    out = hourly.copy()
+    days = pd.DatetimeIndex(daily.index)
+    daily = daily.set_axis((days.tz_localize(None) if days.tz else days).tz_localize(pd.DatetimeIndex(hourly.index).tz))
+    for name in PERCENTILE_TITLES:
+        if COLUMN_PREFIX + name in hourly.columns:
+            values = _make_percentile(name)(daily)
+            out[COLUMN_PREFIX + name + "_yuzdelik"] = align(values, hourly.index).iloc[:, 0].to_numpy()
+    return out

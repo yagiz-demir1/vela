@@ -11,6 +11,7 @@
 
 import pandas as pd
 
+from vela.engine.mixed_cash import fill_gaps
 from vela.engine.sessions import CLOSE_STEP, daily_result, is_close, spread_cash
 from vela.web.order_measure import OrderSteps
 
@@ -41,10 +42,10 @@ class DayGrid:
 
 
 class StepGrid:
-    """En az bir kolu emirli karma. `stepped`: kol başına sembol → `OrderSteps` (emirsiz kolda boş)."""
+    """En az bir kolu emirli karma. `stepped`: kol başına sembol → `OrderSteps` (emirsiz kolda boş). `fx`: `fill_gaps`."""
 
-    def __init__(self, closes: pd.DataFrame, stepped: list[dict[str, OrderSteps]]):
-        self.closes, self.stepped = closes, stepped
+    def __init__(self, closes: pd.DataFrame, stepped: list[dict[str, OrderSteps]], fx: dict[str, pd.Series] | None = None):
+        self.closes, self.stepped, self.fx = closes, stepped, fx
         self._moved: list[dict[str, dict]] = []  # kol → sembol → {adım: hesaptaki adım}, yalnız yeri değişenler
         points: dict[str, dict] = {}
         for sleeve in stepped:
@@ -62,14 +63,14 @@ class StepGrid:
         self.account = self._prices(points, list(closes.columns))
 
     def _prices(self, points: dict[str, dict], columns: list[str]) -> pd.DataFrame:
-        """Kapanışlar ve gün içi adımlar tek tabloda; adımı olmayan sembolün fiyatı değişmez."""
+        """Kapanışlar ve gün içi adımlar tek tabloda; adımı olmayan sembolün kendi parasındaki fiyatı değişmez."""
         table = self.closes[columns].set_axis(self.closes.index.normalize() + CLOSE_STEP)
         index = table.index.union(pd.DatetimeIndex(sorted({at for taken in points.values() for at in taken})))
         table = table.reindex(index)
         for symbol, taken in points.items():
             if taken:
                 table.loc[list(taken), symbol] = list(taken.values())
-        return table.ffill()
+        return fill_gaps(table, self.fx)
 
     def _positions(self, index: int, positions: dict[str, pd.Series], halted: pd.Timestamp | None) -> dict[str, pd.Series]:
         sleeve, out = self.stepped[index], {}

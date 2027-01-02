@@ -288,3 +288,19 @@ def test_a_day_the_source_skips_does_not_hold_back_the_next_day(read):
 
 def test_index_futures_close_with_the_other_cme_contracts():
     assert market_close.close_time("ES=F", TODAY) == market_close.close_time("GC=F", TODAY)
+
+
+def test_future_keeps_trading_into_the_same_daily_bar_until_midnight_in_new_york():
+    """G-2288: 30.12.2026'da ham petrol 03.05 UTC'de 78,49 göründü, kesin kapanış 76,36."""
+    night, morning = utc("2026-12-23 03:05"), utc("2026-12-23 05:30")
+    assert not market_close.is_final("CL=F", TODAY, night) and market_close.is_final("CL=F", TODAY, morning)
+    assert not market_close.is_final("XYZ=F", TODAY, night)  # katalogda olmayan vadeli
+    assert all(market_close.is_final(symbol, TODAY, night) for symbol in ("AAPL", "^MOVE"))
+    assert market_close.has_closed("CL=F", TODAY, night)  # oturum bitmiştir; yalnız fiyatı kesin değildir
+
+
+def test_paper_tracking_waits_for_the_final_close_of_a_future():
+    tracking = {"created_at": "2026-12-21T12:00:00+00:00"}
+    index = pd.DatetimeIndex(["2026-12-21", "2026-12-22"])
+    assert paper.pending_days(tracking, "GC=F", index, None, utc("2026-12-23 03:05")) == [index[0]]
+    assert paper.pending_days(tracking, "GC=F", index, None, utc("2026-12-23 05:30")) == list(index)

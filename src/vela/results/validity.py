@@ -83,8 +83,10 @@ def code_reasons(code: str | None) -> frozenset[str]:
         if longer:
             found.add(LONGER)
     nodes = _nodes(code or "")
-    if LAYERED in found and not any(_calls(node, _aliases(nodes, NAMES[LAYERED])) for node in nodes):
-        found.discard(LAYERED)
+    if LAYERED in found:
+        layers = _aliases(nodes, NAMES[LAYERED])
+        if not any(_calls(node, layers) for node in nodes):
+            found.discard(LAYERED)
     if LAYERED in found or _returns_orders(nodes) or _chosen(nodes, "zaman", "kapanis") not in ("kapanis", None):
         found.add(STEPPED)
     if LAYERED not in found and _chosen(nodes, "yon", "uzun") != "uzun":
@@ -113,16 +115,34 @@ def _aliases(nodes: list[ast.AST], names: Collection[str]) -> set[str]:
 
 
 def _returns_orders(nodes: list[ast.AST]) -> bool:
-    """Kod `emir(...)`i döndürüyor mu (doğrudan ya da bir değişkenle)? Yalnız kurulan emir hesabı değiştirmez."""
+    """Kod `emir(...)`i döndürüyor mu (doğrudan ya da bir değişkenle)? Yalnız kurulan emir hesabı değiştirmez; sonradan başka
+    değer verilen ad artık emir değildir (koşul ya da döngü içindeki atama emri silmiş sayılmaz)."""
     makers = _aliases(nodes, ("emir",))
 
     def holds(part: ast.AST | None) -> bool:
         return part is not None and any(_calls(node, makers) for node in ast.walk(part))
 
-    named = {target.id for node in nodes if isinstance(node, ast.Assign) and holds(node.value) for target in node.targets if isinstance(target, ast.Name)}
-    named = _aliases(nodes, named)
-    return any(holds(node.value) or node.value is not None and any(getattr(part, "id", None) in named for part in ast.walk(node.value))
-               for node in nodes if isinstance(node, ast.Return))
+    def returned(body: list[ast.AST], named: set[str], certain: bool) -> bool:
+        for node in body:
+            if isinstance(node, ast.Return):
+                if holds(node.value) or node.value is not None and any(getattr(part, "id", None) in named for part in ast.walk(node.value)):
+                    return True
+            elif isinstance(node, ast.Assign):
+                order = holds(node.value) or getattr(node.value, "id", None) in named
+                for name in (target.id for target in node.targets if isinstance(target, ast.Name)):
+                    if order:
+                        named.add(name)
+                    elif certain:
+                        named.discard(name)
+            else:
+                own = isinstance(node, ast.FunctionDef)
+                blocks = [getattr(node, field, None) or [] for field in ("body", "orelse", "finalbody")]
+                blocks += [part.body for part in (*getattr(node, "handlers", ()), *getattr(node, "cases", ()))]
+                if any(returned(block, set(named) if own else named, own) for block in blocks if isinstance(block, list)):
+                    return True
+        return False
+
+    return bool(nodes) and returned(nodes[0].body, set(), True)
 
 
 def _chosen(nodes: list[ast.AST], name: str, default: str) -> str | None:

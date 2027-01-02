@@ -106,6 +106,36 @@ def test_percentile_on_hours_is_the_previous_days_daily_percentile(client):
     np.testing.assert_allclose(first.to_numpy(), expected.to_numpy())
 
 
+OWN = {"origin": "http://127.0.0.1:8765"}
+INDICATOR = '@gosterge(ad="Kendi", panel="alt")\ndef k(f, g, p):\n    return g.fk_yuzdelik()\n'
+
+
+@pytest.fixture
+def own_page(client):
+    client.base_url, client.headers["origin"] = OWN["origin"], OWN["origin"]
+    return client
+
+
+@pytest.mark.parametrize("timeframe", ["1h", "4h"])
+def test_percentile_in_own_indicator_code_equals_the_chart_on_hours(own_page, timeframe):
+    """G-2287: saatlik geçmiş 2 yıl; kendi kodunda da yüzdelik günlük mumların 10 yıllık geçmişinden okunur."""
+    saved = own_page.post("/api/custom-indicators", json={"code": INDICATOR})
+    assert saved.status_code == 200, saved.text
+    [item] = own_page.get("/api/custom-indicators").json()
+    own, chart = points(own_page, f"ozel:{item['file']}", timeframe), points(own_page, "fk_yuzdelik", timeframe)
+    assert len(chart) > 300
+    pd.testing.assert_series_equal(own, chart)
+
+
+def test_weekly_percentile_in_own_code_on_hours_is_the_last_one_of_the_finished_week(own_page):
+    own_page.post("/api/custom-indicators", json={"code": INDICATOR.replace("g.fk", "g.haftalik.fk")})
+    [item] = own_page.get("/api/custom-indicators").json()
+    week, chart = points(own_page, f"ozel:{item['file']}", "1h"), points(own_page, "fk_yuzdelik", "1h")
+    ends = chart.groupby(chart.index.to_period("W")).last()
+    expected = ends.shift(1).reindex(week.index.to_period("W"))
+    np.testing.assert_allclose(week.to_numpy(), expected.to_numpy())
+
+
 def records():
     return pit.records_from_tables("AAPL", tables("AAPL", True)[0])
 
