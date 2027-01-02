@@ -76,6 +76,8 @@ jobs:
         run: |
           $etiket = "v$(Get-Date -Format 'yyyy.MM.dd')-$($env:GITHUB_SHA.Substring(0,7))"
           "VELA_SURUM=$etiket" >> $env:GITHUB_ENV
+          $ad = python -c "import sys; sys.path.insert(0, 'src'); from vela import VERSION_NAME; print(VERSION_NAME)"
+          "VELA_SURUM_ADI=$ad" >> $env:GITHUB_ENV
       - name: Strateji kodunun bellek sınırı (G-908), dosya kilidi (G-1310) ve oturum şifrelemesi (G-942)
         if: github.event_name == 'pull_request' # ana dalda aynı kod zaten öneride denendi; sürüm gecikmesin
         run: |
@@ -306,5 +308,5 @@ jobs:
         run: |
           $ozet = (Get-FileHash dist\Velmast.exe -Algorithm SHA256).Hash.ToLower()
           gh release create $env:VELA_SURUM dist\Velmast.exe dist\BENIOKU.txt dist\surum.json dist\paketler.txt --repo $env:GITHUB_REPOSITORY `
-            --target $env:GITHUB_SHA --title "Velmast $env:VELA_SURUM" --latest `
+            --target $env:GITHUB_SHA --title "Velmast $env:VELA_SURUM_ADI ($env:VELA_SURUM)" --latest `
             --notes "Download Velmast.exe and double-click it. An installed program switches to this version by itself the next time it opens. A program installed under an old name (Adiutorius or Vela) no longer updates by itself: close it, download Velmast.exe once and open it; your records move over. Velmast.exe SHA-256: $ozet"

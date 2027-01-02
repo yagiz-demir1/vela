@@ -159,7 +159,7 @@ def test_version_tells_the_page_it_is_a_site(tmp_path, monkeypatch):
     assert client(tmp_path).get("/api/surum").json()["kip"] == "web"
     monkeypatch.setenv("VELA_SURUM", "2f535ea1234 2026-12-23")  # kutu kurulurken yazılır (Dockerfile)
     assert client(tmp_path).get("/api/surum").json() == {"sha": "2f535ea", "date": "2026-12-23", "source": "site",
-                                                         "kip": "web"}
+                                                         "kip": "web", "name": "0.1"}
 
 
 # --- Veri paketi ---------------------------------------------------------------------------------------------------
