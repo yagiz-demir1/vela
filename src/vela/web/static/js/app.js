@@ -24,7 +24,7 @@ import { setupSymbolWindow } from './symbol-window.js';
 import { fetchCandles, fetchSymbols, fetchVersion } from './api.js';
 import { state } from './state.js';
 import { $, element, span, setStatus, setLoading } from './dom.js';
-import { setupIndicatorPanel, renderIndicatorLegend, updateIndicators, clearIndicators, reloadIndicatorDefs, showLastLines } from './indicator-panel.js';
+import { setupIndicatorPanel, renderIndicatorLegend, updateIndicators, clearIndicators, reloadIndicatorDefs, setPriceSeries, showLastLines } from './indicator-panel.js';
 import { setupFinancialControls } from './financials-view.js';
 import { loadSymbolTab, showSymbolTabs } from './symbol-tabs.js';
 import { setupIndexPage } from './index-page.js';
@@ -211,6 +211,7 @@ function rebuildMainSeries() {
   candleSeries = activeSeries();
   if (old !== candleSeries) {
     drawings.attachTo(candleSeries);
+    setPriceSeries(candleSeries);
     old.setData([]);
     old.applyOptions({ visible: false });
   }
@@ -495,6 +496,7 @@ async function start() {
     setupSymbolWindow(() => state.symbols, selectSymbol); // G-1840: bölümlü sembol penceresi
     await setupListPanel({ onSelect: selectSymbol });
     await setupIndicatorPanel(chart);
+    setPriceSeries(candleSeries); // AL / SAT işaretleri mumların üstünde durur (G-2341)
     setupCustomIndicatorEditor(); // 06.12: kendi göstergesi
     setupSettings(); // 10.12: Ayarlar düğmesi
     startAccountSync({ onArrived: showArrived }); // G-981

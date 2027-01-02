@@ -315,8 +315,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   /** Sütun, dışarıda duran profil oldukça açılır. Çizim sırasında değil, çizimler ya da grafik boyu değişince çağrılır. */
   function fitColumn() {
     const wanted = !state.hidden && state.bars.length > 0
-      && (state.drawings.some((drawing) => drawing.side === 'eksen')
-        || (VOLUME_TOOLS.has(state.pending?.type) && state.side === 'eksen'));
+      && state.drawings.some((drawing) => drawing.side === 'eksen');
     const width = wanted ? Math.round(Math.min(240, Math.max(80, container.clientWidth * 0.14))) : 0;
     const minimumWidth = width ? width + axisLabelWidth() : 0;
     columnWidth = width;

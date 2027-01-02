@@ -209,6 +209,8 @@ export function cleanExtras(def, item) {
     extras.priceSource = item.priceSource;
   }
   if (item?.fill === false) extras.fill = false;
+  if (item?.signals === true) extras.signals = true; // G-2341: AL / SAT işaretleri
+  if (item?.shade === true) extras.shade = true; // G-2342: fiyatla arası boyalı
   if (['1w', '1mo'].includes(item?.source) && !def.custom) extras.source = item.source;
   return extras;
 }
@@ -239,7 +241,7 @@ export function writePreset(name, preset, storage = globalThis.localStorage) {
 
 /**
  * İki çizginin arasını boyayan katman (Lightweight Charts "series primitive"). `points`: [{time, top, bottom}].
- * Üst çizgi alttakinin altına inerse (Ichimoku) `down` rengiyle boyanır.
+ * Üst çizgi alttakinin altına inerse (Ichimoku) `down` rengiyle boyanır; noktada `rising` varsa renk ondan gelir.
  */
 export function bandFill(chart, series, points, up, down) {
   const draw = (target) => target.useMediaCoordinateSpace(({ context, mediaSize }) => {
@@ -249,7 +251,7 @@ export function bandFill(chart, series, points, up, down) {
       const x = scale.timeToCoordinate(point.time);
       const top = x === null ? null : series.priceToCoordinate(point.top);
       const bottom = x === null ? null : series.priceToCoordinate(point.bottom);
-      const now = top === null || bottom === null ? null : { x, top, bottom, rising: point.top >= point.bottom };
+      const now = top === null || bottom === null ? null : { x, top, bottom, rising: point.rising ?? point.top >= point.bottom };
       if (now && before && now.x >= 0 && before.x <= mediaSize.width) {
         context.fillStyle = now.rising ? up : down;
         context.beginPath();

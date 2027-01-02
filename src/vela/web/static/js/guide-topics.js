@@ -41,6 +41,7 @@ export const TOPICS = [
     covers: [],
     text: [
       'Grafiğin yanındaki çubuk: çizgiler, Fibonacci, hacim profili, ölçüm, dikdörtgen ve metin.',
+      'Hacim profilini seçince çıkan çubuktan grafiğin sağına, mumların dışına taşıyabilirsin.',
       'Bir araç seç, grafikte noktalara tıkla. Çizime tıklayınca renk, kalınlık ve silme seçenekleri çıkar.',
       'Mıknatıs noktayı mum fiyatına yapıştırır; kilit ve gizle bütün çizimleri etkiler. Çizimler sembole göre saklanır.',
     ],
@@ -58,6 +59,7 @@ export const TOPICS = [
       'Uyumsuzluk: fiyat yeni dip yaparken gösterge yapmıyorsa boğa; işaret, dip onaylanınca (birkaç mum sonra) gelir.',
       'Mevsimsellik: bu takvim ayının önceki yıllardaki ortalama getirisi. En az 5 yıl ister; tek başına kanıt değildir.',
       'Göstergenin ayar penceresinde uzunluk ve çizgi biçimi değişir.',
+      'Yön veren göstergelerin ayarında AL / SAT işaretleri açılır; işaret, yönün döndüğü mumun kapanışına aittir.',
       '"Kendi göstergen": Python fonksiyonu yazarsın; "Dene" ile denetlenir, kod ayrı süreçte sınırlı izinle çalışır.',
       'Bir seri döndüren Python fonksiyonu yaz; kod sınırlı izinle çalışır.',
       'f fiyatlar: f.close, f.high',

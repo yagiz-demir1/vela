@@ -646,3 +646,37 @@ def test_name_with_a_parenthesis_is_translated_on_the_chart(app):
     app.page.wait_for_function(
         "() => document.querySelector('#gosterge-listesi .etiket')?.textContent.trim() === 'Order block (5)'")
     assert app.problems == []
+
+
+def test_buy_sell_marks_and_shading_are_chosen_in_the_settings(app):
+    """G-2341, G-2342: varsayılan kapalı; ayarlardan açılır, saklanır, gizlenince ve sembol değişince işaretler izler."""
+    app.open()
+    count = "() => Number(document.getElementById('grafik').dataset.alSat || 0)"
+    pick(app, "t3")
+    app.page.wait_for_function("() => /\\d/.test(document.querySelector('#gosterge-listesi .degerler').innerText)")
+    assert app.page.evaluate(count) == 0
+    app.page.click('button[data-ayar="t3"]')
+    assert not app.page.is_checked("#gosterge-ayar-alsat") and not app.page.is_checked("#gosterge-ayar-alan")
+    app.page.check("#gosterge-ayar-alsat")
+    app.page.check("#gosterge-ayar-alan")
+    app.page.click("#gosterge-ayar-tamam")
+    app.page.wait_for_function(f"() => ({count})() > 3")
+    saved = saved_indicators(app)[0]
+    assert saved["signals"] is True and saved["shade"] is True
+    app.page.reload()
+    app.wait_until_ready()
+    app.page.wait_for_function(f"() => ({count})() > 3")
+    app.page.click('button[data-goster="t3"]')
+    app.page.wait_for_function(f"() => ({count})() === 0")
+    app.page.click('button[data-goster="t3"]')
+    app.page.wait_for_function(f"() => ({count})() > 3")
+    app.page.click("#grafik-ayarlari-dugmesi")
+    app.page.select_option("#grafik-turu", "cizgi")  # ana seri değişir, işaretler yenisine geçer
+    app.page.keyboard.press("Escape")
+    app.page.wait_for_function(f"() => ({count})() > 3")
+    app.page.click('button[data-kaldir="t3"]')
+    app.page.wait_for_function(f"() => ({count})() === 0")
+    pick(app, "atr")  # yön vermeyen göstergede seçenek yok
+    app.page.click('button[data-ayar="atr"]')
+    assert app.page.locator("#gosterge-ayar-alsat").count() == 0
+    assert app.problems == []
