@@ -681,6 +681,8 @@ export const TOPICS = [
       'Uzun Vade ayrı bir çalışma alanıdır: üst çubukta "Strateji | Uzun Vade" ile geçilir.',
       'Sepet, elinde uzun süre tutacağın hisse ve fonların listesi ve paylarıdır. Birden çok sepet kaydedebilirsin.',
       'Kendi payım: payları sen yazarsın, toplam %100 olunca kaydedilir. Eşit pay: para bütün varlıklara eşit bölünür.',
+      'Hesapla: Risk Parity, Mean-Variance ya da Black-Litterman pay önerir; sen "Bu payları kullan" demeden sepet değişmez.',
+      'Ölçümde Risk Parity düşüşleri azalttı, bazen getiriyi de düşürdü; Mean-Variance eşit paydan belirgin iyi çıkmadı. Bu yüzden yanında eşit pay da yazar.',
       'Paylar %100 olunca solda sepetin büyümesi çizilir: bir kez yatırılan 10.000, bugüne kadar. İmleci grafikte gezdirince o günün değeri yazar.',
       'Risk bölümünü aç: son üç yılın haftalık fiyatlarından beklenen oynaklık, risk payları ve birlikte hareket.',
       'Parası az, riski çok olan varlık burada görünür.',

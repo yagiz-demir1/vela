@@ -110,7 +110,7 @@ function render(answer) {
   $('sepet-gecmisi-ozet').replaceChildren(...figures(answer));
 
   const period = $('sepet-gecmisi-donem');
-  period.replaceChildren(...periodNotes(answer, state.symbols()));
+  period.replaceChildren(...periodNotes(answer, state.symbols(), state.computed));
   if (world.ilk && !answer.ozet.dunya) period.append(element('span', 'uyari', `${world.ad}: verisi ${isoDay(world.ilk)} gününde başlıyor, karşılaştırma için ilk günü ondan sonraya al`));
   if (world.hata) period.append(element('span', 'uyari', 'Dünya fonunun fiyatı alınamadı'));
 
@@ -153,6 +153,7 @@ function run() {
         bas: $('sepet-ilk-gun').value || null, ...inputs });
       if (mine !== state.asked) return;
       setBoxStatus('sepet-gecmisi-durum', '');
+      state.computed = basket.hesap;
       render(answer);
     } catch (error) {
       if (mine !== state.asked) return;

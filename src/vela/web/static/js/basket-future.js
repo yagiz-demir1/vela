@@ -63,7 +63,7 @@ function notes(answer) {
     calm.append(tipMark(CALM));
     found.push(calm);
   }
-  return [...found, element('span', '', 'Dayandığı geçmiş:'), ...periodNotes(answer, state.symbols())];
+  return [...found, element('span', '', 'Dayandığı geçmiş:'), ...periodNotes(answer, state.symbols(), state.computed)];
 }
 
 function render(answer, { yil, hedef }) {
@@ -111,6 +111,7 @@ function run() {
       const answer = await fetchBasketFuture({ yontem: basket.yontem, varliklar: basket.varliklar, para: currencyHere(), dengeleme, ...chosen });
       if (mine !== state.asked) return;
       setBoxStatus('gelecek-durum', '');
+      state.computed = basket.hesap;
       render(answer, chosen);
     } catch (error) {
       if (mine !== state.asked) return;

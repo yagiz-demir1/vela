@@ -3273,6 +3273,17 @@ body[data-alan="uzun"] .ust .marka { margin-right: 10px; }
 .sadece-okuyucu { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .uzun-paylar .sepet-dugmeleri { margin-top: auto; padding-top: 6px; }
 .uzun-paylar .sepet-dugmeleri .birincil { flex: 1; min-height: 42px; }
+.sepet-hesap { display: flex; flex: 1; flex-direction: column; gap: 14px; }
+.sepet-hesap[hidden], .hesapta > :is(#sepet-tablosu, .sepet-ekle, #sepet-durum, .sepet-dugmeleri) { display: none; }
+#sepet-hesap-aciklama { display: flex; align-items: center; gap: 8px; margin: 0; }
+.atolye-sayfasi .sepet-hesap .veri-tablosu { width: 100%; }
+.atolye-sayfasi .sepet-hesap .veri-tablosu td { height: 40px; }
+.atolye-sayfasi .sepet-hesap .veri-tablosu :is(th, td):not(:first-child) { text-align: right; white-space: nowrap; }
+#sepet-hesap-tablosu td:first-child { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sepet-hesap-tablosu .oneri { color: var(--parlak); font-weight: 600; }
+.hesapta #sepet-yontemi .secenek { background: none; } /* seçili olan Hesapla'dır */
+#sepet-hesap-tablosu input { width: 58px; }
+#sepet-hesap-tablosu select { width: 74px; }
 .uzun-paylar #sepet-sil { background: none; border-color: transparent; color: var(--ikincil); }
 .uzun-ayrinti > summary { width: fit-content; margin: -8px; padding: 8px; color: var(--ikincil); font-size: 15px; font-weight: 600; cursor: pointer; border-radius: 8px; }
 .uzun-ayrinti > summary:hover { color: var(--parlak); }
@@ -3300,5 +3311,7 @@ body[data-alan="uzun"] .ust .marka { margin-right: 10px; }
 @media (max-width: 640px) {
   .uzun-kutu { padding: 16px; }
   .uzun-sayfa .uzun-kutu > .buyuk-rakamlar:not(#sepet-risk-ozeti) > :first-child, :is(#sepet-gecmisi-ozet, #gelecek-ozet) > :first-child { flex-basis: 100%; }
+  #sepet-hesap-tablosu:has(input) :is(th, td):nth-last-child(2) { display: none; } /* telefonda varlığın adına yer kalsın */
+  .atolye-sayfasi #sepet-hesap-tablosu :is(th, td) { padding-inline: 4px; }
   .uzun-grafik { flex-basis: 220px; min-height: 220px; }
 }

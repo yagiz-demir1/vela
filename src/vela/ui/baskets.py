@@ -2,12 +2,14 @@
 
 `veri/sepetler.json` (`VELA_SEPET_DOSYASI` ile değişir): `{ad: {"yontem", "varliklar": [{"sembol", "pay"}, …]}}`.
 `pay` yüzdedir, toplamı 100'dür. Yöntem "kendi": payları kullanıcı yazar; "esit": para varlıklara eşit bölünür.
+`hesap` (isteğe bağlı, G-2333): paylar Hesapla'dan geldiyse `{"yontem": risk|ortalama|gorus, "gun": "2027-01-02"}`; pay elle değişince kalkar.
 """
 
 import json
 import math
 import os
 import threading
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +20,7 @@ from vela.data.user_file import read_to_change, read_to_show
 
 DEFAULT_PATH = Path("veri") / "sepetler.json"
 METHODS = ("kendi", "esit")
+COMPUTED = ("risk", "ortalama", "gorus")
 ASSET_CLASSES = ("hisse", "fon")  # endeks alınamaz; vadeli fiyatındaki vade geçişi getiri gibi görünür
 MAX_NAME = 40
 MAX_ASSETS = 50
@@ -58,7 +61,8 @@ def load_baskets() -> dict[str, dict[str, Any]]:
     return found
 
 
-def save_basket(name: str, method: str, assets: list[dict[str, Any]], old_name: str | None = None) -> dict[str, Any]:
+def save_basket(name: str, method: str, assets: list[dict[str, Any]], old_name: str | None = None,
+                computed: dict[str, str] | None = None) -> dict[str, Any]:
     """Sepeti kaydeder. `old_name`: düzenlenen sepetin adı (yeni sepette None); ad değiştiyse yeni adla yerinde kalır.
     Geçersiz ad, yöntem, varlık ya da pay → ValueError."""
     name = name.strip()
@@ -71,7 +75,7 @@ def save_basket(name: str, method: str, assets: list[dict[str, Any]], old_name: 
         kept = stored.get(old_name) if old_name else None
         known = {row.get("sembol") for row in kept["varliklar"] if isinstance(row, dict)} \
             if isinstance(kept, dict) and isinstance(kept.get("varliklar"), list) else set()
-        basket = {"yontem": method, "varliklar": checked_assets(method, assets, known)}
+        basket = {"yontem": method, "varliklar": checked_assets(method, assets, known), **_computed(method, computed)}
         renamed = old_name in stored and old_name != name
         if renamed:
             stored = {name if key == old_name else key: value for key, value in stored.items()}
@@ -79,6 +83,15 @@ def save_basket(name: str, method: str, assets: list[dict[str, Any]], old_name: 
         update_deleted("sepet", added=[old_name] if renamed else [], removed=[name])
         _write(stored)
     return basket
+
+
+def _computed(method: str, computed: dict[str, str] | None) -> dict[str, Any]:
+    """Payların hangi yöntemle ve hangi güne kadarki fiyatla hesaplandığı; elle yazılmış ya da eşit payda yoktur."""
+    if computed is None or method != "kendi":
+        return {}
+    if computed.get("yontem") not in COMPUTED:
+        raise ValueError(f"Bilinmeyen pay hesabı: {computed.get('yontem')}")
+    return {"hesap": {"yontem": computed["yontem"], "gun": date.fromisoformat(computed.get("gun", "")).isoformat()}}
 
 
 def _check_name(name: str) -> None:
