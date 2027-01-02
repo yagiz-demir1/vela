@@ -67,6 +67,33 @@ def test_statements_of_the_stocks_in_the_basket_are_listed(app):
     app.problems.clear()  # SNDK'nın beklenen hatası
 
 
+def test_old_record_is_replaced_when_the_new_one_arrives(app):
+    # G-2328: süresi geçmiş kayıt fiyatlı oranları boş gelir; yenisi inince sayfaya yeniden girmeden dolmalı
+    save("Hisseler", "AAPL")
+    page = app.page
+    asked = []
+
+    def reply(route):
+        asked.append(route.request.url)
+        answer = route.fetch().json()
+        if len(asked) < 3:
+            answer = {**answer, "stale": True, "stats": {**answer["stats"], "pe": None, "pb": None}}
+        route.fulfill(json=answer)
+
+    page.route("**/api/financials?*", reply)
+    page.clock.install()
+    open_companies(app)
+    pe = page.locator('#sirketler-tablosu tr[data-sembol="AAPL"] td').nth(5)
+    assert pe.inner_text() == "–"
+    for seconds in (5, 10):  # financials.js: REFRESH_WAITS
+        with page.expect_response("**/api/financials?*"):
+            page.clock.run_for(seconds * 1000)
+    page.wait_for_function("(row) => document.querySelector(row).textContent === '4,10'",
+                           arg='#sirketler-tablosu tr[data-sembol="AAPL"] td:nth-child(6)')
+    page.clock.run_for(60_000)
+    assert len(asked) == 3  # yenisi geldi: bir daha sorulmaz
+
+
 def test_valuation_and_score_are_asked_only_by_the_button(app):
     save("Hisseler", "THYAO.IS", "AAPL", "MSFT")
     sign = {"cheap": 2, "expensive": 0, "signals": 5}

@@ -34,6 +34,8 @@ FINANCIAL_NOTE = ("Banka, sigorta ve diğer finans şirketlerinde Brüt kâr/var
 HEALTH_NOTE = ("Hastane, sağlık sigortası ve laboratuvar şirketlerinde Brüt kâr/varlık kullanılmadı: personel "
                "giderini maliyete yazmazlar, yüksek görünür.")
 
+KEPT_BARS = 500  # puan son günün oranlarına ve 12 aylık getiriye bakar
+
 
 class ScoreRequest(BaseModel):
     """Puanlama isteği."""
@@ -60,7 +62,7 @@ def register_score_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFr
         symbols = sorted(universe(body.universe).current)  # bugünkü üyeler
         if len(symbols) > MAX_SYMBOLS:
             raise HTTPException(400, f"Puanlama en fazla {MAX_SYMBOLS} sembolle yapılır ({len(symbols)}).")
-        frames, missing, newest = load_current(symbols, read_daily, prefetch)
+        frames, missing, newest = load_current(symbols, read_daily, prefetch, last_bars=KEPT_BARS)
         catalog = load_symbols().set_index("symbol")
         values = pd.DataFrame({s: _measures(f) for s, f in frames.items()}).T.reindex(columns=COLUMNS)
         sectors = catalog["sector"].reindex(values.index)

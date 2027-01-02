@@ -255,13 +255,18 @@ def _day(value) -> str:
 
 
 def load_current(symbols: list[str], read_daily: Callable[[str], pd.DataFrame], prefetch: Callable[[list[str]], None],
-                 ) -> tuple[dict[str, pd.DataFrame], dict[str, str], pd.Timestamp]:
+                 last_bars: int | None = None) -> tuple[dict[str, pd.DataFrame], dict[str, str], pd.Timestamp]:
     """Bugünkü sıralamalar için (veri, sıralanmayan → neden, listenin en yeni günü); mumlar `fin_*` sütunlarıyla gelir.
-    Okunamayan ve son verisi `STALE_DAYS` günden eski hisse veriye girmez. Hiçbiri okunamazsa 502."""
+    Okunamayan ve son verisi `STALE_DAYS` günden eski hisse veriye girmez. Hiçbiri okunamazsa 502.
+    `last_bars`: oranlar bütün geçmişle hesaplanır, bellekte yalnız son bu kadar mum kalır (G-2328: 500 hissenin 40 yıllık
+    geçmişi birlikte ~1 GB tutuyordu)."""
+    def read(symbol: str) -> pd.DataFrame:
+        frame = fundamentals_pit.run_with(True, read_daily, symbol)
+        return frame if last_bars is None else frame.tail(last_bars).copy()
+
     prefetch(symbols)
     with ThreadPoolExecutor(max_workers=READ_WORKERS) as pool:
-        results = list(pool.map(taking_turns(lambda s: read_frame(  # G-1082: hesap sırayla, kaynak beklemesi birlikte
-            lambda symbol: fundamentals_pit.run_with(True, read_daily, symbol), s)), symbols))
+        results = list(pool.map(taking_turns(lambda s: read_frame(read, s)), symbols))  # G-1082: hesap sırayla, kaynak beklemesi birlikte
     frames = {s: f for s, (f, reason) in zip(symbols, results) if not reason}
     missing = {s: reason for s, (f, reason) in zip(symbols, results) if reason}
     if not frames:
