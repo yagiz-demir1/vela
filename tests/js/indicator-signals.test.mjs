@@ -66,7 +66,12 @@ test('mumun süresi dolmadan kapanmış sayılmaz', () => {
   assert.equal(mayBeOpen(0, '1d', 80000), true);
   assert.equal(mayBeOpen(0, '1d', 86400), false);
   assert.equal(mayBeOpen(0, '1h', 3600), false);
-  assert.equal(mayBeOpen(0, '1w', 6 * 86400), true);
+  // Haftalık ve aylık mumun tarihi dönemin son işlem günüdür: cuma 27.11 ve pazartesi 30.11.2026.
+  const at = (text) => Date.parse(text) / 1000;
+  assert.equal(mayBeOpen(at('2026-11-27'), '1w', at('2026-11-29T20:00Z')), true);
+  assert.equal(mayBeOpen(at('2026-11-27'), '1w', at('2026-11-30T00:00Z')), false);
+  assert.equal(mayBeOpen(at('2026-11-30'), '1mo', at('2026-11-30T20:00Z')), true);
+  assert.equal(mayBeOpen(at('2026-11-30'), '1mo', at('2026-12-01T00:00Z')), false);
 });
 
 test('boyanan alan yalnız fiyat grafiğindeki yön çizgisinde; rengi yönden gelir', () => {

@@ -115,7 +115,7 @@ function hitShape(shape, x, y, tolerance) {
       if (y < area.top - tolerance || y > area.bottom + tolerance) return null;
       const edges = shape.type === 'hacim-aralik' ? [shape.left, shape.right] : [shape.left];
       const busiest = shape.rows[shape.profile.poc];
-      const onLine = Math.abs(y - busiest.y - busiest.height / 2) <= tolerance && x >= shape.left;
+      const onLine = shape.profile.total > 0 && Math.abs(y - busiest.y - busiest.height / 2) <= tolerance && x >= shape.left;
       return onLine || edges.some((edge) => Math.abs(x - edge) <= tolerance) ? 'body' : null;
     }
     const inside = area && x >= area.left - tolerance && x <= area.right + tolerance
