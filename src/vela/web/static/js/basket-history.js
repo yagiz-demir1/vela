@@ -2,7 +2,7 @@
 // (`web/baskets_api.py` → `engine/long_term.py`).
 import { fetchBasketHistory, fetchBaskets } from './api.js';
 import { openBasketName } from './basket.js';
-import { basketCurrency, chooseCurrency, money } from './basket-money.js';
+import { basketCurrency, chooseCurrency, money, savedChoices } from './basket-money.js';
 import { $, bigFigure, element, setBoxStatus, tipMark } from './dom.js';
 import { isoDay, percent, tone } from './format.js';
 import { bindPageButton, showPage } from './pages.js';
@@ -18,12 +18,8 @@ const HINDSIGHT = 'Bugün büyük olduğu bilinen hisseyi geçmişte denemek son
 
 const state = { baskets: [], name: null, asked: 0, opening: 0, timer: null, answer: null, charts: [], symbols: () => new Map() };
 
-function savedSettings() {
-  try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; }
-}
-
 function fillSettings() {
-  const { baslangic = 10000, aylik = 250, dengeleme = 'ceyrek' } = savedSettings();
+  const { baslangic = 10000, aylik = 250, dengeleme = 'ceyrek' } = savedChoices(KEY);
   $('sepet-baslangic').value = String(baslangic);
   $('sepet-aylik').value = String(aylik);
   $('sepet-dengeleme').value = dengeleme;

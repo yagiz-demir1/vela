@@ -123,16 +123,18 @@ def get_corporate_actions(
     cache_dir: str | Path | None = None,
     max_age_days: float = 1,
     today: str | date | None = None,
+    kinds: tuple[str, ...] = ("hisse",),
 ) -> dict[str, Any]:
     """Sembolün temettü, bölünme ve bilanço olayları (tarihe göre sıralı).
 
     Döner: {symbol, available, currency, events: [{date, type, ...}], next_earnings, warning, dividend_yield (son 12 ay)}.
+    Fiyat geçmişi boş geldiyse `complete` False eklenir: temettü ve bölünme bilinmiyor demektir.
     type: "temettu" (amount, yield_pct), "bolunme" (ratio, text), "bilanco" (eps_estimate, eps_actual, surprise_pct; saati biliniyorsa UTC `at`).
-    Hisse olmayan varlıklarda kaynak çağrılmaz, `available` False döner.
+    Türü `kinds` içinde olmayan varlıkta kaynak çağrılmaz, `available` False döner (Takip fonların temettüsünü de okur).
     """
     info = get_symbol(symbol)
     base = {"symbol": symbol, "currency": info["currency"], "events": [], "next_earnings": None, "warning": None}
-    if info["asset_class"] != "hisse":
+    if info["asset_class"] not in kinds:
         return {**base, "available": False}
 
     cache_path = Path(cache_dir if cache_dir is not None else ".cache/olaylar") / f"{safe_stem(symbol)}.json"
@@ -168,6 +170,9 @@ def get_corporate_actions(
         base["currency"] = raw["currency"]
     result = {**base, "available": True, "events": events, "next_earnings": next_earnings, "warning": warning,
               "dividend_yield": dividend_yield}
+    history = raw.get("history")
+    if history is None or history.empty:  # kaynak hata vermeden boş döndü: "olay yok" diye saklanmaz
+        return {**(old_format or result), "complete": False}
 
     cache_path.parent.mkdir(parents=True, exist_ok=True)
     cache_path.write_text(json.dumps(result, ensure_ascii=False, allow_nan=False), encoding="utf-8")

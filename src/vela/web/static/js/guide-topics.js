@@ -700,6 +700,21 @@ export const TOPICS = [
     page: 'sepet-gecmisi',
   },
   {
+    group: 'Uzun Vade',
+    title: 'Takip',
+    covers: ['sayfa:takip'],
+    text: [
+      'Gerçekten yaptığın alım ve satımları elle yazarsın; bugünkü değeri, kârı ve hedefinden sapmayı görürsün.',
+      'Kâr: bugünkü değer, satışlar ve brüt temettüler toplanır, alımlar ve masraflar çıkarılır. Her işlem kendi gününün kuruyla çevrilir; vergi düşülmez.',
+      'Yıllık getiri paranın girdiği ve çıktığı günleri sayar; bir yıldan kısa geçmişte yazılmaz.',
+      'Hedef paylar kayıtlı bir sepetten okunur. Bir varlık hedefinden 5 puandan çok saparsa işaretlenir.',
+      'Bu ay yatıracağın tutarı yaz: para, satış yapmadan hedefe yaklaştıracak şekilde dağıtılır.',
+      'Kayıtlar hesabınla öbür bilgisayarlarına da gider. Aracı kuruma bağlanmaz, emir göndermez.',
+    ],
+    target: () => $('sayfa-takip'),
+    page: 'takip',
+  },
+  {
     group: 'Haberler',
     title: 'Olaylar',
     covers: ['sayfa:olaylar'],

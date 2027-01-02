@@ -22,13 +22,10 @@
 </div>
 <header class="ust">
   <strong class="marka"><img src="/static/logo.svg" width="22" height="22" alt="">Velmast</strong>
-  <div class="alan-secimi" role="group" aria-label="Çalışma alanı">
-    <button type="button" id="alan-strateji" aria-pressed="true">Strateji</button>
-    <button type="button" id="sayfa-uzun-vade" aria-pressed="false">Uzun Vade</button>
-  </div>
   <nav id="uzun-sekmeleri" class="uzun-sekmeleri" aria-label="Uzun Vade" hidden>
     <button type="button" id="sayfa-sepet" class="sekme" aria-pressed="false">Sepet</button>
     <button type="button" id="sayfa-sepet-gecmisi" class="sekme" aria-pressed="false">Geçmiş</button>
+    <button type="button" id="sayfa-takip" class="sekme" aria-pressed="false">Takip</button>
   </nav>
   <div id="sembol-arama" class="arama-yeri">
   <label class="arama">
@@ -53,6 +50,10 @@
   <button type="button" id="sayfa-haberler" class="dugme" aria-pressed="false" title="Haberler: ekonomik takvim (faiz kararları, enflasyon, istihdam)">Haberler</button>
   <span class="bosluk"></span>
   <span class="kullanici">özel çalışma alanı</span>
+  <div class="alan-secimi" role="group" aria-label="Çalışma alanı">
+    <button type="button" id="alan-strateji" aria-pressed="true">Strateji</button>
+    <button type="button" id="sayfa-uzun-vade" aria-pressed="false">Uzun Vade</button>
+  </div>
   <button type="button" id="ayarlar" class="simge-dugme" aria-haspopup="dialog" aria-label="Ayarlar" title="Ayarlar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M10.06 4.24L10.45 1.62A10.5 10.5 0 0 1 13.55 1.62L13.94 4.24A8 8 0 0 1 16.12 5.14L18.25 3.56A10.5 10.5 0 0 1 20.44 5.75L18.86 7.88A8 8 0 0 1 19.76 10.06L22.38 10.45A10.5 10.5 0 0 1 22.38 13.55L19.76 13.94A8 8 0 0 1 18.86 16.12L20.44 18.25A10.5 10.5 0 0 1 18.25 20.44L16.12 18.86A8 8 0 0 1 13.94 19.76L13.55 22.38A10.5 10.5 0 0 1 10.45 22.38L10.06 19.76A8 8 0 0 1 7.88 18.86L5.75 20.44A10.5 10.5 0 0 1 3.56 18.25L5.14 16.12A8 8 0 0 1 4.24 13.94L1.62 13.55A10.5 10.5 0 0 1 1.62 10.45L4.24 10.06A8 8 0 0 1 5.14 7.88L3.56 5.75A10.5 10.5 0 0 1 5.75 3.56L7.88 5.14A8 8 0 0 1 10.06 4.24Z" /><circle cx="12" cy="12" r="3" /></svg></button>
 </header>
 
@@ -996,6 +997,42 @@
       <p id="sepet-gecmisi-donem" class="soluk-not"></p>
       <div id="sepet-gecmisi-bolumler"></div>
     </div>
+  </div>
+</section>
+
+<section id="takip" class="arastirma atolye-sayfasi" aria-label="Takip" hidden>
+  <div class="arastirma-ust">
+    <div class="yontem-satiri"><span class="soluk">Hedef paylar</span><div id="takip-sepetleri" role="group" aria-label="Hedef paylar"></div></div>
+    <div class="ayar-baslat">
+      <div class="sepet-ayarlari">
+        <label class="alan-etiketi">Para birimi <select id="takip-para" class="kucuk-kontrol"><option value="EUR">Avro</option><option value="USD">Dolar</option><option value="TRY">TL</option></select></label>
+        <label class="alan-etiketi">Bu ay yatıracağın <input id="takip-yeni" class="kucuk-kontrol sayi" type="number" min="0" step="any"></label>
+        <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">Yeni para yalnız hedefinin altında kalanlara dağıtılır: satış yapmadan hedefe yaklaşılır. Velmast emir göndermez.</span></span>
+      </div>
+    </div>
+  </div>
+  <div class="aday-kolonu">
+    <p id="takip-durum" class="durum-satiri" role="status"></p>
+    <div id="takip-sonuc" hidden>
+      <div id="takip-ozet" class="buyuk-rakamlar"></div>
+      <p id="takip-notlar" class="soluk-not"></p>
+      <div id="takip-varliklar" class="tablo-cercevesi"></div>
+    </div>
+    <section class="sepet-bolumu">
+      <h3>Alım ve satımların <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">Aracı kurumunda yaptığın işlemleri buraya yazarsın. Adet ve fiyat o günkü gibi yazılır; sonraki bölünme kendiliğinden hesaba katılır.</span></span></h3>
+      <form id="takip-formu" class="takip-formu" autocomplete="off">
+        <label>Tarih <input id="takip-gun" class="kucuk-kontrol" type="date" required></label>
+        <label class="takip-sembol">Varlık <span class="sembol-oneri-kutusu"><input id="takip-sembol" class="kucuk-kontrol" placeholder="Hisse ya da fon" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="takip-oneriler" required><span id="takip-oneriler" class="sembol-onerileri" role="listbox" hidden></span></span></label>
+        <label>İşlem <select id="takip-yon" class="kucuk-kontrol"><option value="al">Alım</option><option value="sat">Satım</option></select></label>
+        <label>Adet <input id="takip-adet" class="kucuk-kontrol sayi" type="number" min="0" step="any" required></label>
+        <label><span>Fiyat <span id="takip-birim" class="soluk"></span></span> <input id="takip-fiyat" class="kucuk-kontrol sayi" type="number" min="0" step="any" required></label>
+        <label>Masraf <input id="takip-masraf" class="kucuk-kontrol sayi" type="number" min="0" step="any" placeholder="0"></label>
+        <button type="submit" id="takip-kaydet" class="dugme birincil">Ekle</button>
+        <button type="button" id="takip-vazgec" class="dugme" hidden>Vazgeç</button>
+      </form>
+      <p id="takip-form-durum" class="durum-satiri" role="status"></p>
+      <div id="takip-islemleri" class="tablo-cercevesi"></div>
+    </section>
   </div>
 </section>
 

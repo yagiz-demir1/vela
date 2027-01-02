@@ -10,6 +10,7 @@ Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olar
 - `GET /api/explorer`: sektör gezgini; ülkeler, endeksler, sektörler ve şirketler (G-380, `index_api.py`).
 - `GET /api/heatmap`: ısı haritası; hisselerin dönem değişimi ve piyasa değeri (G-1110).
 - `/api/baskets...`: Uzun Vade sepetleri (`baskets_api.py`, G-2310).
+- `/api/holdings`, `/api/trades...`: Uzun Vade → Takip, elle yazılan gerçek alımlar (`holdings_api.py`, G-2321).
 - `/api/watchlists...`, `/api/drawings`: izleme listeleri ve grafikteki çizimler (`chart_data_api.py`).
 - `/api/research/...`: yapay zeka araştırması (G-099, `research_api.py`).
 - `GET /api/scan`: formül koşuluyla evren taraması (G-101, `scan_api.py`).
@@ -94,6 +95,7 @@ from vela.web.forecasts_api import register_forecast_routes
 from vela.web.heatmap_api import register_heatmap_routes
 from vela.web.exam_api import register_exam_routes
 from vela.web.history_api import register_history_routes
+from vela.web.holdings_api import register_holdings_routes
 from vela.web.index_api import register_index_routes
 from vela.web.indicator_api import register_indicator_routes
 from vela.web.market_api import country_of, register_market_routes
@@ -578,13 +580,13 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_exam_routes(app, results_db=results_db, engine=engine, batch=batch_test, check_own_page=check_own_page)  # G-2020
     register_portfolio_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
                               runner=research_runner, prefetch=prefetch_daily)  # 07.12: portföy testi ve korelasyon
+    register_holdings_routes(app, read_daily=read_daily, check_own_page=check_own_page, prefetch=prefetch_daily, events_source=events_source, store_root=store_root)
     register_factor_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
                            prefetch=prefetch_daily,
                            last_period=lambda symbol, day: fundamentals_pit.last_period(symbol, day, fundamentals_cache),
                            ratio_inputs=lambda symbol, frame, ratio: fundamentals_pit.ratio_inputs(  # G-871
                                symbol, frame, ratio, fundamentals_cache, _catalog_currency(symbol), read_fx))  # G-390: finansal orana göre sıralanan hisse portföyü
-    register_score_routes(app, read_daily=read_daily, check_own_page=check_own_page,
-                          prefetch=prefetch_daily)  # G-931: teknik temel puanlama
+    register_score_routes(app, read_daily=read_daily, check_own_page=check_own_page, prefetch=prefetch_daily)  # G-931: teknik temel puanlama
     register_history_routes(app, results_db=results_db, check_own_page=check_own_page)
     register_quote_routes(app, read_daily=read_daily, prefetch=prefetch_daily)
     register_market_routes(app, read_daily=read_daily, prefetch=prefetch_daily)  # 06.12: piyasa özeti

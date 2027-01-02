@@ -32,6 +32,7 @@ def temporary_paths(root: Path) -> dict[str, str]:
         # G-105: izleme listeleri depodaki veri/izleme_listeleri.json'a değil geçici dosyaya yazılır.
         "VELA_IZLEME_DOSYASI": str(root / "izleme_listeleri.json"),
         "VELA_SEPET_DOSYASI": str(root / "sepetler.json"),  # G-2310: Uzun Vade sepetleri
+        "VELA_ALIM_DOSYASI": str(root / "alimlar.json"),  # G-2321: Takip'e yazılan alımlar
         "VELA_BLOK_NOT_DOSYASI": str(root / "blok_notlari.json"),  # G-1618: bağlı yapay zekânın Nedensellik notları
         "VELA_TAHMIN_DOSYASI": str(root / "tahminler.jsonl"),  # G-2149: Nedensellik'in tahmin kaydı
         # G-118: makro seriler depodaki veri/makro'dan değil geçici klasörden okunur (testler gerçek veriye bağlı olmasın).

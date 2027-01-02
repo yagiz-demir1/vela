@@ -124,6 +124,7 @@ export function attachSuggestions(input, list, candidates, onPick) {
       event.preventDefault();
       close();
     } else if (event.key === 'Enter' && active >= 0) {
+      event.preventDefault(); // form gönderilmez (G-2323)
       event.stopImmediatePropagation(); // seçili seçenek eklenir; yarım yazı ayrıca işlenmez
       list.children[active].click();
     }
