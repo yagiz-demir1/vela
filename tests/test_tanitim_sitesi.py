@@ -124,3 +124,11 @@ def test_product_tabs_keep_every_text_and_picture_and_show_all_without_script():
 def test_only_opened_social_accounts_are_linked():
     links = re.findall(r'href="(https://(?:www\.)?(?:instagram|x|tiktok|youtube|linkedin)\.com/[^"]*)"', page())
     assert links == ["https://www.instagram.com/velmastapp/", "https://x.com/velmastapp"]
+
+
+def test_sade_menu_ve_ikincil_renk():
+    css = (Path(__file__).resolve().parents[1] / "tanitim" / "signature.css").read_text(encoding="utf-8")
+    assert "nav.top { border-color:transparent; background:transparent" in css  # sayfa başında kutusuz
+    assert "nav.top.stuck { background:rgba(4,18,26,.9)" in css  # kaydırınca yazı okunur
+    for secici in (".how li::before", ".all .card svg", '.tabs button[aria-selected="true"]'):
+        assert any(s.strip().startswith(secici) and "var(--amber)" in s for s in css.splitlines())

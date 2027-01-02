@@ -89,3 +89,25 @@
     .paused * , .paused *::before, .paused *::after { animation-play-state:paused !important; }
   }
   @media (max-width:880px) { .marks button[aria-pressed="true"]::before { transform:scale(1.05); box-shadow:0 0 0 4px rgba(229,178,111,.2); } }
+  /* Sade menü: sayfanın başında kutusuz; kaydırınca yazı okunsun diye hafif zemin gelir. */
+  nav.top { border-color:transparent; background:transparent; -webkit-backdrop-filter:none; backdrop-filter:none; padding-left:6px; padding-right:6px; gap:28px; }
+  nav.top .brand { font-size:1.45rem; }
+  nav.top a.opt { font-size:.92rem; color:#b7cecf; }
+  nav.top a.opt:hover { color:var(--foam); }
+  nav.top #lang-btn { background:transparent; border-color:transparent; font-size:.92rem; color:#b7cecf; }
+  nav.top #lang-btn:hover, nav.top #lang-btn[aria-expanded="true"] { border-color:var(--line); }
+  nav.top.stuck { background:rgba(4,18,26,.9); border-color:rgba(159,189,186,.14); box-shadow:0 8px 24px rgba(0,0,0,.3); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); padding-left:20px; padding-right:12px; }
+  nav .navdl { display:none; }
+  @media (max-width:880px) { nav.top { gap:12px; } nav .navdl { display:inline-flex; font-size:.9rem; color:var(--sail); } }
+
+  /* İkincil renk (amber): seçili olan, sıra numarası ve simge. Ana eylem turkuaz kalır. */
+  .how li::before { border-color:var(--amber); color:var(--amber); }
+  .how li::after { background:linear-gradient(90deg,var(--amber),var(--line)); }
+  .all .card svg { color:var(--amber); background:rgba(229,178,111,.09); }
+  .all li::marker { color:var(--amber); }
+  .card li::before { border-color:var(--amber); color:var(--amber); background:rgba(229,178,111,.12); }
+  .feat h3::before { background:var(--amber); }
+  .pill { background:rgba(229,178,111,.13); box-shadow:inset 0 0 0 1px var(--amber); }
+  .tabs button[aria-selected="true"] { background:rgba(229,178,111,.13); border-color:var(--amber); color:var(--foam); }
+  .tabs.sliding button[aria-selected="true"] { background:transparent; border-color:transparent; color:var(--foam); }
+  .marks button[aria-pressed="true"] span { color:var(--foam); }

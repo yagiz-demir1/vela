@@ -524,7 +524,7 @@ page=f"""<!DOCTYPE html>
 <body>
 <div class="progress" aria-hidden="true"></div>
 <nav class="wrap top"><span class="brand"><img src="logo.svg" alt="">Velmast</span>
-    {T('a','navh','History','Tarih','Geschichte',' class="opt" href="#history"')}{T('a','navf','Features','Özellikler','Funktionen',' class="opt" href="#features"')}{T('a','navs','Setup','Kurulum','Einrichtung',' class="opt" href="#setup"')}{NAV}{LANG}</nav>
+    {T('a','navh','History','Tarih','Geschichte',' class="opt" href="#history"')}{T('a','navf','Features','Özellikler','Funktionen',' class="opt" href="#features"')}{T('a','navs','Setup','Kurulum','Einrichtung',' class="opt" href="#setup"')}{T('a','navd','Download','İndir','Laden',' class="navdl" href="/download"')}{NAV}{LANG}</nav>
 <div class="hero">
   <div class="field" aria-hidden="true"><i></i><i></i></div>
   {STARS}
