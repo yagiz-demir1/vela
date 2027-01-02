@@ -28,7 +28,8 @@ const SIGNALS = {
   heikin_ashi: cross('kapanis', 'acilis'),
   chandelier: { rule: 'kanal', upper: 'short', lower: 'long' },
   chande_kroll: { rule: 'kanal', upper: 'short', lower: 'long' },
-  ...named(['macd', 'macd_dema', 'ppo', 'pvo', 'trix', 'tsi', 'kst', 'klinger', 'rvi'], (name) => cross(name, 'signal')),
+  macd_dema: cross('macd', 'signal'),
+  ...named(['macd', 'ppo', 'pvo', 'trix', 'tsi', 'kst', 'klinger', 'rvi'], (name) => cross(name, 'signal')),
   ...named(['stochastic', 'stoch_rsi', 'stoch_yavas', 'kdj'], () => cross('k', 'd')),
   fisher: cross('fisher', 'trigger'),
   pmo: cross('pmo', 'sinyal'),
@@ -105,10 +106,19 @@ export function turns(sides, rule) {
 }
 
 const DAY = 86400;
-const SPAN = { '1h': 3600, '2h': 7200, '4h': 14400, '1d': DAY, '1w': 7 * DAY, '1mo': 31 * DAY };
+const SPAN = { '1h': 3600, '2h': 7200, '4h': 14400 };
+
+/** Mumun bittiği an. Haftalık ve aylık mumun tarihi dönemin son işlem günüdür: bitiş takvimden bulunur. */
+function periodEnd(time, timeframe) {
+  const day = new Date(time * 1000);
+  const [year, month, date] = [day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()];
+  if (timeframe === '1mo') return Date.UTC(year, month + 1, 1) / 1000;
+  if (timeframe === '1w') return Date.UTC(year, month, date + 7 - (day.getUTCDay() + 6) % 7) / 1000; // sonraki pazartesi
+  return time + (SPAN[timeframe] ?? DAY);
+}
 
 /** Son mum kapanmamış olabilir mi? Mumun süresi dolana kadar evet sayılır (`now` ve `time` saniye). */
-export const mayBeOpen = (time, timeframe, now = Date.now() / 1000) => now < time + (SPAN[timeframe] ?? DAY);
+export const mayBeOpen = (time, timeframe, now = Date.now() / 1000) => now < periodEnd(time, timeframe);
 
 /** İşaretin yanında göstergenin kısa adı; grafikte tek gösterge işaret veriyorsa yazılmaz. */
 export const shortName = (def) => def.name.toUpperCase().replaceAll('_', ' ');

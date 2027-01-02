@@ -334,7 +334,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     const slot = columnWidth / Math.max(1, list.length);
     list.forEach((shape, order) => {
       const end = width - 2 - order * slot; // çubuklar sağ kenardan sola uzar
-      const full = slot - 6;
+      const full = slot - Math.min(6, slot / 4); // çok profilde boşluk da daralır, çubuk eksiye düşmez
       shape.column = { left: end - slot, right: end };
       context.save();
       context.globalAlpha = shape.source.opacity ?? 1;
