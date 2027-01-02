@@ -46,6 +46,20 @@ def test_replay_steps_forward_and_back_and_shows_only_past_candles(started):
     assert app.problems == []
 
 
+def test_screen_stays_where_the_day_was_picked(started):
+    """Seçilen mum tıklanan yerde kalır: mavi bölümün sol kenarı o noktadadır."""
+    app = started
+    app.page.mouse.move(5, 5)
+    settle(app)
+    date = app.page.inner_text("#tekrar-tarihi")
+    app.page.mouse.move(*at(app, 390, 150))
+    app.page.mouse.move(*at(app, 400, 150))
+    closes = app.page.evaluate("async () => (await (await fetch('/api/candles?symbol=THYAO.IS')).json()).candles"
+                               ".map((c) => c.close)")
+    shown = app.page.inner_text("#mum-bilgisi").replace(".", "").replace(",", ".")
+    assert date and f"{closes[int(replay(app)) - 1]:.2f}" in shown
+
+
 def test_replay_plays_by_itself_and_pauses(started):
     app = started
     start = int(replay(app))

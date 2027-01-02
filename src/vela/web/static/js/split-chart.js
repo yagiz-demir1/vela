@@ -42,6 +42,7 @@ export function setupSplitChart({ main, mainSeries, settings, pickSymbol, onMain
   let loaded = ''; // gelen mumların kimliği
   let request = 0;
   let message = '';
+  let moving = false;
 
   const symbol = () => (state.bySymbol.has(choice.symbol) ? choice.symbol : state.symbol);
   const info = () => state.bySymbol.get(symbol());
@@ -113,7 +114,7 @@ export function setupSplitChart({ main, mainSeries, settings, pickSymbol, onMain
     chart.subscribeCrosshairMove((param) => {
       const bar = param.time === undefined ? undefined : barAtTime(bars, param.time) ?? undefined;
       legend(bar);
-      if (param.sourceEvent) follow(param, series, bars, main, mainSeries(), state.bars);
+      if (fromMouse(param)) follow(param, series, bars, main, mainSeries(), state.bars);
     });
   }
 
@@ -124,6 +125,9 @@ export function setupSplitChart({ main, mainSeries, settings, pickSymbol, onMain
     series.priceScale().applyOptions({ mode: scaleMode() });
   }
 
+  // Fare grafikten çıkınca olayda `sourceEvent` olmaz ama nokta da yoktur; `moving`: olayı biz ürettik.
+  const fromMouse = (param) => !moving && Boolean(param.sourceEvent || !param.point);
+
   /** Bir grafikte gezen imleci ötekinin aynı anına koyar; sembol aynıysa fiyatı da aynıdır. */
   function follow(param, from, fromBars, target, targetSeries, targetBars) {
     const inside = param.time !== undefined && param.time <= (fromBars.at(-1)?.time ?? 0); // gelecek tarihlerde mum yok
@@ -132,7 +136,9 @@ export function setupSplitChart({ main, mainSeries, settings, pickSymbol, onMain
     if (target === main) onMainTime(bar?.time);
     else legend(bar ?? undefined);
     if (!bar) {
+      moving = true;
       target.clearCrosshairPosition();
+      moving = false;
       return;
     }
     const same = symbol() === state.symbol && !param.paneIndex && param.point;
@@ -192,7 +198,7 @@ export function setupSplitChart({ main, mainSeries, settings, pickSymbol, onMain
     update();
   });
   main.subscribeCrosshairMove((param) => {
-    if (chart && choice.open && param.sourceEvent) follow(param, mainSeries(), state.bars, chart, series, bars);
+    if (chart && choice.open && fromMouse(param)) follow(param, mainSeries(), state.bars, chart, series, bars);
   });
 
   return {

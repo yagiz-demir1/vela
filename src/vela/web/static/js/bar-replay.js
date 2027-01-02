@@ -71,13 +71,18 @@ export function setupBarReplay({ chart, onBars, setTimes }) {
     refresh?.();
   }
 
+  /** Kütüphane ekranı son dolu muma göre tutar: mumlar kısalınca görünüm kaymasın diye aralık geri konur. */
+  function refill(after = () => {}) {
+    const range = chart.timeScale().getVisibleLogicalRange();
+    onBars();
+    after();
+    if (range) chart.timeScale().setVisibleLogicalRange((state.allBars && keepInView(range, state.bars.length - 1)) || range);
+  }
+
   function show(count) {
     const all = state.allBars;
     state.bars = all.slice(0, clampCount(count, all.length));
-    onBars();
-    const range = chart.timeScale().getVisibleLogicalRange();
-    const moved = range && keepInView(range, state.bars.length - 1);
-    if (moved) chart.timeScale().setVisibleLogicalRange(moved);
+    refill();
     if (state.bars.length >= all.length) pause();
     else render();
   }
@@ -100,8 +105,7 @@ export function setupBarReplay({ chart, onBars, setTimes }) {
     state.allBars = null;
     if (all && redraw) {
       state.bars = all;
-      onBars();
-      setTimes([]);
+      refill(() => setTimes([]));
     }
     render();
   }

@@ -34,6 +34,7 @@ def test_crosshair_moves_in_both_charts(app):
     app.page.click("#ekrani-bol")
     ready(app, "THYAO.IS/1w")
     settle(app)
+    last = app.page.inner_text("#mum-bilgisi")
     before = app.page.inner_text("#ikinci-grafik .mum-bilgisi")
     app.page.mouse.move(*at(app, 60, 120))
     app.page.mouse.move(*at(app, 70, 130))
@@ -45,6 +46,9 @@ def test_crosshair_moves_in_both_charts(app):
     app.page.mouse.move(box["x"] + 70, box["y"] + 160)
     app._wait("(old) => document.getElementById('mum-bilgisi').innerText !== old", main, 10_000,
               "İmleç ana grafikte gezmedi")
+    app.page.mouse.move(box["x"] - 5, box["y"] - 30)  # fare grafikten çıktı: öteki grafikte de imleç kalmaz
+    app._wait("(old) => document.getElementById('mum-bilgisi').innerText === old", last, 10_000,
+              "İmleç ana grafikte asılı kaldı")
     assert app.problems == []
 
 
