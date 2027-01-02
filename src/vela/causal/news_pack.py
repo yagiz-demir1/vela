@@ -38,7 +38,7 @@ from vela.data.gdelt_titles import Headline
 WARM_UP = news_day.WINDOW
 FARTHEST = 60  # olağan gün aranırken en çok bu kadar geri gidilir
 A_YEAR = 40
-RULE = 2  # borsa ve sektör olayının seçim kuralı; değişince okunmamış günler (`news_verdicts.UNTIL` sonrası) yeniden seçilir
+RULE = 3  # borsa ve sektör olayının seçim kuralı; değişince okunmamış günler (`news_verdicts.UNTIL` sonrası) yeniden seçilir
 REREAD = 30  # en çok bu kadar gün geriden
 WORKERS = 4
 _SYMBOL = re.compile(r"\^?[A-Za-z0-9=_-]+(?:\.[A-Za-z0-9=_-]+)*")
