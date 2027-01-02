@@ -170,7 +170,7 @@ def test_width_is_optional():
 # --- 07.12: Fibonacci türleri ve hacim profili ---------------------------------------------------------
 
 FIB_AND_VOLUME = [("fib-uzatma", 3), ("fib-kanal", 3), ("fib-zaman", 2), ("fib-yelpaze", 2),
-                  ("hacim-aralik", 2), ("hacim-capa", 1)]
+                  ("hacim-aralik", 2), ("hacim-capa", 1), ("pozisyon", 3)]
 
 
 @pytest.mark.parametrize("kind, count", FIB_AND_VOLUME)

@@ -35,7 +35,8 @@ DEFAULT_PATH = Path("veri") / "cizimler.json"
 POINT_COUNTS = {"trend": 2, "yatay": 1, "fib": 2, "olcum": 2, "dikdortgen": 2, "kanal": 3, "metin": 1,
                 "isin": 2, "uzatilmis": 2, "yatay-isin": 1, "dikey": 1,
                 "fib-uzatma": 3, "fib-kanal": 3, "fib-zaman": 2, "fib-yelpaze": 2,
-                "hacim-aralik": 2, "hacim-capa": 1}
+                "hacim-aralik": 2, "hacim-capa": 1,
+                "pozisyon": 3}
 FIELDS = {"id", "type", "color", "points", "text", "width", "style", "opacity", "rows", "side"}
 WIDTHS = (1, 2, 3, 4)
 STYLES = ("duz", "kesik", "noktali")

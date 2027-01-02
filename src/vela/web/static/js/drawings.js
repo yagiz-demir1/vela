@@ -19,7 +19,7 @@
 
 import {
   timeToLogical, logicalToTime, logicalToX, hitTest, fibLevels, measure, channelLines, snapToBar, extendSegment,
-  fibExtensionLevels, fibChannelLines, fibTimeZones, fibFanPrices, volumeProfile,
+  fibExtensionLevels, fibChannelLines, fibTimeZones, fibFanPrices, volumeProfile, positionPlan,
 } from './drawing-geometry.js';
 import { fetchDrawings, saveDrawings } from './api.js';
 import { t, locale } from './i18n.js';
@@ -39,6 +39,7 @@ const TOOLS = {
   fib: { points: 2, color: '#b3b3b3' },
   olcum: { points: 2, color: '#26a69a' },
   dikdortgen: { points: 2, color: '#9c27b0' },
+  pozisyon: { points: 3, color: '#d6d6d6' }, // giriş, hedef, stop
   metin: { points: 1, color: '#d6d6d6' },
   isin: { points: 2, color: '#2962ff' },
   uzatilmis: { points: 2, color: '#2962ff' },
@@ -87,6 +88,7 @@ export function dashPattern(style, width) {
 
 const ratioFormat = new Intl.NumberFormat(locale(), { maximumFractionDigits: 3 });
 const percentFormat = new Intl.NumberFormat(locale(), { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const oneDecimal = new Intl.NumberFormat(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const volumeFormat = new Intl.NumberFormat(locale(), { notation: 'compact', maximumFractionDigits: 1 });
 const measureContext = document.createElement('canvas').getContext('2d');
 
@@ -239,6 +241,14 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
       shape.segment = extendSegment(points[0], points[1], { back: type === 'uzatilmis', forward: true });
     }
     if (type === 'olcum') shape.info = measure(drawing.points[0], drawing.points[1], barsBetween(drawing.points[0], drawing.points[1]));
+    if (type === 'pozisyon') {
+      const [entry, target, stop] = drawing.points;
+      const xs = points.map((point) => point.x);
+      const ys = points.map((point) => point.y);
+      const left = Math.min(...xs);
+      shape.area = { left, right: Math.max(...xs, left + 60), top: Math.min(...ys), bottom: Math.max(...ys) };
+      shape.plan = positionPlan(entry.price, target.price, stop?.price);
+    }
     if (type === 'metin') shape.box = textBox(drawing.text ?? '', points[0]);
     shape.type = type;
     return shape;
@@ -378,6 +388,28 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     let y = above;
     for (let hit = blocked(y); hit.length; hit = blocked(y)) y = Math.max(...hit.map((row) => row.bottom)) + 17;
     return y;
+  }
+
+  /** Giriş / hedef / stop kutusu: kazanç alanı yeşil, risk alanı kırmızı; yazılar kutunun solunda. */
+  function drawPosition(context, shape) {
+    const [entry, target, stop] = shape.points;
+    const [entryPoint, targetPoint, stopPoint] = shape.source.points;
+    const { left, right } = shape.area;
+    const { gain, loss, ratio } = shape.plan;
+    const band = (point, color, text) => {
+      context.fillStyle = withAlpha(color, 0.18);
+      context.fillRect(left, Math.min(entry.y, point.y), right - left, Math.abs(point.y - entry.y));
+      context.strokeStyle = color;
+      line(context, { x: left, y: point.y }, { x: right, y: point.y });
+      label(context, text, left - 4, point.y + 5, '#ffffff', withAlpha(color, 0.85), true);
+    };
+    band(target, UP_COLOR, `Hedef ${formatPrice(targetPoint.price)} · +${percentFormat.format(gain)}`);
+    if (stop) band(stop, DOWN_COLOR, `Stop ${formatPrice(stopPoint.price)} · ${percentFormat.format(loss)}`);
+    context.strokeStyle = shape.color;
+    line(context, { x: left, y: entry.y }, { x: right, y: entry.y });
+    const price = formatPrice(entryPoint.price);
+    const text = ratio === null ? `Giriş ${price}` : `Giriş ${price} · kazanç / risk ${oneDecimal.format(ratio)}`;
+    label(context, text, left - 4, entry.y + 5, '#ffffff', 'rgba(60, 60, 60, 0.9)', true);
   }
 
   function drawShape(context, shape, width, height) {
@@ -525,6 +557,9 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
         }
         break;
       }
+      case 'pozisyon':
+        drawPosition(context, shape);
+        break;
       case 'metin':
         context.font = FONT;
         context.fillStyle = shape.color;

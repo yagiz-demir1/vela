@@ -436,6 +436,28 @@ def test_fib_menu_offers_five_types_and_each_is_drawn(app):
     assert app.problems == []
 
 
+def test_position_tool_takes_entry_target_stop_and_is_dragged_by_its_box(app):
+    """G-2350: üç tıklama (giriş, hedef, stop) bir kutu çizer; içinden tutulup taşınır, yeniden açılınca yerindedir."""
+    app.open()
+    wait_count(app, 0)
+    pick(app, "pozisyon")
+    click(app, 400, 220)
+    click(app, 600, 120)
+    wait_count(app, 0)
+    click(app, 600, 260)
+    wait_count(app, 1)
+    [drawing] = saved(app, count=1)
+    entry, target, stop = (point["price"] for point in drawing["points"])
+    assert drawing["type"] == "pozisyon" and stop < entry < target
+    app.page.keyboard.press("Escape")
+    drag(app, (500, 180), (500, 200))
+    app._wait("""async (old) => (await (await fetch('/api/drawings?symbol=THYAO.IS')).json())
+              .drawings[0].points[0].price < old""", entry, 10_000, "Kutu taşınmadı")
+    app.open()
+    wait_count(app, 1)
+    assert app.problems == []
+
+
 def candles(app):
     return app.page.evaluate("async () => (await (await fetch('/api/candles?symbol=THYAO.IS')).json()).candles")
 
