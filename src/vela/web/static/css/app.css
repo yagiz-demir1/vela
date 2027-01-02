@@ -3164,7 +3164,8 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
 body[data-alan="uzun"] .ust > .dugme[id^="sayfa-"] { display: none; }
 body[data-alan="uzun"] .ust .marka { margin-right: 10px; }
 @media (max-width: 1340px) { .alan-secimi button { padding-inline: 5px; font-size: 12px; } } /* üst çubuk tek satırda kalsın */
-@media (min-width: 701px) and (max-width: 1260px) { body:not([data-alan="uzun"]) .ust .marka { font-size: 0; } } /* G-2326: Velmast yazısı yalnız Strateji'nin sekmeleri sığmayınca logoya iner */
+@media (min-width: 701px) and (max-width: 1260px) { body:not([data-alan="uzun"]) .ust .marka { font-size: 0; } }
+@media (min-width: 701px) and (max-width: 1340px) { :root:lang(de) body:not([data-alan="uzun"]) .ust .marka { font-size: 0; } } /* Almanca sekmeler daha uzun */ /* G-2326: Velmast yazısı yalnız Strateji'nin sekmeleri sığmayınca logoya iner */
 @media (max-width: 640px) { .ust .uzun-sekmeleri:not([hidden]) { order: 4; flex: 1 0 100%; } } /* telefonda ad, alan seçimi ve Ayarlar üstte; sekmeler altta */
 .sepet-ayarlari { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .sepet-dugmeleri { display: flex; gap: 8px; margin-left: auto; }
