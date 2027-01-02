@@ -151,6 +151,16 @@ def test_value_and_price_check_use_the_traded_price_not_the_dividend_adjusted_on
     split = {"AAPL": [{"date": "2024-01-03", "type": "bolunme", "ratio": 2.0}]}  # son kapanıştan sonra
     row = _row(_view(split, frames, para="USD"), "AAPL")
     assert (row["adet"], row["fiyat"], row["deger"]) == (2, 50, 100)
+    _buy("2024-01-03", "AAPL", 1, 25)  # 4:1 bölünme günü, o günün kapanışı yokken
+    split["AAPL"][0]["ratio"] = 4.0
+    assert _row(_view(split, frames, para="USD"), "AAPL")["notlar"] == []
+
+
+def test_price_of_a_target_not_bought_yet_is_on_todays_split_scale():
+    baskets.save_basket("B", "kendi", [{"sembol": "AAPL", "pay": 50}, {"sembol": "SXR8.DE", "pay": 50}])
+    _buy("2022-06-01", "SXR8.DE", 1, 50)
+    frames = {**FRAMES, "AAPL": _flat(("2022-01-03", 25.0)).assign(raw_close=100.0)}  # son kapanıştan sonra 4:1 bölünme
+    assert _row(_view(frames=frames, sepet="B", para="USD"), "AAPL")["birim_deger"] == 25
 
 
 def test_empty_answer_of_the_source_is_not_stored_as_no_events(tmp_path):

@@ -113,6 +113,21 @@ def test_value_typed_while_saving_is_kept(app):
     assert page.input_value("#takip-adet") == "9" and cells(page, "AAPL")[1] == "4"
 
 
+def test_deleting_the_edited_record_returns_the_form_to_adding(app):
+    buy("2025-07-01", "AAPL", 4, 100)
+    page = open_holdings(app)
+    held = []
+    page.route("**/api/trades/*", lambda route: held.append(route))
+    page.click("#takip-islemleri tbody button:has-text('Düzenle')")
+    page.locator("#takip-islemleri tbody button").nth(1).click()
+    page.locator("#takip-islemleri tbody button").nth(1).click()
+    page.wait_for_function("() => document.getElementById('takip-kaydet').disabled")
+    page.fill("#takip-adet", "9")
+    held[0].continue_()
+    page.wait_for_function("() => document.getElementById('takip-kaydet').textContent === 'Ekle'")
+    assert page.is_hidden("#takip-vazgec") and trades.load_trades() == {}
+
+
 def test_page_fits_the_phone(app):
     buy("2024-05-02", "AAPL", 10, 100)
     page = open_holdings(app)

@@ -109,7 +109,7 @@ function tradeTable(answer) {
     const remove = element('button', 'secenek', 'Sil');
     edit.type = remove.type = 'button';
     edit.addEventListener('click', () => fillForm(row));
-    remove.addEventListener('click', () => { if (confirmFirst(remove, 'Silinsin mi?')) change(() => deleteTrade(row.kimlik), row.kimlik); });
+    remove.addEventListener('click', () => { if (confirmFirst(remove, 'Silinsin mi?')) change(async () => { await deleteTrade(row.kimlik); state.typed = false; }, row.kimlik); });
     actions.append(edit, remove);
     line.append(assetCell(row.sembol), element('td', '', isoDay(row.tarih)), element('td', '', row.yon === 'al' ? 'Alım' : 'Satım'), element('td', '', units(row.adet)),
       element('td', '', `${price(row.fiyat)} ${unitOf(row.sembol)}`), element('td', 'soluk', row.masraf ? price(row.masraf) : '–'), actions);
