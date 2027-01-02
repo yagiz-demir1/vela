@@ -102,7 +102,10 @@ def test_target_basket_shows_missing_and_extra_assets():
     shares = {row["sembol"]: (row["pay"], row["hedef"]) for row in found["varliklar"]}
     assert shares == {"AAPL": (pytest.approx(0.3), 0), "SXR8.DE": (pytest.approx(0.7), 0.6), "MSFT": (0, 0.4)}
     assert _row(found, "MSFT")["yeni"] == pytest.approx(100 * 240 / 250) and _row(found, "AAPL")["fark"] == pytest.approx(0.3)
-    assert all(row["hedef"] is None for row in _view(sepet="Yok")["varliklar"])
+    frames = {**FRAMES, "MSFT": FRAMES["AAPL"]}
+    wanted = _row(_view(frames=frames, sepet="Dengeli", yeni_para=100), "MSFT")
+    assert (wanted["adet"], wanted["birim_deger"], wanted["kazanc"]) == (0, pytest.approx(150), 0)  # kaç adet edeceği yazılsın
+    assert [(row["sembol"], row["hedef"]) for row in _view(sepet="Yok")["varliklar"]] == [("AAPL", None), ("SXR8.DE", None)]
 
 
 def test_unreadable_price_is_named_and_stops_the_shares():

@@ -208,6 +208,9 @@ export const fetchBasketRisk = (basket) => sendJson('POST', '/api/baskets/risk',
 export const fetchBasketHistory = (basket) => sendJson('POST', '/api/baskets/history', basket); // G-2318
 export const saveBasket = (name, basket) => sendJson('PUT', `/api/baskets/${encodeURIComponent(name)}`, basket);
 export const deleteBasket = (name) => sendJson('DELETE', `/api/baskets/${encodeURIComponent(name)}`);
+export const fetchHoldings = (request) => sendJson('POST', '/api/holdings', request); // G-2323: Takip
+export const saveTrade = (trade, key = null) => sendJson(key ? 'PUT' : 'POST', key ? `/api/trades/${encodeURIComponent(key)}` : '/api/trades', trade);
+export const deleteTrade = (key) => sendJson('DELETE', `/api/trades/${encodeURIComponent(key)}`);
 export const deleteWatchlist = (name) => sendJson('DELETE', `/api/watchlists/${encodeURIComponent(name)}`);
 
 // G-108: Python stratejisini bir listenin bütün sembollerinde test eder.

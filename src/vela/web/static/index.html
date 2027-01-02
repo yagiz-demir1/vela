@@ -25,6 +25,7 @@
   <nav id="uzun-sekmeleri" class="uzun-sekmeleri" aria-label="Uzun Vade" hidden>
     <button type="button" id="sayfa-sepet" class="sekme" aria-pressed="false">Sepet</button>
     <button type="button" id="sayfa-sepet-gecmisi" class="sekme" aria-pressed="false">Geçmiş</button>
+    <button type="button" id="sayfa-takip" class="sekme" aria-pressed="false">Takip</button>
   </nav>
   <div id="sembol-arama" class="arama-yeri">
   <label class="arama">
@@ -970,6 +971,42 @@
       <p id="sepet-gecmisi-donem" class="soluk-not"></p>
       <div id="sepet-gecmisi-bolumler"></div>
     </div>
+  </div>
+</section>
+
+<section id="takip" class="arastirma atolye-sayfasi" aria-label="Takip" hidden>
+  <div class="arastirma-ust">
+    <div class="yontem-satiri"><span class="soluk">Hedef paylar</span><div id="takip-sepetleri" role="group" aria-label="Hedef paylar"></div></div>
+    <div class="ayar-baslat">
+      <div class="sepet-ayarlari">
+        <label class="alan-etiketi">Para birimi <select id="takip-para" class="kucuk-kontrol"><option value="EUR">Avro</option><option value="USD">Dolar</option><option value="TRY">TL</option></select></label>
+        <label class="alan-etiketi">Bu ay yatıracağın <input id="takip-yeni" class="kucuk-kontrol sayi" type="number" min="0" step="any"></label>
+        <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">Yeni para yalnız hedefinin altında kalanlara dağıtılır: satış yapmadan hedefe yaklaşılır. Velmast emir göndermez.</span></span>
+      </div>
+    </div>
+  </div>
+  <div class="aday-kolonu">
+    <p id="takip-durum" class="durum-satiri" role="status"></p>
+    <div id="takip-sonuc" hidden>
+      <div id="takip-ozet" class="buyuk-rakamlar"></div>
+      <p id="takip-notlar" class="soluk-not"></p>
+      <div id="takip-varliklar" class="tablo-cercevesi"></div>
+    </div>
+    <section class="sepet-bolumu">
+      <h3>Alım ve satımların <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">Aracı kurumunda yaptığın işlemleri buraya yazarsın. Adet ve fiyat o günkü gibi yazılır; sonraki bölünme kendiliğinden hesaba katılır.</span></span></h3>
+      <form id="takip-formu" class="takip-formu" autocomplete="off">
+        <label>Tarih <input id="takip-gun" class="kucuk-kontrol" type="date" required></label>
+        <label class="takip-sembol">Varlık <span class="sembol-oneri-kutusu"><input id="takip-sembol" class="kucuk-kontrol" placeholder="Hisse ya da fon" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="takip-oneriler" required><span id="takip-oneriler" class="sembol-onerileri" role="listbox" hidden></span></span></label>
+        <label>İşlem <select id="takip-yon" class="kucuk-kontrol"><option value="al">Alım</option><option value="sat">Satım</option></select></label>
+        <label>Adet <input id="takip-adet" class="kucuk-kontrol sayi" type="number" min="0" step="any" required></label>
+        <label><span>Fiyat <span id="takip-birim" class="soluk"></span></span> <input id="takip-fiyat" class="kucuk-kontrol sayi" type="number" min="0" step="any" required></label>
+        <label>Masraf <input id="takip-masraf" class="kucuk-kontrol sayi" type="number" min="0" step="any" placeholder="0"></label>
+        <button type="submit" id="takip-kaydet" class="dugme birincil">Ekle</button>
+        <button type="button" id="takip-vazgec" class="dugme" hidden>Vazgeç</button>
+      </form>
+      <p id="takip-form-durum" class="durum-satiri" role="status"></p>
+      <div id="takip-islemleri" class="tablo-cercevesi"></div>
+    </section>
   </div>
 </section>
 

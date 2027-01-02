@@ -17,5 +17,10 @@ export function chooseCurrency(value) {
   try { localStorage.setItem(KEY, value); } catch { /* saklama kapalı */ }
 }
 
+/** Sayfanın bu bilgisayarda hatırlanan seçimleri; yoksa ya da bozuksa boş. */
+export function savedChoices(key) {
+  try { return JSON.parse(localStorage.getItem(key)) ?? {}; } catch { return {}; }
+}
+
 /** 12345.6, EUR → "12.346 €". */
 export const money = (value, currency) => value.toLocaleString(locale(), { style: 'currency', currency, maximumFractionDigits: 0 });

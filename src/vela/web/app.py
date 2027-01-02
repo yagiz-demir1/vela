@@ -58,7 +58,6 @@ import vela.indicators.builtin  # noqa: F401  (yerleşik göstergeler kayıt sis
 from vela.indicators.coverage import roll_short_note
 from vela import site_mode
 from vela.ai_link import server as ai_link
-from vela.data.corporate_actions import get_corporate_actions
 from vela.data.history import DEFAULT_START, EARLY_MISSING, EARLY_STARTS, EarlyYears, history_start, lacks_early_years
 from vela.data.loader import forget_latest_day, needs_final_close
 from vela.data.quality import clean_prices
@@ -581,16 +580,13 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     register_exam_routes(app, results_db=results_db, engine=engine, batch=batch_test, check_own_page=check_own_page)  # G-2020
     register_portfolio_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
                               runner=research_runner, prefetch=prefetch_daily)  # 07.12: portföy testi ve korelasyon
-    register_holdings_routes(app, read_daily=read_daily, check_own_page=check_own_page, prefetch=prefetch_daily,
-                             events_of=lambda symbol: get_corporate_actions(
-                                 symbol, source=events_source, cache_dir=Path(store_root) / "olaylar" if store_root is not None else None)["events"])
+    register_holdings_routes(app, read_daily=read_daily, check_own_page=check_own_page, prefetch=prefetch_daily, events_source=events_source, store_root=store_root)
     register_factor_routes(app, read_daily=read_daily, results_db=results_db, check_own_page=check_own_page,
                            prefetch=prefetch_daily,
                            last_period=lambda symbol, day: fundamentals_pit.last_period(symbol, day, fundamentals_cache),
                            ratio_inputs=lambda symbol, frame, ratio: fundamentals_pit.ratio_inputs(  # G-871
                                symbol, frame, ratio, fundamentals_cache, _catalog_currency(symbol), read_fx))  # G-390: finansal orana göre sıralanan hisse portföyü
-    register_score_routes(app, read_daily=read_daily, check_own_page=check_own_page,
-                          prefetch=prefetch_daily)  # G-931: teknik temel puanlama
+    register_score_routes(app, read_daily=read_daily, check_own_page=check_own_page, prefetch=prefetch_daily)  # G-931: teknik temel puanlama
     register_history_routes(app, results_db=results_db, check_own_page=check_own_page)
     register_quote_routes(app, read_daily=read_daily, prefetch=prefetch_daily)
     register_market_routes(app, read_daily=read_daily, prefetch=prefetch_daily)  # 06.12: piyasa özeti

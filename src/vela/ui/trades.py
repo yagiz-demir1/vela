@@ -65,7 +65,7 @@ def in_order(trades: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
     return dict(sorted(trades.items(), key=lambda item: (item[1]["tarih"], SIDES.index(item[1]["yon"]))))
 
 
-def checked(trade: dict[str, Any], kept: dict[str, Any] | None = None, today: date | None = None) -> dict[str, Any]:
+def checked(trade: dict[str, Any], kept: dict[str, Any] | None = None) -> dict[str, Any]:
     """Formdan gelen kayıt; hatalıysa nedenini söyleyen ValueError. `kept`: düzenlenen kaydın eski hali."""
     day, symbol = trade["tarih"], trade["sembol"]
     try:
@@ -74,7 +74,7 @@ def checked(trade: dict[str, Any], kept: dict[str, Any] | None = None, today: da
         right = False
     if not right or day < FIRST_DAY:
         raise ValueError("Geçerli bir tarih yaz.")
-    if day > (today or date.today()).isoformat():
+    if day > date.today().isoformat():
         raise ValueError("Tarih bugünden sonra olamaz.")
     table = load_symbols()
     kind = dict(zip(table["symbol"], table["asset_class"])).get(symbol)

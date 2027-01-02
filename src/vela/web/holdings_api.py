@@ -2,6 +2,7 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
+from pathlib import Path
 from typing import Any, Callable, Literal
 
 import pandas as pd
@@ -9,6 +10,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
 
 from vela.data.chart_currency import rate_on
+from vela.data.corporate_actions import get_corporate_actions
 from vela.engine import holdings
 from vela.research.basket_history import ENDED_DAYS, closes_of
 from vela.ui import baskets, trades
@@ -41,18 +43,18 @@ def _asset(symbol: str, rows: list[dict], currency: str, read_daily: Callable[[s
     """Tek varlık: bugünkü adet ve değer, para giriş çıkışları (`currency` ile)."""
     notes = []
     try:
-        events = events_of(symbol)
+        events = events_of(symbol) if rows else []
     except Exception:  # kaynağa ulaşılamadı: fiyatla hesap sürer, ekranda yazar
         events = []
         notes.append("olay")
     splits = _splits(events)
     moves = holdings.signed_units(rows, splits)
     units = sum(change for _, change in moves)
-    units = 0.0 if abs(units) < 1e-9 * max(1.0, *(abs(change) for _, change in moves)) else units
+    units = 0.0 if abs(units) < 1e-9 * max([1.0, *(abs(change) for _, change in moves)]) else units
     closes, factor = closes_of(symbol, currency, read_daily)
 
     def rates(days: list[str]) -> list[float]:
-        return [1.0] * len(days) if factor is None else list(rate_on(factor, pd.DatetimeIndex(days)))
+        return [1.0] * len(days) if factor is None or not days else list(rate_on(factor, pd.DatetimeIndex(days)))
 
     last_day = closes.index[-1]
     today = rates([last_day.date().isoformat()])[0]
@@ -101,17 +103,19 @@ def holdings_view(body: HoldingsRequest, read_daily: Callable[[str], pd.DataFram
     by_symbol: dict[str, list[dict]] = {}
     for row in stored.values():
         by_symbol.setdefault(row["sembol"], []).append(row)
+    targets = _targets(body.sepet)
+    wanted = [*by_symbol, *(symbol for symbol in targets if by_symbol and symbol not in by_symbol)]  # alınmamış hedefin yalnız fiyatı
 
     def one(symbol: str) -> dict | str:
         try:
-            return _asset(symbol, by_symbol[symbol], body.para, read_daily, events_of)
+            return _asset(symbol, by_symbol.get(symbol, []), body.para, read_daily, events_of)
         except Exception as error:
             return str(error) if isinstance(error, ValueError) else f"{symbol}: fiyat okunamadı."
 
     with ThreadPoolExecutor(4) as pool:
-        answers = dict(zip(by_symbol, pool.map(one, by_symbol)))
+        answers = dict(zip(wanted, pool.map(one, wanted)))
     found = [answer for answer in answers.values() if isinstance(answer, dict)]
-    failed = [{"sembol": symbol, "neden": answer} for symbol, answer in answers.items() if isinstance(answer, str)]
+    failed = [{"sembol": symbol, "neden": answer} for symbol, answer in answers.items() if isinstance(answer, str) and symbol in by_symbol]
     rows = {row["sembol"]: row for row in found}
     newest = max((row["gun"] for row in found), default=None)
     for row in found:
@@ -119,8 +123,7 @@ def holdings_view(body: HoldingsRequest, read_daily: Callable[[str], pd.DataFram
             row["notlar"].append("bayat")
     total = sum(row["deger"] for row in found)
     flows = sorted(flow for row in found for flow in row.pop("akis"))
-    targets = _targets(body.sepet)
-    compared = bool(targets) and not failed and total + max(body.yeni_para, 0) > 0
+    compared = bool(targets and by_symbol) and not failed and total + max(body.yeni_para, 0) > 0
     if compared:
         names = [*targets, *(symbol for symbol in rows if symbol not in targets and rows[symbol]["deger"] > 0)]
         values = pd.Series({symbol: rows[symbol]["deger"] if symbol in rows else 0.0 for symbol in names})
@@ -144,13 +147,18 @@ def holdings_view(body: HoldingsRequest, read_daily: Callable[[str], pd.DataFram
             "islemler": [{"kimlik": key, **row} for key, row in reversed(stored.items())]}
 
 
-def register_holdings_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], events_of: Events, check_own_page: Callable,
+def register_holdings_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], check_own_page: Callable, store_root=None,
+                             events_source: Callable[[str], dict[str, Any]] | None = None,
                              prefetch: Callable[[list[str]], None] = lambda symbols: None) -> None:
     own_page = [Depends(check_own_page)]
+    cache_dir = Path(store_root) / "olaylar" if store_root is not None else None  # grafikteki olaylarla ortak kayıt
+
+    def events_of(symbol: str) -> list[dict[str, Any]]:
+        return get_corporate_actions(symbol, source=events_source, cache_dir=cache_dir, kinds=("hisse", "fon"))["events"]
 
     @app.post("/api/holdings", dependencies=own_page)
     def get_holdings(body: HoldingsRequest) -> dict:
-        prefetch([*{row["sembol"] for row in trades.load_trades().values()}, "EURUSD=X", "USDTRY=X"])
+        prefetch([*{*(row["sembol"] for row in trades.load_trades().values()), *_targets(body.sepet)}, "EURUSD=X", "USDTRY=X"])
         return holdings_view(body, read_daily, events_of)
 
     def check_held(trade: dict[str, Any], key: str | None) -> None:
