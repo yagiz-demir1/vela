@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import {
-  UP_COLOR, DOWN_COLOR, bandFill, cleanExtras, coloredPoints, colorModes, compactLook, fillPair, levelsOf, levelsText,
+  UP_COLOR, DOWN_COLOR, bandFill, chartDef, cleanExtras, coloredPoints, colorModes, compactLook, eventMarkers, fillPair, zoneBoxes, levelsOf, levelsText,
   lineLook, parseLevels, readPreset, rowColors, usesOwnColor, withAlpha, writePreset,
 } from '../../src/vela/web/static/js/indicator-style.js';
 
@@ -107,11 +107,11 @@ test('bant dolgusu: her mum aralığı bir dörtgen, üst çizgi alta inince öt
   assert.deepEqual(fills, ['yesil', 'kirmizi']);
 });
 
-test('G-1580: boşluk noktayla çizilir, sayım ve yapı kendi rengindedir, çizgi türü sonradan değişebilir', () => {
+test('G-1580: boşluk kendi rengindedir, sayım ve yapı kendi rengindedir, çizgi türü sonradan değişebilir', () => {
   const gap = { name: 'deger_boslugu', outputs: ['boga_ust', 'boga_alt', 'ayi_ust', 'ayi_alt'], display: 'fiyat' };
-  assert.strictEqual(lineLook(gap, null, 'boga_ust', 0).lineStyle, 'daire');
+  assert.strictEqual(lineLook(gap, null, 'boga_ust', 0).color, UP_COLOR); // G-2346: nokta yerine arası boyanır
   assert.strictEqual(lineLook(gap, null, 'ayi_alt', 3).color, DOWN_COLOR);
-  assert.strictEqual(lineLook(gap, { boga_ust: { lineStyle: '0' } }, 'boga_ust', 0).lineStyle, '0');
+  assert.strictEqual(lineLook(gap, { boga_ust: { lineStyle: '2' } }, 'boga_ust', 0).lineStyle, '2');
   const structure = { name: 'piyasa_yapisi', outputs: ['yapi', 'kirilim'], display: 'panel', levels: [0] };
   const look = lineLook(structure, null, 'yapi', 0);
   assert.deepStrictEqual(rowColors([{ yapi: 1 }, { yapi: -1 }], 'yapi', look, [], [0]), [UP_COLOR, DOWN_COLOR]);
@@ -128,4 +128,26 @@ test('G-1690: seviye üstü panik kırmızıdır; uyumsuzluk iki yönde, VWAP ba
   const mama = { name: 'mama', outputs: ['mama', 'fama'], display: 'fiyat' };
   assert.deepStrictEqual(rowColors([{ mama: 10, fama: 9 }, { mama: 8, fama: 9 }], 'fama', lineLook(mama, null, 'fama', 1)),
     [UP_COLOR, DOWN_COLOR]); // MAMA üstte: yükseliş
+});
+
+test('G-2344: puanların yalnız toplamı çizilir, parçası ayardan açılır ve kapalılığı gibi açıklığı da saklanır', () => {
+  const score = { name: 'ekosistem', outputs: ['toplam', 'hacim'], display: 'panel' };
+  assert.deepStrictEqual(score.outputs.map((col, i) => lineLook(score, null, col, i).hidden), [false, true]);
+  const saved = compactLook(score, { ...lineLook(score, null, 'hacim', 1), hidden: false }, 'hacim', 1);
+  assert.strictEqual(saved.hidden, false);
+  assert.strictEqual(lineLook(score, { hacim: saved }, 'hacim', 1).hidden, false);
+});
+
+test('G-2345: olay göstergesi panel açmaz; aynı mumdaki olaylar tek noktadır, gizlenen çıkmaz', () => {
+  assert.strictEqual(chartDef({ name: 'likidite_avi', display: 'panel' }).display, 'isaret');
+  assert.strictEqual(chartDef({ name: 'rsi', display: 'panel' }).display, 'panel');
+  const rows = [{ time: 1, yutan_ayi: 1, kayan_yildiz: 1 }, { time: 2, yutan_ayi: 0 }, { time: 3, harami_ayi: 1 }];
+  const marks = eventMarkers(rows, 'ayi_mum', (col) => col === 'harami_ayi', (col) => col);
+  assert.deepStrictEqual(marks.map(({ time, text, position }) => [time, text, position]), [[1, 'yutan_ayi + kayan_yildiz', 'aboveBar']]);
+  assert.strictEqual(eventMarkers(rows, 'ayi_mum', () => false, (col) => col, false)[0].text, undefined);
+});
+
+test('G-2346: sınırları değişen bölge yeni kutudur, boşlukta kesilir', () => {
+  const rows = [[5, 4], [5, 4], [6, 4], [undefined, 4], [6, 4]].map(([u, a]) => ({ u, a }));
+  assert.deepStrictEqual(zoneBoxes(rows, 'u', 'a').map(({ from, to, top }) => [from, to, top]), [[0, 1, 5], [2, 2, 6], [4, 4, 6]]);
 });

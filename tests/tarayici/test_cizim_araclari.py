@@ -436,6 +436,28 @@ def test_fib_menu_offers_five_types_and_each_is_drawn(app):
     assert app.problems == []
 
 
+def test_position_tool_takes_entry_target_stop_and_is_dragged_by_its_box(app):
+    """G-2350: üç tıklama (giriş, hedef, stop) bir kutu çizer; içinden tutulup taşınır, yeniden açılınca yerindedir."""
+    app.open()
+    wait_count(app, 0)
+    pick(app, "pozisyon")
+    click(app, 400, 220)
+    click(app, 600, 120)
+    wait_count(app, 0)
+    click(app, 600, 260)
+    wait_count(app, 1)
+    [drawing] = saved(app, count=1)
+    entry, target, stop = (point["price"] for point in drawing["points"])
+    assert drawing["type"] == "pozisyon" and stop < entry < target
+    app.page.keyboard.press("Escape")
+    drag(app, (500, 180), (500, 200))
+    app._wait("""async (old) => (await (await fetch('/api/drawings?symbol=THYAO.IS')).json())
+              .drawings[0].points[0].price < old""", entry, 10_000, "Kutu taşınmadı")
+    app.open()
+    wait_count(app, 1)
+    assert app.problems == []
+
+
 def candles(app):
     return app.page.evaluate("async () => (await (await fetch('/api/candles?symbol=THYAO.IS')).json()).candles")
 
@@ -708,6 +730,44 @@ def test_volume_profile_goes_back_to_the_left(app):
     wait_count(app, 1)
     app.page.click("[data-profil-yonu=sag]")
     wait_saved(app, lambda d: d[0].get("side") == "sag", 1)
+    app.page.click("[data-profil-yonu=sol]")
+    wait_saved(app, lambda d: "side" not in d[0], 1)
+    assert app.problems == []
+
+
+def test_volume_profile_moves_to_the_right_of_the_last_candle(app):
+    """G-2340, yalnız çapalı profil: çubuklar son mumun sağındaki boşlukta durur, mumların üstünde çubuk kalmaz; yenilemede yeri korunur."""
+    app.open()
+    pick(app, "hacim-aralik")
+    click(app, 300, 250)
+    click(app, 600, 260)
+    wait_count(app, 1)
+    assert app.page.locator("[data-profil-yonu]:visible").count() == 2  # sabit aralıkta bu yer yok
+    app.page.keyboard.press("Delete")
+    wait_count(app, 0)
+    pick(app, "hacim-capa")
+    click(app, 300, 250)
+    wait_count(app, 1)
+    width = app.page.evaluate("() => document.querySelector('#grafik canvas').clientWidth")
+    app.page.wait_for_timeout(300)  # profil çizilsin
+    before, over_candles = bar_pixels(app, width - 25), bar_pixels(app, 330)
+    assert over_candles > 0
+    app.page.click("[data-profil-yonu=son]")
+    [drawing] = wait_saved(app, lambda d: d[0].get("side") == "son", 1)
+    for _ in range(2):
+        app._wait("(id) => JSON.parse(document.getElementById('grafik').dataset.hacimProfilleri)[id]?.yon === 'son'",
+                  drawing["id"], 10_000, "Profil son mumun sağına taşınmadı")
+        app.page.wait_for_timeout(300)
+        assert bar_pixels(app, 330) < over_candles / 4
+        assert bar_pixels(app, width - 25) > max(before + 100, 2 * bar_pixels(app, width - 150))  # sağdan mumlara doğru uzar
+        app.page.reload()
+        app.wait_until_ready()
+
+    # Çubuklara tıklamak profili seçer.
+    app.page.wait_for_timeout(300)
+    click(app, width - 130, app.page.locator("#grafik").bounding_box()["height"] * 0.45)
+    app._wait("(id) => document.getElementById('grafik').dataset.seciliCizim === id", drawing["id"], 5_000,
+              "Çubuklara tıklayınca profil seçilmedi")
     app.page.click("[data-profil-yonu=sol]")
     wait_saved(app, lambda d: "side" not in d[0], 1)
     assert app.problems == []

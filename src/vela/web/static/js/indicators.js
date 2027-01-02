@@ -94,6 +94,9 @@ export const LINE_WIDTHS = [1, 1.5, 2, 3, 4];
 const DEFAULT_WIDTH = 1.5;
 const HEX = /^#[0-9a-f]{6}$/i;
 
+/** Çubuk olarak çizilen çıktılar. */
+export const isHistogram = (output) => /^hist(ogram|_|$)/.test(output);
+
 const PARAM_LABELS = {
   window: 'Uzunluk', fast: 'Hızlı', slow: 'Yavaş', signal: 'Sinyal', k: 'Çarpan',
   d: 'D uzunluğu', atr_window: 'ATR uzunluğu', mult: 'Çarpan',
@@ -144,6 +147,13 @@ const PARAM_LABELS_BY_INDICATOR = {
   elder_impulse: { window: 'Ortalama uzunluğu' },
   ortalama_uzaklik: { window: 'Ortalama uzunluğu' },
   kredi_istahi: { window: 'Ortalama uzunluğu' },
+  tott: { band: 'Bant (%)' }, // G-2349
+  trend_magic: { window: 'CCI uzunluğu' },
+  coral: { vfactor: 'Yumuşatma (0–1)' },
+  sott: { window: 'Stokastik uzunluğu', smooth: 'Düzeltme' },
+  ters_fisher_rsi: { window: 'RSI uzunluğu', smooth: 'Düzeltme' },
+  rmi: { lag: 'Momentum (mum)' },
+  waddah: { window: 'Bollinger uzunluğu', mult: 'Duyarlılık' },
   bakir_altin: { window: 'Ortalama uzunluğu' },
 };
 
@@ -187,8 +197,7 @@ export const freeColor = (used) => PALETTE.find((color) => !used.includes(color)
 
 /** Çıktının çizgi rengi ve kalınlığı: geçerli stil varsa o, yoksa varsayılan. */
 export function outputStyle(def, style, output, index) {
-  const isHistogram = output === 'hist' || output === 'histogram';
-  const fallback = { color: isHistogram ? HISTOGRAM_COLOR : PALETTE[index % PALETTE.length], lineWidth: DEFAULT_WIDTH };
+  const fallback = { color: isHistogram(output) ? HISTOGRAM_COLOR : PALETTE[index % PALETTE.length], lineWidth: DEFAULT_WIDTH };
   const own = style && typeof style === 'object' ? style[output] : null;
   if (!own || typeof own !== 'object') return fallback;
   return {
@@ -302,6 +311,17 @@ const OUTPUT_LABELS_BY_INDICATOR = {
   bosluk: { bosluk: 'Boşluk %' },
   dar_mum: { nr7: 'NR7', ic_mum: 'İç mum', dis_mum: 'Dış mum' },
   halftrend: { halftrend: 'HalfTrend' },
+  // G-2349: sekizinci paket
+  alphatrend: { alphatrend: 'AlphaTrend', onceki: '2 mum önceki' },
+  pmax: { pmax: 'PMax', ortalama: 'Ortalama' },
+  tott: { ust: 'Üst OTT', alt: 'Alt OTT', ortalama: 'Ortalama' },
+  trend_magic: { trend_magic: 'Trend Magic' },
+  ssl: { yukari: 'Yukarı', asagi: 'Aşağı' },
+  range_filter: { filtre: 'Filtre', ust: 'Üst', alt: 'Alt' },
+  gauss_kanali: { orta: 'Orta', ust: 'Üst', alt: 'Alt' },
+  coral: { coral: 'Coral' },
+  ters_fisher_rsi: { ters_fisher_rsi: 'Ters Fisher' },
+  waddah: { hist_yukari: 'Yukarı', hist_asagi: 'Aşağı', patlama: 'Patlama çizgisi', olu_bolge: 'Ölü bölge' },
   elder_impulse: { elder_impulse: 'Yön (1/0/−1)' },
   ortalama_uzaklik: { ortalama_uzaklik: 'Uzaklık %' },
   seri: { seri: 'Mum sayısı' },

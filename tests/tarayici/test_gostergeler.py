@@ -646,3 +646,103 @@ def test_name_with_a_parenthesis_is_translated_on_the_chart(app):
     app.page.wait_for_function(
         "() => document.querySelector('#gosterge-listesi .etiket')?.textContent.trim() === 'Order block (5)'")
     assert app.problems == []
+
+
+def test_buy_sell_marks_and_shading_are_chosen_in_the_settings(app):
+    """G-2341, G-2342: varsayılan kapalı; ayarlardan açılır, saklanır, gizlenince ve sembol değişince işaretler izler."""
+    app.open()
+    count = "() => Number(document.getElementById('grafik').dataset.alSat || 0)"
+    pick(app, "t3")
+    app.page.wait_for_function("() => /\\d/.test(document.querySelector('#gosterge-listesi .degerler').innerText)")
+    assert app.page.evaluate(count) == 0
+    app.page.click('button[data-ayar="t3"]')
+    assert not app.page.is_checked("#gosterge-ayar-alsat") and not app.page.is_checked("#gosterge-ayar-alan")
+    app.page.check("#gosterge-ayar-alsat")
+    app.page.check("#gosterge-ayar-alan")
+    app.page.click("#gosterge-ayar-tamam")
+    app.page.wait_for_function(f"() => ({count})() > 3")
+    saved = saved_indicators(app)[0]
+    assert saved["signals"] is True and saved["shade"] is True
+    app.page.reload()
+    app.wait_until_ready()
+    app.page.wait_for_function(f"() => ({count})() > 3")
+    app.page.click('button[data-goster="t3"]')
+    app.page.wait_for_function(f"() => ({count})() === 0")
+    app.page.click('button[data-goster="t3"]')
+    app.page.wait_for_function(f"() => ({count})() > 3")
+    app.page.click("#grafik-ayarlari-dugmesi")
+    app.page.select_option("#grafik-turu", "cizgi")  # ana seri değişir, işaretler yenisine geçer
+    app.page.keyboard.press("Escape")
+    app.page.wait_for_function(f"() => ({count})() > 3")
+    app.page.click('button[data-kaldir="t3"]')
+    app.page.wait_for_function(f"() => ({count})() === 0")
+    pick(app, "atr")  # yön vermeyen göstergede seçenek yok
+    app.page.click('button[data-ayar="atr"]')
+    assert app.page.locator("#gosterge-ayar-alsat").count() == 0
+    assert app.problems == []
+
+
+def test_events_are_marks_on_the_candles_and_scores_show_only_the_total(app):
+    """G-2344, G-2345, G-2346: olay göstergesi alt panel açmaz, puanın parçaları kapalı gelir, bölge boyanır."""
+    app.open()
+    for name in ("ayi_mum", "deger_boslugu", "ekosistem"):
+        pick(app, name)
+    app.page.wait_for_function("() => document.getElementById('grafik').dataset.bolmeSayisi === '2'")
+    app.page.wait_for_function("() => Number(document.getElementById('grafik').dataset.olaylar) > 0")
+    app.page.wait_for_function("() => document.querySelectorAll('#gosterge-listesi .gosterge-satiri').length === 3"
+                               " && [...document.querySelectorAll('#gosterge-listesi .degerler')].every((el) => el.innerText.trim())")
+    score = app.page.locator('#gosterge-listesi .gosterge-satiri', has=app.page.locator('[data-ayar="ekosistem"]'))
+    assert score.locator(".degerler span").count() == 1
+    app.page.click('button[data-ayar="ekosistem"]')
+    app.page.check(f'{DIALOG} input[data-gorunur="rsi"]')
+    app.page.click("#gosterge-ayar-tamam")
+    app.page.wait_for_function("() => document.querySelector('[data-ayar=\"ekosistem\"]').closest('.gosterge-satiri')"
+                               ".querySelectorAll('.degerler span').length === 2")
+    app.page.click('button[data-goster="ayi_mum"]')
+    app.page.wait_for_function("() => Number(document.getElementById('grafik').dataset.olaylar) === 0")
+    assert app.problems == []
+
+
+def test_signal_strip_is_a_row_per_indicator_and_leaves_the_candles_clean(app):
+    """G-2348: varsayılan kapalı; açılınca her gösterge bir satır olur, mumlara işaret konmaz, seçim saklanır."""
+    app.open()
+    rows = "() => Number(document.getElementById('grafik').dataset.serit || 0)"
+    for name in ("most", "t3"):
+        pick(app, name)
+        app.page.click(f'button[data-ayar="{name}"]')
+        assert not app.page.is_checked("#gosterge-ayar-serit")
+        app.page.check("#gosterge-ayar-serit")
+        app.page.click("#gosterge-ayar-tamam")
+    app.page.wait_for_function(f"() => ({rows})() === 2")
+    assert app.page.evaluate("() => document.getElementById('grafik').dataset.alSat") == "0"
+    app.page.reload()
+    app.wait_until_ready()
+    app.page.wait_for_function(f"() => ({rows})() === 2")
+    app.page.click('button[data-kaldir="t3"]')
+    app.page.wait_for_function(f"() => ({rows})() === 1")
+    assert [item.get("strip") for item in saved_indicators(app)] == [True]
+    assert app.problems == []
+
+
+def test_eighth_indicator_pack_is_in_the_menu_draws_and_gives_signals(app):
+    """G-2349: 12 gösterge menüde ve koşul formunda; hepsinin AL / SAT ayarı vardır, çizilir."""
+    pack = {"alphatrend", "pmax", "tott", "sott", "trend_magic", "ssl", "range_filter", "gauss_kanali", "coral",
+            "ters_fisher_rsi", "rmi", "waddah"}
+    app.open()
+    shown = app.page.evaluate("""async () => {
+        const { CHART_ONLY_INDICATORS } = await import('/static/js/indicators.js');
+        const { INDICATOR_GROUPS } = await import('/static/js/indicator-panel.js');
+        const { signalRule } = await import('/static/js/indicator-signals.js');
+        return INDICATOR_GROUPS.flatMap(([, names]) => names).filter((name) => !CHART_ONLY_INDICATORS.has(name) && signalRule(name));
+    }""")
+    assert pack <= set(shown)
+    for name in ("alphatrend", "gauss_kanali", "range_filter", "waddah", "rmi"):
+        pick(app, name)
+    app.page.wait_for_function(
+        "() => [...document.querySelectorAll('#gosterge-listesi .degerler')].length === 5"
+        " && [...document.querySelectorAll('#gosterge-listesi .degerler')].every((el) => /\\d/.test(el.innerText))")
+    app.page.click('button[data-ayar="waddah"]')
+    app.page.check("#gosterge-ayar-alsat")
+    app.page.click("#gosterge-ayar-tamam")
+    app.page.wait_for_function("() => Number(document.getElementById('grafik').dataset.alSat) > 0")
+    assert app.problems == []

@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import {
   barStep, timeToLogical, logicalToTime, distanceToSegment, hitTest, extendSegment,
+  positionPlan,
 } from '../../src/vela/web/static/js/drawing-geometry.js';
 
 const DAY = 86400;
@@ -261,4 +262,22 @@ test('logicalToX: kesirli sıra iki mumun arasına düşer (kütüphane kesirli 
   assert.strictEqual(logicalToX(scale, 5.25), 142);
   assert.strictEqual(logicalToX(scale, -1.5), 88);
   assert.strictEqual(logicalToX({ logicalToCoordinate: () => null }, 5.5), null);
+});
+
+test('positionPlan: kazanç, risk ve oran; hedef ve stop aynı taraftaysa oran yok (G-2350)', () => {
+  const long = positionPlan(100, 118, 94);
+  assert.ok(Math.abs(long.gain - 0.18) < 1e-12 && Math.abs(long.loss + 0.06) < 1e-12 && Math.abs(long.ratio - 3) < 1e-12);
+  const short = positionPlan(100, 90, 105); // düşüşe işlem: hedefe giden yol yine kazançtır
+  assert.ok(Math.abs(short.gain - 0.1) < 1e-12 && Math.abs(short.loss + 0.05) < 1e-12 && Math.abs(short.ratio - 2) < 1e-12);
+  assert.strictEqual(positionPlan(100, 118, 105).ratio, null);
+  assert.strictEqual(positionPlan(100, 118, 100).ratio, null); // stop girişte: sıfıra bölme yok
+  assert.strictEqual(positionPlan(100, 118).ratio, null); // üçüncü nokta henüz yok
+});
+
+test('hitTest: giriş / hedef / stop kutusunun içi gövdedir (G-2350)', () => {
+  const shapes = [{ id: 'p', type: 'pozisyon', area: { left: 100, right: 260, top: 100, bottom: 240 },
+    points: [{ x: 100, y: 200 }, { x: 260, y: 100 }, { x: 250, y: 240 }] }];
+  assert.deepStrictEqual(hitTest(shapes, 150, 150, 6), { id: 'p', part: 'body' });
+  assert.deepStrictEqual(hitTest(shapes, 250, 240, 6), { id: 'p', part: 2 });
+  assert.strictEqual(hitTest(shapes, 150, 300, 6), null);
 });

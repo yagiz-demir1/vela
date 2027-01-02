@@ -284,11 +284,12 @@ export function setupEvents({ chart, host, toggle, worldToggle, onWorldMissing, 
   }
   loadWorldEvents();
   return {
+    show: update, // G-2351: aynı sembol, başka mumlar
     async load(symbol, bars) {
       const mine = ++request;
+      if (symbol !== lastSymbol) data = null;
+      update(bars);
       if (symbol !== lastSymbol) {
-        data = null;
-        update(bars);
         lastSymbol = symbol;
         try {
           const result = await fetchEvents(symbol);
@@ -298,8 +299,8 @@ export function setupEvents({ chart, host, toggle, worldToggle, onWorldMissing, 
           if (mine !== request) return;
           data = null; // işaretler olmadan grafik çalışmaya devam eder
         }
+        update(lastBars); // beklerken tekrar oynatma başlamış olabilir
       }
-      update(bars);
       loadWorldEvents();
     },
   };

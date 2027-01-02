@@ -109,7 +109,7 @@ function hitShape(shape, x, y, tolerance) {
     const onLine = shape.segments.some(([c, d]) => distanceToSegment(x, y, c.x, c.y, d.x, d.y) <= tolerance);
     return onLine ? 'body' : null;
   }
-  if (shape.type === 'hacim-aralik' || shape.type === 'hacim-capa') {
+  if (shape.area || shape.type === 'hacim-aralik' || shape.type === 'hacim-capa') {
     const area = shape.area;
     const inside = area && x >= area.left - tolerance && x <= area.right + tolerance
       && y >= area.top - tolerance && y <= area.bottom + tolerance;
@@ -147,6 +147,21 @@ export const FIB_RATIOS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
 /** Fibonacci düzeltme seviyeleri: oran 0 ikinci noktanın, 1 ilk noktanın fiyatı. */
 export function fibLevels(price0, price1) {
   return FIB_RATIOS.map((ratio) => ({ ratio, price: ratio === 0 ? price1 : ratio === 1 ? price0 : price1 + (price0 - price1) * ratio }));
+}
+
+/**
+ * Giriş / hedef / stop (G-2350): hedefe ve stopa uzaklık (girişe göre oran) ile kazanç / risk. Stop hedefle aynı
+ * taraftaysa, girişin üstündeyse ya da henüz konmadıysa oran null'dır.
+ */
+export function positionPlan(entry, target, stop) {
+  const gain = Math.abs(target - entry) / entry;
+  if (stop === undefined) return { gain, loss: null, ratio: null };
+  const opposite = (target - entry) * (stop - entry) < 0;
+  return {
+    gain,
+    loss: -Math.abs(entry - stop) / entry,
+    ratio: opposite ? Math.abs(target - entry) / Math.abs(entry - stop) : null,
+  };
 }
 
 /** Ölçüm: fiyat farkı, ilk fiyata göre yüzde, mum sayısı (pozitif). */

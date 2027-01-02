@@ -1,13 +1,12 @@
 // Göstergenin görünümü (G-1435…G-1438): yöne göre renk, histogram renkleri, bant dolgusu, çizgi türü, seviyeler ve
 // "varsayılanım" kaydı. Buradaki hesaplar sayfaya dokunmaz; grafiğe `indicator-panel.js` uygular.
 
-import { HISTOGRAM_COLOR, outputStyle } from './indicators.js';
+import { HISTOGRAM_COLOR, isHistogram, outputStyle } from './indicators.js';
 
 export const UP_COLOR = '#1fae63';
 export const DOWN_COLOR = '#f23645';
 export const MAX_PANELS = 6; // alt panel sınırı (eskiden 3)
 const HEX = /^#[0-9a-f]{6}$/i;
-const isHistogram = (output) => output === 'hist' || output === 'histogram';
 
 /** Çizgi türü kodu → adı. Kodlar kütüphanenin LineStyle değerleri; `daire` mum başına nokta çizer. */
 export const LINE_STYLES = [['0', 'Düz'], ['1', 'Noktalı'], ['2', 'Kesikli'], ['daire', 'Daireler']];
@@ -24,12 +23,13 @@ export const PRICE_SOURCES = [
 const slope = (output) => ({ [output]: { mode: 'yon', lineWidth: 2 } });
 const zones = (output) => ({ [output]: { mode: 'seviye' } });
 const pair = (rising, falling) => ({ [rising]: { color: UP_COLOR }, [falling]: { color: DOWN_COLOR } });
-// Boşluk kapanınca çizgi kesilir: nokta, değeri olmayan mumları birbirine bağlamaz (G-1580).
-const dots = (color) => ({ color, lineStyle: 'daire' });
+const zoneEdges = { ...pair('boga_ust', 'ayi_ust'), ...pair('boga_alt', 'ayi_alt') }; // arası boyanır (zoneFill, G-2346)
 const aboveZero = { mode: 'seviye', color: DOWN_COLOR }; // tek seviye (0): üstünde yeşil, altında kırmızı
 const valueArea = { color: '#2962ff', lineStyle: '2' };
 const divergence = { ...pair('boga', 'ayi'), gizli_boga: { color: UP_COLOR, lineStyle: '1' }, gizli_ayi: { color: DOWN_COLOR, lineStyle: '1' } };
 const signed = { hist: { mode: 'isaret' } };
+
+const onlyTotal = (...parts) => Object.fromEntries(parts.map((part) => [part, { hidden: true }])); // G-2344: parçalar ayardan açılır
 
 /** Bilinen göstergelerin fabrika görünümü; burada olmayan çizgi eskisi gibi tek renktir. */
 const LOOKS = {
@@ -53,13 +53,26 @@ const LOOKS = {
   fraktal: { ust: { color: DOWN_COLOR, lineStyle: '1' }, alt: { color: UP_COLOR, lineStyle: '1' } },
   alligator: { cene: { color: '#2962ff' }, dis: { color: DOWN_COLOR }, dudak: { color: UP_COLOR } },
   goreli_hacim: { goreli_hacim: { mode: 'seviye' } },
+  // G-2349
+  alphatrend: { alphatrend: { color: '#2962ff', lineWidth: 2 }, onceki: { color: '#f5a623', lineWidth: 2 } },
+  pmax: { pmax: { mode: 'cikti:ortalama', lineWidth: 2 }, ortalama: { color: HISTOGRAM_COLOR } },
+  tott: { ust: { color: UP_COLOR }, alt: { color: DOWN_COLOR }, ortalama: { color: '#2962ff', lineWidth: 2 } },
+  trend_magic: { trend_magic: { mode: 'fiyat', lineWidth: 3 } },
+  ssl: { yukari: { color: UP_COLOR, lineWidth: 2 }, asagi: { color: DOWN_COLOR, lineWidth: 2 } },
+  range_filter: { ...slope('filtre'), ust: { color: HISTOGRAM_COLOR }, alt: { color: HISTOGRAM_COLOR } },
+  gauss_kanali: { ...slope('orta'), ust: { color: HISTOGRAM_COLOR }, alt: { color: HISTOGRAM_COLOR } },
+  coral: { coral: { mode: 'yon', lineWidth: 3 } },
+  sott: { k: { color: '#2962ff', lineWidth: 2 }, ott: { color: '#f5a623', lineWidth: 2 } },
+  ters_fisher_rsi: zones('ters_fisher_rsi'),
+  rmi: zones('rmi'),
+  waddah: { ...pair('hist_yukari', 'hist_asagi'), patlama: { color: '#f5a623', lineWidth: 2 }, olu_bolge: { color: HISTOGRAM_COLOR } },
   // G-1580…1582
   chande_kroll: pair('long', 'short'),
   td_sayim: pair('yukselis', 'dusus'),
   qqe: { stop: { mode: 'cikti:qqe' } },
   heikin_ashi: { acilis: { mode: 'cikti:kapanis', lineWidth: 2 } },
   onceki_donem: { yuksek: { color: DOWN_COLOR }, dusuk: { color: UP_COLOR }, kapanis: { color: HISTOGRAM_COLOR, lineStyle: '1' } },
-  deger_boslugu: { boga_ust: dots(UP_COLOR), boga_alt: dots(UP_COLOR), ayi_ust: dots(DOWN_COLOR), ayi_alt: dots(DOWN_COLOR) },
+  deger_boslugu: zoneEdges,
   piyasa_yapisi: { yapi: aboveZero, kirilim: { color: HISTOGRAM_COLOR } },
   mevsimsellik: { mevsimsellik: aboveZero },
   // G-1690…1692
@@ -69,19 +82,59 @@ const LOOKS = {
   rsi_uyumsuzluk: divergence,
   macd_uyumsuzluk: divergence,
   likidite_avi: pair('boga', 'ayi'),
-  emir_blogu: { boga_ust: dots(UP_COLOR), boga_alt: dots(UP_COLOR), ayi_ust: dots(DOWN_COLOR), ayi_alt: dots(DOWN_COLOR) },
+  emir_blogu: zoneEdges,
   mama: { fama: { mode: 'cikti:mama', lineWidth: 2 } }, // MAMA üstteyse yeşil
   hacim_seviyeleri: { poc: { color: DOWN_COLOR, lineWidth: 2 }, ust: valueArea, alt: valueArea },
   camarilla: { r4: { color: DOWN_COLOR }, r3: { color: DOWN_COLOR, lineStyle: '2' }, s3: { color: UP_COLOR, lineStyle: '2' },
     s4: { color: UP_COLOR } },
   cpr: { pivot: { color: HISTOGRAM_COLOR, lineStyle: '1' } },
+  ekosistem: onlyTotal('ortalama', 'hacim', 'macd_mom', 'rsi', 'bollinger'),
+  puan_sistemi: onlyTotal('osilator', 'ortalama', 'ichimoku', 'hacim', 'mum'),
 };
+
+// G-2345: arada bir 1 olan göstergeler alt panelde çizgi değil, fiyat mumunda nokta olur. [çıktı, yön: 1 altta yeşil,
+// -1 üstte kırmızı, 0 üstte gri]. Listede olmayan çıktı (toplam) çizilmez.
+const both = [['boga', 1], ['ayi', -1]];
+const EVENTS = {
+  boga_mum: ['sabah_yildizi', 'cekic', 'harami', 'harami_doji', 'beyaz_asker', 'yutan_boga'].map((name) => [name, 1]),
+  ayi_mum: ['yutan_ayi', 'kayan_yildiz', 'aksam_yildizi', 'harami_ayi', 'uc_karga'].map((name) => [name, -1]),
+  pozitif_uyumsuzluk: ['rsi', 'cci', 'mfi', 'macd', 'di', 'karma', 'obv', 'ult', 'mo'].map((name) => [name, 1]),
+  trend_kirilimi: [['dusen_kirdi', 1], ['yukselen_kirdi', -1]],
+  oto_trend_kirilimi: [['yukari_kirdi', 1], ['asagi_kirdi', -1]],
+  rsi_uyumsuzluk: [...both, ['gizli_boga', 1], ['gizli_ayi', -1]],
+  macd_uyumsuzluk: [...both, ['gizli_boga', 1], ['gizli_ayi', -1]],
+  likidite_avi: both,
+  dar_mum: [['nr7', 0], ['ic_mum', 0], ['dis_mum', 0]],
+};
+
+/** Mum üstünde nokta olarak gösterilen çıktılar; olmayan göstergede null. */
+export const eventOutputs = (name) => EVENTS[name] ?? null;
+
+/** Sunucudan gelen tanımın grafikteki yeri: olay göstergesi alt panel açmaz. */
+export const chartDef = (def) => (EVENTS[def.name] && !def.custom ? { ...def, display: 'isaret' } : def);
+
+/** G-2345: olayların işaretleri; aynı mumdakiler tek noktada toplanır. `labelOf(çıktı)`: görünen adı. */
+export function eventMarkers(rows, name, hidden, labelOf, withText = true) {
+  const colors = { 1: UP_COLOR, '-1': DOWN_COLOR, 0: HISTOGRAM_COLOR };
+  return rows.flatMap((row) => [1, -1, 0].flatMap((side) => {
+    const found = EVENTS[name].filter(([output, way]) => way === side && row[output] === 1 && !hidden(output));
+    if (!found.length) return [];
+    return [{ time: row.time, position: side > 0 ? 'belowBar' : 'aboveBar', shape: 'circle', size: 0.7, color: colors[side],
+      ...(withText ? { text: found.map(([output]) => labelOf(output)).join(' + ') } : {}) }];
+  }));
+}
+
+// G-2346: fiyat bölgeleri; sınır çizgileri yerine arası boyanır. [üst, alt, renk]
+const sides = [['boga_ust', 'boga_alt', UP_COLOR], ['ayi_ust', 'ayi_alt', DOWN_COLOR]];
+const ZONES = { deger_boslugu: sides, emir_blogu: sides };
+export const zonePairs = (name) => ZONES[name] ?? null;
 
 /** Arası boyanan çizgi çiftleri: [üst, alt]. Bantlar orta çizginin, Ichimoku bulutu üstteki çizginin rengini alır. */
 const FILLS = {
   bollinger: ['upper', 'lower'], keltner: ['upper', 'lower'], donchian: ['upper', 'lower'],
   linreg: ['upper', 'lower'], zarf: ['upper', 'lower'], oto_trend: ['ust', 'alt'], ichimoku: ['senkou_a', 'senkou_b'],
   vwap_bant: ['upper', 'lower'], cpr: ['ust', 'alt'],
+  range_filter: ['ust', 'alt'], gauss_kanali: ['ust', 'alt'], // G-2349
 };
 
 /** Göstergenin boyanabilen çizgi çifti; yoksa null. */
@@ -112,7 +165,7 @@ export function lineLook(def, style, output, index) {
     mode: pick(own.mode, colorModes(def, output), base.mode ?? ''),
     up: hex(own.up, base.up ?? UP_COLOR),
     down: hex(own.down, DOWN_COLOR),
-    hidden: own.hidden === true,
+    hidden: typeof own.hidden === 'boolean' ? own.hidden : base.hidden === true,
   };
 }
 
@@ -209,6 +262,9 @@ export function cleanExtras(def, item) {
     extras.priceSource = item.priceSource;
   }
   if (item?.fill === false) extras.fill = false;
+  if (item?.signals === true) extras.signals = true; // G-2341: AL / SAT işaretleri
+  if (item?.strip === true) extras.strip = true; // G-2348: AL / SAT şeridi
+  if (item?.shade === true) extras.shade = true; // G-2342: fiyatla arası boyalı
   if (['1w', '1mo'].includes(item?.source) && !def.custom) extras.source = item.source;
   return extras;
 }
@@ -239,7 +295,7 @@ export function writePreset(name, preset, storage = globalThis.localStorage) {
 
 /**
  * İki çizginin arasını boyayan katman (Lightweight Charts "series primitive"). `points`: [{time, top, bottom}].
- * Üst çizgi alttakinin altına inerse (Ichimoku) `down` rengiyle boyanır.
+ * Üst çizgi alttakinin altına inerse (Ichimoku) `down` rengiyle boyanır; noktada `rising` varsa renk ondan gelir.
  */
 export function bandFill(chart, series, points, up, down) {
   const draw = (target) => target.useMediaCoordinateSpace(({ context, mediaSize }) => {
@@ -249,7 +305,7 @@ export function bandFill(chart, series, points, up, down) {
       const x = scale.timeToCoordinate(point.time);
       const top = x === null ? null : series.priceToCoordinate(point.top);
       const bottom = x === null ? null : series.priceToCoordinate(point.bottom);
-      const now = top === null || bottom === null ? null : { x, top, bottom, rising: point.top >= point.bottom };
+      const now = top === null || bottom === null ? null : { x, top, bottom, rising: point.rising ?? point.top >= point.bottom };
       if (now && before && now.x >= 0 && before.x <= mediaSize.width) {
         context.fillStyle = now.rising ? up : down;
         context.beginPath();
@@ -261,6 +317,41 @@ export function bandFill(chart, series, points, up, down) {
         context.fill();
       }
       before = now;
+    }
+  });
+  const view = { zOrder: () => 'bottom', renderer: () => ({ draw }) };
+  return { paneViews: () => [view] };
+}
+
+/** Bölge katmanının kutuları: sınırları aynı kalan art arda mumlar tek kutudur. [{from, to, top, bottom}], mum sırasıyla. */
+export function zoneBoxes(rows, top, bottom) {
+  const boxes = [];
+  rows.forEach((row, i) => {
+    if (!Number.isFinite(row[top]) || !Number.isFinite(row[bottom])) return;
+    const last = boxes.at(-1);
+    if (last && last.to === i - 1 && last.top === row[top] && last.bottom === row[bottom]) last.to = i;
+    else boxes.push({ from: i, to: i, top: row[top], bottom: row[bottom] });
+  });
+  return boxes;
+}
+
+/** Fiyat bölgelerini boyayan katman. */
+export function zoneFill(chart, series, boxes, color) {
+  const draw = (target) => target.useMediaCoordinateSpace(({ context, mediaSize }) => {
+    const scale = chart.timeScale();
+    const half = scale.options().barSpacing / 2;
+    for (const box of boxes) {
+      const left = scale.logicalToCoordinate(box.from);
+      const right = scale.logicalToCoordinate(box.to);
+      const top = series.priceToCoordinate(box.top);
+      const bottom = series.priceToCoordinate(box.bottom);
+      if ([left, right, top, bottom].includes(null) || right + half < 0 || left - half > mediaSize.width) continue;
+      const area = [left - half, top, right - left + 2 * half, Math.max(1, bottom - top)];
+      context.fillStyle = withAlpha(color, 0.16);
+      context.fillRect(...area);
+      context.fillStyle = withAlpha(color, 0.6);
+      context.fillRect(area[0], top, area[2], 1);
+      context.fillRect(area[0], top + area[3], area[2], 1);
     }
   });
   const view = { zOrder: () => 'bottom', renderer: () => ({ draw }) };
