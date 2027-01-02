@@ -192,3 +192,25 @@ def test_shares_follow_the_language_of_the_page(app):
     open_page(app)
     app.page.wait_for_selector('tr[data-sembol="AAPL"]')
     assert app.page.inner_text('tr[data-sembol="AAPL"] td:nth-child(4)') == "33.33"
+
+
+def test_save_error_stays_after_a_good_reload(app):
+    baskets.save_basket("Dengeli", "esit", [{"sembol": "AAPL", "pay": 100}])
+    open_page(app)
+    page = app.page
+    page.wait_for_selector('tr[data-sembol="AAPL"]')
+    page.fill("#sepet-adi", "Yazılan")
+    page.route("**/api/baskets", lambda route: route.abort())
+    page.click("#sayfa-sepet-gecmisi")
+    page.click("#sayfa-sepet")
+    page.wait_for_selector('#sepet-durum[data-durum="hata"]')
+    page.route("**/api/baskets/Yaz*", lambda route: route.fulfill(status=400, json={"detail": "Bu ad kullanılıyor."}))
+    page.click("#sepet-kaydet")
+    page.wait_for_function("() => document.getElementById('sepet-durum').textContent === 'Bu ad kullanılıyor.'")
+    page.unroute("**/api/baskets")
+    page.click("#sayfa-sepet-gecmisi")
+    with page.expect_response("**/api/baskets"):
+        page.click("#sayfa-sepet")
+    page.wait_for_timeout(200)
+    assert page.inner_text("#sepet-durum") == "Bu ad kullanılıyor."
+    app.problems.clear()  # beklenen kesik bağlantı ve 400

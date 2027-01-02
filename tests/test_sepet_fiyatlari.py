@@ -85,3 +85,13 @@ def test_compared_fund_with_stale_prices_is_refused():
     days = pd.bdate_range("2024-01-02", "2024-03-29")
     with pytest.raises(ValueError, match="güncel değil"):
         beside("EUNL.DE", "EUR", _reader({"EUNL.DE": _frame(days[:20], [5] * 20)}), days)
+
+
+def test_stale_exchange_rate_is_named_also_on_one_side_of_a_cross_rate():
+    days = pd.bdate_range("2024-01-02", "2024-03-29")
+    fresh, old = _frame(days, [2] * len(days)), _frame(days[:20], [2] * 20)
+    assert len(load(["THYAO.IS"], "EUR", _reader({"THYAO.IS": fresh, "USDTRY=X": fresh, "EURUSD=X": fresh})).closes) == len(days)
+    for stale in ("USDTRY=X", "EURUSD=X"):
+        read = _reader({"THYAO.IS": fresh, "USDTRY=X": fresh, "EURUSD=X": fresh, stale: old})
+        with pytest.raises(ValueError, match=f"{stale} kuru güncel değil"):
+            load(["THYAO.IS"], "EUR", read)
