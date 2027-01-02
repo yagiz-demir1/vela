@@ -197,9 +197,11 @@ def symbol_breakdown(closes: pd.DataFrame, positions: dict[str, pd.Series], memb
             local, moves = (close / rate).to_numpy(dtype=float), fx_moves(rate.to_numpy(dtype=float))
             carried = carried_weights(local, amounts)[1]
             collateral = collateral_gain(amounts, carried, moves)
-            growth = np.maximum(1.0 + carried[:-1] * close.pct_change().to_numpy()[1:] + collateral, 0.0)
+            # batma yerel fiyatla anlaşılır (motordaki gibi); çarpan boştaki para eklenmeden eksi olabilir
+            alive = price_factors(carried[:-1], local[1:] / local[:-1] - 1.0) > 0
+            growth = np.where(alive, 1.0 + carried[:-1] * close.pct_change().to_numpy()[1:] + collateral, 0.0)
         if held_out is not None:
-            held_out.append(Held(symbol, close.index, amounts, _alone(close, amounts, growth, rate)))
+            held_out.append(Held(symbol, close.index, amounts, _alone(close, amounts, np.maximum(growth, 0.0), rate)))
         inside = None if member is None else np.asarray(member(symbol, close.index), dtype=bool)
         if cash is not None:  # al-tut gibi sadece sembolün sayıldığı günlerde
             idle = 1.0 - (carried if symbol in short_interest else np.abs(amounts))
@@ -209,7 +211,7 @@ def symbol_breakdown(closes: pd.DataFrame, positions: dict[str, pd.Series], memb
             if not len(close) == len(rates) == len(closes.index):  # sembolün fiyatı her gün varsa günler zaten aynıdır
                 rates = pd.Series(rates, index=closes.index).reindex(close.index).to_numpy()
             paid = collateral if symbol in short_interest else 0.0  # vadeliyle satışta kur farkı faizin içindedir
-            growth = np.where(growth > 0, growth - paid + idle[:-1] * rates[1:], growth)  # biten sermayeyi faiz geri getirmez
+            growth = np.where(growth > 0 if rate is None else alive, growth - paid + idle[:-1] * rates[1:], growth)  # biten sermayeyi faiz geri getirmez
         open_days = len(close) if inside is None else int((inside | in_position).sum())
         days_held = int(np.count_nonzero(in_position))
         rows.append({"symbol": symbol, "trades": trades,

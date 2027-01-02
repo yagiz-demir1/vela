@@ -126,7 +126,8 @@ def test_results_measured_in_steps_of_the_day_are_not_labelled(kind, currency, r
 @pytest.mark.parametrize("code, stepped", [
     ("unused = emir(stop=5)\nreturn f.close > 1, None", False), ("spot = f.close\nreturn spot > 1, None", False),
     ("config = dict(zaman='acilis')\nreturn f.close > 1, None", False), ("orders = emir(stop=5)\nreturn f.close > 1, None, orders", True),
-    ("return [vadeli(f.close > 1)]", True)])
+    ("first = emir(stop=5)\nsecond = first\nreturn f.close > 1, None, second", True), ("return [vadeli(f.close > 1)]", True),
+    ("make = vadeli\nreturn [make(f.close > 1)]", True)])
 def test_only_orders_and_layers_in_use_count_as_steps(code, stepped):
     body = "@strateji(ad='A')\ndef k(f, g, p):\n    " + code.replace("\n", "\n    ")
     assert (validity.STEPPED in validity.code_reasons(body)) == stepped
@@ -146,9 +147,10 @@ def test_converted_short_result_with_interest_is_labelled(client, db):
     untouched = ({"code": SHORT.replace("kisa", "uzun")}, {"assumptions": {**row["assumptions"], "cash": "none"}},
                  {"assumptions": {**row["assumptions"], "currency": "local"}}, {"app_version": "abc1234 2027-01-03"},
                  {"target": "AKBNK.IS", "assumptions": {**row["assumptions"], "currency": "USD", "shorts": "market"}})  # BIST hissesinde açığa satış yapılmamıştı
-    numbers = [history.record_result(db, {**row, **change}) for change in ({}, *untouched)]
+    positional = {"code": SHORT.replace('ad="A", yon="kisa"', '"A", {}, "kisa"')}
+    numbers = [history.record_result(db, {**row, **change}) for change in ({}, positional, *untouched)]
     rows = {item["id"]: item.get("validity") for item in client.get("/api/history").json()}
-    assert [rows[number] and rows[number]["reasons"] for number in numbers] == [[validity.SHORTS], *[None] * len(untouched)]
+    assert [rows[number] and rows[number]["reasons"] for number in numbers] == [[validity.SHORTS]] * 2 + [*[None] * len(untouched)]
 
 
 def test_history_list_knows_the_steps_of_the_code(client, db):

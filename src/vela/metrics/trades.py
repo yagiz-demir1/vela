@@ -98,22 +98,24 @@ def _gain_parts(prices: np.ndarray, held: np.ndarray, cost_rate, ends: np.ndarra
     size = np.abs(held)
     signs = np.sign(held)
     price_returns = np.nan_to_num(prices[1:] / prices[:-1] - 1.0)
+    collateral = 0.0 if fx is None or held.shape[1] == 1 else collateral_gain(held, held, fx_moves(fx))
     before = np.vstack([np.zeros((1, held.shape[1])), held[:-1]])
     kept = np.sign(before) == signs  # aynı işlem sürüyor: sadece büyüklük değişiminin maliyeti
-    grown = 1.0 + np.sum(held[:-1] * price_returns, axis=1) if growth is None else growth
+    grown = 1.0 + np.sum(held[:-1] * price_returns + collateral, axis=1) if growth is None else growth
     if held.shape[1] > 1:
         before = weights_before_trade(held, price_returns, grown, ends)
     carried = held
     if held.shape[1] == 1 and (held < 0).any():
         before_one, carried_one = carried_weights(prices[:, 0] if fx is None else prices[:, 0] / fx[:, 0], held[:, 0])
         before, carried = before_one[:, None], carried_one[:, None]
+        collateral = 0.0 if fx is None else collateral_gain(held, carried, fx_moves(fx))
     if held.shape[1] == 1:
         before = single_before_trade(held[:, 0], price_returns[:, 0], grown, before[:, 0], ends)[:, None]
     rate = np.broadcast_to(np.asarray(cost_rate, dtype=float), held.shape)
     cost = rate * np.where(kept, np.abs(carried - before), size)
     closing = signs[1:] != signs[:-1]
     cost[:-1] += np.where(closing, rate[1:] * np.abs(before[1:]), 0.0)  # çıkış maliyeti işlemin son gününe yazılır
-    return cost, carried[:-1] * price_returns, carried, 0.0 if fx is None else collateral_gain(held, carried, fx_moves(fx))
+    return cost, carried[:-1] * price_returns, carried, collateral
 
 
 def _net_gains(parts: tuple, held: np.ndarray, days: pd.DatetimeIndex, cash,

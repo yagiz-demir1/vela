@@ -28,6 +28,7 @@ import vela.ui.watchlists as watchlists
 from vela.engine.multi_strategy import (HIGH_CORRELATION, combine_weights, normalize_allocation, return_correlation,
                                         similar_pairs, sleeve_weights)
 from vela.engine.mixed_cash import earned, fx_table, with_slots
+from vela.engine.shorting import collateral_gain, fx_moves
 from vela.engine.orders import add_summaries
 from vela.engine.risk import halt_on_drawdown
 from vela.engine.portfolio import align_closes, cost_rates, equal_weight, run_portfolio
@@ -220,6 +221,8 @@ def pooled_profit_factor(closes: pd.DataFrame, weights: list[pd.DataFrame], cost
     rate, prices = cost_rates(costs, closes), closes.to_numpy(dtype=float)
     account = sum(table.to_numpy(dtype=float) for table in weights)
     growth = 1.0 + np.sum(account[:-1] * np.nan_to_num(prices[1:] / prices[:-1] - 1.0), axis=1)
+    if fx is not None:  # açığa satışın teminatı (G-2279), motordaki gibi payların kaymasına da girer
+        growth += collateral_gain(account, account, fx_moves(fx.to_numpy(dtype=float))).sum(axis=1)
     return profit_factor(np.concatenate([net_trade_returns(closes, table, rate, growth=growth, fx=fx) for table in weights]))
 
 
@@ -383,7 +386,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         cash_returns, risk_free, cash_notes, cash_frames = period_cash(measured_frames, closes.index, body.assumptions,
                                                                        read_daily)
         notes += cash_notes + symbol_notes(closes.columns)
-        futures, fx = short_interest_symbols(closes.columns), collateral_fx(measured_frames, development, body.assumptions)
+        futures, fx = short_interest_symbols(closes.columns), collateral_fx(measured_frames, development, body.assumptions, cash_returns)
         for positions in sleeve_positions:
             notes += [text for text in short_interest_notes(positions, body.assumptions) if text not in notes]
 
