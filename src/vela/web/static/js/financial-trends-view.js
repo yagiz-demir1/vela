@@ -30,6 +30,13 @@ function setZoom(zoom) {
 const panelOf = (key) => PANELS.find((panel) => panel.key === key);
 
 /** Oranın son değeri, uzun dönem ortancası ve küçük çizgisi (üstteki rakam için); geçmiş gelmediyse null. */
+/** F/K kutusu: geçmiş gelmeden kaynağın farklı hesaplanmış oranı yazılıp değişmesin; zararda da o yazılmasın (G-2329). */
+export function peText(shown) {
+  if (view.symbol === state.symbol && view.loading) return '…';
+  const profit = view.symbol === state.symbol ? view.history?.series.net_income?.at(-1) : null;
+  return profit != null && profit <= 0 ? '–' : shown;
+}
+
 export function trendFigure(key) {
   if (!view.history || view.symbol !== state.symbol) return null; // önceki şirketin geçmişi
   const { dates, series } = view.history;
@@ -264,7 +271,10 @@ export async function loadTrends() {
     if (view.symbol !== symbol) return;
     showMessage('Oran geçmişi alınamadı: ' + error.message); // geçmiş boş kaldığı için sonraki açılışta yeniden denenir
   } finally {
-    if (view.symbol === symbol) view.loading = false;
+    if (view.symbol === symbol) {
+      view.loading = false;
+      changed();
+    }
   }
 }
 

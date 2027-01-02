@@ -62,9 +62,10 @@ export function fetchIndicatorData(name, symbol, timeframe, params = {}, sourceT
   return getJson(`/api/indicator?${query}`);
 }
 
-export function fetchFinancials(symbol, period = 'annual', full = false) {
+export function fetchFinancials(symbol, period = 'annual', full = false, chartPe = false) {
   const query = new URLSearchParams({ symbol, period });
   if (full) query.set('tum', 'true'); // G-287: bütün dönemler
+  if (chartPe) query.set('grafik_fk', 'true'); // G-2329: F/K grafikteki hesapla
   return getJson(`/api/financials?${query}`);
 }
 

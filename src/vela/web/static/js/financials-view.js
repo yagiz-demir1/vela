@@ -6,7 +6,7 @@ import { DOLLAR_UNIT_FROM, REFRESH_WAITS, formatAmount, formatRatio, tableUnit, 
 import { fetchEvents, fetchFinancials } from './api.js';
 import { barChartSvg, missingNote } from './financial-charts.js';
 import { formatDay } from './financial-trends.js';
-import { loadTrends, renderTrends, selectPanel, selectedPanel, setupTrends, trendFigure } from './financial-trends-view.js';
+import { loadTrends, peText, renderTrends, selectPanel, selectedPanel, setupTrends, trendFigure } from './financial-trends-view.js';
 import { hidePeers, renderPeers, resetPeers, setupPeers } from './financial-peers.js';
 import { state } from './state.js';
 import { $, element, span, svgNode, tipMark } from './dom.js';
@@ -36,8 +36,8 @@ export function changePercent(value) {
 /** Oranların hangi dönemden hesaplandığı (G-203). */
 export function basisNote(basis, period, fromTables = false) {
   const market = fromTables
-    ? 'Piyasa değeri kaynağın güncel değeridir; F/K ve PD/DD onun tablolardaki kâra ve son bilançodaki özkaynağa oranıdır; FD = piyasa değeri + borç − nakit.'
-    : 'Piyasa değeri, F/K ve PD/DD kaynağın güncel değeridir; FD = piyasa değeri + borç − nakit (SEC verisinde faaliyet kiralaması hariç).';
+    ? 'Piyasa değeri kaynağın güncel değeridir; PD/DD onun son bilançodaki özkaynağa oranıdır; FD = piyasa değeri + borç − nakit.'
+    : 'Piyasa değeri ve PD/DD kaynağın güncel değeridir; FD = piyasa değeri + borç − nakit (SEC verisinde faaliyet kiralaması hariç).';
   if (basis?.kind === 'annual') {
     return `Oranlar ${basis.to} yılı verisinden; büyüme bir önceki yıla göre. ${market}`;
   }
@@ -109,7 +109,8 @@ function figure(name, key, value) {
   const trend = trendFigure(key);
   const spark = span('kucuk-gecmis');
   if (trend) spark.innerHTML = trend.spark;
-  button.append(span('etiket', name), element('strong', 'deger', formatRatio(trend?.value ?? value, 'kat')),
+  const text = formatRatio(trend?.value ?? value, 'kat');
+  button.append(span('etiket', name), element('strong', 'deger', key === 'fk' ? peText(text) : text),
     element('small', '', trend?.median == null ? '' : `ortanca ${formatRatio(trend.median, 'kat')}`), spark);
   return button;
 }

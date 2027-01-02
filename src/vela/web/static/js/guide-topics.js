@@ -711,6 +711,7 @@ export const TOPICS = [
     covers: ['sayfa:sirketler'],
     text: [
       'Kayıtlı sepetindeki hisselerin son yıllık tabloları ve bugünkü fiyat oranları tek tabloda durur.',
+      'F/K her sayfada aynı hesaptır: güncel fiyat × son bilançodaki pay sayısı ÷ son 4 çeyreğin kârı. Başka siteler yılın ortalama payını kullanabilir.',
       '"Değerleme ve puanı hesapla": F/K, PD/DD ve FD/FAVÖK şirketin kendi 10 yılıyla ve sektörüyle karşılaştırılır.',
       'Puan en çok 69: ucuzluk, kalite ve teknik. Hisse kendi endeksinin hisseleri arasında puanlanır; ayrı endekslerin puanları kıyaslanmaz.',
       'Sütun başlığı sıralar. Satıra basınca şirketin Finansallar sayfası açılır.',

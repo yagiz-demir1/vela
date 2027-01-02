@@ -66,6 +66,22 @@ def points(symbol: str, records: list[dict], first: date, last: date, usd: pd.Se
                                  for name, value in point["values"].items()}} for point in kept]
 
 
+def latest_pe(symbol: str, daily: pd.DataFrame, data: dict[str, Any], catalog_currency: str | None,
+              read_fx: pit.ReadFx | None = None) -> tuple[bool, float | None]:
+    """(hesaplanabildi mi, F/K): grafikteki F/K'nın son değeri (G-2329). Zararda (True, None); kâr, pay sayısı ya da kur
+    bilinmiyorsa (False, None)."""
+    daily = daily.dropna(subset=["close"]) if not daily.empty else daily
+    records = data.get("records") or []
+    if not records or daily.empty:
+        return False, None
+    scale = pit.money_scale(symbol, data.get("currency"), catalog_currency, daily, read_fx)
+    values = pit.inputs_on_last_bar(records, daily, scale, "fk", pit.current_rows(data))
+    profit, worth = values.get("net_kar"), values.get("piyasa_degeri")
+    if profit is not None and profit <= 0:
+        return True, None
+    return (True, worth / profit) if profit and worth else (False, None)
+
+
 def build(symbol: str, daily: pd.DataFrame, data: dict[str, Any], catalog_currency: str | None,
           read_fx: pit.ReadFx | None = None) -> dict[str, Any]:
     """`data`: `fundamentals_pit.load` cevabı; `read_fx`: kur mumları (tablosu başka para biriminde olan şirket). Döner: tarihler ve aynı uzunlukta diziler; hiç değer yoksa

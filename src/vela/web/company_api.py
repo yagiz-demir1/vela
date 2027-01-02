@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException, Query
 
 from vela.data import dollar_view, fundamentals_pit, ratio_history, report_days
 from vela.data.corporate_actions import get_corporate_actions
-from vela.data.fundamentals import compare_financials, get_financials
+from vela.data.fundamentals import COMPARE_KEYS, compare_financials, get_financials
 from vela.web.candles import known_symbol
 
 
@@ -34,13 +34,28 @@ def register_company_routes(app: FastAPI, *, store_root, read_daily, financials_
         except Exception:  # açıklama günleri okunamadı: günler tahmini yazılır
             return None
 
+    def with_chart_pe(data: dict, info: dict, cache_dir) -> dict:
+        """F/K her yerde grafikteki hesaptır (G-2329): bugünkü fiyat × son bilançodaki pay ÷ son 4 çeyreğin kârı. Kaynağın
+        hazır oranı yıl içindeki ortalama paya böler, Toyota'da 9,91 yerine 10,51 idi. Hesaplanamıyorsa kaynağınki kalır."""
+        if data.get("available") is False:
+            return data
+        symbol = data["symbol"]
+        try:
+            record = fundamentals_pit.load(symbol, cache_dir=cache_dir, source=pit_source)
+            known, pe = ratio_history.latest_pe(symbol, read_daily(symbol), record, info.get("currency"), read_fx)
+        except Exception:  # fiyat ya da dönem kaydı okunamadı: bilanço yine gösterilir
+            return data
+        return {**data, "stats": {**data["stats"], "pe": pe}} if known else data
+
     @app.get("/api/financials")
     def financials(  # async değil: indirme sunucunun diğer isteklerini bekletmesin
         symbol: str = Query(...),
         period: str = Query("annual"),
         tum: bool = Query(False),
+        grafik_fk: bool = Query(False),
     ) -> dict:
-        """Şirketin finansal tablolarını ve özet oranlarını döndürür (G-087). `tum`: bütün dönemler (G-287)."""
+        """Şirketin finansal tablolarını ve özet oranlarını döndürür (G-087). `tum`: bütün dönemler (G-287).
+        `grafik_fk`: F/K grafikteki hesapla; fiyat ve dönem kaydı da okunur (Finansallar sayfası onu geçmişle birlikte alır)."""
         info = known_symbol(symbol)
 
         if period not in ("annual", "quarterly"):
@@ -59,6 +74,8 @@ def register_company_routes(app: FastAPI, *, store_root, read_daily, financials_
                 full_history=tum,
                 read_fx=read_fx,
             )
+            if grafik_fk:
+                data = with_chart_pe(data, info, cache_dir)
             return with_dollars(data, info, read_fx, report_records(data, cache_dir))
         except Exception as exc:
             raise HTTPException(502, f"{symbol} için finansal tablolar alınamadı: {exc}") from exc
@@ -93,16 +110,18 @@ def register_company_routes(app: FastAPI, *, store_root, read_daily, financials_
         extras = [item.strip().upper() for item in extra.split(",") if item.strip()]
         fx = dollar_view.once(read_fx)
 
-        def in_dollars(data: dict) -> dict:
-            view = with_dollars(data, known_symbol(data["symbol"]), fx, report_records(data, cache_dir)).get("usd")
+        def shown_stats(data: dict) -> dict:
+            info = known_symbol(data["symbol"])
+            data = with_chart_pe(data, info, cache_dir)
+            view = with_dollars(data, info, fx, report_records(data, cache_dir)).get("usd")
             stats = (view or data).get("stats") or {}
             shown = {key: stats.get(key) for key in ("market_cap", "revenue_growth")}
             if view is None and data.get("currency") != dollar_view.TARGET:
                 shown["market_cap"] = None
-            return {"usd_stats": shown}
+            return {"usd_stats": shown, "stats": {key: data["stats"].get(key) for key in COMPARE_KEYS}}
         try:
             return compare_financials(symbol, period=period, extra=extras, source=financials_source,
-                                      cache_dir=cache_dir, stale_ok=True, read_fx=fx, extend=in_dollars)
+                                      cache_dir=cache_dir, stale_ok=True, read_fx=fx, extend=shown_stats)
         except Exception as exc:
             raise HTTPException(502, f"{symbol} için finansal tablolar alınamadı: {exc}") from exc
 

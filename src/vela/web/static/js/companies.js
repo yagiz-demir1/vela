@@ -22,6 +22,7 @@ const verdicts = new Map(); // sembol → { key, label, cheap, expensive, signal
 const scores = new Map(); // sembol → { toplam, liste } ya da { hata }
 let sorting = null;
 
+const statements = (symbol) => fetchFinancials(symbol, 'annual', false, true);
 const infoOf = (symbol) => state.symbols().get(symbol);
 const assets = () => state.baskets.find(({ ad }) => ad === state.chosen)?.varliklar ?? [];
 const stocks = () => assets().filter(({ sembol }) => infoOf(sembol)?.asset_class === 'hisse').map(({ sembol }) => sembol);
@@ -109,7 +110,7 @@ function waitForFresh(mine, waiting, attempt = 0) {
     if (!here()) return;
     const left = [];
     for (const symbol of waiting) {
-      const answer = await fetchFinancials(symbol).catch(() => null);
+      const answer = await statements(symbol).catch(() => null);
       if (!here()) return;
       if (!answer || answer.stale || !answer.available) left.push(symbol);
       else { stats.set(symbol, readable(answer.stats)); render(); }
@@ -135,7 +136,7 @@ async function read() {
     while (waiting.length && mine === state.reading) {
       const symbol = waiting.shift();
       try {
-        const answer = await fetchFinancials(symbol);
+        const answer = await statements(symbol);
         stats.set(symbol, answer.available ? readable(answer.stats) : { hata: answer.message });
         if (answer.stale) old.push(symbol);
       } catch (error) { stats.set(symbol, { hata: error.message }); }

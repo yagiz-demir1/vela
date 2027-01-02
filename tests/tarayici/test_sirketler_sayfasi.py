@@ -54,8 +54,8 @@ def test_statements_of_the_stocks_in_the_basket_are_listed(app):
     save("Fonlar", "SPY")
     page = open_companies(app)
     assert order(page) == ["AAPL", "SNDK"]  # fonun bilançosu yok
-    # 690/474, 227/690, 227/490, 330/490
-    assert cells(page, "AAPL")[1:] == ["+%45,6", "%32,9", "%46,3", "0,67", "4,10", cells(page, "AAPL")[6], "–", "–"]
+    # 690/474, 227/690, 227/490, 330/490; F/K grafikteki hesap (G-2329), kaynağın hazır 4,1'i değil
+    assert cells(page, "AAPL")[1:] == ["+%45,6", "%32,9", "%46,3", "0,67", "1,11", cells(page, "AAPL")[6], "–", "–"]
     assert cells(page, "SNDK")[1:] == ["–"] * 8
     assert page.locator('#sirketler-tablosu tr[data-sembol="SNDK"] .uyari-isareti').count() == 1
     assert page.inner_text("#sirketler-not") == "Hisse olmadığı için burada yok: SPY"
@@ -88,7 +88,7 @@ def test_old_record_is_replaced_when_the_new_one_arrives(app):
     for seconds in (5, 10):  # financials.js: REFRESH_WAITS
         with page.expect_response("**/api/financials?*"):
             page.clock.run_for(seconds * 1000)
-    page.wait_for_function("(row) => document.querySelector(row).textContent === '4,10'",
+    page.wait_for_function("(row) => document.querySelector(row).textContent === '1,11'",
                            arg='#sirketler-tablosu tr[data-sembol="AAPL"] td:nth-child(6)')
     page.clock.run_for(60_000)
     assert len(asked) == 3  # yenisi geldi: bir daha sorulmaz
