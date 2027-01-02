@@ -48,7 +48,11 @@ export function setupSplitChart({ main, mainSeries, settings, pickSymbol, onMain
   const info = () => state.bySymbol.get(symbol());
   const currency = () => requestCurrency(settings(), info());
   const decimals = () => priceDecimals(info()?.asset_class);
-  const horizon = () => (state.allBars ? state.allBars[state.bars.length]?.time ?? null : null);
+  /** Tekrar oynatma: ana grafiğin son görünen ve ilk gizli mumu; oynatma yoksa ya da sona geldiyse null. */
+  const cut = () => {
+    const next = state.allBars?.[state.bars.length];
+    return next ? { last: state.bars.at(-1).time, next: next.time, timeframe: state.timeframe } : null;
+  };
 
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(choice)); } catch { /* bu oturumda geçerli */ }
@@ -112,8 +116,7 @@ export function setupSplitChart({ main, mainSeries, settings, pickSymbol, onMain
     chart.priceScale('hacim').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
     buildSeries();
     chart.subscribeCrosshairMove((param) => {
-      const bar = param.time === undefined ? undefined : barAtTime(bars, param.time) ?? undefined;
-      legend(bar);
+      legend(bars.find((bar) => bar.time === param.time));
       if (fromMouse(param)) follow(param, series, bars, main, mainSeries(), state.bars);
     });
   }
@@ -131,7 +134,8 @@ export function setupSplitChart({ main, mainSeries, settings, pickSymbol, onMain
   /** Bir grafikte gezen imleci ötekinin aynı anına koyar; sembol aynıysa fiyatı da aynıdır. */
   function follow(param, from, fromBars, target, targetSeries, targetBars) {
     const inside = param.time !== undefined && param.time <= (fromBars.at(-1)?.time ?? 0); // gelecek tarihlerde mum yok
-    const bar = !inside ? null : barAtTime(targetBars, param.time);
+    const bar = !inside ? null : barAtTime(targetBars, ...(target === main
+      ? [state.timeframe, param.time, choice.timeframe] : [choice.timeframe, param.time, state.timeframe]));
     // Koddan taşınan imleç olay üretmez: bilgi satırları elle yenilenir.
     if (target === main) onMainTime(bar?.time);
     else legend(bar ?? undefined);
@@ -148,7 +152,7 @@ export function setupSplitChart({ main, mainSeries, settings, pickSymbol, onMain
 
   function draw() {
     if (!chart) return;
-    bars = pastOnly(all, horizon());
+    bars = pastOnly(all, choice.timeframe, cut());
     const { up, down } = settings();
     series.applyOptions({ priceFormat: { type: 'custom', minMove: 10 ** -decimals(), formatter: (price) => formatPrice(price, decimals()) } });
     series.setData(seriesData(settings(), bars));

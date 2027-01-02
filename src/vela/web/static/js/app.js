@@ -302,6 +302,7 @@ async function loadChart() {
     drawings.setBars(drawingKey(), []);
     corporateEvents.load(state.symbol, []);
     state.indexByTime = new Map();
+    split?.update();
     setStatus(error.message, true, loadChart);
   }
 }

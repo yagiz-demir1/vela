@@ -80,3 +80,20 @@ def test_new_symbol_ends_replay(started):
     app._wait("() => document.getElementById('grafik').dataset.tekrar === ''", None, 10_000, "Tekrar kapanmadı")
     assert app.page.is_hidden("#tekrar-cubugu")
     assert app.problems == []
+
+
+def test_compared_symbol_hides_its_future_too(app):
+    """Yeni fiyat ölçeğinde çizgi kendi fiyatıyladır; tekrar başlayınca o da seçilen günde biter."""
+    app.page.add_init_script("localStorage.setItem('vela.karsilastir', '[\"GARAN.IS\"]');"
+                             "localStorage.setItem('vela.karsilastirOlcek', 'fiyat');")
+    app.open()
+    app._wait("() => document.querySelector('.karsilastirma-fiyati')", None, 10_000, "Karşılaştırma gelmedi")
+    app.page.click("#tekrar-oynat")
+    settle(app)
+    before = app.page.inner_text(".karsilastirma-fiyati")
+    app.page.mouse.click(*at(app, 200, 150))
+    app._wait("() => Number(document.getElementById('grafik').dataset.tekrar) > 2", None, 10_000, "Tekrar başlamadı")
+    app.page.mouse.move(5, 5)
+    app._wait("(old) => document.querySelector('.karsilastirma-fiyati').innerText !== old", before, 10_000,
+              "Karşılaştırılan son fiyatı gösteriyor")
+    assert app.problems == []

@@ -21,6 +21,7 @@ const COLUMN = 62; // bir fiyat ölçeğinin genişliği
 export const MAX_COMPARED = 4;
 const COLORS = ['#f5a623', '#b388ff', '#29b6f6', '#ec407a'];
 const DAY = 86400;
+const REFILL = -2; // `start`: mumlar değişti, çizgi yeniden dolsun (G-2351)
 const LONGEST_GAP = { '1w': 40 * DAY, '1mo': 70 * DAY }; // bundan eski kapanış taşınmaz (ör. borsadan çıkan hisse)
 
 /** Her ana mum için öteki sembolün o ana kadarki son kapanışı; yoksa ya da çok eskiyse null. */
@@ -95,7 +96,8 @@ export function setupChartCompare({ chart, settings, onAxis }) {
     for (const item of shown()) {
       if (!item.closes) continue;
       const start = startIndex(main, item.closes, from);
-      const same = item.series && (item.start === start || scale === 'fiyat'); // kendi fiyatı kaydırınca değişmez
+      const same = item.series && item.start !== REFILL
+        && (item.start === start || (scale === 'fiyat' && (item.start >= 0) === (start >= 0))); // kendi fiyatı kaydırınca değişmez
       item.start = start;
       if (same) continue;
       item.series ??= addLine(item);
@@ -185,7 +187,7 @@ export function setupChartCompare({ chart, settings, onAxis }) {
 
   /** Eksen etiketi: çizginin taşındığı fiyat değil, başlangıçtan değişimi. */
   function axisLabel(item) {
-    const last = item.closes?.findLastIndex((close) => close > 0) ?? -1;
+    const last = item.closes?.slice(0, state.bars.length).findLastIndex((close) => close > 0) ?? -1;
     const change = last < 0 ? null : changeSince(item.closes, item.start, last);
     if (change === null) return [];
     const price = mainCloses()[item.start] * (1 + change);
@@ -310,7 +312,7 @@ export function setupChartCompare({ chart, settings, onAxis }) {
     /** Tekrar oynatma (G-2351): mumlar kısaldı ya da uzadı, çizgiler yeniden dolsun. */
     barsChanged() {
       pointed = -1;
-      for (const item of items) item.start = -2;
+      for (const item of items) item.start = REFILL;
       if (shown().length) drawLines();
     },
     load: () => load(),
