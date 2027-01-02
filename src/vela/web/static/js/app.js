@@ -265,11 +265,11 @@ async function loadChart() {
     [state.warning, state.rollNote] = [data.warning, data.roll_note];
     state.candles = data.candles || [];
     Object.assign(state, chartBars(state.candles, chartSettings, state.timeframe)); // bars, brick
+    state.indexByTime = new Map(state.bars.map((bar, i) => [bar.time, i])); // mumlarla birlikte: aşağıdaki satırlar imleç olayı doğurabilir
     state.barsReady = true;
     state.decimals = convertedDecimals(state.decimals, state.currency, state.candles.at(-1)?.close);
     candleSeries.applyOptions({ priceFormat: priceFormat() });
     followChartSymbol(); // seviye: yeni sembolün son kapanışı
-    state.indexByTime = new Map(state.bars.map((bar, i) => [bar.time, i]));
     chart.priceScale('right').applyOptions({ autoScale: true }); // G-2182: elle kaydırılan eksen yeni fiyatları ekran dışında bırakmasın
     compared?.clear();
     futureSeries.setData([]);
@@ -295,15 +295,14 @@ async function loadChart() {
   } catch (error) {
     if (request !== state.request) return;
     state.warning = null;
+    [state.bars, state.candles, state.indexByTime] = [[], [], new Map()];
     clearIndicators();
     compared?.clear();
     candleSeries.setData([]);
     futureSeries.setData([]);
     volumeSeries.setData([]);
-    [state.bars, state.candles] = [[], []];
     drawings.setBars(drawingKey(), [], [], []);
     corporateEvents.load(state.symbol, []);
-    state.indexByTime = new Map();
     split?.update();
     setStatus(error.message, true, loadChart);
   }
