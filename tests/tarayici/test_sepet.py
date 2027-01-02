@@ -104,3 +104,39 @@ def test_page_fits_the_window(app, width):
     share = app.page.locator('tr[data-sembol="AAPL"] input').bounding_box()
     assert share["x"] + share["width"] <= width  # pay kutusu kaydırmadan görünür
     app.page.click("#ayarlar", trial=True)
+
+
+def test_delete_question_does_not_pass_to_another_basket(app):
+    for name in ("Bir", "İki"):
+        baskets.save_basket(name, "esit", [{"sembol": "AAPL", "pay": 100}])
+    open_page(app)
+    page = app.page
+    page.click('#sepet-listesi button:text-is("Bir")')
+    page.click("#sepet-sil")
+    page.click('#sepet-listesi button:text-is("İki")')
+    assert page.inner_text("#sepet-sil") == "Sil"
+    page.click("#sepet-sil")
+    assert set(baskets.load_baskets()) == {"Bir", "İki"}
+
+
+def test_equal_shares_stay_saveable_when_typed_by_hand(app):
+    symbols = ["AAPL", "THYAO.IS", "SPY", "QQQ", "GLD", "TLT", "EEM"]  # 7 × 14,29 = 100,03; son pay artığı alır
+    baskets.save_basket("Yedi", "esit", [{"sembol": symbol, "pay": 0} for symbol in symbols])
+    open_page(app)
+    app.page.wait_for_selector('tr[data-sembol="EEM"]')
+    app.page.click('#sepet-yontemi [data-yontem="kendi"]')
+    assert app.page.input_value('tr[data-sembol="EEM"] input') == "14.26"
+    assert app.page.is_enabled("#sepet-kaydet")
+
+
+def test_two_fast_presses_save_once(app):
+    open_page(app)
+    page = app.page
+    page.fill("#sepet-adi", "Hızlı")
+    add(page, "apple", "AAPL")
+    sent = []
+    page.on("request", lambda request: sent.append(request) if request.method == "PUT" else None)
+    page.evaluate("() => { const b = document.getElementById('sepet-kaydet'); b.click(); "
+                  "document.getElementById('sepet-adi').dispatchEvent(new Event('input')); b.click(); }")
+    page.wait_for_function("() => !document.getElementById('sepet-kaydet').disabled")
+    assert len(sent) == 1 and page.is_visible("#sepet-sil")  # yazılan değişiklik ikinci kayıt için bekliyor

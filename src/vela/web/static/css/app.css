@@ -3118,7 +3118,10 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
 .uzun-sekmeleri .sekme { background: none; border-width: 0 0 2px; font: inherit; cursor: pointer; }
 .uzun-sekmeleri .sekme[aria-pressed="true"] { color: var(--parlak); border-bottom-color: var(--cizgi); }
 body[data-alan="uzun"] .ust > .dugme[id^="sayfa-"] { display: none; }
-@media (max-width: 1340px) { .alan-secimi button { padding-inline: 5px; font-size: 12px; } }
+@media (max-width: 1340px) { /* üst çubuk tek satırda kalsın: adın yerinde yalnız logo durur */
+  .alan-secimi button { padding-inline: 5px; font-size: 12px; }
+  .ust .marka { font-size: 0; }
+}
 .sepet-ayarlari { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .sepet-dugmeleri { display: flex; gap: 8px; margin-left: auto; }
 .sepet-ayarlari #sepet-adi { width: 220px; max-width: 100%; }

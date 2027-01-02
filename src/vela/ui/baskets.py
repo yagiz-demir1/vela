@@ -65,7 +65,8 @@ def save_basket(name: str, method: str, assets: list[dict[str, Any]], old_name: 
     _check_name(name)
     with LOCK:
         stored = read_to_change(baskets_path()) or {}
-        if any(other != old_name and other.casefold() == name.casefold() for other in stored):
+        # Adı değişmeyen sepet hep kaydedilir: iki bilgisayarda "Dengeli" ve "dengeli" ayrı ayrı açılmış olabilir.
+        if name != old_name and any(other != old_name and other.casefold() == name.casefold() for other in stored):
             raise ValueError(f"Bu adla bir sepet var: {name}")
         kept = stored.get(old_name) if old_name else None
         known = {row.get("sembol") for row in kept["varliklar"] if isinstance(row, dict)} \
@@ -85,6 +86,8 @@ def _check_name(name: str) -> None:
         raise ValueError("Sepetin adı boş olamaz.")
     if len(name) > MAX_NAME:
         raise ValueError(f"Sepetin adı en fazla {MAX_NAME} karakter olabilir.")
+    if name in (".", ".."):  # adres yolunda kaybolur: sepet silinemezdi
+        raise ValueError("Sepetin adı yalnız nokta olamaz.")
     if "/" in name:
         raise ValueError('Sepetin adında "/" olamaz.')
 

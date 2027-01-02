@@ -33,6 +33,7 @@ def test_equal_method_splits_the_money_whatever_was_typed():
 @pytest.mark.parametrize(("name", "method", "assets", "message"), [
     (" ", "kendi", OWN, "adı boş"),
     ("a/b", "kendi", OWN, '"/"'),
+    ("..", "kendi", OWN, "yalnız nokta"),
     ("x" * 41, "kendi", OWN, "40 karakter"),
     ("Sepet", "karma", OWN, "yöntem"),
     ("Sepet", "kendi", [], "en az bir"),
@@ -108,3 +109,12 @@ def test_broken_rows_in_the_file_are_not_shown():
 
 def test_baskets_are_in_the_backup():
     assert backup.ITEMS["sepetler.json"][:2] == ("dosya", "VELA_SEPET_DOSYASI")
+
+
+def test_a_basket_that_differs_only_in_letter_case_can_still_be_edited():
+    """İki bilgisayarda ayrı açılıp eşitlenmiş sepetler."""
+    baskets.baskets_path().write_text(json.dumps({name: {"yontem": "kendi", "varliklar": OWN} for name in ("Dengeli", "dengeli")}), encoding="utf-8")
+    baskets.save_basket("dengeli", "esit", OWN, "dengeli")
+    assert saved()["dengeli"]["yontem"] == "esit" and saved()["Dengeli"]["yontem"] == "kendi"
+    with pytest.raises(ValueError, match="Bu adla"):
+        baskets.save_basket("DENGELI", "kendi", OWN, "dengeli")
