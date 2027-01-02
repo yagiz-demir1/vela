@@ -13,9 +13,10 @@ function openTab(id) {
 export const TOPIC_GROUPS = [
   'Grafik ekranı',
   'Strateji paneli',
-  'Tarama sistemleri',
+  'Tarama ve Analiz',
   'Piyasa bakışı',
   'Strateji atölyesi',
+  'Uzun Vade',
   'Haberler',
   'Ayarlar',
 ];
@@ -267,7 +268,7 @@ export const TOPICS = [
     before: () => openTab('sekme-alarm'),
   },
   {
-    group: 'Tarama sistemleri',
+    group: 'Tarama ve Analiz',
     title: 'Tarayıcı',
     covers: ['sayfa:tarayici'],
     text: [
@@ -290,7 +291,7 @@ export const TOPICS = [
       'Ucuz görünmek yükseleceği, pahalı görünmek düşeceği anlamına gelmez.',
       'En az 1 yıllık geçmiş ve sektörde en az 3 şirket gerekir.',
       'Zarar eden şirkette F/K, bankalarda FD/FAVÖK hesaplanmaz.',
-      'Değer yaklaşımını Tarama sistemleri → Faktör testleri ölçer.',
+      'Değer yaklaşımını Tarama ve Analiz → Faktör testleri ölçer.',
     ],
     siteText: [
       'Koşulları seçersin; listedeki her sembolün son günlük mumunda denenir.',
@@ -312,13 +313,13 @@ export const TOPICS = [
       'Ucuz görünmek yükseleceği, pahalı görünmek düşeceği anlamına gelmez.',
       'En az 1 yıllık geçmiş ve sektörde en az 3 şirket gerekir.',
       'Zarar eden şirkette F/K, bankalarda FD/FAVÖK hesaplanmaz.',
-      'Değer yaklaşımını Tarama sistemleri → Faktör testleri ölçer.',
+      'Değer yaklaşımını Tarama ve Analiz → Faktör testleri ölçer.',
     ],
     target: () => $('tarama-kosul-ekle'),
     page: 'tarayici',
   },
   {
-    group: 'Tarama sistemleri',
+    group: 'Tarama ve Analiz',
     title: 'Faktör testleri',
     covers: ['sayfa:faktor', 'faktor:bugun', 'faktor:puan', 'faktor:portfoy'],
     text: [
@@ -342,6 +343,26 @@ export const TOPICS = [
     ],
     target: () => $('sayfa-faktor'),
     page: 'faktor',
+  },
+  {
+    group: 'Tarama ve Analiz',
+    title: 'Teknik analiz',
+    covers: ['sayfa:teknik-analiz'],
+    text: [
+      'Yakında',
+    ],
+    target: () => $('sayfa-teknik-analiz'),
+    page: 'teknik-analiz',
+  },
+  {
+    group: 'Tarama ve Analiz',
+    title: 'Temel analiz',
+    covers: ['sayfa:temel-analiz'],
+    text: [
+      'Yakında',
+    ],
+    target: () => $('sayfa-temel-analiz'),
+    page: 'temel-analiz',
   },
   {
     group: 'Piyasa bakışı',
@@ -640,6 +661,16 @@ export const TOPICS = [
     ],
     target: () => $('sayfa-nedensellik'),
     page: 'nedensellik',
+  },
+  {
+    group: 'Uzun Vade',
+    title: 'Uzun Vade',
+    covers: ['sayfa:uzun-vade'],
+    text: [
+      'Yakında',
+    ],
+    target: () => $('sayfa-uzun-vade'),
+    page: 'uzun-vade',
   },
   {
     group: 'Haberler',

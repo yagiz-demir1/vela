@@ -488,9 +488,10 @@ a:hover { color: var(--parlak); }
 
 /* Yapay zeka araştırması sayfası (G-099) */
 /* Araştırma ya da tarayıcı sayfası açıkken ana ekran ve grafik kontrolleri gizlenir (G-099, G-101). */
-body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"], [data-sayfa="gecmis"], [data-sayfa="piyasa"], [data-sayfa="capraz"], [data-sayfa="karma"], [data-sayfa="nedensellik"], [data-sayfa="parametre"], [data-sayfa="olaylar"], [data-sayfa="takvim"], [data-sayfa="basliklar"], [data-sayfa="haber-arsivi"], [data-sayfa="veri-sagligi"], [data-sayfa="gezgin"], [data-sayfa="isi-haritasi"]) :is(.govde, .arama-yeri, .sekmeler, #zaman-dilimleri, .menulu-dugme) { display: none; }
+body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"], [data-sayfa="gecmis"], [data-sayfa="piyasa"], [data-sayfa="capraz"], [data-sayfa="karma"], [data-sayfa="nedensellik"], [data-sayfa="parametre"], [data-sayfa="olaylar"], [data-sayfa="takvim"], [data-sayfa="basliklar"], [data-sayfa="haber-arsivi"], [data-sayfa="veri-sagligi"], [data-sayfa="gezgin"], [data-sayfa="isi-haritasi"], [data-sayfa="uzun-vade"], [data-sayfa="teknik-analiz"], [data-sayfa="temel-analiz"]) :is(.govde, .arama-yeri, .sekmeler, #zaman-dilimleri, .menulu-dugme) { display: none; }
 .arastirma { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .arastirma[hidden] { display: none; }
+.yakinda:not([hidden]) { display: grid; place-content: center; color: var(--ikincil); font-size: 17px; }
 .arastirma-ust { padding: 12px 16px; border-bottom: 1px solid var(--kenar); display: flex; flex-direction: column; gap: 8px; }
 .arastirma-baslik-satiri { display: flex; align-items: center; gap: 12px; }
 .kucuk-baslik { color: var(--soluk); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
@@ -1205,6 +1206,12 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
   .ust .arama input { min-width: 0; }
   .ust > .dugme[id^="sayfa-"], .ust .sekme { padding-inline: 5px; }
   .ust #zaman-dilimleri button { padding-inline: 7px; } /* G-1650: "Anasayfa" eklenince */
+}
+@media (max-width: 1340px) { /* G-2283: "Uzun Vade" eklenince 1280'de (Almanca dahil) tek satır kalsın */
+  .ust { column-gap: 2px; padding-inline: 8px; }
+  .ust > .dugme[id^="sayfa-"], .ust .sekme, .ust #gostergeler { padding-inline: 3px; font-size: 12px; } /* geniş yazı tipli sistemlerde de sığsın */
+  .ust #zaman-dilimleri button { padding-inline: 4px; }
+  .ust .arama-yeri { flex-basis: 100px; min-width: 100px; }
 }
 
 /* G-136: veri sağlığı sayfası */

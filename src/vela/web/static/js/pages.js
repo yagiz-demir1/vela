@@ -9,7 +9,8 @@
 // - Haberler (07.12): ekonomik takvim; 11.12: başlıklar (resmi duyurular, şirket bildirimleri); G-784 (18.12):
 //   haber arşivi. G-1601 (26.12): en solda olaylar.
 // - Piyasa bakışı (08.12): genel bakış (piyasa özeti), ısı haritası (G-1110), sektör gezgini (G-380) ve veri sağlığı (G-136).
-// - Tarama sistemleri (G-930, 22.12): Piyasa bakışının sağında; tarayıcı ve faktör testleri.
+// - Tarama ve Analiz (G-930, 22.12; adı G-2281): Piyasa bakışının sağında; tarayıcı, faktör testleri, teknik ve temel analiz.
+// G-2280: "Uzun Vade" grupsuz bir sayfadır. Uzun Vade, teknik ve temel analiz şimdilik yalnız "Yakında" yazar.
 const GROUPS = {
   atolye: { button: 'sayfa-atolye', nav: 'atolye-sekmeleri', first: 'gecmis', key: 'vela.atolye.sayfa' },
   test: { button: 'sayfa-strateji-testi', nav: 'test-sekmeleri', first: 'arastirma', key: 'vela.test.sayfa' },
@@ -25,6 +26,9 @@ const PAGES = {
   nedensellik: { section: 'nedensellik', button: 'sayfa-nedensellik', group: 'atolye' }, // G-1791: hisseyi ne oynattı, blok blok
   tarayici: { section: 'tarayici', button: 'sayfa-tarayici', group: 'tarama' },
   faktor: { section: 'faktor', button: 'sayfa-faktor', group: 'tarama' }, // faktör testleri (Tarayıcı'nın sağında)
+  'teknik-analiz': { section: 'teknik-analiz', button: 'sayfa-teknik-analiz', group: 'tarama' }, // G-2282
+  'temel-analiz': { section: 'temel-analiz', button: 'sayfa-temel-analiz', group: 'tarama' },
+  'uzun-vade': { section: 'uzun-vade', button: 'sayfa-uzun-vade' }, // G-2280
   gecmis: { section: 'gecmis', button: 'sayfa-gecmis', group: 'atolye' }, // G-117: sonuç geçmişi
   piyasa: { section: 'piyasa', button: 'sayfa-piyasa', group: 'piyasa' }, // 06.12: piyasa özeti; 08.12: Piyasa bakışı → Genel bakış
   olaylar: { section: 'olaylar', button: 'sayfa-olaylar', group: 'haberler' }, // G-1601: olaylar cetveli
