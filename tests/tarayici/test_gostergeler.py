@@ -722,3 +722,27 @@ def test_signal_strip_is_a_row_per_indicator_and_leaves_the_candles_clean(app):
     app.page.wait_for_function(f"() => ({rows})() === 1")
     assert [item.get("strip") for item in saved_indicators(app)] == [True]
     assert app.problems == []
+
+
+def test_eighth_indicator_pack_is_in_the_menu_draws_and_gives_signals(app):
+    """G-2349: 12 gösterge menüde ve koşul formunda; hepsinin AL / SAT ayarı vardır, çizilir."""
+    pack = {"alphatrend", "pmax", "tott", "sott", "trend_magic", "ssl", "range_filter", "gauss_kanali", "coral",
+            "ters_fisher_rsi", "rmi", "waddah"}
+    app.open()
+    shown = app.page.evaluate("""async () => {
+        const { CHART_ONLY_INDICATORS } = await import('/static/js/indicators.js');
+        const { INDICATOR_GROUPS } = await import('/static/js/indicator-panel.js');
+        const { signalRule } = await import('/static/js/indicator-signals.js');
+        return INDICATOR_GROUPS.flatMap(([, names]) => names).filter((name) => !CHART_ONLY_INDICATORS.has(name) && signalRule(name));
+    }""")
+    assert pack <= set(shown)
+    for name in ("alphatrend", "gauss_kanali", "range_filter", "waddah", "rmi"):
+        pick(app, name)
+    app.page.wait_for_function(
+        "() => [...document.querySelectorAll('#gosterge-listesi .degerler')].length === 5"
+        " && [...document.querySelectorAll('#gosterge-listesi .degerler')].every((el) => /\\d/.test(el.innerText))")
+    app.page.click('button[data-ayar="waddah"]')
+    app.page.check("#gosterge-ayar-alsat")
+    app.page.click("#gosterge-ayar-tamam")
+    app.page.wait_for_function("() => Number(document.getElementById('grafik').dataset.alSat) > 0")
+    assert app.problems == []
