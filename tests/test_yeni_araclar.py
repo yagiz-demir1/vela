@@ -31,7 +31,8 @@ def test_every_roll_warning_names_a_fund_that_is_in_the_list():
 def test_funds_have_their_own_group_and_cost():
     assert len(FUNDS) >= 75 and FUNDS == select_symbols(group="fon")
     table = load_symbols().set_index("symbol").loc[FUNDS]
-    assert set(table["currency"]) == {"USD"} and set(table["exchange"]) <= {"NYSE", "NASDAQ"}
+    euro = table["exchange"] == "XETRA"  # G-2313
+    assert set(table.loc[~euro, "currency"]) == {"USD"} and set(table.loc[~euro, "exchange"]) <= {"NYSE", "NASDAQ"}
     assert {"Emtia", "Tahvil", "Sektör", "Ülke"} <= set(table["sector"])
     assert describe_cost("USO") == "ABD borsa fonu 5 bps (komisyon 1 + kayma 4)"
     assert not earns_short_interest("USO")  # fon hisse gibi ödünç alınıp satılır

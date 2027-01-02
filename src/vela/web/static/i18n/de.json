@@ -1,6 +1,8 @@
 {
   "exact": {
     "Sepetin adı yalnız nokta olamaz.": "Der Name des Korbs darf nicht nur aus Punkten bestehen.",
+    "Avro fonları": "Euro-Fonds",
+    "Avro borsa fonu": "Euro-Börsenfonds",
     "Çalışma alanı": "Arbeitsbereich",
     "Sepet": "Korb",
     "Sepetler": "Körbe",

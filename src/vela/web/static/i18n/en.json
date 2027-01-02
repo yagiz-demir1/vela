@@ -1,6 +1,8 @@
 {
   "exact": {
     "Sepetin adı yalnız nokta olamaz.": "The basket name cannot be only dots.",
+    "Avro fonları": "Euro funds",
+    "Avro borsa fonu": "Euro exchange-traded fund",
     "Çalışma alanı": "Workspace",
     "Sepet": "Basket",
     "Sepetler": "Baskets",

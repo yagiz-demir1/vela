@@ -140,9 +140,12 @@ CANCELLED_DAYS = {"BIST": pd.DatetimeIndex(["2023-02-08"])}
 
 def real_sessions(ticker: str, df: pd.DataFrame) -> pd.DataFrame:
     """Borsanın iptal ettiği (`CANCELLED_DAYS`) ve kapalı olduğu (`CLOSED_DAYS`, hacimsiz satır; G-2131) günler olmadan tablo;
-    öyle bir gün yoksa tablo aynen döner."""
+    öyle bir gün yoksa tablo aynen döner. Xetra fonunda hacimsiz her gün atılır (G-2313): işlem olmayan günde Yahoo
+    avro yerine dolar fiyatını yazıyor (SXR8.DE 24.10.2025: %16 yukarıda, ertesi gün eski yerinde)."""
+    fund = False
     try:
-        exchange = get_symbol(ticker)["exchange"]
+        info = get_symbol(ticker)
+        exchange, fund = info["exchange"], info["asset_class"] == "fon" and info["exchange"] == "XETRA"
     except KeyError:  # listeden çıkmış eski üye
         exchange = "BIST" if ticker.endswith(".IS") else ""
     if df.empty or exchange not in CLOSED_DAYS:
@@ -151,6 +154,8 @@ def real_sessions(ticker: str, df: pd.DataFrame) -> pd.DataFrame:
     wrong = df.index.isin(CLOSED_DAYS[exchange]) & ~(df["volume"] > 0).to_numpy() if "volume" in df else np.zeros(len(df), bool)
     if exchange in CANCELLED_DAYS:
         wrong |= df.index.isin(CANCELLED_DAYS[exchange])
+    if fund and "volume" in df:
+        wrong |= (df["volume"] == 0).to_numpy()
     return df[~wrong] if wrong.any() else df
 
 
