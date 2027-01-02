@@ -1,0 +1,4 @@
+# Arama motorlarina kapatma noindex etiketi ve X-Robots-Tag basligi ile yapilir.
+# Taramayi burada engellemek, motorun noindex'i gormesini onlerdi.
+User-agent: *
+Disallow:
