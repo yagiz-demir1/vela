@@ -28,6 +28,7 @@
   </div>
   <nav id="uzun-sekmeleri" class="uzun-sekmeleri" aria-label="Uzun Vade" hidden>
     <button type="button" id="sayfa-sepet" class="sekme" aria-pressed="false">Sepet</button>
+    <button type="button" id="sayfa-sepet-gecmisi" class="sekme" aria-pressed="false">Geçmiş</button>
   </nav>
   <div id="sembol-arama" class="arama-yeri">
   <label class="arama">
@@ -916,20 +917,23 @@
           <button type="button" class="secenek" data-yontem="kendi" aria-pressed="true">Kendi payım</button>
           <button type="button" class="secenek" data-yontem="esit" aria-pressed="false">Eşit pay</button>
         </span>
+        <select id="sepet-para" class="kucuk-kontrol" aria-label="Hesabın para birimi"><option value="EUR">Avro</option><option value="USD">Dolar</option><option value="TRY">TL</option></select>
         <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">Kendi payım: her varlığın payını sen yazarsın, toplam %100 olur. Eşit pay: para bütün varlıklara eşit bölünür.</span></span>
       </div>
       <div class="sepet-dugmeleri">
         <button type="button" id="sepet-sil" class="dugme">Sil</button>
+        <button type="button" id="sepet-dene" class="dugme">Geçmişte dene</button>
         <button type="button" id="sepet-kaydet" class="dugme birincil">Kaydet</button>
       </div>
     </div>
   </div>
   <div class="aday-kolonu">
+    <div id="sepet-risk-ozeti" class="buyuk-rakamlar" hidden></div>
     <div class="tablo-cercevesi">
       <table id="sepet-tablosu" class="veri-tablosu">
-        <thead><tr><th>Varlık</th><th>Tür</th><th>Para birimi</th><th>Pay (%)</th><th></th></tr></thead>
+        <thead><tr><th>Varlık</th><th>Tür</th><th>Para birimi</th><th>Pay (%)</th><th>Para ve risk <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">Üstteki çubuk paranın payı, alttaki sepetin oynaklığından düşen pay. Alttaki uzunsa varlık parasından çok risk taşır. Eksi pay riski azaltır.</span></span></th><th>Risk payı</th><th></th></tr></thead>
         <tbody></tbody>
-        <tfoot><tr><td>Toplam</td><td></td><td></td><td id="sepet-toplam"></td><td></td></tr></tfoot>
+        <tfoot><tr><td>Toplam</td><td></td><td></td><td id="sepet-toplam"></td><td></td><td></td><td></td></tr></tfoot>
       </table>
     </div>
     <div class="sembol-oneri-kutusu sepet-ekle">
@@ -937,6 +941,35 @@
       <div id="sepet-oneriler" class="sembol-onerileri" role="listbox" hidden></div>
     </div>
     <p id="sepet-durum" class="durum-satiri" role="status"></p>
+    <p id="sepet-risk-durum" class="durum-satiri" role="status"></p>
+    <section id="sepet-birlikte" class="sepet-bolumu" hidden>
+      <h3>Birlikte hareket <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">1: hep birlikte iner çıkar. 0: ilgisiz. Eksi: biri düşerken öbürü çoğu zaman yükselir. Düşük sayılar sepetin toplam oynaklığını azaltır. Kriz günlerinde sayılar genelde 1'e yaklaşır.</span></span></h3>
+      <div class="tablo-cercevesi"><table id="sepet-birlikte-tablosu" class="harita-tablosu"></table></div>
+    </section>
+  </div>
+</section>
+
+<section id="sepet-gecmisi" class="arastirma atolye-sayfasi" aria-label="Sepetin geçmişi" hidden>
+  <div class="arastirma-ust">
+    <div id="sepet-gecmisi-listesi" class="yontem-satiri" role="group" aria-label="Sepetler"></div>
+    <div class="ayar-baslat">
+      <div id="sepet-gecmisi-ayarlari" class="sepet-ayarlari">
+        <label class="alan-etiketi">Başlangıç <input id="sepet-baslangic" class="kucuk-kontrol sayi" type="number" min="0" step="any"></label>
+        <label class="alan-etiketi">Her ay <input id="sepet-aylik" class="kucuk-kontrol sayi" type="number" min="0" step="any"></label>
+        <label class="alan-etiketi">Para birimi <select id="sepet-gecmisi-para" class="kucuk-kontrol"><option value="EUR">Avro</option><option value="USD">Dolar</option><option value="TRY">TL</option></select></label>
+        <label class="alan-etiketi">Dengeleme <select id="sepet-dengeleme" class="kucuk-kontrol"><option value="ay">Her ay</option><option value="ceyrek">Üç ayda bir</option><option value="yil">Yılda bir</option></select></label>
+        <label class="alan-etiketi">İlk gün <input id="sepet-ilk-gun" class="kucuk-kontrol" type="date"></label>
+        <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">Her ay: ayın ilk işlem gününde paylarına göre alınır. Dengeleme: fiyatlar değişince kayan paylar yeniden senin paylarına getirilir. İlk gün boşsa hesap en genç varlığın ilk gününde başlar. Alım satım maliyeti düşülür; küsuratlı pay alınabildiği varsayılır.</span></span>
+      </div>
+    </div>
+  </div>
+  <div class="aday-kolonu">
+    <p id="sepet-gecmisi-durum" class="durum-satiri" role="status"></p>
+    <div id="sepet-gecmisi-sonuc" hidden>
+      <div id="sepet-gecmisi-ozet" class="buyuk-rakamlar"></div>
+      <p id="sepet-gecmisi-donem" class="soluk-not"></p>
+      <div id="sepet-gecmisi-bolumler"></div>
+    </div>
   </div>
 </section>
 

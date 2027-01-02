@@ -44,6 +44,7 @@ from vela.strategies.sandbox import run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, limited_positions, portfolio_cost,
                                   short_interest_notes, symbol_notes)
+from vela.web.baskets_api import register_basket_routes
 from vela.web.order_measure import IN_CODE_AND_WINDOW, NO_ORDERS, OrderSteps, order_notes, order_steps, used_orders
 from vela.web.portfolio_steps import DayGrid, StepGrid
 from vela.web.portfolio_measure import (collateral_fx, lag_for_execution, measured_frame, period_cash, period_inflation,
@@ -272,6 +273,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                               prefetch: Callable[[list[str]], None] = lambda symbols: None,
                               check_own_page: Callable[[Request], None], runner: Callable | None = None) -> None:
     """Portföy testi yolunu ekler. read_daily(sembol): günlük mumlar; runner: kodu sembollerde çalıştıran fonksiyon."""
+    register_basket_routes(app, read_daily=read_daily, prefetch=prefetch, check_own_page=check_own_page)  # Uzun Vade sepetleri
     run_code = runner or partial(run_strategy_code_many, read_daily=read_daily, orders=True)
     warm = runner is None  # gerçek çalıştırıcı: her kol ayrı süreçte; kalan kolların süreçleri önceden açılır (G-246)
 

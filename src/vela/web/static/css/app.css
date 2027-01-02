@@ -488,7 +488,7 @@ a:hover { color: var(--parlak); }
 
 /* Yapay zeka araştırması sayfası (G-099) */
 /* Araştırma ya da tarayıcı sayfası açıkken ana ekran ve grafik kontrolleri gizlenir (G-099, G-101). */
-body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"], [data-sayfa="gecmis"], [data-sayfa="piyasa"], [data-sayfa="capraz"], [data-sayfa="karma"], [data-sayfa="nedensellik"], [data-sayfa="parametre"], [data-sayfa="olaylar"], [data-sayfa="takvim"], [data-sayfa="basliklar"], [data-sayfa="haber-arsivi"], [data-sayfa="veri-sagligi"], [data-sayfa="gezgin"], [data-sayfa="isi-haritasi"], [data-sayfa="sepet"], [data-sayfa="teknik-analiz"], [data-sayfa="temel-analiz"]) :is(.govde, .arama-yeri, .sekmeler, #zaman-dilimleri, .menulu-dugme) { display: none; }
+body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"], [data-sayfa="gecmis"], [data-sayfa="piyasa"], [data-sayfa="capraz"], [data-sayfa="karma"], [data-sayfa="nedensellik"], [data-sayfa="parametre"], [data-sayfa="olaylar"], [data-sayfa="takvim"], [data-sayfa="basliklar"], [data-sayfa="haber-arsivi"], [data-sayfa="veri-sagligi"], [data-sayfa="gezgin"], [data-sayfa="isi-haritasi"], [data-sayfa="sepet"], [data-sayfa="sepet-gecmisi"], [data-sayfa="teknik-analiz"], [data-sayfa="temel-analiz"]) :is(.govde, .arama-yeri, .sekmeler, #zaman-dilimleri, .menulu-dugme) { display: none; }
 .arastirma { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .arastirma[hidden] { display: none; }
 .yakinda:not([hidden]) { display: grid; place-content: center; color: var(--ikincil); font-size: 17px; }
@@ -526,8 +526,8 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .onceki-arama { padding: 0 6px; border: 1px solid var(--kenar); border-radius: 4px; }
 /* 26.12: atölye sayfaları alçak pencerede bütün olarak kayar; üstteki form uzayınca sonuç ince bir şeride sıkışmaz.
    Yeterli yer varken görünüm değişmez: sonuç bölümü kalan yeri doldurur. */
-:is(#arastirma, #parametre, #capraz, #karma, #gecmis) { overflow-y: auto; }
-:is(#arastirma, #parametre, #capraz, #karma, #gecmis) > .arastirma-ust { flex: none; }
+:is(#arastirma, #parametre, #capraz, #karma, #gecmis, #sepet, #sepet-gecmisi) { overflow-y: auto; }
+:is(#arastirma, #parametre, #capraz, #karma, #gecmis, #sepet, #sepet-gecmisi) > .arastirma-ust { flex: none; }
 :is(#arastirma, #parametre, #capraz, #karma, #gecmis) > :is(.aday-kolonu, .alt-icerik) { flex: 1 0 min(460px, 100%); }
 #capraz-sonuclar[hidden] { display: none; }
 .aday-kolonu { min-width: 0; overflow: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
@@ -3138,4 +3138,25 @@ body[data-alan="uzun"] .ust > .dugme[id^="sayfa-"] { display: none; }
 @media (max-width: 640px) {
   #sepet-tablosu :is(th, td):is(:nth-child(2), :nth-child(3)) { display: none; }
   .sepet-varlik { max-width: 46vw; }
+}
+/* G-2317: Sepet sayfasında risk; G-2318: Geçmiş sayfası */
+.sepet-cubuklar { width: 170px; }
+.sepet-cubuk { display: block; height: 5px; margin: 4px 0; border-radius: 3px; background: var(--kontrol); overflow: hidden; }
+.sepet-cubuk i { display: block; height: 100%; background: var(--soluk); }
+.sepet-cubuk.risk i { background: var(--asagi); }
+.sepet-bolumu { margin-top: 28px; }
+.sepet-bolumu h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--parlak); font-size: 15px; font-weight: 600; }
+#sepet-birlikte-tablosu { width: auto; }
+#sepet-birlikte-tablosu th.sol { padding-right: 20px; text-align: left; }
+#sepet-birlikte-tablosu td { min-width: 62px; }
+#sepet-gecmisi-ayarlari .kucuk-kontrol.sayi { width: 92px; text-align: right; }
+#sepet-gecmisi-donem { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 12px 20px; }
+#sepet-gecmisi-donem .uyari { display: inline-flex; align-items: center; gap: 6px; color: var(--uyari-yazi); }
+#sepet-gecmisi-bolumler { display: grid; gap: 28px; }
+#sepet-gecmisi-bolumler .aday-grafigi { height: 300px; border: 0; }
+.sepet-kiyas :is(th, td):first-child { text-align: left; font-weight: 400; color: var(--parlak); }
+.sepet-kiyas th small { margin-left: 9px; color: var(--soluk); font-size: 12px; }
+#sepet-gecmisi-donem .soru-metin { left: auto; right: -4px; }
+@media (max-width: 640px) {
+  #sepet-tablosu :is(th, td):nth-child(5), .sepet-kiyas th small { display: none; }
 }

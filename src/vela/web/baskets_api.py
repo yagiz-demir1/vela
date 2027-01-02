@@ -1,11 +1,21 @@
-"""Uzun Vade sepetlerinin API'si (G-2310); kurallar `vela.ui.baskets` içinde."""
+"""Uzun Vade sepetlerinin API'si (G-2310); kurallar `vela.ui.baskets` içinde. Hesaplar (G-2316): `engine.long_term`."""
 
-from typing import Callable
+from datetime import date
+from typing import Callable, Literal
+
+import pandas as pd
 
 from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
 
+from vela.data.symbols import get_symbol
+from vela.engine import long_term
+from vela.engine.market_rules import trade_cost_bps
+from vela.research import basket_history
+from vela.research.report_parts import largest_drawdowns, monthly_returns
 from vela.ui import baskets
+
+WORLD = "EUNL.DE"  # karşılaştırılan dünya fonu: MSCI World, 2013'ten beri avroyla
 
 
 class Asset(BaseModel):
@@ -20,7 +30,94 @@ class BasketUpdate(BaseModel):
     eski_ad: str | None = None
 
 
-def register_basket_routes(app: FastAPI, *, check_own_page: Callable) -> None:
+class RiskRequest(BaseModel):
+    yontem: str
+    varliklar: list[Asset]
+    para: Literal["TRY", "USD", "EUR"] = "EUR"
+
+
+class HistoryRequest(RiskRequest):
+    """`bas`: seçilen başlangıç; boşsa en genç varlığın ilk günü."""
+    baslangic: float = 0
+    aylik: float = 0
+    dengeleme: Literal["ay", "ceyrek", "yil"] = "ceyrek"
+    bas: date | None = None
+
+
+def _weights(body: RiskRequest) -> dict[str, float]:
+    """Payı 0'dan büyük varlıklar, toplamı 1. Payı 0 olan varlık dönemi kısaltmasın diye hesaba girmez."""
+    rows = baskets.checked_assets(body.yontem, [row.model_dump() for row in body.varliklar], set())
+    total = sum(row["pay"] for row in rows)
+    return {row["sembol"]: row["pay"] / total for row in rows if row["pay"] > 0}
+
+
+def _day(moment: pd.Timestamp) -> str:
+    return moment.date().isoformat()
+
+
+def _period(prices: basket_history.Prices) -> dict:
+    return {"ilk": _day(prices.closes.index[0]), "son": _day(prices.closes.index[-1]), "bitti": prices.ended,
+            "en_genc": {"sembol": prices.youngest, "gun": _day(prices.starts[prices.youngest])}}
+
+
+def risk_view(body: RiskRequest, read_daily: Callable[[str], pd.DataFrame]) -> dict:
+    """Sepet sayfası: beklenen oynaklık, risk payları, birlikte hareket. Geçmiş kısaysa `risk` None."""
+    weights = _weights(body)
+    prices = basket_history.load(weights, body.para, read_daily)
+    found = long_term.risk(prices.closes, weights)
+    if found is None:
+        return {**_period(prices), "risk": None}
+    return {**_period(prices), "risk": {
+        "oynaklik": found["volatility"], "hafta": found["weeks"], "ilk": _day(found["first"]),
+        "varliklar": [{"sembol": symbol, "pay": weights[symbol], "risk": float(found["share"][symbol]),
+                       "oynaklik": float(found["own"][symbol])} for symbol in weights],
+        "birlikte": [[None if pd.isna(value) else round(float(value), 4) for value in row]
+                     for row in found["related"].to_numpy()]}}
+
+
+def history_view(body: HistoryRequest, read_daily: Callable[[str], pd.DataFrame]) -> dict:
+    """Geçmiş sayfası: sepet, aynı para girişiyle eşit ağırlık ve dünya fonu. Dünya fonu sepetten geç başlıyorsa yoktur."""
+    weights = _weights(body)
+    prices = basket_history.load(weights, body.para, read_daily)
+    if body.bas is not None:
+        prices = prices.since(pd.Timestamp(body.bas))
+    plan = {"initial": body.baslangic, "monthly": body.aylik, "rebalance": body.dengeleme}
+
+    def run(shares: dict[str, float], closes: pd.DataFrame) -> long_term.History:
+        return long_term.simulate(closes, shares, cost_bps={symbol: trade_cost_bps(symbol) for symbol in shares},
+                                  open_days=prices.open_days, **plan)
+
+    own = run(weights, prices.closes)
+    found = {"sepet": own}
+    equal = {symbol: 1 / len(weights) for symbol in weights}
+    if any(abs(weights[symbol] - share) > 1e-6 for symbol, share in equal.items()):
+        found["esit"] = run(equal, prices.closes)
+    world, failed = None, False
+    if set(weights) != {WORLD}:
+        try:
+            world = basket_history.load([WORLD], body.para, read_daily)
+        except Exception:  # karşılaştırma yüklenemedi diye sepetin kendi sonucu kaybolmasın; ekranda yazar
+            failed = True
+    world_first = None if world is None else world.closes.index[0]
+    if world is not None and world_first <= prices.closes.index[0]:
+        days = prices.closes.index
+        same = world.closes.reindex(days.union(world.closes.index)).ffill().reindex(days)
+        found["dunya"] = run({WORLD: 1.0}, same)
+    table = own.table
+    return {**_period(prices), "para": body.para, "gunler": [_day(day) for day in table.index],
+            "yatirilan": table["paid"].round(2).tolist(),
+            "degerler": {key: history.table["value"].round(2).tolist() for key, history in found.items()},
+            "endeksler": {key: history.table["index"].round(6).tolist() for key, history in found.items()},
+            "ozet": {key: long_term.summary(history) for key, history in found.items()},
+            "dunya": {"sembol": WORLD, "ad": get_symbol(WORLD)["name"],
+                      "ilk": None if world_first is None else _day(world_first), "hata": failed},
+            "dususler": largest_drawdowns(table["index"]), "aylar": monthly_returns(table["index"]),
+            "varliklar": [{"sembol": symbol, "hedef": weights[symbol], "son": float(own.held[symbol] / own.held.sum()),
+                           "ilk": _day(prices.starts[symbol])} for symbol in weights]}
+
+
+def register_basket_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], check_own_page: Callable,
+                           prefetch: Callable[[list[str]], None] = lambda symbols: None) -> None:
     own_page = [Depends(check_own_page)]
 
     @app.get("/api/baskets")
@@ -34,6 +131,21 @@ def register_basket_routes(app: FastAPI, *, check_own_page: Callable) -> None:
         except ValueError as error:
             raise HTTPException(400, str(error)) from error
         return {"ad": name.strip(), **basket}
+
+    def answer(view: Callable, body: RiskRequest) -> dict:
+        prefetch([row.sembol for row in body.varliklar] + [WORLD, "EURUSD=X", "USDTRY=X"])
+        try:
+            return view(body, read_daily)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
+
+    @app.post("/api/baskets/risk", dependencies=own_page)
+    def basket_risk(body: RiskRequest) -> dict:
+        return answer(risk_view, body)
+
+    @app.post("/api/baskets/history", dependencies=own_page)
+    def basket_past(body: HistoryRequest) -> dict:
+        return answer(history_view, body)
 
     @app.delete("/api/baskets/{name}", dependencies=own_page)
     def delete_basket(name: str) -> dict:

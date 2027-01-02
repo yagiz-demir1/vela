@@ -9,8 +9,8 @@ const BAR_HEIGHT = 150;
 
 /** Adı, rengi ve değeri görünen eğriler: `{node, draw}`. `lines` = [{name, points, color: tema değişkeni, width?, data?}]
  * (`data`: ad veridir, çevrilmez). İmleç yokken `ends` true ise son değerler, değilse yalnız adlar görünür. `draw()` kutu
- * ekrandayken çağrılır, grafiği döndürür. */
-export function linesBox(lines, { ends = false } = {}) {
+ * ekrandayken çağrılır, grafiği döndürür. `text`: açıklamadaki değer, `format`: eksendeki yazı. */
+export function linesBox(lines, { ends = false, text = (value) => percent(value - 1, true), format } = {}) {
   const node = element('div', 'egri-kutusu');
   const legend = element('div', 'egri-aciklamasi');
   const values = lines.map(({ name, color, data }) => {
@@ -33,14 +33,14 @@ export function linesBox(lines, { ends = false } = {}) {
     const resting = time === undefined;
     lines.forEach(({ points }, i) => {
       const found = resting ? ends && points.at(-1) : points.find((point) => point.time === time);
-      values[i].textContent = found ? percent(found.value - 1, true) : '';
+      values[i].textContent = found ? text(found.value) : '';
     });
     day.textContent = resting ? '' : new Date(time * 1000)
       .toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   };
   show();
   return { node, draw() {
-    const chart = linesChart(box, lines);
+    const chart = linesChart(box, lines, { format });
     chart.subscribeCrosshairMove(({ time }) => show(time));
     return chart;
   } };

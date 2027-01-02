@@ -257,8 +257,8 @@ function renderTable(result) {
   $('portfoy-tablosu').tBodies[0].replaceChildren(...rows, total);
 }
 
-/** Yüksek pozitif (birlikte hareket) kırmızımsı, negatif (birbirini dengeleyen) yeşilimsi. */
-function paintCorrelation(cell, value) {
+/** G-2317: Sepet sayfası da kullanır. Yüksek pozitif (birlikte hareket) kırmızımsı, negatif (birbirini dengeleyen) yeşilimsi. */
+export function paintCorrelation(cell, value) {
   if (isMissing(value)) return;
   const strength = Math.round(Math.min(1, Math.abs(value)) * 70);
   cell.style.background = `color-mix(in srgb, var(${value >= 0 ? '--asagi' : '--yukari'}) ${strength}%, var(--kontrol))`;
