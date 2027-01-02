@@ -3162,11 +3162,10 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
 .uzun-sekmeleri .sekme { background: none; border-width: 0 0 2px; font: inherit; cursor: pointer; }
 .uzun-sekmeleri .sekme[aria-pressed="true"] { color: var(--parlak); border-bottom-color: var(--cizgi); }
 body[data-alan="uzun"] .ust > .dugme[id^="sayfa-"] { display: none; }
-@media (max-width: 1340px) { /* üst çubuk tek satırda kalsın: adın yerinde yalnız logo durur */
-  .alan-secimi button { padding-inline: 5px; font-size: 12px; }
-  .ust .marka { font-size: 0; }
-}
-@media (max-width: 640px) { .uzun-sekmeleri:not([hidden]) { flex: 1 0 calc(100% - 60px); } } /* telefonda sekmeler üstte, alan seçimi ile Ayarlar altta birlikte */
+body[data-alan="uzun"] .ust .marka { margin-right: 10px; }
+@media (max-width: 1340px) { .alan-secimi button { padding-inline: 5px; font-size: 12px; } } /* üst çubuk tek satırda kalsın */
+@media (min-width: 701px) and (max-width: 1260px) { body:not([data-alan="uzun"]) .ust .marka { font-size: 0; } } /* G-2326: Velmast yazısı yalnız Strateji'nin sekmeleri sığmayınca logoya iner */
+@media (max-width: 640px) { .ust .uzun-sekmeleri:not([hidden]) { order: 4; flex: 1 0 100%; } } /* telefonda ad, alan seçimi ve Ayarlar üstte; sekmeler altta */
 .sepet-ayarlari { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .sepet-dugmeleri { display: flex; gap: 8px; margin-left: auto; }
 .sepet-ayarlari #sepet-adi { width: 220px; max-width: 100%; }
