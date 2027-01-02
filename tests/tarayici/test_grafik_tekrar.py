@@ -1,7 +1,7 @@
 """G-2351: mum mum tekrar oynatma. Seçilen günden sonrası mumda, göstergede ve bilgi satırında görünmez."""
 import pytest
 
-from test_cizim_araclari import at, settle
+from test_cizim_araclari import at, pick, settle
 
 
 def replay(app):
@@ -96,4 +96,16 @@ def test_compared_symbol_hides_its_future_too(app):
     app.page.mouse.move(5, 5)
     app._wait("(old) => document.querySelector('.karsilastirma-fiyati').innerText !== old", before, 10_000,
               "Karşılaştırılan son fiyatı gösteriyor")
+    assert app.problems == []
+
+
+def test_bar_moves_up_while_a_drawing_is_selected(started):
+    """G-2353: seçili çizimin çubuğu oynatma düğmelerini örtmez."""
+    app = started
+    pick(app, "yatay")
+    app.page.mouse.click(*at(app, 250, 250))
+    app.page.wait_for_selector("#cizim-stili", state="visible")
+    style, bar = (app.page.locator(name).bounding_box() for name in ("#cizim-stili", "#tekrar-cubugu"))
+    assert bar["y"] + bar["height"] <= style["y"]
+    press(app, "ileri")
     assert app.problems == []

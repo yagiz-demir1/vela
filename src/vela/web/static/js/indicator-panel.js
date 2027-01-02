@@ -30,7 +30,10 @@ let lastLines = false; // G-2180, G-2189: son değerden geçen yatay çizgi (Gra
 
 export function showLastLines(shown) {
   lastLines = shown;
-  for (const ind of state.indicators) for (const s of ind.series) s.applyOptions({ priceLineVisible: shown });
+  for (const ind of state.indicators) {
+    if (zonePairs(ind.name)) continue; // bölgenin kenar çizgisi yoktur
+    for (const s of ind.series) s.applyOptions({ priceLineVisible: shown });
+  }
   $('grafik').dataset.sonDegerCizgisi = String(shown);
 }
 
@@ -114,7 +117,9 @@ function drawEvents() {
   for (const ind of state.indicators) {
     if (!eventOutputs(ind.name) || ind.def.custom || ind.hidden || !ind.data) continue;
     const look = (col) => lineLook(ind.def, ind.style, col, ind.def.outputs.indexOf(col));
-    all.push(...eventMarkers(ind.data, ind.name, (col) => look(col).hidden, (col) => t(outputLabel(col, ind.name)), withEventText));
+    const marks = eventMarkers(ind.data, ind.name, (col) => look(col).hidden, (col) => t(outputLabel(col, ind.name)), withEventText);
+    ind.eventCount = marks.length; // satır yazısı her imleç hareketinde yeniden saymaz
+    all.push(...marks);
   }
   all.sort((a, b) => a.time - b.time);
   if (!events && all.length) events = createSeriesMarkers(priceSeries, []);
@@ -259,7 +264,7 @@ export function renderIndicatorLegend(index) {
       const here = ind.data[index] ? marks([ind.data[index]]) : [];
       if (here.length) {
         values.push(...here.map((mark) => Object.assign(span('', `${mark.text} `), { style: `color: ${mark.color}` })));
-      } else values.push(`${marks(ind.data).length} işaret`);
+      } else values.push(`${ind.eventCount ?? 0} işaret`);
     }
     if (ind.empty && !ind.hidden) values.splice(0, values.length, 'bu sembolde veri yok');
     row.querySelector('.degerler').replaceChildren(...values);

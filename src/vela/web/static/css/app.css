@@ -279,6 +279,7 @@ a:hover { color: var(--parlak); }
 /* G-2351: tekrar oynatma çubuğu */
 .tekrar-cubugu { position: absolute; z-index: 6; left: 50%; bottom: 40px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px 6px; background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 99px; white-space: nowrap; }
 .tekrar-cubugu[hidden] { display: none; }
+.cizim-stili:not([hidden]) ~ .tekrar-cubugu { bottom: 84px; } /* seçili çizimin çubuğu altta kalır */
 .tekrar-cubugu button { min-width: 32px; height: 28px; padding: 0 6px; color: var(--yazi); background: transparent; border: 0; border-radius: 99px; font: inherit; font-size: 12px; cursor: pointer; }
 .tekrar-cubugu button:hover:not(:disabled) { color: var(--parlak); background: var(--kontrol-ust); }
 .tekrar-cubugu button:disabled { opacity: 0.35; cursor: default; }

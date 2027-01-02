@@ -693,6 +693,13 @@ def test_events_are_marks_on_the_candles_and_scores_show_only_the_total(app):
                                " && [...document.querySelectorAll('#gosterge-listesi .degerler')].every((el) => el.innerText.trim())")
     score = app.page.locator('#gosterge-listesi .gosterge-satiri', has=app.page.locator('[data-ayar="ekosistem"]'))
     assert score.locator(".degerler span").count() == 1
+    # G-2353: "son değer çizgisi" açılınca bölgenin gizli kenar serileri çizgi almaz; ayi_mum satırı işaret sayısını yazar.
+    lines = app.page.evaluate("""async () => {
+        const { state } = await import('/static/js/state.js');
+        (await import('/static/js/indicator-panel.js')).showLastLines(true);
+        return Object.fromEntries(state.indicators.map((ind) => [ind.name, ind.series.map((s) => s.options().priceLineVisible)]));
+    }""")
+    assert lines["deger_boslugu"] and not any(lines["deger_boslugu"]) and all(lines["ekosistem"])
     app.page.click('button[data-ayar="ekosistem"]')
     app.page.check(f'{DIALOG} input[data-gorunur="rsi"]')
     app.page.click("#gosterge-ayar-tamam")

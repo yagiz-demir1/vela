@@ -284,7 +284,7 @@ async function loadChart() {
     } else if (count > 0) {
       chart.timeScale().setVisibleLogicalRange({ from: 0, to: count + 5 }); // fitContent gelecek tarihleri de sığdırırdı
     }
-    drawings.makeRoom(); // G-2340: son mumun sağındaki hacim profiline yer
+    requestAnimationFrame(() => drawings.makeRoom()); // G-2340: son mumun sağındaki hacim profiline yer; yeni aralık bir sonraki karede geçerli
     setStatus(count ? '' : 'Bu sembol için veri yok.');
     renderLegend(state.bars.at(-1));
     showPanoSymbol(state.bars);
