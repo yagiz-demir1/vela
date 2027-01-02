@@ -8,9 +8,10 @@ export const clampCount = (count, total) => Math.min(total, Math.max(2, count));
 
 export const nextSpeed = (speed) => SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
 
-/** Son görünen mum (`last`) ekrandaysa null; değilse aynı genişlikte yeni görünür aralık. */
-export function keepInView({ from, to }, last) {
+/** Son görünen mum (`last`) ekrandaysa null; değilse aynı genişlikte yeni görünür aralık. `room`: sağında kalacak mum sayısı. */
+export function keepInView({ from, to }, last, room = 0) {
   const margin = Math.min(MARGIN, (to - from) / 4); // çok yakınlaşınca son mum yine ekranda kalır
-  const shift = last > to - margin ? last + margin - to : last < from + margin ? last - margin - from : 0;
+  const right = Math.max(margin, Math.min(room, (to - from) / 2));
+  const shift = last > to - right ? last + right - to : last < from + margin ? last - margin - from : 0;
   return shift === 0 ? null : { from: from + shift, to: to + shift };
 }

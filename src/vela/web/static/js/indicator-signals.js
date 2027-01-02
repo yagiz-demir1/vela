@@ -3,6 +3,7 @@
 // kaymaz. Kapanmamış son mumun işareti soluktur ve "?" taşır, çünkü kapanışa kadar kaybolabilir.
 
 import { DOWN_COLOR, UP_COLOR, withAlpha } from './indicator-style.js';
+import { SPAN } from './timeframes.js';
 
 // Yön kuralı:
 // yon    çizgi yükseliyor / düşüyor            fiyat  kapanış çizginin üstünde / altında
@@ -125,7 +126,6 @@ export function turns(sides, rule) {
 }
 
 const DAY = 86400;
-const SPAN = { '1h': 3600, '2h': 7200, '4h': 14400 };
 
 /** Mumun bittiği an. Haftalık ve aylık mumun tarihi dönemin son işlem günüdür: bitiş takvimden bulunur. */
 function periodEnd(time, timeframe) {

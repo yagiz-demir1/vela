@@ -24,7 +24,7 @@ export function signalRuns(sides, rule) {
 }
 
 /** Şerit satırları mumların üstüne gelmesin diye fiyat ölçeğinin alt boşluğu. */
-export const stripMargin = (count, height) => Math.min(0.5, PRICE_BOTTOM + (count && height > 0 ? (count * STEP + 4) / height : 0));
+export const stripMargin = (count, height) => Math.min(0.7, PRICE_BOTTOM + (count && height > 0 ? (count * STEP + 4) / height : 0));
 
 /** Ana seriye takılan katman. `read()`: {strips: [{name, runs}], open: kapanmamış mumun sırası ya da -1}. */
 export function stripLayer(chart, read, { up, down, words }) {

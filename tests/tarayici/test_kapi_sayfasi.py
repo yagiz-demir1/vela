@@ -78,6 +78,8 @@ def sign_in(page, url, email):
     page.fill("input[name=sifre]", PASSWORD)
     page.click("button")
     page.wait_for_selector("html[data-kip='web']")
+    # Ayar betiği çalışmadan yazılan dil, betik yeni kişinin kutusuna geçerken silinirdi (G-1300) ve program İngilizce kalırdı.
+    page.wait_for_function("() => window.velaAyarlariTazele")
     # Testler Türkçe metinleri arar; yeni kişide program İngilizce açılır.
     page.evaluate("() => localStorage.setItem('vela.dil', 'tr')")
     page.wait_for_function("() => localStorage.getItem('vela-gonderilecek') === '[]'")

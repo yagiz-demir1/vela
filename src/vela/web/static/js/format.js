@@ -39,6 +39,12 @@ export function priceDecimals(assetClass) {
   return assetClass === 'doviz' ? 4 : 2;
 }
 
+/** G-340: çevrilen fiyat küçük olabilir (ör. 2 TL'lik hisse ≈ 0,05 $): daha çok ondalık. `currency` boşsa çevrilmemiştir. */
+export function convertedDecimals(decimals, currency, close = 100) {
+  const last = Math.abs(close);
+  return currency ? Math.max(decimals, last >= 100 ? 2 : last >= 1 ? 3 : last >= 0.01 ? 4 : 6) : decimals;
+}
+
 /** 1234.5 → "1.234,50". Sayı değilse "–". */
 export function formatPrice(value, decimals = 2) {
   return isNumber(value) ? numberFormat(decimals).format(value) : '–';

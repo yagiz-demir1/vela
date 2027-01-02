@@ -1,6 +1,6 @@
 // Grafik ayarları (G-340, 11.12): sol araç çubuğundaki düğme bir panel açar.
 // - Para birimi: kendi parası, TL, USD ya da EUR. Sunucu her mumu kendi gününün kuruyla çevirir (bütün geçmiş).
-// - Grafik türü: mum, içi boş mum, çubuk (OHLC), çizgi, alan, Heikin-Ashi.
+// - Grafik türü: mum, içi boş mum, çubuk (OHLC), çizgi, alan, Heikin-Ashi, Renko (renko.js).
 // - Renkler: yükselen, düşen, arka plan, ızgara. Arka plan ve ızgara boşsa temanın rengi kullanılır (iki temada çalışır).
 // Seçimler bu bilgisayarda saklanır (`vela.grafikAyarlari`).
 
@@ -8,15 +8,16 @@ import {
   CandlestickSeries, BarSeries, LineSeries, AreaSeries,
 } from '../vendor/lightweight-charts.standalone.production.mjs';
 import { $ } from './dom.js';
+import { BRICK_SIZES } from './renko.js';
 
 const KEY = 'vela.grafikAyarlari';
 export const CURRENCIES = [['', 'Kendi parası'], ['TRY', 'TL'], ['USD', 'USD'], ['EUR', 'EUR']];
 export const CHART_TYPES = [
   ['mum', 'Mum'], ['bos-mum', 'İçi boş mum'], ['cubuk', 'Çubuk (OHLC)'], ['cizgi', 'Çizgi'], ['alan', 'Alan'],
-  ['heikin', 'Heikin-Ashi'],
+  ['heikin', 'Heikin-Ashi'], ['renko', 'Renko'],
 ];
 export const DEFAULTS = Object.freeze({
-  currency: '', type: 'mum', up: '#26a69a', down: '#ef5350', background: '', grid: '', gridVisible: true, lastLines: false,
+  currency: '', type: 'mum', brick: 'orta', up: '#26a69a', down: '#ef5350', background: '', grid: '', gridVisible: true, lastLines: false,
 });
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -36,6 +37,7 @@ export function readChartSettings(storage = globalThis.localStorage) {
   return {
     currency: pick(raw.currency, CURRENCIES, DEFAULTS.currency),
     type: pick(raw.type, CHART_TYPES, DEFAULTS.type),
+    brick: pick(raw.brick, BRICK_SIZES, DEFAULTS.brick),
     up: color(raw.up, DEFAULTS.up),
     down: color(raw.down, DEFAULTS.down),
     background: color(raw.background, ''),
@@ -88,7 +90,7 @@ export function seriesSpec(settings) {
       return { kind: LineSeries, options: { color: up, lineWidth: 2 } };
     case 'alan':
       return { kind: AreaSeries, options: { lineColor: up, topColor: `${up}66`, bottomColor: `${up}05`, lineWidth: 2 } };
-    default: // 'mum' ve 'heikin'
+    default: // 'mum', 'heikin' ve 'renko'
       return { kind: CandlestickSeries, options: { upColor: up, downColor: down, borderVisible: false,
         wickUpColor: up, wickDownColor: down } };
   }
@@ -140,6 +142,8 @@ export function setupChartSettings({ onChange }) {
     $('grafik-izgara-goster').checked = settings.gridVisible;
     $('grafik-son-deger').checked = settings.lastLines;
     $('grafik-heikin-notu').hidden = settings.type !== 'heikin';
+    $('grafik-tugla').hidden = settings.type !== 'renko';
+    $('grafik-tugla').value = settings.brick;
   };
   window.addEventListener('vela:tema', () => render());  // boş renk kutuları yeni temanın rengini göstersin
 
@@ -169,6 +173,7 @@ export function setupChartSettings({ onChange }) {
     el.addEventListener('click', () => update({ currency: el.dataset.para }, 'currency'));
   }
   $('grafik-turu').addEventListener('change', (event) => update({ type: event.target.value }, 'type'));
+  $('grafik-tugla').addEventListener('change', (event) => update({ brick: event.target.value }, 'type'));
   $('grafik-renk-yukselen').addEventListener('input', (event) => update({ up: event.target.value }, 'type'));
   $('grafik-renk-dusen').addEventListener('input', (event) => update({ down: event.target.value }, 'type'));
   $('grafik-renk-zemin').addEventListener('input', (event) => update({ background: event.target.value }, 'colors'));

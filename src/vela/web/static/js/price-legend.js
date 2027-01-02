@@ -1,7 +1,7 @@
 // Mum bilgisi (sol üst): sembolün adı, imlecin gösterdiği mumun fiyatları ve hacmi.
 
 import { $, element, span } from './dom.js';
-import { legendParts } from './format.js';
+import { formatPrice, legendParts } from './format.js';
 import { state } from './state.js';
 import { timeframeByCode } from './timeframes.js';
 
@@ -13,7 +13,8 @@ export function renderLegend(bar) {
   const info = state.bySymbol.get(state.symbol);
   const timeframe = timeframeByCode(state.timeframe);
   // G-340: başka para biriminde gösteriliyorsa başlıkta yazar (ör. "· USD").
-  const title = [state.symbol, info?.name, timeframe?.label, info?.exchange, state.currency].filter(Boolean).join(' · ');
+  const title = [state.symbol, info?.name, timeframe?.label, info?.exchange, state.currency,
+    state.brick && `Renko ${formatPrice(state.brick, state.decimals)}`].filter(Boolean).join(' · ');
   const first = document.createElement('div');
   first.append(span('baslik', title));
   if (bar) {

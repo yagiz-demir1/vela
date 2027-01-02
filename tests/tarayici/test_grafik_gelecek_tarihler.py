@@ -37,3 +37,18 @@ def test_dates_are_written_after_the_last_candle(app):
         drag_left(app, 600)
         app.page.wait_for_function(f"(range) => ({LABELS})(range) > 15", arg=[0.6, 0.98], timeout=5_000)
     assert app.problems == []
+
+
+def test_changing_the_timeframe_with_the_mouse_on_the_chart_keeps_it_working(app):
+    """G-2354: mum sırası haritası mumlardan sonra yenilenince, aradaki imleç olayı hata verip yüklemeyi yarıda kesiyordu."""
+    app.open("#THYAO.IS/1d")
+    drag_left(app, 600)  # imlecin altı boş alan: okunan, son mumdur
+    box = app.page.locator("#grafik").bounding_box()
+    app.page.mouse.move(box["x"] + box["width"] * 0.9, box["y"] + 200)
+    for timeframe, label in (("1mo", "1A"), ("1d", "1G"), ("1w", "1H")):
+        with app.page.expect_response(lambda r: "/api/candles" in r.url):
+            app.page.goto(app.base_url + f"#THYAO.IS/{timeframe}")
+        for step in range(8):
+            app.page.mouse.move(box["x"] + box["width"] * 0.9 - step * 20, box["y"] + 200)
+        app.wait_for_legend(label)
+    assert app.problems == []

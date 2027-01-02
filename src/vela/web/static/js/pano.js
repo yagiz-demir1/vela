@@ -7,6 +7,7 @@ import { $, element, span } from './dom.js';
 import { formatPrice, legendParts, percent, tone } from './format.js';
 import { displayCode } from './lists.js';
 import { sparkline } from './market.js';
+import { candlesSoFar } from './renko.js';
 import { state } from './state.js';
 
 const KEY = 'vela.yerlesim';
@@ -106,7 +107,7 @@ function apply() {
   if (on) moveParts(); else restoreParts();
   $('grafik-ust').hidden = !on;
   $('piyasa-seridi').hidden = !on;
-  showPanoSymbol(state.bars);
+  showPanoSymbol(candlesSoFar(state));
   loadStrip();
 }
 

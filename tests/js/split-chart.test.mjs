@@ -14,7 +14,7 @@ test('barAtTime: günlükten haftalığa aynı haftanın mumu', () => {
   assert.strictEqual(barAtTime(weekly, '1w', MON + 2 * DAY, '1d'), weekly[0]);
   assert.strictEqual(barAtTime(weekly, '1w', MON + 4 * DAY, '1d'), weekly[0]);
   assert.strictEqual(barAtTime(weekly, '1w', MON + 7 * DAY, '1d'), weekly[1]);
-  assert.strictEqual(barAtTime(weekly, '1w', MON + 12 * DAY, '1d'), null); // son mumdan sonra
+  assert.strictEqual(barAtTime(weekly, '1w', MON + 14 * DAY, '1d'), null); // son mumun haftasından sonra
   assert.strictEqual(barAtTime(weekly, '1w', MON - 9 * DAY, '1d'), null); // çok önce
 });
 
@@ -36,4 +36,19 @@ test('pastOnly: tekrar oynatırken bitmemiş dönem gizlenir', () => {
   assert.strictEqual(pastOnly(hourly, '1h', cut(MON, MON + DAY, '1d')).length, 3); // o günün bütün saatleri
   assert.deepStrictEqual(pastOnly(daily, '1d', cut(hourly[3].time, hourly[4].time, '1h')), [daily[0]]); // gün sürüyor
   assert.strictEqual(pastOnly(hourly, '1h', cut(hourly[1].time, hourly[2].time, '1h')).length, 2);
+});
+
+test('barAtTime: dönem takvimden bulunur, mumun tarihi sorulan günden önce de olabilir', () => {
+  assert.strictEqual(barAtTime(weekly, '1w', MON + 5 * DAY, '1d'), weekly[0]); // cumartesi işlem gören kripto
+  const utc = (month, day) => Date.UTC(2024, month - 1, day) / 1000;
+  const monthly = [{ time: utc(1, 30) }, { time: utc(2, 29) }];
+  assert.strictEqual(barAtTime(monthly, '1mo', utc(1, 31), '1d'), monthly[0]);
+});
+
+test('pastOnly: ana mum bittikten sonraki fiyatlar, sonraki mum günler sonra olsa da görünmez', () => {
+  const friday = MON + 4 * DAY;
+  const cut = { last: friday + 15 * HOUR, next: MON + 7 * DAY + 7 * HOUR, timeframe: '1h' };
+  const other = [14, 15, 16, 17].map((h) => ({ time: friday + h * HOUR }));
+  assert.deepStrictEqual(pastOnly(other, '1h', cut), other.slice(0, 2));
+  assert.strictEqual(pastOnly(daily, '1d', cut).length, 4); // cuma günü öteki borsada sürüyor olabilir
 });

@@ -182,7 +182,10 @@ export function setupChartCompare({ chart, settings, onAxis }) {
       button.title = hint;
       button.dataset.olcek = id;
       button.setAttribute('aria-pressed', String(scale === id));
-      button.addEventListener('click', () => setScale(id));
+      button.addEventListener('click', () => {
+        setScale(id);
+        list.querySelector(`[data-olcek="${id}"]`)?.focus(); // düğmeler yeniden kuruldu
+      });
       box.append(button);
     }
     return box;
@@ -212,7 +215,8 @@ export function setupChartCompare({ chart, settings, onAxis }) {
     box.append(dot, name);
     if (scale === 'fiyat' && item.closes?.[last] > 0) box.append(span('karsilastirma-fiyati', priceText(item, item.closes[last])));
     box.append(span(`degerler ${change === null ? '' : tone(change)}`.trim(), text));
-    if (start >= 0) box.title = `Başlangıç: ${new Date(state.bars[start].time * 1000).toLocaleDateString(locale(), { timeZone: 'UTC' })}`;
+    const first = state.bars[start]; // tekrar oynatırken başlangıç henüz gizli olabilir
+    if (first) box.title = `Başlangıç: ${new Date(first.time * 1000).toLocaleDateString(locale(), { timeZone: 'UTC' })}`;
     return box;
   }
 

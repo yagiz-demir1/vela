@@ -17,7 +17,7 @@ import {
   createChart, HistogramSeries, LineSeries, CrosshairMode,
 } from '../vendor/lightweight-charts.standalone.production.mjs';
 import { setupChartSettings, readChartSettings, requestCurrency, seriesSpec, seriesData, withChartColors } from './chart-settings.js';
-import { formatPrice, priceDecimals } from './format.js';
+import { convertedDecimals, formatPrice, priceDecimals } from './format.js';
 import { editorCode } from './bar-line.js';
 import { TIMEFRAMES, timeframeByCode, isIntraday } from './timeframes.js';
 import { setupSymbolWindow } from './symbol-window.js';
@@ -36,6 +36,7 @@ import { setupSplitChart } from './split-chart.js';
 import { setupLogScale } from './log-scale.js';
 import { renderLegend } from './price-legend.js';
 import { futureTimes } from './future-times.js';
+import { candlesSoFar, chartBars } from './renko.js';
 import { setupChartCompare } from './chart-compare.js';
 import { setupDrawings } from './drawings.js';
 import { startAccountSync } from './account.js';
@@ -174,11 +175,13 @@ function showBarAt(time) {
   renderIndicatorLegend(index !== undefined ? index : state.bars.length - 1);
   compared?.point(index ?? -1);
 }
-chart.subscribeCrosshairMove((param) => showBarAt(param.time));
+// Yüklenirken gelen olay eski mumlarla yeni zaman dilimini karıştırırdı.
+chart.subscribeCrosshairMove((param) => { if (state.barsReady) showBarAt(param.time); });
 
 // --- Grafik ayarları (G-340) ------------------------------------------------------
 
-const laterTimes = () => futureTimes((state.allBars ?? state.bars).map((bar) => bar.time), state.timeframe); // G-2347
+const laterTimes = () => futureTimes(state.candles.map((bar) => bar.time), state.timeframe); // G-2347
+const futurePoints = () => (state.brick ? [] : laterTimes().map((time) => ({ time }))); // G-2354: Renko'da sağ taraf zaman değildir
 const axisTimes = () => [...(state.allBars ?? state.bars).map((bar) => bar.time), ...laterTimes()];
 
 function volumeData() {
@@ -208,26 +211,28 @@ function rebuildMainSeries() {
 // G-2351: mum mum tekrar oynatma.
 const replay = setupBarReplay({
   chart,
-  setTimes: (times) => futureSeries.setData([...times, ...laterTimes()].map((time) => ({ time }))),
+  room: () => drawings.roomBars(),
+  setTimes: (times) => futureSeries.setData([...times.map((time) => ({ time })), ...futurePoints()]),
   onBars() {
     state.indexByTime = new Map(state.bars.map((bar, i) => [bar.time, i]));
     candleSeries.setData(seriesData(chartSettings, state.bars));
     volumeSeries.setData(volumeData());
-    drawings.setBars(drawingKey(), state.bars, axisTimes());
+    drawings.setBars(drawingKey(), state.bars, axisTimes(), candlesSoFar(state));
     corporateEvents.show(state.bars);
     compared?.barsChanged();
     redrawIndicators();
     renderLegend(state.bars.at(-1));
-    showPanoSymbol(state.bars);
+    showPanoSymbol(candlesSoFar(state));
     split?.draw();
   },
 });
 volumeSeries.attachPrimitive(replay.layer);
 
 function onChartSettings(settings, what) {
+  const [was, old] = [chartSettings.type === 'renko', chartSettings]; // hiç tuğla çıkmamış olabilir
   chartSettings = settings;
   showLastLines(settings.lastLines);
-  if (what === 'currency') {
+  if (what === 'currency' || was !== (settings.type === 'renko') || (was && old.brick !== settings.brick)) {
     rebuildMainSeries(); // "Varsayılana dön" türü ve renkleri de değiştirir
     chart.applyOptions(chartColors());
     loadChart();
@@ -259,49 +264,46 @@ async function loadChart() {
     const data = await fetchCandles(state.symbol, state.timeframe, state.currency);
     if (request !== state.request) return;
     [state.warning, state.rollNote] = [data.warning, data.roll_note];
-    state.bars = data.candles || [];
-    state.barsReady = true;
-    if (state.currency) { // G-340: çevrilen fiyat küçük olabilir (ör. 2 TL'lik hisse ≈ 0,05 $): daha çok ondalık
-      const last = Math.abs(state.bars.at(-1)?.close ?? 100);
-      state.decimals = Math.max(state.decimals, last >= 100 ? 2 : last >= 1 ? 3 : last >= 0.01 ? 4 : 6);
-      candleSeries.applyOptions({ priceFormat: priceFormat() });
-    }
-    followChartSymbol(); // seviye: yeni sembolün son kapanışı
-    state.indexByTime = new Map(state.bars.map((bar, i) => [bar.time, i]));
+    state.candles = data.candles || [];
+    Object.assign(state, chartBars(state.candles, chartSettings, state.timeframe)); // bars, brick
+    state.indexByTime = new Map(state.bars.map((bar, i) => [bar.time, i])); // mumlarla birlikte: aşağıdaki satırlar imleç olayı doğurabilir
+    state.decimals = convertedDecimals(state.decimals, state.currency, state.candles.at(-1)?.close);
+    candleSeries.applyOptions({ priceFormat: priceFormat() });
     chart.priceScale('right').applyOptions({ autoScale: true }); // G-2182: elle kaydırılan eksen yeni fiyatları ekran dışında bırakmasın
     compared?.clear();
     futureSeries.setData([]);
     clearIndicators(); // mumlardan önce: eski noktalar zaman ekseninde kalırsa görünen aralık kayar (G-1490)
     candleSeries.setData(seriesData(chartSettings, state.bars));
-    drawings.setBars(drawingKey(), state.bars, axisTimes());
+    drawings.setBars(drawingKey(), state.bars, axisTimes(), candlesSoFar(state));
     corporateEvents.load(state.symbol, state.bars);
     volumeSeries.setData(volumeData());
-    futureSeries.setData(laterTimes().map((time) => ({ time })));
+    futureSeries.setData(futurePoints());
+    state.barsReady = true; // bütün katmanlar yeni mumlarda
+    followChartSymbol(); // seviye: yeni sembolün son kapanışı
     const count = state.bars.length;
     if (count > VISIBLE_BARS) {
       chart.timeScale().setVisibleLogicalRange({ from: count - VISIBLE_BARS, to: count + 5 });
     } else if (count > 0) {
       chart.timeScale().setVisibleLogicalRange({ from: 0, to: count + 5 }); // fitContent gelecek tarihleri de sığdırırdı
     }
-    drawings.makeRoom(); // G-2340: son mumun sağındaki hacim profiline yer
-    setStatus(count ? '' : 'Bu sembol için veri yok.');
+    requestAnimationFrame(() => drawings.makeRoom()); // G-2340: son mumun sağındaki hacim profiline yer; yeni aralık bir sonraki karede geçerli
+    setStatus(count ? '' : state.candles.length ? 'Renko tuğlası oluşturacak hareket yok.' : 'Bu sembol için veri yok.');
     renderLegend(state.bars.at(-1));
-    showPanoSymbol(state.bars);
+    showPanoSymbol(state.candles);
     compared?.load();
     split?.update();
     await updateIndicators();
   } catch (error) {
     if (request !== state.request) return;
     state.warning = null;
+    [state.bars, state.candles, state.indexByTime] = [[], [], new Map()];
     clearIndicators();
     compared?.clear();
     candleSeries.setData([]);
     futureSeries.setData([]);
     volumeSeries.setData([]);
-    state.bars = [];
-    drawings.setBars(drawingKey(), [], []);
+    drawings.setBars(drawingKey(), [], [], []);
     corporateEvents.load(state.symbol, []);
-    state.indexByTime = new Map();
     split?.update();
     setStatus(error.message, true, loadChart);
   }

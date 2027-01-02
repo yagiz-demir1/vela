@@ -84,7 +84,7 @@ def tool(app):
     return app.page.get_attribute("#grafik", "data-cizim-araci")
 
 
-LINE_TOOLS = {"trend", "isin", "uzatilmis", "yatay", "yatay-isin", "dikey", "kanal"}
+LINE_TOOLS = {"trend", "isin", "uzatilmis", "yatay", "yatay-isin", "dikey", "kanal", "catal", "ok", "kalem"}
 FIB_TOOLS = ["fib", "fib-uzatma", "fib-kanal", "fib-zaman", "fib-yelpaze"]
 VOLUME_TOOLS = ["hacim-aralik", "hacim-capa"]
 MENU_OF = {**{kind: "cizgi" for kind in LINE_TOOLS}, **{kind: "fib" for kind in FIB_TOOLS},
@@ -319,7 +319,7 @@ def test_line_menu_offers_rays_and_vertical_lines(app):
     app.page.click("#cizgi-menusu-dugmesi")
     items = app.page.locator("#cizgi-menusu [data-arac]")
     assert [items.nth(i).get_attribute("data-arac") for i in range(items.count())] == [
-        "trend", "isin", "uzatilmis", "yatay", "yatay-isin", "dikey", "kanal"]
+        "trend", "isin", "uzatilmis", "yatay", "yatay-isin", "dikey", "kanal", "catal", "ok", "kalem"]
     app.page.keyboard.press("Escape")
     assert app.page.is_hidden("#cizgi-menusu")
 
@@ -770,4 +770,39 @@ def test_volume_profile_moves_to_the_right_of_the_last_candle(app):
               "Çubuklara tıklayınca profil seçilmedi")
     app.page.click("[data-profil-yonu=sol]")
     wait_saved(app, lambda d: "side" not in d[0], 1)
+    assert app.problems == []
+
+
+def test_pitchfork_arrow_and_free_pen(app):
+    """G-2355: çatal üç, ok iki tıklama; kalem basılı tutarak art arda çizer, Esc bırakır, iz gövdesinden taşınır."""
+    app.open()
+    wait_count(app, 0)
+    pick(app, "catal")
+    for x, y in ((300, 300), (360, 200), (420, 280)):
+        click(app, x, y)
+    wait_count(app, 1)
+    pick(app, "ok")
+    click(app, 600, 120)
+    click(app, 660, 160)
+    wait_count(app, 2)
+    pick(app, "kalem")
+    for top in (100, 140):
+        app.page.mouse.move(*at(app, 150, top))
+        app.page.mouse.down()
+        app.page.mouse.move(*at(app, 190, top + 30), steps=8)
+        app.page.mouse.move(*at(app, 230, top), steps=8)
+        app.page.mouse.up()
+    wait_count(app, 4)
+    assert app.page.get_attribute("#grafik", "data-cizim-araci") == "kalem"
+    app.page.keyboard.press("Escape")
+    drawings = saved(app, count=4)
+    assert [d["type"] for d in drawings] == ["catal", "ok", "kalem", "kalem"]
+    assert 3 <= len(drawings[3]["points"]) <= 12
+    app.page.keyboard.press("Escape")
+    app.page.mouse.move(*at(app, 170, 155))
+    app.page.mouse.down()
+    app.page.mouse.move(*at(app, 170, 215), steps=5)
+    app.page.mouse.up()
+    moved = wait_saved(app, lambda d: d[3]["points"][0]["price"] < drawings[3]["points"][0]["price"], 4)[3]
+    assert len(moved["points"]) == len(drawings[3]["points"])
     assert app.problems == []

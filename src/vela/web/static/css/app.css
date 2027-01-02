@@ -260,7 +260,8 @@ a:hover { color: var(--parlak); }
 .ikinci-grafik[hidden] { display: none; }
 .bolunmus > :is(#grafik, .olay-katmani) { right: 50%; }
 .bolunmus > .mum-bilgisi-konteyner { max-width: calc(50% - 90px); }
-.bolunmus > :is(.tekrar-cubugu, .durum, .cizim-stili) { left: 25%; }
+.bolunmus > :is(.tekrar-cubugu, .durum) { left: 25%; }
+.bolunmus > .cizim-stili { right: calc(50% + 72px); max-width: calc(50% - 80px); flex-wrap: wrap; }
 .ikinci-grafik-basligi { position: absolute; z-index: 5; top: 6px; left: 10px; right: 74px; pointer-events: none; text-shadow: 0 0 4px var(--zemin); }
 .ikinci-satir { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
 .ikinci-satir button { pointer-events: auto; font: inherit; cursor: pointer; }
@@ -273,12 +274,14 @@ a:hover { color: var(--parlak); }
   #ekrani-bol, .ikinci-grafik { display: none; }
   .bolunmus > :is(#grafik, .olay-katmani) { right: 0; }
   .bolunmus > .mum-bilgisi-konteyner { max-width: none; }
-  .bolunmus > :is(.tekrar-cubugu, .durum, .cizim-stili) { left: 50%; }
+  .bolunmus > :is(.tekrar-cubugu, .durum) { left: 50%; }
+  .bolunmus > .cizim-stili { right: 72px; max-width: calc(100% - 16px); }
 }
 
 /* G-2351: tekrar oynatma çubuğu */
 .tekrar-cubugu { position: absolute; z-index: 6; left: 50%; bottom: 40px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px 6px; background: var(--kontrol); border: 1px solid var(--kenar); border-radius: 99px; white-space: nowrap; }
 .tekrar-cubugu[hidden] { display: none; }
+.cizim-stili:not([hidden]) ~ .tekrar-cubugu { bottom: 84px; } /* seçili çizimin çubuğu altta kalır */
 .tekrar-cubugu button { min-width: 32px; height: 28px; padding: 0 6px; color: var(--yazi); background: transparent; border: 0; border-radius: 99px; font: inherit; font-size: 12px; cursor: pointer; }
 .tekrar-cubugu button:hover:not(:disabled) { color: var(--parlak); background: var(--kontrol-ust); }
 .tekrar-cubugu button:disabled { opacity: 0.35; cursor: default; }
@@ -1055,7 +1058,7 @@ body:is([data-sayfa="arastirma"], [data-sayfa="tarayici"], [data-sayfa="faktor"]
 .gm-liste { flex: 1; min-width: 0; overflow-y: auto; padding: 0 14px 14px; }
 .gm-liste .menu-grup { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); gap: 1px 8px; align-content: start; }
 .gm-liste .menu-grup[hidden] { display: none; }
-#gosterge-menusu .menu-grup button[data-gosterge] { padding: 6px 8px; border-radius: 4px; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#gosterge-menusu .menu-grup button:is([data-gosterge], [data-ikili]) { padding: 6px 8px; border-radius: 4px; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #gosterge-menusu .menu-grup button[hidden] { display: none; }
 @media (max-width: 700px) { .gm-yan { width: 48px; padding: 6px; } .gm-ad, .gm-sayi { display: none; } }
 /* G-1840: sembol penceresi. Açıkken üst çubuktaki kutu pencerenin başına taşınır; yeri boş bir kutu olarak kalır. */
