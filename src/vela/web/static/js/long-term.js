@@ -1,5 +1,6 @@
 // Uzun Vade sayfalarının ortak kurulumu ve haberleri (G-2324); app.js yalnız bunu çağırır.
 import { reloadBaskets, setupBasketPage, symbolsArrived } from './basket.js';
+import { futureSymbolsArrived, setupBasketFuturePage } from './basket-future.js';
 import { historySymbolsArrived, setupBasketHistoryPage } from './basket-history.js';
 import { companiesArrived, setupCompaniesPage } from './companies.js';
 import { holdingsArrived, holdingsSymbolsArrived, setupHoldingsPage } from './holdings.js';
@@ -8,6 +9,7 @@ import { holdingsArrived, holdingsSymbolsArrived, setupHoldingsPage } from './ho
 export function setupLongTermPages({ getSymbols, onOpenFinancials }) {
   setupBasketPage({ getSymbols }); // G-2312
   setupBasketHistoryPage({ getSymbols }); // G-2318
+  setupBasketFuturePage({ getSymbols }); // G-2331
   setupCompaniesPage({ getSymbols, onOpenFinancials }); // G-2324
   setupHoldingsPage({ getSymbols }); // G-2323
 }
@@ -16,6 +18,7 @@ export function setupLongTermPages({ getSymbols, onOpenFinancials }) {
 export function longTermSymbolsArrived() {
   symbolsArrived();
   historySymbolsArrived();
+  futureSymbolsArrived();
   companiesArrived();
   holdingsSymbolsArrived();
 }

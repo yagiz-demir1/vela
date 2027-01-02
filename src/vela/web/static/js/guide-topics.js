@@ -707,6 +707,21 @@ export const TOPICS = [
   },
   {
     group: 'Uzun Vade',
+    title: 'Gelecek',
+    covers: ['sayfa:gelecek'],
+    text: [
+      'Kayıtlı sepet, yazdığın para ve süreyle nereye varabilir? Tek bir sayı değil, olası sonuçların aralığı gösterilir.',
+      'Koyu bant sonuçların yarısını, açık bant 10 sonuçtan 9\'unu içerir. Ortadaki çizginin altında ve üstünde eşit sayıda sonuç vardır.',
+      'Sepetin geçmiş ayları 4.000 farklı sırayla dizilir. Geçmiş getiri uzun dönem ortalamasına yaklaştırılır ve yanılma payı eklenir.',
+      'Bu hesap 1985–2024 arasındaki 36 endeks ve fonda sınandı: gerçek sonuç yaklaşık 10 kezin 9\'unda aralıkta kaldı.',
+      'Yalnız tahvil olan sepetlerde bu oran 10\'da 8\'e düştü; ekranda uyarı çıkar.',
+      'En az 5 yıllık ortak geçmiş gerekir. Vergi düşülmez. Sonuç söz ya da öneri değildir.',
+    ],
+    target: () => $('sayfa-gelecek'),
+    page: 'gelecek',
+  },
+  {
+    group: 'Uzun Vade',
     title: 'Şirketler',
     covers: ['sayfa:sirketler'],
     text: [

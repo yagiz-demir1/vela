@@ -13,10 +13,10 @@ const BAR_HEIGHT = 150;
 export function linesBox(lines, { ends = false, text = (value) => percent(value - 1, true), format, clear } = {}) {
   const node = element('div', 'egri-kutusu');
   const legend = element('div', 'egri-aciklamasi');
-  const values = lines.map(({ name, color, data }) => {
+  const values = lines.map(({ name, color, data, band }) => {
     const item = element('span', 'aciklama-ogesi');
     const dot = element('i', 'nokta');
-    dot.style.background = `var(${color})`;
+    dot.style.background = band ? `color-mix(in srgb, var(${color}) ${parseInt(band, 16) / 2.55}%, transparent)` : `var(${color})`;
     const label = element('span', '', name);
     if (data) label.translate = false;
     const value = element('b');
@@ -33,7 +33,7 @@ export function linesBox(lines, { ends = false, text = (value) => percent(value 
     const resting = time === undefined;
     lines.forEach(({ points }, i) => {
       const found = resting ? ends && points.at(-1) : points.find((point) => point.time === time);
-      values[i].textContent = found ? text(found.value) : '';
+      values[i].textContent = !found ? '' : found.low === undefined ? text(found.value) : `${text(found.low)} – ${text(found.high)}`;
     });
     day.textContent = resting ? '' : new Date(time * 1000)
       .toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });

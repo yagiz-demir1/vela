@@ -32,6 +32,7 @@ const PAGES = {
   'temel-analiz': { section: 'temel-analiz', button: 'sayfa-temel-analiz', group: 'tarama' },
   sepet: { section: 'sepet', button: 'sayfa-sepet', group: 'uzun' }, // G-2311: Uzun Vade → Sepet
   'sepet-gecmisi': { section: 'sepet-gecmisi', button: 'sayfa-sepet-gecmisi', group: 'uzun' }, // G-2318: Uzun Vade → Geçmiş
+  gelecek: { section: 'gelecek', button: 'sayfa-gelecek', group: 'uzun' }, // G-2331: Uzun Vade → Gelecek
   sirketler: { section: 'sirketler', button: 'sayfa-sirketler', group: 'uzun' }, // G-2324: Uzun Vade → Şirketler
   takip: { section: 'takip', button: 'sayfa-takip', group: 'uzun' }, // G-2323: Uzun Vade → Takip
   gecmis: { section: 'gecmis', button: 'sayfa-gecmis', group: 'atolye' }, // G-117: sonuç geçmişi

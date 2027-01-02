@@ -3,7 +3,7 @@
 import { fetchBasketHistory, fetchBaskets } from './api.js';
 import { openBasketName } from './basket.js';
 import { HISTORY_KEY as KEY, periodNotes, seconds } from './basket-growth.js';
-import { basketCurrency, chooseCurrency, money, savedChoices } from './basket-money.js';
+import { basketButtons, basketCurrency, chooseCurrency, money, savedChoices } from './basket-money.js';
 import { $, bigFigure, element, setBoxStatus } from './dom.js';
 import { isoDay, percent, tone } from './format.js';
 import { bindPageButton, showPage } from './pages.js';
@@ -32,18 +32,11 @@ function settings() {
 }
 
 function renderList() {
-  $('sepet-gecmisi-listesi').replaceChildren(...state.baskets.map(({ ad }) => {
-    const button = element('button', 'secenek', ad);
-    button.type = 'button';
-    button.translate = false;
-    button.setAttribute('aria-pressed', String(ad === state.name));
-    button.addEventListener('click', () => {
-      if (ad !== state.name) $('sepet-ilk-gun').value = ''; // başka sepetin dönemi başkadır
-      state.name = ad;
-      renderList();
-      run();
-    });
-    return button;
+  $('sepet-gecmisi-listesi').replaceChildren(...basketButtons(state.baskets, state.name, (name) => {
+    if (name !== state.name) $('sepet-ilk-gun').value = ''; // başka sepetin dönemi başkadır
+    state.name = name;
+    renderList();
+    run();
   }));
 }
 

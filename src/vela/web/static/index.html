@@ -25,6 +25,7 @@
   <nav id="uzun-sekmeleri" class="uzun-sekmeleri" aria-label="Uzun Vade" hidden>
     <button type="button" id="sayfa-sepet" class="sekme" aria-pressed="false">Sepet</button>
     <button type="button" id="sayfa-sepet-gecmisi" class="sekme" aria-pressed="false">Geçmiş</button>
+    <button type="button" id="sayfa-gelecek" class="sekme" aria-pressed="false">Gelecek</button>
     <button type="button" id="sayfa-sirketler" class="sekme" aria-pressed="false">Şirketler</button>
     <button type="button" id="sayfa-takip" class="sekme" aria-pressed="false">Takip</button>
   </nav>
@@ -1032,6 +1033,34 @@
       <summary>Ayrıntılar</summary>
       <div id="sepet-gecmisi-bolumler"></div>
     </details>
+  </div>
+</section>
+
+<section id="gelecek" class="arastirma atolye-sayfasi uzun-sayfa" aria-label="Gelecek" hidden>
+  <div class="arastirma-ust">
+    <div id="gelecek-listesi" class="yontem-satiri" role="group" aria-label="Sepetler"></div>
+  </div>
+  <div class="aday-kolonu">
+    <div class="uzun-ikili">
+    <section class="uzun-kutu" aria-label="Olası sonuçlar">
+      <p id="gelecek-durum" class="durum-satiri" role="status"></p>
+      <div id="gelecek-sonuc" hidden>
+        <div id="gelecek-ozet" class="buyuk-rakamlar"></div>
+        <div id="gelecek-grafik"></div>
+      </div>
+    </section>
+    <section class="uzun-kutu uzun-yan" aria-label="Ayarlar">
+      <h3>Ayarlar <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">Her ay: ayın başında eklenir. Hedef: ulaşmak istediğin tutar, boş bırakılabilir. TL yoktur: TL'nin enflasyonunu tahmin etmek gerekirdi.</span></span></h3>
+      <div class="sepet-ayarlari">
+        <label class="alan-etiketi">Başlangıç <input id="gelecek-baslangic" class="kucuk-kontrol sayi" type="number" min="0" step="any"></label>
+        <label class="alan-etiketi">Her ay <input id="gelecek-aylik" class="kucuk-kontrol sayi" type="number" min="0" step="any"></label>
+        <label class="alan-etiketi">Süre <select id="gelecek-yil" class="kucuk-kontrol"><option value="5">5 yıl</option><option value="10">10 yıl</option><option value="15">15 yıl</option><option value="20">20 yıl</option></select></label>
+        <label class="alan-etiketi">Hedef <input id="gelecek-hedef" class="kucuk-kontrol sayi" type="number" min="0" step="any"></label>
+        <label class="alan-etiketi">Para birimi <select id="gelecek-para" class="kucuk-kontrol"><option value="EUR">Avro</option><option value="USD">Dolar</option></select></label>
+      </div>
+      <p id="gelecek-notlar" class="soluk-not uzun-notlar"></p>
+    </section>
+    </div>
   </div>
 </section>
 
