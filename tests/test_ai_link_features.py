@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from final_period import final_url
 from test_ai_link import Assistant, assistant, client, finished, history, rows_of  # noqa: F401 (fikstürler)
 from test_layers_api import HEDGED, OWN, PLAIN
 from vela.ai_link import guide, pages, shape
@@ -158,7 +159,7 @@ def test_position_today_refuses_unsaved_code_and_results_of_the_reserved_period(
     assert "Extra inputs" in assistant.refused("position_today", id="1", code=PLAIN)
     assert "999" in assistant.refused("position_today", id="999")
     assert "Unknown id" in assistant.refused("position_today", id="yok")
-    seen = assistant.client.post("/api/strategy/test", headers=OWN, json={"code": PLAIN, "symbol": "^NDX", "period": "final"}).json()
+    seen = assistant.client.post(final_url(assistant.client), headers=OWN, json={"code": PLAIN, "symbol": "^NDX", "period": "final"}).json()
     assert assistant.refused("position_today", id=str(seen["history_id"])) == shape.HIDDEN
 
 

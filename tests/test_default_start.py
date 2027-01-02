@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from final_period import final_url
 from vela.data.history import DEFAULT_START_NOTE, default_test_start
 from vela.research import store
 from vela.strategies.python_strategy import compile_strategy, lookahead_dates
@@ -47,7 +48,7 @@ def client(tmp_path, monkeypatch):
 
 
 def post(client, path, **body):
-    answer = client.post(f"/api/strategy/{path}", json={"code": SLOW, **body}, headers=OWN)
+    answer = client.post(final_url(client) if body.get("period") == "final" else f"/api/strategy/{path}", json={"code": SLOW, **body}, headers=OWN)
     assert answer.status_code == 200, answer.text
     return answer.json()
 

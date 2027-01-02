@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from final_period import single_url
 from vela.strategies.python_strategy import compile_strategy, lookahead_dates
 from vela.web.app import create_app
 
@@ -39,7 +40,7 @@ def client(tmp_path, monkeypatch):
 
 def run(client, period="gelistirme", **dates):
     body = {"symbol": "GARAN.IS", "timeframe": "1d", "code": MA, "cost_bps": 10, "period": period, **dates}
-    return client.post("/api/strategy/test", json=body, headers=OWN)
+    return client.post(single_url(client, period), json=body, headers=OWN)
 
 
 def days(result):

@@ -153,6 +153,8 @@ def hourly_test(body: StrategyTest, *, read_or_download: Callable, read_daily: C
     first_day = prices.index.normalize() == prices.index[0].normalize()
     first_day[np.flatnonzero(first_day)[-1]] = False
     positions = result["positions"].loc[prices.index].astype(float).mask(first_day, 0.0)
+    if len(positions) > 1:  # son mumun kararı uygulanacak açılış yok: işlem sayılmaz (G-2291, aramadaki gibi)
+        positions.iloc[-1] = positions.iloc[-2]
     assumptions = body.assumptions.model_copy(update={"execution": "next_open"})
     try:
         close, options, _, notes = measured(prices, body.symbol, assumptions.model_copy(update={"cash": "none"}), read_daily)

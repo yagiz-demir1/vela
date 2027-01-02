@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from final_period import final_url
 from test_layers_api import BASE, HEDGED, OWN, PLAIN, frame
 from vela import site_mode
 from vela.ai_link import calls, guide, server, shape, tools
@@ -324,7 +325,7 @@ def test_no_argument_opens_the_final_period(assistant):
 
 def test_results_that_saw_the_final_period_are_hidden(assistant):
     client = assistant.client
-    seen = client.post("/api/strategy/test", headers=OWN, json={"code": PLAIN, "symbol": "^NDX", "period": "final"}).json()["history_id"]
+    seen = client.post(final_url(client), headers=OWN, json={"code": PLAIN, "symbol": "^NDX", "period": "final"}).json()["history_id"]
     moved = client.post("/api/strategy/test", headers=OWN, json={"code": PLAIN, "symbol": "^NDX", "cutoff": "2023-06-01"}).json()["history_id"]
     for number in (seen, moved):
         listed = assistant.use("list_results")

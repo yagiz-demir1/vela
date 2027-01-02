@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import vela.data.intraday as intraday
+from final_period import single_url
 from vela.data.symbols import load_symbols
 from vela.web.app import create_app
 
@@ -619,7 +620,7 @@ def strategy_app(source, tmp_path, monkeypatch):
 
 
 def post_test(client, headers=OWN_PAGE, **body):
-    return client.post("/api/strategy/test", json={"code": ABOVE_START, "symbol": "THYAO.IS", **body}, headers=headers)
+    return client.post(single_url(client, body.get("period")), json={"code": ABOVE_START, "symbol": "THYAO.IS", **body}, headers=headers)
 
 
 def test_strategy_test_returns_metrics_curves_and_trades(strategy_app):
