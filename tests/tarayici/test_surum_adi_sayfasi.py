@@ -1,5 +1,7 @@
 """G-2300: alt satır ve Ayarlar → Hakkında sürümü "0.1" adıyla yazar."""
 
+import pytest
+
 
 def test_footer_and_about_show_the_version_name(app):
     app.open()
@@ -9,3 +11,10 @@ def test_footer_and_about_show_the_version_name(app):
     app.page.click(f"#ayarlar-liste .ayar-oge[data-bolum='{group}']")
     app.page.wait_for_function("() => document.getElementById('ayarlar-surum').textContent.includes('sürüm 0.1')")
     assert app.problems == []
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_translated_footer_keeps_the_dot_in_the_name(app, language):
+    app.open()
+    app.page.evaluate("language => import('/static/js/i18n.js').then(m => m.setLanguage(language))", language)
+    app.page.wait_for_function("() => /ersion 0\\.1 /.test(document.getElementById('surum').textContent)")
