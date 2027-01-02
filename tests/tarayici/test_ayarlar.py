@@ -15,8 +15,9 @@ def open_section(app, name):
 
 def test_settings_button_sits_right_of_workspace_and_is_an_outline_gear(app):
     app.open()
-    # Yeri: üst çubukta "özel çalışma alanı" yazısının hemen sağı, çubuğun en sağı
-    assert app.page.evaluate("() => document.querySelector('.ust .kullanici').nextElementSibling.id") == "ayarlar"
+    # Yeri: çubuğun en sağı; hemen solunda "Strateji | Uzun Vade" seçimi, onun solunda "özel çalışma alanı" yazısı (02.01)
+    assert app.page.evaluate("() => document.querySelector('.ust .alan-secimi').nextElementSibling.id") == "ayarlar"
+    assert app.page.evaluate("() => document.querySelector('.ust .kullanici').nextElementSibling.className") == "alan-secimi"
     assert app.page.evaluate("() => document.querySelector('.ust').lastElementChild.id") == "ayarlar"
     assert app.page.get_attribute("#ayarlar", "aria-label") == "Ayarlar"
     # Simge: içi boş dişli ve ortasında içi boş delik; arama simgesiyle aynı çizgi stili

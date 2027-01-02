@@ -7,3 +7,4 @@
 - Sepet sayfası: başka sepet ya da para birimi seçilince önceki sepetin risk sayıları yenisi gelene kadar görünmez.
 - Sepet sayfası: liste yeniden okununca yalnız bağlantı hatası kalkar, kayıt hatası durur.
 - Para ağırlıklı getiri: son günkü ödeme son değerden büyükse oran yoktur, −%100 yazılmaz.
+- Üst çubuk: "Strateji | Uzun Vade" seçimi Ayarlar düğmesinin hemen soluna taşındı (istek, 02.01).

@@ -214,3 +214,16 @@ def test_save_error_stays_after_a_good_reload(app):
     page.wait_for_timeout(200)
     assert page.inner_text("#sepet-durum") == "Bu ad kullanılıyor."
     app.problems.clear()  # beklenen kesik bağlantı ve 400
+
+
+def test_workspace_switch_sits_directly_left_of_settings(app):
+    open_page(app)
+    page = app.page
+    for width in (1280, 390):  # telefonda da ikisi aynı satırda kalır
+        page.set_viewport_size({"width": width, "height": 800})
+        for button in ("#alan-strateji", "#sayfa-uzun-vade"):
+            page.click(button)
+            switch, settings = (page.locator(name).bounding_box() for name in (".alan-secimi", "#ayarlar"))
+            assert 0 <= settings["x"] - switch["x"] - switch["width"] <= 20
+            assert abs(settings["y"] + settings["height"] / 2 - switch["y"] - switch["height"] / 2) <= 3
+            assert settings["x"] + settings["width"] <= width

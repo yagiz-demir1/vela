@@ -3108,8 +3108,8 @@ button.buyuk-rakam:focus-visible { outline: 2px solid var(--vurgu); outline-offs
   }
 }
 
-/* G-2311, G-2312: Uzun Vade çalışma alanı. Üstte "Strateji | Uzun Vade"; Uzun Vade açıkken yalnız onun sekmeleri durur. */
-.alan-secimi { flex: none; display: flex; padding: 2px; border-radius: 8px; background: var(--kontrol); }
+/* G-2311, G-2312: Uzun Vade çalışma alanı. Ayarlar düğmesinin hemen solunda "Strateji | Uzun Vade"; Uzun Vade açıkken yalnız onun sekmeleri durur. */
+.alan-secimi { flex: none; display: flex; margin-left: auto; padding: 2px; border-radius: 8px; background: var(--kontrol); }
 .alan-secimi button { padding: 4px 10px; color: var(--ikincil); background: none; border: 0; border-radius: 6px; font: inherit; white-space: nowrap; cursor: pointer; }
 .alan-secimi button:hover { color: var(--parlak); }
 .alan-secimi button:focus-visible { outline: 2px solid var(--vurgu); outline-offset: 1px; }
