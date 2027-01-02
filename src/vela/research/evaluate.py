@@ -374,8 +374,9 @@ def evaluate_candidate(
         raise ValueError(f"Atlanamayan bölüm: {', '.join(map(repr, unknown))} (atlanabilenler: {', '.join(SKIPPABLE)}).")
     closes = shared_closes(frames, shared)
     same_inputs(shared, "candidate", (positions, cost_bps, steps, member))
-    traded = closes if steps is None else once(shared, "traded", lambda: align_closes(steps, fx))
-    weights = once(shared, "weights", lambda: portfolio_weights(members_only(traded, member, positions), positions))
+    moved = "_fx" if steps is not None and fx else ""  # adımların boş fiyatları kurla dolar: faizsiz ölçümünkinden başkadır
+    traded = closes if steps is None else once(shared, f"traded{moved}", lambda: align_closes(steps, fx))
+    weights = once(shared, f"weights{moved}", lambda: portfolio_weights(members_only(traded, member, positions), positions))
     held = once(shared, "held", lambda: equal_weight(members_only(closes, member)))  # al-tut
 
     slots = equal_weight(members_only(traded, member, positions)) if isinstance(cash_returns, MixedCash) else None
@@ -387,7 +388,7 @@ def evaluate_candidate(
     # (asıl ölçüm, iki kat maliyet, öteki nakit varsayımı); `shared` verilmemişse bu ölçümün kendi çağrıları arasında.
     kept = {} if shared is None else shared
     rates = fx_table(fx, traded) if book is None and (weights.to_numpy() < 0).any() else None
-    own = "" if rates is None else "_fx"  # kurlu ölçümün hazırlığı faizsiz ölçümünkinden başkadır
+    own = moved if rates is None else "_fx"  # kurlu ölçümün hazırlığı faizsiz ölçümünkinden başkadır
     rates = rates if rates is None else once(kept, "rates", lambda: rates)
     strategy_tables, benchmark_tables = kept.setdefault(f"strategy_portfolio{own}", {}), kept.setdefault("benchmark_portfolio", {})
     # G-1296: işlem kazançlarının nakde bağlı olmayan kısmı, kâr faktörü ile "en iyi işlemler olmadan" arasında bir kez.

@@ -115,34 +115,92 @@ def _aliases(nodes: list[ast.AST], names: Collection[str]) -> set[str]:
 
 
 def _returns_orders(nodes: list[ast.AST]) -> bool:
-    """Kod `emir(...)`i döndürüyor mu (doğrudan ya da bir değişkenle)? Yalnız kurulan emir hesabı değiştirmez; sonradan başka
-    değer verilen ad artık emir değildir (koşul ya da döngü içindeki atama emri silmiş sayılmaz)."""
+    """Kod `emir(...)`i döndürüyor mu (doğrudan, bir değişkenle ya da iç fonksiyonla)? Yalnız kurulan emir hesabı değiştirmez;
+    sonradan başka değer verilen ad artık emir değildir (koşul ya da döngü içindeki atama emri silmiş sayılmaz)."""
     makers = _aliases(nodes, ("emir",))
 
     def holds(part: ast.AST | None) -> bool:
         return part is not None and any(_calls(node, makers) for node in ast.walk(part))
 
-    def returned(body: list[ast.AST], named: set[str], certain: bool) -> bool:
-        for node in body:
-            if isinstance(node, ast.Return):
-                if holds(node.value) or node.value is not None and any(getattr(part, "id", None) in named for part in ast.walk(node.value)):
-                    return True
-            elif isinstance(node, ast.Assign):
-                order = holds(node.value) or getattr(node.value, "id", None) in named
-                for name in (target.id for target in node.targets if isinstance(target, ast.Name)):
-                    if order:
-                        named.add(name)
-                    elif certain:
-                        named.discard(name)
-            else:
-                own = isinstance(node, ast.FunctionDef)
-                blocks = [getattr(node, field, None) or [] for field in ("body", "orelse", "finalbody")]
-                blocks += [part.body for part in (*getattr(node, "handlers", ()), *getattr(node, "cases", ()))]
-                if any(returned(block, set(named) if own else named, own) for block in blocks if isinstance(block, list)):
-                    return True
-        return False
+    def order(value: ast.AST | None, named: set[str]) -> bool:
+        if isinstance(value, ast.IfExp):
+            return order(value.body, named) or order(value.orelse, named)
+        return holds(value) or getattr(value, "id", None) in named
 
-    return bool(nodes) and returned(nodes[0].body, set(), True)
+    def scope(body: list[ast.stmt], outer: set[str], module: bool = False) -> bool:
+        helpers: list[tuple[ast.FunctionDef, set[str]]] = []  # iç fonksiyon ve kullanıldığı anlarda dışarıda emir olan adlar
+        used: set[int] = set()
+
+        def use(parts: list[ast.AST], named: set[str]) -> None:
+            """Bu satırın (başka iç fonksiyonlar üzerinden de) kullandığı iç fonksiyonlar dışarıdaki adların şimdiki halini okur."""
+            waiting, seen = list(parts), set()
+            while waiting:
+                names = {getattr(node, "id", None) for node in ast.walk(waiting.pop())}
+                for place, (helper, visible) in enumerate(helpers):
+                    if helper.name in names and place not in seen:
+                        seen.add(place)
+                        used.add(place)
+                        visible |= named
+                        waiting += helper.body
+
+        def returned(block: list[ast.stmt], named: set[str], certain: bool) -> bool:
+            for node in block:
+                if isinstance(node, ast.FunctionDef):
+                    if all(node is not helper for helper, _ in helpers):
+                        helpers.append((node, set()))
+                    continue
+                use([part for part in ast.iter_child_nodes(node) if not isinstance(part, (ast.stmt, ast.excepthandler, ast.match_case))], named)
+                if isinstance(node, ast.Return):
+                    if holds(node.value) or node.value is not None and any(getattr(part, "id", None) in named for part in ast.walk(node.value)):
+                        return True
+                elif isinstance(node, ast.Assign):
+                    made = order(node.value, named)
+                    for name in (target.id for target in node.targets if isinstance(target, ast.Name)):
+                        if made:
+                            named.add(name)
+                        elif certain:
+                            named.discard(name)
+                else:
+                    blocks = [part for field in ("body", "orelse", "finalbody") if isinstance(part := getattr(node, field, None), list)]
+                    blocks += [part.body for part in (*getattr(node, "handlers", ()), *getattr(node, "cases", ()))]
+                    if isinstance(node, (ast.If, ast.Match)):  # kollardan yalnız biri çalışır: biri ötekinin verdiği adı okumaz
+                        ends = [set(named) for _ in blocks]
+                        if any(returned(part, end, False) for part, end in zip(blocks, ends)):
+                            return True
+                        named.update(*ends)
+                        continue
+                    before = None
+                    while before != named:  # döngünün sonraki turu önceki turda verilen adı okur
+                        before = set(named)
+                        if any(returned(part, named, False) for part in blocks):
+                            return True
+                        if not isinstance(node, (ast.For, ast.While)):
+                            break
+            return False
+
+        named = set(outer)
+        if returned(body, named, True):
+            return True
+        if module and not any(isinstance(node, ast.Return) for node in body):  # stratejiyi program çağırır
+            use([ast.Name(helper.name) for helper, _ in helpers], named)
+        return any(scope(helper.body, visible - _own_names(helper)) for place, (helper, visible) in enumerate(helpers) if place in used)
+
+    return bool(nodes) and scope(nodes[0].body, set(), module=True)
+
+
+def _own_names(function: ast.FunctionDef) -> set[str]:
+    """Fonksiyonun kendi adları (parametreleri ve içinde değer verdikleri): dışarıdaki aynı adı gizler."""
+    own = {part.arg for part in ast.walk(function.args) if isinstance(part, ast.arg)}
+    waiting: list[ast.AST] = list(function.body)
+    while waiting:
+        node = waiting.pop()
+        if isinstance(node, ast.FunctionDef):
+            own.add(node.name)
+            continue
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            own.add(node.id)
+        waiting += ast.iter_child_nodes(node)
+    return own
 
 
 def _chosen(nodes: list[ast.AST], name: str, default: str) -> str | None:

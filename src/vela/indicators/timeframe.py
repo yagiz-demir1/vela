@@ -30,7 +30,6 @@ _AGGREGATION = {"open": "first", "high": "max", "low": "min", "close": "last", "
                 "raw_close": "last"}  # düzeltilmemiş kapanış (11.12): f.haftalik.raw_close
 # Nokta-zamanlı finansal oranlar (G-284): dönemin son günündeki değer (g.haftalik.fk()).
 _AGGREGATION.update({f"fin_{name}": last_row for name in RATIOS})
-_AGGREGATION.update({f"fin_{name}_yuzdelik": last_row for name in RATIOS})  # saatlik mumlara günlükten eklenen (G-2287)
 
 
 def is_higher(source: str, chart: str) -> bool:
@@ -115,6 +114,8 @@ def higher_indicator(prices: pd.DataFrame, timeframe: str, name: str, **params) 
     _check(timeframe)
     if name in CALENDAR_INDICATORS or _own_or_error(prices, timeframe):
         return registry.compute(name, prices, **params)
+    if not params and (ready := f"fin_{name}_{timeframe}") in prices.columns:  # saatlik mumlar: oran yüzdeliği günlük geçmişten hazır (G-2287)
+        return prices[[ready]].astype(float).set_axis([name], axis=1)
     bars = higher_bars(prices, timeframe)
     bars.attrs = {**prices.attrs, "timeframe": timeframe}  # endeks/sektör mumları da bu dilimde okunur (G-1071)
     result = registry.compute(name, bars, **params)

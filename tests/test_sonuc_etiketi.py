@@ -130,8 +130,20 @@ def test_results_measured_in_steps_of_the_day_are_not_labelled(kind, currency, r
     ("make = vadeli\nreturn [make(f.close > 1)]", True),
     ("first = emir(stop=5)\nsecond = first\nsecond = f.close > 1\nreturn second, None", False),
     ("orders = None\nif p.n:\n    orders = emir(stop=5)\nelse:\n    orders = None\nreturn f.close > 1, None, orders", True),
+    ("orders = emir(stop=5)\norders = orders if p.n else None\nreturn f.close > 1, None, orders", True),
+    ("def orders_of():\n    return orders\norders = emir(stop=5)\nreturn f.close > 1, None, orders_of()", True),
+    ("orders = result = None\nfor i in range(2):\n    result = orders\n    orders = emir(stop=5)\nreturn f.close > 1, None, result", True),
     ("orders = emir(stop=5)\norders = None\nreturn f.close > 1, None", False),
-    ("first = emir(stop=5)\nsecond = None\nsecond = first\nreturn f.close > 1, None, second", True)])
+    ("first = emir(stop=5)\nsecond = None\nsecond = first\nreturn f.close > 1, None, second", True),
+    # iç fonksiyon, kullanıldığı andaki adı okur; kendi parametresi ve komşusunun adı karışmaz; `if` gövdesi tekrarlanmaz
+    ("orders = emir(stop=5)\norders = f.close < 1\ndef closing():\n    return orders\nreturn f.close > 1, closing()", False),
+    ("def made():\n    return orders\norders = emir(stop=5)\nresult = made()\norders = None\nreturn f.close > 1, None, result", True),
+    ("def closing(orders):\n    return orders\norders = emir(stop=5)\nreturn f.close > 1, closing(f.close < 1)", False),
+    ("orders = f.close < 1\ndef closing():\n    def read():\n        return orders\n    return read()\n"
+     "def unused():\n    orders = emir(stop=5)\n    return None\nreturn f.close > 1, closing()", False),
+    ("def read():\n    return orders\ndef made():\n    return read()\norders = emir(stop=5)\nreturn f.close > 1, None, made()", True),
+    ("orders = result = None\nif p.n:\n    result = orders\n    orders = emir(stop=5)\nreturn f.close > 1, f.close < 1 if result is None else result", False),
+    ("orders = result = None\nif p.n:\n    orders = emir(stop=5)\nelse:\n    result = orders\nreturn f.close > 1, result", False)])
 def test_only_orders_and_layers_in_use_count_as_steps(code, stepped):
     body = "@strateji(ad='A')\ndef k(f, g, p):\n    " + code.replace("\n", "\n    ")
     assert (validity.STEPPED in validity.code_reasons(body)) == stepped
