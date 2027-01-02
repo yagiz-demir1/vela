@@ -203,6 +203,9 @@ export const deleteSavedStrategy = (file) => sendJson('DELETE', `/api/strategies
 export const fetchWatchlists = () => getJson('/api/watchlists');
 // G-980: sadece değişiklik gider: {ekle: [semboller], cikar: [semboller]}; liste yoksa oluşur.
 export const changeWatchlist = (name, change) => sendJson('PUT', `/api/watchlists/${encodeURIComponent(name)}`, change);
+export const fetchBaskets = () => getJson('/api/baskets'); // G-2310: Uzun Vade sepetleri
+export const saveBasket = (name, basket) => sendJson('PUT', `/api/baskets/${encodeURIComponent(name)}`, basket);
+export const deleteBasket = (name) => sendJson('DELETE', `/api/baskets/${encodeURIComponent(name)}`);
 export const deleteWatchlist = (name) => sendJson('DELETE', `/api/watchlists/${encodeURIComponent(name)}`);
 
 // G-108: Python stratejisini bir listenin bütün sembollerinde test eder.

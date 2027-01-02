@@ -10,13 +10,15 @@
 //   haber arşivi. G-1601 (26.12): en solda olaylar.
 // - Piyasa bakışı (08.12): genel bakış (piyasa özeti), ısı haritası (G-1110), sektör gezgini (G-380) ve veri sağlığı (G-136).
 // - Tarama ve Analiz (G-930, 22.12; adı G-2281): Piyasa bakışının sağında; tarayıcı, faktör testleri, teknik ve temel analiz.
-// G-2280: "Uzun Vade" grupsuz bir sayfadır. Uzun Vade, teknik ve temel analiz şimdilik yalnız "Yakında" yazar.
+// - Uzun Vade (G-2311): ayrı çalışma alanı; açıkken üst çubukta yalnız onun sekmeleri durur (<body data-alan>).
+// G-2280: teknik ve temel analiz şimdilik yalnız "Yakında" yazar.
 const GROUPS = {
   atolye: { button: 'sayfa-atolye', nav: 'atolye-sekmeleri', first: 'gecmis', key: 'vela.atolye.sayfa' },
   test: { button: 'sayfa-strateji-testi', nav: 'test-sekmeleri', first: 'arastirma', key: 'vela.test.sayfa' },
   haberler: { button: 'sayfa-haberler', nav: 'haberler-sekmeleri', first: 'takvim', key: 'vela.haberler.sayfa' },
   piyasa: { button: 'sayfa-piyasa-bakisi', nav: 'piyasa-sekmeleri', first: 'piyasa', key: 'vela.piyasa.sayfa' },
   tarama: { button: 'sayfa-tarama-sistemleri', nav: 'tarama-sekmeleri', first: 'tarayici', key: 'vela.tarama.sayfa' },
+  uzun: { button: 'sayfa-uzun-vade', nav: 'uzun-sekmeleri', first: 'sepet', key: 'vela.uzun.sayfa' },
 };
 const PAGES = {
   arastirma: { section: 'arastirma', button: 'sayfa-arastirma', group: 'atolye', inner: 'test' },
@@ -28,7 +30,7 @@ const PAGES = {
   faktor: { section: 'faktor', button: 'sayfa-faktor', group: 'tarama' }, // faktör testleri (Tarayıcı'nın sağında)
   'teknik-analiz': { section: 'teknik-analiz', button: 'sayfa-teknik-analiz', group: 'tarama' }, // G-2282
   'temel-analiz': { section: 'temel-analiz', button: 'sayfa-temel-analiz', group: 'tarama' },
-  'uzun-vade': { section: 'uzun-vade', button: 'sayfa-uzun-vade' }, // G-2280
+  sepet: { section: 'sepet', button: 'sayfa-sepet', group: 'uzun' }, // G-2311: Uzun Vade → Sepet
   gecmis: { section: 'gecmis', button: 'sayfa-gecmis', group: 'atolye' }, // G-117: sonuç geçmişi
   piyasa: { section: 'piyasa', button: 'sayfa-piyasa', group: 'piyasa' }, // 06.12: piyasa özeti; 08.12: Piyasa bakışı → Genel bakış
   olaylar: { section: 'olaylar', button: 'sayfa-olaylar', group: 'haberler' }, // G-1601: olaylar cetveli
@@ -40,6 +42,7 @@ const PAGES = {
   'veri-sagligi': { section: 'veri-sagligi', button: 'sayfa-veri-sagligi', group: 'piyasa' }, // G-136: veri sağlığı
 };
 const listeners = [];
+let strategyPage = null; // Strateji alanında son açık sayfa (null: grafik); Uzun Vade'den oraya dönülür
 
 /** Sayfa bu grupta mı (`inner`: atölyenin içindeki grup)? */
 const belongs = (name, group) => isPage(name) && (PAGES[name].group === group || PAGES[name].inner === group);
@@ -60,6 +63,10 @@ export function showPage(name) {
   if (!isPage(name)) name = null;
   const previous = currentPage();
   document.body.dataset.sayfa = name ?? '';
+  const longTerm = belongs(name, 'uzun');
+  document.body.dataset.alan = longTerm ? 'uzun' : 'strateji';
+  document.getElementById('alan-strateji')?.setAttribute('aria-pressed', String(!longTerm));
+  if (!longTerm) strategyPage = name;
   for (const [key, page] of Object.entries(PAGES)) {
     const section = document.getElementById(page.section);
     const button = document.getElementById(page.button);
@@ -113,4 +120,12 @@ export function bindGroupButton(groupName) {
 export function bindWorkshopButton() {
   bindGroupButton('atolye');
   bindGroupButton('test');
+}
+
+/** "Strateji | Uzun Vade" seçimi (G-2311). Strateji, o alanda son açık sayfaya döner. */
+export function bindWorkspaceSwitch() {
+  bindGroupButton('uzun');
+  document.getElementById('alan-strateji').addEventListener('click', () => {
+    if (belongs(currentPage(), 'uzun')) showPage(strategyPage);
+  });
 }
