@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field, model_validator
 import vela.ui.watchlists as watchlists
 from vela.engine.multi_strategy import (HIGH_CORRELATION, combine_weights, normalize_allocation, return_correlation,
                                         similar_pairs, sleeve_weights)
-from vela.engine.mixed_cash import earned, with_slots
+from vela.engine.mixed_cash import earned, fx_table, with_slots
 from vela.engine.orders import add_summaries
 from vela.engine.risk import halt_on_drawdown
 from vela.engine.portfolio import align_closes, cost_rates, equal_weight, run_portfolio
@@ -45,7 +45,7 @@ from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, lim
                                   short_interest_notes, symbol_notes)
 from vela.web.order_measure import IN_CODE_AND_WINDOW, NO_ORDERS, OrderSteps, order_notes, order_steps, used_orders
 from vela.web.portfolio_steps import DayGrid, StepGrid
-from vela.web.portfolio_measure import (lag_for_execution, measured_frame, period_cash, period_inflation,
+from vela.web.portfolio_measure import (collateral_fx, lag_for_execution, measured_frame, period_cash, period_inflation,
                                         short_interest_symbols, summary_metrics)
 from vela.web.real_returns import real_return
 from vela.web.universe import load_development, lookahead_found, survivorship_text, universe
@@ -214,16 +214,16 @@ def rule_notes(body: PortfolioTest, locked: set, blocked: set, halted: pd.Timest
     return notes + (risk_notes(body.risk, None, halted) if body.risk.active else [])
 
 
-def pooled_profit_factor(closes: pd.DataFrame, weights: list[pd.DataFrame], costs) -> float | None:
+def pooled_profit_factor(closes: pd.DataFrame, weights: list[pd.DataFrame], costs, fx: pd.DataFrame | None = None) -> float | None:
     """G-1460: kâr faktörü, toplu testin portföy özetindeki gibi (net getiri sermayeye katkıdır). Birden çok tablo
     verilirse işlemler ayrı sayılır (hesapta: her stratejinin payına düşen ağırlıklar; "İşlem" sayısıyla aynı işlemler)."""
     rate, prices = cost_rates(costs, closes), closes.to_numpy(dtype=float)
     account = sum(table.to_numpy(dtype=float) for table in weights)
     growth = 1.0 + np.sum(account[:-1] * np.nan_to_num(prices[1:] / prices[:-1] - 1.0), axis=1)
-    return profit_factor(np.concatenate([net_trade_returns(closes, table, rate, growth=growth) for table in weights]))
+    return profit_factor(np.concatenate([net_trade_returns(closes, table, rate, growth=growth, fx=fx) for table in weights]))
 
 
-def pooled_hit_rate(closes: pd.DataFrame, sleeves: list[dict[str, pd.Series]]) -> float | None:
+def pooled_hit_rate(closes: pd.DataFrame, sleeves: list[dict[str, pd.Series]], fx: pd.DataFrame | None = None) -> float | None:
     """G-1460: kolların bütün işlemlerinde maliyetsiz isabet oranı; işlem yoksa None."""
     wins = trades = 0
     for positions in sleeves:
@@ -231,13 +231,14 @@ def pooled_hit_rate(closes: pd.DataFrame, sleeves: list[dict[str, pd.Series]]) -
             close = closes[symbol].dropna()
             held = series.reindex(close.index).ffill().fillna(0.0)
             if count := trade_count(held):
-                wins, trades = wins + hit_rate(close, held) * count, trades + count
+                wins, trades = wins + hit_rate(close, held, None if fx is None else fx[symbol].reindex(close.index)) * count, trades + count
     return wins / trades if trades else None
 
 
-def pooled_ratios(closes: pd.DataFrame, weights: list[pd.DataFrame], sleeves: list[dict[str, pd.Series]], costs) -> dict:
+def pooled_ratios(closes: pd.DataFrame, weights: list[pd.DataFrame], sleeves: list[dict[str, pd.Series]], costs,
+                  fx: pd.DataFrame | None = None) -> dict:
     """G-1460: kâr faktörü ve isabet oranı, fiyatların günlerinde ya da adımlarında. `trades`: kolların işlem sayısı."""
-    return {"profit_factor": pooled_profit_factor(closes, weights, costs), "hit_rate": pooled_hit_rate(closes, sleeves),
+    return {"profit_factor": pooled_profit_factor(closes, weights, costs, fx), "hit_rate": pooled_hit_rate(closes, sleeves, fx),
             "trades": int(sum(trade_count(series) for positions in sleeves for series in positions.values()))}
 
 
@@ -382,7 +383,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         cash_returns, risk_free, cash_notes, cash_frames = period_cash(measured_frames, closes.index, body.assumptions,
                                                                        read_daily)
         notes += cash_notes + symbol_notes(closes.columns)
-        futures = short_interest_symbols(closes.columns)
+        futures, fx = short_interest_symbols(closes.columns), collateral_fx(measured_frames, development, body.assumptions)
         for positions in sleeve_positions:
             notes += [text for text in short_interest_notes(positions, body.assumptions) if text not in notes]
 
@@ -400,7 +401,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
         def run(prices: pd.DataFrame, weights: pd.DataFrame, slots: pd.DataFrame) -> pd.DataFrame:
             return grid.daily(run_portfolio(prices, weights, cost_bps=costs,
                                             cash_returns=with_slots(grid.cash(cash_returns, prices.index), slots),
-                                            short_interest=futures))
+                                            short_interest=futures, fx=fx_table(fx, prices)))
 
         def held_by_sleeve(index: int, halted: pd.Timestamp | None = None) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
             """Kolun hesaptaki ağırlıkları, payları (boştaki para, G-1400) ve pozisyonları, hesabın günlerinde ya da
@@ -431,7 +432,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                 "target": body.sleeves[index].target, "timeframe": timeframes[index],
                 "weight": allocation[index], "symbols": len(sleeve_positions[index]),
                 "metrics": {**summary_metrics(alone["equity"], sleeve_base),
-                            **pooled_ratios(prices, [own_weights[own]], [chosen], costs)},
+                            **pooled_ratios(prices, [own_weights[own]], [chosen], costs, fx_table(fx, prices))},
                 "benchmark": summary_metrics(bench["equity"], sleeve_base),
                 "curve": weekly_points(alone["equity"]),
                 "hold": (weekly_points(bench["equity"]), earned(with_slots(cash_returns, benchmarks[index]))),  # `mix_chance` alır
@@ -451,7 +452,7 @@ def register_portfolio_routes(app: FastAPI, *, read_daily: Callable[[str], pd.Da
                 account = run(grid.account, combine_weights(weights, allocation), shared)
         account_bench = benchmark_run(held)
         portfolio = {**summary_metrics(account["equity"], sharpe_base),
-                     **pooled_ratios(grid.account, [weights[i] * allocation[i] for i in weights], list(held_in.values()), costs),
+                     **pooled_ratios(grid.account, [weights[i] * allocation[i] for i in weights], list(held_in.values()), costs, fx_table(fx, grid.account)),
                      "trades": sum(sleeve["metrics"]["trades"] for sleeve in sleeves_out)}
         benchmark = summary_metrics(account_bench["equity"], sharpe_base)
         order_summary, order_texts = order_report(stepped, sleeve_orders, halted, body.assumptions)

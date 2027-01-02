@@ -43,7 +43,8 @@ def reference_buy_hold_return(close, inside=None):
     return finite_or_none(float((1.0 + close.pct_change().fillna(0.0).where(before, 0.0)).prod() - 1.0))
 
 
-def reference_symbol_breakdown(closes, positions, member=None, cash=None, short_interest=(), held_out=None):
+def reference_symbol_breakdown(closes, positions, member=None, cash=None, short_interest=(), held_out=None, fx=None):
+    assert fx is None  # eski hesap kuru bilmez (G-2279)
     rows = []
     for symbol in closes.columns:
         close = closes[symbol].dropna()

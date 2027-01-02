@@ -108,13 +108,15 @@ def reference_trade_gains(closes: pd.DataFrame, weights: pd.DataFrame, cost_rate
     return first, end, total[end] - total[first]
 
 
-def reference_net_trade_returns(closes: pd.DataFrame, weights: pd.DataFrame, cost_rate=0.0, borrow_bps: float = 0.0) -> np.ndarray:
+def reference_net_trade_returns(closes: pd.DataFrame, weights: pd.DataFrame, cost_rate=0.0, borrow_bps: float = 0.0, fx=None) -> np.ndarray:
+    assert fx is None  # eski hesap kuru bilmez (G-2279); bu testlerde açığa satış başka paraya çevrilmez
     return np.expm1(reference_trade_gains(closes, weights, cost_rate, None, borrow_bps, ())[2])
 
 
 def reference_without_best_trades(closes: pd.DataFrame, weights: pd.DataFrame, count: int, cost_rate=0.0,
                                   cash: pd.Series | None = None, borrow_bps: float = 0.0,
-                                  short_interest: Collection[str] = ()) -> tuple[pd.DataFrame, int]:
+                                  short_interest: Collection[str] = (), fx=None) -> tuple[pd.DataFrame, int]:
+    assert fx is None
     held = weights.to_numpy(dtype=float)
     days = len(held)
     first, end, gain = reference_trade_gains(closes, weights, cost_rate, cash, borrow_bps, short_interest)
@@ -490,7 +492,8 @@ def test_each_preparation_of_an_evaluation_has_its_own_dict():
     evaluate_candidate(*args, **options, cash_returns=cash, shared=shared)
     assert set(shared["trade_gains"]) == {"tables", "parts", "spans", "gain"}
     assert set(shared["strategy_portfolio"]) == {"tables", "checked", "moves"}
-    closes, weights, rate = shared["trade_gains"]["tables"]
+    closes, weights, rate, fx = shared["trade_gains"]["tables"]
+    assert fx is None
     assert closes is shared["closes"] and weights is shared["weights"] and rate is shared["trade_cost"]
 
 

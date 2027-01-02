@@ -62,6 +62,7 @@ def run_backtest(
     execution: str = "close",
     borrow_bps: float = 0.0,
     short_interest: bool = False,
+    fx: pd.Series | None = None,
 ) -> pd.DataFrame:
     """Tek varlık için komisyon, spread ve nakit getirili günlük backtest hesaplar.
 
@@ -71,6 +72,8 @@ def run_backtest(
     Açığa satışta satılan adet hedef değişene kadar sabittir (G-1070, `engine/shorting.py`): -1'de tutulan pozisyonun
     getirisi işlem listesindekiyle aynıdır, kapanışında o günkü gerçek büyüklüğü kadar maliyet ödenir. Zarar sermayeyi
     bitirirse sermaye 0'da kalır.
+    `fx` (G-2279): fiyatlar ve nakit başka paraya çevrilmişse kur. Açığa satış varsa hesap yerel parada yapılır, sermaye kurla
+    çarpılır: teminat da boştaki nakit gibi varlığın parasında durur.
     Alım pozisyonu her gün hedefte tutulur; kısmi pozisyonda fiyatın kaydırdığı payı geri çekmek de işlemdir (G-2249, `rebalancing`).
     Maliyet = cost_bps / 10000 * |işlem gören pay|. cost_bps tek sayı ya da günlük seri olabilir (hacme göre
     kayma, G-310): seri tarihle eşlenir; gün i'deki işlem (kapanışta ya da açılışta) gün i'nin değerini öder.
@@ -109,6 +112,15 @@ def run_backtest(
 
     if _outside_unit_range(positions):
         raise ValueError("Pozisyonlar -1 ile 1 arasında olmalı ve NaN içermemelidir.")
+
+    grown = None
+    if fx is not None and (positions.to_numpy() < 0).any():
+        if not fx.index.equals(close.index):
+            raise ValueError("fx ile close aynı tarihlere sahip olmalıdır.")
+        close, grown = close / fx, (fx / fx.iloc[0]).to_numpy(dtype=float)
+        open_prices = None if open_prices is None else open_prices / fx
+        if cash_returns is not None:
+            cash_returns = (1.0 + cash_returns) * (fx.shift(1) / fx).fillna(1.0) - 1.0
 
     # Takvim günleri ödünç maliyeti yokken gerekmez (G-1292). Gün dizini olmayan girdide eskisi gibi baştan
     # hesaplanır: güne çevrilemeyen dizin yine hata verir.
@@ -211,7 +223,7 @@ def run_backtest(
     else:
         raise ValueError(f"Bilinmeyen execution yöntemi: {execution}")
 
-    return result_table(equity_values, close.index)
+    return result_table(equity_values if grown is None else equity_values * grown, close.index)
 
 
 def run_buy_and_hold(close: pd.Series, **options) -> pd.DataFrame:

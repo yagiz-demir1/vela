@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from functools import lru_cache
 
 from vela.data.loader import CANCELLED_DAYS
+from vela.engine.market_rules import allow_shorts
 from vela.indicators.external_series import names_in
 
 # Kur kapanışları G-1596 ile düzeldi; düzeltme, bu andaki gece paketiyle kullanıcıya ulaştı (önce kapanış = günün açılışıydı).
@@ -33,13 +34,14 @@ LAYERED = "Katmanlı stratejide işlem getirileri payları eşitlemenin maliyeti
 WINDOWS = "12-1 momentum ve trend şablonu günlük olmayan mumda 12 ay yerine 252 muma bakıyordu."  # G-2270
 TURNS = "Başka para biriminde ve faizli ölçümde, ertesi açılışta işlem yapılan günün kur farkı nakitte iki kez ya da hiç sayılmıyordu."  # G-2278
 OPENING = "Tek sembollük araştırma ertesi günün açılışı yerine kapanışıyla ölçülüyordu."  # G-2275
+SHORTS = "Başka para biriminde ve faizli ölçümde açığa satışın teminatı kur farkını kazanmıyordu."  # G-2279
 MINOR = frozenset((REBALANCING, PARTIAL, LAYERED))  # yalnız maliyet: fark küçük
-# Damga yazan, ama G-2275'ten önceki programlar, yeniden eskiye: yayımlanan 9d93054 ve kaynak koddan çalıştırılabilen ana dal kayıtları.
-_STAMPED = ("17b946b 703dcca 74841e1 d051f83 e57c595 249dcc7 6f15cf0 9d93054 2da285e 760e3d0 c4f8b19 13949ab 10dad5b 222e4d1 8f94a6e"
+# Damga yazan, ama G-2279'dan önceki programlar, yeniden eskiye: yayımlanan 9d93054 ve kaynak koddan çalıştırılabilen ana dal kayıtları.
+_STAMPED = ("c99f66d 5805224 17b946b 703dcca 74841e1 d051f83 e57c595 249dcc7 6f15cf0 9d93054 2da285e 760e3d0 c4f8b19 13949ab 10dad5b 222e4d1 8f94a6e"
             " a0dfa80 d8f090c e9a5e2d 7dfb711 82dd0a1 d33845a 3273dac 2b504f9 9401fe0 e3f3b5e 85a5504 957daf7").split()
 # Neden → düzeltmeyi içermeyen damgalı sürümler
-WITHOUT = {TURNS: frozenset(_STAMPED), OPENING: frozenset(_STAMPED), WINDOWS: frozenset(_STAMPED[1:]), PARTIAL: frozenset(_STAMPED[3:]),
-           RUINED: frozenset(_STAMPED[5:]), LAYERED: frozenset(_STAMPED[5:])}
+WITHOUT = {SHORTS: frozenset(_STAMPED), TURNS: frozenset(_STAMPED[2:]), OPENING: frozenset(_STAMPED[2:]), WINDOWS: frozenset(_STAMPED[3:]),
+           PARTIAL: frozenset(_STAMPED[5:]), RUINED: frozenset(_STAMPED[7:]), LAYERED: frozenset(_STAMPED[7:])}
 LONGER = "uzun mum"  # neden değil: WINDOWS göstergesi kodda haftalık ya da aylık mumla çağrılıyor (`g.haftalik`)
 STEPPED = "adımlı"  # neden değil: kodun kendi işlem zamanı, emri ya da katmanı var; günün adımlarında ölçülür
 # Neden → kodunda aranan adlar
@@ -49,7 +51,7 @@ NAMES = {MACRO: MACRO_NAMES, WINDOWS: frozenset(("momentum_12_1", "trend_sablonu
 def code_users(db_path: str) -> dict[int | str, set[str]]:
     """Kodu `NAMES`'ten bir ad kullanan, düzeltmeden önceki kayıtlar: kimlik (atölye adayı: "atolye-<aday>") → nedenler; yorum ve
     metin sayılmaz."""
-    uses = "(" + " OR ".join(f"instr(code, '{name}')" for name in ("zaman", "emir", *(name for names in NAMES.values() for name in names))) + ")"
+    uses = "(" + " OR ".join(f"instr(code, '{name}')" for name in ("zaman", "emir", "yon", *(name for names in NAMES.values() for name in names))) + ")"
     before = f"(app_version IS NULL OR substr(app_version, 1, 7) IN ({', '.join(repr(version) for version in _STAMPED)}))"
     queries = (("", f"SELECT id, code FROM history WHERE {before} AND {uses}"),
                ("atolye-", "SELECT c.id, c.code FROM research_candidates c JOIN research_sessions s ON s.id = c.session_id"
@@ -80,9 +82,44 @@ def code_reasons(code: str | None) -> frozenset[str]:
             found.discard(WINDOWS)
         if longer:
             found.add(LONGER)
-    if names_in(code or "", frozenset(("emir",))) or LAYERED in found or _own_timing(code or ""):
+    nodes = _nodes(code or "")
+    if LAYERED in found and not any(_calls(node, NAMES[LAYERED]) for node in nodes):
+        found.discard(LAYERED)
+    if LAYERED in found or _returns_orders(nodes) or _chosen(nodes, "zaman", "kapanis") not in ("kapanis", None):
         found.add(STEPPED)
+    if LAYERED not in found and _chosen(nodes, "yon", "uzun") != "uzun":
+        found.add(SHORTS)
     return frozenset(found)
+
+
+def _nodes(code: str) -> list[ast.AST]:
+    try:
+        return list(ast.walk(ast.parse(code.strip())))
+    except SyntaxError:  # bozuk kod zaten çalışmaz
+        return []
+
+
+def _calls(node: ast.AST, names: Collection[str]) -> bool:
+    return isinstance(node, ast.Call) and getattr(node.func, "id", None) in names
+
+
+def _returns_orders(nodes: list[ast.AST]) -> bool:
+    """Kod `emir(...)`i döndürüyor mu (doğrudan ya da bir değişkenle)? Yalnız kurulan emir hesabı değiştirmez."""
+    def holds(part: ast.AST | None) -> bool:
+        return part is not None and any(_calls(node, ("emir",)) for node in ast.walk(part))
+
+    named = {target.id for node in nodes if isinstance(node, ast.Assign) and holds(node.value) for target in node.targets if isinstance(target, ast.Name)}
+    return any(holds(node.value) or node.value is not None and any(getattr(part, "id", None) in named for part in ast.walk(node.value))
+               for node in nodes if isinstance(node, ast.Return))
+
+
+def _chosen(nodes: list[ast.AST], name: str, default: str) -> str | None:
+    """`@strateji(...)`nin `name` seçimi; yazılmamışsa `default`, kodu çalıştırmadan okunamıyorsa None."""
+    for call in (call for node in nodes if isinstance(node, ast.FunctionDef) for call in node.decorator_list if _calls(call, ("strateji",))):
+        given = dict(zip(("ad", "parametreler", "yon", "zaman"), call.args)) | {item.arg: item.value for item in call.keywords}
+        if name in given:
+            return getattr(given[name], "value", None)
+    return default
 
 
 def _window_calls(code: str) -> tuple[bool, bool]:
@@ -98,17 +135,6 @@ def _window_calls(code: str) -> tuple[bool, bool]:
             fixed.add(call.func)
     changed = [node for node in named if node not in fixed]
     return not changed, any(getattr(getattr(node, "value", None), "attr", "") in ("haftalik", "aylik") for node in changed)
-
-
-def _own_timing(code: str) -> bool:
-    """Kod işlem zamanını kendisi mi seçiyor (`@strateji(zaman="acilis")`; "kapanis" seçilen varsayımla ölçülür)?"""
-    if "zaman" not in code:
-        return False
-    try:
-        nodes = ast.walk(ast.parse(code.strip()))
-    except SyntaxError:
-        return False
-    return any(isinstance(node, ast.keyword) and node.arg == "zaman" and getattr(node.value, "value", None) != "kapanis" for node in nodes)
 
 
 def old_pack(version: str | None) -> bool:
@@ -161,7 +187,9 @@ def label(row: dict, symbols: list[str], converted: bool, code: Collection[str],
     at_open = _assumed(row).get("execution") == "next_open" and not _stepped(row, code)
     hourly = _assumed(row).get("timeframe") in ("1h", "2h", "4h")
     researched = row.get("kind") in (None, "atolye", "parametre")
-    touched = {TURNS: at_open and converted and not researched and _assumed(row).get("cash") == "rate",
+    shorted = SHORTS in code and (_assumed(row).get("shorts") != "market" or any(allow_shorts(symbol) for symbol in symbols))
+    touched = {SHORTS: shorted and converted and _assumed(row).get("cash") == "rate",
+               TURNS: at_open and converted and not researched and _assumed(row).get("cash") == "rate",
                OPENING: at_open and researched and not hourly and len(symbols) == 1, PARTIAL: partial, RUINED: ruined, LAYERED: LAYERED in code and _paid(row),
                WINDOWS: WINDOWS in code and (LONGER in code or _assumed(row).get("timeframe") not in (None, "1d"))}
     calculated = [reason for reason, hit in touched.items() if hit and before_fix(row, reason)]

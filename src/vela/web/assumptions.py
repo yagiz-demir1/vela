@@ -333,7 +333,7 @@ def measured(prices: pd.DataFrame, symbol: str, assumptions: Assumptions,
     """Ölçüm serileri (`Measure`): kapanış, `run_backtest` seçenekleri, risksiz getiri, notlar.
 
     `prices` yerel para birimindedir (strateji bunu görür). Dönen kapanış ve açılış ölçüm para birimindedir.
-    `cash="rate"` ise seçeneklere `cash_returns` (boştaki nakdin günlük getirisi) eklenir ve `risk_free` dolar.
+    `cash="rate"` ise seçeneklere `cash_returns` (boştaki nakdin günlük getirisi) ve çevrildiyse `fx` (kur) eklenir ve `risk_free` dolar.
     """
     notes: list[str] = []
     close, open_prices = prices["close"], prices["open"]
@@ -366,6 +366,8 @@ def measured(prices: pd.DataFrame, symbol: str, assumptions: Assumptions,
         cash = cash_series(prices.index, symbol_currency(symbol), target, usd_per_unit=rate)
         options["cash_returns"], risk_free = cash["idle"], cash["risk_free"]
         options["short_interest"] = earns_short_interest(symbol)  # G-1038
+        if rate is not None:
+            options["fx"] = rate  # G-2279: açığa satışın teminatı da boştaki nakit gibi varlığın parasında durur
         notes += cash["notes"]
     return Measure(close, options, risk_free, notes)
 

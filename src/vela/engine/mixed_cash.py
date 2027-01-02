@@ -61,3 +61,15 @@ def per_asset(cash, columns) -> np.ndarray:
     if isinstance(cash, MixedCash):
         return cash.table.reindex(columns=columns).to_numpy(dtype=float)
     return cash.to_numpy(dtype=float)[:, None]
+
+
+def spread_fx(fx, index: pd.DatetimeIndex):
+    """Günlük kur (seri ya da gün × varlık tablo) adımlarda: her adım kendi gününün kurundadır (G-2279)."""
+    return None if fx is None else fx.reindex(index.normalize(), method="ffill").bfill().set_axis(index)
+
+
+def fx_table(fx: "dict[str, pd.Series] | None", prices: pd.DataFrame) -> pd.DataFrame | None:
+    """Varlıkların kuru `prices` tablosunun gün (ya da adım) ve sütunlarında; fiyat gibi kur da tatilde değişmez, çevrilmeyen varlıkta 1."""
+    if not fx:
+        return None
+    return pd.DataFrame({name: spread_fx(fx[name], prices.index) if name in fx else 1.0 for name in prices.columns}, index=prices.index)

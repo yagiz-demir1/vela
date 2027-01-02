@@ -262,7 +262,7 @@ def _since(symbol: str, closes: Mapping[str, pd.Series], last: pd.Timestamp, bet
     if not sector and closes[symbol].index[-1] != until and max(closes[symbol].index[-1], until) > last:
         return None
     group = peers(symbol)
-    if sector and group and max((closes[name].index[-1] for name in group.members if name in closes), default=until) > max(until, last):
+    if sector and group and max((closes[name].index[-1] for name in group.members if name in closes and len(closes[name])), default=until) > max(until, last):
         return None  # sektörün borsadan yeni hareketi biliniyor ama düşülemiyor
     if until <= last:
         return 0.0
