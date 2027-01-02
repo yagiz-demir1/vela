@@ -666,13 +666,16 @@ export const TOPICS = [
   },
   {
     group: 'Uzun Vade',
-    title: 'Uzun Vade',
-    covers: ['sayfa:uzun-vade'],
+    title: 'Sepet',
+    covers: ['sayfa:sepet'],
     text: [
-      'Yakında',
+      'Uzun Vade ayrı bir çalışma alanıdır: üst çubukta "Strateji | Uzun Vade" ile geçilir.',
+      'Sepet, elinde uzun süre tutacağın hisse ve fonların listesi ve paylarıdır. Birden çok sepet kaydedebilirsin.',
+      'Kendi payım: payları sen yazarsın, toplam %100 olunca kaydedilir. Eşit pay: para bütün varlıklara eşit bölünür.',
+      'Sepet hesabınla öbür bilgisayarlarına da gider. Emir göndermez.',
     ],
     target: () => $('sayfa-uzun-vade'),
-    page: 'uzun-vade',
+    page: 'sepet',
   },
   {
     group: 'Haberler',

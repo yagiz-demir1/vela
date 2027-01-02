@@ -190,6 +190,14 @@ export function confirmFirst(button, text) {
   return false;
 }
 
+/** Bekleyen onayı geri alır: düğme başka bir kayda geçtiğinde. */
+export function resetConfirm(button) {
+  if (button.dataset.onay !== 'bekliyor') return;
+  clearTimeout(Number(button.dataset.zamanlayici));
+  delete button.dataset.onay;
+  button.textContent = button.dataset.eskiMetin;
+}
+
 /** Liste (evren) seçeneklerini doldurur: boş liste seçilemez. Saklanan seçim, yoksa `fallback`, o da yoksa ilk dolu
  * liste seçilir (Toplu test ve Bugünkü durum aynı kuralı kullanır). */
 export function fillUniverses(select, universes, storageKey, fallback) {

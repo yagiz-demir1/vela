@@ -22,6 +22,13 @@
 </div>
 <header class="ust">
   <strong class="marka"><img src="/static/logo.svg" width="22" height="22" alt="">Velmast</strong>
+  <div class="alan-secimi" role="group" aria-label="Çalışma alanı">
+    <button type="button" id="alan-strateji" aria-pressed="true">Strateji</button>
+    <button type="button" id="sayfa-uzun-vade" aria-pressed="false">Uzun Vade</button>
+  </div>
+  <nav id="uzun-sekmeleri" class="uzun-sekmeleri" aria-label="Uzun Vade" hidden>
+    <button type="button" id="sayfa-sepet" class="sekme" aria-pressed="false">Sepet</button>
+  </nav>
   <div id="sembol-arama" class="arama-yeri">
   <label class="arama">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
@@ -42,7 +49,6 @@
   <button type="button" id="sayfa-piyasa-bakisi" class="dugme" aria-pressed="false" title="Piyasa bakışı: genel bakış (endeksler, döviz, emtia, faizler), ısı haritası, sektör gezgini ve veri sağlığı">Piyasa bakışı</button>
   <button type="button" id="sayfa-tarama-sistemleri" class="dugme" aria-pressed="false" title="Tarama ve Analiz: tarayıcı, faktör testleri, teknik ve temel analiz">Tarama ve Analiz</button>
   <button type="button" id="sayfa-atolye" class="dugme" aria-pressed="false" title="Strateji atölyesi: sonuç geçmişi, geriye dönük test, parametre arama, çapraz test, strateji karması">Strateji atölyesi</button>
-  <button type="button" id="sayfa-uzun-vade" class="dugme" aria-pressed="false" title="Uzun Vade: yakında">Uzun Vade</button>
   <button type="button" id="sayfa-haberler" class="dugme" aria-pressed="false" title="Haberler: ekonomik takvim (faiz kararları, enflasyon, istihdam)">Haberler</button>
   <span class="bosluk"></span>
   <span class="kullanici">özel çalışma alanı</span>
@@ -900,8 +906,38 @@
   </div>
 </section>
 
-<section id="uzun-vade" class="arastirma yakinda" aria-label="Uzun Vade" hidden>
-  <p>Yakında</p>
+<section id="sepet" class="arastirma atolye-sayfasi" aria-label="Sepet" hidden>
+  <div class="arastirma-ust">
+    <div id="sepet-listesi" class="yontem-satiri" role="group" aria-label="Sepetler"></div>
+    <div class="ayar-baslat">
+      <div class="sepet-ayarlari">
+        <input id="sepet-adi" class="kucuk-kontrol" maxlength="40" placeholder="Sepetin adı" aria-label="Sepetin adı" autocomplete="off" spellcheck="false">
+        <span id="sepet-yontemi" role="group" aria-label="Paylar">
+          <button type="button" class="secenek" data-yontem="kendi" aria-pressed="true">Kendi payım</button>
+          <button type="button" class="secenek" data-yontem="esit" aria-pressed="false">Eşit pay</button>
+        </span>
+        <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">Kendi payım: her varlığın payını sen yazarsın, toplam %100 olur. Eşit pay: para bütün varlıklara eşit bölünür.</span></span>
+      </div>
+      <div class="sepet-dugmeleri">
+        <button type="button" id="sepet-sil" class="dugme">Sil</button>
+        <button type="button" id="sepet-kaydet" class="dugme birincil">Kaydet</button>
+      </div>
+    </div>
+  </div>
+  <div class="aday-kolonu">
+    <div class="tablo-cercevesi">
+      <table id="sepet-tablosu" class="veri-tablosu">
+        <thead><tr><th>Varlık</th><th>Tür</th><th>Para birimi</th><th>Pay (%)</th><th></th></tr></thead>
+        <tbody></tbody>
+        <tfoot><tr><td>Toplam</td><td></td><td></td><td id="sepet-toplam"></td><td></td></tr></tfoot>
+      </table>
+    </div>
+    <div class="sembol-oneri-kutusu sepet-ekle">
+      <input id="sepet-ekle" class="kucuk-kontrol" placeholder="Hisse ya da fon ekle" aria-label="Hisse ya da fon ekle" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="sepet-oneriler">
+      <div id="sepet-oneriler" class="sembol-onerileri" role="listbox" hidden></div>
+    </div>
+    <p id="sepet-durum" class="durum-satiri" role="status"></p>
+  </div>
 </section>
 
 <section id="teknik-analiz" class="arastirma yakinda" aria-label="Teknik analiz" hidden>

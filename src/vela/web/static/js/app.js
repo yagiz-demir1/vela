@@ -60,7 +60,8 @@ import { setupCustomIndicatorEditor, refreshEditor } from './custom-indicators.j
 import { setupSettings, setupWaitingUpdate, versionText } from './settings.js';
 import { setupGuide } from './guide.js';
 import { setupErrorReporting } from './error-report.js';
-import { onPageChange, currentPage, showPage, bindWorkshopButton, bindGroupButton, bindPageButton } from './pages.js';
+import { onPageChange, currentPage, showPage, bindWorkshopButton, bindGroupButton, bindPageButton, bindWorkspaceSwitch } from './pages.js';
+import { reloadBaskets, setupBasketPage } from './basket.js';
 import { rememberScreen, startScreen } from './start-screen.js';
 import { chartTheme, themedChart } from './theme.js';
 import { locale } from './i18n.js';
@@ -126,6 +127,7 @@ const drawings = setupDrawings({
 // yenilenmeli, buna kullanıcı karar verir (yarım kalan işi kaybolmasın).
 function showArrived(items) {
   if (items.some(([kind]) => kind === 'liste')) reloadUserLists();
+  if (items.some(([kind]) => kind === 'sepet')) reloadBaskets();
   if (items.some(([kind]) => kind === 'alarm')) reloadAlarms();
   const codes = items.filter(([kind]) => kind === 'gosterge').map(([, key]) => key);
   if (codes.length) {
@@ -462,8 +464,10 @@ async function start() {
   bindWorkshopButton(); // 06.12: Strateji atölyesi başlığı
   bindGroupButton('haberler'); // 07.12: Haberler başlığı (ekonomik takvim)
   bindGroupButton('piyasa'); // 08.12: Piyasa bakışı başlığı (genel bakış, ısı haritası, sektör gezgini, veri sağlığı)
+  bindWorkspaceSwitch(); // G-2311: Strateji | Uzun Vade
+  setupBasketPage({ getSymbols: () => state.bySymbol }); // G-2312: Uzun Vade → Sepet
   bindGroupButton('tarama'); // G-930: Tarama ve Analiz başlığı (tarayıcı, faktör testleri, analiz)
-  for (const name of ['uzun-vade', 'teknik-analiz', 'temel-analiz']) bindPageButton(name); // G-2280: "Yakında"
+  for (const name of ['teknik-analiz', 'temel-analiz']) bindPageButton(name); // G-2280: "Yakında"
   setupAlarmsPage(); // 06.12: alarmlar
   setupMarketPage({ onOpenSymbol: selectSymbol }); // 06.12: piyasa özeti
   setupHealthPage({ onOpenSymbol: selectSymbol }); // G-136: veri sağlığı
