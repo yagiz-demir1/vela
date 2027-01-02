@@ -18,14 +18,14 @@ NEXT = "v2027.01.02-abcdef0"
 
 def test_version_api_gives_the_version_name(tmp_path):
     answer = TestClient(create_app(store_root=tmp_path / "depo")).get("/api/surum").json()
-    assert VERSION_NAME == "0.1" and answer["name"] == "0.1"
+    assert VERSION_NAME == "0.1.1" and answer["name"] == VERSION_NAME
 
 
 def test_windows_app_list_shows_the_version_name(tmp_path, monkeypatch):
     seen = []
     monkeypatch.setattr(masaustu_kaldirma, "register", lambda target, version: seen.append(version))
     masaustu._list_in_windows(tmp_path / "Velmast.exe")
-    assert seen == ["0.1"]
+    assert seen == [VERSION_NAME]
 
 
 def test_release_title_has_the_name_and_the_dated_tag_stays():
@@ -42,7 +42,7 @@ def test_installed_9c754a2_updates_to_the_named_release(tmp_path, api_open):
         if url == mg.RELEASES_URL:
             if not api_open:
                 raise OSError("HTTP Error 403: rate limit exceeded")
-            return {"tag_name": NEXT, "name": f"Velmast 0.1 ({NEXT})", "published_at": published, "assets": [
+            return {"tag_name": NEXT, "name": f"Velmast {VERSION_NAME} ({NEXT})", "published_at": published, "assets": [
                 {"name": "Velmast.exe", "browser_download_url": "https://x/Velmast.exe", "size": len(data)}]}
         return {"tag": NEXT, "built_at": published, "size": len(data),
                 "sha256": "ab" * 32}
