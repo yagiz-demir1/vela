@@ -705,6 +705,20 @@ export const TOPICS = [
   },
   {
     group: 'Uzun Vade',
+    title: 'Şirketler',
+    covers: ['sayfa:sirketler'],
+    text: [
+      'Kayıtlı sepetindeki hisselerin son yıllık tabloları ve bugünkü fiyat oranları tek tabloda durur.',
+      '"Değerleme ve puanı hesapla": F/K, PD/DD ve FD/FAVÖK şirketin kendi 10 yılıyla ve sektörüyle karşılaştırılır.',
+      'Puan en çok 69: ucuzluk, kalite ve teknik. Hisse kendi endeksinin hisseleri arasında puanlanır; ayrı endekslerin puanları kıyaslanmaz.',
+      'Sütun başlığı sıralar. Satıra basınca şirketin Finansallar sayfası açılır.',
+      'Fonların bilançosu olmadığı için burada görünmezler. Al ya da sat önerisi değildir.',
+    ],
+    target: () => $('sayfa-sirketler'),
+    page: 'sirketler',
+  },
+  {
+    group: 'Uzun Vade',
     title: 'Takip',
     covers: ['sayfa:takip'],
     text: [

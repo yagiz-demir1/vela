@@ -68,7 +68,7 @@ import { setupSettings, setupWaitingUpdate, versionText } from './settings.js';
 import { setupGuide } from './guide.js';
 import { setupErrorReporting } from './error-report.js';
 import { onPageChange, currentPage, showPage, bindWorkshopButton, bindGroupButton, bindPageButton, bindWorkspaceSwitch } from './pages.js';
-import { longTermArrived, longTermSymbolsArrived, setupLongTermPages } from './long-term-pages.js';
+import { longTermRecordsArrived, longTermSymbolsArrived, setupLongTermPages } from './long-term.js';
 import { rememberScreen, startScreen } from './start-screen.js';
 import { chartTheme, themedChart } from './theme.js';
 import { locale } from './i18n.js';
@@ -139,7 +139,7 @@ const drawings = setupDrawings({
 // yenilenmeli, buna kullanıcı karar verir (yarım kalan işi kaybolmasın).
 function showArrived(items) {
   if (items.some(([kind]) => kind === 'liste')) reloadUserLists();
-  longTermArrived(items);
+  longTermRecordsArrived(items);
   if (items.some(([kind]) => kind === 'alarm')) reloadAlarms();
   const codes = items.filter(([kind]) => kind === 'gosterge').map(([, key]) => key);
   if (codes.length) {
@@ -464,7 +464,7 @@ async function start() {
   bindGroupButton('haberler'); // 07.12: Haberler başlığı (ekonomik takvim)
   bindGroupButton('piyasa'); // 08.12: Piyasa bakışı başlığı (genel bakış, ısı haritası, sektör gezgini, veri sağlığı)
   bindWorkspaceSwitch(); // G-2311: Strateji | Uzun Vade
-  setupLongTermPages(() => state.bySymbol); // G-2312, G-2318, G-2323: Sepet, Geçmiş, Takip
+  setupLongTermPages({ getSymbols: () => state.bySymbol, onOpenFinancials: (symbol) => { showPage(null); state.tab = 'finansallar'; selectSymbol(symbol); } }); // G-2324
   bindGroupButton('tarama'); // G-930: Tarama ve Analiz başlığı (tarayıcı, faktör testleri, analiz)
   for (const name of ['teknik-analiz', 'temel-analiz']) bindPageButton(name); // G-2280: "Yakında"
   setupAlarmsPage(); // 06.12: alarmlar
