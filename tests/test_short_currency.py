@@ -217,4 +217,5 @@ def test_other_cash_choice_of_a_test_with_orders_is_its_own_measure(cash, other)
     orders = {symbol: prepared_orders(emir(stop=stop), DAYS) for symbol, stop in (("AAPL", 2), ("MSFT", 3))}
     both, alone = (evaluate_universe(frames, held, 10, Assumptions(currency="TRY", cash=choice), frame, compare_cash=compare, orders=orders)
                    for choice, compare in ((cash, True), (other, False)))
-    assert both["alt"]["metrics"] == pytest.approx(alone["metrics"], rel=1e-12)
+    # pytest 9.2 boş (None) ölçüyü `rel` ile karşılaştırmaz: boş olan öteki tarafta da boş olmalı.
+    assert both["alt"]["metrics"] == {name: value if value is None else pytest.approx(value, rel=1e-12) for name, value in alone["metrics"].items()}

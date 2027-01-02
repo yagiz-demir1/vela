@@ -114,7 +114,7 @@ def higher_indicator(prices: pd.DataFrame, timeframe: str, name: str, **params) 
     _check(timeframe)
     if name in CALENDAR_INDICATORS or _own_or_error(prices, timeframe):
         return registry.compute(name, prices, **params)
-    if (ready := f"fin_{name}_{timeframe}") in prices.columns:  # saatlik mumlar: oran yüzdeliği günlük geçmişten hazır (G-2287)
+    if not params and (ready := f"fin_{name}_{timeframe}") in prices.columns:  # saatlik mumlar: oran yüzdeliği günlük geçmişten hazır (G-2287)
         return prices[[ready]].astype(float).set_axis([name], axis=1)
     bars = higher_bars(prices, timeframe)
     bars.attrs = {**prices.attrs, "timeframe": timeframe}  # endeks/sektör mumları da bu dilimde okunur (G-1071)

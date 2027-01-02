@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from vela.data import fundamentals_pit as pit
 from vela.data.intraday import same_scale
+from vela.indicators.timeframe import higher_indicator
 from vela.web.app import create_app
 
 DAYS = pd.bdate_range("2021-01-04", periods=1400, name="date")
@@ -134,6 +135,13 @@ def test_higher_percentile_in_own_code_on_hours_equals_the_chart(own_page, name,
     chart = points(own_page, "fk_yuzdelik", "1h", source_timeframe=source)
     assert len(chart) > 300
     pd.testing.assert_series_equal(points(own_page, f"ozel:{item['file']}", "1h"), chart)
+
+
+def test_ready_percentile_does_not_hide_a_wrong_parameter():
+    hours = bars().assign(fin_fk_yuzdelik_1w=50.0)
+    assert (higher_indicator(hours, "1w", "fk_yuzdelik")["fk_yuzdelik"] == 50).all()
+    with pytest.raises(ValueError, match="Bilinmeyen parametre: window"):
+        higher_indicator(hours, "1w", "fk_yuzdelik", window=5)
 
 
 def records():

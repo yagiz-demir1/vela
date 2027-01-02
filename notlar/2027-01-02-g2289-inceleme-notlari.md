@@ -10,3 +10,11 @@ Yedisi de küçük; ana sonuç değişmez.
 - İleri günlük salı–cumartesi 05:47 UTC'de bir kez daha çalışır: cumanın vadeli satırları pazartesiyi beklemez.
 - Geçmişin değişmediğini deneyen rastgele test, oran yüzdeliği ve 12-1 momentumda bir yıldan kısa örnekler çekince değersiz kalıp bazen düşüyordu;
   bu göstergelerde örnek en az 260 gündür.
+
+İlk incelemeden ve GitHub testlerinden sonra (aynı öneri):
+
+- pytest 9.2.0 testler koşarken yayımlandı: boş (None) ölçüyü `rel` ile karşılaştırmayı reddediyor, bir test bu yüzden düştü. Test boş
+  ölçüyü artık ayrı ve birebir karşılaştırır; sürüm sabitlenmedi.
+- Etiketin emir arayışı: iç fonksiyon, kullanıldığı andaki adı okur; parametresi ve komşu fonksiyonun aynı adlı değişkeni karışmaz;
+  `if` gövdesi döngü gibi tekrarlanmaz.
+- Hazır yüzdelik sütunu, kodda yazılan bilinmeyen parametreyi sessizce yutmaz (`fk_yuzdelik(window=5)` yine hata verir).
