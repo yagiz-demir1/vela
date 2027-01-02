@@ -250,6 +250,7 @@ export function cleanExtras(def, item) {
   }
   if (item?.fill === false) extras.fill = false;
   if (item?.signals === true) extras.signals = true; // G-2341: AL / SAT işaretleri
+  if (item?.strip === true) extras.strip = true; // G-2348: AL / SAT şeridi
   if (item?.shade === true) extras.shade = true; // G-2342: fiyatla arası boyalı
   if (['1w', '1mo'].includes(item?.source) && !def.custom) extras.source = item.source;
   return extras;

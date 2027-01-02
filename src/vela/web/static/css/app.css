@@ -241,6 +241,11 @@ a:hover { color: var(--parlak); }
 .karsilastirma-rengi { width: 10px; height: 3px; border-radius: 2px; }
 .karsilastirma-satiri .degerler.yukari { color: var(--yukari); }
 .karsilastirma-satiri .degerler.asagi { color: var(--asagi); }
+.karsilastirma-satiri .karsilastirma-fiyati { color: var(--yazi); font-variant-numeric: tabular-nums; }
+.karsilastirma-olcegi { display: flex; gap: 2px; width: fit-content; margin-left: -4px; pointer-events: auto; }
+.karsilastirma-olcegi button { padding: 2px 8px; color: var(--soluk); background: color-mix(in srgb, var(--zemin) 78%, transparent); border: 0; border-radius: 99px; font: inherit; font-size: 11px; cursor: pointer; }
+.karsilastirma-olcegi button:hover { color: var(--parlak); }
+.karsilastirma-olcegi button[aria-pressed="true"] { color: var(--parlak); background: var(--kontrol-ust); }
 #grafik-karsilastir-arama { display: none; }
 #grafik-karsilastir-arama.acik { position: fixed; z-index: 100; display: block; width: 0; height: 0; border: 0; }
 .gosterge-satiri.bolmede { position: absolute; left: 0; white-space: nowrap; } /* G-2183 */
@@ -476,6 +481,7 @@ a:hover { color: var(--parlak); }
 .cizim-stili .renk { width: 18px; height: 18px; padding: 0; border: 1px solid var(--kenar-koyu); border-radius: 3px; cursor: pointer; }
 .cizim-stili .renk[aria-pressed="true"] { outline: 2px solid var(--parlak); outline-offset: 1px; }
 .cizim-stili .kalinlik { width: 26px; height: 22px; display: flex; align-items: center; justify-content: center; padding: 0 4px; color: var(--ikincil); background: transparent; border: 0; border-radius: 3px; cursor: pointer; }
+.cizim-stili .kalinlik[hidden] { display: none; }
 .cizim-stili .kalinlik span { display: block; width: 100%; background: currentColor; }
 .cizim-stili .kalinlik svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 .cizim-stili .kalinlik:hover, .cizim-stili .kalinlik[aria-pressed="true"] { color: var(--parlak); background: var(--kenar); }

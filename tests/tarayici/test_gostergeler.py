@@ -688,7 +688,7 @@ def test_events_are_marks_on_the_candles_and_scores_show_only_the_total(app):
     for name in ("ayi_mum", "deger_boslugu", "ekosistem"):
         pick(app, name)
     app.page.wait_for_function("() => document.getElementById('grafik').dataset.bolmeSayisi === '2'")
-    app.page.wait_for_function("() => Number(document.getElementById('grafik').dataset.alSat) > 0")
+    app.page.wait_for_function("() => Number(document.getElementById('grafik').dataset.olaylar) > 0")
     app.page.wait_for_function("() => document.querySelectorAll('#gosterge-listesi .gosterge-satiri').length === 3"
                                " && [...document.querySelectorAll('#gosterge-listesi .degerler')].every((el) => el.innerText.trim())")
     score = app.page.locator('#gosterge-listesi .gosterge-satiri', has=app.page.locator('[data-ayar="ekosistem"]'))
@@ -699,5 +699,26 @@ def test_events_are_marks_on_the_candles_and_scores_show_only_the_total(app):
     app.page.wait_for_function("() => document.querySelector('[data-ayar=\"ekosistem\"]').closest('.gosterge-satiri')"
                                ".querySelectorAll('.degerler span').length === 2")
     app.page.click('button[data-goster="ayi_mum"]')
-    app.page.wait_for_function("() => Number(document.getElementById('grafik').dataset.alSat) === 0")
+    app.page.wait_for_function("() => Number(document.getElementById('grafik').dataset.olaylar) === 0")
+    assert app.problems == []
+
+
+def test_signal_strip_is_a_row_per_indicator_and_leaves_the_candles_clean(app):
+    """G-2348: varsayılan kapalı; açılınca her gösterge bir satır olur, mumlara işaret konmaz, seçim saklanır."""
+    app.open()
+    rows = "() => Number(document.getElementById('grafik').dataset.serit || 0)"
+    for name in ("most", "t3"):
+        pick(app, name)
+        app.page.click(f'button[data-ayar="{name}"]')
+        assert not app.page.is_checked("#gosterge-ayar-serit")
+        app.page.check("#gosterge-ayar-serit")
+        app.page.click("#gosterge-ayar-tamam")
+    app.page.wait_for_function(f"() => ({rows})() === 2")
+    assert app.page.evaluate("() => document.getElementById('grafik').dataset.alSat") == "0"
+    app.page.reload()
+    app.wait_until_ready()
+    app.page.wait_for_function(f"() => ({rows})() === 2")
+    app.page.click('button[data-kaldir="t3"]')
+    app.page.wait_for_function(f"() => ({rows})() === 1")
+    assert [item.get("strip") for item in saved_indicators(app)] == [True]
     assert app.problems == []

@@ -1,18 +1,23 @@
 // Grafikte karşılaştırma (G-2343): başka sembollerin kapanışı, ana grafiğin üstünde çizgi olarak.
-// Çizgiler ekrandaki ilk mumda ana fiyatla aynı noktadan başlar; kaydırınca başlangıç da kayar. Fiyat ekseni fiyat olarak
-// kalır: göstergeler, çizimler ve mumlar yerinden oynamaz; yüzdeler satırlarda ve çizginin eksen etiketinde yazar.
+// "Aynı yüzde ölçeği": çizgiler ekrandaki ilk mumda ana fiyatla aynı noktadan başlar; kaydırınca başlangıç da kayar. Eksende yüzde
+// yazar ama çizim fiyatla yapılır: göstergeler, çizimler ve mumlar yerinden oynamaz.
+// "Yeni fiyat ölçeği": her sembol kendi fiyatıyla ve kendi ölçeğinde çizilir; ölçeği solda kendi renginde yazar.
 
 import { LineSeries } from '../vendor/lightweight-charts.standalone.production.mjs';
 import { fetchCandles } from './api.js';
 import { requestCurrency } from './chart-settings.js';
 import { $, element, setStatus, span } from './dom.js';
-import { percent, tone } from './format.js';
+import { formatPrice, percent, priceDecimals, tone } from './format.js';
 import { locale } from './i18n.js';
 import { displayCode } from './lists.js';
+import { scaleMode } from './log-scale.js';
 import { state } from './state.js';
 import { setupSymbolWindow } from './symbol-window.js';
 
 const KEY = 'vela.karsilastir';
+const SCALE_KEY = 'vela.karsilastirOlcek';
+const MARGINS = { top: 0.12, bottom: 0.22 }; // ana fiyat ölçeğiyle aynı
+const COLUMN = 62; // bir fiyat ölçeğinin genişliği
 export const MAX_COMPARED = 4;
 const COLORS = ['#f5a623', '#b388ff', '#29b6f6', '#ec407a'];
 const DAY = 86400;
@@ -39,6 +44,17 @@ export function changeSince(closes, start, index) {
   return start >= 0 && index >= start && closes[index] > 0 ? closes[index] / closes[start] - 1 : null;
 }
 
+/** Ölçekte yazılacak yuvarlak değerler: 1, 2 ya da 5'in katları, en çok `count` aralık. */
+export function roundTicks(low, high, count) {
+  if (!(high > low) || !(count >= 1)) return [];
+  const raw = (high - low) / count;
+  const power = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map((n) => n * power).find((n) => n >= raw * 0.999999);
+  const ticks = [];
+  for (let i = Math.ceil(low / step); i * step <= high; i += 1) ticks.push(Number((i * step).toPrecision(12)));
+  return ticks;
+}
+
 function readList() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '[]');
@@ -46,8 +62,12 @@ function readList() {
   } catch { return []; }
 }
 
-/** `settings()`: güncel Grafik ayarları (para birimi). */
-export function setupChartCompare({ chart, settings }) {
+/** `settings()`: güncel Grafik ayarları (para birimi); `onAxis()`: ana serinin eksen yazısı değişti (bkz. `axisFormat`). */
+export function setupChartCompare({ chart, settings, onAxis }) {
+  let scale = 'yuzde';
+  try { if (localStorage.getItem(SCALE_KEY) === 'fiyat') scale = 'fiyat'; } catch { /* saklama kapalı */ }
+  let axisInPercent = false;
+  let base = 0; // yüzde ekseninin sıfırı: ekrandaki ilk mumun kapanışı
   let items = readList().map((symbol) => ({ symbol })); // { symbol, color, closes, start, series, error }
   let request = 0;
   let pointed = -1; // imlecin mumu; -1: son mum
@@ -75,18 +95,92 @@ export function setupChartCompare({ chart, settings }) {
     for (const item of shown()) {
       if (!item.closes) continue;
       const start = startIndex(main, item.closes, from);
-      if (item.series && item.start === start) continue;
+      const same = item.series && (item.start === start || scale === 'fiyat'); // kendi fiyatı kaydırınca değişmez
       item.start = start;
-      if (!item.series) {
-        item.series = chart.addSeries(LineSeries,
-          { color: item.color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false }, 0);
-        item.series.attachPrimitive({ priceAxisViews: () => axisLabel(item) });
-      }
-      const ratio = main[start] / item.closes[start];
+      if (same) continue;
+      item.series ??= addLine(item);
+      const ratio = scale === 'fiyat' ? 1 : main[start] / item.closes[start];
       item.series.setData(start < 0 ? [] : state.bars.map((bar, i) => (
         item.closes[i] > 0 ? { time: bar.time, value: item.closes[i] * ratio } : { time: bar.time })));
     }
+    updateAxis(main[startIndex(main, main, from)]);
     drawRows();
+  }
+
+  function addLine(item) {
+    const own = scale === 'fiyat';
+    const id = `karsilastirma-${item.symbol}`;
+    const series = chart.addSeries(LineSeries, {
+      color: item.color, lineWidth: 2, priceLineVisible: false, lastValueVisible: own,
+      ...(own ? { priceScaleId: id, priceFormat: { type: 'custom', minMove: 0.0001, formatter: (price) => priceText(item, price) } } : {}),
+    }, 0);
+    if (own) {
+      chart.priceScale(id).applyOptions({ scaleMargins: MARGINS, mode: scaleMode() });
+      series.attachPrimitive({ paneViews: () => [{ zOrder: () => 'top', renderer: () => ({ draw: (target) => drawScale(item, target) }) }] });
+    } else series.attachPrimitive({ priceAxisViews: () => axisLabel(item) });
+    return series;
+  }
+
+  function priceText(item, price) {
+    const usual = priceDecimals(state.bySymbol.get(item.symbol)?.asset_class);
+    return formatPrice(price, Math.abs(price) >= 1 ? usual : 4);
+  }
+
+  /** Sembolün kendi fiyat ölçeği: solda, kendi renginde; grafiğin sol üstündeki satırların altında başlar. */
+  function drawScale(item, target) {
+    target.useMediaCoordinateSpace(({ context, mediaSize }) => {
+      const top = list.parentElement.offsetHeight + 22;
+      const bottom = mediaSize.height * (1 - MARGINS.bottom) + 8;
+      const [low, high] = [item.series?.coordinateToPrice(bottom), item.series?.coordinateToPrice(top)];
+      const x = 14 + COLUMN * shown().filter((other) => other.series).indexOf(item);
+      context.save();
+      context.font = "11px 'Inter', 'Segoe UI', sans-serif";
+      context.textBaseline = 'middle';
+      for (const price of roundTicks(low, high, Math.max(1, Math.floor((bottom - top) / 55)))) {
+        const y = item.series.priceToCoordinate(price);
+        const text = priceText(item, price);
+        context.globalAlpha = 0.75;
+        context.fillStyle = chart.options().layout.background.color;
+        context.fillRect(x - 4, y - 8, context.measureText(text).width + 8, 16);
+        context.globalAlpha = 1;
+        context.fillStyle = item.color;
+        context.fillText(text, x, y);
+      }
+      context.restore();
+    });
+  }
+
+  function updateAxis(first) {
+    const on = scale === 'yuzde' && first > 0 && shown().some((item) => item.series);
+    if (on) base = first;
+    if (on === axisInPercent) return;
+    axisInPercent = on;
+    onAxis();
+  }
+
+  function setScale(next) {
+    if (next === scale) return;
+    scale = next;
+    try { localStorage.setItem(SCALE_KEY, scale); } catch { /* bu oturumda geçerli */ }
+    items.forEach(removeLine);
+    drawLines();
+  }
+
+  function scaleButtons() {
+    const box = element('div', 'karsilastirma-olcegi');
+    for (const [id, text, hint] of [
+      ['yuzde', 'Aynı yüzde ölçeği', 'Hepsi ekrandaki ilk mumda %0’dan başlar'],
+      ['fiyat', 'Yeni fiyat ölçeği', 'Her sembol kendi fiyatıyla, kendi ölçeğinde çizilir'],
+    ]) {
+      const button = element('button', '', text);
+      button.type = 'button';
+      button.title = hint;
+      button.dataset.olcek = id;
+      button.setAttribute('aria-pressed', String(scale === id));
+      button.addEventListener('click', () => setScale(id));
+      box.append(button);
+    }
+    return box;
   }
 
   /** Eksen etiketi: çizginin taşındığı fiyat değil, başlangıçtan değişimi. */
@@ -110,7 +204,9 @@ export function setupChartCompare({ chart, settings }) {
     const last = pointed >= 0 ? pointed : state.bars.length - 1;
     const change = closes ? changeSince(closes, start, last) : null;
     const text = item.error ? 'veri yok' : change === null ? '–' : percent(change, true);
-    box.append(dot, name, span(`degerler ${change === null ? '' : tone(change)}`.trim(), text));
+    box.append(dot, name);
+    if (scale === 'fiyat' && item.closes?.[last] > 0) box.append(span('karsilastirma-fiyati', priceText(item, item.closes[last])));
+    box.append(span(`degerler ${change === null ? '' : tone(change)}`.trim(), text));
     if (start >= 0) box.title = `Başlangıç: ${new Date(state.bars[start].time * 1000).toLocaleDateString(locale(), { timeZone: 'UTC' })}`;
     return box;
   }
@@ -128,6 +224,7 @@ export function setupChartCompare({ chart, settings }) {
       return box;
     });
     if (nodes.length) nodes.unshift(row({ symbol: state.symbol }, main, startIndex(main, main, firstVisible()), 'var(--yazi)'));
+    if (nodes.length) nodes.push(scaleButtons());
     list.replaceChildren(...nodes);
     $('karsilastir-dugmesi').setAttribute('aria-pressed', String(others.length > 0));
   }
@@ -136,7 +233,7 @@ export function setupChartCompare({ chart, settings }) {
     removeLine(item);
     items = items.filter((other) => other !== item);
     save();
-    drawRows();
+    drawLines();
   }
 
   /** Karşılaştırılanların mumlarını ana grafiğin mumlarına göre yeniden alır. */
@@ -167,6 +264,7 @@ export function setupChartCompare({ chart, settings }) {
       removeLine(item);
       Object.assign(item, { closes: null, start: -1, error: false });
     }
+    updateAxis(0);
     drawRows();
   }
 
@@ -201,6 +299,13 @@ export function setupChartCompare({ chart, settings }) {
   return {
     clear,
     load: () => load(),
+    /** Ana serinin eksen yazısı: yüzde ölçeğinde değişim, değilse null (fiyat yazılır). */
+    axisFormat: () => (axisInPercent ? (price) => percent(price / base - 1, true) : null),
+    /** Logaritmik ölçek açılıp kapandı: kendi fiyat ölçekleri de uyar. */
+    scaleChanged() {
+      if (scale !== 'fiyat') return;
+      for (const item of shown()) if (item.series) item.series.priceScale().applyOptions({ mode: scaleMode() });
+    },
     /** İmlecin mumundaki değerler; `index` -1 ise son mum. */
     point(index) {
       if (pointed === index || !shown().length) return;

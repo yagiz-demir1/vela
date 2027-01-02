@@ -15,8 +15,10 @@ import {
   levelsOf, levelsText, lineLook, parseLevels, readPreset, rowColors, UP_COLOR, usesOwnColor, withAlpha, writePreset, zoneBoxes, zoneFill, zonePairs,
 } from './indicator-style.js';
 import {
-  directions, mayBeOpen, shadeLine, shadePoints, shortName, signalRule, toMarkers, turns,
+  directions, mayBeOpen, occupied, shadeLine, shadePoints, shortName, signalRule, toMarks, turns,
 } from './indicator-signals.js';
+import { signalLayer } from './signal-layer.js';
+import { signalRuns, stripLayer, stripMargin } from './signal-strip.js';
 import { buildIndicatorWindow } from './indicator-menu.js';
 import { SOURCE_TIMEFRAMES, isHigherTimeframe } from './timeframes.js';
 import { t } from './i18n.js';
@@ -33,20 +35,28 @@ export function showLastLines(shown) {
 }
 
 // --- AL / SAT işaretleri (G-2341) ------------------------------------------------------------------------------
-// İşaretler fiyat mumlarında durur (alt panel göstergesininkiler de). Çok mum görünürken yalnız oklar kalır.
+// Fiyat grafiğinde durur (alt panel göstergesininkiler de). Çok mum görünürken yalnız nokta kalır.
 
 const TEXT_BARS = 320; // bundan çok mum görünürken AL / SAT yazısı gizlenir
 const EVENT_TEXT_BARS = 120; // olay adları daha uzundur, yakınlaşınca yazar; üstüne gelince gösterge satırında da yazar
 let priceSeries = null;
-let markers = null;
-let withText = true;
+let layer = null;
+let strip = null; // G-2348
+let strips = { strips: [], open: -1 };
+let shown = { marks: [], rows: [], withText: true };
+let events = null; // G-2345: mum formasyonu gibi olayların noktaları
 let withEventText = false;
 
 /** İşaretlerin duracağı ana seri; grafik türü değişince yeniden verilir. */
 export function setPriceSeries(series) {
-  markers?.detach();
-  markers = null;
+  for (const old of [layer, strip]) if (old) priceSeries.detachPrimitive(old);
+  events?.detach();
+  events = null;
   priceSeries = series;
+  layer = signalLayer(chart, series, () => shown, { up: UP_COLOR, down: DOWN_COLOR });
+  series.attachPrimitive(layer);
+  strip = stripLayer(chart, () => strips, { up: UP_COLOR, down: DOWN_COLOR, words: () => [t('AL'), t('SAT')] });
+  series.attachPrimitive(strip);
   drawSignals();
 }
 
@@ -55,30 +65,55 @@ function signalSides(ind) {
 }
 
 function drawSignals() {
+  if (!layer) return;
+  const seen = state.indicators.filter((ind) => !ind.hidden && ind.data);
+  const active = seen.filter((ind) => ind.signals && signalRule(ind.name));
+  const lastOpen = state.bars.length > 0 && mayBeOpen(state.bars.at(-1).time, state.timeframe);
+  const marks = active.flatMap((ind) => toMarks(turns(signalSides(ind), signalRule(ind.name)), state.bars.length,
+    { name: active.length > 1 ? shortName(ind.def) : '', lastOpen, words: [t('AL'), t('SAT')] }));
+  marks.sort((a, b) => a.index - b.index);
+  // Etiket yalnız mumdan değil, fiyat grafiğindeki gösterge çizgilerinden de uzak durur.
+  const lines = seen.filter((ind) => ind.def.display !== 'panel');
+  shown = { ...shown, marks, rows: marks.length ? occupied(state.bars, lines.map((ind) => [ind.data, ind.def.outputs])) : [] };
+  layer.refresh();
+  $('grafik').dataset.alSat = String(marks.length);
+  drawStrips(seen.filter((ind) => ind.strip && signalRule(ind.name)), lastOpen);
+  drawEvents();
+}
+
+function drawStrips(list, lastOpen) {
+  const rows = list.map((ind) => ({ name: shortName(ind.def), runs: signalRuns(signalSides(ind), signalRule(ind.name)) }));
+  if (rows.length !== strips.strips.length) { // mumlar şeridin üstünde kalır
+    const bottom = stripMargin(rows.length, chart.paneSize(0).height);
+    chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.12, bottom } });
+  }
+  strips = { strips: rows, open: lastOpen ? state.bars.length - 1 : -1 };
+  strip.refresh();
+  $('grafik').dataset.serit = String(rows.length);
+}
+
+/** G-2345: arada bir olan olaylar (formasyon, uyumsuzluk…) mumun yanında nokta olur. */
+function drawEvents() {
   if (!priceSeries) return;
-  const active = state.indicators.filter((ind) => ind.signals && !ind.hidden && ind.data && signalRule(ind.name));
-  const times = state.bars.map((bar) => bar.time);
-  const lastOpen = times.length > 0 && mayBeOpen(times.at(-1), state.timeframe);
-  const all = active.flatMap((ind) => toMarkers(turns(signalSides(ind), signalRule(ind.name)), times,
-    { name: active.length > 1 ? shortName(ind.def) : '', withText, lastOpen, words: [t('AL'), t('SAT')] }));
-  for (const ind of state.indicators) { // G-2345
+  const all = [];
+  for (const ind of state.indicators) {
     if (!eventOutputs(ind.name) || ind.def.custom || ind.hidden || !ind.data) continue;
     const look = (col) => lineLook(ind.def, ind.style, col, ind.def.outputs.indexOf(col));
     all.push(...eventMarkers(ind.data, ind.name, (col) => look(col).hidden, (col) => t(outputLabel(col, ind.name)), withEventText));
   }
   all.sort((a, b) => a.time - b.time);
-  if (!markers && all.length) markers = createSeriesMarkers(priceSeries, []);
-  markers?.setMarkers(all);
-  $('grafik').dataset.alSat = String(all.length);
+  if (!events && all.length) events = createSeriesMarkers(priceSeries, []);
+  events?.setMarkers(all);
+  $('grafik').dataset.olaylar = String(all.length);
 }
 
 function watchZoom() {
   chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
-    const shown = range ? range.to - range.from : 0;
-    const [signals, events] = [shown <= TEXT_BARS, shown <= EVENT_TEXT_BARS];
-    if (signals === withText && events === withEventText) return;
-    [withText, withEventText] = [signals, events];
-    drawSignals();
+    shown.withText = !range || range.to - range.from <= TEXT_BARS; // aralık değişince grafik zaten yeniden çizilir
+    const near = !range || range.to - range.from <= EVENT_TEXT_BARS;
+    if (near === withEventText) return;
+    withEventText = near;
+    drawEvents();
   });
 }
 
@@ -269,6 +304,7 @@ const extrasOf = (i) => ({
   ...(i.priceSource ? { priceSource: i.priceSource } : {}), ...(i.levels ? { levels: i.levels } : {}),
   ...(i.fill === false ? { fill: false } : {}),
   ...(i.signals ? { signals: true } : {}), ...(i.shade ? { shade: true } : {}),
+  ...(i.strip ? { strip: true } : {}),
 });
 
 const selectionOf = (i) => ({
@@ -723,6 +759,8 @@ function extraRows(def, extras) {
   if (signalRule(def.name)) {
     check('gosterge-ayar-alsat', 'AL / SAT işaretleri', extras.signals === true,
       'Yön döndüğü mumun kapanışında çıkar, sonra yeri değişmez. Kapanmamış mumun işareti soluktur.');
+    check('gosterge-ayar-serit', 'AL / SAT şeridi', extras.strip === true,
+      'Hacmin üstünde tek satır: yön AL iken yeşil, SAT iken kırmızı. Mumların üstünde işaret olmaz.');
   }
   return rows;
 }
@@ -804,6 +842,7 @@ async function applyIndicatorSettings() {
   ind.fill = $('gosterge-ayar-dolgu')?.checked === false ? false : undefined;
   ind.shade = $('gosterge-ayar-alan')?.checked || undefined;
   ind.signals = $('gosterge-ayar-alsat')?.checked || undefined;
+  ind.strip = $('gosterge-ayar-serit')?.checked || undefined;
   // G-1438: işaretliyse bu gösterge bundan sonra bu ayarlarla eklenir; işaret kalkarsa fabrika ayarına dönülür.
   writePreset(ind.name, $('gosterge-ayar-kaydet').checked ? { params, ...extrasOf(ind) } : null);
   $('gosterge-ayarlari').close();

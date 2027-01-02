@@ -2,8 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import {
-  directions, mayBeOpen, shadeLine, shadePoints, signalRule, toMarkers, turns,
+  directions, mayBeOpen, occupied, shadeLine, shadePoints, signalRule, toMarks, turns,
 } from '../../src/vela/web/static/js/indicator-signals.js';
+import { placeMarks } from '../../src/vela/web/static/js/signal-layer.js';
 import { bandFill, cleanExtras } from '../../src/vela/web/static/js/indicator-style.js';
 
 const rows = (key, values) => values.map((value, i) => (value === null ? { time: i } : { time: i, [key]: value }));
@@ -53,13 +54,25 @@ test('boşluk yeni işaret doğurmaz; kuralı olmayan göstergede işaret yok', 
   assert.equal(signalRule('ozel:x'), null);
 });
 
-test('işaret görünümü: kapanmamış son mum soluk ve soru işaretli, uzakta yazı yok', () => {
+test('etiket yazısı: kapanmamış son mum soluk ve soru işaretli; birden çok göstergede adı da yazar', () => {
   const found = [{ index: 0, side: 1 }, { index: 1, side: -1 }];
-  const [buy, sell] = toMarkers(found, [100, 200], { lastOpen: true });
-  assert.deepEqual([buy.text, buy.position, buy.time, sell.text, sell.position], ['AL', 'belowBar', 100, 'SAT?', 'aboveBar']);
-  assert.match(sell.color, /^rgba/);
-  assert.equal(toMarkers(found, [100, 200], { withText: false })[0].text, undefined);
-  assert.equal(toMarkers(found, [100, 200], { name: 'MOST' })[1].text, 'MOST SAT');
+  assert.deepEqual(toMarks(found, 2, { lastOpen: true }),
+    [{ index: 0, side: 1, unsure: false, text: 'AL' }, { index: 1, side: -1, unsure: true, text: 'SAT?' }]);
+  assert.equal(toMarks(found, 2, { name: 'MOST' })[1].text, 'MOST SAT');
+});
+
+test('etiket mumlardan ve yakın çizgilerden uzak durur; uzaktaki bant etiketi itmez', () => {
+  const bars = [{ low: 99, high: 101, close: 100 }, { low: 98, high: 102, close: 100 }];
+  assert.deepEqual(occupied(bars, [[[{ t3: 97 }, { t3: 103 }], ['t3']], [[{ b: 50 }, {}], ['b']]]),
+    [{ low: 97, high: 101 }, { low: 98, high: 103 }]);
+  const obstacles = [0, 10, 20, 30, 300].map((x, i) => ({ x, top: 100, bottom: 200 + i * 10 }));
+  const limits = { height: 1000, gap: 26, size: 17 };
+  const [buy, sell] = placeMarks([{ x: 10, side: 1, width: 30 }, { x: 10, side: -1, width: 30 }], obstacles, limits);
+  assert.equal(buy.y, 246); // yazının altında kalan en alçak mum: x = 20, sonuncusu çok uzakta
+  assert.equal(sell.y, 74);
+  const [first, second] = placeMarks([{ x: 10, side: 1, width: 30 }, { x: 12, side: 1, width: 30 }], obstacles, limits);
+  assert.ok(second.y - first.y >= 17); // iki göstergenin etiketi üst üste binmez
+  assert.equal(placeMarks([{ x: 10, side: 1, width: 30 }], obstacles, { ...limits, height: 240 })[0].y, 223); // ekranda kalır
 });
 
 test('mumun süresi dolmadan kapanmış sayılmaz', () => {
