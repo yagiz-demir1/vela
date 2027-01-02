@@ -203,6 +203,17 @@ def test_price_of_a_sale_can_be_corrected_after_its_purchase_was_deleted(tmp_pat
     assert client.put(f"/api/trades/{key}", json={**sale, "adet": 6}).status_code == 400
 
 
+def test_broken_synced_records_do_not_stop_the_page_or_new_records():
+    good = {"tarih": "2022-06-01", "sembol": "AAPL", "yon": "al", "adet": 1, "fiyat": 1, "masraf": 0}
+    for value in (10**309, float("inf"), float("nan")):
+        with pytest.raises(ValueError, match="Geçersiz"):
+            trades.check_synced("k", {**good, "adet": value})
+    trades.trades_path().parent.mkdir(parents=True, exist_ok=True)
+    trades.trades_path().write_text(json.dumps({"bozuk": {**good, "sembol": "\ud83d"}}), encoding="utf-8")
+    key = trades.save_trade(good)
+    assert key in trades.load_trades() and trades.delete_trade(key)
+
+
 def test_sale_check_sees_the_records_written_meanwhile():
     _buy("2022-06-01", "AAPL", 10, 100)
     seen = []
