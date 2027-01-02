@@ -38,7 +38,7 @@ class Prices:
         return Prices(self.closes.iloc[usable[0]:], self.open_days[usable[0]:], self.starts, self.youngest, self.ended)
 
 
-def _closes(symbol: str, currency: str, read_daily: Callable[[str], pd.DataFrame]) -> tuple[pd.Series, pd.Series | None]:
+def closes_of(symbol: str, currency: str, read_daily: Callable[[str], pd.DataFrame]) -> tuple[pd.Series, pd.Series | None]:
     """(kendi parasında kapanışlar, çevirme çarpanı); günün bitmemiş mumu ikisinde de kullanılmaz."""
     def finished(name: str) -> pd.DataFrame | None:
         frame = read_daily(name)
@@ -71,7 +71,7 @@ def beside(symbol: str, currency: str, read_daily: Callable[[str], pd.DataFrame]
 
     Fonun borsası kapalıyken son kapanışı kalır, kur günlük değişir (`load` ile aynı). Fiyatı bayatsa (sepetten
     `ENDED_DAYS` günden çok geride) ValueError: donmuş fiyat karşılaştırma gibi gösterilmez."""
-    closes, factor = _closes(symbol, currency, read_daily)
+    closes, factor = closes_of(symbol, currency, read_daily)
     first = closes.index[0] if factor is None else max(closes.index[0], factor.index[0])
     if days[-1] - closes.index[-1] > pd.Timedelta(days=ENDED_DAYS):
         raise ValueError(f"{symbol} fiyatı güncel değil.")
@@ -85,7 +85,7 @@ def load(symbols: Iterable[str], currency: str, read_daily: Callable[[str], pd.D
     """Varlıkların ortak dönemi. Ortak gün yoksa ya da bir varlığın fiyatı yoksa ValueError."""
     if currency not in CHART_CURRENCIES:
         raise ValueError(f"Bilinmeyen para birimi: {currency!r}. Geçerli: {', '.join(CHART_CURRENCIES)}")
-    found = {symbol: _closes(symbol, currency, read_daily) for symbol in symbols}
+    found = {symbol: closes_of(symbol, currency, read_daily) for symbol in symbols}
     starts = {symbol: closes.index[0] if factor is None else max(closes.index[0], factor.index[0])
               for symbol, (closes, factor) in found.items()}
     youngest = max(starts, key=lambda symbol: starts[symbol])

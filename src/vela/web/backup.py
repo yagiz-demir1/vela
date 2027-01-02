@@ -43,6 +43,7 @@ from vela.forward.paper import DEFAULT_DIR as PAPER_DIR
 from vela.sync import records
 from vela.ui.alarms import DEFAULT_PATH as ALARMS_PATH
 from vela.ui.baskets import DEFAULT_PATH as BASKETS_PATH
+from vela.ui.trades import DEFAULT_PATH as TRADES_PATH
 from vela.ui.block_notes import DEFAULT_PATH as BLOCK_NOTES_PATH
 from vela.ui.drawings import DEFAULT_PATH as DRAWINGS_PATH
 from vela.ui.saved_indicators import DEFAULT_DIR as INDICATORS_DIR
@@ -73,6 +74,7 @@ ITEMS: dict[str, tuple[str, str, Path]] = {
     "cizimler.json": ("dosya", "VELA_CIZIM_DOSYASI", Path(DRAWINGS_PATH)),
     "izleme_listeleri.json": ("dosya", "VELA_IZLEME_DOSYASI", Path(WATCHLISTS_PATH)),
     "sepetler.json": ("dosya", "VELA_SEPET_DOSYASI", Path(BASKETS_PATH)),
+    "alimlar.json": ("dosya", "VELA_ALIM_DOSYASI", Path(TRADES_PATH)),
     "blok_notlari.json": ("dosya", "VELA_BLOK_NOT_DOSYASI", Path(BLOCK_NOTES_PATH)),
     "nedensellik-tahminleri.jsonl": ("dosya", "VELA_TAHMIN_DOSYASI", Path(FORECASTS_PATH)),
     "ileri/gunluk.csv": ("dosya", "VELA_ILERI_DOSYASI", Path(JOURNAL_PATH)),

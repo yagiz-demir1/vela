@@ -70,6 +70,7 @@ import { setupErrorReporting } from './error-report.js';
 import { onPageChange, currentPage, showPage, bindWorkshopButton, bindGroupButton, bindPageButton, bindWorkspaceSwitch } from './pages.js';
 import { reloadBaskets, setupBasketPage, symbolsArrived } from './basket.js';
 import { historySymbolsArrived, setupBasketHistoryPage } from './basket-history.js';
+import { holdingsArrived, holdingsSymbolsArrived, setupHoldingsPage } from './holdings.js';
 import { rememberScreen, startScreen } from './start-screen.js';
 import { chartTheme, themedChart } from './theme.js';
 import { locale } from './i18n.js';
@@ -141,6 +142,7 @@ const drawings = setupDrawings({
 function showArrived(items) {
   if (items.some(([kind]) => kind === 'liste')) reloadUserLists();
   if (items.some(([kind]) => kind === 'sepet')) reloadBaskets();
+  if (items.some(([kind]) => kind === 'alim' || kind === 'sepet')) holdingsArrived();
   if (items.some(([kind]) => kind === 'alarm')) reloadAlarms();
   const codes = items.filter(([kind]) => kind === 'gosterge').map(([, key]) => key);
   if (codes.length) {
@@ -466,6 +468,7 @@ async function start() {
   bindGroupButton('piyasa'); // 08.12: Piyasa bakışı başlığı (genel bakış, ısı haritası, sektör gezgini, veri sağlığı)
   bindWorkspaceSwitch(); // G-2311: Strateji | Uzun Vade
   setupBasketPage({ getSymbols: () => state.bySymbol }); // G-2312: Uzun Vade → Sepet
+  setupHoldingsPage({ getSymbols: () => state.bySymbol }); // G-2323: Uzun Vade → Takip
   setupBasketHistoryPage({ getSymbols: () => state.bySymbol }); // G-2318: Uzun Vade → Geçmiş
   bindGroupButton('tarama'); // G-930: Tarama ve Analiz başlığı (tarayıcı, faktör testleri, analiz)
   for (const name of ['teknik-analiz', 'temel-analiz']) bindPageButton(name); // G-2280: "Yakında"
@@ -500,6 +503,7 @@ async function start() {
     state.bySymbol = new Map(state.symbols.map((s) => [s.symbol, s]));
     symbolsArrived();
     historySymbolsArrived();
+    holdingsSymbolsArrived();
     setupSymbolWindow(() => state.symbols, selectSymbol); // G-1840: bölümlü sembol penceresi
     compared = setupChartCompare({ chart, settings: () => chartSettings,
       onAxis: () => candleSeries.applyOptions({ priceFormat: priceFormat() }) }); // G-2343

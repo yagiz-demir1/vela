@@ -11,6 +11,7 @@ Kayıt = (tür, anahtar) → değer:
 | gosterge | dosya adı (`yumusak-rsi`)   | `gostergeler/<ad>.py`      |
 | strateji | dosya adı (`ortalama-ustu`) | `stratejiler/<ad>.py`      |
 | sepet | Uzun Vade sepetinin adı (G-2310) | `sepetler.json`           |
+| alim  | Takip'e yazılan alımın kimliği (G-2321) | `alimlar.json`     |
 
 Kurallar:
 - Program hep kendi dosyalarını okur ve yazar; onları yazan kod eşitlemeyi bilmez. Değişen kayıt, dosyanın şimdiki hâli
@@ -41,7 +42,7 @@ from typing import Any, Callable
 
 from vela.data.atomic import atomic_write_text
 from vela.data.deletions import deleted_keys, update_deleted
-from vela.ui import alarms, baskets, drawings, saved_indicators, saved_strategies, watchlists
+from vela.ui import alarms, baskets, drawings, saved_indicators, saved_strategies, trades, watchlists
 from vela.web import ui_settings_api as settings
 
 DEFAULT_PATH = Path("veri") / "esitleme.json"
@@ -162,11 +163,15 @@ STORES = {
     "strateji": _Store(saved_strategies.LOCK, saved_strategies.check_synced, saved_strategies.read_synced,
                        saved_strategies.store_synced, confirm=lambda value: saved_strategies.strategy_name(value["kod"])),
     "sepet": _json_store(baskets.baskets_path, baskets.LOCK, baskets.check_synced),
+    "alim": _json_store(trades.trades_path, trades.LOCK, trades.check_synced),
 }
 
 
 def label(kind: str, key: str) -> str:
-    """Kaydın ekranda görünen adı: alarmda kimlik yerine açıklaması."""
+    """Kaydın ekranda görünen adı: alarmda ve alımda kimlik yerine açıklaması."""
+    if kind == "alim":
+        trade = trades.load_trades().get(key)
+        return trades.describe(trade) if trade else key
     if kind != "alarm":
         return key
     with alarms.LOCK:
