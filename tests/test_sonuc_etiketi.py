@@ -123,6 +123,34 @@ def test_results_measured_in_steps_of_the_day_are_not_labelled(kind, currency, r
     assert found(plain, timeframe="1h") == ([reason] if kind == "tek" else None)  # saatlik tek test de ertesi mumun açılışındadır
 
 
+@pytest.mark.parametrize("code, stepped", [
+    ("unused = emir(stop=5)\nreturn f.close > 1, None", False), ("spot = f.close\nreturn spot > 1, None", False),
+    ("config = dict(zaman='acilis')\nreturn f.close > 1, None", False), ("orders = emir(stop=5)\nreturn f.close > 1, None, orders", True),
+    ("return [vadeli(f.close > 1)]", True)])
+def test_only_orders_and_layers_in_use_count_as_steps(code, stepped):
+    body = "@strateji(ad='A')\ndef k(f, g, p):\n    " + code.replace("\n", "\n    ")
+    assert (validity.STEPPED in validity.code_reasons(body)) == stepped
+    assert validity.LAYERED not in validity.code_reasons(body) or "vadeli" in code
+
+
+@pytest.mark.parametrize("timing, stepped", [("'kapan' + 'is'", False), ("'kapanis'", False), ("'acilis'", True)])
+def test_only_the_timing_written_on_the_strategy_counts(timing, stepped):
+    assert (validity.STEPPED in validity.code_reasons(f"@strateji(ad='A', zaman={timing})\ndef k(f, g, p):\n    return f.close > 1, None")) == stepped
+
+
+SHORT = '@strateji(ad="A", yon="kisa")\ndef k(f, g, p):\n    return f.close > 1, None'
+
+
+def test_converted_short_result_with_interest_is_labelled(client, db):
+    row = {**entry("AAPL", assumptions={"execution": "close", "cash": "rate", "currency": "TRY"}), **STAMP, "app_version": "c99f66d 2027-01-02", "code": SHORT}
+    untouched = ({"code": SHORT.replace("kisa", "uzun")}, {"assumptions": {**row["assumptions"], "cash": "none"}},
+                 {"assumptions": {**row["assumptions"], "currency": "local"}}, {"app_version": "abc1234 2027-01-03"},
+                 {"target": "AKBNK.IS", "assumptions": {**row["assumptions"], "currency": "USD", "shorts": "market"}})  # BIST hissesinde açığa satış yapılmamıştı
+    numbers = [history.record_result(db, {**row, **change}) for change in ({}, *untouched)]
+    rows = {item["id"]: item.get("validity") for item in client.get("/api/history").json()}
+    assert [rows[number] and rows[number]["reasons"] for number in numbers] == [[validity.SHORTS], *[None] * len(untouched)]
+
+
 def test_history_list_knows_the_steps_of_the_code(client, db):
     row = {**entry("AAPL", assumptions={**OPENS, "currency": "TRY"}), **STAMP, "app_version": "9d93054 2027-01-01", "cost_bps": 0}
     numbers = [history.record_result(db, {**row, "code": code}) for code in ("return f.close > 1, None", *STEPPED)]

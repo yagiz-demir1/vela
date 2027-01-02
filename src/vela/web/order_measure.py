@@ -9,6 +9,7 @@ from dataclasses import dataclass, replace
 import pandas as pd
 
 from vela.engine.backtest import run_backtest
+from vela.engine.mixed_cash import spread_fx
 from vela.engine.orders import DECISION_OF, OrderRun, Orders, distances, halted_run, held_by_day, orders_on, run_orders
 from vela.engine.risk import vol_scale
 from vela.engine.sessions import day_trades, spread_cash
@@ -52,15 +53,20 @@ class OrderSteps:
     def best_steps(self) -> "OrderSteps":
         return replace(self, run=self.best, measured=_converted(self.best, self.rate), best=None)
 
-    def trades(self, prices: pd.DataFrame) -> pd.DataFrame:
+    def trades(self, prices: pd.DataFrame, fx: pd.Series | None = None) -> pd.DataFrame:
         """İşlem listesi; en kötü / en iyi nokta, çıkış nedeni (`neden`) ve limitli giriş (`giris_turu`) ile. `prices`:
-        dönemin yerel günlük mumları. Getiri ve uçlar ölçüm parasında, fiyatlar yereldir (G-2259)."""
-        bars = measured_bars(prices, prices["close"] * self.rate)
-        table = add_excursions(trade_list(self.measured, self.positions), bars, self.positions, "steps")
+        dönemin yerel günlük mumları. Getiri ve uçlar ölçüm parasında, fiyatlar yereldir (G-2259). `fx`: `measured_bars`."""
+        bars = measured_bars(prices, prices["close"] * self.rate, fx=fx)
+        table = add_excursions(trade_list(with_fx(self.measured, fx), self.positions), bars, self.positions, "steps")
         turns = {i: price * self.rate.at[table["cikis_tarihi"].iloc[i].normalize()] for i, price in self.run.turns.items()}
         table = with_local_prices(_with_known_prices(table, bars, turns), self.local, self.positions)
         return day_trades(table, prices.index).assign(neden=[reason or "" for reason in self.run.reasons],
                             giris_turu=["limit" if by_limit else "" for by_limit in self.run.entries])
+
+
+def with_fx(steps: pd.DataFrame, fx: pd.Series | None) -> pd.DataFrame:
+    """Adım fiyatları, günün kuruyla (`fx` sütunu; `trade_list` açığa satışta okur, G-2279)."""
+    return steps if fx is None else steps.assign(fx=spread_fx(fx, steps.index))
 
 
 def _with_known_prices(trades: pd.DataFrame, prices: pd.DataFrame, turns: dict) -> pd.DataFrame:
@@ -72,12 +78,15 @@ def _with_known_prices(trades: pd.DataFrame, prices: pd.DataFrame, turns: dict) 
     for i, (price, side) in enumerate(zip(trades["giris_fiyati"], trades["yon"])):
         way = 1.0 if side == "uzun" else -1.0
         same_day = leave[i] is not pd.NaT and entry[i].normalize() == leave[i].normalize()
-        seen = [turns[i]] if i in turns else []
+        day, out = entry[i].normalize(), leave[i].normalize() if leave[i] is not pd.NaT else None
+        seen = [(turns[i], out)] if i in turns else []
         if entry[i].hour not in (0, 12) and (not same_day or leave[i].hour == 12):
-            seen += prices.loc[entry[i].normalize(), ["low" if way > 0 else "high", "close"]].tolist()
+            seen += [(value, day) for value in prices.loc[day, ["low" if way > 0 else "high", "close"]].tolist()]
         if leave[i] is not pd.NaT and leave[i].hour not in (0, 12) and not same_day:
-            seen.append(prices.at[leave[i].normalize(), "open"])
-        moves = [way * (value / price - 1.0) for value in seen if value > 0]
+            seen.append((prices.at[out, "open"], out))
+        # açığa satışta teminatın kur farkı da (G-2279, `trade_list`)
+        gained = {at: 2.0 * (prices.at[at, "fx"] / prices.at[day, "fx"] - 1.0) if way < 0 and "fx" in prices else 0.0 for _, at in seen}
+        moves = [way * (value / price - 1.0) + gained[at] for value, at in seen if value > 0]
         worst[i], best[i] = min([worst[i], *moves]), max([best[i], *moves])
     return trades.assign(en_kotu=worst, en_iyi=best)
 
@@ -147,4 +156,4 @@ def step_result(halves: HalfDays | OrderSteps, cost_bps: "float | pd.Series", op
         cost_bps = cost_bps.reindex(index, method="ffill")
     return run_backtest(halves.measured["close"], positions, cost_bps=cost_bps, borrow_bps=options["borrow_bps"],
                         cash_returns=spread_cash(options.get("cash_returns"), index),
-                        short_interest=options.get("short_interest", False))
+                        short_interest=options.get("short_interest", False), fx=spread_fx(options.get("fx"), index))

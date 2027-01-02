@@ -25,7 +25,7 @@ from vela.data.symbols import display_name
 from vela.engine.backtest import run_backtest, run_buy_and_hold
 from vela.metrics import equity_metrics, finite_or_none, hit_rate, sortino, trade_count
 from vela.engine.layers import Leg
-from vela.engine.mixed_cash import earned, with_slots
+from vela.engine.mixed_cash import earned, fx_table, spread_fx, with_slots
 from vela.engine.orders import Orders, add_summaries
 from vela.engine.portfolio import align_closes, equal_weight, run_portfolio
 from vela.engine.risk import halt_on_drawdown
@@ -38,7 +38,7 @@ from vela.research.layered import LayeredBook
 from vela.results.db import log_screen_trials, screen_trials
 from vela.strategies.sandbox import run_strategy_code_many
 from vela.ui.saved_strategies import MAX_CODE
-from vela.ui.workshop import excursion_values, measured_bars, next_open_fill
+from vela.ui.workshop import excursion_values, filled_fx, measured_bars, next_open_fill
 from vela.web.assumptions import (Assumptions, allowed_positions, cost_note, effective_cost,
                                   limited_positions, measure_currency, measured, portfolio_cost, short_interest_notes, symbol_notes,
                                   usd_window)
@@ -47,7 +47,7 @@ from vela.web.layered_measure import (LAYERED_EXECUTIONS, RISK_WITH_LAYERS, acco
                                       layered_trades)
 from vela.web.order_measure import (IN_CODE_AND_WINDOW, NO_ORDERS, OrderSteps, order_notes, order_steps, step_result,
                                     used_orders)
-from vela.web.portfolio_measure import lag_for_execution, portfolio_cash, portfolio_currencies, short_interest_symbols
+from vela.web.portfolio_measure import collateral_fx, lag_for_execution, portfolio_cash, portfolio_currencies, short_interest_symbols
 from vela.web.real_returns import inflation_between, real_return
 from vela.web.trade_measures import measure_summary, paid_returns, trade_summary
 from vela.web.universe import Universe, load_development, lookahead_found, member_notes, universe
@@ -162,7 +162,7 @@ def symbol_row(symbol: str, close: pd.Series, positions: pd.Series, cost_bps: fl
         "beat": beats(sharpe, bench_sharpe),
         **(edge or {}),
         **(_layer_measures(symbol, book) if book is not None else
-           _trade_measures(prices if stepped is not None else measured_bars(prices, close, options.get("open_prices")), close, positions,
+           _trade_measures(prices if stepped is not None else measured_bars(prices, close, options.get("open_prices"), options.get("fx")), close, positions,
                            cost_bps, options, stepped)
            if prices is not None else {}),
     }
@@ -181,14 +181,16 @@ def _trade_measures(prices: pd.DataFrame, close: pd.Series, positions: pd.Series
     execution = "close" if stepped is not None else options.get("execution", "close")
     borrow_bps, next_open = options.get("borrow_bps", 0.0), execution == "next_open"
     if stepped is not None:
-        filled, trades = stepped.measured["close"], stepped.trades(prices)
-        trades["net_getiri"] = paid_returns(filled, positions, cost_bps, borrow_bps, next_open)
+        filled, trades = stepped.measured["close"], stepped.trades(prices, options.get("fx"))
+        fx = spread_fx(options.get("fx"), filled.index)
+        trades["net_getiri"] = paid_returns(filled, positions, cost_bps, borrow_bps, next_open, fx)
         summary = trade_summary(trades)
     else:  # G-1299: satırda işlem tablosu gösterilmez; en kötü / en iyi nokta tablo kurmadan
         filled = next_open_fill(options["open_prices"], close) if next_open else close
+        fx = None if options.get("fx") is None else filled_fx(options["fx"], execution)
         worst, best = excursion_values(prices, positions, execution)
-        summary = measure_summary(paid_returns(filled, positions, cost_bps, borrow_bps, next_open), worst, best)
-    return {**summary, "hit_rate": finite_or_none(hit_rate(filled, positions))}
+        summary = measure_summary(paid_returns(filled, positions, cost_bps, borrow_bps, next_open, fx), worst, best)
+    return {**summary, "hit_rate": finite_or_none(hit_rate(filled, positions, fx))}
 
 
 @dataclass
@@ -391,7 +393,7 @@ def portfolio_summary(body: StrategyBatch, done: _Measured, positions: dict[str,
     if book is None:
         notes += short_interest_notes(portfolio_positions, body.assumptions)
     notes += symbol_notes(done.frames, fx_note=book is None)
-    futures = short_interest_symbols(done.frames)
+    futures, fx = short_interest_symbols(done.frames), collateral_fx(done.frames, development, body.assumptions)
     costs = portfolio_cost(done.frames, body.cost_bps, body.assumptions, read_daily, development)  # 07.12
 
     def portfolio_result(chosen: dict[str, pd.Series], stepped: dict[str, OrderSteps] | None = None,
@@ -402,7 +404,7 @@ def portfolio_summary(body: StrategyBatch, done: _Measured, positions: dict[str,
         # karşılaştırmadan sadece ölçüler okunur. Okunmayan bölüm hesaplanmaz.
         unread = SKIPPABLE if only_metrics else ("stats", "windows", "cost")
         return evaluate_candidate(done.frames, chosen, costs, cash_returns=cash_returns, risk_free=risk_free,
-                                  member=member, short_interest=futures, skip=unread, book=book, **ordered)
+                                  member=member, short_interest=futures, skip=unread, book=book, fx=fx, **ordered)
 
     halted, without = None, None
     if body.risk.active:
@@ -412,7 +414,8 @@ def portfolio_summary(body: StrategyBatch, done: _Measured, positions: dict[str,
         idle_cash = with_slots(spread_cash(cash_returns, closes.index) if stepped else cash_returns, equal_weight(members_only(closes, member, portfolio_positions)))
 
         def portfolio_equity(weights: pd.DataFrame) -> pd.Series:
-            result = run_portfolio(closes, weights, cost_bps=costs, cash_returns=idle_cash, short_interest=futures)
+            result = run_portfolio(closes, weights, cost_bps=costs, cash_returns=idle_cash, short_interest=futures,
+                                   fx=fx_table(fx, closes))
             return (daily_result(result) if stepped else result)["equity"]
 
         weights = portfolio_weights(members_only(closes, member, portfolio_positions), portfolio_positions)

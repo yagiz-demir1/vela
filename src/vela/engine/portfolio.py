@@ -9,7 +9,7 @@ from vela.engine.backtest import has_nan, result_table
 from vela.engine.mixed_cash import MixedCash, earned
 from vela.engine.rebalancing import day_ends, single_before_trade, weights_before_trade
 from vela.engine.shared import once, same_inputs
-from vela.engine.shorting import carried_weights, price_factors
+from vela.engine.shorting import carried_weights, collateral_gain, fx_moves, price_factors
 
 
 def align_closes(frames: dict[str, pd.DataFrame]) -> pd.DataFrame:
@@ -110,7 +110,7 @@ def _moves(c_v: np.ndarray, w_v: np.ndarray) -> tuple[np.ndarray, np.ndarray, np
 def run_portfolio(
     closes: pd.DataFrame, weights: pd.DataFrame, cost_bps: "float | dict[str, float]" = 0.0,
     cash_returns: "pd.Series | MixedCash | None" = None, short_interest: Collection[str] = (),
-    shared: dict | None = None
+    shared: dict | None = None, fx: pd.DataFrame | None = None
 ) -> pd.DataFrame:
     """Çok varlıklı portföy için getiri ve sermaye eğrisi hesaplar.
 
@@ -125,11 +125,13 @@ def run_portfolio(
     Ağırlıklar her gün hedefte tutulur (günlük yeniden dengeleme); fiyatın kaydırdığı payı geri çekmek de maliyet öder
     (G-2129, `vela.engine.rebalancing`; gün içi adımlarda günde bir kez). Tabloda tek varlık varsa hesap `run_backtest`
     ile aynıdır: kısmi alım pozisyonu da böyle dengelenir (G-2249), açığa satılan adet hedef değişene kadar sabittir (G-1070).
+    `fx` (G-2279): fiyatlar ve nakit başka paraya çevrilmişse varlıkların kuru (gün × varlık); açığa satışın teminatı da varlığın
+    parasında durur. Yalnız `cash_returns` ile verilir: faiz kapalıyken boştaki para da kur farkı kazanmaz.
     `shared` (G-1295): aynı `closes` ve `weights` tablolarıyla art arda yapılan çağrılara (ör. başka maliyet ya da
     nakitle) verilen sözlük (`vela.engine.shared`). Maliyet ve nakitten bağımsız kısım (ağırlık kontrolleri, günlük
     getiri, tek varlıkta ağırlık değişimleri) ilk çağrıda oraya yazılır, sonrakiler yeniden hesaplamaz; başka tabloyla ValueError.
     """
-    same_inputs(shared, "tables", (closes, weights))
+    same_inputs(shared, "tables", (closes, weights, fx))
     if not closes.index.equals(weights.index) or not closes.columns.equals(weights.columns):
         raise ValueError("closes ve weights indeks ve sütunları aynı olmalıdır.")
 
@@ -149,6 +151,11 @@ def run_portfolio(
     c_v = closes.to_numpy(dtype=float)
     w_v = weights.to_numpy(dtype=float)
     cost_rate = cost_rates(cost_bps, closes)
+    rates = None if fx is None or not (w_v < 0).any() else fx.to_numpy(dtype=float)
+    grown = None
+    if rates is not None and w_v.shape[1] == 1:  # tek varlık: `run_backtest`'teki gibi yerel parada, sonra kurla çarpılır
+        c_v, grown = c_v / rates, rates[:, 0] / rates[0, 0]
+        cash_returns = (1.0 + cash_returns) / np.concatenate(([1.0], 1.0 + fx_moves(rates)[:, 0])) - 1.0
     new_w, price_returns, port_returns, prev_w, fixed_short = once(shared, "moves", lambda: _moves(c_v, w_v))
 
     # Sermaye hesaplama (backtest.py logic: faktörlerin kümülatif çarpımı)
@@ -165,6 +172,8 @@ def run_portfolio(
             factors[1::2] = 1.0 + port_returns + idle_v * cash_v[1:]
         else:
             factors[1::2] = 1.0 + port_returns
+        if rates is not None and grown is None:  # vadeliyle satışta (`short_interest`) kur farkı faizin içindedir
+            factors[1::2] += (collateral_gain(w_v, w_v, fx_moves(rates)) * ~closes.columns.isin(list(short_interest))).sum(axis=1)
         if fixed_short:  # zarar sermayeyi bitirdiyse faiz geri getirmez
             factors[1::2][port_returns <= -1.0] = 0.0
 
@@ -182,7 +191,8 @@ def run_portfolio(
     # Açığa satışta sermaye bitmek üzereyken geri alım sermayeden pahalı olabilir: sermaye 0'ın altına inmez
     factors[2::2] = np.maximum(1.0 - costs[1:], 0.0) if fixed_short or drifts else 1.0 - costs[1:]
 
-    return result_table(np.cumprod(factors)[0::2], closes.index)
+    equity = np.cumprod(factors)[0::2]
+    return result_table(equity if grown is None else equity * grown, closes.index)
 
 
 def equal_weight(closes: pd.DataFrame) -> pd.DataFrame:

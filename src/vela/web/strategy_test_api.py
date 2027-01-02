@@ -20,6 +20,7 @@ import vela.data.fundamentals_pit as fundamentals_pit
 from vela.data.history import DEFAULT_START_NOTE, default_test_start
 from vela.engine.backtest import run_backtest, run_buy_and_hold
 from vela.engine.layers import active_days
+from vela.engine.mixed_cash import spread_fx
 from vela.engine.orders import DECISION_OF
 from vela.engine.risk import halt_on_drawdown
 from vela.engine.sessions import TIMING_TEXTS, TIMINGS, daily_result, day_trades, held_days, spread_cash
@@ -34,7 +35,7 @@ from vela.research.report_parts import equity_parts, listed_trades
 from vela.results import history as results_history
 from vela.results.db import count_trials, log_screen_trials, screen_trials
 from vela.strategies.sandbox import companion_options, run_strategy_code
-from vela.ui.workshop import add_excursions, measured_bars, next_open_fill, trade_list, with_local_prices
+from vela.ui.workshop import add_excursions, filled_fx, measured_bars, next_open_fill, trade_list, with_local_prices
 from vela.validation.holdout import holdout_start, split_holdout
 from vela.validation.monte_carlo import monte_carlo
 from vela.validation.sharpe_test import sharpe_diff_test, sharpe_excess_test
@@ -61,7 +62,7 @@ from vela.web.candles import clean_candles, known_symbol, series_to_points
 from vela.web.history_api import remember
 from vela.web.hourly_test import hourly_test
 from vela.web.layered_measure import LAYERED_EXECUTIONS, RISK_WITH_LAYERS, account_for, layer_notes, layered_assumptions, layered_trades
-from vela.web.order_measure import IN_CODE_AND_WINDOW, NO_OVERNIGHT, order_notes, order_steps, step_result, used_orders
+from vela.web.order_measure import IN_CODE_AND_WINDOW, NO_OVERNIGHT, order_notes, order_steps, step_result, used_orders, with_fx
 from vela.web.real_returns import real_summary
 from vela.web.regime_api import strategy_regimes
 from vela.web.tax_settings import TaxSettings, after_costs, tax_note
@@ -447,9 +448,10 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         traded, trade_positions = (halves.measured["close"], halves.positions) if by_steps or by_orders else (close, positions)
         # Motorun gerçekten kazandığı fiyat: ertesi gün açılışında gün i'nin pozisyonu i+1'in açılışında başlar.
         filled = next_open_fill(options["open_prices"], close) if options.get("execution") == "next_open" else traded
+        fx = None if options.get("fx") is None else filled_fx(spread_fx(options["fx"], traded.index), options.get("execution", "close"))  # G-2279
         if book is None:
             notes += short_interest_notes({body.symbol: trade_positions}, body.assumptions) + symbol_notes([body.symbol])
-            counted = {"trades": trade_count(trade_positions), "hit_rate": hit_rate(filled, trade_positions)}
+            counted = {"trades": trade_count(trade_positions), "hit_rate": hit_rate(filled, trade_positions, fx)}
         else:
             counted = {"trades": book.trade_count(), "hit_rate": book.win_rate()}
             notes += layered_notes + layer_notes(book.accounts, book.report(), chosen_assumptions) + symbol_notes(
@@ -468,7 +470,7 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
             filled.to_frame("close"), trade_positions.to_frame("close"), measure_trades,
             cost_rate=cost_table(cost_bps, filled.index) / 10000,
             cash=spread_cash(options.get("cash_returns"), filled.index), borrow_bps=options["borrow_bps"],
-            short_interest={"close"} if options.get("short_interest") else ())
+            short_interest={"close"} if options.get("short_interest") else (), fx=None if fx is None else fx.to_frame("close"))
         if by_steps:
             free = equity_metrics(daily_result(step_result(halves, 0.0, options))["equity"])["total_return"]
             notes.append(cost_free_note(free, metrics["total_return"]))
@@ -502,18 +504,18 @@ def register_strategy_test_routes(app: FastAPI, *, read_or_download: Callable, r
         if layered:
             trades = layered_trades(account, book.symbol_runs()[body.symbol])
         else:  # G-2259: getiri, uçlar ve net getiri ölçüm parasında; giriş ve çıkış fiyatı grafikteki gibi yerel
-            bars_held = measured_bars(prices, close, options.get("open_prices"))
+            bars_held = measured_bars(prices, close, options.get("open_prices"), options.get("fx"))
             if by_orders:
-                trades = halves.trades(prices)
+                trades = halves.trades(prices, options.get("fx"))
             elif by_steps:
-                trades = add_excursions(trade_list(halves.measured, halves.positions), bars_held, halves.positions, "steps")
+                trades = add_excursions(trade_list(with_fx(halves.measured, options.get("fx")), halves.positions), bars_held, halves.positions, "steps")
                 trades = day_trades(with_local_prices(trades, halves.local, halves.positions), prices.index)
             else:
                 execution = body.assumptions.execution
                 trades = add_excursions(trade_list(bars_held, positions, execution), bars_held, positions, execution)
                 trades = with_local_prices(trades, prices, positions, execution)
             trades["net_getiri"] = paid_returns(filled, trade_positions, cost_bps, options["borrow_bps"],
-                                                next_open=not (by_steps or by_orders) and execution == "next_open")
+                                                next_open=not (by_steps or by_orders) and execution == "next_open", fx=fx)
         if today:
             # ayrılmış dönemi de kapsar: sadece pozisyon ve girişten beri getiri; uçlar, süre ve net getiri dönmez
             still_open = trades[trades["cikis_tarihi"].isna()].assign(en_kotu=None, en_iyi=None, net_getiri=None, gun=None)

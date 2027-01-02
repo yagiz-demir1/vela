@@ -5,6 +5,8 @@ fiyat oynadıkça pozisyonun sermayeye oranı hedeften uzaklaşır (fiyat düş�
 oranı her gün maliyetsiz olarak hedefe geri çekiyordu ve sonuç işlem listesini tutmuyordu.
 
 Oranı sadece fiyat değiştirir; nakit faizi ve ödünç maliyeti sermayeyi değiştirir, oranı değiştirmez (yaklaşım).
+Başka paraya çevrilen ve faizli ölçümde teminat varlığın parasında durur, boştaki nakit gibi kur farkını kazanır (G-2279): oran
+yerel fiyattan izlenir, kur farkını `collateral_gain` ekler. Böylece sonuç = yerel sonuç × kur.
 Alım pozisyonları burada değişmez: 1 zaten sabit adettir, 0 ile 1 arası her gün hedefte tutulur (`rebalancing`).
 """
 
@@ -45,3 +47,15 @@ def carried_weights(prices: np.ndarray, targets: np.ndarray, stop_at_zero: bool 
 def price_factors(weights: np.ndarray, price_returns: np.ndarray) -> np.ndarray:
     """Taşınan oranın (`carried_weights`, işlemden sonra) günlük sermaye çarpanı; sermaye 0'ın altına inmez."""
     return np.maximum(1.0 + weights * price_returns, 0.0)
+
+
+def fx_moves(fx: np.ndarray) -> np.ndarray:
+    """Kurun (1 birim varlık parasının ölçüm parası karşılığı) bir noktadan sonrakine değişimi; kuru olmayan günde 0."""
+    return np.nan_to_num(fx[1:] / fx[:-1] - 1.0)
+
+
+def collateral_gain(held: np.ndarray, carried: np.ndarray, moves: np.ndarray) -> np.ndarray:
+    """Açığa satışta teminatın günlük kur kazancı, sermayeye oranla (G-2279). Ölçüm parasındaki fiyat getirisi (oran × getiri) satılan
+    hissenin kur farkını da zarar yazar; bu ek, ikisinin toplamını "yerel kazanç, sonra kur" yapar. `held`: hedef, `carried`: taşınan oran.
+    Vadeliyle satışta nakit faizi zaten teminatın ve satış tutarının kur farkını taşır: faizle birlikte sayılıyorsa bu ek verilmez."""
+    return np.where(held[:-1] < 0, (np.abs(held) - carried)[:-1] * moves, 0.0)

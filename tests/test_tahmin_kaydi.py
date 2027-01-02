@@ -265,6 +265,8 @@ def test_sector_forecast_waits_for_the_market_close():
 
     assert [one["seen"] for one in written()] == ["2026-12-21"] and [one["seen"] for one in written(closes)] == ["2026-12-18"]
     assert written(("^GSPC",)) == []
+    closes[next(name for name in linked.peers("JPM").members if name != "JPM")] = closes["JPM"][:0]  # mumu daha bitmemiş yeni üye
+    assert [one["seen"] for one in written(closes)] == ["2026-12-18"]
 
 
 def test_question_waits_for_its_cause():

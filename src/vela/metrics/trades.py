@@ -8,7 +8,7 @@ import pandas as pd
 from vela.engine.mixed_cash import per_asset
 from vela.engine.rebalancing import day_ends, single_before_trade, weights_before_trade
 from vela.engine.shared import once, same_inputs
-from vela.engine.shorting import carried_weights, price_factors
+from vela.engine.shorting import carried_weights, collateral_gain, fx_moves, price_factors
 
 
 BEST_TRADES = 5
@@ -48,14 +48,14 @@ def trade_count(positions: pd.Series) -> int:
 ZERO_RETURN = 1e-12
 
 
-def hit_rate(close: pd.Series, positions: pd.Series) -> float:
+def hit_rate(close: pd.Series, positions: pd.Series, fx: pd.Series | None = None) -> float:
     """Kârlı işlemlerin toplam işlem sayısına oranını hesaplar.
 
     Her işlem dizisi için günlük getiriler bileşik olarak hesaplanır: Π(1 + pozisyon * getiri) - 1.
     Açığa satışta adet sabittir (G-1070): sonuç işlem listesindeki getiriyle aynıdır.
     i. gündeki pozisyon i+1. gündeki fiyat hareketini kazanır; son günün pozisyonunun getirisi yoktur,
     bu yüzden son gün başlayan işlem getirisi 0 olan (kârsız) bir işlem sayılır (trade_count ile aynı
-    işlemler sayılır). Açığa satış işlemleri (negatif pozisyon) fiyat düşerken kâr yazar.
+    işlemler sayılır). Açığa satış işlemleri (negatif pozisyon) fiyat düşerken kâr yazar. `fx`: `net_trade_returns`.
     """
     if len(close) != len(positions):
         raise ValueError("close ve positions uzunlukları aynı olmalıdır.")
@@ -71,7 +71,11 @@ def hit_rate(close: pd.Series, positions: pd.Series) -> float:
     c = close.to_numpy(dtype=float)
     factors = np.ones(len(p))
     if (p < 0).any():
-        factors[:-1] = price_factors(carried_weights(c, p, stop_at_zero=False)[1][:-1], c[1:] / c[:-1] - 1.0)
+        rates = None if fx is None else fx.to_numpy(dtype=float)
+        carried = carried_weights(c if rates is None else c / rates, p, stop_at_zero=False)[1]
+        factors[:-1] = price_factors(carried[:-1], c[1:] / c[:-1] - 1.0)
+        if rates is not None:
+            factors[:-1] = np.maximum(1.0 + carried[:-1] * (c[1:] / c[:-1] - 1.0) + collateral_gain(p, carried, fx_moves(rates)), 0.0)
     else:
         factors[:-1] = 1.0 + p[:-1] * (c[1:] / c[:-1] - 1.0)
 
@@ -85,9 +89,9 @@ def hit_rate(close: pd.Series, positions: pd.Series) -> float:
 
 
 def _gain_parts(prices: np.ndarray, held: np.ndarray, cost_rate, ends: np.ndarray | None,
-                growth: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+                growth: np.ndarray | None = None, fx: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray, "np.ndarray | float"]:
     """Kazancın nakde ve ödünce bağlı olmayan kısmı (G-1296), gün × varlık: (işlem maliyeti, o günkü ağırlığın ertesi
-    güne kadarki fiyat katkısı [son gün yok], taşınan ağırlıklar).
+    güne kadarki fiyat katkısı [son gün yok], taşınan ağırlıklar, açığa satış teminatının kur kazancı [G-2279; kur yoksa 0]).
 
     Tek varlıkta açığa satış motordaki gibi sabit adetle ölçülür (G-1070); alımda payı her gün hedefe geri çekmenin
     maliyeti de işlemindir (G-2129, boştaki paranın faizi sayılmadan). `ends`: `rebalancing.day_ends`; `growth`: hesabın günlük çarpanı, tablo onun yalnız bir kısmıysa."""
@@ -101,7 +105,7 @@ def _gain_parts(prices: np.ndarray, held: np.ndarray, cost_rate, ends: np.ndarra
         before = weights_before_trade(held, price_returns, grown, ends)
     carried = held
     if held.shape[1] == 1 and (held < 0).any():
-        before_one, carried_one = carried_weights(prices[:, 0], held[:, 0])
+        before_one, carried_one = carried_weights(prices[:, 0] if fx is None else prices[:, 0] / fx[:, 0], held[:, 0])
         before, carried = before_one[:, None], carried_one[:, None]
     if held.shape[1] == 1:
         before = single_before_trade(held[:, 0], price_returns[:, 0], grown, before[:, 0], ends)[:, None]
@@ -109,16 +113,17 @@ def _gain_parts(prices: np.ndarray, held: np.ndarray, cost_rate, ends: np.ndarra
     cost = rate * np.where(kept, np.abs(carried - before), size)
     closing = signs[1:] != signs[:-1]
     cost[:-1] += np.where(closing, rate[1:] * np.abs(before[1:]), 0.0)  # çıkış maliyeti işlemin son gününe yazılır
-    return cost, carried[:-1] * price_returns, carried
+    return cost, carried[:-1] * price_returns, carried, 0.0 if fx is None else collateral_gain(held, carried, fx_moves(fx))
 
 
-def _net_gains(parts: tuple[np.ndarray, np.ndarray, np.ndarray], held: np.ndarray, days: pd.DatetimeIndex, cash,
+def _net_gains(parts: tuple, held: np.ndarray, days: pd.DatetimeIndex, cash,
                borrow_bps: float, futures: np.ndarray, columns) -> np.ndarray:
     """Gün × varlık: o günkü ağırlığın ertesi güne kadarki log katkısı; maliyet, ödünç ve kaçırılan nakit faizi düşülmüş.
 
     `parts`: `_gain_parts`; değiştirilmez (aynı adayın öteki ölçümü de okur). `futures`: açığa satışta faiz
     kaçırılmayan, ayrıca kazanılan varlıklar (G-1038)."""
-    cost, daily, carried = parts
+    cost, daily, carried, collateral = parts
+    daily = daily + (collateral if cash is None else np.where(futures, 0.0, collateral))  # vadelide kur farkı faizin içinde
     if cash is not None:
         daily = daily - np.where(futures, carried, np.abs(held))[:-1] * per_asset(cash, columns)[1:]
     if borrow_bps > 0:
@@ -138,18 +143,20 @@ def _trade_spans(held: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 
 def _trade_gains(closes: pd.DataFrame, weights: pd.DataFrame, cost_rate, cash, borrow_bps: float,
-                 short_interest: Collection[str], shared: dict | None = None, growth: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+                 short_interest: Collection[str], shared: dict | None = None, growth: np.ndarray | None = None,
+                 fx: pd.DataFrame | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Her işlemin ilk günü, bitişi (`_trade_spans`) ve log kazancı.
 
     `shared` (G-1296): aynı `closes`, `weights` ve `cost_rate` nesneleriyle yapılan çağrılara verilen sözlük
     (`vela.engine.shared`). Nakde ve ödünce bağlı olmayan kısım (`_gain_parts`) ile işlem günleri ilk çağrıda oraya
     yazılır; nakit ve ödünç maliyeti olmayan çağrının kazançları da. Dönen diziler saklananlardır: değiştirilmez."""
-    same_inputs(shared, "tables", (closes, weights, cost_rate))
+    same_inputs(shared, "tables", (closes, weights, cost_rate, fx))
     kept = {} if shared is None else shared  # sözlük verilmemişse hazırlık bu çağrıyla sınırlıdır
     days, assets = weights.shape
     prices, held = closes.to_numpy(dtype=float), weights.to_numpy(dtype=float)
     futures = closes.columns.isin(list(short_interest))
-    parts = once(kept, "parts", lambda: _gain_parts(prices, held, cost_rate, day_ends(closes.index), growth))
+    parts = once(kept, "parts", lambda: _gain_parts(prices, held, cost_rate, day_ends(closes.index), growth,
+                                                   None if fx is None else fx.to_numpy(dtype=float)))
 
     def gain() -> np.ndarray:
         gains = np.zeros((days + 1, assets))  # son satır boş: varlıklar art arda dizilince işlemler birbirine karışmaz
@@ -164,12 +171,13 @@ def _trade_gains(closes: pd.DataFrame, weights: pd.DataFrame, cost_rate, cash, b
 
 
 def net_trade_returns(closes: pd.DataFrame, weights: pd.DataFrame, cost_rate=0.0, borrow_bps: float = 0.0,
-                      shared: dict | None = None, growth: np.ndarray | None = None) -> np.ndarray:
+                      shared: dict | None = None, growth: np.ndarray | None = None, fx: pd.DataFrame | None = None) -> np.ndarray:
     """İşlem başına net getiri (G-1420): sermayeye katkısı, pozisyon büyüklüğü, işlem ve ödünç maliyeti dahil; boştaki
     paranın faizi hariç. Sıra: varlık varlık, her varlıkta zaman sırası (`trade_list` ile aynı işlemler).
     `shared`: `without_best_trades`'teki gibi. `growth`: `weights` hesabın yalnız bir kısmıysa (karmada bir strateji) bütün
-    hesabın 1. günden başlayan günlük çarpanı; payların kayması ona göredir (G-2129)."""
-    return np.expm1(_trade_gains(closes, weights, cost_rate, None, borrow_bps, (), shared, growth)[2])
+    hesabın 1. günden başlayan günlük çarpanı; payların kayması ona göredir (G-2129). `fx`: `run_portfolio`'daki gibi; açığa satış
+    işleminin getirisi yerel getirisi × kurdur, alımdaki gibi (G-2279)."""
+    return np.expm1(_trade_gains(closes, weights, cost_rate, None, borrow_bps, (), shared, growth, fx)[2])
 
 
 def profit_factor(returns) -> float | None:
@@ -182,13 +190,14 @@ def profit_factor(returns) -> float | None:
 
 def without_best_trades(closes: pd.DataFrame, weights: pd.DataFrame, count: int, cost_rate=0.0,
                         cash: pd.Series | None = None, borrow_bps: float = 0.0,
-                        short_interest: Collection[str] = (), shared: dict | None = None) -> tuple[pd.DataFrame, int]:
+                        short_interest: Collection[str] = (), shared: dict | None = None,
+                        fx: pd.DataFrame | None = None) -> tuple[pd.DataFrame, int]:
     """En çok kazandıran `count` işlemin günleri nakde çevrilmiş ağırlıklar ve toplam işlem sayısı (G-1012).
 
     İşlem `trade_count`'taki gibidir (varlık başına aynı işaretli kesintisiz ağırlıklar). Kazancı, portföye bileşik
     katkısıdır: Σ log(1 + ağırlık · ertesi günün getirisi) − giriş, çıkış ve dengeleme maliyeti − o günlerde kaçırılan nakit faizi
     ve ödünç maliyeti. Nakitten az kazandıran işlem çıkarılmaz; böylece kalan sonuç asıl sonuçtan iyi olamaz.
-    `short_interest`: motordaki gibi (`run_portfolio`). `cost_rate`: oran (kesir), varlık başına ya da gün × varlık dizi. Ertesi gün açılışında işlem yapılıyorsa `closes`
+    `short_interest`, `fx`: motordaki gibi (`run_portfolio`). `cost_rate`: oran (kesir), varlık başına ya da gün × varlık dizi. Ertesi gün açılışında işlem yapılıyorsa `closes`
     yerine pozisyonun gerçekten işlem gördüğü fiyatlar verilir.
     `shared` (G-1296): aynı `closes`, `weights` ve `cost_rate` nesneleriyle yapılan çağrılara (`net_trade_returns` dahil)
     verilen sözlük (`vela.engine.shared`); kazancın nakde ve ödünce bağlı olmayan kısmı bir kez hesaplanır. Başka
@@ -196,7 +205,7 @@ def without_best_trades(closes: pd.DataFrame, weights: pd.DataFrame, count: int,
     """
     held = weights.to_numpy(dtype=float)
     days = len(held)
-    first, end, gain = _trade_gains(closes, weights, cost_rate, cash, borrow_bps, short_interest, shared)
+    first, end, gain = _trade_gains(closes, weights, cost_rate, cash, borrow_bps, short_interest, shared, fx=fx)
     left = held.copy()
     for trade in np.argsort(-gain, kind="stable")[:count]:
         if gain[trade] > 0:

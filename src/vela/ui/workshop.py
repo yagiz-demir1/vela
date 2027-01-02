@@ -36,6 +36,7 @@ def trade_list(prices: pd.DataFrame, positions: pd.Series, execution: str = "clo
 
     `execution="next_open"` (G-1065): tarih ve fiyat, motorun işlemi yaptığı ertesi günün açılışıdır. Son günün
     sinyali henüz işlem görmemiştir: giriş son kapanışla ve 0 getiriyle yazılır, çıkışta işlem açık kalır.
+    `prices`'ta `fx` sütunu varsa (`measured_bars`) açığa satış yerel getirisi × kurdur (G-2279).
     """
     if positions.empty:
         return pd.DataFrame(columns=COLUMNS)
@@ -44,6 +45,7 @@ def trade_list(prices: pd.DataFrame, positions: pd.Series, execution: str = "clo
         return pd.DataFrame(columns=COLUMNS)
     entry_price = found.fill[found.entries]
     ratio = found.fill[found.ends] / entry_price
+    fx = np.ones(len(prices)) if "fx" not in prices else filled_fx(prices["fx"], execution).to_numpy(dtype=float)
     exit_dates = positions.index[found.sold].to_series(index=range(len(found.ends)))
     exit_price = found.fill[found.ends].copy()
     exit_dates.iloc[found.closed:] = pd.NaT
@@ -54,9 +56,20 @@ def trade_list(prices: pd.DataFrame, positions: pd.Series, execution: str = "clo
         "cikis_tarihi": exit_dates.to_numpy(),
         "cikis_fiyati": exit_price,
         "yon": np.where(found.long, "uzun", "kisa"),
-        "getiri": np.where(found.long, ratio - 1.0, 1.0 - ratio),
+        "getiri": np.where(found.long, ratio - 1.0, _short_return(ratio, fx[found.ends] / fx[found.entries])),
         "gun": found.sold - found.bought,
     }, columns=COLUMNS)
+
+
+def filled_fx(fx: pd.Series, execution: str = "close") -> pd.Series:
+    """İşlem fiyatlarının (`next_open_fill`) kuru: ertesi açılışta işlemde ertesi günün kuru."""
+    return fx.shift(-1).fillna(fx) if execution == "next_open" else fx
+
+
+def _short_return(ratio, moved):
+    """Açığa satışın getirisi ölçüm parasında: (1 + yerel getiri) × kur − 1. `ratio`: ölçüm parasındaki fiyat oranı, `moved`: kurun oranı
+    (1 ise düz 1 − oran)."""
+    return (1.0 - ratio) + 2.0 * (moved - 1.0)
 
 
 class _Trades(NamedTuple):
@@ -119,18 +132,24 @@ def add_excursions(trades: pd.DataFrame, prices: pd.DataFrame, positions: pd.Ser
     low, high = (prices[key].where(prices[key] > 0).to_numpy(dtype=float) for key in ("low", "high"))
     price = trades["giris_fiyati"].to_numpy(dtype=float)
     end = np.where(closed, trades["cikis_fiyati"].to_numpy(dtype=float), price)
-    worst, best = _extremes(price, end, trades["yon"].to_numpy() == "uzun", first, last, low, high)
+    long = trades["yon"].to_numpy() == "uzun"
+    worst, best = _extremes(price, end, long, first, last, low, high)
+    if "fx" in prices:
+        _short_extremes(worst, best, price, end, ~long, first, last, low, high, prices["fx"].to_numpy(dtype=float), prices.index.get_indexer(entry),
+                        np.where(closed, prices.index.get_indexer(leave), prices.index.get_indexer(entry)))
     return trades.assign(en_kotu=worst, en_iyi=best)
 
 
-def measured_bars(prices: pd.DataFrame, close: pd.Series, opens: pd.Series | None = None) -> pd.DataFrame:
+def measured_bars(prices: pd.DataFrame, close: pd.Series, opens: pd.Series | None = None, fx: pd.Series | None = None) -> pd.DataFrame:
     """Yerel mumlar ölçülen kapanışın (`close`) parasında: bütün fiyatlar o mumun kuruyla (G-2259). Aynı paradaysa `prices`.
-    `opens`: ertesi açılışta işlemde motorun kullandığı açılışlar (eksik açılış o günün kuruyla önceki kapanıştır)."""
+    `opens`: ertesi açılışta işlemde motorun kullandığı açılışlar (eksik açılış o günün kuruyla önceki kapanıştır).
+    `fx`: açığa satışın teminatı da yerel paradaysa kur (`measured` seçeneklerinden, G-2279); `fx` sütununa yazılır."""
     if close.equals(prices["close"]):
         return prices
     rate = close / prices["close"]
     bars = prices.assign(**{name: prices[name] * rate for name in ("open", "high", "low")}, close=close)
-    return bars if opens is None else bars.assign(open=opens)
+    bars = bars if opens is None else bars.assign(open=opens)
+    return bars if fx is None else bars.assign(fx=fx)
 
 
 def with_local_prices(trades: pd.DataFrame, local: pd.DataFrame, positions: pd.Series, execution: str = "close") -> pd.DataFrame:
@@ -164,7 +183,11 @@ def excursion_values(prices: pd.DataFrame, positions: pd.Series, execution: str 
     low, high = (np.where(values > 0, values, np.nan) for values in (prices[key].to_numpy() for key in ("low", "high")))
     price = found.fill[found.entries]
     end = np.where(closed, found.fill[found.ends], price)
-    return _extremes(price, end, found.long, first, last, low, high)
+    worst, best = _extremes(price, end, found.long, first, last, low, high)
+    if "fx" in prices:
+        _short_extremes(worst, best, price, end, ~found.long, first, last, low, high, prices["fx"].to_numpy(dtype=float), found.bought,
+                        np.where(closed, found.sold, found.bought))
+    return worst, best
 
 
 def _plain(prices: pd.DataFrame, positions: pd.Series, execution: str) -> bool:
@@ -190,6 +213,18 @@ def _extremes(price: np.ndarray, end: np.ndarray, long: np.ndarray, first: np.nd
     highest = np.fmax(np.fmax(price, end), _between(np.fmax, high, first, last))
     down, up = lowest / price - 1.0, highest / price - 1.0
     return np.where(long, down, -up) + 0.0, np.where(long, up, -down) + 0.0
+
+
+def _short_extremes(worst: np.ndarray, best: np.ndarray, price: np.ndarray, end: np.ndarray, short: np.ndarray, first: np.ndarray,
+                    last: np.ndarray, low: np.ndarray, high: np.ndarray, fx: np.ndarray, bought: np.ndarray, sold: np.ndarray) -> None:
+    """Açığa satışların uçları kurla (G-2279; `_short_return`), `worst` ve `best`'in içine yazılır. Kur da değiştiği için en yüksek
+    fiyatın günü en kötü gün olmayabilir: işlemin günleri tek tek çevrilir."""
+    for i in np.flatnonzero(short):
+        days = slice(first[i], last[i] + 1)
+        moved = fx[days] / fx[bought[i]]
+        known = np.array([0.0, _short_return(end[i] / price[i], fx[sold[i]] / fx[bought[i]])])
+        worst[i] = np.fmin.reduce(np.concatenate((known, _short_return(high[days] / price[i], moved))))
+        best[i] = np.fmax.reduce(np.concatenate((known, _short_return(low[days] / price[i], moved))))
 
 
 def _between(pick: np.ufunc, values: np.ndarray, first: np.ndarray, last: np.ndarray) -> np.ndarray:

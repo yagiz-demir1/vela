@@ -18,8 +18,7 @@ CLOSE = 100 * np.exp(np.cumsum(RNG.normal(0.0005, 0.015, len(INDEX))))
 RATE = np.linspace(6, 14, len(INDEX))
 
 CROSS = '@strateji(ad="Ort")\ndef s(f, g, p):\n    return f.close > g.sma(20), f.close < g.sma(20)\n'
-STOP = ('@strateji(ad="Stoplu")\ndef s(f, g, p):\n    emir(stop=0.04, kar_al=0.05, takip=0.03)\n'
-        '    return f.close > g.sma(20), f.close < g.sma(20)\n')
+STOP = ('@strateji(ad="Stoplu")\ndef s(f, g, p):\n    return f.close > g.sma(20), f.close < g.sma(20), emir(stop=4, kar_al=5, takip=3)\n')
 GAP = '@strateji(ad="Gün içi", zaman="gun_ici")\ndef s(f, g, p):\n    return f.open <= f.dun.close * 1.003\n'
 NIGHT = '@strateji(ad="Gece", zaman="gecelik")\ndef s(f, g, p):\n    return f.close > g.sma(3)\n'
 
