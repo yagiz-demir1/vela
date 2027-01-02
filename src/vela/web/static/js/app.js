@@ -14,10 +14,10 @@
 
 import './i18n.js'; // G-160: dil seçimi; app.js'in gövdesi sözlük yüklendikten sonra çalışır (öncesinde yazılanı da çevirir)
 import {
-  createChart, HistogramSeries, CrosshairMode, PriceScaleMode,
+  createChart, HistogramSeries, LineSeries, CrosshairMode,
 } from '../vendor/lightweight-charts.standalone.production.mjs';
 import { setupChartSettings, readChartSettings, requestCurrency, seriesSpec, seriesData, withChartColors } from './chart-settings.js';
-import { formatPrice, legendParts, priceDecimals } from './format.js';
+import { formatPrice, priceDecimals } from './format.js';
 import { editorCode } from './bar-line.js';
 import { TIMEFRAMES, timeframeByCode, isIntraday } from './timeframes.js';
 import { setupSymbolWindow } from './symbol-window.js';
@@ -31,6 +31,9 @@ import { setupIndexPage } from './index-page.js';
 import { setupListPanel, followSymbol, redrawList, reloadUserLists, renderSymbolList } from './list-panel.js';
 import { setupStrategyPanel, loadSaved as loadSavedStrategies } from './strategy.js';
 import { loadSavedList, loadTrackings } from './research-saved.js';
+import { setupLogScale } from './log-scale.js';
+import { renderLegend } from './price-legend.js';
+import { futureTimes } from './future-times.js';
 import { setupChartCompare } from './chart-compare.js';
 import { setupDrawings } from './drawings.js';
 import { startAccountSync } from './account.js';
@@ -94,7 +97,9 @@ const chart = themedChart(createChart($('grafik'), {
   localization: { locale: locale() },
 }), chartColors);
 
-const priceFormat = () => ({ type: 'custom', minMove: 10 ** -state.decimals, formatter: (price) => formatPrice(price, state.decimals) });
+let compared = null; // G-2343: karşılaştırılan semboller (start'ta kurulur)
+const priceFormat = () => ({ type: 'custom', minMove: 10 ** -state.decimals,
+  formatter: compared?.axisFormat() ?? ((price) => formatPrice(price, state.decimals)) });
 
 // Ana fiyat serisi (G-340: türü Grafik ayarlarından: mum, çubuk, çizgi, alan, Heikin-Ashi).
 // Her tür için bir seri bir kez kurulur; seçili olmayanlar boş kalır. Neden: seriyi kaldırmak, fare grafiğin
@@ -111,7 +116,6 @@ function activeSeries() {
   return series;
 }
 let candleSeries = activeSeries();
-let compared = null; // G-2343: karşılaştırılan semboller (start'ta kurulur)
 
 const volumeSeries = chart.addSeries(HistogramSeries, {
   priceScaleId: 'hacim',
@@ -119,6 +123,8 @@ const volumeSeries = chart.addSeries(HistogramSeries, {
   lastValueVisible: false,
   priceLineVisible: false,
 });
+// G-2347: boş seri; yalnız son mumdan sonraki tarihleri zaman eksenine ekler.
+const futureSeries = chart.addSeries(LineSeries, { priceScaleId: 'gelecek', lastValueVisible: false, priceLineVisible: false });
 chart.priceScale('hacim').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
 
 const drawings = setupDrawings({
@@ -165,38 +171,6 @@ chart.subscribeCrosshairMove((param) => {
   renderIndicatorLegend(index !== undefined ? index : state.bars.length - 1);
   compared?.point(index ?? -1);
 });
-
-// --- Mum bilgisi (sol üst) ----------------------------------------------------
-
-function renderLegend(bar) {
-  const box = $('mum-bilgisi');
-  if (!box) return;
-  box.replaceChildren();
-  box.toggleAttribute('data-son', bar === state.bars.at(-1)); // Pano'da değişim yalnız başka bir mumda yazar
-  const info = state.bySymbol.get(state.symbol);
-  const timeframe = timeframeByCode(state.timeframe);
-  // G-340: başka para biriminde gösteriliyorsa başlıkta yazar (ör. "· USD").
-  const title = [state.symbol, info?.name, timeframe?.label, info?.exchange, state.currency].filter(Boolean).join(' · ');
-  const first = document.createElement('div');
-  first.append(span('baslik', title));
-  if (bar) {
-    const index = state.indexByTime.get(bar.time);
-    const prevClose = index > 0 ? state.bars[index - 1].close : undefined;
-    const parts = legendParts(bar, prevClose, state.decimals);
-    const tone = parts.up ? 'yukari' : 'asagi';
-    for (const [label, value] of [['A', parts.open], ['Y', parts.high], ['D', parts.low], ['K', parts.close]]) {
-      first.append(span('etiket', label), span(tone, value));
-    }
-    first.append(span(`${tone} degisim`, ` ${parts.change}`));
-    const second = document.createElement('div');
-    second.append(span('ikinci', `Hacim ${parts.volume}`));
-    if (state.warning) second.append(span('uyari', state.warning));
-    box.append(first, second);
-    if (state.rollNote) box.append(element('div', 'uyari vadeli-uyarisi', state.rollNote)); // G-1520
-  } else {
-    box.append(first);
-  }
-}
 
 // --- Grafik ayarları (G-340) ------------------------------------------------------
 
@@ -268,16 +242,18 @@ async function loadChart() {
     state.indexByTime = new Map(state.bars.map((bar, i) => [bar.time, i]));
     chart.priceScale('right').applyOptions({ autoScale: true }); // G-2182: elle kaydırılan eksen yeni fiyatları ekran dışında bırakmasın
     compared?.clear();
+    futureSeries.setData([]);
     clearIndicators(); // mumlardan önce: eski noktalar zaman ekseninde kalırsa görünen aralık kayar (G-1490)
     candleSeries.setData(seriesData(chartSettings, state.bars));
     drawings.setBars(drawingKey(), state.bars);
     corporateEvents.load(state.symbol, state.bars);
     volumeSeries.setData(volumeData());
+    futureSeries.setData(futureTimes(state.bars.map((bar) => bar.time), state.timeframe).map((time) => ({ time })));
     const count = state.bars.length;
     if (count > VISIBLE_BARS) {
       chart.timeScale().setVisibleLogicalRange({ from: count - VISIBLE_BARS, to: count + 5 });
     } else if (count > 0) {
-      chart.timeScale().fitContent();
+      chart.timeScale().setVisibleLogicalRange({ from: 0, to: count + 5 }); // fitContent gelecek tarihleri de sığdırırdı
     }
     drawings.makeRoom(); // G-2340: son mumun sağındaki hacim profiline yer
     setStatus(count ? '' : 'Bu sembol için veri yok.');
@@ -291,6 +267,7 @@ async function loadChart() {
     clearIndicators();
     compared?.clear();
     candleSeries.setData([]);
+    futureSeries.setData([]);
     volumeSeries.setData([]);
     state.bars = [];
     drawings.setBars(drawingKey(), []);
@@ -414,23 +391,6 @@ function renderTabs() {
   if (showSymbolTabs()) chart.resize($('grafik').parentElement.clientWidth, $('grafik').parentElement.clientHeight);
 }
 
-function setupLogScale() {
-  const button = $('log-olcek');
-  if (!button) return;
-  const KEY = 'vela.logOlcek'; // G-2187: seçim saklanır
-  const show = () => {
-    button.setAttribute('aria-pressed', String(state.logScale));
-    chart.priceScale('right').applyOptions({ mode: state.logScale ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal });
-  };
-  try { state.logScale = localStorage.getItem(KEY) === '1'; } catch { /* saklama kapalı */ }
-  if (state.logScale) show();
-  button.addEventListener('click', () => {
-    state.logScale = !state.logScale;
-    try { localStorage.setItem(KEY, state.logScale ? '1' : '0'); } catch { /* bu oturumda geçerli */ }
-    show();
-  });
-}
-
 function setupTabs() {
   const handle = (event, tab) => {
     event.preventDefault();
@@ -450,7 +410,7 @@ async function start() {
   const addressGiven = location.hash.length > 1; // G-922: açılış sürerken basılan düğme de adres yazar; ilk hâli geçerli
   setupErrorReporting(); // G-185: yakalanmamış hatalar bu bilgisayardaki hata kaydına
   renderTimeframes();
-  setupLogScale();
+  setupLogScale(chart, () => compared?.scaleChanged());
   setupChartMaximize(); // G-640: grafiği büyüt
   setupPanelHeight(); // G-896
   setupPanelCollapse(); // G-1670
@@ -505,7 +465,8 @@ async function start() {
     state.symbols = symbols || [];
     state.bySymbol = new Map(state.symbols.map((s) => [s.symbol, s]));
     setupSymbolWindow(() => state.symbols, selectSymbol); // G-1840: bölümlü sembol penceresi
-    compared = setupChartCompare({ chart, settings: () => chartSettings }); // G-2343
+    compared = setupChartCompare({ chart, settings: () => chartSettings,
+      onAxis: () => candleSeries.applyOptions({ priceFormat: priceFormat() }) }); // G-2343
     await setupListPanel({ onSelect: selectSymbol });
     await setupIndicatorPanel(chart);
     setPriceSeries(candleSeries); // AL / SAT işaretleri mumların üstünde durur (G-2341)

@@ -57,3 +57,26 @@ def test_the_open_symbol_is_not_compared_with_itself(app):
     app.page.goto(app.base_url + "#THYAO.IS/1d")
     app.page.wait_for_function(READY, arg=2)
     assert app.problems == []
+
+
+def test_compared_symbols_share_a_percent_scale_or_get_their_own_price_scale(app):
+    app.open("#THYAO.IS/1d")
+    compare_with(app, "GARAN")
+    app.page.wait_for_function(READY, arg=2)
+    chosen = "[data-olcek][aria-pressed=true]"
+    assert app.page.get_attribute(chosen, "data-olcek") == "yuzde"
+    assert app.page.locator(".karsilastirma-fiyati").count() == 0
+    app.page.click("[data-olcek=fiyat]")
+    app.page.wait_for_function("() => document.querySelectorAll('.karsilastirma-fiyati').length === 1")
+    app.page.reload()
+    app.wait_until_ready()
+    app.page.wait_for_function(READY, arg=2)
+    assert app.page.get_attribute(chosen, "data-olcek") == "fiyat"
+    app.page.click("#log-olcek")
+    app.page.click("#log-olcek")
+    app.page.click("[data-olcek=yuzde]")
+    app.page.wait_for_function("() => document.querySelectorAll('.karsilastirma-fiyati').length === 0")
+    app.page.click(f"{ROWS} .gosterge-kaldir")
+    app.page.wait_for_function(f"() => document.querySelectorAll('{ROWS}').length === 0")
+    assert app.page.locator("[data-olcek]").count() == 0
+    assert app.problems == []

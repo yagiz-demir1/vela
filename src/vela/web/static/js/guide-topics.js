@@ -31,6 +31,7 @@ export const TOPICS = [
       '"Sembol ara"ya basınca semboller bölümlere ayrılmış açılır: hisse, endeks, emtia, döviz, faiz, kripto, fon. Yazınca hepsinde arar; oklarla seç, Enter ile aç.',
       'Kendi listeni kurabilir, "+ Grafikteki sembol" ile ekleyebilir, satırları sürükleyerek sıralayabilirsin.',
       'Nasıl çalışır: fiyatlar ilk seçimde indirilir, bilgisayarda saklanır ve gecikmelidir (gün sonu).',
+      'Soldaki "Grafikte karşılaştır" ile en çok 4 sembolü üst üste koyarsın: hepsi aynı yüzde ölçeğinde ya da her biri kendi fiyat ölçeğinde.',
       'Listede "Son" ya da "Günlük" başlığına basınca sıralanır. Kendi listende satıra sağ tıkla: "Üstüne sembol ekle" ya da "Sembolü sil".',
     ],
     target: () => document.querySelector('.izleme'),
