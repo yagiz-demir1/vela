@@ -6,4 +6,4 @@ ve birbirleriyle karşılaştıran araştırma sistemi. Hedefler için HEDEF.md'
 
 __version__ = "0.1.0"
 # G-2300: kullanıcının gördüğü sürüm adı. Yayım etiketi tarihli kalır (`vYYYY.AA.GG-<sha7>`): güncelleyici onu karşılaştırır.
-VERSION_NAME = "0.1"
+VERSION_NAME = "0.1.1"
