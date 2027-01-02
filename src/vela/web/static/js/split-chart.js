@@ -5,7 +5,7 @@ import { createChart, CrosshairMode, HistogramSeries } from '../vendor/lightweig
 import { fetchCandles } from './api.js';
 import { requestCurrency, seriesData, seriesSpec, withChartColors } from './chart-settings.js';
 import { $, element, span } from './dom.js';
-import { formatPrice, legendParts, priceDecimals } from './format.js';
+import { convertedDecimals, formatPrice, legendParts, priceDecimals } from './format.js';
 import { locale } from './i18n.js';
 import { displayCode } from './lists.js';
 import { scaleMode } from './log-scale.js';
@@ -47,11 +47,11 @@ export function setupSplitChart({ main, mainSeries, settings, pickSymbol, onMain
   const symbol = () => (state.bySymbol.has(choice.symbol) ? choice.symbol : state.symbol);
   const info = () => state.bySymbol.get(symbol());
   const currency = () => requestCurrency(settings(), info());
-  const decimals = () => priceDecimals(info()?.asset_class);
+  const decimals = () => convertedDecimals(priceDecimals(info()?.asset_class), currency(), all.at(-1)?.close);
   /** Tekrar oynatma: ana grafiğin son görünen ve ilk gizli mumu; oynatma yoksa ya da sona geldiyse null. */
   const cut = () => {
     const next = state.allBars?.[state.bars.length];
-    return next ? { last: state.bars.at(-1).time, next: next.time, timeframe: state.timeframe } : null;
+    return next ? { last: state.bars.at(-1).source ?? state.bars.at(-1).time, next: next.time, timeframe: state.timeframe } : null;
   };
 
   function save() {
@@ -211,6 +211,7 @@ export function setupSplitChart({ main, mainSeries, settings, pickSymbol, onMain
     draw: () => { if (choice.open) draw(); },
     settingsChanged() {
       if (!chart) return;
+      chart.applyOptions(withChartColors(chartTheme(), settings()));
       buildSeries();
       update();
     },

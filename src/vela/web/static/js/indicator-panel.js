@@ -12,7 +12,7 @@ import {
 } from './indicators.js';
 import {
   DOWN_COLOR, LINE_STYLES, MAX_PANELS, PRICE_SOURCES, bandFill, chartDef, cleanExtras, coloredPoints, colorModes, compactLook, eventMarkers, eventOutputs, fillPair,
-  levelsOf, levelsText, lineLook, parseLevels, readPreset, rowColors, UP_COLOR, usesOwnColor, withAlpha, writePreset, zoneBoxes, zoneFill, zonePairs,
+  levelsOf, levelsText, lineLook, oncePerPeriod, parseLevels, readPreset, rowColors, UP_COLOR, usesOwnColor, withAlpha, writePreset, zoneBoxes, zoneFill, zonePairs,
 } from './indicator-style.js';
 import {
   directions, mayBeOpen, occupied, shadeLine, shadePoints, shortName, signalRule, toMarks, turns,
@@ -22,6 +22,7 @@ import { signalRuns, stripLayer, stripMargin } from './signal-strip.js';
 import { buildIndicatorWindow } from './indicator-menu.js';
 import { SOURCE_TIMEFRAMES, isHigherTimeframe } from './timeframes.js';
 import { t } from './i18n.js';
+import { onBricks } from './renko.js';
 import { state } from './state.js';
 import { $, span, setStatus } from './dom.js';
 
@@ -65,8 +66,11 @@ export function setPriceSeries(series) {
   drawSignals();
 }
 
+/** Göstergeler gerçek kapanışla karşılaştırılır; Renko tuğlasının kapanışı yuvarlaktır (G-2354). */
+const closesNow = () => state.bars.map((bar) => bar.realClose ?? bar.close);
+
 function signalSides(ind) {
-  return directions(ind.data, signalRule(ind.name), state.bars.map((bar) => bar.close), levelsOf(ind));
+  return directions(ind.data, signalRule(ind.name), closesNow(), levelsOf(ind));
 }
 
 /** Mumların ekrandaki aralığı: Heikin-Ashi mumu gerçek mumdan uzun olabilir. */
@@ -383,7 +387,7 @@ function drawIndicator(ind) {
 function fillIndicator(ind) {
   const first = ind.series[0];
   if (!first) return;
-  const closes = state.bars.map((bar) => bar.close);
+  const closes = closesNow();
   const levels = levelsOf(ind);
   const { drawn } = ind;
   for (const [col, { series, look, single }] of drawn) {
@@ -410,7 +414,7 @@ function fillIndicator(ind) {
   }
   for (const [top, bottom] of zonePairs(ind.name) ?? []) {
     const edge = drawn.get(top);
-    if (edge) attach(edge.series, zoneFill(chart, edge.series, zoneBoxes(ind.data, top, bottom), edge.look.color));
+    if (edge && drawn.get(bottom)) attach(edge.series, zoneFill(chart, edge.series, zoneBoxes(ind.data, top, bottom), edge.look.color));
   }
   const line = ind.shade ? shadeLine(ind.def) : null;
   if (line) { // G-2342
@@ -467,7 +471,10 @@ export async function updateIndicators() {
         // Kendi göstergelerinde (06.12) çıktı adları ancak kod çalışınca bilinir: cevaptan alınır.
         if (Array.isArray(result.outputs)) ind.def.outputs = result.outputs;
         if (result.note) setStatus(`${ind.def.title}: ${result.note}`); // G-1500: geçmiş üyeler bilinmiyor
-        ind.full = alignToBars(result.series, (state.allBars ?? state.bars).map((bar) => bar.time));
+        ind.full = alignToBars(result.series, state.candles.map((bar) => bar.time));
+        // Haftalık ya da aylık olayın değeri bütün döneme yazılır: olay dönemin ilk mumunda bir kez görünür.
+        if (ind.def.display === 'isaret' && isHigherTimeframe(ind.source, state.timeframe)) ind.full = oncePerPeriod(ind.full, ind.source);
+        if (state.brick) ind.full = onBricks(ind.full, state.allBars ?? state.bars, ind.def.display === 'isaret');
         // Ör. dövizde işlem hacmi yoktur: hacim göstergesinin bölmesi boş kalır, nedeni yazılır (G-1496).
         ind.empty = !ind.full.some((row) => ind.def.outputs.some((col) => Number.isFinite(row[col])));
       }

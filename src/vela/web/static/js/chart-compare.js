@@ -182,7 +182,10 @@ export function setupChartCompare({ chart, settings, onAxis }) {
       button.title = hint;
       button.dataset.olcek = id;
       button.setAttribute('aria-pressed', String(scale === id));
-      button.addEventListener('click', () => setScale(id));
+      button.addEventListener('click', () => {
+        setScale(id);
+        list.querySelector(`[data-olcek="${id}"]`)?.focus(); // düğmeler yeniden kuruldu
+      });
       box.append(button);
     }
     return box;

@@ -2,6 +2,7 @@
 // "varsayılanım" kaydı. Buradaki hesaplar sayfaya dokunmaz; grafiğe `indicator-panel.js` uygular.
 
 import { HISTOGRAM_COLOR, isHistogram, outputStyle } from './indicators.js';
+import { periodKey } from './timeframes.js';
 
 export const UP_COLOR = '#1fae63';
 export const DOWN_COLOR = '#f23645';
@@ -123,6 +124,10 @@ export function eventMarkers(rows, name, hidden, labelOf, withText = true) {
       ...(withText ? { text: found.map(([output]) => labelOf(output)).join(' + ') } : {}) }];
   }));
 }
+
+/** Üst zaman diliminden gelen olay satırları: değer yalnız dönemin ilk mumunda kalır. */
+export const oncePerPeriod = (rows, source) => rows.map((row, i) => (
+  i && periodKey(rows[i - 1].time, source) === periodKey(row.time, source) ? { time: row.time } : row));
 
 // G-2346: fiyat bölgeleri; sınır çizgileri yerine arası boyanır. [üst, alt, renk]
 const sides = [['boga_ust', 'boga_alt', UP_COLOR], ['ayi_ust', 'ayi_alt', DOWN_COLOR]];

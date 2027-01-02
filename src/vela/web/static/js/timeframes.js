@@ -28,6 +28,18 @@ export function isHigherTimeframe(source, chart) {
   return Boolean(source) && order.includes(source) && order.indexOf(source) > order.indexOf(chart);
 }
 
+const DAY = 86400;
+/** Gün içi mumun süresi (saniye). */
+export const SPAN = { '1h': 3600, '2h': 7200, '4h': 14400 };
+
+/** Zamanın takvim dönemi (gün, pazartesi başlayan hafta, ay); aynı dönemde aynı sayı. */
+export function periodKey(time, timeframe) {
+  const day = Math.floor(time / DAY);
+  if (timeframe === '1w') return Math.floor((day + 3) / 7); // 1970-01-01 perşembedir
+  if (timeframe === '1mo') return new Date(time * 1000).getUTCFullYear() * 12 + new Date(time * 1000).getUTCMonth();
+  return day;
+}
+
 export function isIntraday(code) {
   return ['1h', '2h', '4h'].includes(code);
 }

@@ -133,6 +133,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     symbol: null,
     times: [],
     bars: [],
+    candles: [], // gerçek mumlar; Renko'da `bars` tuğlalardır
     drawings: [],
     tool: 'imlec',
     selected: null,
@@ -274,7 +275,8 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   function computeProfile(shape, drawing, points, anchored) {
     const from = drawing.points[0].time;
     const rows = clampRows(drawing.rows ?? (drawing.id === '__onizleme' ? state.rows : PROFILE_ROWS.default));
-    const profile = volumeProfile(state.bars, from, anchored ? Infinity : drawing.points[1].time, rows);
+    const start = state.bars.find((bar) => bar.time === from)?.source ?? from; // tuğlanın mumu
+    const profile = volumeProfile(state.candles, start, anchored ? Infinity : drawing.points[1].time, rows);
     const lastX = timeScale().logicalToCoordinate(state.bars.length - 1);
     const left = anchored ? points[0].x : Math.min(points[0].x, points[1].x);
     const right = anchored ? Math.max(lastX ?? left, left) : Math.max(points[0].x, points[1].x);
@@ -310,6 +312,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   // mumlarla birlikte kayar, üstlerine gelmez. Genişlik boşluğa uyar. Birden çok profil boşluğu paylaşır.
 
   const ROOM = { gap: 10, least: 24, most: 220 };
+  const wantedRoom = (width) => Math.min(ROOM.most, width * 0.18) + ROOM.gap;
   const newSide = (type) => (type === 'hacim-capa' && state.atEnd ? 'son' : state.right ? 'sag' : 'sol');
   const atTheEnd = () => state.drawings.filter((drawing) => drawing.side === 'son');
 
@@ -330,11 +333,19 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     if (state.hidden || !atTheEnd().length || !range || last < 1 || range.to < last || range.from >= last - 1) return;
     const width = timeScale().width();
     if (!(width > 0)) return; // grafik gizli
-    const wanted = Math.min(ROOM.most, width * 0.18) + ROOM.gap;
+    const wanted = wantedRoom(width);
     const spacing = width / (range.to - range.from);
     if ((range.to - last - 0.5) * spacing >= wanted - 1) return;
     const narrower = (width - wanted) / (last + 0.5 - range.from);
     timeScale().setVisibleLogicalRange({ from: range.from, to: range.from + width / narrower });
+  }
+
+  /** Son mumun sağındaki profilin kapladığı mum sayısı; profil yoksa 0. */
+  function roomBars() {
+    const range = timeScale().getVisibleLogicalRange();
+    const width = timeScale().width();
+    if (state.hidden || !atTheEnd().length || !range || !(width > 0)) return 0;
+    return (wantedRoom(width) * (range.to - range.from)) / width + 0.5;
   }
 
   function publishProfiles() {
@@ -419,8 +430,9 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
       line(context, { x: left, y: point.y }, { x: right, y: point.y });
       label(context, text, left - 4, point.y + 5, '#ffffff', withAlpha(color, 0.85), true);
     };
-    band(target, UP_COLOR, `Hedef ${formatPrice(targetPoint.price)} · +${percentFormat.format(gain)}`);
-    if (stop) band(stop, DOWN_COLOR, `Stop ${formatPrice(stopPoint.price)} · ${percentFormat.format(loss)}`);
+    const away = (value, sign = '') => (value === null ? '' : ` · ${sign}${percentFormat.format(value)}`); // giriş 0 ise yüzde yok
+    band(target, UP_COLOR, `Hedef ${formatPrice(targetPoint.price)}${away(gain, '+')}`);
+    if (stop) band(stop, DOWN_COLOR, `Stop ${formatPrice(stopPoint.price)}${away(loss)}`);
     context.strokeStyle = shape.color;
     line(context, { x: left, y: entry.y }, { x: right, y: entry.y });
     const price = formatPrice(entryPoint.price);
@@ -1160,7 +1172,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
 
   container.addEventListener('pointerdown', (event) => {
     ownsGesture = false;
-    if (event.button !== 0) return;
+    if (event.button !== 0 || container.dataset.tekrar === 'sec') return; // G-2351: tekrar için gün seçiliyor
     const position = local(event);
     if (!inMainPane(position)) return;
     if (state.tool !== 'imlec') {
@@ -1243,11 +1255,13 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     /** G-981: bu sembolün çizimleri başka bilgisayardan geldi. Kullanıcı o an çiziyorsa ya da taşıyorsa beklenir. */
     reload,
     /** Grafiğe yeni mumlar yüklenince çağrılır; sembol değiştiyse o sembolün çizimleri yüklenir. */
+    roomBars,
     makeRoom, // mumların görünen aralığı ayarlandıktan sonra
     /** `times`: zaman ekseni; tekrar oynatırken `bars`tan uzundur (G-2351), sonunda gelecek mumların tarihleri vardır (G-2347). */
-    setBars(symbol, bars, times) {
+    setBars(symbol, bars, times, candles) {
       state.times = times;
       state.bars = bars;
+      state.candles = candles;
       if (symbol !== state.symbol) {
         state.symbol = symbol;
         load(symbol);

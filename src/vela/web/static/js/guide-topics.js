@@ -87,6 +87,8 @@ export const TOPICS = [
       'Heikin-Ashi mumları gerçek fiyat değildir.',
       'Her mum kendi fiyatından ve önceki Heikin-Ashi mumundan hesaplanır; geleceğe bakmaz.',
       'Mum bilgisi ve göstergeler gerçek fiyatları kullanır.',
+      'Renko: fiyat bir tuğla boyu ilerleyince yeni tuğla çizilir, zaman eşit akmaz. Dönüş için iki tuğla boyu gerekir.',
+      'Renko tuğlaları kapanmış mumlardan oluşur; göstergeler gerçek mumlardan hesaplanır. Tuğla boyu değişirse geçmiş de yeniden çizilir.',
     ],
     target: () => $('grafik-ayarlari-dugmesi'),
   },

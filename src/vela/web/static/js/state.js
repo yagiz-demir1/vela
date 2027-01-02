@@ -20,6 +20,8 @@ export const state = {
   financialTable: 'gelir', // 'gelir', 'bilanco' ya da 'nakit' (G-092)
   financialUsd: true, // G-1886: tutarlar dolarla (açıklandığı günün kuru) ya da şirketin kendi parasıyla
   financialData: null, // son gelen finansal veri: tablo değişince yeniden istenmez (G-092)
+  candles: [], // gelen gerçek mumlar
+  brick: 0, // G-2354: Renko tuğla boyu; 0 = Renko değil, `bars` mumların kendisi
   bars: [],
   allBars: null, // G-2351: tekrar oynatırken bütün mumlar; o sırada `bars` seçilen güne kadardır
   barsReady: false, // G-2258: mumlar seçili sembolün ve paranın mı (yenileri yüklenirken eskileri durur)

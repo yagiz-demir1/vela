@@ -271,6 +271,9 @@ test('positionPlan: kazanç, risk ve oran; hedef ve stop aynı taraftaysa oran y
   assert.ok(Math.abs(short.gain - 0.1) < 1e-12 && Math.abs(short.loss + 0.05) < 1e-12 && Math.abs(short.ratio - 2) < 1e-12);
   assert.strictEqual(positionPlan(100, 118, 105).ratio, null);
   assert.strictEqual(positionPlan(100, 118, 100).ratio, null); // stop girişte: sıfıra bölme yok
+  const negative = positionPlan(-100, -82, -106); // eksi fiyat: kazanç artı, kayıp eksi kalır
+  assert.ok(Math.abs(negative.gain - 0.18) < 1e-12 && Math.abs(negative.loss + 0.06) < 1e-12);
+  assert.deepStrictEqual(positionPlan(0, 18, -6), { gain: null, loss: null, ratio: 3 });
   assert.strictEqual(positionPlan(100, 118).ratio, null); // üçüncü nokta henüz yok
 });
 

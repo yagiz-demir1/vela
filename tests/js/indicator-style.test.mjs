@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import {
   UP_COLOR, DOWN_COLOR, bandFill, chartDef, cleanExtras, coloredPoints, colorModes, compactLook, eventMarkers, fillPair, zoneBoxes, levelsOf, levelsText,
-  lineLook, parseLevels, readPreset, rowColors, usesOwnColor, withAlpha, writePreset,
+  lineLook, oncePerPeriod, parseLevels, readPreset, rowColors, usesOwnColor, withAlpha, writePreset,
 } from '../../src/vela/web/static/js/indicator-style.js';
 
 const T3 = { name: 't3', outputs: ['t3'], display: 'fiyat', price_source: false };
@@ -150,4 +150,9 @@ test('G-2345: olay göstergesi panel açmaz; aynı mumdaki olaylar tek noktadır
 test('G-2346: sınırları değişen bölge yeni kutudur, boşlukta kesilir', () => {
   const rows = [[5, 4], [5, 4], [6, 4], [undefined, 4], [6, 4]].map(([u, a]) => ({ u, a }));
   assert.deepStrictEqual(zoneBoxes(rows, 'u', 'a').map(({ from, to, top }) => [from, to, top]), [[0, 1, 5], [2, 2, 6], [4, 4, 6]]);
+});
+
+test('oncePerPeriod: haftalık olay günlük grafikte haftanın yalnız ilk mumunda kalır', () => {
+  const rows = [3, 4, 7, 8, 9, 14].map((d) => ({ time: 1704067200 + d * 86400, nr7: 1 })); // pazartesi = 0, 7, 14
+  assert.deepEqual(oncePerPeriod(rows, '1w').map((row) => row.nr7), [1, undefined, 1, undefined, undefined, 1]);
 });

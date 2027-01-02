@@ -153,12 +153,13 @@ export function fibLevels(price0, price1) {
  * taraftaysa, girişin üstündeyse ya da henüz konmadıysa oran null'dır.
  */
 export function positionPlan(entry, target, stop) {
-  const gain = Math.abs(target - entry) / entry;
+  const share = (price) => (entry === 0 ? null : Math.abs(price - entry) / Math.abs(entry)); // fiyat eksi olabilir (faiz, vadeli)
+  const gain = share(target);
   if (stop === undefined) return { gain, loss: null, ratio: null };
   const opposite = (target - entry) * (stop - entry) < 0;
   return {
     gain,
-    loss: -Math.abs(entry - stop) / entry,
+    loss: entry === 0 ? null : -share(stop),
     ratio: opposite ? Math.abs(target - entry) / Math.abs(entry - stop) : null,
   };
 }

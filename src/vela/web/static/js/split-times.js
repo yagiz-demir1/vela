@@ -1,10 +1,9 @@
 // İkiye bölünmüş ekranda iki grafiğin zamanını eşler (G-2352); ekran kısmı split-chart.js'te.
 // Mumun zamanı: saatlikte mumun başı, günlükte o gün, haftalık ve aylıkta dönemin son işlem günü (data/store.py).
 
-import { isIntraday } from './timeframes.js';
+import { isIntraday, periodKey, SPAN } from './timeframes.js';
 
 const DAY = 86400;
-const PERIOD = { '1w': 7 * DAY, '1mo': 31 * DAY };
 const dayOf = (time) => Math.floor(time / DAY) * DAY;
 
 /** `bars`ta `test`i sağlayan ilk mumun sırası (zamana göre sıralı; yoksa uzunluk). */
@@ -20,11 +19,11 @@ function firstIndex(bars, test) {
 
 /** `from` dilimindeki `time` anını gösteren mum (`timeframe`: `bars`ın dilimi); o an mum yoksa null. */
 export function barAtTime(bars, timeframe, time, from) {
-  const longest = PERIOD[timeframe];
-  if (longest || (isIntraday(timeframe) && !isIntraday(from))) { // dönemin son günü ya da o günün ilk saati
-    const day = dayOf(time);
-    const bar = bars[firstIndex(bars, (item) => item.time >= day)];
-    return bar && bar.time - day < (longest ?? DAY) ? bar : null;
+  const calendar = timeframe === '1w' || timeframe === '1mo';
+  if (calendar || (isIntraday(timeframe) && !isIntraday(from))) { // aynı haftanın ya da ayın mumu; o günün ilk saati
+    const key = periodKey(time, timeframe);
+    const bar = bars[firstIndex(bars, (item) => periodKey(item.time, timeframe) >= key)];
+    return bar && periodKey(bar.time, timeframe) === key ? bar : null;
   }
   return bars[firstIndex(bars, (item) => item.time > time) - 1] ?? null;
 }
@@ -33,6 +32,8 @@ export function barAtTime(bars, timeframe, time, from) {
 export function pastOnly(bars, timeframe, cut) {
   if (!cut) return bars;
   if (!isIntraday(cut.timeframe)) return bars.filter((bar) => dayOf(bar.time) <= cut.last);
-  if (!isIntraday(timeframe)) return bars.filter((bar) => bar.time < dayOf(cut.next)); // gün bitmeden günlük mum görünmez
-  return bars.filter((bar, i) => (bars[i + 1]?.time ?? Infinity) <= cut.next);
+  // Ana mumun bittiği an: sonraki mum günler sonra olabilir (hafta sonu), o aradaki fiyatlar da gelecektir.
+  const now = Math.min(cut.next, cut.last + SPAN[cut.timeframe]);
+  if (!isIntraday(timeframe)) return bars.filter((bar) => bar.time < dayOf(now)); // gün bitmeden günlük mum görünmez
+  return bars.filter((bar, i) => Math.min(bars[i + 1]?.time ?? Infinity, bar.time + SPAN[timeframe]) <= now);
 }

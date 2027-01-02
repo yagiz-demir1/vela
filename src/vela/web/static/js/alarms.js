@@ -140,7 +140,7 @@ function followCurrency() {
 
 /** Boş seviyeye grafiğin son kapanışını yazar; yeni mumlar daha yüklenirken eski sembolün ya da paranın fiyatını yazmaz. */
 function fillLevel() {
-  const last = state.barsReady ? (state.allBars ?? state.bars).at(-1) : null;
+  const last = state.barsReady ? state.candles.at(-1) : null;
   if (last && !$('alarm-seviye').value) $('alarm-seviye').value = last.close.toFixed(state.decimals ?? 2);
 }
 

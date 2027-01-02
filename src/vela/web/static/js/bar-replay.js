@@ -10,8 +10,9 @@ import { clampCount, keepInView, nextSpeed, SPEEDS } from './replay-steps.js';
 const SHADE = 'rgba(41, 98, 255, 0.10)';
 const EDGE = 'rgba(41, 98, 255, 0.85)';
 
-/** `onBars()`: `state.bars` değişti, grafik yeniden doldurulsun. `setTimes(times)`: zaman ekseninde kalacak tarihler. */
-export function setupBarReplay({ chart, onBars, setTimes }) {
+/** `onBars()`: `state.bars` değişti, grafik yeniden doldurulsun. `setTimes(times)`: zaman ekseninde kalacak tarihler.
+ * `room()`: son mumun sağında boş kalacak mum sayısı (hacim profili). */
+export function setupBarReplay({ chart, onBars, setTimes, room }) {
   const button = $('tekrar-oynat');
   const bar = $('tekrar-cubugu');
   const control = (name) => bar.querySelector(`[data-tekrar="${name}"]`);
@@ -77,7 +78,7 @@ export function setupBarReplay({ chart, onBars, setTimes }) {
     const range = chart.timeScale().getVisibleLogicalRange();
     onBars();
     after();
-    if (range) chart.timeScale().setVisibleLogicalRange((state.allBars && keepInView(range, state.bars.length - 1)) || range);
+    if (range) chart.timeScale().setVisibleLogicalRange((state.allBars && keepInView(range, state.bars.length - 1, room())) || range);
   }
 
   function show(count) {

@@ -26,3 +26,8 @@ test('keepInView: çok yakınlaşınca son mum ekranda kalır', () => {
   assert.ok(range.from < 4 && range.to > 4 && range.to - range.from === 4);
   assert.strictEqual(keepInView({ from: 0, to: 4 }, 3), null);
 });
+
+test('keepInView: son mumun sağındaki hacim profiline yer kalır, aralığın genişliği değişmez', () => {
+  assert.deepStrictEqual(keepInView({ from: 0, to: 100 }, 90, 20), { from: 10, to: 110 });
+  assert.strictEqual(keepInView({ from: 0, to: 100 }, 60, 20), null);
+});

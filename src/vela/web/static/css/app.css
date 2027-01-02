@@ -260,7 +260,8 @@ a:hover { color: var(--parlak); }
 .ikinci-grafik[hidden] { display: none; }
 .bolunmus > :is(#grafik, .olay-katmani) { right: 50%; }
 .bolunmus > .mum-bilgisi-konteyner { max-width: calc(50% - 90px); }
-.bolunmus > :is(.tekrar-cubugu, .durum, .cizim-stili) { left: 25%; }
+.bolunmus > :is(.tekrar-cubugu, .durum) { left: 25%; }
+.bolunmus > .cizim-stili { right: calc(50% + 72px); max-width: calc(50% - 80px); flex-wrap: wrap; }
 .ikinci-grafik-basligi { position: absolute; z-index: 5; top: 6px; left: 10px; right: 74px; pointer-events: none; text-shadow: 0 0 4px var(--zemin); }
 .ikinci-satir { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
 .ikinci-satir button { pointer-events: auto; font: inherit; cursor: pointer; }
@@ -273,7 +274,8 @@ a:hover { color: var(--parlak); }
   #ekrani-bol, .ikinci-grafik { display: none; }
   .bolunmus > :is(#grafik, .olay-katmani) { right: 0; }
   .bolunmus > .mum-bilgisi-konteyner { max-width: none; }
-  .bolunmus > :is(.tekrar-cubugu, .durum, .cizim-stili) { left: 50%; }
+  .bolunmus > :is(.tekrar-cubugu, .durum) { left: 50%; }
+  .bolunmus > .cizim-stili { right: 72px; max-width: calc(100% - 16px); }
 }
 
 /* G-2351: tekrar oynatma çubuğu */

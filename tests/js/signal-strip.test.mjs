@@ -14,5 +14,7 @@ test('bölge kuralında yön sonraki dönüşe kadar sürer', () => {
 
 test('şerit yokken boşluk aynı kalır', () => {
   assert.equal(stripMargin(0, 600), 0.22);
-  assert.ok(stripMargin(2, 600) > 0.28 && stripMargin(40, 600) === 0.5);
+  assert.ok(stripMargin(2, 600) > 0.28 && stripMargin(40, 600) === 0.7);
+  const top = 0.815 * 200 - 4 * 18; // alçak bölmede 4 satırın üstü: mumlar oraya inmez
+  assert.ok(200 * (1 - stripMargin(4, 200)) <= top);
 });

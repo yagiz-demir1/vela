@@ -58,6 +58,9 @@ def test_screen_stays_where_the_day_was_picked(started):
                                ".map((c) => c.close)")
     shown = app.page.inner_text("#mum-bilgisi").replace(".", "").replace(",", ".")
     assert date and f"{closes[int(replay(app)) - 1]:.2f}" in shown
+    app.page.mouse.move(*at(app, 340, 150))  # solundaki mum da yerinde: satır son muma dönmüyor
+    settle(app)
+    assert app.page.inner_text("#mum-bilgisi").replace(".", "").replace(",", ".") != shown
 
 
 def test_replay_plays_by_itself_and_pauses(started):
