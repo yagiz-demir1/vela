@@ -45,6 +45,7 @@ import webbrowser
 from pathlib import Path
 from typing import Callable, Iterable, MutableMapping
 
+from vela import VERSION_NAME
 from vela.data import closing
 from vela.web import version as version_module
 from vela.web import launcher_language, masaustu_kaldirma
@@ -661,11 +662,9 @@ def run_in_browser(reason: str, data: Path, url: str, running: bool, state: dict
     return 0
 
 
-def _list_in_windows(target: Path, bundle: Path | None) -> None:
-    from vela.web import masaustu_guncelle as mg
-
+def _list_in_windows(target: Path) -> None:
     try:
-        masaustu_kaldirma.register(target, mg.bundle_version(bundle))
+        masaustu_kaldirma.register(target, VERSION_NAME)
     except OSError as error:
         print(f"Yüklü uygulamalar kaydı yazılamadı: {error}")
 
@@ -685,7 +684,7 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool,
         built_at = mg.bundle_built_at(bundle)
         mg.remember_installed(exe, target, built_at)
         if exe == target:
-            _list_in_windows(target, bundle)
+            _list_in_windows(target)
         newer = mg.newer_installed(target, built_at)
         if not running:
             threading.Thread(target=mg.remove_left_folders, args=(bundle,), daemon=True).start()
@@ -697,7 +696,7 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool,
         if newer:
             print("Kurulu program bu dosyadan yeni; o açılıyor.")
         if installed:
-            _list_in_windows(target, bundle)
+            _list_in_windows(target)
             try:
                 _hidden(mg.shortcut_command(target)).wait(60)
             except (OSError, subprocess.SubprocessError) as error:

@@ -111,6 +111,7 @@ from vela.web.strategy_support import register_support_routes
 from vela.web.strategy_test_api import StrategyTest, register_strategy_test_routes
 from vela.web.ui_settings_api import register_ui_settings_routes
 from vela.web.world_events_api import register_world_event_routes
+from vela import VERSION_NAME
 from vela.web.version import installed_version
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -507,7 +508,7 @@ def create_app(source=None, store_root=None, hourly_source=None, financials_sour
     @app.get("/api/surum")
     def version() -> dict:
         """Kurulu sürüm (06.12): ekranın altında gösterilir. Site kipinde `kip: "web"`."""
-        return installed_version()
+        return {**installed_version(), "name": VERSION_NAME}
 
     @app.get("/api/guncelleme")
     def update_check() -> dict:

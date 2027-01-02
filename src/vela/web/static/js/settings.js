@@ -15,7 +15,8 @@ import { LANGUAGES, languageChoice, setLanguage } from './i18n.js';
 export function versionText(info) {
   if (!info?.sha) return 'Velmast · sürüm bilinmiyor';
   const date = info.date ? info.date.split('-').reverse().join('.') : '';
-  return `Velmast · sürüm ${date} (${info.sha})`.replace(' ()', '');
+  const name = [info.name, date].filter(Boolean).join(' · ');
+  return `Velmast · sürüm ${name} (${info.sha})`.replace(' ()', '');
 }
 
 const UPDATE_TEXT = {
