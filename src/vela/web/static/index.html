@@ -25,6 +25,7 @@
   <nav id="uzun-sekmeleri" class="uzun-sekmeleri" aria-label="Uzun Vade" hidden>
     <button type="button" id="sayfa-sepet" class="sekme" aria-pressed="false">Sepet</button>
     <button type="button" id="sayfa-sepet-gecmisi" class="sekme" aria-pressed="false">Geçmiş</button>
+    <button type="button" id="sayfa-sirketler" class="sekme" aria-pressed="false">Şirketler</button>
     <button type="button" id="sayfa-takip" class="sekme" aria-pressed="false">Takip</button>
   </nav>
   <div id="sembol-arama" class="arama-yeri">
@@ -997,6 +998,34 @@
       <p id="sepet-gecmisi-donem" class="soluk-not"></p>
       <div id="sepet-gecmisi-bolumler"></div>
     </div>
+  </div>
+</section>
+
+<section id="sirketler" class="arastirma atolye-sayfasi" aria-label="Şirketler" hidden>
+  <div class="arastirma-ust">
+    <div class="yontem-satiri"><span class="soluk">Sepet</span><div id="sirketler-sepetleri" role="group" aria-label="Sepetler"></div></div>
+    <div class="ayar-baslat">
+      <div class="sepet-ayarlari">
+        <button type="button" id="sirketler-hesapla" class="dugme" hidden>Değerleme ve puanı hesapla</button>
+        <span class="soru" tabindex="0">?<span class="soru-metin" role="tooltip">Benzer şirketler ve endeksin bütün hisseleri okunur; bu yüzden kendiliğinden başlamaz. Al ya da sat önerisi değildir.</span></span>
+      </div>
+    </div>
+  </div>
+  <div class="aday-kolonu">
+    <p id="sirketler-durum" class="durum-satiri" role="status"></p>
+    <div id="sirketler-cerceve" class="tablo-cercevesi" hidden>
+      <div class="rapor-tablo-cercevesi">
+        <table id="sirketler-tablosu" class="veri-tablosu rapor-tablosu takip-tablosu">
+          <thead><tr>
+            <th>Şirket</th><th title="Son yıllık hasılatın bir önceki yıla göre değişimi">Satış büyümesi</th><th title="Net kâr ÷ hasılat, son yıllık tablodan">Net kâr marjı</th>
+            <th title="Net kâr ÷ özkaynak. Özkaynak çok küçükse oran şişer.">Özkaynak getirisi</th><th title="Toplam finansal borç ÷ özkaynak">Borç/özkaynak</th><th title="Fiyat ÷ hisse başına kâr">F/K</th><th title="Piyasa değeri ÷ özkaynak">PD/DD</th>
+            <th title="F/K, PD/DD ve FD/FAVÖK'ün şirketin kendi 10 yılına ve sektörüne göre yeri">Değerleme</th><th title="Ucuzluk, kalite ve teknik puanların toplamı; kendi endeksinin hisseleri arasında, en çok 69">Puan</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    <p id="sirketler-not" class="soluk-not"></p>
   </div>
 </section>
 
