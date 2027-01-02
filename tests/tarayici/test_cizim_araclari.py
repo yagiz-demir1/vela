@@ -727,6 +727,7 @@ def test_volume_profile_moves_to_the_right_of_the_last_candle(app):
     click(app, 300, 250)
     wait_count(app, 1)
     width = app.page.evaluate("() => document.querySelector('#grafik canvas').clientWidth")
+    app.page.wait_for_timeout(300)  # profil çizilsin
     before, over_candles = bar_pixels(app, width - 70), bar_pixels(app, 330)
     assert over_candles > 0
     app.page.click("[data-profil-yonu=son]")
