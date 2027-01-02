@@ -207,6 +207,7 @@ export const changeWatchlist = (name, change) => sendJson('PUT', `/api/watchlist
 export const fetchBaskets = () => getJson('/api/baskets'); // G-2310: Uzun Vade sepetleri
 export const fetchBasketRisk = (basket) => sendJson('POST', '/api/baskets/risk', basket); // G-2317
 export const fetchBasketHistory = (basket) => sendJson('POST', '/api/baskets/history', basket); // G-2318
+export const fetchBasketFuture = (basket) => sendJson('POST', '/api/baskets/future', basket); // G-2331
 export const saveBasket = (name, basket) => sendJson('PUT', `/api/baskets/${encodeURIComponent(name)}`, basket);
 export const deleteBasket = (name) => sendJson('DELETE', `/api/baskets/${encodeURIComponent(name)}`);
 export const fetchHoldings = (request) => sendJson('POST', '/api/holdings', request); // G-2323: Takip

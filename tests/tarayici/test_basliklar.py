@@ -599,7 +599,7 @@ def test_sources_view_shows_every_source_its_reads_and_the_last_scans(app):
     from vela.data import pack_sync
 
     write_archive()
-    now = pd.Timestamp.now("UTC").floor("h")
+    now = pd.Timestamp.now("UTC") - pd.Timedelta(minutes=5)  # tam saate yuvarlanırsa saat başında "5 saat önce" "6" olur
     stamp = lambda hours: (now - pd.Timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
     source = {"last_ok": stamp(1), "fresh": stamp(5), "since": "", "detail": ""}
     status = {"feeds": [], "gaps": [],

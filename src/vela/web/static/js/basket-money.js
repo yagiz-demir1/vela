@@ -1,4 +1,5 @@
 // Uzun Vade sayfalarının ortak para birimi ve para yazısı (G-2317). Seçim bu bilgisayarda hatırlanır.
+import { element } from './dom.js';
 import { locale } from './i18n.js';
 
 const KEY = 'vela.uzun.para';
@@ -24,3 +25,15 @@ export function savedChoices(key) {
 
 /** 12345.6, EUR → "12.346 €". */
 export const money = (value, currency) => value.toLocaleString(locale(), { style: 'currency', currency, maximumFractionDigits: 0 });
+
+/** Kayıtlı sepetlerin seçim düğmeleri; `pick(ad)` basılınca çağrılır. */
+export function basketButtons(baskets, chosen, pick) {
+  return baskets.map(({ ad }) => {
+    const button = element('button', 'secenek', ad);
+    button.type = 'button';
+    button.translate = false;
+    button.setAttribute('aria-pressed', String(ad === chosen));
+    button.addEventListener('click', () => pick(ad));
+    return button;
+  });
+}

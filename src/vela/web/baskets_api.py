@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
 
 from vela.data.symbols import get_symbol
-from vela.engine import long_term
+from vela.engine import future_range, long_term
 from vela.engine.market_rules import trade_cost_bps
 from vela.research import basket_history
 from vela.research.report_parts import largest_drawdowns, monthly_returns
@@ -42,6 +42,16 @@ class HistoryRequest(RiskRequest):
     aylik: float = 0
     dengeleme: Literal["ay", "ceyrek", "yil"] = "ceyrek"
     bas: date | None = None
+
+
+class FutureRequest(RiskRequest):
+    """TL yoktur: TL'de sonuç, yılların enflasyonunu tahmin etmeyi gerektirir."""
+    para: Literal["USD", "EUR"] = "EUR"
+    baslangic: float = 0
+    aylik: float = 0
+    dengeleme: Literal["ay", "ceyrek", "yil"] = "ceyrek"
+    yil: Literal[5, 10, 15, 20] = 15
+    hedef: float = 0
 
 
 def _weights(body: RiskRequest) -> dict[str, float]:
@@ -115,6 +125,29 @@ def history_view(body: HistoryRequest, read_daily: Callable[[str], pd.DataFrame]
                            "ilk": _day(prices.starts[symbol])} for symbol in weights]}
 
 
+def future_view(body: FutureRequest, read_daily: Callable[[str], pd.DataFrame]) -> dict:
+    """Gelecek sayfası (G-2330): olası sonuç aralığı. Geçmiş, Geçmiş sayfasının dengelemesi ve maliyetiyle kurulur."""
+    weights = _weights(body)
+    prices = basket_history.load(weights, body.para, read_daily)
+    costs = {symbol: trade_cost_bps(symbol) for symbol in weights}
+    past = long_term.simulate(prices.closes, weights, initial=1.0, monthly=0.0, rebalance=body.dengeleme, cost_bps=costs,
+                              open_days=prices.open_days)
+    returns = future_range.whole_months(past.table["index"])
+    if len(returns) < future_range.MIN_MONTHS:
+        raise ValueError(f"Gelecek hesabı en az {future_range.MIN_MONTHS // 12} yıllık ortak geçmiş ister. "
+                         f"En genç varlık: {prices.youngest}, ilk günü {prices.closes.index[0]:%d.%m.%Y}.")
+    found = future_range.outlook(returns, initial=body.baslangic, monthly=body.aylik, years=body.yil,
+                                 cost=sum(share * costs[symbol] for symbol, share in weights.items()) / 10_000)
+    today = prices.closes.index[-1]
+    middle = float(found.bands[-1, 2])
+    return {**_period(prices), "para": body.para, "gunler": [_day(today + pd.DateOffset(months=i)) for i in range(len(found.paid))],
+            "bantlar": {f"p{round(level * 100)}": found.bands[:, i].round(2).tolist() for i, level in enumerate(future_range.LEVELS)},
+            "yatirilan": found.paid.round(2).tolist(), "hedef": found.reach(body.hedef) if body.hedef > 0 else None,
+            "az_kalma": found.below_paid(), "bugunun_parasi": round(middle / (1 + future_range.INFLATION) ** body.yil, 2),
+            "sakin": found.volatility < future_range.LOW_VOLATILITY, "gecmis_ay": found.months,
+            "varliklar": [{"sembol": symbol} for symbol in weights]}
+
+
 def register_basket_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataFrame], check_own_page: Callable,
                            prefetch: Callable[[list[str]], None] = lambda symbols: None) -> None:
     own_page = [Depends(check_own_page)]
@@ -145,6 +178,10 @@ def register_basket_routes(app: FastAPI, *, read_daily: Callable[[str], pd.DataF
     @app.post("/api/baskets/history", dependencies=own_page)
     def basket_past(body: HistoryRequest) -> dict:
         return answer(history_view, body)
+
+    @app.post("/api/baskets/future", dependencies=own_page)
+    def basket_future(body: FutureRequest) -> dict:
+        return answer(future_view, body)
 
     @app.delete("/api/baskets/{name}", dependencies=own_page)
     def delete_basket(name: str) -> dict:
