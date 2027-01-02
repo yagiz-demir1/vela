@@ -10,7 +10,7 @@ const BAR_HEIGHT = 150;
 /** Adı, rengi ve değeri görünen eğriler: `{node, draw}`. `lines` = [{name, points, color: tema değişkeni, width?, data?}]
  * (`data`: ad veridir, çevrilmez). İmleç yokken `ends` true ise son değerler, değilse yalnız adlar görünür. `draw()` kutu
  * ekrandayken çağrılır, grafiği döndürür. `text`: açıklamadaki değer, `format`: eksendeki yazı. */
-export function linesBox(lines, { ends = false, text = (value) => percent(value - 1, true), format } = {}) {
+export function linesBox(lines, { ends = false, text = (value) => percent(value - 1, true), format, clear } = {}) {
   const node = element('div', 'egri-kutusu');
   const legend = element('div', 'egri-aciklamasi');
   const values = lines.map(({ name, color, data }) => {
@@ -40,7 +40,7 @@ export function linesBox(lines, { ends = false, text = (value) => percent(value 
   };
   show();
   return { node, draw() {
-    const chart = linesChart(box, lines, { format });
+    const chart = linesChart(box, lines, { format, clear });
     chart.subscribeCrosshairMove(({ time }) => show(time));
     return chart;
   } };

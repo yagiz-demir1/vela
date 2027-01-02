@@ -191,7 +191,7 @@ def test_shares_follow_the_language_of_the_page(app):
     app.page.add_init_script("localStorage.setItem('vela.dil', 'en')")
     open_page(app)
     app.page.wait_for_selector('tr[data-sembol="AAPL"]')
-    assert app.page.inner_text('tr[data-sembol="AAPL"] td:nth-child(4)') == "33.33"
+    assert app.page.inner_text('#sepet-tablosu tr[data-sembol="AAPL"] td:nth-child(2)') == "33.33"
 
 
 def test_save_error_stays_after_a_good_reload(app):

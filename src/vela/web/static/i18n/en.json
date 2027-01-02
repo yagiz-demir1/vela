@@ -113,7 +113,6 @@
     "Payların toplamı 100 olmalı.": "The shares must add up to 100.",
     "Sepetteki bütün varlıkların her gün fiyatı olmalı.": "Every asset in the basket needs a price every day.",
     "Geçmişte dene: aynı sepeti geçmiş fiyatlarla gösterir; kaydedilmiş sepette açılır.": "Try on history: shows the same basket with past prices; available for a saved basket.",
-    "Paylar %100 olunca son üç yılın haftalık fiyatlarından beklenen oynaklık, risk payları ve birlikte hareket hesaplanır.": "When the shares reach 100%, the expected volatility, the risk shares and how the assets move together are calculated from the weekly prices of the last three years.",
     "Parası az, riski çok olan varlık burada görünür.": "An asset with little money but much risk shows up here.",
     "Kayıtlı sepet, başlangıç parası ve aylık parayla geçmişte ne olurdu?": "What would have happened in the past with the saved basket, a start amount and monthly money?",
     "Fiyatlar bugüne kadardır, temettüler içindedir; alım satım maliyeti düşülür, vergi düşülmez.": "Prices run until today and include dividends; trading costs are deducted, taxes are not.",
@@ -5499,7 +5498,12 @@
     "Strateji testi": "Strategy test",
     "Stratejiyi geçmişte dene: tek test, parametre arama, çapraz test": "Try the strategy on the past: single test, parameter search, cross test",
     "Yeri: Strateji atölyesi → Strateji testi; Geriye dönük test, Parametre arama ve Çapraz test alttaki şerittedir.": "Where: Strategy workshop → Strategy test; Backtest, Parameter search and Cross test are in the strip below.",
-    "1. Atölyede Strateji testi → Parametre arama (rehber şimdi açtı). Kayıtlı stratejini seç; koddaki sayılar tabloya dolar.": "1. Strategy test → Parameter search in the workshop (the guide has just opened it). Pick your saved strategy; the numbers in the code fill the table."
+    "1. Atölyede Strateji testi → Parametre arama (rehber şimdi açtı). Kayıtlı stratejini seç; koddaki sayılar tabloya dolar.": "1. Strategy test → Parameter search in the workshop (the guide has just opened it). Pick your saved strategy; the numbers in the code fill the table.",
+    "Paylar %100 olunca solda sepetin büyümesi çizilir: bir kez yatırılan 10.000, bugüne kadar. İmleci grafikte gezdirince o günün değeri yazar.": "When the shares reach 100%, the basket's growth is drawn on the left: 10,000 invested once, up to today. Move the pointer over the chart to see the value on that day.",
+    "Risk bölümünü aç: son üç yılın haftalık fiyatlarından beklenen oynaklık, risk payları ve birlikte hareket.": "Open the Risk section: expected volatility, risk shares and co-movement from the weekly prices of the last three years.",
+    "Ayrıntılar bölümünde karşılaştırma, zirveden uzaklık, aylık getiri ve en büyük düşüşler durur.": "The Details section holds the comparison, distance from the peak, monthly returns and the largest drawdowns.",
+    "Payların toplamı %100 olunca sepetin büyümesi burada görünür.": "The basket's growth appears here once the shares add up to 100%.",
+    "Sepetin büyümesi": "Basket growth"
   },
   "scoped": {
     "#nedensellik": {
@@ -6610,6 +6614,7 @@
     "Yalnız {} işlem var: sonuç birkaç işleme dayanıyor olabilir.": "There are only {1} trades: the result may rest on a few of them.",
     "Çapraz teste liste ekle: hüküm için en az {} yeni sembol gerekiyor.": "Add a list to the cross test: a verdict needs at least {1} new symbols.",
     "Hız: {}×": "Speed: {1}×",
-    "En fazla {} sembol karşılaştırılır.": "At most {1} symbols can be compared."
+    "En fazla {} sembol karşılaştırılır.": "At most {1} symbols can be compared.",
+    "{} ile başlasaydın": "If you had started with {1}"
   }
 }

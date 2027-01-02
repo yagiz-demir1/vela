@@ -2,7 +2,8 @@
 
 import { deleteBasket, fetchBaskets, saveBasket } from './api.js';
 import { basketCurrency, chooseCurrency } from './basket-money.js';
-import { clearRisk, fillRisk, refreshRisk, riskCells } from './basket-risk.js';
+import { growthSymbolsArrived, refreshGrowth } from './basket-growth.js';
+import { clearRisk, refreshRisk } from './basket-risk.js';
 import { $, confirmFirst, element, resetConfirm, setBoxStatus } from './dom.js';
 import { locale } from './i18n.js';
 import { bindPageButton } from './pages.js';
@@ -51,6 +52,20 @@ function renderList() {
   for (const button of $('sepet-listesi').children) button.type = 'button';
 }
 
+const COLORS = 8; // app.css: --uzun-1 … --uzun-8
+const colorOf = (index) => `var(--uzun-${(index % COLORS) + 1})`;
+
+/** Payların şeridi: toplam %100'ün altındaysa sonu boş kalır. */
+function renderStrip() {
+  const whole = Math.max(100, total());
+  $('sepet-seridi').replaceChildren(...draft.assets.map((asset, i) => {
+    const part = element('i');
+    part.style.width = `${((draft.method === 'esit' ? equalShare() : asset.pay) / whole) * 100}%`;
+    part.style.background = colorOf(i);
+    return part;
+  }));
+}
+
 function assetRow(asset) {
   const info = symbolTable().get(asset.sembol);
   const row = element('tr');
@@ -58,7 +73,15 @@ function assetRow(asset) {
   const name = element('td', 'sepet-varlik');
   const title = element('span', 'satir-adi', info?.name ?? asset.sembol);
   title.title = info?.name ?? asset.sembol;
-  name.append(title, element('small', '', asset.sembol));
+  const dot = element('i', 'uzun-nokta');
+  dot.style.background = colorOf(draft.assets.indexOf(asset));
+  const details = element('small', '');
+  for (const [i, text] of [asset.sembol, KINDS[info?.asset_class], info?.currency].filter(Boolean).entries()) {
+    const part = element('span', '', text);
+    part.translate = i === 1;
+    details.append(...(i ? [' · '] : []), part);
+  }
+  name.append(dot, title, details);
   const share = element('td');
   if (draft.method === 'esit') {
     share.textContent = shareText(equalShare());
@@ -79,23 +102,24 @@ function assetRow(asset) {
   });
   const last = element('td');
   last.append(remove);
-  row.append(name, element('td', 'soluk', KINDS[info?.asset_class] ?? ''), element('td', 'soluk', info?.currency ?? ''), share, ...riskCells(), last);
+  row.append(name, share, last);
   return row;
 }
 
 function renderAssets() {
   $('sepet-tablosu').tBodies[0].replaceChildren(...draft.assets.map(assetRow));
   $('sepet-tablosu').hidden = draft.assets.length === 0;
-  fillRisk();
   renderTotal();
 }
 
 const complete = () => draft.assets.length > 0 && Math.abs(total() - 100) <= TOLERANCE;
 const nameOf = (symbol) => symbolTable().get(symbol)?.name ?? symbol;
 
-/** Risk, kaydedilmemiş paylarla da hesaplanır; payların toplamı 100 olunca. */
-function renewRisk() {
-  refreshRisk(complete() ? { yontem: draft.method, varliklar: draft.assets.map((row) => ({ ...row })) } : null, nameOf);
+/** Risk ve büyüme, kaydedilmemiş paylarla da hesaplanır; payların toplamı 100 olunca. */
+function recalculate() {
+  const basket = complete() ? { yontem: draft.method, varliklar: draft.assets.map((row) => ({ ...row })) } : null;
+  refreshRisk(basket, nameOf);
+  refreshGrowth(basket, symbolTable);
 }
 
 /** Geçmiş sayfasının açacağı sepet: bu sayfada açık olan kayıtlı sepet. */
@@ -108,7 +132,11 @@ function renderTotal() {
   $('sepet-toplam').classList.toggle('hatali', !right);
   $('sepet-kaydet').disabled = busy || !draft.changed || !draft.assets.length || !right || !draft.name.trim();
   $('sepet-sil').disabled = busy;
-  $('sepet-dene').disabled = draft.changed || draft.oldName === null; // geçmiş kayıtlı paylarla hesaplanır
+  const saved = !draft.changed && draft.oldName !== null;
+  $('sepet-dene').disabled = !saved; // geçmiş kayıtlı paylarla hesaplanır
+  $('sepet-dene').hidden = !saved; // ikisinden yalnız işe yarayan görünür
+  $('sepet-kaydet').hidden = saved;
+  renderStrip();
 }
 
 function render() {
@@ -119,7 +147,7 @@ function render() {
   }
   $('sepet-sil').hidden = draft.oldName === null;
   renderAssets();
-  renewRisk();
+  recalculate();
 }
 
 function open(next) {
@@ -135,7 +163,7 @@ function touched() {
   draft.edits += 1;
   status('');
   renderTotal();
-  renewRisk();
+  recalculate();
 }
 
 function addAsset(symbol) {
@@ -229,19 +257,22 @@ export async function reloadBaskets() {
   if (reloadFailed) status(''); // eski bağlantı hatası, okunan listenin yanında kalmasın
   if (asked !== version) return; // bu arada kaydedildi ya da silindi: gelen liste eskidir
   baskets = found;
-  if (draft.changed) { renderList(); renewRisk(); return; } // para birimi Geçmiş sayfasında değişmiş olabilir
+  if (draft.changed) { renderList(); recalculate(); return; } // para birimi Geçmiş sayfasında değişmiş olabilir
   const current = baskets.find((basket) => basket.ad === draft.oldName) ?? baskets[0];
   open(current ? fromSaved(current) : emptyDraft());
 }
 
 /** Sembol listesi sayfadan sonra geldiyse adlar, türler ve para birimleri yazılır. */
-export const symbolsArrived = () => { if (draft.assets.length) renderAssets(); };
+export const symbolsArrived = () => {
+  if (draft.assets.length) renderAssets();
+  growthSymbolsArrived(symbolTable());
+};
 
 /** `getSymbols()`: sembol → bilgisi (Map). */
 export function setupBasketPage({ getSymbols }) {
   symbolTable = getSymbols;
   bindPageButton('sepet', () => { $('sepet-para').value = basketCurrency(); return reloadBaskets(); });
-  $('sepet-para').addEventListener('change', (event) => { chooseCurrency(event.target.value); renewRisk(); });
+  $('sepet-para').addEventListener('change', (event) => { chooseCurrency(event.target.value); recalculate(); });
   $('sepet-adi').addEventListener('input', (event) => { draft.name = event.target.value; touched(); });
   for (const button of $('sepet-yontemi').querySelectorAll('button')) {
     button.addEventListener('click', () => chooseMethod(button.dataset.yontem));
