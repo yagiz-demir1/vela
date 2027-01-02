@@ -23,7 +23,7 @@ import { TIMEFRAMES, timeframeByCode, isIntraday } from './timeframes.js';
 import { setupSymbolWindow } from './symbol-window.js';
 import { fetchCandles, fetchSymbols, fetchVersion } from './api.js';
 import { state } from './state.js';
-import { $, element, span, setStatus, setLoading } from './dom.js';
+import { $, setStatus, setLoading } from './dom.js';
 import { setupIndicatorPanel, renderIndicatorLegend, updateIndicators, clearIndicators, reloadIndicatorDefs, setPriceSeries, showLastLines } from './indicator-panel.js';
 import { setupFinancialControls } from './financials-view.js';
 import { loadSymbolTab, showSymbolTabs } from './symbol-tabs.js';
