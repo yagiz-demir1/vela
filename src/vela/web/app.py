@@ -9,6 +9,7 @@ Yeni arayüz (tarayıcıda çalışan sayfa, `static/`) veriyi buradan JSON olar
   temettü/bölünme/bilanço işaretleri (`company_api.py`).
 - `GET /api/explorer`: sektör gezgini; ülkeler, endeksler, sektörler ve şirketler (G-380, `index_api.py`).
 - `GET /api/heatmap`: ısı haritası; hisselerin dönem değişimi ve piyasa değeri (G-1110).
+- `/api/baskets...`: Uzun Vade sepetleri (`baskets_api.py`, G-2310).
 - `/api/watchlists...`, `/api/drawings`: izleme listeleri ve grafikteki çizimler (`chart_data_api.py`).
 - `/api/research/...`: yapay zeka araştırması (G-099, `research_api.py`).
 - `GET /api/scan`: formül koşuluyla evren taraması (G-101, `scan_api.py`).
