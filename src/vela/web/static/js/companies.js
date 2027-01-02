@@ -3,6 +3,7 @@
 import { fetchBaskets, fetchFinancials, fetchValuation, postFactorScore } from './api.js';
 import { savedChoices } from './basket-money.js';
 import { $, element, setBoxStatus, warningSign } from './dom.js';
+import { REFRESH_WAITS } from './financials.js';
 import { decimal, percent, tone } from './format.js';
 import { locale } from './i18n.js';
 import { bindPageButton } from './pages.js';
@@ -100,6 +101,23 @@ function renderBaskets() {
   }));
 }
 
+/** Süresi geçmiş kayıt beklemeden gelir (fiyatlı oranları boş olabilir), yenisi arka planda iner: hazır olana kadar yeniden sorulur (G-2328). */
+function waitForFresh(mine, waiting, attempt = 0) {
+  if (!waiting.length || attempt >= REFRESH_WAITS.length) return;
+  const here = () => mine === state.reading && !$('sirketler').hidden;
+  setTimeout(async () => {
+    if (!here()) return;
+    const left = [];
+    for (const symbol of waiting) {
+      const answer = await fetchFinancials(symbol).catch(() => null);
+      if (!here()) return;
+      if (!answer || answer.stale || !answer.available) left.push(symbol);
+      else { stats.set(symbol, readable(answer.stats)); render(); }
+    }
+    waitForFresh(mine, left, attempt + 1);
+  }, REFRESH_WAITS[attempt] * 1000);
+}
+
 /** Seçili sepetin bilançolarını okur; okunan şirket hemen tabloya yazılır. */
 async function read() {
   state.reading += 1;
@@ -111,6 +129,7 @@ async function read() {
     return;
   }
   const waiting = [...found];
+  const old = [];
   if (!state.busy) setBoxStatus('sirketler-durum', 'Finansallar okunuyor…', 'calisiyor');
   const next = async () => {
     while (waiting.length && mine === state.reading) {
@@ -118,12 +137,15 @@ async function read() {
       try {
         const answer = await fetchFinancials(symbol);
         stats.set(symbol, answer.available ? readable(answer.stats) : { hata: answer.message });
+        if (answer.stale) old.push(symbol);
       } catch (error) { stats.set(symbol, { hata: error.message }); }
       if (mine === state.reading) render();
     }
   };
   await Promise.all(Array.from({ length: TOGETHER }, next));
-  if (mine === state.reading && !state.busy) setBoxStatus('sirketler-durum', '');
+  if (mine !== state.reading) return;
+  if (!state.busy) setBoxStatus('sirketler-durum', '');
+  waitForFresh(mine, old);
 }
 
 async function valuations(found) {

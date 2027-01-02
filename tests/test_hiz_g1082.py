@@ -351,6 +351,19 @@ def test_load_current_computes_one_symbol_at_a_time_and_waits_for_sources_togeth
     assert busy.most == 1 and busy.calls == workers
 
 
+def test_load_current_can_keep_only_the_last_bars(tmp_path):
+    """G-2328: puanlama bütün geçmişi bellekte tutmaz; oranlar yine bütün geçmişle hesaplanır, son gün aynı kalır."""
+    def read_daily(symbol):
+        out = fundamentals_pit.attach(symbol, frame(), True, cache_dir=tmp_path, source=fundamentals)[0]
+        out.attrs["veri_uyarilari"] = ["not"]
+        return out
+
+    whole = factor_api.load_current(["S0.IS"], read_daily, lambda wanted: None)[0]["S0.IS"]
+    short = factor_api.load_current(["S0.IS"], read_daily, lambda wanted: None, last_bars=20)[0]["S0.IS"]
+    assert len(whole) > 20 and len(short) == 20 and short.attrs["veri_uyarilari"] == ["not"]
+    pd.testing.assert_frame_equal(short, whole.tail(20))
+
+
 def test_a_company_another_request_is_loading_does_not_stop_the_other_workers(tmp_path, monkeypatch):
     """Aynı şirketin kaydını başka bir istek yeniliyorsa (kaynakta bekliyor) o şirketin işçisi bekler; sırayı tutarak
     beklemez, öbür şirketler o arada okunur."""

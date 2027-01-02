@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import faulthandler
 import multiprocessing
 import ntpath
 import os
@@ -570,6 +571,8 @@ def uninstall_function(target: Path, start: Callable[..., object]):
     return kaldir
 
 
+WINDOW_CLOSED = "Pencere kapandı, program bitiyor."  # G-2328: günlükte yoksa program kapatılmadı, çöktü ya da sonlandırıldı
+
 WEBVIEW2_PAGE = "https://developer.microsoft.com/microsoft-edge/webview2"
 
 
@@ -797,6 +800,7 @@ def run_app(data: Path, bundle: Path | None, url: str, port: int, running: bool,
         webview.start(background, **window_start_options(data))
     except webview.WebViewException as error:  # pencere sistemi hiç başlamadı
         return run_in_browser(str(error), data, url, running, state, ready)
+    print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {WINDOW_CLOSED}")
     stopped.set()
     closing.begin()  # G-1393: süren toplu indirme sıradaki sembole geçmez
     if state.get("server"):
@@ -820,6 +824,7 @@ def _log_to_file_when_windowed() -> None:
     log.write(f"\n--- {time.strftime('%Y-%m-%d %H:%M:%S')} ---\n")
     sys.stdout = sys.stdout or log
     sys.stderr = sys.stderr or log
+    faulthandler.enable(log)  # G-2328: kütüphane çökmesi Python hatası bırakmaz; nerede olduğu da günlüğe yazılsın
 
 
 def _open_copy_uses_old_data() -> bool:
