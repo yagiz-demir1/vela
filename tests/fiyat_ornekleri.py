@@ -46,9 +46,9 @@ def _days(draw, count: int) -> pd.DatetimeIndex:
 
 
 @st.composite
-def two_futures(draw) -> tuple[pd.DataFrame, pd.DataFrame, int]:
+def two_futures(draw, least: int = 60) -> tuple[pd.DataFrame, pd.DataFrame, int]:
     """Aynı geçmişin iki devamı ve ortak gün sayısı. İkinci devam boş da olabilir (veri o gün bitiyor)."""
-    past = draw(prices(60, 260))
+    past = draw(prices(least, max(260, least + 100)))
     return _continued(draw, past), past.copy() if draw(st.booleans()) else _continued(draw, past), len(past)
 
 

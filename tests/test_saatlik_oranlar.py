@@ -127,13 +127,13 @@ def test_percentile_in_own_indicator_code_equals_the_chart_on_hours(own_page, ti
     pd.testing.assert_series_equal(own, chart)
 
 
-def test_weekly_percentile_in_own_code_on_hours_is_the_last_one_of_the_finished_week(own_page):
-    own_page.post("/api/custom-indicators", json={"code": INDICATOR.replace("g.fk", "g.haftalik.fk")})
+@pytest.mark.parametrize("name, source", [("haftalik", "1w"), ("aylik", "1mo")])
+def test_higher_percentile_in_own_code_on_hours_equals_the_chart(own_page, name, source):
+    own_page.post("/api/custom-indicators", json={"code": INDICATOR.replace("g.fk", f"g.{name}.fk")})
     [item] = own_page.get("/api/custom-indicators").json()
-    week, chart = points(own_page, f"ozel:{item['file']}", "1h"), points(own_page, "fk_yuzdelik", "1h")
-    ends = chart.groupby(chart.index.to_period("W")).last()
-    expected = ends.shift(1).reindex(week.index.to_period("W"))
-    np.testing.assert_allclose(week.to_numpy(), expected.to_numpy())
+    chart = points(own_page, "fk_yuzdelik", "1h", source_timeframe=source)
+    assert len(chart) > 300
+    pd.testing.assert_series_equal(points(own_page, f"ozel:{item['file']}", "1h"), chart)
 
 
 def records():

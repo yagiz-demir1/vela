@@ -130,6 +130,9 @@ def test_results_measured_in_steps_of_the_day_are_not_labelled(kind, currency, r
     ("make = vadeli\nreturn [make(f.close > 1)]", True),
     ("first = emir(stop=5)\nsecond = first\nsecond = f.close > 1\nreturn second, None", False),
     ("orders = None\nif p.n:\n    orders = emir(stop=5)\nelse:\n    orders = None\nreturn f.close > 1, None, orders", True),
+    ("orders = emir(stop=5)\norders = orders if p.n else None\nreturn f.close > 1, None, orders", True),
+    ("def orders_of():\n    return orders\norders = emir(stop=5)\nreturn f.close > 1, None, orders_of()", True),
+    ("orders = result = None\nfor i in range(2):\n    result = orders\n    orders = emir(stop=5)\nreturn f.close > 1, None, result", True),
     ("orders = emir(stop=5)\norders = None\nreturn f.close > 1, None", False),
     ("first = emir(stop=5)\nsecond = None\nsecond = first\nreturn f.close > 1, None, second", True)])
 def test_only_orders_and_layers_in_use_count_as_steps(code, stepped):

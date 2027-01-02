@@ -304,3 +304,9 @@ def test_paper_tracking_waits_for_the_final_close_of_a_future():
     index = pd.DatetimeIndex(["2026-12-21", "2026-12-22"])
     assert paper.pending_days(tracking, "GC=F", index, None, utc("2026-12-23 03:05")) == [index[0]]
     assert paper.pending_days(tracking, "GC=F", index, None, utc("2026-12-23 05:30")) == list(index)
+
+
+def test_friday_rate_is_not_final_before_the_buffer_of_sunday_night():
+    friday = pd.Timestamp("2026-12-18")
+    assert not market_close.is_final("EURUSD=X", friday, utc("2026-12-21 00:01"))
+    assert market_close.is_final("EURUSD=X", friday, utc("2026-12-21 00:30"))

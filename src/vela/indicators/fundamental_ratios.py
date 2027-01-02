@@ -79,13 +79,16 @@ for _name, _title in PERCENTILE_TITLES.items():
 def with_daily_percentiles(hourly: pd.DataFrame, daily: pd.DataFrame) -> pd.DataFrame:
     """Saatlik mumlara oran yüzdelikleri (G-2287): saatlik geçmiş 2 yıldır, yüzdelik `daily`nin (oranlı günlük mumlar) 10 yılından
     hesaplanır ve ertesi günden itibaren okunur, çünkü günün kapanışı gün içinde bilinmez (grafikteki gibi, G-2266)."""
-    from vela.indicators.timeframe import align  # döngüsel içe aktarma olmasın
+    from vela.indicators.timeframe import align, higher_bars  # döngüsel içe aktarma olmasın
 
     out = hourly.copy()
     days = pd.DatetimeIndex(daily.index)
     daily = daily.set_axis((days.tz_localize(None) if days.tz else days).tz_localize(pd.DatetimeIndex(hourly.index).tz))
-    for name in PERCENTILE_TITLES:
-        if COLUMN_PREFIX + name in hourly.columns:
-            values = _make_percentile(name)(daily)
-            out[COLUMN_PREFIX + name + "_yuzdelik"] = align(values, hourly.index).iloc[:, 0].to_numpy()
+    frames = {"": daily, **{f"_{timeframe}": higher_bars(daily, timeframe) for timeframe in ("1w", "1mo")}}  # g.haftalik.fk_yuzdelik()
+    for suffix, bars in frames.items():
+        bars.attrs = dict(daily.attrs)
+        for name in PERCENTILE_TITLES:
+            if COLUMN_PREFIX + name in hourly.columns:
+                values = _make_percentile(name)(bars)
+                out[f"{COLUMN_PREFIX}{name}_yuzdelik{suffix}"] = align(values, hourly.index).iloc[:, 0].to_numpy()
     return out

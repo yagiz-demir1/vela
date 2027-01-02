@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from vela.engine.backtest import run_backtest
+from vela.engine.orders import emir, prepared_orders
 from vela.engine.portfolio import run_portfolio
 from vela.metrics.trades import hit_rate, net_trade_returns, profit_factor, without_best_trades
 from vela.research.evaluate import symbol_breakdown
@@ -207,3 +208,13 @@ def test_research_is_the_local_research_times_the_rate(symbols, execution):
         assert 1 + there["strategy"] == pytest.approx((1 + here["strategy"]) * GROWTH, rel=1e-6)
     plain = evaluate_universe(frames, held, 10, Assumptions(currency="TRY", cash="none", execution=execution), frame, compare_cash=True)
     assert plain["metrics"] == pytest.approx(lira["alt"]["metrics"]) and plain["alt"]["metrics"] == pytest.approx(lira["metrics"])
+
+
+@pytest.mark.parametrize("cash, other", [("rate", "none"), ("none", "rate")])
+def test_other_cash_choice_of_a_test_with_orders_is_its_own_measure(cash, other):
+    frames = {symbol: frame(symbol) for symbol in ("AAPL", "MSFT")}
+    held = {"AAPL": POSITIONS.abs(), "MSFT": (POSITIONS > 0).astype(float)}
+    orders = {symbol: prepared_orders(emir(stop=stop), DAYS) for symbol, stop in (("AAPL", 2), ("MSFT", 3))}
+    both, alone = (evaluate_universe(frames, held, 10, Assumptions(currency="TRY", cash=choice), frame, compare_cash=compare, orders=orders)
+                   for choice, compare in ((cash, True), (other, False)))
+    assert both["alt"]["metrics"] == pytest.approx(alone["metrics"], rel=1e-12)

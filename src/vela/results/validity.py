@@ -122,27 +122,44 @@ def _returns_orders(nodes: list[ast.AST]) -> bool:
     def holds(part: ast.AST | None) -> bool:
         return part is not None and any(_calls(node, makers) for node in ast.walk(part))
 
-    def returned(body: list[ast.AST], named: set[str], certain: bool) -> bool:
+    def order(value: ast.AST | None, named: set[str]) -> bool:
+        if isinstance(value, ast.IfExp):
+            return order(value.body, named) or order(value.orelse, named)
+        return holds(value) or getattr(value, "id", None) in named
+
+    def returned(body: list[ast.AST], named: set[str], certain: bool, helpers: list[ast.FunctionDef]) -> bool:
         for node in body:
             if isinstance(node, ast.Return):
                 if holds(node.value) or node.value is not None and any(getattr(part, "id", None) in named for part in ast.walk(node.value)):
                     return True
+            elif isinstance(node, ast.FunctionDef):
+                helpers.append(node)
             elif isinstance(node, ast.Assign):
-                order = holds(node.value) or getattr(node.value, "id", None) in named
                 for name in (target.id for target in node.targets if isinstance(target, ast.Name)):
-                    if order:
+                    if order(node.value, named):
                         named.add(name)
+                        ever.add(name)
                     elif certain:
                         named.discard(name)
             else:
-                own = isinstance(node, ast.FunctionDef)
-                blocks = [getattr(node, field, None) or [] for field in ("body", "orelse", "finalbody")]
+                blocks = [getattr(node, field, None) for field in ("body", "orelse", "finalbody")]
                 blocks += [part.body for part in (*getattr(node, "handlers", ()), *getattr(node, "cases", ()))]
-                if any(returned(block, set(named) if own else named, own) for block in blocks if isinstance(block, list)):
-                    return True
+                before = None
+                while before != named:  # döngünün sonraki turu önceki turda verilen adı okur
+                    before = set(named)
+                    if any(returned(block, named, False, helpers) for block in blocks if isinstance(block, list)):
+                        return True
         return False
 
-    return bool(nodes) and returned(nodes[0].body, set(), True)
+    ever: set[str] = set()
+    waiting = [(nodes[0].body, frozenset())] if nodes else []
+    while waiting:  # iç fonksiyon, dışarıda sonradan verilen adı da okuyabilir: dışındakinden sonra bakılır
+        body, outer = waiting.pop()
+        helpers: list[ast.FunctionDef] = []
+        if returned(body, set(outer), True, helpers):
+            return True
+        waiting += [(helper.body, frozenset(ever)) for helper in helpers]
+    return False
 
 
 def _chosen(nodes: list[ast.AST], name: str, default: str) -> str | None:

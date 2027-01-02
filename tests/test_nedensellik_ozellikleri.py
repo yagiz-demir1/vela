@@ -23,6 +23,9 @@ FEW = settings(FIXED, max_examples=10)
 # bir yıldan uzun geçmiş ister (`test_no_lookahead.py` dener).
 NEVER_FILLED = frozenset(("genislik", "yukselen_dusen", "mcclellan", "yeni_zirve_dip", "mevsimsellik", "trend_sablonu"))
 
+# Bir yıllık geçmiş isteyenler: kısa örneklerde değer ancak rastlantıyla çıkıyordu (G-2289).
+NEED_A_YEAR = frozenset(("fk_yuzdelik", "pddd_yuzdelik", "fd_favok_yuzdelik", "momentum_12_1"))
+
 
 @pytest.fixture(autouse=True)
 def own_rates(monkeypatch):
@@ -74,7 +77,7 @@ def same_past(compute, case) -> bool:
 @pytest.mark.parametrize("name", registry.names())
 def test_indicators_never_change_the_past(name):
     @FEW
-    @given(two_futures(), parameters(name), st.sampled_from((None, None, "1w", "1mo")))
+    @given(two_futures(least=260) if name in NEED_A_YEAR else two_futures(), parameters(name), st.sampled_from((None, None, "1w", "1mo")))
     def check(case, params, higher):
         def compute(prices):
             prices = with_other_data(name, prices)

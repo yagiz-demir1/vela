@@ -101,7 +101,7 @@ def is_final(symbol: str, day, now: datetime) -> bool:
     Vadelide (`=F`) New York'ta gece yarısından önce kesin değildir (G-2288): Yahoo 18:00'de başlayan yeni oturumun fiyatını
     o güne kadar aynı günlük muma yazar, resmi uzlaşma fiyatı sonra gelir. İleri günlükte ölçüldü (11–12.2026, altın ve petrol):
     oturum bitince ama gece yarısından önce yazılan kapanışlar en çok %3,2 farklı, 22 saat ve daha sonra yazılanların hepsi aynı."""
-    if now - datetime(*pd.Timestamp(day).timetuple()[:3], tzinfo=UTC) > timedelta(days=3):
+    if now - datetime(*pd.Timestamp(day).timetuple()[:3], tzinfo=UTC) > timedelta(days=4):  # cumanın kuru pazartesi 00:29'da kesinleşir
         return True  # eski gün: sembol listesi okunmadan (her saat diliminde kapanmıştır)
     if symbol.endswith("=F"):
         midnight = datetime.combine(pd.Timestamp(day).date() + timedelta(days=1), datetime.min.time(), ZoneInfo("America/New_York"))
