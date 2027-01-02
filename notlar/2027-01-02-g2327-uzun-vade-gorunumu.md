@@ -12,3 +12,6 @@ yakın tema, daha basit yapı. Resim kartla onaylandı ("Evet, kodla").
 - Kapalı kutuda grafiğin eni sıfır olduğu için "Zirveden uzaklık" kutu açılınca çizilir.
 
 Testler: `tests/tarayici/test_uzun_vade_gorunumu.py`; taşınan alanlar için `test_sepet_gecmisi.py` güncellendi.
+
+CI'da bir kez düşen `test_gecmis_ayrintisi.py` testi de düzeltildi: geçmiş listesi yenilenmeden raporu açıyordu (liste 1,5 sn
+geciktirilince aynı hata çıktı; artık yeni kaydı bekliyor). Test zayıflatılmadı.
