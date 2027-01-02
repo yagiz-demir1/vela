@@ -81,3 +81,22 @@ def test_compared_symbols_share_a_percent_scale_or_get_their_own_price_scale(app
     app.page.wait_for_function(f"() => document.querySelectorAll('{ROWS}').length === 0")
     assert app.page.locator("[data-olcek]").count() == 0
     assert app.problems == []
+
+
+def test_changing_the_timeframe_with_the_mouse_on_the_chart_keeps_the_comparison(app):
+    """G-2354: yüklenirken gelen imleç olayı eski başlangıcı yeni mumlarda arayıp grafiği boş bırakıyordu."""
+    app.open("#THYAO.IS/1d")
+    compare_with(app, "GARAN")
+    app.page.wait_for_function(READY, arg=2)
+    box = app.page.locator("#grafik").bounding_box()
+    loaded = "async (tf) => { const { state } = await import('/static/js/state.js'); return state.barsReady && state.timeframe === tf; }"
+    for timeframe in ("1w", "1d", "1w"):
+        # Geçmişe kaydır: başlangıç mumu değişir, imleç grafiğin üstünde kalır.
+        app.page.mouse.move(box["x"] + 300, box["y"] + 200)
+        app.page.mouse.down()
+        app.page.mouse.move(box["x"] + 600, box["y"] + 200, steps=5)
+        app.page.mouse.up()
+        app.page.goto(app.base_url + f"#THYAO.IS/{timeframe}")
+        app._wait(loaded, timeframe, 10_000, "yeni mumlar gelmedi")
+        app.page.wait_for_function(READY, arg=2)
+    assert app.problems == []

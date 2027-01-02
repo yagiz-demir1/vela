@@ -175,7 +175,8 @@ function showBarAt(time) {
   renderIndicatorLegend(index !== undefined ? index : state.bars.length - 1);
   compared?.point(index ?? -1);
 }
-chart.subscribeCrosshairMove((param) => showBarAt(param.time));
+// Yüklenirken gelen olay eski mumlarla yeni zaman dilimini karıştırırdı.
+chart.subscribeCrosshairMove((param) => { if (state.barsReady) showBarAt(param.time); });
 
 // --- Grafik ayarları (G-340) ------------------------------------------------------
 
@@ -266,10 +267,8 @@ async function loadChart() {
     state.candles = data.candles || [];
     Object.assign(state, chartBars(state.candles, chartSettings, state.timeframe)); // bars, brick
     state.indexByTime = new Map(state.bars.map((bar, i) => [bar.time, i])); // mumlarla birlikte: aşağıdaki satırlar imleç olayı doğurabilir
-    state.barsReady = true;
     state.decimals = convertedDecimals(state.decimals, state.currency, state.candles.at(-1)?.close);
     candleSeries.applyOptions({ priceFormat: priceFormat() });
-    followChartSymbol(); // seviye: yeni sembolün son kapanışı
     chart.priceScale('right').applyOptions({ autoScale: true }); // G-2182: elle kaydırılan eksen yeni fiyatları ekran dışında bırakmasın
     compared?.clear();
     futureSeries.setData([]);
@@ -279,6 +278,8 @@ async function loadChart() {
     corporateEvents.load(state.symbol, state.bars);
     volumeSeries.setData(volumeData());
     futureSeries.setData(futurePoints());
+    state.barsReady = true; // bütün katmanlar yeni mumlarda
+    followChartSymbol(); // seviye: yeni sembolün son kapanışı
     const count = state.bars.length;
     if (count > VISIBLE_BARS) {
       chart.timeScale().setVisibleLogicalRange({ from: count - VISIBLE_BARS, to: count + 5 });
