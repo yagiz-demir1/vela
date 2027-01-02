@@ -33,5 +33,7 @@ def test_dates_are_written_after_the_last_candle(app):
     app.page.wait_for_function(f"(range) => ({LABELS})(range) > 15", arg=[0.6, 0.98], timeout=5_000)
     for timeframe, label in (("1w", "1H"), ("1mo", "1A"), ("1h", "1s")):
         app.page.goto(app.base_url + f"#THYAO.IS/{timeframe}")
-        app.page.wait_for_function("(label) => document.getElementById('mum-bilgisi').innerText.includes('· ' + label + ' ·')", arg=label)
+        app.wait_for_legend(label)
+        drag_left(app, 600)
+        app.page.wait_for_function(f"(range) => ({LABELS})(range) > 15", arg=[0.6, 0.98], timeout=5_000)
     assert app.problems == []

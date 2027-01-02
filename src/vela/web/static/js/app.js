@@ -180,6 +180,7 @@ chart.subscribeCrosshairMove((param) => showBarAt(param.time));
 // --- Grafik ayarları (G-340) ------------------------------------------------------
 
 const laterTimes = () => futureTimes((state.allBars ?? state.bars).map((bar) => bar.time), state.timeframe); // G-2347
+const axisTimes = () => [...(state.allBars ?? state.bars).map((bar) => bar.time), ...laterTimes()];
 
 function volumeData() {
   const { up, down } = chartSettings;
@@ -213,7 +214,7 @@ const replay = setupBarReplay({
     state.indexByTime = new Map(state.bars.map((bar, i) => [bar.time, i]));
     candleSeries.setData(seriesData(chartSettings, state.bars));
     volumeSeries.setData(volumeData());
-    drawings.setBars(drawingKey(), state.bars, state.allBars ?? state.bars);
+    drawings.setBars(drawingKey(), state.bars, axisTimes());
     corporateEvents.show(state.bars);
     compared?.barsChanged();
     redrawIndicators();
@@ -273,7 +274,7 @@ async function loadChart() {
     futureSeries.setData([]);
     clearIndicators(); // mumlardan önce: eski noktalar zaman ekseninde kalırsa görünen aralık kayar (G-1490)
     candleSeries.setData(seriesData(chartSettings, state.bars));
-    drawings.setBars(drawingKey(), state.bars);
+    drawings.setBars(drawingKey(), state.bars, axisTimes());
     corporateEvents.load(state.symbol, state.bars);
     volumeSeries.setData(volumeData());
     futureSeries.setData(laterTimes().map((time) => ({ time })));
@@ -299,7 +300,7 @@ async function loadChart() {
     futureSeries.setData([]);
     volumeSeries.setData([]);
     state.bars = [];
-    drawings.setBars(drawingKey(), []);
+    drawings.setBars(drawingKey(), [], []);
     corporateEvents.load(state.symbol, []);
     state.indexByTime = new Map();
     split?.update();

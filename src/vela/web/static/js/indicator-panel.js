@@ -53,6 +53,8 @@ export function setPriceSeries(series) {
   events?.detach();
   events = null;
   priceSeries = series;
+  layer = strip = null;
+  if (!chart) return; // panel daha kurulmadı; kurulunca yeniden verilir
   layer = signalLayer(chart, series, () => shown, { up: UP_COLOR, down: DOWN_COLOR });
   series.attachPrimitive(layer);
   strip = stripLayer(chart, () => strips, { up: UP_COLOR, down: DOWN_COLOR, words: () => [t('AL'), t('SAT')] });
@@ -62,6 +64,15 @@ export function setPriceSeries(series) {
 
 function signalSides(ind) {
   return directions(ind.data, signalRule(ind.name), state.bars.map((bar) => bar.close), levelsOf(ind));
+}
+
+/** Mumların ekrandaki aralığı: Heikin-Ashi mumu gerçek mumdan uzun olabilir. */
+function drawnBars() {
+  const drawn = new Map(priceSeries.data().map((bar) => [bar.time, bar]));
+  return state.bars.map((bar) => {
+    const { low = bar.low, high = bar.high } = drawn.get(bar.time) ?? {};
+    return { ...bar, low: Math.min(bar.low, low), high: Math.max(bar.high, high) };
+  });
 }
 
 function drawSignals() {
@@ -74,7 +85,7 @@ function drawSignals() {
   marks.sort((a, b) => a.index - b.index);
   // Etiket yalnız mumdan değil, fiyat grafiğindeki gösterge çizgilerinden de uzak durur.
   const lines = seen.filter((ind) => ind.def.display !== 'panel');
-  shown = { ...shown, marks, rows: marks.length ? occupied(state.bars, lines.map((ind) => [ind.data, ind.def.outputs])) : [] };
+  shown = { ...shown, marks, rows: marks.length ? occupied(drawnBars(), lines.map((ind) => [ind.data, ind.def.outputs])) : [] };
   layer.refresh();
   $('grafik').dataset.alSat = String(marks.length);
   drawStrips(seen.filter((ind) => ind.strip && signalRule(ind.name)), lastOpen);
@@ -83,13 +94,17 @@ function drawSignals() {
 
 function drawStrips(list, lastOpen) {
   const rows = list.map((ind) => ({ name: shortName(ind.def), runs: signalRuns(signalSides(ind), signalRule(ind.name)) }));
-  if (rows.length !== strips.strips.length) { // mumlar şeridin üstünde kalır
-    const bottom = stripMargin(rows.length, chart.paneSize(0).height);
-    chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.12, bottom } });
-  }
+  const changed = rows.length !== strips.strips.length;
   strips = { strips: rows, open: lastOpen ? state.bars.length - 1 : -1 };
+  if (changed) fitStrips();
   strip.refresh();
   $('grafik').dataset.serit = String(rows.length);
+}
+
+/** Mumlar şeridin üstünde kalır; bölmenin boyu değişince boşluk yeniden hesaplanır. */
+function fitStrips() {
+  const bottom = stripMargin(strips.strips.length, chart.paneSize(0).height);
+  chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.12, bottom } });
 }
 
 /** G-2345: arada bir olan olaylar (formasyon, uyumsuzluk…) mumun yanında nokta olur. */
@@ -140,7 +155,10 @@ function placeRows() {
 }
 
 // Bölme boyu değişince (pencere, ayırıcıyı sürükleme, bölme ekleme) satırlar yerini izler.
-const paneObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(placeRows);
+const paneObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+  placeRows();
+  if (strips.strips.length) fitStrips();
+});
 function watchPanes() {
   paneObserver?.disconnect();
   requestAnimationFrame(() => { // bölmenin öğesi çizimden sonra oluşur
@@ -726,7 +744,9 @@ function lookRows(def, style, col, i) {
   shown.dataset.gorunur = col;
   title.append(shown, span('', name));
   const own = colorInput(look.color, { renk: col }, `${name} rengi`);
-  row.append(title, own);
+  row.append(title);
+  if (isEvent) return [row];
+  row.append(own);
   if (!isHist) {
     const width = select(LINE_WIDTHS.map((w) => [String(w), `${String(w).replace('.', ',')} px`]), String(look.lineWidth),
       { kalinlik: col });
@@ -755,7 +775,7 @@ function lookRows(def, style, col, i) {
 function readLooks(def, form) {
   const value = (key, col) => form.querySelector(`[data-${key}="${CSS.escape(col)}"]`)?.value;
   return Object.fromEntries(def.outputs.map((col, i) => [col, compactLook(def, {
-    color: value('renk', col), lineWidth: Number(value('kalinlik', col)), lineStyle: value('cizgi', col),
+    color: value('renk', col), lineWidth: Number(value('kalinlik', col) ?? 0) || undefined, lineStyle: value('cizgi', col),
     mode: value('kural', col), up: value('yukari', col), down: value('asagi', col),
     hidden: !form.querySelector(`[data-gorunur="${CSS.escape(col)}"]`).checked,
   }, col, i)]));

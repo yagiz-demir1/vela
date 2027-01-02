@@ -294,7 +294,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
   // Çapalı profilde `side: 'son'`: çubuklar son mumun hemen sağındaki boşlukta durur, sağdan mumlara doğru uzar;
   // mumlarla birlikte kayar, üstlerine gelmez. Genişlik boşluğa uyar. Birden çok profil boşluğu paylaşır.
 
-  const ROOM = { gap: 10, least: 70, most: 220 };
+  const ROOM = { gap: 10, least: 24, most: 220 };
   const newSide = (type) => (type === 'hacim-capa' && state.atEnd ? 'son' : state.right ? 'sag' : 'sol');
   const atTheEnd = () => state.drawings.filter((drawing) => drawing.side === 'son');
 
@@ -314,6 +314,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     const last = state.bars.length - 1;
     if (state.hidden || !atTheEnd().length || !range || last < 1 || range.to < last || range.from >= last - 1) return;
     const width = timeScale().width();
+    if (!(width > 0)) return; // grafik gizli
     const wanted = Math.min(ROOM.most, width * 0.18) + ROOM.gap;
     const spacing = width / (range.to - range.from);
     if ((range.to - last - 0.5) * spacing >= wanted - 1) return;
@@ -749,6 +750,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     state.drawings.push(...[...unsaved.values()].filter(({ id }) => !ids.has(id)));
     if (!ids.has(state.selected) && !unsaved.has(state.selected)) state.selected = null;
     refresh();
+    makeRoom();
   }
 
   function select(id) {
@@ -983,6 +985,7 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     storeSettings();
     renderToggles();
     refresh();
+    makeRoom();
   });
   magnetButton.addEventListener('click', () => {
     state.magnet = !state.magnet;
@@ -1165,9 +1168,9 @@ export function setupDrawings({ chart, series, container, formatPrice }) {
     reload,
     /** Grafiğe yeni mumlar yüklenince çağrılır; sembol değiştiyse o sembolün çizimleri yüklenir. */
     makeRoom, // mumların görünen aralığı ayarlandıktan sonra
-    /** `all`: zaman ekseninin mumları; tekrar oynatırken `bars`tan uzundur (G-2351). */
-    setBars(symbol, bars, all = bars) {
-      state.times = all.map((bar) => bar.time);
+    /** `times`: zaman ekseni; tekrar oynatırken `bars`tan uzundur (G-2351), sonunda gelecek mumların tarihleri vardır (G-2347). */
+    setBars(symbol, bars, times) {
+      state.times = times;
       state.bars = bars;
       if (symbol !== state.symbol) {
         state.symbol = symbol;

@@ -283,6 +283,9 @@ a:hover { color: var(--parlak); }
 .tekrar-cubugu button:hover:not(:disabled) { color: var(--parlak); background: var(--kontrol-ust); }
 .tekrar-cubugu button:disabled { opacity: 0.35; cursor: default; }
 .tekrar-cubugu span { padding: 0 8px; min-width: 96px; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) {
+  .tekrar-cubugu { flex-wrap: wrap; justify-content: center; width: max-content; max-width: 94%; border-radius: 14px; }
+}
 
 .durum {
   position: absolute; z-index: 3; left: 50%; top: 45%; transform: translate(-50%, -50%);

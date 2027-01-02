@@ -115,3 +115,13 @@ test('G-2349: ikiz çizgide arada kalınca yön değişmez; güç çubuğu iki e
   const waddah = [[3, 0], [6, 0], [0, 3], [0, 9]].map(([hist_yukari, hist_asagi]) => ({ hist_yukari, hist_asagi, patlama: 5, olu_bolge: 2 }));
   assert.deepEqual(directions(waddah, signalRule('waddah')), [0, 1, 1, -1]);
 });
+
+test('üç etiket sırayla kayınca da, ekranın kenarında da üst üste gelmez', () => {
+  const marks = [10, 12, 14].map((x) => ({ x, side: 1, width: 30 }));
+  const rows = [{ x: 10, top: 50, bottom: 100 }, { x: 12, top: 50, bottom: 80 }, { x: 14, top: 50, bottom: 90 }];
+  for (const height of [400, 150]) {
+    const ys = placeMarks(marks, rows, { height }).map((mark) => mark.y).sort((a, b) => a - b);
+    assert.ok(ys[1] - ys[0] >= 17 && ys[2] - ys[1] >= 17, String(ys));
+    assert.ok(ys[2] <= height - 17);
+  }
+});

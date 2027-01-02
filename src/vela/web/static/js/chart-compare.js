@@ -40,6 +40,9 @@ export function startIndex(main, other, from) {
   return -1;
 }
 
+/** Çizginin çarpanı: eksen %0'ı ana sembolün `from` mumundan alır, çizgi kendi başlangıcında o %0'dan geçer. */
+export const lineRatio = (main, other, from, start) => main[startIndex(main, main, from)] / other[start];
+
 /** Başlangıçtan bu muma yüzde değişim (kesir); hesaplanamıyorsa null. */
 export function changeSince(closes, start, index) {
   return start >= 0 && index >= start && closes[index] > 0 ? closes[index] / closes[start] - 1 : null;
@@ -97,12 +100,12 @@ export function setupChartCompare({ chart, settings, onAxis }) {
       if (!item.closes) continue;
       const start = startIndex(main, item.closes, from);
       const same = item.series && item.start !== REFILL
-        && (item.start === start || (scale === 'fiyat' && (item.start >= 0) === (start >= 0))); // kendi fiyatı kaydırınca değişmez
-      item.start = start;
+        && (scale === 'fiyat' || (item.start === start && item.from === from)); // kendi fiyatı kaydırınca değişmez
+      Object.assign(item, { start, from });
       if (same) continue;
       item.series ??= addLine(item);
-      const ratio = scale === 'fiyat' ? 1 : main[start] / item.closes[start];
-      item.series.setData(start < 0 ? [] : state.bars.map((bar, i) => (
+      const ratio = scale === 'fiyat' ? 1 : lineRatio(main, item.closes, from, start);
+      item.series.setData(start < 0 && scale !== 'fiyat' ? [] : state.bars.map((bar, i) => (
         item.closes[i] > 0 ? { time: bar.time, value: item.closes[i] * ratio } : { time: bar.time })));
     }
     updateAxis(main[startIndex(main, main, from)]);
@@ -190,7 +193,7 @@ export function setupChartCompare({ chart, settings, onAxis }) {
     const last = item.closes?.slice(0, state.bars.length).findLastIndex((close) => close > 0) ?? -1;
     const change = last < 0 ? null : changeSince(item.closes, item.start, last);
     if (change === null) return [];
-    const price = mainCloses()[item.start] * (1 + change);
+    const price = item.closes[last] * lineRatio(mainCloses(), item.closes, item.from, item.start);
     return [{ coordinate: () => item.series?.priceToCoordinate(price) ?? -100, text: () => percent(change, true),
       textColor: () => '#0b0b0b', backColor: () => item.color, visible: () => true, tickVisible: () => true }];
   }
@@ -272,10 +275,11 @@ export function setupChartCompare({ chart, settings, onAxis }) {
 
   function add(symbol) {
     if (symbol === state.symbol || items.some((item) => item.symbol === symbol)) return;
-    if (items.length >= MAX_COMPARED) {
+    if (shown().length >= MAX_COMPARED) {
       setStatus(`En fazla ${MAX_COMPARED} sembol karşılaştırılır.`, true);
       return;
     }
+    if (items.length >= MAX_COMPARED) items = items.filter((other) => other.symbol !== state.symbol); // ekranda görünmüyordu
     const item = { symbol, start: -1 };
     items.push(item);
     save();

@@ -20,11 +20,18 @@ export function placeMarks(marks, obstacles, { height, top = 0, gap = GAP, size 
     let y = down ? Math.max(...near.map((item) => item.bottom)) + gap : Math.min(...near.map((item) => item.top)) - gap;
     if (!Number.isFinite(y)) continue;
     const step = size + 3;
-    for (const other of placed.slice(-12)) { // yalnız yakın komşular çakışabilir
-      if (other.side !== mark.side || Math.abs(other.x - mark.x) >= (other.width + mark.width) / 2 + 2) continue;
-      if (Math.abs(other.y - y) < step) y = other.y + (down ? step : -step);
-    }
-    placed.push({ ...mark, y: Math.min(height - size, Math.max(top + size, y)) });
+    const inside = (value) => Math.min(height - size, Math.max(top + size, value));
+    const beside = placed.slice(-12) // yalnız yakın komşular çakışabilir
+      .filter((other) => other.side === mark.side && Math.abs(other.x - mark.x) < (other.width + mark.width) / 2 + 2);
+    const free = (from, away) => { // `away` yönünde komşulara değmeyen ilk yer
+      let value = from;
+      const order = [...beside].sort((a, b) => (a.y - b.y) * away);
+      for (const other of order) if (Math.abs(other.y - value) < step) value = other.y + away * step;
+      return value;
+    };
+    y = free(y, down ? 1 : -1);
+    if (y !== inside(y)) y = free(inside(y), down ? -1 : 1); // kenarda yer kalmadı: öteki yöne dizilir
+    placed.push({ ...mark, y: inside(y) });
   }
   return placed;
 }

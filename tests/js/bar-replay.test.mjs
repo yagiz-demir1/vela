@@ -20,3 +20,9 @@ test('keepInView: son görünen mum sağ kenara yaklaşınca aralık aynı geni�
   assert.deepStrictEqual(keepInView({ from: 0, to: 100 }, 99), { from: 4, to: 104 });
   assert.deepStrictEqual(keepInView({ from: 50, to: 150 }, 20), { from: 15, to: 115 }); // solda kaldı
 });
+
+test('keepInView: çok yakınlaşınca son mum ekranda kalır', () => {
+  const range = keepInView({ from: 0, to: 4 }, 4);
+  assert.ok(range.from < 4 && range.to > 4 && range.to - range.from === 4);
+  assert.strictEqual(keepInView({ from: 0, to: 4 }, 3), null);
+});

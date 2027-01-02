@@ -10,6 +10,7 @@ export const nextSpeed = (speed) => SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.
 
 /** Son görünen mum (`last`) ekrandaysa null; değilse aynı genişlikte yeni görünür aralık. */
 export function keepInView({ from, to }, last) {
-  const shift = last > to - MARGIN ? last + MARGIN - to : last < from + MARGIN ? last - MARGIN - from : 0;
+  const margin = Math.min(MARGIN, (to - from) / 4); // çok yakınlaşınca son mum yine ekranda kalır
+  const shift = last > to - margin ? last + margin - to : last < from + margin ? last - margin - from : 0;
   return shift === 0 ? null : { from: from + shift, to: to + shift };
 }

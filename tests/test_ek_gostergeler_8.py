@@ -116,6 +116,11 @@ def test_coral_matches_its_six_averages(prices):
     assert registry.compute("coral", prices)["coral"].iloc[-1] == pytest.approx(wanted)
 
 
+def test_stochastic_ott_starts_near_its_average(prices):
+    table = d.stochastic_ott(prices, 50, 20).dropna()
+    assert (table["ott"] - table["k"]).abs().max() < 60
+
+
 def test_gauss_channel_follows_a_straight_price():
     close = pd.Series(50.0, index=range(400))
     table = d.gauss_channel(pd.DataFrame({"high": close + 1, "low": close - 1, "close": close}), 40, 2.0)

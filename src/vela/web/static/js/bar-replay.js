@@ -67,6 +67,7 @@ export function setupBarReplay({ chart, onBars, setTimes }) {
     control('oynat').setAttribute('aria-label', timer ? 'Duraklat' : 'Oynat');
     control('oynat').title = timer ? 'Duraklat' : 'Oynat';
     control('hiz').textContent = `${speed}×`;
+    control('hiz').setAttribute('aria-label', `Hız: ${speed}×`);
     $('grafik').dataset.tekrar = picking ? 'sec' : state.allBars ? String(count) : '';
     refresh?.();
   }

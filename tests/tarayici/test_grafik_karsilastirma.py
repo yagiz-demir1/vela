@@ -30,13 +30,14 @@ def test_another_symbol_can_be_put_on_the_chart_and_removed(app):
     app.wait_until_ready()
     app.page.wait_for_function(READY, arg=2)
     # Yüzdeler ekrandaki ilk mumdan hesaplanır: geçmişe kaydırınca değişir.
-    before = app.page.inner_text("#karsilastirma-listesi")
+    start = f"() => document.querySelector('{ROWS}').title"  # başlangıç tarihi
+    before = app.page.evaluate(start)
     box = app.page.locator("#grafik").bounding_box()
     app.page.mouse.move(box["x"] + 300, box["y"] + 200)
     app.page.mouse.down()
     app.page.mouse.move(box["x"] + 600, box["y"] + 200, steps=5)
     app.page.mouse.up()
-    app.page.wait_for_function("(old) => document.getElementById('karsilastirma-listesi').innerText !== old", arg=before)
+    app.page.wait_for_function(f"(old) => ({start})() !== old", arg=before)
 
     app.page.goto(app.base_url + "#THYAO.IS/1w")
     app.wait_for_legend("1H")

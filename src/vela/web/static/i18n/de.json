@@ -6528,6 +6528,8 @@
     "{} adımı ölçülemedi: {}": "Der Schritt {1} konnte nicht gemessen werden: {2}",
     "Başka sembollerde de çalışıyor: {} sembolün {} tanesinde al-tut'u yendi.": "Sie funktioniert auch bei anderen Symbolen: Buy & Hold geschlagen bei {2} von {1}.",
     "Yalnız {} işlem var: sonuç birkaç işleme dayanıyor olabilir.": "Es gibt nur {1} Trades: Das Ergebnis kann auf wenigen davon beruhen.",
-    "Çapraz teste liste ekle: hüküm için en az {} yeni sembol gerekiyor.": "Dem Kreuztest eine Liste hinzufügen: Für ein Urteil sind mindestens {1} neue Symbole nötig."
+    "Çapraz teste liste ekle: hüküm için en az {} yeni sembol gerekiyor.": "Dem Kreuztest eine Liste hinzufügen: Für ein Urteil sind mindestens {1} neue Symbole nötig.",
+    "Hız: {}×": "Tempo: {1}×",
+    "En fazla {} sembol karşılaştırılır.": "Es können höchstens {1} Symbole verglichen werden."
   }
 }

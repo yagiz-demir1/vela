@@ -1,7 +1,7 @@
 // G-2343: grafikte karşılaştırmanın hesapları.
 import test from 'node:test';
 import assert from 'node:assert';
-import { changeSince, closesAt, roundTicks, startIndex } from '../../src/vela/web/static/js/chart-compare.js';
+import { changeSince, lineRatio, closesAt, roundTicks, startIndex } from '../../src/vela/web/static/js/chart-compare.js';
 
 const DAY = 86400;
 
@@ -32,4 +32,9 @@ test('fiyat ölçeğinde yuvarlak değerler yazar', () => {
   assert.deepEqual(roundTicks(103, 148, 5), [110, 120, 130, 140]);
   assert.deepEqual(roundTicks(0.11, 0.32, 5), [0.15, 0.2, 0.25, 0.3]);
   assert.deepEqual(roundTicks(5, 5, 4), []);
+});
+
+test('geç başlayan sembolün çizgisi ana sembolün sıfırından ölçeklenir', () => {
+  const ratio = lineRatio([100, 110, 120], [null, 10, 11], 0, 1);
+  assert.ok(Math.abs(11 * ratio / 100 - 1.1) < 1e-12); // eksende +%10
 });

@@ -16,7 +16,7 @@ from vela.indicators.klasikler import _add, _check, _check_order, _float, _int, 
 from vela.indicators.moving_averages import ema, sma
 from vela.indicators.oscillators import cci
 from vela.indicators.rsi import rsi
-from vela.indicators.topluluk import _trailing_stop, ott, var_ma
+from vela.indicators.topluluk import _trailing_stop, var_ma
 
 
 def _true_range(p: pd.DataFrame) -> pd.Series:
@@ -85,7 +85,10 @@ def stochastic_ott(p: pd.DataFrame, window: int = 500, smooth: int = 200, percen
     spread = highest - lowest
     place = (100 * (p["close"] - lowest) / spread.where(spread > 0)).mask(spread == 0, 50.0)
     k = _seeded_var(place.dropna(), smooth).reindex(p.index)
-    return pd.DataFrame({"k": k, "ott": ott(k + 1000, 2, percent)["ott"] - 1000})
+    # VAR ilk değerden başlar: yoksa çizgi ilk mumlarda -1000'den tırmanır.
+    stop, above = _trailing_stop(_seeded_var(k, 2) + 1000, percent)
+    line = np.where(above, stop * (200 + percent) / 200, stop * (200 - percent) / 200)
+    return pd.DataFrame({"k": k, "ott": pd.Series(line, index=p.index).shift(2) - 1000})
 
 
 def trend_magic(p: pd.DataFrame, window: int = 20, atr_window: int = 5, k: float = 1.0) -> pd.Series:
