@@ -246,6 +246,11 @@ test('hitTest: Fibonacci türleri çizgilerinden, hacim profili alanından tutul
   assert.deepStrictEqual(hitTest(shapes, 650, 120, 6), { id: 'h', part: 'body' }); // profilin içi
   assert.deepStrictEqual(hitTest(shapes, 700, 200, 6), { id: 'h', part: 1 }); // uç
   assert.strictEqual(hitTest(shapes, 650, 320, 6), null);
+  // G-2340: eksendeki profilin en yoğun fiyat çizgisi aralığın dışında da tutulur; hacim yoksa çizilmez, tutulmaz.
+  const outside = (total) => [{ id: 'd', type: 'hacim-aralik', points: [], outside: true, left: 600, right: 700,
+    area: { left: 600, right: 700, top: 100, bottom: 300 }, rows: [{ y: 196, height: 8 }], profile: { poc: 0, total } }];
+  assert.deepStrictEqual(hitTest(outside(5), 900, 200, 6), { id: 'd', part: 'body' });
+  assert.strictEqual(hitTest(outside(0), 900, 200, 6), null);
   // Aralıkta mum yoksa alan yoktur: sadece uçlardan tutulur.
   const empty = [{ id: 'e', type: 'hacim-capa', points: [{ x: 50, y: 50 }], area: null }];
   assert.deepStrictEqual(hitTest(empty, 51, 51, 6), { id: 'e', part: 0 });
