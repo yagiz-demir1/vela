@@ -47,10 +47,12 @@ test('readChartSettings: bozuk ya da bilinmeyen değer varsayılana döner', () 
   assert.equal(readChartSettings(store(JSON.stringify({ currency: 'JPY', type: 'renko' }))).currency, '');
 });
 
-test('readChartSettings: son değer çizgileri açık gelir, kapatılınca kapalı okunur (G-2180)', () => {
+test('readChartSettings: son değer çizgileri kapalı gelir, yalnız elle açılınca açık okunur (G-2189)', () => {
   const read = (value) => readChartSettings({ getItem: () => JSON.stringify(value) }).lastLines;
-  assert.equal(read({}), true);
-  assert.equal(read({ lastLines: false }), false);
+  assert.equal(read({}), false);
+  // Eski kayıtta true, kullanıcı seçmeden de yazılırdı (renk değişince bütün ayarlar saklanır): seçim sayılmaz.
+  assert.equal(read({ lastLines: true, up: '#112233' }), false);
+  assert.equal(read({ lastLinesChosen: true }), true);
 });
 
 test('requestCurrency: kendi parası ve döviz kuru çevrilmez', () => {

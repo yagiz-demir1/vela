@@ -20,7 +20,7 @@ import { state } from './state.js';
 import { $, span, setStatus } from './dom.js';
 
 let chart = null; // setupIndicatorPanel verir
-let lastLines = true; // G-2180: son değerden geçen yatay çizgi (Grafik ayarları); değer eksende hep yazar
+let lastLines = false; // G-2180, G-2189: son değerden geçen yatay çizgi (Grafik ayarları); değer eksende hep yazar
 
 export function showLastLines(shown) {
   lastLines = shown;
