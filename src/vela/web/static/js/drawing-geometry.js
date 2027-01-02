@@ -98,6 +98,8 @@ function hitShape(shape, x, y, tolerance) {
       && y >= box.y - tolerance && y <= box.y + box.height + tolerance;
     return inside ? 'body' : null;
   }
+  const onSegment = () => shape.segments.some(([c, d]) => distanceToSegment(x, y, c.x, c.y, d.x, d.y) <= tolerance);
+  if (shape.type === 'kalem') return onSegment() ? 'body' : null; // tek tek noktaları tutulmaz
   for (let p = 0; p < points.length; p += 1) {
     if (Math.hypot(x - points[p].x, y - points[p].y) <= tolerance + 2) return p;
   }
@@ -105,10 +107,7 @@ function hitShape(shape, x, y, tolerance) {
   if (shape.type === 'fib-zaman') {
     return (shape.verticals ?? []).some((lineX) => Math.abs(x - lineX) <= tolerance) ? 'body' : null;
   }
-  if (shape.segments) {
-    const onLine = shape.segments.some(([c, d]) => distanceToSegment(x, y, c.x, c.y, d.x, d.y) <= tolerance);
-    return onLine ? 'body' : null;
-  }
+  if (shape.segments) return onSegment() ? 'body' : null;
   if (shape.area || shape.type === 'hacim-aralik' || shape.type === 'hacim-capa') {
     const area = shape.area;
     const inside = area && x >= area.left - tolerance && x <= area.right + tolerance
@@ -116,7 +115,7 @@ function hitShape(shape, x, y, tolerance) {
     return inside ? 'body' : null;
   }
   const [a, b] = points;
-  if (shape.type === 'trend') return distanceToSegment(x, y, a.x, a.y, b.x, b.y) <= tolerance ? 'body' : null;
+  if (shape.type === 'trend' || shape.type === 'ok') return distanceToSegment(x, y, a.x, a.y, b.x, b.y) <= tolerance ? 'body' : null;
   if (shape.type === 'yatay-isin') return Math.abs(y - a.y) <= tolerance && x >= a.x - tolerance ? 'body' : null;
   if (shape.type === 'isin' || shape.type === 'uzatilmis') {
     const [c, d] = shape.segment;
@@ -199,6 +198,40 @@ export function extendSegment(a, b, { back = false, forward = true, length = 100
   const start = back ? { x: a.x - dx * k, y: a.y - dy * k } : { x: a.x, y: a.y };
   const end = forward ? { x: b.x + dx * k, y: b.y + dy * k } : { x: b.x, y: b.y };
   return [start, end];
+}
+
+// --- G-2355: Andrews çatalı, ok, serbest kalem ------------------------------------------------------
+
+/** Andrews çatalı (ekran): orta çizgi a'dan b–c'nin ortasına gider ve uzar; b ile c'den ona paralel iki çizgi; b–c tabanı. */
+export function pitchfork(a, b, c) {
+  const middle = { x: (b.x + c.x) / 2, y: (b.y + c.y) / 2 };
+  const along = (from) => extendSegment(from, { x: from.x + middle.x - a.x, y: from.y + middle.y - a.y });
+  return [along(a), along(b), along(c), [b, c]];
+}
+
+/** Ok ucunun iki kanadı (ekran); uç b'dedir. */
+export function arrowHead(a, b, size) {
+  const angle = Math.atan2(b.y - a.y, b.x - a.x);
+  return [angle - 0.45, angle + 0.45].map((side) => ({ x: b.x - size * Math.cos(side), y: b.y - size * Math.sin(side) }));
+}
+
+/** Kalem izini sadeleştirir: kalan çizgi hiçbir noktadan `tolerance` pikselden uzak olmaz; en çok `most` nokta kalır. */
+export function simplifyPath(points, tolerance = 1, most = 400) {
+  const keep = new Set([0, points.length - 1]);
+  const open = [[0, points.length - 1]];
+  while (open.length) {
+    const [from, to] = open.pop();
+    const [a, b] = [points[from], points[to]];
+    let [far, index] = [tolerance, -1];
+    for (let i = from + 1; i < to; i += 1) {
+      const distance = distanceToSegment(points[i].x, points[i].y, a.x, a.y, b.x, b.y);
+      if (distance > far) [far, index] = [distance, i];
+    }
+    if (index < 0) continue;
+    keep.add(index);
+    open.push([from, index], [index, to]);
+  }
+  return keep.size > most ? simplifyPath(points, tolerance * 2, most) : points.filter((_, i) => keep.has(i));
 }
 
 // --- 07.12: Fibonacci uzatma, kanal, zaman bölgeleri, yelpaze -----------------------------------------

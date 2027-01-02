@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import {
   barStep, timeToLogical, logicalToTime, distanceToSegment, hitTest, extendSegment,
-  positionPlan,
+  positionPlan, pitchfork, arrowHead, simplifyPath,
 } from '../../src/vela/web/static/js/drawing-geometry.js';
 
 const DAY = 86400;
@@ -280,4 +280,31 @@ test('hitTest: giriş / hedef / stop kutusunun içi gövdedir (G-2350)', () => {
   assert.deepStrictEqual(hitTest(shapes, 150, 150, 6), { id: 'p', part: 'body' });
   assert.deepStrictEqual(hitTest(shapes, 250, 240, 6), { id: 'p', part: 2 });
   assert.strictEqual(hitTest(shapes, 150, 300, 6), null);
+});
+
+test('G-2355 Andrews çatalı: orta çizgi iki ucun ortasından geçer, kenarlar ona paraleldir', () => {
+  const [middle, upper, lower, base] = pitchfork({ x: 0, y: 100 }, { x: 40, y: 40 }, { x: 60, y: 120 });
+  const slope = ([a, b]) => (b.y - a.y) / (b.x - a.x);
+  assert.ok(distanceToSegment(50, 80, middle[0].x, middle[0].y, middle[1].x, middle[1].y) < 1e-6);
+  for (const line of [upper, lower]) assert.ok(Math.abs(slope(line) - slope(middle)) < 1e-9 && line[1].x > 1000);
+  assert.deepEqual([upper[0], lower[0]], base);
+});
+
+test('G-2355 ok ucu: kanatlar uçtan geride ve çizginin iki yanında', () => {
+  const [left, right] = arrowHead({ x: 0, y: 0 }, { x: 100, y: 0 }, 10);
+  assert.ok(left.x < 100 && Math.abs(left.x - right.x) < 1e-9 && Math.abs(left.y + right.y) < 1e-9 && left.y !== 0);
+});
+
+test('G-2355 kalem izi: düz kısım iki noktaya iner, köşe kalır, nokta sayısı sınırlıdır', () => {
+  const corner = [...Array(50)].map((_, i) => ({ x: i, y: i < 25 ? 0 : (i - 25) * 2 }));
+  assert.deepEqual(simplifyPath(corner), [corner[0], corner[25], corner[49]]);
+  const noisy = [...Array(3000)].map((_, i) => ({ x: i, y: (i % 2) * 20 }));
+  assert.ok(simplifyPath(noisy).length <= 400);
+});
+
+test('G-2355 kalem, çatal ve ok çizgisinden tutulur', () => {
+  const pen = { id: 'k', type: 'kalem', points: [{ x: 0, y: 0 }, { x: 50, y: 0 }], segments: [[{ x: 0, y: 0 }, { x: 50, y: 0 }]] };
+  assert.deepEqual(hitTest([pen], 0, 1, 6), { id: 'k', part: 'body' });
+  assert.equal(hitTest([pen], 25, 30, 6), null);
+  assert.deepEqual(hitTest([{ id: 'o', type: 'ok', points: pen.points }], 25, 2, 6), { id: 'o', part: 'body' });
 });

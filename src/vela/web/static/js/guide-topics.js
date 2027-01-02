@@ -47,6 +47,7 @@ export const TOPICS = [
       'Ekranı ikiye böl düğmesi sağda ikinci bir grafik açar: aynı sembolün başka zaman dilimi ya da başka bir sembol.',
       'Tekrar oynat düğmesi geçmişte seçtiğin günden sonrasını gizler; mumlar, göstergeler ve işaretler tek tek gelir.',
       'Giriş, hedef ve stop aracı kazancın riske oranını gösterir; yalnız çizimdir, emir göndermez.',
+      'Andrews çatalı, ok ve serbest kalem "Çizgiler" menüsündedir.',
       'Mıknatıs noktayı mum fiyatına yapıştırır; kilit ve gizle bütün çizimleri etkiler. Çizimler sembole göre saklanır.',
     ],
     target: () => $('cizim-araclari'),

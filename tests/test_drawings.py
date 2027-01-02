@@ -170,7 +170,8 @@ def test_width_is_optional():
 # --- 07.12: Fibonacci türleri ve hacim profili ---------------------------------------------------------
 
 FIB_AND_VOLUME = [("fib-uzatma", 3), ("fib-kanal", 3), ("fib-zaman", 2), ("fib-yelpaze", 2),
-                  ("hacim-aralik", 2), ("hacim-capa", 1), ("pozisyon", 3)]
+                  ("hacim-aralik", 2), ("hacim-capa", 1), ("pozisyon", 3),
+                  ("catal", 3), ("ok", 2)]
 
 
 @pytest.mark.parametrize("kind, count", FIB_AND_VOLUME)
@@ -285,3 +286,14 @@ def test_volume_profile_side_round_trip(kind, count, side):
 def test_side_is_known_and_only_on_volume_profiles(drawing):
     with pytest.raises(ValueError):
         save_drawings("THYAO.IS", [drawing])
+
+
+def test_free_pen_takes_two_to_four_hundred_points():
+    """G-2355: serbest kalemin nokta sayısı değişir; tek nokta ve aşırı uzun iz kaydedilmez."""
+    path = [{"time": 1_700_000_000 + 600 * i, "price": 10.0 + i % 7} for i in range(401)]
+    drawing = {"id": "k1", "type": "kalem", "color": "#f5d27a", "points": path[:400]}
+    save_drawings("THYAO.IS", [drawing])
+    assert load_drawings("THYAO.IS") == [drawing]
+    for wrong in (path[:1], path):
+        with pytest.raises(ValueError):
+            save_drawings("THYAO.IS", [{**drawing, "points": wrong}])

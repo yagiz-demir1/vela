@@ -17,6 +17,7 @@ mumdan son muma kadar). Profil kaydedilmez; tarayıcıda mumlardan hesaplanır.
 saydamlık `opacity` (0.25, 0.5, 0.75, 1; yoksa 1).
 12.12 (Yağız): hacim profillerinde isteğe bağlı satır (çubuk) sayısı `rows` (10–200 tam sayı; yoksa 24).
 G-2181: hacim profilinin yeri `side` ("sol", "sag", G-2340: yalnız çapalıda "son", son mumun sağında; yoksa sol).
+G-2355: Andrews çatalı (`catal`, 3: çıkış noktası ve iki uç), ok (`ok`, 2), serbest kalem (`kalem`, 2–400 nokta).
 
 Noktalar mumun zamanına ve serbest fiyata bağlıdır; böylece çizim başka zaman diliminde de aynı yerde durur.
 """
@@ -36,7 +37,7 @@ POINT_COUNTS = {"trend": 2, "yatay": 1, "fib": 2, "olcum": 2, "dikdortgen": 2, "
                 "isin": 2, "uzatilmis": 2, "yatay-isin": 1, "dikey": 1,
                 "fib-uzatma": 3, "fib-kanal": 3, "fib-zaman": 2, "fib-yelpaze": 2,
                 "hacim-aralik": 2, "hacim-capa": 1,
-                "pozisyon": 3}
+                "pozisyon": 3, "catal": 3, "ok": 2, "kalem": None}  # None: 2–MAX_PEN_POINTS
 FIELDS = {"id", "type", "color", "points", "text", "width", "style", "opacity", "rows", "side"}
 WIDTHS = (1, 2, 3, 4)
 STYLES = ("duz", "kesik", "noktali")
@@ -45,6 +46,7 @@ VOLUME_TYPES = ("hacim-aralik", "hacim-capa")
 SIDES = ("sol", "sag", "son")
 MIN_ROWS, MAX_ROWS = 10, 200
 MAX_TEXT = 200
+MAX_PEN_POINTS = 400
 MAX_DRAWINGS = 500
 MAX_ID_LENGTH = 64
 _COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -88,7 +90,10 @@ def validate_drawing(drawing) -> dict:
     if not isinstance(color, str) or not _COLOR.match(color):
         raise ValueError(f"Renk #rrggbb biçiminde olmalı: {color!r}")
     points = drawing.get("points")
-    if not isinstance(points, list) or len(points) != POINT_COUNTS[kind]:
+    if kind == "kalem":
+        if not isinstance(points, list) or not 2 <= len(points) <= MAX_PEN_POINTS:
+            raise ValueError(f"Serbest kalem çizimi 2–{MAX_PEN_POINTS} nokta ister.")
+    elif not isinstance(points, list) or len(points) != POINT_COUNTS[kind]:
         raise ValueError(f"{kind} çizimi {POINT_COUNTS[kind]} nokta ister.")
     clean_points = []
     for point in points:
